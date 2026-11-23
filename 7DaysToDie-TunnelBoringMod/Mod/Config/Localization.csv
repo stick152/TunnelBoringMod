@@ -4,4 +4,4 @@ tbmConsoleDesc,blocks,Block,,,"Prototype boring machine: digs a 3x3 tunnel along
 blockcommand_tbmStart,UI,Radial blockcommand,,,Start Boring
 blockcommand_tbmStop,UI,Radial blockcommand,,,Stop Boring
 tbmConsolePrompt,UI,HUD,,,Press {0} to operate {1}
-blockcommand_tbmProgram,UI,Radial blockcommand,,,Next Program
+blockcommand_tbmProgram,UI,Radial blockcommand,,,Program Window

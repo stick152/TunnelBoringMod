@@ -1,0 +1,7 @@
+<configs>
+	<append xpath="/xui">
+		<window_group name="tbmWindow" defaultselected="txtProgram">
+			<window name="windowTbm" />
+		</window_group>
+	</append>
+</configs>

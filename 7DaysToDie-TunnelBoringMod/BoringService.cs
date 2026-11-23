@@ -39,7 +39,11 @@ namespace TunnelBoringMod
 
         public static void RequestStart(Vector3i pos, EntityPlayerLocal player)
         {
-            var program = SelectedProgram;
+            RequestStart(pos, player, SelectedProgram);
+        }
+
+        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program)
+        {
             var yaw = YawIndex(player);
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {

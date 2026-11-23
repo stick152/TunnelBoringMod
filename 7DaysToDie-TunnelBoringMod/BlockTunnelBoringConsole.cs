@@ -49,8 +49,7 @@ namespace TunnelBoringMod
                     BoringService.RequestStop(_blockPos);
                     return true;
                 case CmdProgram:
-                    BoringService.SelectNextPreset();
-                    GameManager.ShowTooltip(_player, "Boring program: " + BoringService.SelectedName);
+                    XUiC_TbmWindow.Open(_player, _blockPos);
                     return true;
                 default:
                     return false;

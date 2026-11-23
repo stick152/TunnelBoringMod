@@ -15,8 +15,8 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 1. Proof of dig: custom console block (XML + Class), activation digs 3x3 x ~20 north, one slice/tick, server-side.
 2. Programs, persistence and UI, in sub-phases (decided 2026-11-23):
    - 2a: path/profile/program model, stop conditions, pause-when-no-player-near, text programs (F1 `tbm` command + radial preset cycling). **Done, play-tested, pushed.**
-   - 2b: persistence (own save file `TunnelBoringMod.jobs.txt` in the save-game dir, stable job IDs, event log in `tbm status`). **Built; awaiting in-game test.**
-   - 2c: XUi window (queue list, stepper boxes, runtime-drawn path preview, gauges, saved-program picker).
+   - 2b: persistence (own save file `TunnelBoringMod.jobs.txt` in the save-game dir, stable job IDs, event log in `tbm status`). **Done, play-tested, pushed.**
+   - 2c (in progress; first slice = window with program field, preset buttons, start/stop): XUi window (queue list, stepper boxes, runtime-drawn path preview, gauges, saved-program picker).
 3. Output to adjacent storage, ground overflow, multiplayer-safe.
 4. Upgrades, recipes, progression, power/fuel.
 5. Auto-smelt + lining.
@@ -92,3 +92,10 @@ Decompiled source lives outside the repo: `C:\Users\edwar\repo\_decompiled\Assem
 - Still unverified: where `itemsDropped` ends up / whether it returns a list we can redirect into containers (Phase 3); terrain-density blocks need `SetBlockRPC(pos, bv, density)`.
 - **Localization (3.4):** mods must ship `Config/Localization.csv` (`Localization.LoadPatchDictionaries` only reads `.csv`; `.txt` is silently ignored). Radial command labels use keys `blockcommand_<cmd>`.
 - **Moving console:** the console block's position changes every step, so commands from a radial may carry a stale position; the server matches the nearest job (`BoringJobs.FindJobKey`). Phase 2 should give jobs stable IDs.
+
+## Ashen Rails: curve clearance (findings, 2026-11-23)
+- `ad2RailTrackCurve` (the 90-degree piece) is a 7x1x7 multiblock with an explicit footprint mask `MultiBlockLayer0 = XX,XXX,XXX,XXXX,XXXXXX,XXXXXXX,XXXXXXX` (32 cells). Vanilla multiblock placement needs *every* masked cell free, including the wedge on the inside of the bend that the rail never touches. That is why the inside corner has to be squared off before it will place.
+- The newer 45-degree curves/offsets use `RailAutoCells=true`: the footprint is computed from the cells the rail actually crosses (sampled along the path +/-0.7 m, or `RailOwnedCells` with `RailOwnedHalfWidth`), so they need far less clearance.
+- `AD2RailPlacement.CheckPiece` itself only checks the rail cells: y 1..253 and chunk loaded, cell air or replaceable, not trader-protected, claim rights, no collider (entities) on the cells, and the parent `CanPlaceBlockAt`. Ground rule: every rail cell needs a full-top solid block directly below (`HasFullTop`: terrain or solid cube); ramps need matching support shapes; `RailSupportAny` pieces also accept air with solid two below.
+- Implication for a rail-ready bore: a 90-degree turn must clear the full 7x7 wedge (plus floor support under rail cells), not just the 3-wide tunnel; prefer 45-degree curves (auto cells) where possible.
+- Checked against the 3.4.1.3 "Hotfix RailColliders" DLL (decompiled to `_decompiled/AD2Railroads_hotfix`; the earlier `AD2Railroads` folder is the 3.3.4.0 DLL). The only difference is one added line in `BlockAD2RailTrack` (collider child gets a `RootTransformRefParent`), so placement and clearance rules are unchanged. The hotfix ships only the DLL; block XML still comes from the 3.3.4.0 mod folder in Vortex.

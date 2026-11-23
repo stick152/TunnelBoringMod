@@ -1,0 +1,27 @@
+<configs>
+	<append xpath="/windows">
+		<window name="windowTbm" width="603" height="363" pos="-300, 200" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+			<rect name="header" height="43" depth="1">
+				<headerbg />
+				<label style="header.name" text="{tbmtitle}" width="550" />
+			</rect>
+			<rect name="content" pos="0,-46" height="319" depth="1">
+				<sprite depth="8" name="backgroundMain" sprite="menu_empty3px" pos="0,0" width="603" color="[black]" type="sliced" fillcenter="false" />
+				<sprite color="[darkGrey]" type="sliced" />
+
+				<label depth="3" pos="12,-10" width="580" height="30" font_size="26" text="Program (e.g. N100 NE50 D5 L90/8 F50)" />
+				<textfield depth="3" name="txtProgram" pos="12,-44" width="579" height="36" font_size="26" character_limit="400" justify="left" />
+				<label depth="3" name="lblCheck" pos="12,-86" width="580" height="30" font_size="22" text="{tbmcheck}" />
+
+				<simplebutton name="btnPrev" depth="3" pos="12,-126" width="170" height="38" caption="&lt; Preset" font_size="26" />
+				<simplebutton name="btnNext" depth="3" pos="193,-126" width="170" height="38" caption="Preset &gt;" font_size="26" />
+
+				<label depth="3" name="lblStatus" pos="12,-176" width="580" height="60" font_size="22" text="{tbmstatus}" />
+
+				<simplebutton name="btnStart" depth="3" pos="12,-262" width="180" height="42" caption="START" font_size="30" />
+				<simplebutton name="btnStop" depth="3" pos="211,-262" width="180" height="42" caption="STOP" font_size="30" />
+				<simplebutton name="btnClose" depth="3" pos="410,-262" width="180" height="42" caption="CLOSE" font_size="30" />
+			</rect>
+		</window>
+	</append>
+</configs>
