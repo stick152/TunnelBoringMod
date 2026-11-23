@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<Name value="TunnelBoringMod"/>
+	<DisplayName value="Tunnel Boring Machine"/>
+	<Description value="A tunnel boring machine: queue up directions and let it dig."/>
+	<Author value="edwar"/>
+	<Version value="0.1.0" compat="3.4"/>
+	<SkipWithAntiCheat value="true"/>
+</xml>

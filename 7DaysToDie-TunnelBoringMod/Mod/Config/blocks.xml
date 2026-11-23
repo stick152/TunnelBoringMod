@@ -1,0 +1,13 @@
+<configs>
+	<append xpath="/blocks">
+		<!-- Phase 1 stand-in: a vanilla control panel with our block class (see BlockTunnelBoringConsole). -->
+		<block name="tbmConsole">
+			<property name="Extends" value="controlPanelBase01"/>
+			<property name="Class" value="TunnelBoringMod.TunnelBoringConsole, TunnelBoringMod"/>
+			<property name="DescriptionKey" value="tbmConsoleDesc"/>
+			<property name="CustomIcon" value="controlPanelBase01"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="SortOrder2" value="0900"/>
+		</block>
+	</append>
+</configs>

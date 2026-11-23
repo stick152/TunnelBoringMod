@@ -1,0 +1,6 @@
+Key,File,Type,UsedInMainMenu,NoTranslate,english
+tbmConsole,blocks,Block,,,Tunnel Boring Console
+tbmConsoleDesc,blocks,Block,,,"Phase 1 prototype: digs a 3x3 tunnel north, one slice at a time, carrying the console with it."
+blockcommand_tbmStart,UI,Radial blockcommand,,,Start Boring
+blockcommand_tbmStop,UI,Radial blockcommand,,,Stop Boring
+tbmConsolePrompt,UI,HUD,,,Press {0} to operate {1}

@@ -1,0 +1,21 @@
+using HarmonyLib;
+
+namespace TunnelBoringMod
+{
+    /// <summary>Mod entry point; the game finds the IModApi implementation in our assembly.</summary>
+    public class TunnelBoringModApi : IModApi
+    {
+        public const string ModId = "TunnelBoringMod";
+
+        public void InitMod(Mod modInstance)
+        {
+            Log.Out($"[{ModId}] Loading v{modInstance.Version} from {modInstance.Path}");
+            new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
+
+            ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
+            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => BoringJobs.Clear());
+
+            Log.Out($"[{ModId}] Loaded. Harmony patches applied.");
+        }
+    }
+}

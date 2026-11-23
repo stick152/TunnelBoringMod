@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.idea/workspace.xml
+.idea/**/workspace.xml
+.idea/**/shelf/
+.idea/httpRequests/
+.idea/dataSources/
+*.user
+*.suo
+*.DotSettings.user
+
+# Rider/IDE settings are personal
+.idea/
