@@ -1,18 +1,39 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine.Scripting;
 
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Boring console window (client only). Edit or pick a program, start / stop the job. Phase 2c first slice;
-    /// the queue list, steppers and path preview come next. XML: Config/XUi_InGame (window group "tbmWindow").
+    /// Boring console window (client only): a numbered segment queue with a stepper editor for the selected
+    /// segment, kept in sync with a raw program text field. XML: Config/XUi_InGame (window group "tbmWindow").
     /// </summary>
     [Preserve]
     public class XUiC_TbmWindow : XUiController
     {
+        private static readonly string[] DirNames = { "Forward", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest", "Up", "Down" };
+        private static readonly GoDir[] DirValues =
+        {
+            GoDir.Forward, GoDir.North, GoDir.NorthEast, GoDir.East, GoDir.SouthEast, GoDir.South,
+            GoDir.SouthWest, GoDir.West, GoDir.NorthWest, GoDir.Up, GoDir.Down,
+        };
+
         private static Vector3i consolePos;
         private static EntityPlayerLocal opener;
 
+        private readonly List<Segment> segs = new List<Segment>();
+        private static string lastText = "";
+
+        private int sel = -1;
+        private Segment draft = NewDraft();
+        private bool syncing;
+        private bool needRefresh;
+
         private XUiC_TextInput program;
+        private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxRise, cbxRun, cbxSlopeLen;
+
         private string check = "";
         private string status = "";
 
@@ -31,9 +52,61 @@ namespace TunnelBoringMod
         {
             base.Init();
             program = (XUiC_TextInput)GetChildById("txtProgram");
-            program.OnChangeHandler += (_, text, _2) => { Validate(text); };
-            Hook("btnPrev", () => { BoringService.SelectNextPreset(); BoringService.SelectNextPreset(); ShowSelected(); });
-            Hook("btnNext", () => { BoringService.SelectNextPreset(); ShowSelected(); });
+            program.OnChangeHandler += (_, text, fromCode) =>
+            {
+                if (!syncing && !fromCode)
+                {
+                    LoadText(text, false);
+                }
+            };
+
+            cbxKind = List("cbxKind");
+            cbxStep = List("cbxStep");
+            cbxDir = List("cbxDir");
+            cbxSide = List("cbxSide");
+            cbxAscend = List("cbxAscend");
+            cbxGoLen = Int("cbxGoLen");
+            cbxManLen = Int("cbxManLen");
+            cbxAngle = Int("cbxAngle");
+            cbxRadius = Int("cbxRadius");
+            cbxRise = Int("cbxRise");
+            cbxRun = Int("cbxRun");
+            cbxSlopeLen = Int("cbxSlopeLen");
+
+            cbxGoLen.CustomValueFormatter = LenText;
+            cbxManLen.CustomValueFormatter = v => v == 0 ? (draft.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : v + " m";
+            cbxSlopeLen.CustomValueFormatter = LenText;
+
+            cbxKind.OnValueChanged += (_, o, n) =>
+            {
+                if (syncing)
+                {
+                    return;
+                }
+
+                Edit(s => ChangeKind(s, cbxKind.SelectedIndex));
+            };
+            cbxDir.OnValueChanged += (_, o, n) => Edit(s => s.Dir = DirValues[Math.Max(0, cbxDir.SelectedIndex)]);
+            cbxSide.OnValueChanged += (_, o, n) => Edit(s => s.Left = cbxSide.SelectedIndex == 0);
+            cbxAscend.OnValueChanged += (_, o, n) => Edit(s => s.Ascend = cbxAscend.SelectedIndex == 1);
+            cbxGoLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxGoLen.Value);
+            cbxManLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxManLen.Value);
+            cbxSlopeLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxSlopeLen.Value);
+            cbxAngle.OnValueChanged += (_, o, n) => Edit(s => s.Angle = (int)cbxAngle.Value);
+            cbxRadius.OnValueChanged += (_, o, n) => Edit(s => s.Radius = (int)cbxRadius.Value);
+            cbxRise.OnValueChanged += (_, o, n) => Edit(s => { s.Rise = (int)cbxRise.Value; if (s.Run < s.Rise) { s.Run = s.Rise; } });
+            cbxRun.OnValueChanged += (_, o, n) => Edit(s => { s.Run = (int)cbxRun.Value; if (s.Rise > s.Run) { s.Rise = s.Run; } });
+            cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
+
+            Hook("btnSegPrev", () => Select(sel - 1));
+            Hook("btnSegNext", () => Select(sel + 1));
+            Hook("btnAdd", AddSegment);
+            Hook("btnUpdate", UpdateSegment);
+            Hook("btnDel", DeleteSegment);
+            Hook("btnUp", () => Move(-1));
+            Hook("btnDown", () => Move(1));
+            Hook("btnPrev", () => { for (var i = 1; i < BorePresets.All.Length; i++) { BoringService.SelectNextPreset(); } LoadSelectedPreset(); });
+            Hook("btnNext", () => { BoringService.SelectNextPreset(); LoadSelectedPreset(); });
             Hook("btnStart", OnStart);
             Hook("btnStop", () => { BoringService.RequestStop(consolePos); status = "Stop requested."; RefreshBindings(); });
             Hook("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
@@ -42,34 +115,391 @@ namespace TunnelBoringMod
         public override void OnOpen()
         {
             base.OnOpen();
-            ShowSelected();
+            status = "";
+            LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private void Hook(string name, System.Action action)
+        public override void Update(float _dt)
+        {
+            base.Update(_dt);
+            if (needRefresh)
+            {
+                needRefresh = false;
+                RefreshEditor();
+            }
+        }
+
+        private XUiC_ComboBoxList<string> List(string name)
+        {
+            return (XUiC_ComboBoxList<string>)GetChildById(name);
+        }
+
+        private XUiC_ComboBoxInt Int(string name)
+        {
+            return (XUiC_ComboBoxInt)GetChildById(name);
+        }
+
+        private void Hook(string name, Action action)
         {
             ((XUiC_SimpleButton)GetChildById(name)).OnPressed += (_, _2) => action();
         }
 
-        private void ShowSelected()
+        private static string LenText(long v)
         {
-            program.Text = BoringService.SelectedProgram;
-            Validate(program.Text);
+            return v == 0 ? "until stopped" : v + " m";
         }
 
-        private void Validate(string text)
+        // ---- model ----
+
+        private void LoadSelectedPreset()
+        {
+            LoadText(BoringService.SelectedProgram, true);
+        }
+
+        private void LoadText(string text, bool writeText)
         {
             BoreProgram parsed;
             string error;
-            check = BoreProgram.TryParse(text, out parsed, out error) ? "OK" : "Invalid: " + error;
-            status = "";
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                segs.Clear();
+                sel = -1;
+                check = "Queue is empty";
+            }
+            else if (BoreProgram.TryParse(text, out parsed, out error))
+            {
+                segs.Clear();
+                segs.AddRange(parsed.Segments);
+                sel = segs.Count == 0 ? -1 : Math.Min(sel, segs.Count - 1);
+                check = "OK";
+            }
+            else
+            {
+                check = "Invalid: " + error;
+            }
+
+            Sync(writeText);
+        }
+
+        private string ProgramText()
+        {
+            var p = new BoreProgram();
+            p.Segments.AddRange(segs);
+            return p.ToString();
+        }
+
+        /// <summary>The queue is the program the console's own Start uses, so the radial and the window never disagree.</summary>
+        private void PublishQueue()
+        {
+            BoreProgram parsed;
+            string error;
+            if (segs.Count > 0 && BoreProgram.TryParse(lastText, out parsed, out error))
+            {
+                BoringService.SelectCustom(parsed.ToString());
+            }
+            else
+            {
+                BoringService.ClearProgram();
+            }
+        }
+
+        private void Sync(bool writeText)
+        {
+            lastText = ProgramText();
+            PublishQueue();
+            if (writeText)
+            {
+                syncing = true;
+                program.Text = lastText;
+                syncing = false;
+            }
+
+            needRefresh = true;
             RefreshBindings();
+        }
+
+        /// <summary>Edits change the draft only; nothing joins the queue until Add (or Update) is pressed.</summary>
+        private void Edit(Action<Segment> change)
+        {
+            if (syncing)
+            {
+                return;
+            }
+
+            change(draft);
+            needRefresh = true;
+            RefreshBindings();
+        }
+
+        private static Segment Clone(Segment s)
+        {
+            return new Segment
+            {
+                Kind = s.Kind, Dir = s.Dir, Left = s.Left, Angle = s.Angle, Radius = s.Radius,
+                Ascend = s.Ascend, Rise = s.Rise, Run = s.Run, Length = s.Length,
+            };
+        }
+
+        private static Segment NewDraft()
+        {
+            return new Segment { Kind = SegmentKind.Go, Dir = GoDir.Forward, Length = 10 };
+        }
+
+        private void Revalidate()
+        {
+            if (segs.Count == 0)
+            {
+                check = "Queue is empty";
+                return;
+            }
+
+            BoreProgram parsed;
+            string error;
+            check = BoreProgram.TryParse(ProgramText(), out parsed, out error) ? "OK" : "Invalid: " + error;
+        }
+
+        private static int KindIndex(Segment s)
+        {
+            if (s.Kind == SegmentKind.Go && s.Dir == GoDir.Manhole)
+            {
+                return 3;
+            }
+
+            return s.Kind == SegmentKind.Go && s.Dir == GoDir.ManholeDown ? 4 : (int)s.Kind;
+        }
+
+        private static void ChangeKind(Segment s, int index)
+        {
+            if (KindIndex(s) == index)
+            {
+                return;
+            }
+
+            switch (index)
+            {
+                case 1:
+                    s.Kind = SegmentKind.Turn;
+                    s.Left = true;
+                    s.Angle = 90;
+                    s.Radius = 8;
+                    s.Length = 0;
+                    break;
+                case 2:
+                    s.Kind = SegmentKind.Slope;
+                    s.Ascend = false;
+                    s.Rise = 1;
+                    s.Run = 4;
+                    s.Length = 20;
+                    break;
+                case 4:
+                    s.Kind = SegmentKind.Go;
+                    s.Dir = GoDir.ManholeDown;
+                    s.Length = 0;
+                    break;
+                case 3:
+                    s.Kind = SegmentKind.Go;
+                    s.Dir = GoDir.Manhole;
+                    s.Length = 0;
+                    break;
+                default:
+                    s.Kind = SegmentKind.Go;
+                    s.Dir = GoDir.Forward;
+                    s.Length = 10;
+                    break;
+            }
+        }
+
+        private void Select(int index)
+        {
+            if (segs.Count == 0)
+            {
+                return;
+            }
+
+            sel = Math.Max(0, Math.Min(segs.Count - 1, index));
+            draft = Clone(segs[sel]); // load it into the editor; Update writes the draft back
+            Sync(false);
+        }
+
+        private void AddSegment()
+        {
+            if (segs.Count >= BoreProgram.MaxSegments)
+            {
+                status = "Queue is full (" + BoreProgram.MaxSegments + " segments).";
+                RefreshBindings();
+                return;
+            }
+
+            var at = sel < 0 ? segs.Count : sel + 1;
+            segs.Insert(at, Clone(draft));
+            sel = at;
+            status = "";
+            Revalidate();
+            Sync(true);
+        }
+
+        private void UpdateSegment()
+        {
+            if (sel < 0 || sel >= segs.Count)
+            {
+                status = "Pick a queue entry (Seg buttons) to update.";
+                RefreshBindings();
+                return;
+            }
+
+            segs[sel] = Clone(draft);
+            status = "";
+            Revalidate();
+            Sync(true);
+        }
+
+        private void DeleteSegment()
+        {
+            if (sel < 0 || sel >= segs.Count)
+            {
+                return;
+            }
+
+            segs.RemoveAt(sel);
+            sel = segs.Count == 0 ? -1 : Math.Min(sel, segs.Count - 1);
+            Revalidate();
+            Sync(true);
+        }
+
+        private void Move(int delta)
+        {
+            var to = sel + delta;
+            if (sel < 0 || to < 0 || to >= segs.Count)
+            {
+                return;
+            }
+
+            var s = segs[sel];
+            segs.RemoveAt(sel);
+            segs.Insert(to, s);
+            sel = to;
+            Revalidate();
+            Sync(true);
+        }
+        private void ApplyStep()
+        {
+            long step;
+            if (!long.TryParse(cbxStep.Value, out step) || step < 1)
+            {
+                step = 1;
+            }
+
+            cbxGoLen.incrementSize = step;
+            cbxManLen.incrementSize = step;
+            cbxSlopeLen.incrementSize = step;
+        }
+
+        // ---- view ----
+
+        private Segment Current
+        {
+            get { return draft; }
+        }
+
+        private void RefreshEditor()
+        {
+            var s = Current;
+            syncing = true;
+            cbxKind.SelectedIndex = KindIndex(s);
+            switch (s.Kind)
+            {
+                case SegmentKind.Go:
+                    cbxDir.SelectedIndex = Math.Max(0, Array.IndexOf(DirValues, s.Dir));
+                    if (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)
+                    {
+                        cbxManLen.Value = s.Length;
+                        cbxManLen.UpdateLabel(); // the text depends on the direction, not just the value
+                        break;
+                    }
+
+                    cbxGoLen.Value = s.Length;
+                    break;
+                case SegmentKind.Turn:
+                    cbxSide.SelectedIndex = s.Left ? 0 : 1;
+                    cbxAngle.Value = s.Angle;
+                    cbxRadius.Value = s.Radius;
+                    break;
+                default:
+                    cbxAscend.SelectedIndex = s.Ascend ? 1 : 0;
+                    cbxRise.Value = s.Rise;
+                    cbxRun.Value = s.Run;
+                    cbxSlopeLen.Value = s.Length;
+                    break;
+            }
+
+            syncing = false;
+        }
+
+        private static string Describe(Segment s)
+        {
+            switch (s.Kind)
+            {
+                case SegmentKind.Go:
+                    if (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)
+                    {
+                        return (s.Dir == GoDir.ManholeDown ? "Manhole down " : "Manhole up ") + (s.Length == 0 ? (s.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : s.Length + " m");
+                    }
+
+                    return DirNames[Math.Max(0, Array.IndexOf(DirValues, s.Dir))] + " " + LenText(s.Length);
+                case SegmentKind.Turn:
+                    return (s.Left ? "Turn left " : "Turn right ") + s.Angle + " deg, radius " + s.Radius;
+                default:
+                    return (s.Ascend ? "Climb " : "Dive ") + s.Rise + ":" + s.Run + " over " + (s.Length == 0 ? "until stopped" : s.Length + " m");
+            }
+        }
+
+        private string QueueText()
+        {
+            var sb = new StringBuilder();
+            if (segs.Count == 0)
+            {
+                sb.Append("Queue is empty. Set up a segment below, then press Add.\n");
+            }
+            else
+            {
+                const int rows = 6;
+                var first = Math.Max(0, Math.Min(sel - 2, segs.Count - rows));
+                var last = Math.Min(segs.Count, first + rows);
+                double metres = 0;
+                foreach (var s in segs)
+                {
+                    metres += s.Kind == SegmentKind.Turn ? Math.PI * s.Radius * s.Angle / 180.0 : s.Length;
+                }
+
+                sb.Append("QUEUE: ").Append(segs.Count).Append(" segment(s), about ").Append((int)metres).Append(" m  (all of these run)\n");
+                for (var i = first; i < last; i++)
+                {
+                    sb.Append(i == sel ? "> " : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append('\n');
+                }
+
+                if (last < segs.Count)
+                {
+                    sb.Append("   ... ").Append(segs.Count - last).Append(" more\n");
+                }
+            }
+
+            sb.Append("EDITOR (not in the queue until Add): ").Append(Describe(draft));
+            return sb.ToString();
         }
 
         private void OnStart()
         {
             BoreProgram parsed;
             string error;
-            if (!BoreProgram.TryParse(program.Text, out parsed, out error))
+            if (segs.Count == 0)
+            {
+                check = "Queue is empty: add at least one segment first.";
+                RefreshBindings();
+                return;
+            }
+
+            var text = ProgramText();
+            if (!BoreProgram.TryParse(text, out parsed, out error))
             {
                 check = "Invalid: " + error;
                 RefreshBindings();
@@ -84,6 +514,7 @@ namespace TunnelBoringMod
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
+            var s = Current;
             switch (bindingName)
             {
                 case "tbmtitle":
@@ -94,6 +525,21 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmstatus":
                     value = status;
+                    return true;
+                case "tbmqueue":
+                    value = QueueText();
+                    return true;
+                case "tbmgo":
+                    value = (s != null && s.Kind == SegmentKind.Go && s.Dir != GoDir.Manhole && s.Dir != GoDir.ManholeDown) ? "true" : "false";
+                    return true;
+                case "tbmmanhole":
+                    value = (s != null && s.Kind == SegmentKind.Go && (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)) ? "true" : "false";
+                    return true;
+                case "tbmturn":
+                    value = (s != null && s.Kind == SegmentKind.Turn) ? "true" : "false";
+                    return true;
+                case "tbmslope":
+                    value = (s != null && s.Kind == SegmentKind.Slope) ? "true" : "false";
                     return true;
             }
 

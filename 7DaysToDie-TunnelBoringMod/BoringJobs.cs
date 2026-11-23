@@ -8,6 +8,7 @@ namespace TunnelBoringMod
     public sealed class BoreProfile
     {
         public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
+        public static readonly BoreProfile Bore5 = new BoreProfile(2, 3); // manhole shaft: 3x3 interior plus a lining ring
 
         public readonly int HalfWidth;
         public readonly int Height;
@@ -41,6 +42,14 @@ namespace TunnelBoringMod
         public JobState State = JobState.Running;
         public string Reason = "";
         public int Steps;
+        public int SupportBlocks;
+        public bool PendingManhole;
+        public bool PendingDown;
+        public int ManholeFace = -1; // 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X): where the shaft's back wall (and ladder) is
+        public int ShaftLo = int.MaxValue;     // lowest / highest layer the open shaft reaches (for the final lining pass)
+        public int ShaftHi = int.MinValue;
+        public int ShaftCapY = int.MinValue;   // layer of the lid, once the ground level is known
+        public Vector3i? SupportPos; // manhole: the single support voxel under the machine
         public float NextStep;
         public bool HasPrevStamp;
         public Cell? Pending;      // next path cell, fetched but not yet dug (waiting on chunks etc.)
@@ -63,6 +72,11 @@ namespace TunnelBoringMod
         private static readonly Dictionary<int, BoreJob> Jobs = new Dictionary<int, BoreJob>();
         private static readonly List<int> Finished = new List<int>();
         private const float SaveInterval = 15f;
+        private const string SupportBlock = "terrStone";
+        private const string LiningBlock = "tbmLining";
+        private const string LadderBlock = "ladderSteel";
+        private const string HatchBlock = "manholeHatch";
+        public static int LadderRotation = 0; // calibrate in game with "tbm ladder <n>"
         private const int MaxEvents = 50;
 
         private static readonly List<string> Events = new List<string>();
@@ -171,6 +185,11 @@ namespace TunnelBoringMod
             }
 
             Jobs.Remove(job.Id);
+            if (job.ManholeFace >= 0)
+            {
+                FinishShaft(job);
+            }
+
             AddEvent("Job " + job.Id + " stopped by player after " + job.Steps + " m");
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} stopped by player after {job.Steps} steps (requested at {pos})");
             Notify(job.OwnerEntityId, "Boring stopped after " + job.Steps + " m.");
@@ -291,6 +310,11 @@ namespace TunnelBoringMod
 
         private static void Finish(BoreJob job, JobState state, string reason)
         {
+            if (job.ManholeFace >= 0)
+            {
+                FinishShaft(job);
+            }
+
             job.State = state;
             job.Reason = reason;
         }
@@ -325,10 +349,76 @@ namespace TunnelBoringMod
                 }
 
                 job.Pending = cell;
+                job.PendingManhole = job.Walker.LastWasManhole;
+                job.PendingDown = job.Walker.LastManholeDown;
+            }
+            var next = new Vector3i(job.Pending.Value.X, job.Pending.Value.Y, job.Pending.Value.Z);
+            var manhole = job.PendingManhole;
+            var down = manhole && job.PendingDown;
+
+            // A shaft is lined in one final pass (bottom to top) once its segment ends. Lining rock that sits under
+            // already-placed blocks makes the stability system collapse them, so nothing is lined while digging.
+            if (!manhole && job.ManholeFace >= 0)
+            {
+                FinishShaft(job);
             }
 
-            var next = new Vector3i(job.Pending.Value.X, job.Pending.Value.Y, job.Pending.Value.Z);
             var profile = job.Profile;
+            var surf = int.MaxValue;
+            var atSurface = false;
+            if (manhole)
+            {
+                if (job.ManholeFace < 0)
+                {
+                    // Square to the compass. An existing ladder next to us (a box we are continuing from) decides the side; else the tunnel heading, snapped.
+                    job.ManholeFace = DetectFace(world, pos, job.Walker.Yaw);
+                }
+
+                if (down && next.y < MinY)
+                {
+                    Finish(job, JobState.Done, "reached the bedrock layer");
+                    return;
+                }
+
+                if (!down || job.ShaftCapY == int.MinValue)
+                {
+                    // Ground level = the median height of the 25 columns under the shaft: the lid sits flush with the
+                    // surface on level ground and as close as possible on a slope. GetHeight is the first empty layer
+                    // above the topmost block, so the topmost ground layer is height - 1.
+                    var heights = new List<int>();
+                    for (var sl = -2; sl <= 2; sl++)
+                    {
+                        for (var su = -2; su <= 2; su++)
+                        {
+                            var col = ShaftCell(next, job.ManholeFace, sl, su, next.y);
+                            if (world.GetChunkFromWorldPos(col) == null)
+                            {
+                                return; // chunk not loaded: wait
+                            }
+
+                            heights.Add(world.GetHeight(col.x, col.z));
+                        }
+                    }
+
+                    heights.Sort();
+                    var topLayer = heights[heights.Count / 2] - 1;
+
+                    if (down)
+                    {
+                        job.ShaftCapY = topLayer; // the lid replaces the top ground layer at the entrance
+                    }
+                    else
+                    {
+                        surf = topLayer - 1; // dig the interior up to just under the lid; the hatch closes the top
+                        atSurface = next.y + profile.Height - 1 >= surf;
+                        if (atSurface)
+                        {
+                            job.ShaftCapY = topLayer;
+                        }
+                    }
+                }
+            }
+
             var owner = GameManager.Instance.GetPersistentPlayerList()?.GetPlayerDataFromEntityID(job.OwnerEntityId);
 
             var cells = new List<Vector3i>();
@@ -338,6 +428,11 @@ namespace TunnelBoringMod
             }
 
             AddStamp(cells, profile, next, pos, null); // the stamp around the console is already dug (or was added above)
+            if (manhole && !down)
+            {
+                cells.RemoveAll(c => c.y > surf);
+            }
+
 
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             var order = new List<Vector3i>();
@@ -406,7 +501,82 @@ namespace TunnelBoringMod
                 order.Add(next);
             }
 
-            changes[next] = new BlockChangeInfo(next, consoleBv);
+            changes[next] = new BlockChangeInfo(next, consoleBv, MarchingCubes.DensityAir);
+
+            // Support: the console must never be left floating (the stability system would collapse it into scrap).
+            // Wherever the floor under the new position is air (climbing, or a cave below), fill it with terrain
+            // voxels (exempt from structural stability). Level and sloped moves get a floor across the full bore width;
+            // a vertical climb only gets the centre cell so the shaft stays open.
+            Vector3i? newSupport = null;
+            var vertical = next.x == pos.x && next.z == pos.z;
+            var reach = vertical ? 0 : profile.HalfWidth;
+            for (var dx = -reach; dx <= reach; dx++)
+            {
+                for (var dz = -reach; dz <= reach; dz++)
+                {
+                    var below = new Vector3i(next.x + dx, next.y - 1, next.z + dz);
+                    if (below.y < 1 || world.GetChunkFromWorldPos(below) == null)
+                    {
+                        continue;
+                    }
+
+                    var belowIsAir = changes.ContainsKey(below) ? changes[below].blockValue.isair : world.GetBlock(below).isair;
+                    if (!belowIsAir)
+                    {
+                        continue;
+                    }
+
+                    if (!changes.ContainsKey(below))
+                    {
+                        order.Add(below);
+                    }
+
+                    changes[below] = new BlockChangeInfo(below, Block.GetBlockValue(SupportBlock), MarchingCubes.DensityTerrain);
+                    job.SupportBlocks++;
+                    if (manhole && vertical)
+                    {
+                        newSupport = below;
+                    }
+                }
+            }
+
+            // Manhole: the machine rides on one support voxel that follows it up; the shaft behind stays open.
+            if (job.SupportPos.HasValue && (!newSupport.HasValue || job.SupportPos.Value != newSupport.Value))
+            {
+                var old = job.SupportPos.Value;
+                if (!changes.ContainsKey(old))
+                {
+                    order.Add(old);
+                }
+
+                changes[old] = new BlockChangeInfo(old, BlockValue.Air, MarchingCubes.DensityAir);
+            }
+
+            job.SupportPos = newSupport;
+
+            if (manhole)
+            {
+                // Ladder up the centre of the back wall of the 3x3 interior. Lining, floor and lid come in the final pass.
+                var face = job.ManholeFace;
+                var ladderBv = Block.GetBlockValue(LadderBlock);
+                // The ladder's open side faces the interior: rotation 0 faces +Z, 1 faces +X, 2 faces -Z, 3 faces -X.
+                ladderBv.rotation = LadderRot(face);
+                foreach (var cell in cells)
+                {
+                    if (cell == ShaftCell(next, face, 0, 1, cell.y) && (job.ShaftCapY == int.MinValue || cell.y < job.ShaftCapY))
+                    {
+                        if (!changes.ContainsKey(cell))
+                        {
+                            order.Add(cell);
+                        }
+
+                        changes[cell] = new BlockChangeInfo(cell, ladderBv, MarchingCubes.DensityAir);
+                    }
+                }
+
+                job.ShaftLo = Math.Min(job.ShaftLo, Math.Min(pos.y, next.y));
+                job.ShaftHi = Math.Max(job.ShaftHi, Math.Max(pos.y, next.y) + 2);
+            }
 
             var list = new List<BlockChangeInfo>(order.Count);
             foreach (var key in order)
@@ -427,6 +597,250 @@ namespace TunnelBoringMod
             job.Pending = null;
             job.HasPrevStamp = true;
             job.Steps++;
+            if (atSurface)
+            {
+                Finish(job, JobState.Done, "reached the surface");
+            }
+        }
+
+        // ---- manhole shaft geometry ----
+        // Local frame: u runs toward the back wall (the tunnel's heading snapped to N/E/S/W), l runs across it.
+        // Footprint l -2..2, u -2..2; interior l -1..1, u -1..1 (3x3); ring = the rest, one block thick.
+        // The console sits at the centre (0,0); the ladder at (0,1), the middle of the 3-wide back wall.
+
+        private static void Basis(int face, out int fx, out int fz, out int rx, out int rz)
+        {
+            fx = face == 1 ? 1 : face == 3 ? -1 : 0;
+            fz = face == 0 ? 1 : face == 2 ? -1 : 0;
+            rx = fz;
+            rz = -fx;
+        }
+
+        private static Vector3i ShaftCell(Vector3i center, int face, int l, int u, int y)
+        {
+            int fx, fz, rx, rz;
+            Basis(face, out fx, out fz, out rx, out rz);
+            return new Vector3i(center.x + u * fx + l * rx, y, center.z + u * fz + l * rz);
+        }
+
+        private static void AddShaftFloor(World world, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int y)
+        {
+            if (y < 1)
+            {
+                return;
+            }
+
+            var cube = Block.GetBlockValue(LiningBlock);
+            for (var l = -2; l <= 2; l++)
+            {
+                for (var u = -2; u <= 2; u++)
+                {
+                    var cell = ShaftCell(center, face, l, u, y);
+                    if (world.GetChunkFromWorldPos(cell) == null)
+                    {
+                        continue;
+                    }
+
+                    var bv = world.GetBlock(cell);
+                    if (!bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock")
+                    {
+                        continue;
+                    }
+
+                    if (!changes.ContainsKey(cell))
+                    {
+                        order.Add(cell);
+                    }
+
+                    changes[cell] = new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir);
+                }
+            }
+        }
+
+        /// <summary>The ladder's open side faces the interior: rotation 0 faces +Z, 1 faces +X, 2 faces -Z, 3 faces -X.</summary>
+        private static byte LadderRot(int face)
+        {
+            return (byte)(((face + 2 + LadderRotation) % 4 + 4) % 4);
+        }
+
+        /// <summary>Which wall the ladder is on: continue an existing ladder next to the console, else face the tunnel's heading.</summary>
+        private static int DetectFace(World world, Vector3i pos, double yaw)
+        {
+            for (var y = pos.y - 2; y <= pos.y + 2; y++)
+            {
+                for (var f = 0; f < 4; f++)
+                {
+                    var c = ShaftCell(pos, f, 0, 1, y);
+                    if (world.GetChunkFromWorldPos(c) == null)
+                    {
+                        continue;
+                    }
+
+                    var bv = world.GetBlock(c);
+                    if (!bv.isair && bv.Block.GetBlockName() == LadderBlock)
+                    {
+                        return f;
+                    }
+                }
+            }
+
+            return (((int)Math.Round(yaw / 90.0) % 4) + 4) % 4;
+        }
+
+        /// <summary>Is there a doorway (two open cells high) through the lining ring at this layer?</summary>
+        private static bool IsJunction(World world, Vector3i center, int face, int y)
+        {
+            for (var i = -1; i <= 1; i++)
+            {
+                var doors = new[] { ShaftCell(center, face, i, -2, y), ShaftCell(center, face, i, 2, y), ShaftCell(center, face, -2, i, y), ShaftCell(center, face, 2, i, y) };
+                foreach (var d in doors)
+                {
+                    var up = new Vector3i(d.x, d.y + 1, d.z);
+                    if (world.GetChunkFromWorldPos(d) != null && world.GetBlock(d).isair && world.GetBlock(up).isair)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Final pass for a shaft: concrete lining on the ring (bottom to top, so nothing is ever placed under a block
+        /// that is already standing), a lined floor, and a lid with a hatch over the ladder. Open cells stay open.
+        /// </summary>
+        private static void FinishShaft(BoreJob job)
+        {
+            var world = GameManager.Instance?.World;
+            var face = job.ManholeFace;
+            var lo = job.ShaftLo;
+            var hi = job.ShaftHi;
+            var capY = job.ShaftCapY;
+            job.ManholeFace = -1;
+            job.ShaftLo = int.MaxValue;
+            job.ShaftHi = int.MinValue;
+            job.ShaftCapY = int.MinValue;
+            if (world == null || face < 0 || hi < lo)
+            {
+                return;
+            }
+
+            var center = job.ConsolePos;
+            var changes = new Dictionary<Vector3i, BlockChangeInfo>();
+            var order = new List<Vector3i>();
+            var cube = Block.GetBlockValue(LiningBlock);
+
+            AddShaftFloor(world, changes, order, center, face, lo - 1);
+            var top = capY != int.MinValue ? Math.Min(hi, capY - 1) : hi;
+
+            // One continuous ladder up the middle of the back wall, including layers the machine did not dig itself
+            // (the tunnel level at the start of a shaft, or a box we are continuing from).
+            var ladder = Block.GetBlockValue(LadderBlock);
+            ladder.rotation = LadderRot(face);
+            for (var y = lo; y <= top; y++)
+            {
+                var lc = ShaftCell(center, face, 0, 1, y);
+                if (y >= 1 && world.GetChunkFromWorldPos(lc) != null && world.GetBlock(lc).isair)
+                {
+                    order.Add(lc);
+                    changes[lc] = new BlockChangeInfo(lc, ladder, MarchingCubes.DensityAir);
+                }
+            }
+
+            // Platforms: where a tunnel opens into the shaft, floor over the interior except the ladder cell, so you can
+            // step off the ladder, walk through the doorway and climb on (or arrive and carry on down).
+            for (var y = lo + 1; y <= top; y++)
+            {
+                if (!IsJunction(world, center, face, y))
+                {
+                    continue;
+                }
+
+                for (var l = -1; l <= 1; l++)
+                {
+                    for (var u = -1; u <= 1; u++)
+                    {
+                        if (l == 0 && u == 1)
+                        {
+                            continue; // the ladder stays open
+                        }
+
+                        var pc = ShaftCell(center, face, l, u, y - 1);
+                        if (world.GetChunkFromWorldPos(pc) != null && world.GetBlock(pc).isair && !changes.ContainsKey(pc))
+                        {
+                            order.Add(pc);
+                            changes[pc] = new BlockChangeInfo(pc, cube, MarchingCubes.DensityAir);
+                        }
+                    }
+                }
+            }
+
+            for (var y = lo; y <= hi; y++)
+            {
+                for (var l = -2; l <= 2; l++)
+                {
+                    for (var u = -2; u <= 2; u++)
+                    {
+                        if (Math.Abs(l) <= 1 && Math.Abs(u) <= 1)
+                        {
+                            continue; // the open interior
+                        }
+
+                        var cell = ShaftCell(center, face, l, u, y);
+                        if (y < 1 || world.GetChunkFromWorldPos(cell) == null)
+                        {
+                            continue;
+                        }
+
+                        var bv = world.GetBlock(cell);
+                        if (bv.isair || bv.Block.GetBlockName() == LiningBlock || (bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock"))
+                        {
+                            continue; // open (tunnel entry, caves, above ground) or bedrock: leave it
+                        }
+
+                        order.Add(cell);
+                        changes[cell] = new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir);
+                    }
+                }
+            }
+
+            if (capY != int.MinValue)
+            {
+                var hatch = Block.GetBlockValue(HatchBlock);
+                for (var l = -2; l <= 2; l++)
+                {
+                    for (var u = -2; u <= 2; u++)
+                    {
+                        var cell = ShaftCell(center, face, l, u, capY);
+                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockTunnelBoringConsole)
+                        {
+                            continue;
+                        }
+
+                        if (!changes.ContainsKey(cell))
+                        {
+                            order.Add(cell);
+                        }
+
+                        changes[cell] = new BlockChangeInfo(cell, (l == 0 && u == 1) ? hatch : cube, MarchingCubes.DensityAir);
+                    }
+                }
+            }
+
+            if (order.Count == 0)
+            {
+                return;
+            }
+
+            var list = new List<BlockChangeInfo>(order.Count);
+            foreach (var key in order)
+            {
+                list.Add(changes[key]);
+            }
+
+            GameManager.Instance.SetBlocksRPC(list);
+            AddEvent("Shaft lined: " + (hi - lo + 1) + " layers");
         }
 
         /// <summary>Add the stamp's cells around <paramref name="center"/>, skipping ones already inside the previous stamp.</summary>

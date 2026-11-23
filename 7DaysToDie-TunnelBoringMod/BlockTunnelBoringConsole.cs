@@ -43,6 +43,13 @@ namespace TunnelBoringMod
             switch (_commandName)
             {
                 case CmdStart:
+                    if (!BoringService.ProgramChosen)
+                    {
+                        GameManager.ShowTooltip(_player, "Set up a boring program first.");
+                        XUiC_TbmWindow.Open(_player, _blockPos);
+                        return true;
+                    }
+
                     BoringService.RequestStart(_blockPos, _player);
                     return true;
                 case CmdStop:

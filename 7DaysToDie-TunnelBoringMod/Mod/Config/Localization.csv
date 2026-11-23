@@ -5,3 +5,5 @@ blockcommand_tbmStart,UI,Radial blockcommand,,,Start Boring
 blockcommand_tbmStop,UI,Radial blockcommand,,,Stop Boring
 tbmConsolePrompt,UI,HUD,,,Press {0} to operate {1}
 blockcommand_tbmProgram,UI,Radial blockcommand,,,Program Window
+tbmLining,blocks,Block,,,Boring Machine Lining
+tbmLiningDesc,blocks,Block,,,"Reinforced concrete lining placed by the tunnel boring machine; it keeps its stability when placed."

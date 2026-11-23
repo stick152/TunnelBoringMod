@@ -1,0 +1,103 @@
+# Tunnel Boring Machine — Roadmap and status
+
+Single place for "where are we and what is left". Design rationale and engine findings live in `Design.md`; this file tracks status, backlog and test checklists. Update it whenever a slice is finished or a new request comes in.
+
+Last updated: 2026-11-23.
+
+## Phase status
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Scaffold: net48, refs, ModInfo, deploy, git | Done |
+| 1 | Proof of dig: console block, 3x3 bore, server-side | Done, play-tested |
+| 2a | Program/path/profile model, stop conditions, pause rule, text programs, `tbm` command | Done, play-tested, pushed |
+| 2b | Persistence (`TunnelBoringMod.jobs.txt`, stable job IDs, event log) | Done, play-tested, pushed |
+| 2c | XUi window | In progress (see below). First slice pushed (`98ed789`); everything after is **uncommitted** |
+| 3 | Storage output, ground overflow, multiplayer-safe, status replication to clients | Not started |
+| 4 | Upgrades (5x5 / 7x7, head tiers), recipes, progression, power/fuel | Not started |
+| 5 | Auto-smelt, tunnel lining (round / half-round / square), Ashen Rails track laying | Not started |
+| 6 | Real model, spinning head, animation (asset bundles) | Not started |
+
+## Phase 2c: window (in progress)
+
+Done (built; play-tested unless noted):
+- Window opens from the console radial ("Program Window"); buttons, steppers and Esc/Close work.
+- Segment queue with a **separate draft editor**: edits change the draft only; Add appends it, Update writes it to the selected entry, Delete / Move Up / Move Down / `< Seg` `Seg >`. The `>` is only a cursor. Start runs exactly the listed queue.
+- Type box: Go, Turn, Slope, Manhole Up, Manhole Down; per-type steppers; step-size box (1/5/10/50/100).
+- Raw program text field kept in sync both ways; OK/Invalid check; preset buttons.
+- The queue is published as the selected program, so the radial Start and the window agree. Radial Start with no program opens the window.
+- Window opens empty (restores the last queue of the session); it never auto-loads a preset.
+
+To do:
+- [ ] Path preview (runtime-drawn side/plan view) and gauges.
+- [ ] Saved-program picker. **Open decision:** programs per console or per player.
+- [ ] Live job status for remote clients (needs server replication, see Phase 3). Today status is shown only on the server / single-player (`tbm status`).
+- [ ] Check window size on smaller screens (it is 690 px tall).
+- [ ] Rail-ready constraints expressed in a program (open question).
+
+## Manholes / shafts (added during 2c)
+
+Program tokens: `M` / `MU` up, `MD` down; metres or `*` (`M*` = to the surface, `MD*` = to the bedrock layer). Shaft = 3x3 interior, square to N/E/S/W, one-block lining ring, ladder centred on the back wall (3-wide face), lid with hatch flush with the surface, lined floor at the bottom.
+
+Behaviour (built, partly play-tested):
+- Digging is a plain 3x3 vertical bore with the ladder placed as it goes. **Lining is a final pass, bottom to top** (placing lining while digging made the stability system collapse blocks into rubble).
+- Lining block is our own `tbmLining` (`StabilityFull`). Terrain voxels and the console support follow the machine.
+- Support: the console rides on one terrain voxel (terrain is exempt from structural stability) that follows it up; level/sloped moves get a terrain floor across the bore width when the floor would be air.
+- Lid height = median ground height of the 25 columns under the shaft, flush with the top ground layer.
+- A new shaft inherits the side of an existing ladder next to the console; the final pass fills ladder gaps and builds **platforms** (floor except the ladder cell) at every layer where a tunnel opens into the shaft, so you can step off the ladder, cross, and carry on.
+
+Needs testing:
+- [ ] `MD20 F10 MD20`: platform at the first tunnel level, continuous ladder, second shaft's ladder side.
+- [ ] `M*` from below ground: interior dug to one layer under the lid, hatch flush, ladder reaches it.
+- [ ] Ladder facing (`tbm ladder <0..31>` calibrates an offset; derived from vanilla placement logic, unverified).
+- [ ] Hatch rotation / opening direction; hatch over the ladder cell.
+- [ ] Climb a bounded shaft (`M20`) that does not reach the surface (no lid, dead end at the top).
+
+Backlog:
+- [ ] Smooth / beveled edges on the lid collar (vanilla beveled or rounded shapes; needs rotation research). Lid is currently a 5x5 flat slab (3x3 interior plus ring) so it has something to rest on.
+- [ ] Junction blocks at shaft bases: 1-, 2-, 3- and 4-way boxes.
+- [ ] Platform / doorway handling when a later tunnel is bored through an existing shaft (today platforms are built only by the shaft's own final pass).
+- [ ] Guard rails or fall protection around platforms.
+- [ ] Climb/descend through every junction and terminal as a checked guarantee (a validation pass that walks the shaft and reports gaps).
+- [ ] Optional: 1-wide ladder tube variant.
+- [ ] Support/lining/ladder/hatch cost from machine storage (Phase 3/4); free for now.
+- [ ] Remove or clean the `Bore5` leftovers (unused profile constant).
+
+## Known limits / small issues
+- Diagonal tunnels come out wider than 3 across (the profile is an axis-aligned box swept along the path).
+- Step rate fixed at one step per 0.5 s.
+- Pause/resume events can spam if a player oscillates at the 48 m range.
+- Climbs leave terrain support voxels under the machine's path on slopes (intended; floor).
+- Everything uncommitted since `98ed789`: segment editor, manholes, support voxels, `tbmLining`, fixes.
+
+## Phase 3: storage and multiplayer
+- [ ] Output to adjacent storage, ground overflow.
+- [ ] Replicate job status to clients (window shows live state on remote clients).
+- [ ] Verify drops land correctly; `itemsDropped` redirect still unverified.
+- [ ] Multiplayer / dedicated server test pass.
+
+## Phase 4: upgrades, recipes, power
+- [ ] Bore sizes 3x3 / 5x5 / 7x7, cutting-head tiers (speed vs block hardness).
+- [ ] Recipes, progression, unlocks, power/fuel.
+- [ ] Material costs (supports, lining, ladders, hatches, rail pieces).
+
+## Phase 5: smelt, lining, rails
+- [ ] Auto-smelt (vanilla forge recipes).
+- [ ] Tunnel lining with vanilla shapes (`3mTunnelCenter`, `3mTubeCenter`, `cube5mArch*`, `cube5mRound*`); round / half-round / square finishes.
+- [ ] Ashen Rails soft dependency: detect `AshenRails`, look blocks up by name, read `AD2RailPlanner` first. A 90-degree curve needs the full 32-cell wedge cleared; prefer 45-degree pieces (see `Design.md`).
+
+## Phase 6: model and animation
+- [ ] Real machine model, spinning cutting head, animation.
+
+## Open questions
+- Saved programs: per console or per player.
+- How rail-ready constraints are expressed in a program.
+- Lid size (5x5 slab now vs a bare 3x3 cap).
+
+## Decisions log
+See `Design.md` ("Open questions" section) for the dated decisions: whole machine travels, no power until Phase 4, server-authoritative, stand-in console block `controlPanelBase01`, queue = list of segments, AFK-near-machine pause rule, persistence in our own save file, build order path -> persistence -> rich UI.
+Added during 2c: shafts are 3x3 interior, square to the compass, ladder on the centre of the 3-wide back wall, lid flush with the surface, hatch above the ladder; lining as a final pass.
+
+## Process notes
+- Ask before anything outward-facing (pushes); local edits are fine.
+- Test in game after each slice; record the result here.

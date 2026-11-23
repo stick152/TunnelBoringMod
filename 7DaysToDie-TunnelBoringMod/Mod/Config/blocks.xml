@@ -9,5 +9,21 @@
 			<property name="CreativeMode" value="Player"/>
 			<property name="SortOrder2" value="0900"/>
 		</block>
+
+		<!-- Manhole / tunnel lining. StabilityFull keeps it from collapsing into rubble when the machine places it. -->
+		<block name="tbmLining">
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="tbmLiningDesc"/>
+			<property name="DisplayType" value="blockHardened"/>
+			<property name="Material" value="Mconcrete_shapes"/>
+			<property name="Texture" value="8"/>
+			<property name="Path" value="solid"/>
+			<property name="StabilityFull" value="true"/>
+			<property name="MaxDamage" value="1500"/>
+			<drop event="Harvest" name="resourceRockSmall" count="25" tag="allHarvest,perkJunkMiner"/>
+			<drop event="Destroy" count="0"/>
+			<property name="SortOrder1" value="S030"/>
+			<property name="SortOrder2" value="0901"/>
+		</block>
 	</append>
 </configs>

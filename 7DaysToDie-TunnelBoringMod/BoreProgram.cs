@@ -9,7 +9,7 @@ namespace TunnelBoringMod
     public enum SegmentKind { Go, Turn, Slope }
 
     /// <summary>Go directions: absolute compass headings, Forward (keep heading), or vertical.</summary>
-    public enum GoDir { Forward, North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest, Up, Down }
+    public enum GoDir { Forward, North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest, Up, Down, Manhole, ManholeDown }
 
     /// <summary>One step of a boring program. Length 0 means "until a stop condition ends it".</summary>
     public sealed class Segment
@@ -41,7 +41,7 @@ namespace TunnelBoringMod
 
         private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex TurnRx = new Regex(@"^([LR])(\d+)/(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D|MD|MU|M)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public readonly List<Segment> Segments = new List<Segment>();
 
@@ -179,6 +179,9 @@ namespace TunnelBoringMod
                 case "NW": return GoDir.NorthWest;
                 case "U": return GoDir.Up;
                 case "D": return GoDir.Down;
+                case "M":
+                case "MU": return GoDir.Manhole;
+                case "MD": return GoDir.ManholeDown;
                 default: return GoDir.Forward;
             }
         }
@@ -197,6 +200,8 @@ namespace TunnelBoringMod
                 case GoDir.NorthWest: return "NW";
                 case GoDir.Up: return "U";
                 case GoDir.Down: return "D";
+                case GoDir.Manhole: return "M";
+                case GoDir.ManholeDown: return "MD";
                 default: return "F";
             }
         }

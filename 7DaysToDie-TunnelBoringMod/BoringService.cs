@@ -10,23 +10,34 @@ namespace TunnelBoringMod
         private static int presetIndex;
         private static string customProgram;
 
+        public static bool ProgramChosen { get; private set; }
+
+        public static void ClearProgram()
+        {
+            customProgram = null;
+            ProgramChosen = false;
+        }
+
         public static string SelectedProgram => customProgram ?? BorePresets.All[presetIndex].Text;
         public static string SelectedName => customProgram != null ? "Custom: " + customProgram : BorePresets.All[presetIndex].Name + " (" + BorePresets.All[presetIndex].Text + ")";
 
         public static void SelectNextPreset()
         {
             customProgram = null;
+            ProgramChosen = true;
             presetIndex = (presetIndex + 1) % BorePresets.All.Length;
         }
 
         public static void SelectCustom(string text)
         {
             customProgram = text;
+            ProgramChosen = true;
         }
 
         public static void SelectPreset(int index)
         {
             customProgram = null;
+            ProgramChosen = true;
             presetIndex = ((index % BorePresets.All.Length) + BorePresets.All.Length) % BorePresets.All.Length;
         }
 

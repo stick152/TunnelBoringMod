@@ -41,6 +41,8 @@ namespace TunnelBoringMod
         public bool Done;
         public double Pitch;             // degrees, for display
         public long CellsWalked;
+        public bool LastWasManhole;      // the last cell returned by TryNext came from an M (manhole) segment
+        public bool LastManholeDown;     // ... and that manhole goes down (MD)
 
         private bool segStarted;
 
@@ -64,6 +66,9 @@ namespace TunnelBoringMod
             cell = Current;
             while (!Done)
             {
+                var cur = program.Segments[SegIndex];
+                var manhole = cur.Kind == SegmentKind.Go && (cur.Dir == GoDir.Manhole || cur.Dir == GoDir.ManholeDown);
+                var manholeDown = manhole && cur.Dir == GoDir.ManholeDown;
                 MicroStep();
                 var c = new Cell(Round(X), Round(Y), Round(Z));
                 if (!c.Equals(Current))
@@ -71,6 +76,8 @@ namespace TunnelBoringMod
                     Current = c;
                     cell = c;
                     CellsWalked++;
+                    LastWasManhole = manhole;
+                    LastManholeDown = manholeDown;
                     return true;
                 }
             }
@@ -103,20 +110,20 @@ namespace TunnelBoringMod
             if (!segStarted)
             {
                 segStarted = true;
-                if (seg.Dir != GoDir.Forward && seg.Dir != GoDir.Up && seg.Dir != GoDir.Down)
+                if (seg.Dir != GoDir.Forward && seg.Dir != GoDir.Up && seg.Dir != GoDir.Down && seg.Dir != GoDir.Manhole && seg.Dir != GoDir.ManholeDown)
                 {
                     Yaw = (int)(seg.Dir - GoDir.North) * 45.0;
                 }
 
-                Pitch = seg.Dir == GoDir.Up ? 90 : seg.Dir == GoDir.Down ? -90 : 0;
+                Pitch = (seg.Dir == GoDir.Up || seg.Dir == GoDir.Manhole) ? 90 : (seg.Dir == GoDir.Down || seg.Dir == GoDir.ManholeDown) ? -90 : 0;
             }
 
             var amount = seg.Length == 0 ? Micro : Math.Min(Micro, seg.Length - SegProgress);
-            if (seg.Dir == GoDir.Up)
+            if (seg.Dir == GoDir.Up || seg.Dir == GoDir.Manhole)
             {
                 Y += amount;
             }
-            else if (seg.Dir == GoDir.Down)
+            else if (seg.Dir == GoDir.Down || seg.Dir == GoDir.ManholeDown)
             {
                 Y -= amount;
             }

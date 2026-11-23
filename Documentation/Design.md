@@ -16,7 +16,7 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 2. Programs, persistence and UI, in sub-phases (decided 2026-11-23):
    - 2a: path/profile/program model, stop conditions, pause-when-no-player-near, text programs (F1 `tbm` command + radial preset cycling). **Done, play-tested, pushed.**
    - 2b: persistence (own save file `TunnelBoringMod.jobs.txt` in the save-game dir, stable job IDs, event log in `tbm status`). **Done, play-tested, pushed.**
-   - 2c (in progress; first slice = window with program field, preset buttons, start/stop): XUi window (queue list, stepper boxes, runtime-drawn path preview, gauges, saved-program picker).
+   - 2c (in progress; see `Roadmap.md`): XUi window with a draft segment editor and queue; manhole shafts added. Path preview, gauges and saved-program picker still to do.
 3. Output to adjacent storage, ground overflow, multiplayer-safe.
 4. Upgrades, recipes, progression, power/fuel.
 5. Auto-smelt + lining.
@@ -29,6 +29,8 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 - Programs are text (`BoreProgram`): the same string is the save format, the network payload and the future UI's output.
 - Directions are relative where possible (turns, F = forward) so saved programs are reusable anywhere; the start heading is the player's facing snapped to 45 degrees.
 - Spread removal across ticks (7x7 = 49 blocks/slice); only the *new* cells of the stamp are processed each step.
+
+> Status, backlog and test checklists live in `Roadmap.md`.
 
 ## Program syntax (Phase 2a)
 Tokens separated by spaces, e.g. `N1000 NE500 D5 L90/8 F50 D1:4x*`.
@@ -99,3 +101,14 @@ Decompiled source lives outside the repo: `C:\Users\edwar\repo\_decompiled\Assem
 - `AD2RailPlacement.CheckPiece` itself only checks the rail cells: y 1..253 and chunk loaded, cell air or replaceable, not trader-protected, claim rights, no collider (entities) on the cells, and the parent `CanPlaceBlockAt`. Ground rule: every rail cell needs a full-top solid block directly below (`HasFullTop`: terrain or solid cube); ramps need matching support shapes; `RailSupportAny` pieces also accept air with solid two below.
 - Implication for a rail-ready bore: a 90-degree turn must clear the full 7x7 wedge (plus floor support under rail cells), not just the 3-wide tunnel; prefer 45-degree curves (auto cells) where possible.
 - Checked against the 3.4.1.3 "Hotfix RailColliders" DLL (decompiled to `_decompiled/AD2Railroads_hotfix`; the earlier `AD2Railroads` folder is the 3.3.4.0 DLL). The only difference is one added line in `BlockAD2RailTrack` (collider child gets a `RootTransformRefParent`), so placement and clearance rules are unchanged. The hotfix ships only the DLL; block XML still comes from the 3.3.4.0 mod folder in Vortex.
+
+## Manhole shafts (added during 2c, 2026-11-23)
+- Tokens: `M` / `MU` up, `MD` down, metres or `*` (`M*` to the surface, `MD*` to the bedrock layer). Segments of kind Go with `GoDir.Manhole` / `GoDir.ManholeDown`.
+- Shape: 3x3 interior, square to N/E/S/W (local frame: `u` toward the back wall = tunnel heading snapped to a cardinal, `l` across). Console at the centre, ladder at `(0,1)` = middle of the 3-wide back wall, one-block lining ring (5x5 outside), lined floor, lid.
+- Digging is a plain vertical 3x3 bore with the ladder placed as it goes. **Lining is a final pass, bottom to top** (`FinishShaft`): placing lining under blocks that already stand makes the stability system re-run upward and collapse the top row. Own block `tbmLining` has `StabilityFull`.
+- Console support: the machine rides on one terrain voxel (terrain is exempt from structural stability); level / sloped moves get a terrain floor across the bore width where the floor would be air.
+- Terrain is a density field: placing a block with the plain `BlockChangeInfo(pos, bv)` constructor leaves the old rock density, which bulges into the cell. Always pass `MarchingCubes.DensityAir` when placing blocks over rock.
+- `World.GetHeight(x, z)` is the first empty layer above the topmost block. Lid layer = median over the 25 shaft columns minus 1, flush with the top ground layer.
+- Ladder rotation follows vanilla `TowardsPlacerInverted`: the ladder faces its placer (0 faces +Z, 1 +X, 2 -Z, 3 -X). `tbm ladder <n>` adds a calibration offset.
+- Continuing from an existing box: a new shaft inherits the side of an existing ladder next to the console; the final pass fills ladder gaps and adds platforms (floor except the ladder cell) at every layer where a doorway opens into the shaft.
+- Lining `tbmLining` and ladders/hatch (`ladderSteel`, `manholeHatch`) are free for now; costs come with storage (Phase 3/4).

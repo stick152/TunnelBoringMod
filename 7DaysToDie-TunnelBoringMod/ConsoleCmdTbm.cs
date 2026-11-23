@@ -49,6 +49,18 @@ namespace TunnelBoringMod
                     Say("Selected: " + BoringService.SelectedName);
                     return;
 
+                case "ladder":
+                    int rot;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out rot) || rot < 0 || rot > 31)
+                    {
+                        Say("Ladder rotation is " + BoringJobs.LadderRotation + ". Usage: tbm ladder <0..31> (server / single-player)");
+                        return;
+                    }
+
+                    BoringJobs.LadderRotation = rot;
+                    Say("Ladder rotation set to " + rot);
+                    return;
+
                 case "list":
                     for (var i = 0; i < BorePresets.All.Length; i++)
                     {

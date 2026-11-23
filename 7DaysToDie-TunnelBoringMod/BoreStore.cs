@@ -53,6 +53,13 @@ namespace TunnelBoringMod
                     Field(sb, "walked", w.CellsWalked);
                     Field(sb, "started", w.SegmentStarted ? 1 : 0);
                     Field(sb, "done", w.Done ? 1 : 0);
+                    Field(sb, "pman", j.PendingManhole ? 1 : 0);
+                    Field(sb, "pdown", j.PendingDown ? 1 : 0);
+                    Field(sb, "mface", j.ManholeFace);
+                    Field(sb, "slo", j.ShaftLo);
+                    Field(sb, "shi", j.ShaftHi);
+                    Field(sb, "capy", j.ShaftCapY);
+                    Field(sb, "sup", j.SupportPos.HasValue ? j.SupportPos.Value.x + "," + j.SupportPos.Value.y + "," + j.SupportPos.Value.z : "");
                     sb.Append('\n');
                 }
 
@@ -165,6 +172,23 @@ namespace TunnelBoringMod
                     HasPrevStamp = f["prev"] == "1",
                     State = JobState.Paused, // re-checked against nearby players on the first tick
                 };
+                string pman;
+                job.PendingManhole = f.TryGetValue("pman", out pman) && pman == "1";
+                string pdown;
+                job.PendingDown = f.TryGetValue("pdown", out pdown) && pdown == "1";
+                string mface;
+                job.ManholeFace = f.TryGetValue("mface", out mface) ? int.Parse(mface, Inv) : -1;
+                string sv;
+                if (f.TryGetValue("slo", out sv)) { job.ShaftLo = int.Parse(sv, Inv); }
+                if (f.TryGetValue("shi", out sv)) { job.ShaftHi = int.Parse(sv, Inv); }
+                if (f.TryGetValue("capy", out sv)) { job.ShaftCapY = int.Parse(sv, Inv); }
+                string sup;
+                if (f.TryGetValue("sup", out sup) && sup.Length > 0)
+                {
+                    var sc = Cells(sup);
+                    job.SupportPos = new Vector3i(sc.X, sc.Y, sc.Z);
+                }
+
                 if (f["pending"].Length > 0)
                 {
                     job.Pending = Cells(f["pending"]);
