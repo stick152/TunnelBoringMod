@@ -43,12 +43,12 @@ Behaviour (built, partly play-tested):
 - Digging is a plain 3x3 vertical bore with the ladder placed as it goes. **Lining is a final pass, bottom to top** (placing lining while digging made the stability system collapse blocks into rubble).
 - Lining block is our own `tbmLining` (`StabilityFull`). Terrain voxels and the console support follow the machine.
 - Support: the console rides on one terrain voxel (terrain is exempt from structural stability) that follows it up; level/sloped moves get a terrain floor across the bore width when the floor would be air.
-- Lid height = median ground height of the 25 columns under the shaft, flush with the top ground layer.
+- Lid height = highest real ground block (`GroundTop`: terrain / solid cube, skipping plants) over the 25 columns under the shaft, flush with it. Ring lining only replaces solid ground, never plants.
 - A new shaft inherits the side of an existing ladder next to the console; the final pass fills ladder gaps and builds **platforms** (floor except the ladder cell) at every layer where a tunnel opens into the shaft, so you can step off the ladder, cross, and carry on.
 
 Needs testing:
 - [ ] `MD20 F10 MD20`: platform at the first tunnel level, continuous ladder, second shaft's ladder side.
-- [ ] `M*` from below ground: interior dug to one layer under the lid, hatch flush, ladder reaches it.
+- [x] (down shaft lid flush, play-tested 2026-11-23) lid height fix. [ ] `M*` from below ground: interior dug to one layer under the lid, hatch flush, ladder reaches it.
 - [ ] Ladder facing (`tbm ladder <0..31>` calibrates an offset; derived from vanilla placement logic, unverified).
 - [ ] Hatch rotation / opening direction; hatch over the ladder cell.
 - [ ] Climb a bounded shaft (`M20`) that does not reach the surface (no lid, dead end at the top).

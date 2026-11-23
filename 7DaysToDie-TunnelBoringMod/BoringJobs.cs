@@ -382,10 +382,9 @@ namespace TunnelBoringMod
 
                 if (!down || job.ShaftCapY == int.MinValue)
                 {
-                    // Ground level = the median height of the 25 columns under the shaft: the lid sits flush with the
-                    // surface on level ground and as close as possible on a slope. GetHeight is the first empty layer
-                    // above the topmost block, so the topmost ground layer is height - 1.
-                    var heights = new List<int>();
+                    // Ground level = the highest real ground block over the 25 columns under the shaft. GetHeight is the
+                    // layer of the topmost non-air block (plants and grass included), so GroundTop walks down to solid ground.
+                    var topLayer = 0;
                     for (var sl = -2; sl <= 2; sl++)
                     {
                         for (var su = -2; su <= 2; su++)
@@ -396,12 +395,9 @@ namespace TunnelBoringMod
                                 return; // chunk not loaded: wait
                             }
 
-                            heights.Add(world.GetHeight(col.x, col.z));
+                            topLayer = Math.Max(topLayer, GroundTop(world, col.x, col.z));
                         }
                     }
-
-                    heights.Sort();
-                    var topLayer = heights[heights.Count / 2] - 1;
 
                     if (down)
                     {
@@ -663,6 +659,32 @@ namespace TunnelBoringMod
             return (byte)(((face + 2 + LadderRotation) % 4 + 4) % 4);
         }
 
+        private static bool IsSolidGround(BlockValue bv)
+        {
+            if (bv.isair)
+            {
+                return false;
+            }
+
+            var shape = bv.Block.shape;
+            return shape != null && (shape.IsTerrain() || shape.IsSolidCube);
+        }
+
+        /// <summary>Layer of the topmost solid ground block in a column (skipping grass, plants, trees on top).</summary>
+        private static int GroundTop(World world, int x, int z)
+        {
+            var y = world.GetHeight(x, z);
+            for (var n = 0; n < 24 && y > 1; n++, y--)
+            {
+                if (IsSolidGround(world.GetBlock(new Vector3i(x, y, z))))
+                {
+                    return y;
+                }
+            }
+
+            return y;
+        }
+
         /// <summary>Which wall the ladder is on: continue an existing ladder next to the console, else face the tunnel's heading.</summary>
         private static int DetectFace(World world, Vector3i pos, double yaw)
         {
@@ -776,7 +798,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            for (var y = lo; y <= hi; y++)
+            for (var y = lo; y <= top; y++)
             {
                 for (var l = -2; l <= 2; l++)
                 {
@@ -794,9 +816,9 @@ namespace TunnelBoringMod
                         }
 
                         var bv = world.GetBlock(cell);
-                        if (bv.isair || bv.Block.GetBlockName() == LiningBlock || (bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock"))
+                        if (!IsSolidGround(bv) || bv.Block.GetBlockName() == LiningBlock || (bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock"))
                         {
-                            continue; // open (tunnel entry, caves, above ground) or bedrock: leave it
+                            continue; // open (tunnel entry, caves), plants, or bedrock: leave it
                         }
 
                         order.Add(cell);
