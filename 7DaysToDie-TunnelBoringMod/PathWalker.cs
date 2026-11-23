@@ -1,0 +1,211 @@
+using System;
+
+namespace TunnelBoringMod
+{
+    /// <summary>A voxel coordinate (engine-independent so the path logic can be tested outside the game).</summary>
+    public struct Cell : IEquatable<Cell>
+    {
+        public int X, Y, Z;
+
+        public Cell(int x, int y, int z)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+        }
+
+        public bool Equals(Cell o) => X == o.X && Y == o.Y && Z == o.Z;
+        public override bool Equals(object obj) => obj is Cell c && Equals(c);
+        public override int GetHashCode() => (X * 397 ^ Y) * 397 ^ Z;
+        public override string ToString() => X + "," + Y + "," + Z;
+    }
+
+    /// <summary>
+    /// Walks the centerline of a <see cref="BoreProgram"/> one voxel at a time. Position is tracked in floating
+    /// point and advanced in half-metre micro steps, then rounded to a cell, so consecutive cells never differ by
+    /// more than 1 on any axis (straights, diagonals, arcs and slopes all come out connected).
+    /// Yaw: 0 = north (+Z), 90 = east (+X). The walker is plain data so it can be persisted later.
+    /// </summary>
+    public sealed class PathWalker
+    {
+        private const double Micro = 0.5;
+        private const double Eps = 1e-9;
+
+        private readonly BoreProgram program;
+
+        // Persistable state.
+        public int SegIndex;
+        public double SegProgress;       // metres (Go), horizontal metres (Slope), degrees turned (Turn)
+        public double X, Y, Z, Yaw;
+        public Cell Current;
+        public bool Done;
+        public double Pitch;             // degrees, for display
+        public long CellsWalked;
+
+        private bool segStarted;
+
+        public PathWalker(BoreProgram program, Cell start, double startYaw)
+        {
+            this.program = program;
+            X = start.X;
+            Y = start.Y;
+            Z = start.Z;
+            Yaw = Normalise(startYaw);
+            Current = start;
+            Done = program.Segments.Count == 0;
+        }
+
+        /// <summary>Advance to the next distinct cell. Returns false when the program is complete.</summary>
+        public bool TryNext(out Cell cell)
+        {
+            cell = Current;
+            while (!Done)
+            {
+                MicroStep();
+                var c = new Cell(Round(X), Round(Y), Round(Z));
+                if (!c.Equals(Current))
+                {
+                    Current = c;
+                    cell = c;
+                    CellsWalked++;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>True while the current segment has no length (runs until a stop condition).</summary>
+        public bool InUnlimitedSegment => !Done && program.Segments[SegIndex].Unlimited;
+
+        private void MicroStep()
+        {
+            var seg = program.Segments[SegIndex];
+            switch (seg.Kind)
+            {
+                case SegmentKind.Go:
+                    StepGo(seg);
+                    break;
+                case SegmentKind.Turn:
+                    StepTurn(seg);
+                    break;
+                default:
+                    StepSlope(seg);
+                    break;
+            }
+        }
+
+        private void StepGo(Segment seg)
+        {
+            if (!segStarted)
+            {
+                segStarted = true;
+                if (seg.Dir != GoDir.Forward && seg.Dir != GoDir.Up && seg.Dir != GoDir.Down)
+                {
+                    Yaw = (int)(seg.Dir - GoDir.North) * 45.0;
+                }
+
+                Pitch = seg.Dir == GoDir.Up ? 90 : seg.Dir == GoDir.Down ? -90 : 0;
+            }
+
+            var amount = seg.Length == 0 ? Micro : Math.Min(Micro, seg.Length - SegProgress);
+            if (seg.Dir == GoDir.Up)
+            {
+                Y += amount;
+            }
+            else if (seg.Dir == GoDir.Down)
+            {
+                Y -= amount;
+            }
+            else
+            {
+                X += HeadingX(Yaw) * amount;
+                Z += HeadingZ(Yaw) * amount;
+            }
+
+            SegProgress += amount;
+            if (seg.Length != 0 && SegProgress >= seg.Length - Eps)
+            {
+                NextSegment();
+            }
+        }
+
+        private void StepTurn(Segment seg)
+        {
+            if (!segStarted)
+            {
+                segStarted = true;
+                Pitch = 0;
+            }
+
+            var arcLeft = (seg.Angle - SegProgress) * Math.PI / 180.0 * seg.Radius;
+            var amount = Math.Min(Micro, arcLeft);
+            var dTheta = amount / seg.Radius * 180.0 / Math.PI * (seg.Left ? -1 : 1);
+            var midYaw = Yaw + dTheta / 2;
+            X += HeadingX(midYaw) * amount;
+            Z += HeadingZ(midYaw) * amount;
+            Yaw = Normalise(Yaw + dTheta);
+            SegProgress += Math.Abs(dTheta);
+            if (SegProgress >= seg.Angle - 1e-6)
+            {
+                NextSegment();
+            }
+        }
+
+        private void StepSlope(Segment seg)
+        {
+            if (!segStarted)
+            {
+                segStarted = true;
+                Pitch = Math.Atan2(seg.Rise, seg.Run) * 180.0 / Math.PI * (seg.Ascend ? 1 : -1);
+            }
+
+            var amount = seg.Length == 0 ? Micro : Math.Min(Micro, seg.Length - SegProgress);
+            X += HeadingX(Yaw) * amount;
+            Z += HeadingZ(Yaw) * amount;
+            Y += (seg.Ascend ? 1 : -1) * amount * seg.Rise / seg.Run;
+            SegProgress += amount;
+            if (seg.Length != 0 && SegProgress >= seg.Length - Eps)
+            {
+                NextSegment();
+            }
+        }
+
+        private void NextSegment()
+        {
+            SegIndex++;
+            SegProgress = 0;
+            segStarted = false;
+            if (SegIndex >= program.Segments.Count)
+            {
+                Done = true;
+            }
+        }
+
+        private static int Round(double v) => (int)Math.Floor(v + 0.5 + 1e-6);
+
+        private static double Normalise(double yaw)
+        {
+            yaw %= 360.0;
+            return yaw < 0 ? yaw + 360.0 : yaw;
+        }
+
+        private static double HeadingX(double yaw) => Snap(Math.Sin(yaw * Math.PI / 180.0));
+        private static double HeadingZ(double yaw) => Snap(Math.Cos(yaw * Math.PI / 180.0));
+
+        private static double Snap(double v)
+        {
+            if (Math.Abs(v) < 1e-9)
+            {
+                return 0;
+            }
+
+            if (Math.Abs(Math.Abs(v) - 1) < 1e-9)
+            {
+                return Math.Sign(v);
+            }
+
+            return v;
+        }
+    }
+}

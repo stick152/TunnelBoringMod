@@ -12,11 +12,13 @@ namespace TunnelBoringMod
     {
         private const string CmdStart = "tbmStart";
         private const string CmdStop = "tbmStop";
+        private const string CmdProgram = "tbmProgram";
 
         private readonly BlockActivationCommand[] tbmCmds =
         {
             new BlockActivationCommand(CmdStart, "electric_switch", true),
             new BlockActivationCommand(CmdStop, "electric_switch", true),
+            new BlockActivationCommand(CmdProgram, "electric_switch", true),
         };
 
         public override bool HasBlockActivationCommands(WorldBase _world, BlockValue _blockValue, Vector3i _blockPos, EntityAlive _entityFocusing)
@@ -41,10 +43,14 @@ namespace TunnelBoringMod
             switch (_commandName)
             {
                 case CmdStart:
-                    BoringService.Request(_blockPos, true);
+                    BoringService.RequestStart(_blockPos, _player);
                     return true;
                 case CmdStop:
-                    BoringService.Request(_blockPos, false);
+                    BoringService.RequestStop(_blockPos);
+                    return true;
+                case CmdProgram:
+                    BoringService.SelectNextPreset();
+                    GameManager.ShowTooltip(_player, "Boring program: " + BoringService.SelectedName);
                     return true;
                 default:
                     return false;

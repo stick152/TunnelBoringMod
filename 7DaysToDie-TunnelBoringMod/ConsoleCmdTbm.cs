@@ -1,0 +1,98 @@
+using System.Collections.Generic;
+using System.Text;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// F1 console: "tbm program N100 NE50 D5" sets a custom program for the next Start, "tbm list" shows presets,
+    /// "tbm select &lt;n&gt;" picks one, "tbm status" lists running jobs (server / single-player only).
+    /// </summary>
+    public class ConsoleCmdTbm : ConsoleCmdAbstract
+    {
+        public override bool IsExecuteOnClient => true;
+
+        public override string[] getCommands() => new[] { "tbm" };
+
+        public override string getDescription() => "Tunnel boring machine: choose a boring program, list presets, show job status.";
+
+        public override string getHelp()
+        {
+            return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 D5 L90/8 F50 D1:4x*\n" +
+                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; U/D vertical;\n" +
+                   "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope (rise<=run)\n" +
+                   "tbm list             - show presets\n" +
+                   "tbm select <n>       - pick a preset\n" +
+                   "tbm status           - show running jobs (server / single-player)\n" +
+                   "tbm                  - show the selected program";
+        }
+
+        public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
+        {
+            var sub = _params.Count > 0 ? _params[0].ToLowerInvariant() : "";
+            switch (sub)
+            {
+                case "program":
+                    if (_params.Count < 2)
+                    {
+                        Say("Usage: tbm program <tokens>");
+                        return;
+                    }
+
+                    var text = string.Join(" ", _params.GetRange(1, _params.Count - 1));
+                    if (!BoreProgram.TryParse(text, out var program, out var error))
+                    {
+                        Say("Invalid program: " + error);
+                        return;
+                    }
+
+                    BoringService.SelectCustom(program.ToString());
+                    Say("Selected: " + BoringService.SelectedName);
+                    return;
+
+                case "list":
+                    for (var i = 0; i < BorePresets.All.Length; i++)
+                    {
+                        Say($"{i + 1}. {BorePresets.All[i].Name}  [{BorePresets.All[i].Text}]");
+                    }
+
+                    return;
+
+                case "select":
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out var n) || n < 1 || n > BorePresets.All.Length)
+                    {
+                        Say("Usage: tbm select <1.." + BorePresets.All.Length + ">");
+                        return;
+                    }
+
+                    BoringService.SelectPreset(n - 1);
+                    Say("Selected: " + BoringService.SelectedName);
+                    return;
+
+                case "status":
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    {
+                        Say("Job status is only available on the server / in single-player.");
+                        return;
+                    }
+
+                    var sb = new StringBuilder();
+                    foreach (var job in BoringJobs.All)
+                    {
+                        sb.AppendLine($"Job {job.Id}: {job.State} at {job.ConsolePos}, {job.Steps} m, program '{job.Program}'");
+                    }
+
+                    Say(sb.Length == 0 ? "No running jobs." : sb.ToString().TrimEnd());
+                    return;
+
+                default:
+                    Say("Selected: " + BoringService.SelectedName + "\n(tbm help for usage)");
+                    return;
+            }
+        }
+
+        private static void Say(string line)
+        {
+            SingletonMonoBehaviour<SdtdConsole>.Instance.Output(line);
+        }
+    }
+}

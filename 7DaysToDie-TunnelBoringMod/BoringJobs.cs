@@ -1,94 +1,148 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace TunnelBoringMod
 {
+    /// <summary>Cross-section of the bore, stamped around the console (which sits on the tunnel floor, centred).</summary>
+    public sealed class BoreProfile
+    {
+        public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
+
+        public readonly int HalfWidth;
+        public readonly int Height;
+
+        public BoreProfile(int halfWidth, int height)
+        {
+            HalfWidth = halfWidth;
+            Height = height;
+        }
+
+        /// <summary>Is the cell inside the stamp placed with its floor-centre at <paramref name="center"/>?</summary>
+        public bool Contains(Vector3i cell, Vector3i center)
+        {
+            return Math.Abs(cell.x - center.x) <= HalfWidth
+                   && Math.Abs(cell.z - center.z) <= HalfWidth
+                   && cell.y >= center.y
+                   && cell.y < center.y + Height;
+        }
+    }
+
+    public enum JobState { Running, Paused, Done, Blocked, Aborted }
+
+    public sealed class BoreJob
+    {
+        public int Id;
+        public int OwnerEntityId;
+        public Vector3i ConsolePos;
+        public BoreProgram Program;
+        public PathWalker Walker;
+        public BoreProfile Profile = BoreProfile.Bore3;
+        public JobState State = JobState.Running;
+        public string Reason = "";
+        public int Steps;
+        public float NextStep;
+        public bool HasPrevStamp;
+        public Cell? Pending;      // next path cell, fetched but not yet dug (waiting on chunks etc.)
+    }
+
     /// <summary>
-    /// Server-side boring jobs (Phase 1: fixed 3x3 bore heading north (+Z), in-memory only).
-    /// Each step digs the slice ahead (dropping the vanilla Harvest drops of each block), then moves the
-    /// console one voxel forward into the opened slice.
+    /// Server-side boring jobs. A job walks a <see cref="BoreProgram"/> path one cell per step, digging the new
+    /// part of the bore stamp (dropping vanilla Harvest drops) and moving the console into the opened cell.
+    /// Jobs pause while no player is near, and stop with a reason when they hit bedrock, protection or water.
+    /// In-memory only (persistence is Phase 2b).
     /// </summary>
     public static class BoringJobs
     {
-        private const int BoreHalfWidth = 1;   // 3 wide: x-1..x+1
-        private const int BoreHeight = 3;      // y..y+2 (console sits on the tunnel floor)
-        private const int MaxSlices = 20;
         private const float StepInterval = 0.5f;
-        private const int MinY = 3;            // stay clear of the bedrock layer
+        private const int MinY = 3;                  // stay clear of the bedrock layer
+        private const float PauseRange = 48f;        // a player must be this close to keep the machine running
+        private const int MaxSteps = 4000;           // hard cap per job, for unlimited segments
+        private const int NearestStopRange = 24;
 
-        private class Job
+        private static readonly Dictionary<int, BoreJob> Jobs = new Dictionary<int, BoreJob>();
+        private static readonly List<int> Finished = new List<int>();
+        private static int nextId = 1;
+
+        public static IEnumerable<BoreJob> All => Jobs.Values;
+
+        public static void Clear()
         {
-            public Vector3i Pos;
-            public int Remaining = MaxSlices;
-            public bool SideCellsDone;
-            public float NextStep;
+            Jobs.Clear();
         }
 
-        private static readonly Dictionary<Vector3i, Job> Jobs = new Dictionary<Vector3i, Job>();
-        private static readonly List<Vector3i> Finished = new List<Vector3i>();
-
-        public static void Handle(World world, Vector3i pos, bool start)
+        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId)
         {
-            if (!start)
-            {
-                var key = FindJobKey(pos);
-                if (key.HasValue && Jobs.Remove(key.Value))
-                {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job at {key.Value} stopped by player (requested at {pos})");
-                }
-                else
-                {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Stop requested at {pos}: no running job nearby");
-                }
-                return;
-            }
-
-            var bv = world.GetBlock(pos);
-            if (!(bv.Block is BlockTunnelBoringConsole))
+            if (!(world.GetBlock(pos).Block is BlockTunnelBoringConsole))
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Start rejected: no console at {pos}");
                 return;
             }
 
-            if (Jobs.ContainsKey(pos))
+            if (FindJob(pos, 0) != null)
             {
+                Notify(ownerEntityId, "The boring machine is already running.");
                 return;
             }
 
-            Jobs[pos] = new Job { Pos = pos, NextStep = Time.time };
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job started at {pos} ({MaxSlices} slices)");
-        }
-
-        /// <summary>
-        /// The console moves every step, so a command issued from a radial menu can carry a stale position.
-        /// Match the exact job first, otherwise the nearest job within reach of the requested position.
-        /// </summary>
-        private static Vector3i? FindJobKey(Vector3i pos)
-        {
-            if (Jobs.ContainsKey(pos))
+            if (!BoreProgram.TryParse(programText, out var program, out var error))
             {
-                return pos;
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Start rejected at {pos}: bad program '{programText}': {error}");
+                Notify(ownerEntityId, "Invalid boring program: " + error);
+                return;
             }
 
-            Vector3i? best = null;
-            var bestDistSq = (MaxSlices + 2) * (MaxSlices + 2);
-            foreach (var key in Jobs.Keys)
+            var yaw = (((yawIndex % 8) + 8) % 8) * 45.0;
+            var job = new BoreJob
             {
-                var d = key - pos;
+                Id = nextId++,
+                OwnerEntityId = ownerEntityId,
+                ConsolePos = pos,
+                Program = program,
+                Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw),
+                NextStep = Time.time,
+            };
+            Jobs[job.Id] = job;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
+            Notify(ownerEntityId, "Boring started: " + program);
+        }
+
+        public static void Stop(Vector3i pos)
+        {
+            var job = FindJob(pos, NearestStopRange);
+            if (job == null)
+            {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Stop requested at {pos}: no running job nearby");
+                return;
+            }
+
+            Jobs.Remove(job.Id);
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} stopped by player after {job.Steps} steps (requested at {pos})");
+            Notify(job.OwnerEntityId, "Boring stopped after " + job.Steps + " m.");
+        }
+
+        /// <summary>The console moves every step, so a command can carry a stale position: match exactly, else the nearest job in range.</summary>
+        private static BoreJob FindJob(Vector3i pos, int range)
+        {
+            BoreJob best = null;
+            var bestDistSq = range * range;
+            foreach (var job in Jobs.Values)
+            {
+                var d = job.ConsolePos - pos;
                 var distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                if (distSq <= bestDistSq)
+                if (distSq == 0)
+                {
+                    return job;
+                }
+
+                if (distSq <= bestDistSq && range > 0)
                 {
                     bestDistSq = distSq;
-                    best = key;
+                    best = job;
                 }
             }
 
             return best;
-        }
-
-        public static void Clear()
-        {
-            Jobs.Clear();
         }
 
         public static void OnGameUpdate(ref ModEvents.SGameUpdateData _data)
@@ -105,7 +159,7 @@ namespace TunnelBoringMod
             }
 
             Finished.Clear();
-            var snapshot = new List<Job>(Jobs.Values);
+            var snapshot = new List<BoreJob>(Jobs.Values);
             foreach (var job in snapshot)
             {
                 if (Time.time < job.NextStep)
@@ -114,58 +168,183 @@ namespace TunnelBoringMod
                 }
 
                 job.NextStep = Time.time + StepInterval;
-                var startPos = job.Pos;
-                if (!Step(world, job))
+                Tick(world, job);
+                if (job.State == JobState.Done || job.State == JobState.Blocked || job.State == JobState.Aborted)
                 {
-                    Finished.Add(startPos);
-                    continue;
-                }
-
-                if (job.Pos != startPos)
-                {
-                    // The console moved: re-key the job under its new position.
-                    Jobs.Remove(startPos);
-                    Jobs[job.Pos] = job;
+                    Finished.Add(job.Id);
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} {job.State} after {job.Steps} steps: {job.Reason}");
+                    Notify(job.OwnerEntityId, $"Boring {job.State.ToString().ToLowerInvariant()}: {job.Reason} ({job.Steps} m)");
                 }
             }
 
-            foreach (var pos in Finished)
+            foreach (var id in Finished)
             {
-                Jobs.Remove(pos);
+                Jobs.Remove(id);
             }
         }
 
-        /// <returns>false when the job is finished or must be aborted.</returns>
-        private static bool Step(World world, Job job)
+        private static void Tick(World world, BoreJob job)
         {
-            var pos = job.Pos;
-            var next = new Vector3i(pos.x, pos.y, pos.z + 1);
-            if (world.GetChunkFromWorldPos(pos) == null || world.GetChunkFromWorldPos(next) == null)
+            var near = AnyPlayerNear(world, job.ConsolePos);
+            if (!near && job.State == JobState.Running)
             {
-                return true; // chunk not loaded: wait
+                job.State = JobState.Paused;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} paused: no player within {PauseRange:0} m");
+                return;
+            }
+
+            if (!near)
+            {
+                return;
+            }
+
+            if (job.State == JobState.Paused)
+            {
+                job.State = JobState.Running;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} resumed");
+            }
+
+            Step(world, job);
+        }
+
+        private static bool AnyPlayerNear(World world, Vector3i pos)
+        {
+            var center = pos.ToVector3Center();
+            foreach (var player in world.Players.list)
+            {
+                if (player != null && !player.IsDead() && (player.position - center).sqrMagnitude <= PauseRange * PauseRange)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void Finish(BoreJob job, JobState state, string reason)
+        {
+            job.State = state;
+            job.Reason = reason;
+        }
+
+        private static void Step(World world, BoreJob job)
+        {
+            var pos = job.ConsolePos;
+            if (world.GetChunkFromWorldPos(pos) == null)
+            {
+                return; // chunk not loaded: wait
             }
 
             var consoleBv = world.GetBlock(pos);
             if (!(consoleBv.Block is BlockTunnelBoringConsole))
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Console at {pos} is gone, job aborted");
-                return false;
+                Finish(job, JobState.Aborted, "the console was removed");
+                return;
             }
 
-            var changes = new List<BlockChangeInfo>();
+            if (job.Steps >= MaxSteps)
+            {
+                Finish(job, JobState.Done, "reached the maximum job length");
+                return;
+            }
+
+            if (!job.Pending.HasValue)
+            {
+                if (!job.Walker.TryNext(out var cell))
+                {
+                    Finish(job, JobState.Done, "program complete");
+                    return;
+                }
+
+                job.Pending = cell;
+            }
+
+            var next = new Vector3i(job.Pending.Value.X, job.Pending.Value.Y, job.Pending.Value.Z);
+            var profile = job.Profile;
+            var owner = GameManager.Instance.GetPersistentPlayerList()?.GetPlayerDataFromEntityID(job.OwnerEntityId);
+
+            var cells = new List<Vector3i>();
+            if (!job.HasPrevStamp)
+            {
+                AddStamp(cells, profile, pos, null, pos);
+            }
+
+            AddStamp(cells, profile, next, pos, null); // the stamp around the console is already dug (or was added above)
+
+            var changes = new Dictionary<Vector3i, BlockChangeInfo>();
+            var order = new List<Vector3i>();
             var drops = new List<KeyValuePair<BlockValue, Vector3i>>();
 
-            if (!job.SideCellsDone && !CollectSlice(world, pos.z, pos, null, changes, drops))
+            foreach (var cell in cells)
             {
-                return false;
+                if (world.GetChunkFromWorldPos(cell) == null)
+                {
+                    return; // chunk not loaded: wait, keep the pending cell
+                }
+
+                if (cell.y < MinY)
+                {
+                    Finish(job, JobState.Blocked, "reached the bedrock layer");
+                    return;
+                }
+
+                var bv = world.GetBlock(cell);
+                if (!bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock")
+                {
+                    Finish(job, JobState.Blocked, "hit bedrock");
+                    return;
+                }
+
+                if (world.IsWithinTraderArea(cell) || (owner != null && !world.CanPlaceBlockAt(cell, owner)))
+                {
+                    Finish(job, JobState.Blocked, "protected area ahead (trader or land claim)");
+                    return;
+                }
+
+                if (world.IsWater(cell))
+                {
+                    Finish(job, JobState.Blocked, "water ahead");
+                    return;
+                }
+
+                if (bv.isair)
+                {
+                    continue;
+                }
+
+                if (!bv.ischild)
+                {
+                    drops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
+                }
+
+                if (!changes.ContainsKey(cell))
+                {
+                    order.Add(cell);
+                }
+
+                changes[cell] = new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir);
             }
 
-            if (!CollectSlice(world, next.z, pos, consoleBv, changes, drops))
+            // Move the console: old cell -> air, new cell -> console.
+            if (!changes.ContainsKey(pos))
             {
-                return false;
+                order.Add(pos);
             }
 
-            changes.Add(new BlockChangeInfo(pos, BlockValue.Air, MarchingCubes.DensityAir));
+            changes[pos] = new BlockChangeInfo(pos, BlockValue.Air, MarchingCubes.DensityAir);
+
+            if (!changes.ContainsKey(next))
+            {
+                order.Add(next);
+            }
+
+            changes[next] = new BlockChangeInfo(next, consoleBv);
+
+            var list = new List<BlockChangeInfo>(order.Count);
+            foreach (var key in order)
+            {
+                list.Add(changes[key]);
+            }
 
             foreach (var drop in drops)
             {
@@ -174,63 +353,48 @@ namespace TunnelBoringMod
                     new Vector3(0.3f, 0f, 0.3f), Constants.cItemExplosionLifetime, -1, false);
             }
 
-            GameManager.Instance.SetBlocksRPC(changes);
+            GameManager.Instance.SetBlocksRPC(list);
 
-            job.SideCellsDone = true;
-            job.Pos = next;
-            job.Remaining--;
-            if (job.Remaining <= 0)
-            {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Job finished at {job.Pos}");
-                return false;
-            }
-
-            return true;
+            job.ConsolePos = next;
+            job.Pending = null;
+            job.HasPrevStamp = true;
+            job.Steps++;
         }
 
-        /// <summary>
-        /// Queue removal of one 3x3 slice at <paramref name="z"/>. The console's own column is skipped when
-        /// <paramref name="consoleMovesIn"/> is null, otherwise the console block is placed there.
-        /// </summary>
-        private static bool CollectSlice(World world, int z, Vector3i consolePos, BlockValue? consoleMovesIn,
-            List<BlockChangeInfo> changes, List<KeyValuePair<BlockValue, Vector3i>> drops)
+        /// <summary>Add the stamp's cells around <paramref name="center"/>, skipping ones already inside the previous stamp.</summary>
+        private static void AddStamp(List<Vector3i> cells, BoreProfile profile, Vector3i center, Vector3i? previous, Vector3i? exclude)
         {
-            for (var dx = -BoreHalfWidth; dx <= BoreHalfWidth; dx++)
+            for (var dx = -profile.HalfWidth; dx <= profile.HalfWidth; dx++)
             {
-                for (var dy = 0; dy < BoreHeight; dy++)
+                for (var dz = -profile.HalfWidth; dz <= profile.HalfWidth; dz++)
                 {
-                    var cell = new Vector3i(consolePos.x + dx, consolePos.y + dy, z);
-                    var isConsoleCell = dx == 0 && dy == 0;
+                    for (var dy = 0; dy < profile.Height; dy++)
+                    {
+                        var cell = new Vector3i(center.x + dx, center.y + dy, center.z + dz);
+                        if (exclude.HasValue && cell == exclude.Value)
+                        {
+                            continue;
+                        }
 
-                    if (isConsoleCell && consoleMovesIn == null)
-                    {
-                        continue; // the console itself (current slice)
-                    }
+                        if (previous.HasValue && profile.Contains(cell, previous.Value))
+                        {
+                            continue;
+                        }
 
-                    if (cell.y < MinY || world.IsWithinTraderArea(cell))
-                    {
-                        Log.Out($"[{TunnelBoringModApi.ModId}] Protected area / bedrock guard at {cell}, job stopped");
-                        return false;
-                    }
-
-                    var bv = world.GetBlock(cell);
-                    if (!bv.isair && !bv.ischild)
-                    {
-                        drops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
-                    }
-
-                    if (isConsoleCell)
-                    {
-                        changes.Add(new BlockChangeInfo(cell, consoleMovesIn.Value));
-                    }
-                    else if (!bv.isair)
-                    {
-                        changes.Add(new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir));
+                        cells.Add(cell);
                     }
                 }
             }
+        }
 
-            return true;
+        private static void Notify(int entityId, string text)
+        {
+            var world = GameManager.Instance?.World;
+            var player = world?.GetEntity(entityId) as EntityPlayer;
+            if (player != null)
+            {
+                GameManager.ShowTooltipMP(player, text);
+            }
         }
     }
 }

@@ -1,25 +1,67 @@
 namespace TunnelBoringMod
 {
-    /// <summary>Client-side entry: route a console command to wherever the server logic lives.</summary>
+    /// <summary>
+    /// Client-side entry point for console commands. Single-player and listen-server hosts are the server, so the
+    /// request is handled directly; remote clients send a package to the server.
+    /// </summary>
     public static class BoringService
     {
-        public static void Request(Vector3i pos, bool start)
-        {
-            var cm = SingletonMonoBehaviour<ConnectionManager>.Instance;
-            var world = GameManager.Instance.World;
-            if (world == null)
-            {
-                return;
-            }
+        // Program the local player has selected (shared across consoles, client side).
+        private static int presetIndex;
+        private static string customProgram;
 
-            if (cm.IsServer)
+        public static string SelectedProgram => customProgram ?? BorePresets.All[presetIndex].Text;
+        public static string SelectedName => customProgram != null ? "Custom: " + customProgram : BorePresets.All[presetIndex].Name + " (" + BorePresets.All[presetIndex].Text + ")";
+
+        public static void SelectNextPreset()
+        {
+            customProgram = null;
+            presetIndex = (presetIndex + 1) % BorePresets.All.Length;
+        }
+
+        public static void SelectCustom(string text)
+        {
+            customProgram = text;
+        }
+
+        public static void SelectPreset(int index)
+        {
+            customProgram = null;
+            presetIndex = ((index % BorePresets.All.Length) + BorePresets.All.Length) % BorePresets.All.Length;
+        }
+
+        /// <summary>Compass index 0..7 (0 = north, 2 = east) of the way the player is facing.</summary>
+        public static int YawIndex(EntityPlayerLocal player)
+        {
+            var yaw = player.rotation.y;
+            return (((int)System.Math.Round(yaw / 45.0) % 8) + 8) % 8;
+        }
+
+        public static void RequestStart(Vector3i pos, EntityPlayerLocal player)
+        {
+            var program = SelectedProgram;
+            var yaw = YawIndex(player);
+            if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                // Single-player or listen-server host: we are the server.
-                BoringJobs.Handle(world, pos, start);
+                BoringJobs.Start(GameManager.Instance.World, pos, program, yaw, player.entityId);
             }
             else
             {
-                cm.SendToServer(NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, start));
+                SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw));
+            }
+        }
+
+        public static void RequestStop(Vector3i pos)
+        {
+            if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                BoringJobs.Stop(pos);
+            }
+            else
+            {
+                SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0));
             }
         }
     }

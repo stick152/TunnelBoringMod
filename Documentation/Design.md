@@ -13,7 +13,10 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 ## Phases
 0. Scaffold (done): net48, refs, ModInfo, IModApi entry, deploy, git.
 1. Proof of dig: custom console block (XML + Class), activation digs 3x3 x ~20 north, one slice/tick, server-side.
-2. Queue UI (XUi window + controller), job persistence, start/stop.
+2. Programs, persistence and UI, in sub-phases (decided 2026-11-23):
+   - 2a: path/profile/program model, stop conditions, pause-when-no-player-near, text programs (F1 `tbm` command + radial preset cycling). **Built; awaiting in-game test.**
+   - 2b: persistence (own save file, stable job IDs, status + event log).
+   - 2c: XUi window (queue list, stepper boxes, runtime-drawn path preview, gauges, saved-program picker).
 3. Output to adjacent storage, ground overflow, multiplayer-safe.
 4. Upgrades, recipes, progression, power/fuel.
 5. Auto-smelt + lining.
@@ -21,11 +24,37 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 
 ## Architecture principles
 - Server-authoritative; block changes via the game's network-safe paths (e.g. SetBlocksRPC).
-- Job state lives in a persisted TileEntity/save data, not in behaviour objects.
-- Spread removal across ticks (7x7 = 49 blocks/slice).
+- Job state lives in persisted save data (our own file in the save-game dir), not in behaviour objects. A custom TileEntity is not practical: `TileEntityType` is a fixed enum.
+- Three independent layers: **path** (`PathWalker`: centerline cells from a program), **profile** (`BoreProfile`: cross-section stamp), **lining/extras** (post-step passes: lining, rails, storage). Round/half-round finishes and rails plug into the last two without touching the path.
+- Programs are text (`BoreProgram`): the same string is the save format, the network payload and the future UI's output.
+- Directions are relative where possible (turns, F = forward) so saved programs are reusable anywhere; the start heading is the player's facing snapped to 45 degrees.
+- Spread removal across ticks (7x7 = 49 blocks/slice); only the *new* cells of the stamp are processed each step.
+
+## Program syntax (Phase 2a)
+Tokens separated by spaces, e.g. `N1000 NE500 D5 L90/8 F50 D1:4x*`.
+- `N NE E SE S SW W NW` + metres or `*` (until stopped): absolute compass heading. `F` = keep heading. `U`/`D` + metres or `*`: vertical.
+- `L`/`R` + `degrees/radius`: arc turn relative to the current heading (radius 3-64).
+- `U`/`D` + `rise:run` + `x` + metres or `*`: slope along the current heading (rise <= run, so up to 45 degrees; 1:4 is ~14 degrees). Length counts horizontal metres.
+- Nothing may follow an until-stopped (`*`) segment. Lengths are metric (a 10 m diagonal is about 7 cells each way).
+- Stop conditions: program complete, bedrock block or y < 3, trader area / land claim (`World.CanPlaceBlockAt`), water ahead, console removed, job length cap (4000 m).
+- **Pause rule (decided):** the machine runs only while a player is within 48 m of it; otherwise it pauses and resumes when a player returns. No chunk force-loading (`ChunkManager.AddChunkObserver` exists if ever wanted).
+- Known limit: the profile is an axis-aligned box swept along the path, so diagonal tunnels come out wider (about 4 blocks across for a 3-wide bore). A true oriented/round profile comes with the finishes work.
+
+## Ashen Rails integration (Phase 5, soft dependency)
+Mod `AshenRails` v3.4.1.3 by Red_Torch_TV (assembly `AD2Railroads`, all blocks `ad2Rail*`). Detect with `ModManager.GetMod("AshenRails")`; look blocks up by name, never reference its DLL. Keep block names in a small adapter config.
+- Track pieces are multi-blocks: straight 2x1x2, short 2x1x1, 90-degree curve 7x1x7, 45-degree curves/diagonals/offsets/switches/crossings. Ramps rise 1 over 4 / 6 / 8 blocks (`ad2RailTrackRamp4`, `ad2RailTrackRamp`, `ad2RailTrackRamp8`, plus `...Free` variants); ramps use a concrete subgrade (`RailSubgrade` = `concreteShapes:ramp6m0` / `ramp8m0`).
+- Placement rules (public `AD2RailPlacement.CheckPiece`): cells free, not trader-protected, claim rights, solid level ground. A rail-ready program must use rail-compatible radii and slopes (steepest ramp is 1:4, about 14 degrees).
+- Recipes: `ad2RailTrackVariantHelper` = 1 forged iron + 3 wood (workbench); ramp helper = 3 track helpers + 60 concrete mix. Source from the machine's storage in Phase 3+.
+- Ashen Rails has a ~6000-line track planner (`AD2RailPlanner`); read it before writing our own rail layout.
+
+## Lining shapes (Phase 5)
+Vanilla shapes: `3mTunnelCenter` (+ Corner, Cross, Tee, Inside/Outside variants), `3mTubeCenter`/`3mTubeCorner`/`3mTubeCenterStraight`, `cube5mArch01-05`, `cube5mRound01-04`. 3 m shapes fit a 3x3 bore; the 5 m shapes suit 5x5. Rotation/orientation values still to be worked out.
+
+## UI (Phase 2c) - XUi capabilities
+Window layout is XML (mod `Config/XUi_InGame/windows.xml` + `xui.xml` appends) with C# controllers. Available: `XUiC_List`, `XUiC_TextInput`, `XUiC_SimpleButton`, `XUiC_ToggleButton`, combo boxes (`ComboBoxInt/Float/Enum/List/Bool`; stepper style, controller friendly), `XUiV_Texture` (takes a runtime `Texture2D`, so a side-profile / plan-view path preview and gauges can be drawn from code with no art assets), rotatable sprites for dials/compass. No ready-made free-drag slider: use stepper combo boxes. UI is client-only; it reads server-replicated state.
 
 ## Risks
-- Chunk unloading at distance (chunk observer vs. require proximity).
+- Chunk unloading at distance: handled by the pause rule (no force-loading).
 - Protection: trader areas, land claims, bedrock, water, POIs.
 - Diagonals stair-step on the voxel grid; lining probably straight runs only.
 
@@ -33,7 +62,11 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 - DECIDED (2026-11-23): whole machine travels (console + machine move with the dig). Needs a moving entity or block-relocation logic.
 - DECIDED: no power in early phases; revisit in Phase 4.
 - DECIDED: dedicated-server/multiplayer support, server-authoritative from the start.
-- Which stand-in console block (powerSwitch01/02, controlPanelBase01-08, controlPanelTop01-07)? Confirm in-game.
+- DECIDED: stand-in console block is `controlPanelBase01`.
+- DECIDED (2026-11-23): queue format = ordered list of segments; direction set = 8 compass + up/down (plus relative turns and slopes); jobs are saved; several saved programs per user/console to pick from.
+- DECIDED: "unattended" means AFK near the machine, not far away: the machine pauses when no player is within range.
+- DECIDED: build order = path/profile/program model first with a simple UI, then persistence, then the rich UI.
+- Open: where saved programs live (per console vs per player); how rail-ready constraints are expressed in a program.
 
 ## Dev workflow
 - `dotnet build 7DaysToDie-TunnelBoringMod` builds and deploys to `%APPDATA%\7DaysToDie\Mods\TunnelBoringMod\`

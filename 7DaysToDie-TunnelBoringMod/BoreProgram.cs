@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace TunnelBoringMod
+{
+    public enum SegmentKind { Go, Turn, Slope }
+
+    /// <summary>Go directions: absolute compass headings, Forward (keep heading), or vertical.</summary>
+    public enum GoDir { Forward, North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest, Up, Down }
+
+    /// <summary>One step of a boring program. Length 0 means "until a stop condition ends it".</summary>
+    public sealed class Segment
+    {
+        public SegmentKind Kind;
+        public GoDir Dir;            // Go
+        public bool Left;            // Turn
+        public int Angle;            // Turn, degrees
+        public int Radius;           // Turn, metres
+        public bool Ascend;          // Slope
+        public int Rise = 1;         // Slope: rise per Run metres of horizontal travel
+        public int Run = 4;
+        public int Length;           // Go: metres; Slope: horizontal metres; 0 = until stopped
+
+        public bool Unlimited => Length == 0 && Kind != SegmentKind.Turn;
+    }
+
+    /// <summary>
+    /// A boring program: an ordered list of segments, written as text, e.g. "N1000 NE500 D5 L90/8 F50 D1:4x*".
+    /// Tokens: compass go (N NE E SE S SW W NW + metres or *), F (forward), U/D (vertical metres or *),
+    /// L/R degrees/radius (turn relative to the current heading), U/D rise:run x metres-or-* (slope).
+    /// </summary>
+    public sealed class BoreProgram
+    {
+        public const int MaxSegments = 32;
+        public const int MaxTextLength = 400;
+        private const int MinRadius = 3;
+        private const int MaxRadius = 64;
+
+        private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex TurnRx = new Regex(@"^([LR])(\d+)/(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        public readonly List<Segment> Segments = new List<Segment>();
+
+        public static bool TryParse(string text, out BoreProgram program, out string error)
+        {
+            program = null;
+            error = null;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                error = "empty program";
+                return false;
+            }
+
+            if (text.Length > MaxTextLength)
+            {
+                error = "program text too long";
+                return false;
+            }
+
+            var result = new BoreProgram();
+            foreach (var token in text.Split(new[] { ' ', ',', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (result.Segments.Count > 0 && result.Segments[result.Segments.Count - 1].Unlimited)
+                {
+                    error = "nothing can follow an until-stopped segment (before '" + token + "')";
+                    return false;
+                }
+
+                if (result.Segments.Count >= MaxSegments)
+                {
+                    error = "too many segments (max " + MaxSegments + ")";
+                    return false;
+                }
+
+                if (!TryParseToken(token, out var seg, out error))
+                {
+                    return false;
+                }
+
+                result.Segments.Add(seg);
+            }
+
+            program = result;
+            return true;
+        }
+
+        private static bool TryParseToken(string token, out Segment seg, out string error)
+        {
+            seg = null;
+            error = null;
+
+            var m = SlopeRx.Match(token);
+            if (m.Success)
+            {
+                var rise = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                var run = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+                if (rise < 1 || run < 1 || rise > run || run > 64)
+                {
+                    error = "bad slope '" + token + "' (rise must be 1..run, run max 64; 1:1 is 45 degrees)";
+                    return false;
+                }
+
+                seg = new Segment
+                {
+                    Kind = SegmentKind.Slope,
+                    Ascend = char.ToUpperInvariant(m.Groups[1].Value[0]) == 'U',
+                    Rise = rise,
+                    Run = run,
+                    Length = m.Groups[4].Success ? ParseLength(m.Groups[4].Value) : 0,
+                };
+                if (m.Groups[4].Success && m.Groups[4].Value != "*" && seg.Length < 1)
+                {
+                    error = "slope length must be at least 1 in '" + token + "'";
+                    return false;
+                }
+
+                return true;
+            }
+
+            m = TurnRx.Match(token);
+            if (m.Success)
+            {
+                var angle = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                var radius = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+                if (angle < 1 || angle > 180 || radius < MinRadius || radius > MaxRadius)
+                {
+                    error = "bad turn '" + token + "' (angle 1-180, radius " + MinRadius + "-" + MaxRadius + ")";
+                    return false;
+                }
+
+                seg = new Segment
+                {
+                    Kind = SegmentKind.Turn,
+                    Left = char.ToUpperInvariant(m.Groups[1].Value[0]) == 'L',
+                    Angle = angle,
+                    Radius = radius,
+                };
+                return true;
+            }
+
+            m = GoRx.Match(token);
+            if (m.Success)
+            {
+                var length = ParseLength(m.Groups[2].Value);
+                if (m.Groups[2].Value != "*" && length < 1)
+                {
+                    error = "length must be at least 1 in '" + token + "' (use * for until stopped)";
+                    return false;
+                }
+
+                seg = new Segment { Kind = SegmentKind.Go, Dir = DirFromCode(m.Groups[1].Value), Length = length };
+                return true;
+            }
+
+            error = "unrecognised token '" + token + "'";
+            return false;
+        }
+
+        private static int ParseLength(string s)
+        {
+            return s == "*" ? 0 : int.Parse(s, CultureInfo.InvariantCulture);
+        }
+
+        private static GoDir DirFromCode(string c)
+        {
+            switch (c.ToUpperInvariant())
+            {
+                case "N": return GoDir.North;
+                case "NE": return GoDir.NorthEast;
+                case "E": return GoDir.East;
+                case "SE": return GoDir.SouthEast;
+                case "S": return GoDir.South;
+                case "SW": return GoDir.SouthWest;
+                case "W": return GoDir.West;
+                case "NW": return GoDir.NorthWest;
+                case "U": return GoDir.Up;
+                case "D": return GoDir.Down;
+                default: return GoDir.Forward;
+            }
+        }
+
+        private static string CodeFromDir(GoDir d)
+        {
+            switch (d)
+            {
+                case GoDir.North: return "N";
+                case GoDir.NorthEast: return "NE";
+                case GoDir.East: return "E";
+                case GoDir.SouthEast: return "SE";
+                case GoDir.South: return "S";
+                case GoDir.SouthWest: return "SW";
+                case GoDir.West: return "W";
+                case GoDir.NorthWest: return "NW";
+                case GoDir.Up: return "U";
+                case GoDir.Down: return "D";
+                default: return "F";
+            }
+        }
+
+        private static string Len(int length)
+        {
+            return length == 0 ? "*" : length.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public override string ToString()
+        {
+            var sb = new StringBuilder();
+            foreach (var s in Segments)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append(' ');
+                }
+
+                switch (s.Kind)
+                {
+                    case SegmentKind.Go:
+                        sb.Append(CodeFromDir(s.Dir)).Append(Len(s.Length));
+                        break;
+                    case SegmentKind.Turn:
+                        sb.Append(s.Left ? 'L' : 'R').Append(s.Angle).Append('/').Append(s.Radius);
+                        break;
+                    default:
+                        sb.Append(s.Ascend ? 'U' : 'D').Append(s.Rise).Append(':').Append(s.Run).Append('x').Append(Len(s.Length));
+                        break;
+                }
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>Built-in programs the console can cycle through.</summary>
+    public static class BorePresets
+    {
+        public struct Preset
+        {
+            public string Name;
+            public string Text;
+        }
+
+        public static readonly Preset[] All =
+        {
+            new Preset { Name = "Straight 100 m (facing)", Text = "F100" },
+            new Preset { Name = "North 1000 m", Text = "N1000" },
+            new Preset { Name = "Descend 1:4 to bedrock", Text = "F5 D1:4x*" },
+            new Preset { Name = "Shaft down to bedrock", Text = "D*" },
+            new Preset { Name = "Left 90 curve (r8), then 50 m", Text = "L90/8 F50" },
+            new Preset { Name = "Right 90 curve (r8), then 50 m", Text = "R90/8 F50" },
+        };
+    }
+}
