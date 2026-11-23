@@ -14,8 +14,8 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 0. Scaffold (done): net48, refs, ModInfo, IModApi entry, deploy, git.
 1. Proof of dig: custom console block (XML + Class), activation digs 3x3 x ~20 north, one slice/tick, server-side.
 2. Programs, persistence and UI, in sub-phases (decided 2026-11-23):
-   - 2a: path/profile/program model, stop conditions, pause-when-no-player-near, text programs (F1 `tbm` command + radial preset cycling). **Built; awaiting in-game test.**
-   - 2b: persistence (own save file, stable job IDs, status + event log).
+   - 2a: path/profile/program model, stop conditions, pause-when-no-player-near, text programs (F1 `tbm` command + radial preset cycling). **Done, play-tested, pushed.**
+   - 2b: persistence (own save file `TunnelBoringMod.jobs.txt` in the save-game dir, stable job IDs, event log in `tbm status`). **Built; awaiting in-game test.**
    - 2c: XUi window (queue list, stepper boxes, runtime-drawn path preview, gauges, saved-program picker).
 3. Output to adjacent storage, ground overflow, multiplayer-safe.
 4. Upgrades, recipes, progression, power/fuel.

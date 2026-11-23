@@ -81,7 +81,17 @@ namespace TunnelBoringMod
                         sb.AppendLine($"Job {job.Id}: {job.State} at {job.ConsolePos}, {job.Steps} m, program '{job.Program}'");
                     }
 
-                    Say(sb.Length == 0 ? "No running jobs." : sb.ToString().TrimEnd());
+                    var recent = BoringJobs.RecentEvents;
+                    if (recent.Count > 0)
+                    {
+                        sb.AppendLine("Recent events:");
+                        for (var i = System.Math.Max(0, recent.Count - 10); i < recent.Count; i++)
+                        {
+                            sb.AppendLine("  " + recent[i]);
+                        }
+                    }
+
+                    Say(sb.Length == 0 ? "No jobs." : sb.ToString().TrimEnd());
                     return;
 
                 default:

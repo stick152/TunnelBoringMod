@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// Saves running jobs and a short event log to our own file in the save-game dir (a custom TileEntity is not
+    /// practical). Format: one line per record: "next=N", "event\t text", "job\t key=value\t key=value ...".
+    /// </summary>
+    public static class BoreStore
+    {
+        private const string FileName = "TunnelBoringMod.jobs.txt";
+        private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+        private static string FilePath
+        {
+            get { return Path.Combine(GameIO.GetSaveGameDir(), FileName); }
+        }
+
+        public static void Save(IEnumerable<BoreJob> jobs, int nextId, IEnumerable<string> events)
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append("next=").Append(nextId.ToString(Inv)).Append('\n');
+                foreach (var e in events)
+                {
+                    sb.Append("event\t").Append(e.Replace('\t', ' ').Replace('\n', ' ')).Append('\n');
+                }
+
+                foreach (var j in jobs)
+                {
+                    var w = j.Walker;
+                    sb.Append("job");
+                    Field(sb, "id", j.Id);
+                    Field(sb, "owner", j.OwnerEntityId);
+                    Field(sb, "pos", j.ConsolePos.x + "," + j.ConsolePos.y + "," + j.ConsolePos.z);
+                    Field(sb, "prog", j.Program.ToString());
+                    Field(sb, "steps", j.Steps);
+                    Field(sb, "prev", j.HasPrevStamp ? 1 : 0);
+                    Field(sb, "pending", j.Pending.HasValue ? j.Pending.Value.X + "," + j.Pending.Value.Y + "," + j.Pending.Value.Z : "");
+                    Field(sb, "seg", w.SegIndex);
+                    Field(sb, "segp", w.SegProgress.ToString("R", Inv));
+                    Field(sb, "x", w.X.ToString("R", Inv));
+                    Field(sb, "y", w.Y.ToString("R", Inv));
+                    Field(sb, "z", w.Z.ToString("R", Inv));
+                    Field(sb, "yaw", w.Yaw.ToString("R", Inv));
+                    Field(sb, "pitch", w.Pitch.ToString("R", Inv));
+                    Field(sb, "cur", w.Current.X + "," + w.Current.Y + "," + w.Current.Z);
+                    Field(sb, "walked", w.CellsWalked);
+                    Field(sb, "started", w.SegmentStarted ? 1 : 0);
+                    Field(sb, "done", w.Done ? 1 : 0);
+                    sb.Append('\n');
+                }
+
+                var path = FilePath;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var tmp = path + ".tmp";
+                File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                File.Move(tmp, path);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[" + TunnelBoringModApi.ModId + "] Could not save jobs: " + ex.Message);
+            }
+        }
+
+        public static void Load(out List<BoreJob> jobs, out int nextId, out List<string> events)
+        {
+            jobs = new List<BoreJob>();
+            events = new List<string>();
+            nextId = 1;
+            try
+            {
+                var path = FilePath;
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    if (line.StartsWith("next=", StringComparison.Ordinal))
+                    {
+                        int.TryParse(line.Substring(5), NumberStyles.Integer, Inv, out nextId);
+                    }
+                    else if (line.StartsWith("event\t", StringComparison.Ordinal))
+                    {
+                        events.Add(line.Substring(6));
+                    }
+                    else if (line.StartsWith("job\t", StringComparison.Ordinal))
+                    {
+                        var job = ParseJob(line);
+                        if (job != null)
+                        {
+                            jobs.Add(job);
+                            if (job.Id >= nextId)
+                            {
+                                nextId = job.Id + 1;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[" + TunnelBoringModApi.ModId + "] Could not load jobs: " + ex.Message);
+            }
+        }
+
+        private static BoreJob ParseJob(string line)
+        {
+            try
+            {
+                var f = new Dictionary<string, string>();
+                foreach (var part in line.Split('\t'))
+                {
+                    var eq = part.IndexOf('=');
+                    if (eq > 0)
+                    {
+                        f[part.Substring(0, eq)] = part.Substring(eq + 1);
+                    }
+                }
+
+                BoreProgram program;
+                string error;
+                if (!BoreProgram.TryParse(f["prog"], out program, out error))
+                {
+                    return null;
+                }
+
+                var pos = Cells(f["pos"]);
+                var cur = Cells(f["cur"]);
+                var walker = new PathWalker(program, cur, 0)
+                {
+                    SegIndex = int.Parse(f["seg"], Inv),
+                    SegProgress = double.Parse(f["segp"], Inv),
+                    X = double.Parse(f["x"], Inv),
+                    Y = double.Parse(f["y"], Inv),
+                    Z = double.Parse(f["z"], Inv),
+                    Yaw = double.Parse(f["yaw"], Inv),
+                    Pitch = double.Parse(f["pitch"], Inv),
+                    Current = cur,
+                    CellsWalked = long.Parse(f["walked"], Inv),
+                    SegmentStarted = f["started"] == "1",
+                    Done = f["done"] == "1",
+                };
+
+                var job = new BoreJob
+                {
+                    Id = int.Parse(f["id"], Inv),
+                    OwnerEntityId = int.Parse(f["owner"], Inv),
+                    ConsolePos = new Vector3i(pos.X, pos.Y, pos.Z),
+                    Program = program,
+                    Walker = walker,
+                    Steps = int.Parse(f["steps"], Inv),
+                    HasPrevStamp = f["prev"] == "1",
+                    State = JobState.Paused, // re-checked against nearby players on the first tick
+                };
+                if (f["pending"].Length > 0)
+                {
+                    job.Pending = Cells(f["pending"]);
+                }
+
+                return job;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[" + TunnelBoringModApi.ModId + "] Skipping unreadable job record: " + ex.Message);
+                return null;
+            }
+        }
+
+        private static void Field(StringBuilder sb, string key, object value)
+        {
+            sb.Append('\t').Append(key).Append('=').Append(Convert.ToString(value, Inv));
+        }
+
+        private static Cell Cells(string s)
+        {
+            var p = s.Split(',');
+            return new Cell(int.Parse(p[0], Inv), int.Parse(p[1], Inv), int.Parse(p[2], Inv));
+        }
+    }
+}

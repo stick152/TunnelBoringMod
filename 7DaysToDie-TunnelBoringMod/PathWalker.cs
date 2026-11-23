@@ -44,6 +44,9 @@ namespace TunnelBoringMod
 
         private bool segStarted;
 
+        /// <summary>Whether the current segment has begun (needed to restore a saved walker mid-segment).</summary>
+        public bool SegmentStarted { get { return segStarted; } set { segStarted = value; } }
+
         public PathWalker(BoreProgram program, Cell start, double startYaw)
         {
             this.program = program;

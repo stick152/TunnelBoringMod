@@ -62,13 +62,67 @@ namespace TunnelBoringMod
 
         private static readonly Dictionary<int, BoreJob> Jobs = new Dictionary<int, BoreJob>();
         private static readonly List<int> Finished = new List<int>();
+        private const float SaveInterval = 15f;
+        private const int MaxEvents = 50;
+
+        private static readonly List<string> Events = new List<string>();
         private static int nextId = 1;
+        private static bool dirty;
+        private static float lastSave;
 
         public static IEnumerable<BoreJob> All => Jobs.Values;
+
+        /// <summary>Recent job events (start, stop, pause, finish), oldest first; persisted.</summary>
+        public static IList<string> RecentEvents { get { return Events; } }
+
+        public static void AddEvent(string text)
+        {
+            Events.Add(DateTime.Now.ToString("MM-dd HH:mm") + "  " + text);
+            while (Events.Count > MaxEvents)
+            {
+                Events.RemoveAt(0);
+            }
+
+            dirty = true;
+        }
 
         public static void Clear()
         {
             Jobs.Clear();
+            Events.Clear();
+            nextId = 1;
+            dirty = false;
+        }
+
+        public static void Save()
+        {
+            BoreStore.Save(Jobs.Values, nextId, Events);
+            dirty = false;
+            lastSave = Time.time;
+        }
+
+        /// <summary>Server only: reload jobs saved for this save-game. Restored jobs start paused and resume when a player is near.</summary>
+        public static void Load()
+        {
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return;
+            }
+
+            Jobs.Clear();
+            Events.Clear();
+            List<BoreJob> jobs;
+            List<string> events;
+            BoreStore.Load(out jobs, out nextId, out events);
+            Events.AddRange(events);
+            foreach (var job in jobs)
+            {
+                job.NextStep = Time.time;
+                Jobs[job.Id] = job;
+            }
+
+            lastSave = Time.time;
+            Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
         }
 
         public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId)
@@ -117,6 +171,7 @@ namespace TunnelBoringMod
             }
 
             Jobs.Remove(job.Id);
+            AddEvent("Job " + job.Id + " stopped by player after " + job.Steps + " m");
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} stopped by player after {job.Steps} steps (requested at {pos})");
             Notify(job.OwnerEntityId, "Boring stopped after " + job.Steps + " m.");
         }
@@ -147,7 +202,17 @@ namespace TunnelBoringMod
 
         public static void OnGameUpdate(ref ModEvents.SGameUpdateData _data)
         {
-            if (Jobs.Count == 0 || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return;
+            }
+
+            if ((dirty || Jobs.Count > 0) && Time.time - lastSave >= SaveInterval)
+            {
+                Save();
+            }
+
+            if (Jobs.Count == 0)
             {
                 return;
             }
@@ -172,6 +237,7 @@ namespace TunnelBoringMod
                 if (job.State == JobState.Done || job.State == JobState.Blocked || job.State == JobState.Aborted)
                 {
                     Finished.Add(job.Id);
+                    AddEvent("Job " + job.Id + " " + job.State + " after " + job.Steps + " m: " + job.Reason);
                     Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} {job.State} after {job.Steps} steps: {job.Reason}");
                     Notify(job.OwnerEntityId, $"Boring {job.State.ToString().ToLowerInvariant()}: {job.Reason} ({job.Steps} m)");
                 }
@@ -189,6 +255,7 @@ namespace TunnelBoringMod
             if (!near && job.State == JobState.Running)
             {
                 job.State = JobState.Paused;
+                AddEvent("Job " + job.Id + " paused: no player nearby");
                 Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} paused: no player within {PauseRange:0} m");
                 return;
             }
@@ -201,6 +268,7 @@ namespace TunnelBoringMod
             if (job.State == JobState.Paused)
             {
                 job.State = JobState.Running;
+                AddEvent("Job " + job.Id + " resumed");
                 Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} resumed");
             }
 
