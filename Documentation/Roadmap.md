@@ -95,6 +95,9 @@ First slice built and play-tested 2026-11-24 (UI entry, job, storage capture, dr
 - [ ] Verify drops land correctly; `itemsDropped` redirect still unverified.
 - [ ] Multiplayer / dedicated server test pass.
 
+## Later: stationary drilling rig (see `Modules.md`)
+- [ ] Surface control head + in-shaft drill for down shafts, status on a screen / pie menu for players in range, multi-level stations (1/2/3/4-way boxes at chosen depths). Needs status replication (Phase 3) and the junction blocks.
+
 ## Phase 4: upgrades, recipes, power (module plan in `Modules.md`)
 - [ ] Bore sizes 3x3 / 5x5 / 7x7, cutting-head tiers (speed vs block hardness; metals cut slowly until a better head).
 - [ ] Support progression: wood supports, ladders and torches at intervals first; concrete/steel lining on upgrade.

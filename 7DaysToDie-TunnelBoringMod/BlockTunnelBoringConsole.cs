@@ -13,12 +13,14 @@ namespace TunnelBoringMod
         private const string CmdStart = "tbmStart";
         private const string CmdStop = "tbmStop";
         private const string CmdProgram = "tbmProgram";
+        private const string CmdTake = "tbmTake";
 
         private readonly BlockActivationCommand[] tbmCmds =
         {
             new BlockActivationCommand(CmdStart, "electric_switch", true),
             new BlockActivationCommand(CmdStop, "electric_switch", true),
             new BlockActivationCommand(CmdProgram, "electric_switch", true),
+            new BlockActivationCommand(CmdTake, "hand", true),
         };
 
         public override bool HasBlockActivationCommands(WorldBase _world, BlockValue _blockValue, Vector3i _blockPos, EntityAlive _entityFocusing)
@@ -58,6 +60,9 @@ namespace TunnelBoringMod
                 case CmdProgram:
                     XUiC_TbmWindow.Open(_player, _blockPos);
                     return true;
+                case CmdTake:
+                    // The game's own pick-up (CanPickup in blocks.xml): checks land claims, damage and bag space, then returns the item.
+                    return OnBlockActivated(_world, _blockPos, _blockValue, _player);
                 default:
                     return false;
             }

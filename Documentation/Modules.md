@@ -23,6 +23,16 @@ Programming (portable unit, later also mounted):
 
 Already built (prototype, inside the TBM today): 3x3 shaft, ladder on a side wall chosen with an air check, staged cap with thin `tbmPlate` plates flush with the highest ground, hatch hinged over the ladder, platforms at tunnel floors, final bottom-up lining.
 
+### Stationary drilling rig (idea added 2026-11-24, for later)
+A third form of the Manhole Drill, alongside the TBM-mounted module and the portable unit: a **stationary rig for down shafts**. A **control head** sits on the surface; the drill works down inside the shaft below it.
+- **Status at the head:** a player who stays in range (the usual ~48 m rule) can walk past and check progress, either on a **modeled screen** on the head unit (model work, Phase 6) or through the **pie menu** (as the console does today): depth, current level, state, ETA, materials collected, any stop reason.
+- **Multi-level stations:** the rig can drill a shaft with stations at chosen depths, so tunnels can be bored at many depths. Each level is a program entry: depth, then a station box at that depth (1/2/3/4-way, or plain landing, with doorways facing the chosen directions). The rig pauses at the level, builds the box (platform, doorway frames, guard rails later), then goes on. The shaft stays one continuous ladder column through every station.
+- **Reuse:** same shaft job engine (staged cap, bottom-up lining, ladder/platform logic, storage routing and bundling); the head unit replaces the console block as the machine's anchor and owns the program, the status and the output storage. The stations are the "junction blocks" already on the backlog.
+- **Output:** a storage in the head unit (like the carrier's), backpack of the owner as fallback; the head is pickup-able when empty.
+- **Status for other players:** needs the server-to-client status replication from Phase 3 (the screen and pie menu must show live data on remote clients too).
+- **Programming:** levels and branches use the same text/queue idea as the TBM program (new tokens or a separate shaft program); the window gets a "levels" editor instead of segment kinds.
+Open: head unit as a block (like the console, a placeable that stays put) or as a stationary vehicle; whether a modeled screen is practical with vanilla assets (research: what vanilla offers for text or screens on a block); how deep a rig may go and its fuel/power; whether the rig can also drill up from a lower station.
+
 ## Module 2: Cutting heads (speed and hardness)
 - Head tiers (names TBD), e.g. basic, carbide, diamond. Each has a **power** value.
 - Each block/material has a **hardness**. Step time = base time scaled by hardness / head power, so soil, clay and rock cut fast and **metal ores and metal blocks cut very slowly** until a better head is fitted. A head may also have a hard limit (cannot cut X at all).

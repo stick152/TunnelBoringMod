@@ -387,10 +387,19 @@ namespace TunnelBoringMod
 
         private static bool AnyPlayerNear(World world, Vector3i pos)
         {
+            // Horizontal distance only: chunks load as whole columns, so a player standing at the top of a deep shaft keeps
+            // the drill at the bottom running without having to follow it down.
             var center = pos.ToVector3Center();
             foreach (var player in world.Players.list)
             {
-                if (player != null && !player.IsDead() && (player.position - center).sqrMagnitude <= PauseRange * PauseRange)
+                if (player == null || player.IsDead())
+                {
+                    continue;
+                }
+
+                var dx = player.position.x - center.x;
+                var dz = player.position.z - center.z;
+                if (dx * dx + dz * dz <= PauseRange * PauseRange)
                 {
                     return true;
                 }
@@ -463,20 +472,6 @@ namespace TunnelBoringMod
                 job.WaitForId = 0;
             }
 
-            if (job.ParentId == 0 && !job.Pending.HasValue && !job.Walker.Done && (job.Walker.CellsWalked > 0 || job.CarrierId != 0) && !job.Walker.SegmentStarted)
-            {
-                var seg = job.Program.Segments[job.Walker.SegIndex];
-                if (seg.Kind == SegmentKind.Go && (seg.Dir == GoDir.Manhole || seg.Dir == GoDir.ManholeDown))
-                {
-                    if (TrySpawnShaft(world, job, seg))
-                    {
-                        job.Walker.SkipSegment();
-                    }
-
-                    return;
-                }
-            }
-
             if (job.UpCapping)
             {
                 if (job.CapStage < 3)
@@ -492,8 +487,21 @@ namespace TunnelBoringMod
 
             if (!job.Pending.HasValue)
             {
+                // A manhole in a tunnel program is drilled by its own shaft job beside the tunnel. The walker stops in front
+                // of it (a manhole as the very first segment of a console job still runs in place).
+                job.Walker.StopAtManhole = job.ParentId == 0 && (job.Walker.CellsWalked > 0 || job.CarrierId != 0);
                 if (!job.Walker.TryNext(out var cell))
                 {
+                    if (!job.Walker.Done)
+                    {
+                        if (TrySpawnShaft(world, job, job.Program.Segments[job.Walker.SegIndex]))
+                        {
+                            job.Walker.SkipSegment();
+                        }
+
+                        return;
+                    }
+
                     Finish(job, JobState.Done, "program complete");
                     return;
                 }
@@ -793,11 +801,23 @@ namespace TunnelBoringMod
                 list.Add(changes[key]);
             }
 
+            // Where the drops go: the carrier's own storage, or for a shaft drill the storage of the carrier that spawned it.
+            var storage = carrier;
+            BoreJob parentJob;
+            if (storage == null && job.ParentId != 0 && Jobs.TryGetValue(job.ParentId, out parentJob) && parentJob.CarrierId != 0)
+            {
+                storage = world.GetEntity(parentJob.CarrierId) as EntityVehicle;
+            }
+
+            // No carrier storage (a stand-alone console / shaft drill): put the drops in the owner's backpack when the
+            // owner is the local player (single-player or host); a remote player cannot be reached from here yet.
+            var ownerLocal = storage == null ? world.GetEntity(job.OwnerEntityId) as EntityPlayerLocal : null;
+            var sinkBag = storage != null ? storage.bag : (ownerLocal != null ? ownerLocal.bag : null);
             var bagChanged = false;
             foreach (var drop in drops)
             {
                 var center = World.blockToTransformPos(drop.Value);
-                if (carrier != null && carrier.bag != null)
+                if (sinkBag != null)
                 {
                     // Roll the drops without spawning them (overall probability 0), then put them in the carrier's storage.
                     var block = drop.Key.Block;
@@ -809,13 +829,15 @@ namespace TunnelBoringMod
                             continue;
                         }
 
-                        if (carrier.bag.AddItem(stack.Clone()))
+                        if (sinkBag.AddItem(stack.Clone()))
                         {
                             bagChanged = true;
                         }
                         else
                         {
-                            GameManager.Instance.ItemDropServer(stack.Clone(), center, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
+                            // Full: drop at the owner's feet (a shaft would swallow it), else where it was dug.
+                            var at = ownerLocal != null ? ownerLocal.position : center;
+                            GameManager.Instance.ItemDropServer(stack.Clone(), at, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
                         }
                     }
 
@@ -826,9 +848,14 @@ namespace TunnelBoringMod
                     new Vector3(0.3f, 0f, 0.3f), Constants.cItemExplosionLifetime, -1, false);
             }
 
-            if (bagChanged)
+            if (sinkBag != null && BundleUp(sinkBag, world.GetEntity(job.OwnerEntityId) as EntityPlayer))
             {
-                carrier.SetBagModified();
+                bagChanged = true;
+            }
+
+            if (bagChanged && storage != null)
+            {
+                storage.SetBagModified();
             }
 
             GameManager.Instance.SetBlocksRPC(list);
@@ -1022,6 +1049,67 @@ namespace TunnelBoringMod
             {
                 GameManager.Instance.SetBlocksRPC(changes);
             }
+        }
+
+        private static List<Recipe> bundleRecipes;
+
+        /// <summary>
+        /// Packs raw resources into the game's bundle ("pallet") items whenever the owner has that recipe unlocked and the bag
+        /// holds enough (6000 small rocks, wood, scrap iron, coal, ...). Returns true if the bag changed.
+        /// </summary>
+        private static bool BundleUp(Bag bag, EntityPlayer owner)
+        {
+            if (bag == null || owner == null)
+            {
+                return false;
+            }
+
+            if (bundleRecipes == null)
+            {
+                bundleRecipes = new List<Recipe>();
+                foreach (var r in CraftingManager.GetAllRecipes())
+                {
+                    var name = r.GetName();
+                    if (name != null && name.EndsWith("Bundle") && r.ingredients.Count == 1 && r.ingredients[0].count >= 1000)
+                    {
+                        bundleRecipes.Add(r);
+                    }
+                }
+            }
+
+            var changed = false;
+            foreach (var r in bundleRecipes)
+            {
+                var ing = r.ingredients[0];
+                if (bag.GetItemCount(ing.itemValue) < ing.count || !r.IsUnlocked(owner))
+                {
+                    continue;
+                }
+
+                while (bag.GetItemCount(ing.itemValue) >= ing.count)
+                {
+                    var removed = bag.DecItem(ing.itemValue, ing.count);
+                    if (removed != ing.count)
+                    {
+                        if (removed > 0)
+                        {
+                            bag.AddItem(new ItemStack(ing.itemValue.Clone(), removed));
+                        }
+
+                        break;
+                    }
+
+                    if (!bag.AddItem(new ItemStack(new ItemValue(r.itemValueType), r.count)))
+                    {
+                        bag.AddItem(new ItemStack(ing.itemValue.Clone(), ing.count));
+                        break;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            return changed;
         }
 
         /// <summary>A shaft job removes its own console and support voxel when it finishes, so the shaft is clear to climb.</summary>

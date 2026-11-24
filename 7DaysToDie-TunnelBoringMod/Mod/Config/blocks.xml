@@ -6,6 +6,7 @@
 			<property name="Class" value="TunnelBoringMod.TunnelBoringConsole, TunnelBoringMod"/>
 			<property name="DescriptionKey" value="tbmConsoleDesc"/>
 			<property name="CustomIcon" value="controlPanelBase01"/>
+			<property name="CanPickup" value="true"/>
 			<property name="CreativeMode" value="Player"/>
 			<property name="SortOrder2" value="0900"/>
 		</block>

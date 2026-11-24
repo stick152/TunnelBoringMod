@@ -44,6 +44,9 @@ namespace TunnelBoringMod
         public bool LastWasManhole;      // the last cell returned by TryNext came from an M (manhole) segment
         public bool LastManholeDown;     // ... and that manhole goes down (MD)
 
+        /// <summary>When set, TryNext returns false (without finishing) as soon as the next segment to walk is a manhole, so the caller can hand it to a shaft job.</summary>
+        public bool StopAtManhole;
+
         private bool segStarted;
 
         /// <summary>Whether the current segment has begun (needed to restore a saved walker mid-segment).</summary>
@@ -69,6 +72,11 @@ namespace TunnelBoringMod
                 var cur = program.Segments[SegIndex];
                 var manhole = cur.Kind == SegmentKind.Go && (cur.Dir == GoDir.Manhole || cur.Dir == GoDir.ManholeDown);
                 var manholeDown = manhole && cur.Dir == GoDir.ManholeDown;
+                if (StopAtManhole && manhole && !segStarted)
+                {
+                    return false; // not Done: the caller sees a manhole segment waiting
+                }
+
                 MicroStep();
                 var c = new Cell(Round(X), Round(Y), Round(Z));
                 if (!c.Equals(Current))
