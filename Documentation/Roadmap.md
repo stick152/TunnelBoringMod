@@ -83,7 +83,7 @@ Backlog:
 - [ ] Bore sizes 3x3 / 5x5 / 7x7, cutting-head tiers (speed vs block hardness; metals cut slowly until a better head).
 - [ ] Support progression: wood supports, ladders and torches at intervals first; concrete/steel lining on upgrade.
 - [ ] Construction tools line (terrain leveler, trencher, ramp builder, backfill, pad).
-- [ ] Smooth machine movement: vanilla-vehicle (minibike) carrier for the console; test list in `Modules.md`.
+- [ ] Smooth machine movement: vanilla-vehicle (minibike) carrier moved by our code (kinematic spike works, see `Modules.md`). Next: drive it along the boring path with the cutting in step, rider/passenger test, console on the vehicle.
 - [ ] Limit the TBM's ascent angle and remove plain vertical `U`/`D` from the TBM; shafts up **or down** from a tunnel come only from the Manhole Drill (connects multi-layer tunnels).
 - [ ] Recipes, progression, unlocks, power/fuel.
 - [ ] Material costs (supports, lining, ladders, hatches, rail pieces).

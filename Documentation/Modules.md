@@ -92,7 +92,10 @@ Results so far (play-tested 2026-11-24):
 - Test 2: **a minibike left in place floats** when the TBM digs a slope under it (physics sleeps and does not notice the lowered ground). A carrier must be actively moved or woken, never left to the ground to follow.
 - Test 3: after leaving and relogging, the minibike was sitting on the lowered surface (it settles on reload).
 - Test 5: a player cannot stand on the console block while it moves (it moves out from under them), which is another point for a vehicle carrier. The machine destroys track it passes over; track must be laid **behind** it (Phase 5 rail layer).
-- Test 4 (slow test vehicle): added to the mod as `vehicleTbmTestPlaceable` (`giveself vehicleTbmTestPlaceable`), a minibike clone with `velocityMax_turbo` = "2, 1, 3, 1" m/s, about the TBM's current 2 m/s step rate. Untested.
+- Test 4 (slow wheel-driven carrier): three variants (torque 700 / 1400 / 2800, both wheels driven, no kick/hop) all stalled at the same spot on a hilly road. **Wheel-driven slow vehicles are a dead end** (torque is not the limit; bumps need momentum). The variants stay in the mod as test items (`vehicleTbmTestA/B/CPlaceable`).
+- **Kinematic drive spike (`tbm carrier [speed]`, `CarrierSpike.cs`): works** (play-tested 2026-11-24). Our code moves the vehicle's rigidbody (kinematic) at a fixed speed and follows the ground with raycasts; the minibike climbs hills at 2 m/s. A driverless vehicle is put to sleep every physics tick and snapped back, so the drive keeps `RBActive = true`. This is the chosen approach: **vehicle as a holder, moved by our code along the boring path.**
+- **Standing on the kinematic carrier fails** (play-tested 2026-11-24): the vehicle moves out from under a standing player, same as the block console. A kinematic body moved by `MovePosition` does not carry the player controller. Riders would have to be **seated** (seat part) or attached; to be tested.
+- Still to check: seated riding while it moves, other players watching, turning along curves, vertical shaft (manhole) cases, unload/reload of the carrier.
 
 ## Suggested build order
 1. Finish Phase 2c leftovers; verify the remaining manhole cases (`M*`, bounded, chained, other facings).

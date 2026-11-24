@@ -1,12 +1,30 @@
 <configs>
 	<append xpath="/items">
-		<item name="vehicleTbmTestPlaceable">
+		<item name="vehicleTbmTestAPlaceable">
 			<property name="Extends" value="vehicleMinibikePlaceable"/>
 			<property name="CreativeMode" value="Player"/>
 			<property name="CustomIcon" value="vehicleMinibikePlaceable"/>
 			<property class="Action1">
 				<property name="Class" value="SpawnVehicle"/>
-				<property name="Vehicle" value="vehicleTbmTest"/>
+				<property name="Vehicle" value="vehicleTbmTestA"/>
+			</property>
+		</item>
+		<item name="vehicleTbmTestBPlaceable">
+			<property name="Extends" value="vehicleMinibikePlaceable"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="CustomIcon" value="vehicleMinibikePlaceable"/>
+			<property class="Action1">
+				<property name="Class" value="SpawnVehicle"/>
+				<property name="Vehicle" value="vehicleTbmTestB"/>
+			</property>
+		</item>
+		<item name="vehicleTbmTestCPlaceable">
+			<property name="Extends" value="vehicleMinibikePlaceable"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="CustomIcon" value="vehicleMinibikePlaceable"/>
+			<property class="Action1">
+				<property name="Class" value="SpawnVehicle"/>
+				<property name="Vehicle" value="vehicleTbmTestC"/>
 			</property>
 		</item>
 	</append>

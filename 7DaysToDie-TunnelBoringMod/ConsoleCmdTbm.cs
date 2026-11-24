@@ -61,6 +61,23 @@ namespace TunnelBoringMod
                     Say("Ladder rotation set to " + rot);
                     return;
 
+                case "carrier":
+                    if (_params.Count > 1 && _params[1].ToLowerInvariant() == "stop")
+                    {
+                        CarrierSpike.Stop();
+                        Say("Carrier spike stopped.");
+                        return;
+                    }
+
+                    float cspeed = 2f;
+                    if (_params.Count > 1)
+                    {
+                        float.TryParse(_params[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cspeed);
+                    }
+
+                    Say(CarrierSpike.Start(GameManager.Instance?.World?.GetPrimaryPlayer(), cspeed));
+                    return;
+
                 case "plate":
                     int prot;
                     if (_params.Count < 2 || !int.TryParse(_params[1], out prot) || prot < 0 || prot > 23)
