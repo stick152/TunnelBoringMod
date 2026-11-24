@@ -305,7 +305,7 @@ namespace TunnelBoringMod
     {
         public static bool Prefix(EntityVehicle __instance)
         {
-            return __instance != CarrierSpike.Target;
+            return __instance != CarrierSpike.Target && !CarrierDrive.IsDriven(__instance) && !CarrierDrive.Parked.ContainsKey(__instance.entityId);
         }
     }
 }

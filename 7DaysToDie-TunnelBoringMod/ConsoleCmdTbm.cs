@@ -96,6 +96,18 @@ namespace TunnelBoringMod
                     Say("Heading offset set to " + hd);
                     return;
 
+                case "height":
+                    float hh;
+                    if (_params.Count < 2 || !float.TryParse(_params[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hh))
+                    {
+                        Say("Carrier height override is " + CarrierDrive.HeightOverride + " (-1 = measured). Usage: tbm height <metres above the floor, -1 to measure>");
+                        return;
+                    }
+
+                    CarrierDrive.HeightOverride = hh;
+                    Say("Carrier height set to " + hh + " (applies to the next job).");
+                    return;
+
                 case "plate":
                     int prot;
                     if (_params.Count < 2 || !int.TryParse(_params[1], out prot) || prot < 0 || prot > 23)

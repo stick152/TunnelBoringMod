@@ -61,30 +61,44 @@ namespace TunnelBoringMod
             RequestStart(pos, player, SelectedProgram);
         }
 
-        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program)
+        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program, int carrierId = 0)
         {
-            var yaw = ModuleYawIndex(pos);
+            var yaw = carrierId != 0 ? 0 : ModuleYawIndex(pos);
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                BoringJobs.Start(GameManager.Instance.World, pos, program, yaw, player.entityId);
+                if (carrierId != 0)
+                {
+                    BoringJobs.StartCarrier(GameManager.Instance.World, carrierId, program, player.entityId);
+                }
+                else
+                {
+                    BoringJobs.Start(GameManager.Instance.World, pos, program, yaw, player.entityId);
+                }
             }
             else
             {
                 SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
-                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw));
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw, carrierId));
             }
         }
 
-        public static void RequestStop(Vector3i pos)
+        public static void RequestStop(Vector3i pos, int carrierId = 0)
         {
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                BoringJobs.Stop(pos);
+                if (carrierId != 0)
+                {
+                    BoringJobs.StopCarrier(carrierId);
+                }
+                else
+                {
+                    BoringJobs.Stop(pos);
+                }
             }
             else
             {
                 SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
-                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0));
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0, carrierId));
             }
         }
     }

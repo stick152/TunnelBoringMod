@@ -82,6 +82,7 @@ Backlog:
 - Everything uncommitted since `98ed789`: segment editor, manholes, support voxels, `tbmLining`, fixes.
 
 ## Phase 3a: TBM carrier vehicle (see `Modules.md`)
+First slice built 2026-11-24 (untested): item `vehicleTbmCarrierPlaceable` (`giveself vehicleTbmCarrierPlaceable`), a minibike clone with its own 10x9 storage (`loot.xml`); an interaction "TBM Program" on it opens the window; Start/Stop run a job anchored to the vehicle (`BoreJob.CarrierId`, `StartCarrier`); `CarrierDrive` glides the vehicle along the dug cells; bored drops go into the vehicle bag (ground overflow when full). Manholes in a carrier program still spawn a console-based shaft drill. The console block still works for now. Limits: single-player / host only for the drive; no visible cutting head yet; the test variants were removed.
 - [ ] Special minibike-based carrier item with a base cutting head; program window opens from the vehicle; job anchored to the vehicle.
 - [ ] Replace the console block (and its support-voxel hacks).
 - [ ] Kinematic drive along the boring path (from the `tbm carrier follow` spike).

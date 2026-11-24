@@ -12,15 +12,17 @@ namespace TunnelBoringMod
         private bool start;
         private string program = "";
         private int yawIndex;
+        private int carrierId;
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
-        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex)
+        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0)
         {
             pos = _pos;
             start = _start;
             program = _program ?? "";
             yawIndex = _yawIndex;
+            carrierId = _carrierId;
             return this;
         }
 
@@ -30,6 +32,7 @@ namespace TunnelBoringMod
             start = _reader.ReadBoolean();
             program = _reader.ReadString();
             yawIndex = _reader.ReadByte();
+            carrierId = _reader.ReadInt32();
         }
 
         public override void write(PooledBinaryWriter _writer)
@@ -41,6 +44,7 @@ namespace TunnelBoringMod
             w.Write(start);
             w.Write(program);
             w.Write((byte)yawIndex);
+            w.Write(carrierId);
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)
@@ -51,7 +55,19 @@ namespace TunnelBoringMod
             }
 
             var player = _world.GetEntity(Sender.entityId) as EntityPlayer;
-            if (player == null || (player.position - pos.ToVector3Center()).sqrMagnitude > MaxReachSq)
+            var target = pos.ToVector3Center();
+            if (carrierId != 0)
+            {
+                var vehicle = _world.GetEntity(carrierId) as EntityVehicle;
+                if (vehicle == null)
+                {
+                    return;
+                }
+
+                target = vehicle.position;
+            }
+
+            if (player == null || (player.position - target).sqrMagnitude > MaxReachSq)
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Rejected command from {Sender} for {pos}: not in reach");
                 return;
@@ -64,7 +80,18 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                BoringJobs.Start(_world, pos, program, yawIndex, player.entityId);
+                if (carrierId != 0)
+                {
+                    BoringJobs.StartCarrier(_world, carrierId, program, player.entityId);
+                }
+                else
+                {
+                    BoringJobs.Start(_world, pos, program, yawIndex, player.entityId);
+                }
+            }
+            else if (carrierId != 0)
+            {
+                BoringJobs.StopCarrier(carrierId);
             }
             else
             {

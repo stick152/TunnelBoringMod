@@ -1,0 +1,7 @@
+<configs>
+	<append xpath="/lootcontainers">
+		<!-- TBM carrier storage: everything the machine bores ends up here. Size is columns,rows. -->
+		<lootcontainer name="vehicleTbmCarrier" count="0" size="10,9" sound_open="UseActions/vehicle_storage_open" open_time="0" sound_close="UseActions/vehicle_storage_close" loot_quality_template="qualBaseTemplate">
+		</lootcontainer>
+	</append>
+</configs>

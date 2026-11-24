@@ -1,0 +1,195 @@
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// Drives a TBM carrier vehicle for its boring job: the vehicle's rigidbody is moved by us (kinematic), so wheel
+    /// physics never matter. It glides along the cells the job digs, keeps the vehicle awake (a driverless vehicle is
+    /// otherwise put to sleep every tick), tilts with the slope and never rolls. Runs where the vehicle is simulated.
+    /// </summary>
+    public static class CarrierDrive
+    {
+        public sealed class State
+        {
+            public BoreJob Job;
+            public readonly List<Vector3> Trail = new List<Vector3>();
+            public Vector3i Last;
+            public Vector3 Dir;
+            public float Slope;
+            public float OffsetY;
+        }
+
+        private const float Speed = 2.6f;
+        public static float HeightOverride = -1f; // "tbm height <m>": rest height of the vehicle above the floor, -1 = measure
+
+        public static readonly Dictionary<int, State> States = new Dictionary<int, State>();
+        public static readonly Dictionary<int, Vector3> Parked = new Dictionary<int, Vector3>(); // finished carriers are held where they stopped until someone drives them
+
+        public static bool IsDriven(EntityVehicle v)
+        {
+            return v != null && States.ContainsKey(v.entityId);
+        }
+
+        public static void Bind(BoreJob job, EntityVehicle vehicle)
+        {
+            if (States.ContainsKey(vehicle.entityId))
+            {
+                return;
+            }
+
+            Parked.Remove(vehicle.entityId);
+            var rb = vehicle.vehicleRB;
+            var s = new State { Job = job, Last = job.ConsolePos };
+            var yaw = (float)job.Walker.Yaw * Mathf.Deg2Rad;
+            s.Dir = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            var here = rb != null ? rb.position + Origin.position : vehicle.position;
+            // Rest height of the vehicle above the real ground (measured with a ray, not from the entity position).
+            float gy;
+            Vector3 gn;
+            var rest = 0.3f;
+            if (rb != null && CarrierSpike.GroundAt(vehicle, rb.position, out gy, out gn))
+            {
+                rest = rb.position.y - gy;
+            }
+
+            if (HeightOverride >= 0f)
+            {
+                rest = HeightOverride;
+            }
+
+            s.OffsetY = rest;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {vehicle.entityId} bound: rest height {rest:0.00} m above ground, vehicle y {here.y:0.00}, job cell y {job.ConsolePos.y}");
+            s.Trail.Add(here);
+            s.Trail.Add(Point(job.ConsolePos, s.OffsetY));
+            States[vehicle.entityId] = s;
+        }
+
+        /// <summary>Hold a finished carrier in place (no handbrake exists for a driverless vehicle) until a player gets on it.</summary>
+        private static bool Park(EntityVehicle vehicle)
+        {
+            Vector3 at;
+            if (!Parked.TryGetValue(vehicle.entityId, out at))
+            {
+                return false;
+            }
+
+            var rb = vehicle.vehicleRB;
+            if (rb == null || vehicle.HasDriver)
+            {
+                Parked.Remove(vehicle.entityId);
+                return false;
+            }
+
+            vehicle.RBActive = true;
+            if (!rb.isKinematic)
+            {
+                rb.velocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.isKinematic = true;
+            }
+
+            rb.MovePosition(at);
+            return true;
+        }
+
+        private static Vector3 Point(Vector3i c, float offsetY)
+        {
+            return new Vector3(c.x + 0.5f, c.y + offsetY, c.z + 0.5f);
+        }
+
+        /// <summary>One physics tick of the drive for this vehicle; returns false if it is not (or no longer) driven.</summary>
+        public static bool Tick(EntityVehicle vehicle)
+        {
+            State s;
+            if (!States.TryGetValue(vehicle.entityId, out s))
+            {
+                return Park(vehicle);
+            }
+
+            if (!BoringJobs.IsActive(s.Job) || (s.Job.State != JobState.Running && s.Job.State != JobState.Paused))
+            {
+                States.Remove(vehicle.entityId); // job over: hold the vehicle where it stopped (it would roll down any slope)
+                if (vehicle.vehicleRB != null)
+                {
+                    Parked[vehicle.entityId] = vehicle.vehicleRB.position;
+                }
+
+                return Park(vehicle);
+            }
+
+            var rb = vehicle.vehicleRB;
+            if (rb == null)
+            {
+                return false;
+            }
+
+            vehicle.RBActive = true;
+            if (!rb.isKinematic)
+            {
+                rb.velocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.isKinematic = true;
+            }
+
+            var c = s.Job.ConsolePos;
+            if (c != s.Last)
+            {
+                s.Last = c;
+                s.Trail.Add(Point(c, s.OffsetY));
+            }
+
+            var budget = Speed * Time.fixedDeltaTime * (s.Trail.Count > 3 ? 2f : 1f);
+            var step = rb.position;
+            while (budget > 0f && s.Trail.Count > 0)
+            {
+                var tp = s.Trail[0] - Origin.position;
+                var dist = Vector3.Distance(step, tp);
+                if (dist <= budget)
+                {
+                    step = tp;
+                    budget -= dist;
+                    if (s.Trail.Count > 1)
+                    {
+                        s.Trail.RemoveAt(0);
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                else
+                {
+                    step = Vector3.MoveTowards(step, tp, budget);
+                    budget = 0f;
+                }
+            }
+
+            var delta = step - rb.position;
+            var flat = new Vector3(delta.x, 0f, delta.z);
+            if (flat.sqrMagnitude > 1e-8f)
+            {
+                s.Dir = Vector3.Slerp(s.Dir, flat.normalized, 0.08f).normalized;
+                var slope = Mathf.Clamp(delta.y / flat.magnitude, -0.6f, 0.6f);
+                s.Slope = Mathf.Lerp(s.Slope, slope, 0.05f);
+            }
+
+            rb.MovePosition(step);
+            rb.MoveRotation(Quaternion.LookRotation(new Vector3(s.Dir.x, s.Slope, s.Dir.z).normalized, Vector3.up));
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(EntityVehicle), "PhysicsFixedUpdate")]
+    public static class CarrierDrivePatch
+    {
+        public static void Postfix(EntityVehicle __instance)
+        {
+            if (!__instance.isEntityRemote)
+            {
+                CarrierDrive.Tick(__instance);
+            }
+        }
+    }
+}

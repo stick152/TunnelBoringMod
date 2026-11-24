@@ -61,6 +61,7 @@ namespace TunnelBoringMod
                     Field(sb, "capy", j.ShaftCapY);
                     Field(sb, "capst", j.CapStage);
                     Field(sb, "parent", j.ParentId);
+                    Field(sb, "carrier", j.CarrierId);
                     Field(sb, "wait", j.WaitForId);
                     Field(sb, "upcap", j.UpCapping ? 1 : 0);
                     Field(sb, "sup", j.SupportPos.HasValue ? j.SupportPos.Value.x + "," + j.SupportPos.Value.y + "," + j.SupportPos.Value.z : "");
@@ -188,6 +189,7 @@ namespace TunnelBoringMod
                 if (f.TryGetValue("capy", out sv)) { job.ShaftCapY = int.Parse(sv, Inv); }
                 if (f.TryGetValue("capst", out sv)) { job.CapStage = int.Parse(sv, Inv); }
                 if (f.TryGetValue("parent", out sv)) { job.ParentId = int.Parse(sv, Inv); }
+                if (f.TryGetValue("carrier", out sv)) { job.CarrierId = int.Parse(sv, Inv); }
                 if (f.TryGetValue("wait", out sv)) { job.WaitForId = int.Parse(sv, Inv); }
                 if (f.TryGetValue("upcap", out sv)) { job.UpCapping = sv == "1"; }
                 string sup;

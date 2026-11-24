@@ -1,55 +1,13 @@
 <configs>
 	<append xpath="/entity_classes">
-		<entity_class name="vehicleTbmTestA">
+		<entity_class name="vehicleTbmCarrier">
 			<property name="Class" value="EntityMinibike"/>
 			<property name="Tags" value="vehicle,usesGas,bikerSetBonus"/>
 			<property name="Prefab" value="@:Entities/Vehicles/VBikeMini/VBikeMiniP.prefab"/>
 			<property name="ModelType" value="Standard"/>
 			<property name="SurfaceCategory" value="metal"/>
 			<property name="IgnoreTrigger" value="true"/>
-			<property name="LootList" value="vehicleMinibike"/>
-			<property name="IsEnemyEntity" value="false"/>
-			<property class="Explosion">
-				<property name="ParticleIndex" value="26"/>
-				<property name="RadiusBlocks" value="3"/>
-				<property name="RadiusEntities" value="3"/>
-				<property name="BlockDamage" value="20"/>
-				<property name="EntityDamage" value="20"/>
-			</property>
-			<property name="RotateToGround" value="true"/>
-			<property name="Faction" value="none"/>
-			<property name="MapIcon" value="ui_game_symbol_minibike"/>
-			<property name="NavObject" value="minibike"/>
-		</entity_class>
-		<entity_class name="vehicleTbmTestB">
-			<property name="Class" value="EntityMinibike"/>
-			<property name="Tags" value="vehicle,usesGas,bikerSetBonus"/>
-			<property name="Prefab" value="@:Entities/Vehicles/VBikeMini/VBikeMiniP.prefab"/>
-			<property name="ModelType" value="Standard"/>
-			<property name="SurfaceCategory" value="metal"/>
-			<property name="IgnoreTrigger" value="true"/>
-			<property name="LootList" value="vehicleMinibike"/>
-			<property name="IsEnemyEntity" value="false"/>
-			<property class="Explosion">
-				<property name="ParticleIndex" value="26"/>
-				<property name="RadiusBlocks" value="3"/>
-				<property name="RadiusEntities" value="3"/>
-				<property name="BlockDamage" value="20"/>
-				<property name="EntityDamage" value="20"/>
-			</property>
-			<property name="RotateToGround" value="true"/>
-			<property name="Faction" value="none"/>
-			<property name="MapIcon" value="ui_game_symbol_minibike"/>
-			<property name="NavObject" value="minibike"/>
-		</entity_class>
-		<entity_class name="vehicleTbmTestC">
-			<property name="Class" value="EntityMinibike"/>
-			<property name="Tags" value="vehicle,usesGas,bikerSetBonus"/>
-			<property name="Prefab" value="@:Entities/Vehicles/VBikeMini/VBikeMiniP.prefab"/>
-			<property name="ModelType" value="Standard"/>
-			<property name="SurfaceCategory" value="metal"/>
-			<property name="IgnoreTrigger" value="true"/>
-			<property name="LootList" value="vehicleMinibike"/>
+			<property name="LootList" value="vehicleTbmCarrier"/>
 			<property name="IsEnemyEntity" value="false"/>
 			<property class="Explosion">
 				<property name="ParticleIndex" value="26"/>

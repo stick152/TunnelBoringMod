@@ -9,9 +9,6 @@ tbmLining,blocks,Block,,,Boring Machine Lining
 tbmLiningDesc,blocks,Block,,,"Reinforced concrete lining placed by the tunnel boring machine; it keeps its stability when placed."
 tbmPlate,blocks,Block,,,Boring Machine Cap Plate
 tbmPlateDesc,blocks,Block,,,"Thin concrete plate used for the cap of a manhole."
-vehicleTbmTestAPlaceable,items,Item,,,TBM Test Carrier A (torque 700)
-vehicleTbmTestA,vehicles,Vehicle,,,TBM Test Carrier A
-vehicleTbmTestBPlaceable,items,Item,,,TBM Test Carrier B (torque 1400)
-vehicleTbmTestB,vehicles,Vehicle,,,TBM Test Carrier B
-vehicleTbmTestCPlaceable,items,Item,,,TBM Test Carrier C (torque 2800)
-vehicleTbmTestC,vehicles,Vehicle,,,TBM Test Carrier C
+vehicleTbmCarrierPlaceable,items,Item,,,TBM Carrier
+vehicleTbmCarrier,vehicles,Vehicle,,,TBM Carrier
+entitycommand_tbm,vehicles,Vehicle,,,TBM Program

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Reflection;
+using UnityEngine;
 using UnityEngine.Scripting;
 
 namespace TunnelBoringMod
@@ -20,6 +22,7 @@ namespace TunnelBoringMod
         };
 
         private static Vector3i consolePos;
+        private static int carrierId; // 0 = a console block; else the entity id of the TBM carrier
         private static EntityPlayerLocal opener;
 
         private readonly List<Segment> segs = new List<Segment>();
@@ -37,8 +40,14 @@ namespace TunnelBoringMod
         private string check = "";
         private string status = "";
 
-        public static void Open(EntityPlayerLocal player, Vector3i pos)
+        public static void OpenCarrier(EntityPlayerLocal player, EntityVehicle vehicle)
         {
+            Open(player, new Vector3i(vehicle.position), vehicle.entityId);
+        }
+
+        public static void Open(EntityPlayerLocal player, Vector3i pos, int carrier = 0)
+        {
+            carrierId = carrier;
             consolePos = pos;
             opener = player;
             var ui = LocalPlayerUI.GetUIForPlayer(player);
@@ -52,6 +61,7 @@ namespace TunnelBoringMod
         {
             base.Init();
             program = (XUiC_TextInput)GetChildById("txtProgram");
+            HookHold();
             program.OnChangeHandler += (_, text, fromCode) =>
             {
                 if (!syncing && !fromCode)
@@ -108,7 +118,7 @@ namespace TunnelBoringMod
             Hook("btnPrev", () => { for (var i = 1; i < BorePresets.All.Length; i++) { BoringService.SelectNextPreset(); } LoadSelectedPreset(); });
             Hook("btnNext", () => { BoringService.SelectNextPreset(); LoadSelectedPreset(); });
             Hook("btnStart", OnStart);
-            Hook("btnStop", () => { BoringService.RequestStop(consolePos); status = "Stop requested."; RefreshBindings(); });
+            Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = "Stop requested."; RefreshBindings(); });
             Hook("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
         }
 
@@ -117,6 +127,86 @@ namespace TunnelBoringMod
             base.OnOpen();
             status = "";
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
+        }
+
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxRise", "cbxRun", "cbxSlopeLen" };
+        private bool holdLogged;
+
+        private static MethodInfo FindMethod(System.Type type, string name)
+        {
+            for (var t = type; t != null; t = t.BaseType)
+            {
+                var m = t.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (m != null)
+                {
+                    return m;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Click and hold (mouse or controller) on a number stepper's arrow repeats it, faster the longer it is held.
+        /// Uses the game's own hold event (the one the item-count counter uses): the arrow views are switched to report holds.
+        /// </summary>
+        private void HookHold()
+        {
+            foreach (var name in HoldBoxes)
+            {
+                var box = GetChildById(name) as XUiC_ComboBoxInt;
+                if (box == null)
+                {
+                    continue;
+                }
+
+                HookArrow(box, box.GetChildById("forwardButton"), true);
+                HookArrow(box, box.GetChildById("backButton"), false);
+            }
+        }
+
+        private void HookArrow(XUiC_ComboBoxInt box, XUiController arrow, bool forward)
+        {
+            if (arrow == null)
+            {
+                return;
+            }
+
+            if (arrow.ViewComponent != null)
+            {
+                arrow.ViewComponent.EventOnHeld = true;
+            }
+
+            arrow.OnHold += (sender, ev, duration, delta) =>
+            {
+                if (ev != EHoldType.HoldTimed)
+                {
+                    return;
+                }
+
+                var calls = duration < 1.5f ? 1 : duration < 3f ? 3 : 10;
+                var method = FindMethod(box.GetType(), forward ? "TryPageUp" : "TryPageDown");
+                if (!holdLogged)
+                {
+                    holdLogged = true;
+                    Log.Out("[" + TunnelBoringModApi.ModId + "] Hold-repeat on " + box.GetType().Name + ", method " + (method == null ? "NOT FOUND" : method.DeclaringType.Name + "." + method.Name));
+                }
+
+                try
+                {
+                    for (var i = 0; method != null && i < calls; i++)
+                    {
+                        method.Invoke(box, null);
+                    }
+
+                    box.UpdateLabel(); // a held repeat skips the normal press path, so redraw the number ourselves
+                    box.IsDirty = true;
+                }
+                catch (System.Exception ex)
+                {
+                    Log.Warning("[" + TunnelBoringModApi.ModId + "] Hold-repeat failed: " + ex.Message);
+                }
+            };
         }
 
         public override void Update(float _dt)
@@ -507,7 +597,7 @@ namespace TunnelBoringMod
             }
 
             BoringService.SelectCustom(parsed.ToString());
-            BoringService.RequestStart(consolePos, opener, parsed.ToString());
+            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId);
             status = "Start requested: " + parsed;
             RefreshBindings();
         }

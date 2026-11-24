@@ -49,6 +49,8 @@ namespace TunnelBoringMod
         public int ShaftLo = int.MaxValue;     // lowest / highest layer the open shaft reaches (for the final lining pass)
         public int ShaftHi = int.MinValue;
         public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
+        public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
+        public int MissingTicks;
         public int ParentId;                   // shaft jobs: the tunnel job that spawned them (0 = a top-level job)
         public int WaitForId;                  // tunnel jobs: waiting for this shaft job to finish
         public bool UpCapping;                 // up shafts: the dig is done, the cap is being built in stages
@@ -94,6 +96,11 @@ namespace TunnelBoringMod
         private static float lastSave;
 
         public static IEnumerable<BoreJob> All => Jobs.Values;
+
+        public static bool IsActive(BoreJob job)
+        {
+            return job != null && Jobs.ContainsKey(job.Id);
+        }
 
         /// <summary>Recent job events (start, stop, pause, finish), oldest first; persisted.</summary>
         public static IList<string> RecentEvents { get { return Events; } }
@@ -184,9 +191,70 @@ namespace TunnelBoringMod
             Notify(ownerEntityId, "Boring started: " + program);
         }
 
+        /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
+        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId)
+        {
+            var vehicle = world.GetEntity(carrierId) as EntityVehicle;
+            if (vehicle == null)
+            {
+                Notify(ownerEntityId, "The carrier is not available.");
+                return;
+            }
+
+            foreach (var existing in Jobs.Values)
+            {
+                if (existing.CarrierId == carrierId)
+                {
+                    Notify(ownerEntityId, "The boring machine is already running.");
+                    return;
+                }
+            }
+
+            if (!BoreProgram.TryParse(programText, out var program, out var error))
+            {
+                Notify(ownerEntityId, "Invalid boring program: " + error);
+                return;
+            }
+
+            var p = vehicle.position;
+            var pos = new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + 0.2f), Mathf.FloorToInt(p.z));
+            var fwd = vehicle.PhysicsTransform != null ? vehicle.PhysicsTransform.forward : vehicle.transform.forward;
+            var yaw = (((Mathf.RoundToInt(Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg / 45f) % 8) + 8) % 8) * 45.0;
+            var job = new BoreJob
+            {
+                Id = nextId++,
+                OwnerEntityId = ownerEntityId,
+                ConsolePos = pos,
+                Program = program,
+                Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw),
+                NextStep = Time.time,
+                CarrierId = carrierId,
+            };
+            Jobs[job.Id] = job;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
+            Notify(ownerEntityId, "Boring started: " + program);
+        }
+
+        public static void StopCarrier(int carrierId)
+        {
+            foreach (var job in new List<BoreJob>(Jobs.Values))
+            {
+                if (job.CarrierId == carrierId)
+                {
+                    Stop(job.ConsolePos, job);
+                    return;
+                }
+            }
+        }
+
         public static void Stop(Vector3i pos)
         {
-            var job = FindJob(pos, NearestStopRange);
+            Stop(pos, null);
+        }
+
+        private static void Stop(Vector3i pos, BoreJob given)
+        {
+            var job = given ?? FindJob(pos, NearestStopRange);
             if (job == null)
             {
                 Log.Out($"[{TunnelBoringModApi.ModId}] Stop requested at {pos}: no running job nearby");
@@ -352,7 +420,26 @@ namespace TunnelBoringMod
             }
 
             var consoleBv = world.GetBlock(pos);
-            if (!(consoleBv.Block is BlockTunnelBoringConsole))
+            EntityVehicle carrier = null;
+            if (job.CarrierId != 0)
+            {
+                carrier = world.GetEntity(job.CarrierId) as EntityVehicle;
+                if (carrier == null)
+                {
+                    // Unloaded with its chunk, or picked up. Give it a few seconds, then give up.
+                    job.MissingTicks++;
+                    if (job.MissingTicks > 20)
+                    {
+                        Finish(job, JobState.Aborted, "the carrier was removed");
+                    }
+
+                    return;
+                }
+
+                job.MissingTicks = 0;
+                CarrierDrive.Bind(job, carrier);
+            }
+            else if (!(consoleBv.Block is BlockTunnelBoringConsole))
             {
                 var belowPos = new Vector3i(pos.x, pos.y - 1, pos.z);
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: console missing at {pos}; block there: {(consoleBv.isair ? "air" : consoleBv.Block.GetBlockName())}; below: {(world.GetChunkFromWorldPos(belowPos) == null ? "unloaded" : world.GetBlock(belowPos).isair ? "air" : world.GetBlock(belowPos).Block.GetBlockName())}; support voxels placed so far: {job.SupportBlocks}");
@@ -376,7 +463,7 @@ namespace TunnelBoringMod
                 job.WaitForId = 0;
             }
 
-            if (job.ParentId == 0 && !job.Pending.HasValue && !job.Walker.Done && job.Walker.CellsWalked > 0 && !job.Walker.SegmentStarted)
+            if (job.ParentId == 0 && !job.Pending.HasValue && !job.Walker.Done && (job.Walker.CellsWalked > 0 || job.CarrierId != 0) && !job.Walker.SegmentStarted)
             {
                 var seg = job.Program.Segments[job.Walker.SegIndex];
                 if (seg.Kind == SegmentKind.Go && (seg.Dir == GoDir.Manhole || seg.Dir == GoDir.ManholeDown))
@@ -496,7 +583,7 @@ namespace TunnelBoringMod
             var cells = new List<Vector3i>();
             if (!job.HasPrevStamp)
             {
-                AddStamp(cells, profile, pos, null, pos);
+                AddStamp(cells, profile, pos, null, job.CarrierId != 0 ? (Vector3i?)null : pos);
             }
 
             AddStamp(cells, profile, next, pos, null); // the stamp around the console is already dug (or was added above)
@@ -573,12 +660,15 @@ namespace TunnelBoringMod
 
             changes[pos] = new BlockChangeInfo(pos, BlockValue.Air, MarchingCubes.DensityAir);
 
-            if (!changes.ContainsKey(next))
+            if (job.CarrierId == 0)
             {
-                order.Add(next);
-            }
+                if (!changes.ContainsKey(next))
+                {
+                    order.Add(next);
+                }
 
-            changes[next] = new BlockChangeInfo(next, consoleBv, MarchingCubes.DensityAir);
+                changes[next] = new BlockChangeInfo(next, consoleBv, MarchingCubes.DensityAir);
+            }
 
             // Support: the console must never be left floating (the stability system would collapse it into scrap).
             // Wherever the floor under the new position is air (climbing, or a cave below), fill it with terrain
@@ -590,6 +680,20 @@ namespace TunnelBoringMod
             if (level && next.y - 1 >= 1 && world.GetChunkFromWorldPos(new Vector3i(next.x, next.y - 1, next.z)) != null)
             {
                 // Coming out of a hillside there is nothing to stand on: bridge a few cells with support voxels, then stop.
+                // A carrier is long and tips when its front hangs over a drop, so it looks three cells ahead.
+                var ahead = job.CarrierId != 0 ? 3 : 0;
+                var hdx = Math.Sign(next.x - pos.x);
+                var hdz = Math.Sign(next.z - pos.z);
+                for (var k = 1; k <= ahead && (hdx != 0 || hdz != 0); k++)
+                {
+                    var ab = new Vector3i(next.x + hdx * k, next.y - 1, next.z + hdz * k);
+                    if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab)))
+                    {
+                        Finish(job, JobState.Blocked, "open space ahead under the machine (edge of the ground)");
+                        return;
+                    }
+                }
+
                 var centreBelow = new Vector3i(next.x, next.y - 1, next.z);
                 var centreAir = !IsSolidGround(changes.ContainsKey(centreBelow) ? changes[centreBelow].blockValue : world.GetBlock(centreBelow));
                 job.AirFloorSteps = centreAir ? job.AirFloorSteps + 1 : 0;
@@ -606,9 +710,9 @@ namespace TunnelBoringMod
                 for (var dz = -reach; dz <= reach; dz++)
                 {
                     var below = new Vector3i(next.x + dx, next.y - 1, next.z + dz);
-                    if (below.y < 1 || world.GetChunkFromWorldPos(below) == null)
+                    if (job.CarrierId != 0 || below.y < 1 || world.GetChunkFromWorldPos(below) == null)
                     {
-                        continue;
+                        continue; // a carrier vehicle needs no support voxels
                     }
 
                     if (level && dx * (next.x - pos.x) + dz * (next.z - pos.z) > 0)
@@ -639,8 +743,11 @@ namespace TunnelBoringMod
             }
 
             // The console goes in last, so its support voxels exist before it does.
-            order.Remove(next);
-            order.Add(next);
+            if (changes.ContainsKey(next))
+            {
+                order.Remove(next);
+                order.Add(next);
+            }
 
             // Manhole: the machine rides on one support voxel that follows it up; the shaft behind stays open.
             if (job.SupportPos.HasValue && (!newSupport.HasValue || job.SupportPos.Value != newSupport.Value))
@@ -686,11 +793,42 @@ namespace TunnelBoringMod
                 list.Add(changes[key]);
             }
 
+            var bagChanged = false;
             foreach (var drop in drops)
             {
                 var center = World.blockToTransformPos(drop.Value);
+                if (carrier != null && carrier.bag != null)
+                {
+                    // Roll the drops without spawning them (overall probability 0), then put them in the carrier's storage.
+                    var block = drop.Key.Block;
+                    block.DropItemsOnEvent(world, drop.Key, EnumDropEvent.Harvest, 0f, center, Vector3.zero, 0f, -1, false);
+                    foreach (var stack in block.itemsDropped.ToArray())
+                    {
+                        if (stack.IsEmpty())
+                        {
+                            continue;
+                        }
+
+                        if (carrier.bag.AddItem(stack.Clone()))
+                        {
+                            bagChanged = true;
+                        }
+                        else
+                        {
+                            GameManager.Instance.ItemDropServer(stack.Clone(), center, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
+                        }
+                    }
+
+                    continue;
+                }
+
                 drop.Key.Block.DropItemsOnEvent(world, drop.Key, EnumDropEvent.Harvest, 1f, center,
                     new Vector3(0.3f, 0f, 0.3f), Constants.cItemExplosionLifetime, -1, false);
+            }
+
+            if (bagChanged)
+            {
+                carrier.SetBagModified();
             }
 
             GameManager.Instance.SetBlocksRPC(list);
@@ -960,7 +1098,7 @@ namespace TunnelBoringMod
             }
 
             var shaftCentre = ShaftCell(pos, bestSide, 0, 5, pos.y);
-            var consoleBv = world.GetBlock(pos);
+            var consoleBv = Block.GetBlockValue("tbmConsole"); // the shaft drill is a console block (the tunnel machine may be a carrier)
             var changes = new List<BlockChangeInfo>();
             for (var k = 2; k <= 3; k++)
             {
