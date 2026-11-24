@@ -131,6 +131,11 @@ namespace TunnelBoringMod
 
         private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxRise", "cbxRun", "cbxSlopeLen" };
         private bool holdLogged;
+        private XUiC_ComboBoxInt heldBox;
+        private bool heldForward;
+        private bool holding;
+        private float heldTime;
+        private float heldNext;
 
         private static MethodInfo FindMethod(System.Type type, string name)
         {
@@ -146,72 +151,137 @@ namespace TunnelBoringMod
             return null;
         }
 
-        /// <summary>
-        /// Click and hold (mouse or controller) on a number stepper's arrow repeats it, faster the longer it is held.
-        /// Uses the game's own hold event (the one the item-count counter uses): the arrow views are switched to report holds.
-        /// </summary>
         private void HookHold()
         {
-            foreach (var name in HoldBoxes)
-            {
-                var box = GetChildById(name) as XUiC_ComboBoxInt;
-                if (box == null)
-                {
-                    continue;
-                }
-
-                HookArrow(box, box.GetChildById("forwardButton"), true);
-                HookArrow(box, box.GetChildById("backButton"), false);
-            }
+            // Polled in Update with the game's own cursor and click state (mouse left button or the controller's submit),
+            // because the arrows do not report hold events on their own.
         }
 
-        private void HookArrow(XUiC_ComboBoxInt box, XUiController arrow, bool forward)
+        /// <summary>The number stepper under the cursor (and which arrow, if the cursor is on one), found by walking up from the hovered view.</summary>
+        private XUiC_ComboBoxInt StepperUnderCursor(out int arrow)
         {
-            if (arrow == null)
+            arrow = 0;
+            var target = xui.playerUI.CursorController.CurrentTarget;
+            var c = target != null ? target.Controller : null;
+            for (var depth = 0; c != null && depth < 8; depth++, c = c.Parent)
+            {
+                var id = c.ViewComponent != null ? c.ViewComponent.ID : "";
+                if (id == "forward")
+                {
+                    arrow = 1;
+                }
+                else if (id == "back")
+                {
+                    arrow = -1;
+                }
+
+                var candidate = c as XUiC_ComboBoxInt;
+                if (candidate != null)
+                {
+                    foreach (var name in HoldBoxes)
+                    {
+                        if (GetChildById(name) == candidate)
+                        {
+                            return candidate;
+                        }
+                    }
+
+                    return null;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Hold repeat for the number steppers. Mouse (or controller cursor): hold the left button on an arrow. Controller
+        /// navigation: hold the right stick left/right while the stepper is selected. Faster the longer it is held.
+        /// </summary>
+        private void HoldRepeat(float dt)
+        {
+            var cursor = xui.playerUI.CursorController;
+            int arrow;
+            var box = StepperUnderCursor(out arrow);
+            var dir = 0;
+            if (box != null)
+            {
+                if (arrow != 0 && cursor.GetMouseButton(UICamera.MouseButton.LeftButton))
+                {
+                    dir = arrow;
+                }
+                else
+                {
+                    var gui = xui.playerUI.playerInput.GUIActions;
+                    if (gui.CameraRight.IsPressed && !gui.CameraLeft.IsPressed)
+                    {
+                        dir = 1;
+                    }
+                    else if (gui.CameraLeft.IsPressed && !gui.CameraRight.IsPressed)
+                    {
+                        dir = -1;
+                    }
+                }
+            }
+
+            if (dir == 0)
+            {
+                holding = false;
+                heldBox = null;
+                return;
+            }
+
+            var forward = dir > 0;
+            if (!holding || heldBox != box || heldForward != forward)
+            {
+                holding = true;
+                heldBox = box;
+                heldForward = forward;
+                heldTime = 0f;
+                heldNext = 0f;
+                return;
+            }
+
+            heldTime += dt;
+            if (heldTime < 0.4f)
             {
                 return;
             }
 
-            if (arrow.ViewComponent != null)
+            heldNext -= dt;
+            if (heldNext > 0f)
             {
-                arrow.ViewComponent.EventOnHeld = true;
+                return;
             }
 
-            arrow.OnHold += (sender, ev, duration, delta) =>
+            heldNext = 0.08f;
+            var calls = heldTime < 1.5f ? 1 : heldTime < 3f ? 3 : 10;
+            var method = FindMethod(box.GetType(), forward ? "TryPageUp" : "TryPageDown");
+            if (!holdLogged)
             {
-                if (ev != EHoldType.HoldTimed)
+                holdLogged = true;
+                Log.Out("[" + TunnelBoringModApi.ModId + "] Hold-repeat on " + box.GetType().Name + ", method " + (method == null ? "NOT FOUND" : method.DeclaringType.Name + "." + method.Name));
+            }
+
+            try
+            {
+                for (var i = 0; method != null && i < calls; i++)
                 {
-                    return;
+                    method.Invoke(box, null);
                 }
 
-                var calls = duration < 1.5f ? 1 : duration < 3f ? 3 : 10;
-                var method = FindMethod(box.GetType(), forward ? "TryPageUp" : "TryPageDown");
-                if (!holdLogged)
-                {
-                    holdLogged = true;
-                    Log.Out("[" + TunnelBoringModApi.ModId + "] Hold-repeat on " + box.GetType().Name + ", method " + (method == null ? "NOT FOUND" : method.DeclaringType.Name + "." + method.Name));
-                }
-
-                try
-                {
-                    for (var i = 0; method != null && i < calls; i++)
-                    {
-                        method.Invoke(box, null);
-                    }
-
-                    box.UpdateLabel(); // a held repeat skips the normal press path, so redraw the number ourselves
-                    box.IsDirty = true;
-                }
-                catch (System.Exception ex)
-                {
-                    Log.Warning("[" + TunnelBoringModApi.ModId + "] Hold-repeat failed: " + ex.Message);
-                }
-            };
+                box.UpdateLabel(); // a held repeat skips the normal press path, so redraw the number ourselves
+                box.IsDirty = true;
+            }
+            catch (System.Exception ex)
+            {
+                Log.Warning("[" + TunnelBoringModApi.ModId + "] Hold-repeat failed: " + ex.Message);
+            }
         }
 
         public override void Update(float _dt)
         {
             base.Update(_dt);
+            HoldRepeat(_dt);
             if (needRefresh)
             {
                 needRefresh = false;
