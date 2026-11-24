@@ -2,7 +2,7 @@
 
 Single place for "where are we and what is left". Design rationale and engine findings live in `Design.md`; this file tracks status, backlog and test checklists. Update it whenever a slice is finished or a new request comes in.
 
-Last updated: 2026-11-23.
+Last updated: 2026-11-24.
 
 ## Phase status
 
@@ -43,18 +43,19 @@ Behaviour (built, partly play-tested):
 - Digging is a plain 3x3 vertical bore with the ladder placed as it goes. **Lining is a final pass, bottom to top** (placing lining while digging made the stability system collapse blocks into rubble).
 - Lining block is our own `tbmLining` (`StabilityFull`). Terrain voxels and the console support follow the machine.
 - Support: the console rides on one terrain voxel (terrain is exempt from structural stability) that follows it up; level/sloped moves get a terrain floor across the bore width when the floor would be air.
-- Lid height = highest real ground block (`GroundTop`: terrain / solid cube, skipping plants) over the 25 columns under the shaft, flush with it. Ring lining only replaces solid ground, never plants.
+- Cap (play-tested 2026-11-24): the ring walls are filled up from the ground to the top ground layer; the 3x3 under the cap is full `tbmLining` except the ladder cell; **thin `tbmPlate` plates** (vanilla `plate` shape) lie on top, flush with the highest ground in the 5x5 footprint, with the hatch over the ladder (hinge over the ladder). Down shafts build the cap in **stages** (footings, edges, lid) as soon as the hole is two layers under it, before digging deeper; this stopped the top-layer rubble collapse. `tbm ladder|hatch|plate` calibrate rotations.
 - A new shaft inherits the side of an existing ladder next to the console; the final pass fills ladder gaps and builds **platforms** (floor except the ladder cell) at every layer where a tunnel opens into the shaft, so you can step off the ladder, cross, and carry on.
 
 Needs testing:
 - [ ] `MD20 F10 MD20`: platform at the first tunnel level, continuous ladder, second shaft's ladder side.
 - [x] (down shaft lid flush, play-tested 2026-11-23) lid height fix. [ ] `M*` from below ground: interior dug to one layer under the lid, hatch flush, ladder reaches it.
 - [ ] Ladder facing (`tbm ladder <0..31>` calibrates an offset; derived from vanilla placement logic, unverified).
-- [ ] Hatch rotation / opening direction; hatch over the ladder cell.
+- [x] Hatch hinge over the ladder, ladder against the back wall, plates flush (play-tested 2026-11-24, down shaft on a slope and flat ground).
+- [ ] Up shafts with the new cap (no staged build yet); other compass facings.
 - [ ] Climb a bounded shaft (`M20`) that does not reach the surface (no lid, dead end at the top).
 
 Backlog:
-- [ ] Smooth / beveled edges on the lid collar (vanilla beveled or rounded shapes; needs rotation research). Lid is currently a 5x5 flat slab (3x3 interior plus ring) so it has something to rest on.
+- [ ] Smooth / beveled edges on the lid, and a collar around it. A 5x5 collar one layer above the ring lining collapsed (play-test 2026-11-23); the bare 3x3 lid stood. Build any collar from supported shapes.
 - [ ] Junction blocks at shaft bases: 1-, 2-, 3- and 4-way boxes.
 - [ ] Platform / doorway handling when a later tunnel is bored through an existing shaft (today platforms are built only by the shaft's own final pass).
 - [ ] Guard rails or fall protection around platforms.

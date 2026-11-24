@@ -61,6 +61,30 @@ namespace TunnelBoringMod
                     Say("Ladder rotation set to " + rot);
                     return;
 
+                case "plate":
+                    int prot;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out prot) || prot < 0 || prot > 23)
+                    {
+                        Say("Plate rotation is " + BoringJobs.PlateRotation + ". Usage: tbm plate <0..23> (server / single-player)");
+                        return;
+                    }
+
+                    BoringJobs.PlateRotation = prot;
+                    Say("Plate rotation set to " + prot);
+                    return;
+
+                case "hatch":
+                    int hrot;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out hrot) || hrot < 0 || hrot > 3)
+                    {
+                        Say("Hatch rotation offset is " + BoringJobs.HatchRotation + ". Usage: tbm hatch <0..3> (server / single-player)");
+                        return;
+                    }
+
+                    BoringJobs.HatchRotation = hrot;
+                    Say("Hatch rotation offset set to " + hrot);
+                    return;
+
                 case "list":
                     for (var i = 0; i < BorePresets.All.Length; i++)
                     {

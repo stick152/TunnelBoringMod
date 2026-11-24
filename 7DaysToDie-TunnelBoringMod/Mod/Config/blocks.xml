@@ -25,5 +25,21 @@
 			<property name="SortOrder1" value="S030"/>
 			<property name="SortOrder2" value="0901"/>
 		</block>
+		<!-- Thin cap plate (vanilla plate shape; placed flipped so it lies on the top face of its cell). -->
+		<block name="tbmPlate">
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="tbmPlateDesc"/>
+			<property name="DisplayType" value="blockHardened"/>
+			<property name="Material" value="Mconcrete_shapes"/>
+			<property name="Shape" value="New"/>
+			<property name="Model" value="@:Shapes/plate.fbx"/>
+			<property name="Texture" value="8"/>
+			<property name="StabilityFull" value="true"/>
+			<property name="MaxDamage" value="750"/>
+			<drop event="Harvest" name="resourceRockSmall" count="12" tag="allHarvest,perkJunkMiner"/>
+			<drop event="Destroy" count="0"/>
+			<property name="SortOrder1" value="S030"/>
+			<property name="SortOrder2" value="0902"/>
+		</block>
 	</append>
 </configs>
