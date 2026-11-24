@@ -12,6 +12,7 @@
 
 		<!-- Manhole / tunnel lining. StabilityFull keeps it from collapsing into rubble when the machine places it. -->
 		<block name="tbmLining">
+			<property name="CustomIcon" value="shapeCube"/>
 			<property name="CreativeMode" value="Player"/>
 			<property name="DescriptionKey" value="tbmLiningDesc"/>
 			<property name="DisplayType" value="blockHardened"/>
@@ -27,6 +28,7 @@
 		</block>
 		<!-- Thin cap plate (vanilla plate shape; placed flipped so it lies on the top face of its cell). -->
 		<block name="tbmPlate">
+			<property name="CustomIcon" value="shapePlate"/>
 			<property name="CreativeMode" value="Player"/>
 			<property name="DescriptionKey" value="tbmPlateDesc"/>
 			<property name="DisplayType" value="blockHardened"/>
