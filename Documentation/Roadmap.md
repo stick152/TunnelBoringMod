@@ -13,7 +13,8 @@ Last updated: 2026-11-24.
 | 2a | Program/path/profile model, stop conditions, pause rule, text programs, `tbm` command | Done, play-tested, pushed |
 | 2b | Persistence (`TunnelBoringMod.jobs.txt`, stable job IDs, event log) | Done, play-tested, pushed |
 | 2c | XUi window | In progress (see below). First slice pushed (`98ed789`); everything after is **uncommitted** |
-| 3 | Storage output, ground overflow, multiplayer-safe, status replication to clients | Not started |
+| 3a | TBM carrier vehicle: vehicle replaces the console (UI, pick-up, base head, driven by our code) | Planned, next |
+| 3 | Storage output into the vehicle, ground overflow, multiplayer-safe, status replication to clients | Not started (moves up with 3a) |
 | 4 | Upgrades (5x5 / 7x7, head tiers), recipes, progression, power/fuel | Not started |
 | 5 | Auto-smelt, tunnel lining (round / half-round / square), Ashen Rails track laying | Not started |
 | 6 | Real model, spinning head, animation (asset bundles) | Not started |
@@ -80,8 +81,14 @@ Backlog:
 - Climbs leave terrain support voxels under the machine's path on slopes (intended; floor).
 - Everything uncommitted since `98ed789`: segment editor, manholes, support voxels, `tbmLining`, fixes.
 
+## Phase 3a: TBM carrier vehicle (see `Modules.md`)
+- [ ] Special minibike-based carrier item with a base cutting head; program window opens from the vehicle; job anchored to the vehicle.
+- [ ] Replace the console block (and its support-voxel hacks).
+- [ ] Kinematic drive along the boring path (from the `tbm carrier follow` spike).
+- [ ] Own loot container sized for the machine; everything bored goes into vehicle storage.
+
 ## Phase 3: storage and multiplayer
-- [ ] Output to adjacent storage, ground overflow.
+- [ ] Output into the vehicle storage (replaces the adjacent-storage plan), ground overflow when full.
 - [ ] Replicate job status to clients (window shows live state on remote clients).
 - [ ] Verify drops land correctly; `itemsDropped` redirect still unverified.
 - [ ] Multiplayer / dedicated server test pass.

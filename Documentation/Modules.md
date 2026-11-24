@@ -97,6 +97,20 @@ Results so far (play-tested 2026-11-24):
 - **Standing on the kinematic carrier fails** (play-tested 2026-11-24): the vehicle moves out from under a standing player, same as the block console. A kinematic body moved by `MovePosition` does not carry the player controller. Riders would have to be **seated** (seat part) or attached; to be tested.
 - Still to check: seated riding while it moves, other players watching, turning along curves, vertical shaft (manhole) cases, unload/reload of the carrier.
 
+## TBM carrier vehicle (decision 2026-11-24): the vehicle replaces the console block
+The TBM becomes a special minibike-based vehicle ("TBM carrier") that already has a base cutting head. It replaces the console block: the program window opens from the vehicle, its own storage collects everything it bores, and as a vehicle it can already be picked up.
+
+Findings from the decompiled game code (nothing built yet):
+- **UI on a vehicle:** `EntityVehicle.InitLocalActivationCommands` registers the interaction entries (drive, ride, service, storage, take, ...). A Harmony postfix can add a "TBM program" entry for our vehicle only, and a prefix on `OnEntityActivated` can open our XUi window for it, the same way `XUiC_BagStorageWindowGroup.Open` is used for the vehicle's storage. Feasible.
+- **Pick-up:** the vanilla "take" command already handles it (only when empty and undriven; `take` is allowed when the storage is empty), and it returns the placeable item. No work needed beyond the item.
+- **Storage size:** it comes from a `lootcontainer` entry (`size="10,3"` for the minibike) named by the vehicle's loot list. We add our own container (for example `vehicleTbmCarrier`, 10x9) in a mod `loot.xml` and point the carrier's entity class at it.
+- **Capturing the bore output:** the vehicle holds a `Bag` (`bag`, with `AddItem(ItemStack)`). Instead of spawning item entities for each dug block, the job computes the block's harvest drops and adds them to the bag, with ground overflow when it is full. The job needs the carrier's entity id.
+- **Job anchor:** the job is anchored to the carrier's position (cell under it) instead of a console block; no console block, no console support voxel, no tipping or stability problems for the machine. The carrier is moved by our kinematic drive (already proven) along the boring path in step with the cutting.
+- **Base cutting head:** the carrier needs a visible head. As a stand-in use a part of the minibike prefab or a short block/entity in front; a real head model belongs to Phase 6. Head tiers later replace it.
+- **Spawn:** a custom placeable item (`SpawnVehicle`) based on the minibike clones already in the mod; the new vehicle must define its storage part and a very low top speed (manual driving stays possible but is secondary).
+
+Risks: a custom `EntityVehicle` subclass may be needed to stop the game putting it to sleep and to own the job (Harmony postfix works for the spike); vehicle persistence (`VehicleManager` unloads vehicles with chunks, so a running job must tolerate an unloaded carrier); multiplayer: the drive runs where the vehicle is simulated, jobs run on the server, so the owner/authority has to match.
+
 ## Suggested build order
 1. Finish Phase 2c leftovers; verify the remaining manhole cases (`M*`, bounded, chained, other facings).
 2. Phase 3: storage output and costs (unlocks support kits and the cost model).
