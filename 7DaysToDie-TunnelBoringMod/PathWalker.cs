@@ -85,6 +85,21 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>Drop the current segment without walking it (a manhole handed to a separate shaft job).</summary>
+        public void SkipSegment()
+        {
+            if (!Done)
+            {
+                SegIndex++;
+                SegProgress = 0;
+                segStarted = false;
+                if (SegIndex >= program.Segments.Count)
+                {
+                    Done = true;
+                }
+            }
+        }
+
         /// <summary>True while the current segment has no length (runs until a stop condition).</summary>
         public bool InUnlimitedSegment => !Done && program.Segments[SegIndex].Unlimited;
 

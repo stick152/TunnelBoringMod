@@ -48,6 +48,8 @@ namespace TunnelBoringMod
         public int ManholeFace = -1; // 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X): where the shaft's back wall (and ladder) is
         public int ShaftLo = int.MaxValue;     // lowest / highest layer the open shaft reaches (for the final lining pass)
         public int ShaftHi = int.MinValue;
+        public int ParentId;                   // shaft jobs: the tunnel job that spawned them (0 = a top-level job)
+        public int WaitForId;                  // tunnel jobs: waiting for this shaft job to finish
         public bool UpCapping;                 // up shafts: the dig is done, the cap is being built in stages
         public int CapStage;                   // down shafts: cap built in stages (0 none, 1 footings, 2 edges, 3 lid)
         public int ShaftCapY = int.MinValue;   // layer of the lid, once the ground level is known
@@ -190,9 +192,23 @@ namespace TunnelBoringMod
             }
 
             Jobs.Remove(job.Id);
+            RemoveShaftMachine(job);
             if (job.ManholeFace >= 0)
             {
                 FinishShaft(job);
+            }
+
+            foreach (var child in new List<BoreJob>(Jobs.Values))
+            {
+                if (child.ParentId == job.Id)
+                {
+                    Jobs.Remove(child.Id);
+                    RemoveShaftMachine(child);
+                    if (child.ManholeFace >= 0)
+                    {
+                        FinishShaft(child);
+                    }
+                }
             }
 
             AddEvent("Job " + job.Id + " stopped by player after " + job.Steps + " m");
@@ -315,6 +331,7 @@ namespace TunnelBoringMod
 
         private static void Finish(BoreJob job, JobState state, string reason)
         {
+            RemoveShaftMachine(job);
             if (job.ManholeFace >= 0)
             {
                 FinishShaft(job);
@@ -343,6 +360,30 @@ namespace TunnelBoringMod
             {
                 Finish(job, JobState.Done, "reached the maximum job length");
                 return;
+            }
+
+            if (job.WaitForId != 0)
+            {
+                if (Jobs.ContainsKey(job.WaitForId))
+                {
+                    return; // the shaft is being drilled; the tunnel resumes when it is done
+                }
+
+                job.WaitForId = 0;
+            }
+
+            if (job.ParentId == 0 && !job.Pending.HasValue && !job.Walker.Done && job.Walker.CellsWalked > 0 && !job.Walker.SegmentStarted)
+            {
+                var seg = job.Program.Segments[job.Walker.SegIndex];
+                if (seg.Kind == SegmentKind.Go && (seg.Dir == GoDir.Manhole || seg.Dir == GoDir.ManholeDown))
+                {
+                    if (TrySpawnShaft(world, job, seg))
+                    {
+                        job.Walker.SkipSegment();
+                    }
+
+                    return;
+                }
             }
 
             if (job.UpCapping)
@@ -435,6 +476,14 @@ namespace TunnelBoringMod
                 // The hole is open under the cover layer: build the cap now, one stage per tick (footings, edges, lid),
                 // before digging any deeper, so it never has to stand over rock that is still being removed.
                 BuildCapStage(world, job);
+                return;
+            }
+
+            if (!manhole && world.GetChunkFromWorldPos(next) != null && GroundTop(world, next.x, next.z) < next.y - 2)
+            {
+                // Out the other side of the hill: no ground at the machine's level. Stop at the portal instead of
+                // pushing the console out into the open where there is nothing to hold it.
+                Finish(job, JobState.Blocked, "broke out into open air (no ground under the machine)");
                 return;
             }
 
@@ -808,6 +857,114 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>A shaft job removes its own console and support voxel when it finishes, so the shaft is clear to climb.</summary>
+        private static void RemoveShaftMachine(BoreJob job)
+        {
+            if (job.ParentId == 0)
+            {
+                return;
+            }
+
+            var world = GameManager.Instance?.World;
+            if (world == null)
+            {
+                return;
+            }
+
+            var list = new List<BlockChangeInfo>();
+            if (world.GetChunkFromWorldPos(job.ConsolePos) != null && world.GetBlock(job.ConsolePos).Block is BlockTunnelBoringConsole)
+            {
+                list.Add(new BlockChangeInfo(job.ConsolePos, BlockValue.Air, MarchingCubes.DensityAir));
+            }
+
+            if (job.SupportPos.HasValue && world.GetChunkFromWorldPos(job.SupportPos.Value) != null)
+            {
+                list.Add(new BlockChangeInfo(job.SupportPos.Value, BlockValue.Air, MarchingCubes.DensityAir));
+                job.SupportPos = null;
+            }
+
+            if (list.Count > 0)
+            {
+                GameManager.Instance.SetBlocksRPC(list);
+            }
+        }
+
+        /// <summary>
+        /// A manhole in a tunnel program becomes its own job: a shaft drill (a second console block) set 5 m to the side of
+        /// the tunnel, joined to it by a 2-cell doorway, while the tunnel machine waits where it is. Returns false to retry.
+        /// </summary>
+        private static bool TrySpawnShaft(World world, BoreJob parent, Segment seg)
+        {
+            var pos = parent.ConsolePos;
+            var heading = (((int)Math.Round(parent.Walker.Yaw / 90.0) % 4) + 4) % 4;
+            var bestSide = -1;
+            var bestAir = int.MaxValue;
+            foreach (var side in new[] { (heading + 1) % 4, (heading + 3) % 4 })
+            {
+                var centre = ShaftCell(pos, side, 0, 5, pos.y); // 5 m out along that side (u runs toward the face)
+                var air = 0;
+                for (var dx = -2; dx <= 2; dx++)
+                {
+                    for (var dz = -2; dz <= 2; dz++)
+                    {
+                        for (var y = pos.y - 1; y <= pos.y + 2; y++)
+                        {
+                            var c = new Vector3i(centre.x + dx, y, centre.z + dz);
+                            if (world.GetChunkFromWorldPos(c) == null)
+                            {
+                                return false; // chunk not loaded: wait
+                            }
+
+                            if (world.GetBlock(c).isair)
+                            {
+                                air++;
+                            }
+                        }
+                    }
+                }
+
+                if (air < bestAir)
+                {
+                    bestAir = air;
+                    bestSide = side;
+                }
+            }
+
+            var shaftCentre = ShaftCell(pos, bestSide, 0, 5, pos.y);
+            var consoleBv = world.GetBlock(pos);
+            var changes = new List<BlockChangeInfo>();
+            for (var k = 2; k <= 3; k++)
+            {
+                for (var dy = 0; dy < 2; dy++)
+                {
+                    var d = ShaftCell(pos, bestSide, 0, k, pos.y + dy); // the doorway: through the tunnel wall and the shaft ring
+                    changes.Add(new BlockChangeInfo(d, BlockValue.Air, MarchingCubes.DensityAir));
+                }
+            }
+
+            changes.Add(new BlockChangeInfo(shaftCentre, consoleBv, MarchingCubes.DensityAir));
+            GameManager.Instance.SetBlocksRPC(changes);
+
+            var program = new BoreProgram();
+            program.Segments.Add(seg);
+            var child = new BoreJob
+            {
+                Id = nextId++,
+                OwnerEntityId = parent.OwnerEntityId,
+                ConsolePos = shaftCentre,
+                Program = program,
+                Walker = new PathWalker(program, new Cell(shaftCentre.x, shaftCentre.y, shaftCentre.z), parent.Walker.Yaw),
+                NextStep = Time.time + 1f,
+                ParentId = parent.Id,
+            };
+            Jobs[child.Id] = child;
+            parent.WaitForId = child.Id;
+            AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " beside the tunnel");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre}");
+            Notify(parent.OwnerEntityId, "Shaft drill started beside the tunnel.");
+            return true;
+        }
+
         /// <summary>Highest ground layer over the shaft's 5x5 footprint (the slope's upper edge), or -1 if a chunk is not loaded.</summary>
         private static int FootprintTop(World world, Vector3i center, int face)
         {
@@ -1041,7 +1198,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (capY != int.MinValue && !capBuilt)
+            if (capY != int.MinValue)
             {
                 var hatch = Block.GetBlockValue(HatchBlock);
                 hatch.rotation = HatchRot(face); // turns with the shaft, so it is the same relative to the ladder wall
@@ -1052,7 +1209,7 @@ namespace TunnelBoringMod
                         if (!(l == 0 && u == 1))
                         {
                             var under = ShaftCell(center, face, l, u, capY - 1); // solid blocks for the plates to lie on
-                            if (world.GetChunkFromWorldPos(under) != null && !(world.GetBlock(under).Block is BlockTunnelBoringConsole))
+                            if (world.GetChunkFromWorldPos(under) != null && !(world.GetBlock(under).Block is BlockTunnelBoringConsole) && (!capBuilt || world.GetBlock(under).isair))
                             {
                                 if (!changes.ContainsKey(under))
                                 {
@@ -1064,9 +1221,9 @@ namespace TunnelBoringMod
                         }
 
                         var cell = ShaftCell(center, face, l, u, capY);
-                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockTunnelBoringConsole)
+                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockTunnelBoringConsole || (capBuilt && !world.GetBlock(cell).isair))
                         {
-                            continue;
+                            continue; // when the stage-built cap already stands, only the hole the machine left is filled
                         }
 
                         if (!changes.ContainsKey(cell))

@@ -69,6 +69,12 @@ namespace TunnelBoringMod
                         return;
                     }
 
+                    if (_params.Count > 1 && _params[1].ToLowerInvariant() == "follow")
+                    {
+                        Say(CarrierSpike.StartFollow(GameManager.Instance?.World?.GetPrimaryPlayer()));
+                        return;
+                    }
+
                     float cspeed = 2f;
                     if (_params.Count > 1)
                     {

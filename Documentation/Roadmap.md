@@ -56,7 +56,8 @@ Needs testing:
 - [ ] Climb a bounded shaft (`M20`) that does not reach the surface (no lid, dead end at the top).
 
 Backlog:
-- [ ] **Move vertical shafts into a separate Manhole Drill module** (mounted on the TBM for upward shafts, plus a portable surface unit with levels, branches, round/square), and **offset the shaft from the tunnel** with a connector stub and doorway. See `Modules.md`.
+- [x] **Manhole split (built 2026-11-24, untested):** an `M`/`MD` segment in a tunnel program now spawns a separate shaft job (a second console block) set 5 m to the side of the tunnel with a 2-cell doorway through the tunnel wall; the tunnel machine waits where it is and resumes when the shaft is done. The ladder goes on the wall away from the doorway, the platform at the tunnel floor; the shaft machine is removed at the end. A manhole as the very first segment (nothing bored yet) still runs in place (portable-unit style). Still to do: mounted/portable item forms, level/branch programming, round shape, merge consecutive manholes into one shaft.
+- [ ] Remaining Manhole Drill work: separate mounted and portable items, levels and branches, offset/doorway options (stub length, doorway width). See `Modules.md`.
 - [ ] Smooth / beveled edges on the lid, and a collar around it. A 5x5 collar one layer above the ring lining collapsed (play-test 2026-11-23); the bare 3x3 lid stood. Build any collar from supported shapes.
 - [ ] Junction blocks at shaft bases: 1-, 2-, 3- and 4-way boxes.
 - [ ] Platform / doorway handling when a later tunnel is bored through an existing shaft (today platforms are built only by the shaft's own final pass).
@@ -67,6 +68,8 @@ Backlog:
 - [ ] Remove or clean the `Bore5` leftovers (unused profile constant).
 
 ## Known limits / small issues
+- Breakout: a tunnel job now stops ("broke out into open air") when the ground at its level is more than 2 blocks below it (coming out of a hillside). A ramp-down option is open.
+- Carrier spike (`tbm carrier follow`): the vehicle follows the console's trail; single-player only, placed by hand.
 - Diagonal tunnels come out wider than 3 across (the profile is an axis-aligned box swept along the path).
 - Step rate fixed at one step per 0.5 s.
 - Pause/resume events can spam if a player oscillates at the 48 m range.
