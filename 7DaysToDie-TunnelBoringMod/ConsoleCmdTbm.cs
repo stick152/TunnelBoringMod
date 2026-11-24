@@ -84,6 +84,18 @@ namespace TunnelBoringMod
                     Say(CarrierSpike.Start(GameManager.Instance?.World?.GetPrimaryPlayer(), cspeed));
                     return;
 
+                case "heading":
+                    int hd;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out hd) || hd < 0 || hd > 7)
+                    {
+                        Say("Heading offset is " + BoringService.HeadingOffset + " (0..7 compass steps). Usage: tbm heading <0..7>; 4 flips the direction.");
+                        return;
+                    }
+
+                    BoringService.HeadingOffset = hd;
+                    Say("Heading offset set to " + hd);
+                    return;
+
                 case "plate":
                     int prot;
                     if (_params.Count < 2 || !int.TryParse(_params[1], out prot) || prot < 0 || prot > 23)

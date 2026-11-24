@@ -25,6 +25,9 @@ namespace TunnelBoringMod
         public int Length;           // Go: metres; Slope: horizontal metres; 0 = until stopped
 
         public bool Unlimited => Length == 0 && Kind != SegmentKind.Turn;
+
+        /// <summary>A manhole (M / MD): drilled by its own shaft job, so even "M*" (to the surface / bedrock) ends and may be followed.</summary>
+        public bool IsManhole => Kind == SegmentKind.Go && (Dir == GoDir.Manhole || Dir == GoDir.ManholeDown);
     }
 
     /// <summary>
@@ -64,7 +67,7 @@ namespace TunnelBoringMod
             var result = new BoreProgram();
             foreach (var token in text.Split(new[] { ' ', ',', '\t' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (result.Segments.Count > 0 && result.Segments[result.Segments.Count - 1].Unlimited)
+                if (result.Segments.Count > 0 && result.Segments[result.Segments.Count - 1].Unlimited && !result.Segments[result.Segments.Count - 1].IsManhole)
                 {
                     error = "nothing can follow an until-stopped segment (before '" + token + "')";
                     return false;

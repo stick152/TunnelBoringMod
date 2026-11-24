@@ -24,6 +24,8 @@ namespace TunnelBoringMod
         public static readonly List<Vector3> Trail = new List<Vector3>(); // the console's recent cell centres; the vehicle follows the path actually dug, so it never cuts a corner
         public static Vector3i TrailLast;
         public static bool Snap;
+        public const float FollowLag = 4f; // metres of dug path between the vehicle and the console
+        public static float FollowSlope;   // smoothed rise over run, so the vehicle pitches with the tunnel but never rolls
 
         public static Vector3 TrailPoint(Vector3i c, float offsetY)
         {
@@ -67,13 +69,19 @@ namespace TunnelBoringMod
             }
 
             FollowJob = job;
-            var far = Vector3.Distance(Target.position, job.ConsolePos.ToVector3Center()) > 3f;
+            var far = Vector3.Distance(Target.position, job.ConsolePos.ToVector3Center()) > FollowLag + 3f;
             FollowOffsetY = far ? 0.3f : Target.vehicleRB.position.y + Origin.position.y - job.ConsolePos.y;
-            FollowDir = Direction;
+            var yaw = (float)job.Walker.Yaw * Mathf.Deg2Rad;
+            var heading = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            FollowDir = heading;
+            FollowSlope = 0f;
             Trail.Clear();
-            Trail.Add(TrailPoint(job.ConsolePos, FollowOffsetY));
+            var consolePoint = TrailPoint(job.ConsolePos, FollowOffsetY);
+            // Start behind the console (never on top of it): jump to a spot FollowLag behind it if we are far away.
+            Trail.Add(far ? consolePoint - heading * FollowLag : Target.vehicleRB.position + Origin.position);
+            Trail.Add(consolePoint);
             TrailLast = job.ConsolePos;
-            Snap = far; // too far away: jump straight to the console instead of driving there
+            Snap = far;
             return "Carrier follows job " + job.Id + " (" + Target.GetType().Name + ", height offset " + FollowOffsetY.ToString("0.00") + ").";
         }
 
@@ -196,6 +204,12 @@ namespace TunnelBoringMod
             var job = CarrierSpike.FollowJob;
             if (job != null)
             {
+                if (job.State != JobState.Running && job.State != JobState.Paused)
+                {
+                    CarrierSpike.Stop(); // the job ended: release the vehicle so it settles under normal physics
+                    return;
+                }
+
                 var c = job.ConsolePos;
                 if (c != CarrierSpike.TrailLast)
                 {
@@ -209,9 +223,19 @@ namespace TunnelBoringMod
                     CarrierSpike.Snap = false;
                 }
 
-                // Walk along the trail with this tick's distance budget, a little faster when we are lagging.
-                var budget = CarrierSpike.FollowSpeed * (1f + 0.2f * Mathf.Max(0, CarrierSpike.Trail.Count - 2)) * dt;
+                // Walk along the trail, staying FollowLag metres of dug path behind the console.
                 var step = rb.position;
+                var remaining = 0f;
+                var prev = step;
+                foreach (var tpt in CarrierSpike.Trail)
+                {
+                    var q = tpt - Origin.position;
+                    remaining += Vector3.Distance(prev, q);
+                    prev = q;
+                }
+
+                var allowed = remaining - CarrierSpike.FollowLag;
+                var budget = Mathf.Min(CarrierSpike.FollowSpeed * (allowed > 3f ? 2f : 1f) * dt, Mathf.Max(0f, allowed));
                 while (budget > 0f && CarrierSpike.Trail.Count > 0)
                 {
                     var tp = CarrierSpike.Trail[0] - Origin.position;
@@ -238,13 +262,16 @@ namespace TunnelBoringMod
 
                 var goal = CarrierSpike.Trail.Count > 0 ? CarrierSpike.Trail[CarrierSpike.Trail.Count - 1] - Origin.position : step;
                 var delta = step - rb.position;
-                if (delta.sqrMagnitude > 1e-8f)
+                var flat = new Vector3(delta.x, 0f, delta.z);
+                if (flat.sqrMagnitude > 1e-8f)
                 {
-                    CarrierSpike.FollowDir = Vector3.Slerp(CarrierSpike.FollowDir, delta.normalized, 0.08f).normalized;
+                    CarrierSpike.FollowDir = Vector3.Slerp(CarrierSpike.FollowDir, flat.normalized, 0.08f).normalized;
+                    var slope = Mathf.Clamp(delta.y / flat.magnitude, -0.6f, 0.6f);
+                    CarrierSpike.FollowSlope = Mathf.Lerp(CarrierSpike.FollowSlope, slope, 0.05f);
                 }
 
                 rb.MovePosition(step);
-                rb.MoveRotation(Quaternion.LookRotation(CarrierSpike.FollowDir, Vector3.up));
+                rb.MoveRotation(Quaternion.LookRotation(new Vector3(CarrierSpike.FollowDir.x, CarrierSpike.FollowSlope, CarrierSpike.FollowDir.z).normalized, Vector3.up));
                 if (job.State != JobState.Running && job.State != JobState.Paused && (goal - step).sqrMagnitude < 0.01f)
                 {
                     CarrierSpike.Stop(); // the job ended and we arrived
@@ -269,6 +296,16 @@ namespace TunnelBoringMod
             var look = Quaternion.LookRotation(Vector3.ProjectOnPlane(CarrierSpike.Direction, up), up);
             rb.MovePosition(pos);
             rb.MoveRotation(look);
+        }
+    }
+
+    /// <summary>While the carrier is driven by us it must not damage blocks (it sat on the console and destroyed it) or itself.</summary>
+    [HarmonyPatch(typeof(EntityVehicle), nameof(EntityVehicle.OnCollisionForward))]
+    public static class CarrierCollisionPatch
+    {
+        public static bool Prefix(EntityVehicle __instance)
+        {
+            return __instance != CarrierSpike.Target;
         }
     }
 }

@@ -41,11 +41,19 @@ namespace TunnelBoringMod
             presetIndex = ((index % BorePresets.All.Length) + BorePresets.All.Length) % BorePresets.All.Length;
         }
 
-        /// <summary>Compass index 0..7 (0 = north, 2 = east) of the way the player is facing.</summary>
-        public static int YawIndex(EntityPlayerLocal player)
+        /// <summary>Calibration (0..7 compass steps) added to the module heading; "tbm heading &lt;n&gt;". 0 = forward is away from the console front.</summary>
+        public static int HeadingOffset = 0;
+
+        /// <summary>
+        /// Compass index 0..7 (0 = north, 2 = east) the machine bores toward: the way the console module points, not the way the
+        /// player looks. A block faces its placer (rotation 0 = +Z, 1 = +X, 2 = -Z, 3 = -X), and the machine goes the other way,
+        /// so standing behind the console while placing it makes it go the way you were looking.
+        /// </summary>
+        public static int ModuleYawIndex(Vector3i pos)
         {
-            var yaw = player.rotation.y;
-            return (((int)System.Math.Round(yaw / 45.0) % 8) + 8) % 8;
+            var bv = GameManager.Instance.World.GetBlock(pos);
+            var front = (bv.rotation & 3) * 2;
+            return (((front + 4 + HeadingOffset) % 8) + 8) % 8;
         }
 
         public static void RequestStart(Vector3i pos, EntityPlayerLocal player)
@@ -55,7 +63,7 @@ namespace TunnelBoringMod
 
         public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program)
         {
-            var yaw = YawIndex(player);
+            var yaw = ModuleYawIndex(pos);
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 BoringJobs.Start(GameManager.Instance.World, pos, program, yaw, player.entityId);

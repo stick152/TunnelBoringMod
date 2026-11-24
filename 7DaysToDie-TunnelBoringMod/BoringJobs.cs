@@ -48,6 +48,7 @@ namespace TunnelBoringMod
         public int ManholeFace = -1; // 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X): where the shaft's back wall (and ladder) is
         public int ShaftLo = int.MaxValue;     // lowest / highest layer the open shaft reaches (for the final lining pass)
         public int ShaftHi = int.MinValue;
+        public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
         public int ParentId;                   // shaft jobs: the tunnel job that spawned them (0 = a top-level job)
         public int WaitForId;                  // tunnel jobs: waiting for this shaft job to finish
         public bool UpCapping;                 // up shafts: the dig is done, the cap is being built in stages
@@ -72,6 +73,7 @@ namespace TunnelBoringMod
         private const float PauseRange = 48f;        // a player must be this close to keep the machine running
         private const int MaxSteps = 4000;           // hard cap per job, for unlimited segments
         private const int NearestStopRange = 24;
+        private const int MaxBridgeSteps = 0;        // floating support voxels collapse, so the machine never bridges open air: it stops at the edge
 
         private static readonly Dictionary<int, BoreJob> Jobs = new Dictionary<int, BoreJob>();
         private static readonly List<int> Finished = new List<int>();
@@ -352,6 +354,8 @@ namespace TunnelBoringMod
             var consoleBv = world.GetBlock(pos);
             if (!(consoleBv.Block is BlockTunnelBoringConsole))
             {
+                var belowPos = new Vector3i(pos.x, pos.y - 1, pos.z);
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: console missing at {pos}; block there: {(consoleBv.isair ? "air" : consoleBv.Block.GetBlockName())}; below: {(world.GetChunkFromWorldPos(belowPos) == null ? "unloaded" : world.GetBlock(belowPos).isair ? "air" : world.GetBlock(belowPos).Block.GetBlockName())}; support voxels placed so far: {job.SupportBlocks}");
                 Finish(job, JobState.Aborted, "the console was removed");
                 return;
             }
@@ -582,6 +586,20 @@ namespace TunnelBoringMod
             // a vertical climb only gets the centre cell so the shaft stays open.
             Vector3i? newSupport = null;
             var vertical = next.x == pos.x && next.z == pos.z;
+            var level = !manhole && !vertical && next.y <= pos.y; // not climbing: the floor under the new position must be real ground
+            if (level && next.y - 1 >= 1 && world.GetChunkFromWorldPos(new Vector3i(next.x, next.y - 1, next.z)) != null)
+            {
+                // Coming out of a hillside there is nothing to stand on: bridge a few cells with support voxels, then stop.
+                var centreBelow = new Vector3i(next.x, next.y - 1, next.z);
+                var centreAir = !IsSolidGround(changes.ContainsKey(centreBelow) ? changes[centreBelow].blockValue : world.GetBlock(centreBelow));
+                job.AirFloorSteps = centreAir ? job.AirFloorSteps + 1 : 0;
+                if (job.AirFloorSteps > MaxBridgeSteps)
+                {
+                    Finish(job, JobState.Blocked, "no ground under the machine ahead (open air or a drop)");
+                    return;
+                }
+            }
+
             var reach = vertical ? 0 : profile.HalfWidth;
             for (var dx = -reach; dx <= reach; dx++)
             {
@@ -593,8 +611,15 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    var belowIsAir = changes.ContainsKey(below) ? changes[below].blockValue.isair : world.GetBlock(below).isair;
-                    if (!belowIsAir)
+                    if (level && dx * (next.x - pos.x) + dz * (next.z - pos.z) > 0)
+                    {
+                        continue; // never floor the row ahead: that is how the machine built a stone ramp out over a drop
+                    }
+
+                    // Anything that is not solid ground (air, grass, plants) cannot hold the console: a plant under it
+                    // is how the machine fell when it came out of a hillside.
+                    var belowIsSolid = IsSolidGround(changes.ContainsKey(below) ? changes[below].blockValue : world.GetBlock(below));
+                    if (belowIsSolid)
                     {
                         continue;
                     }
@@ -612,6 +637,10 @@ namespace TunnelBoringMod
                     }
                 }
             }
+
+            // The console goes in last, so its support voxels exist before it does.
+            order.Remove(next);
+            order.Add(next);
 
             // Manhole: the machine rides on one support voxel that follows it up; the shaft behind stays open.
             if (job.SupportPos.HasValue && (!newSupport.HasValue || job.SupportPos.Value != newSupport.Value))

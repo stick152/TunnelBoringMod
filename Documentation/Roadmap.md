@@ -68,6 +68,10 @@ Backlog:
 - [ ] Remove or clean the `Bore5` leftovers (unused profile constant).
 
 ## Known limits / small issues
+- Hill exit (play-tested 2026-11-24): level and descending moves stop with "no ground under the machine ahead" when the floor at the new position is not solid ground (open air or a drop). Plants/grass under the console count as no ground (a grass tuft made the console fall). The floor is never built in the row ahead (that built a stone ramp). Support voxels never bridge open air (they collapse). Ascents still fill floor cells.
+- Heading: the machine goes away from the console front (module direction), not where the player looks; `tbm heading <0..7>` calibrates (4 flips it). Unverified for the console block.
+- Manholes: `M*`/`MD*` may now be followed by more segments (the shaft is its own job).
+- Carrier spike: collision handling is switched off while it is driven (it destroyed the console when sitting on it); the carrier is released the moment the job ends.
 - Breakout: a tunnel job now stops ("broke out into open air") when the ground at its level is more than 2 blocks below it (coming out of a hillside). A ramp-down option is open.
 - Carrier spike (`tbm carrier follow`): the vehicle follows the console's trail; single-player only, placed by hand.
 - Diagonal tunnels come out wider than 3 across (the profile is an axis-aligned box swept along the path).
