@@ -1,6 +1,6 @@
 # Tunnel Boring Machine — Roadmap and status
 
-Single place for "where are we and what is left". Design rationale and engine findings live in `Design.md`; this file tracks status, backlog and test checklists. Update it whenever a slice is finished or a new request comes in.
+Single place for "where are we and what is left". The machine-family / add-on module plan is in `Modules.md`. Design rationale and engine findings live in `Design.md`; this file tracks status, backlog and test checklists. Update it whenever a slice is finished or a new request comes in.
 
 Last updated: 2026-11-24.
 
@@ -56,6 +56,7 @@ Needs testing:
 - [ ] Climb a bounded shaft (`M20`) that does not reach the surface (no lid, dead end at the top).
 
 Backlog:
+- [ ] **Move vertical shafts into a separate Manhole Drill module** (mounted on the TBM for upward shafts, plus a portable surface unit with levels, branches, round/square), and **offset the shaft from the tunnel** with a connector stub and doorway. See `Modules.md`.
 - [ ] Smooth / beveled edges on the lid, and a collar around it. A 5x5 collar one layer above the ring lining collapsed (play-test 2026-11-23); the bare 3x3 lid stood. Build any collar from supported shapes.
 - [ ] Junction blocks at shaft bases: 1-, 2-, 3- and 4-way boxes.
 - [ ] Platform / doorway handling when a later tunnel is bored through an existing shaft (today platforms are built only by the shaft's own final pass).
@@ -78,8 +79,12 @@ Backlog:
 - [ ] Verify drops land correctly; `itemsDropped` redirect still unverified.
 - [ ] Multiplayer / dedicated server test pass.
 
-## Phase 4: upgrades, recipes, power
-- [ ] Bore sizes 3x3 / 5x5 / 7x7, cutting-head tiers (speed vs block hardness).
+## Phase 4: upgrades, recipes, power (module plan in `Modules.md`)
+- [ ] Bore sizes 3x3 / 5x5 / 7x7, cutting-head tiers (speed vs block hardness; metals cut slowly until a better head).
+- [ ] Support progression: wood supports, ladders and torches at intervals first; concrete/steel lining on upgrade.
+- [ ] Construction tools line (terrain leveler, trencher, ramp builder, backfill, pad).
+- [ ] Smooth machine movement: vanilla-vehicle (minibike) carrier for the console; test list in `Modules.md`.
+- [ ] Limit the TBM's ascent angle and remove plain vertical `U`/`D` from the TBM; shafts up **or down** from a tunnel come only from the Manhole Drill (connects multi-layer tunnels).
 - [ ] Recipes, progression, unlocks, power/fuel.
 - [ ] Material costs (supports, lining, ladders, hatches, rail pieces).
 

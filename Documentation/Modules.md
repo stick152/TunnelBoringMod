@@ -1,0 +1,105 @@
+# Machine family and add-on modules (plan, 2026-11-24)
+
+Planning document. Nothing here is built yet unless marked. Status lives in `Roadmap.md`; engine findings in `Design.md`.
+
+## Principles
+- **The TBM is a large machine that bores a tunnel and nothing else.** Forward, turns and slopes only, with a **limit on how steeply it can ascend** (decision 2026-11-24; the limit value is TBD, today the slope token allows up to 45 degrees). It never digs vertical shafts, and the plain vertical `U`/`D` tokens are to be removed from the TBM. Vertical travel comes only from the Manhole Drill. (Today's `M`/`MD` tokens are the prototype of the shaft logic; they move to the manhole drill below.)
+- Capabilities come from **modules** (mounted add-ons) and **upgrades** (tiers), not from one do-everything block. Each module is a separate vanilla-style block/item with its own recipe and unlock.
+- Everything that places or removes blocks runs through the shared **BoringJobs core** (server-authoritative, persisted, staged placement). New machines reuse the stability findings (staged cap, bottom-up lining, `StabilityFull` blocks, `DensityAir`).
+- Costs come from machine storage (Phase 3). Until then everything is free.
+
+## Module 1: Manhole Drill (vertical shafts)
+Two forms sharing one engine:
+1. **Mounted module** on the TBM: bores shafts **up or down** from the tunnel it is in, then returns control to the TBM. This is the way to connect multi-layered tunnels.
+2. **Portable unit** (carry item, placed on the surface): drills **down** from the surface with its own small program.
+
+Programming (portable unit, later also mounted):
+- A list of **levels**: depth/length per level, and a **branch** at each level (none, 1-, 2-, 3-, 4-way box, or a tunnel stub to bore later by a TBM).
+- Shape: **square** (today's 3x3 + ring) and **round** variants (round lining shapes from Phase 5).
+- Level boxes: the 1/2/3/4-way junction blocks from the backlog, with platforms and guard rails.
+- Same stored-program / AFK rules as the TBM.
+
+**Offset from the tunnel (design change).** A shaft should not sit directly on the tunnel. It is offset sideways by a short **connector stub** with a **doorway** (frame, optional door) so you walk out of the tunnel into the shaft and the tunnel stays clear. Needed pieces: choose the offset side (a solid side wall, as the ladder-side check does today), bore and line the stub, place the door frame, keep the ladder on the far wall, landing at the doorway.
+
+Already built (prototype, inside the TBM today): 3x3 shaft, ladder on a side wall chosen with an air check, staged cap with thin `tbmPlate` plates flush with the highest ground, hatch hinged over the ladder, platforms at tunnel floors, final bottom-up lining.
+
+## Module 2: Cutting heads (speed and hardness)
+- Head tiers (names TBD), e.g. basic, carbide, diamond. Each has a **power** value.
+- Each block/material has a **hardness**. Step time = base time scaled by hardness / head power, so soil, clay and rock cut fast and **metal ores and metal blocks cut very slowly** until a better head is fitted. A head may also have a hard limit (cannot cut X at all).
+- Data: read vanilla block/material hardness (`MaxDamage`, material damage category) at runtime where possible; fall back to a small table in XML.
+- Window shows current head, estimated time and a "slow: metal ahead" warning.
+
+## Module 3: Bore size and support kits
+- Bore sizes 3x3 / 5x5 / 7x7 as machine upgrades (Phase 4). Larger bores need bigger heads and power.
+- **Support progression** while boring, taken from storage:
+  1. Start: **wood** supports, ladders and **torches at intervals**.
+  2. Upgrade: concrete/steel lining (`tbmLining` family), round and half-round shapes.
+  3. Later: rail-ready tunnel (Ashen Rails).
+- Interval and kind are chosen in the program window; a missing item pauses the machine with a reason.
+
+## Module 4: Storage, conveyor, smelter (Phase 3 and 5)
+- Output conveyor into adjacent storage; ground overflow when full.
+- Auto-smelt on the way into storage (vanilla forge recipes).
+
+## Module 5: Rail layer (Phase 5)
+- Ashen Rails soft dependency: lays track as it bores; curve clearance rules are in `Design.md`.
+
+## Module 6: Construction tools (new line)
+Same job engine, other footprints. Candidates, roughly in value order:
+- **Terrain leveler**: flatten a rectangle to a target height (cut and fill), for building pads and rail beds.
+- **Trencher**: shallow straight cut with optional lining (drainage, cables).
+- **Ramp / cutting builder**: cut a graded slope into a hillside with side walls.
+- **Backfill / filler**: fill holes or old tunnels with a chosen block.
+- **Foundation pad**: lay a level concrete or gravel slab.
+Each is a block/item with a small program like the TBM (queue of segments).
+
+## Smooth movement (research item)
+Decision 2026-11-24: try a **vanilla vehicle (minibike) as the holder of the console**; the TBM is a very slow vehicle. See "Vehicle carrier research" below.
+
+Goal: the machine glides forward instead of hopping one block per step; cutting stays per-block.
+- A placed block cannot move between cells, so smooth motion needs a **visual entity** (or vehicle-like entity) carrying the model and moved continuously, with the logical console block kept as the anchor.
+- Options to evaluate in a spike (none tried yet):
+  - A. **Entity model that glides** along the path while the console block hops under it (or is hidden). Needs a custom model, so it ties to Phase 6 (asset bundles).
+  - B. **Vehicle-based machine** (a vanilla vehicle entity as the carrier). Smooth movement and rider/storage behaviour from vanilla, but physics and collision with a freshly cut tunnel need testing.
+  - C. Keep block hops but shorten the step interval and add dust/sound (cheapest, not smooth).
+- Needed regardless: multiplayer sync of the entity position, and cleanup if the job stops or crashes.
+- Decide after the spike. Suggested order: C now (cheap), A or B with the real model in Phase 6.
+
+## Vehicle carrier research (2026-11-24, from the decompiled game code and configs; nothing run in game yet)
+Facts found:
+- A vehicle is pure XML plus a prefab: `vehicles.xml` (parts: chassis, wheels, steering, seat, engine, fuel tank, headlight, **storage**), an `entity_class` (`Class` = `EntityMinibike` etc., `Prefab`), and a placeable item with `Action1 Class=SpawnVehicle`. A new vehicle can **reuse the minibike prefab**, so no asset bundle is needed for a first version.
+- `VPStorage` is a vehicle part, so the carrier can have its **own storage** (a possible conveyor target instead of adjacent storage blocks).
+- Physics: `EntityVehicle` owns a Rigidbody (`vehicleRB`, gravity applied by hand). Only the non-remote instance simulates; remote copies are kinematic and lerp towards the synced position, so other players see a smoothed position and it is multiplayer-capable. Motion is wheel-torque driven (`motorTorque`, `velocityMax_*` in `vehicles.xml`), so a slow top speed is a config value.
+- `RBActive`: a vehicle with no driver goes to sleep (`PhysicsResetAndSleep`, kinematic). An unattended carrier is therefore **not simulated**; we would have to move it ourselves (set position, or wake it and apply torque), which needs a Harmony patch or our own `EntityVehicle` subclass (the `Class` attribute resolves types in the mod DLL, to be verified).
+- Persistence: `VehicleManager` saves active and unloaded vehicles; a vehicle unloads with its chunks, so a job must cope with its carrier being absent.
+- The console block would be replaced or paired with the vehicle: interaction moves from the block radial to the vehicle's activate command, and the job anchor becomes the vehicle position (the bore still cuts per block ahead of it).
+
+Risks / unknowns: wheels collide with terrain colliders, which update after voxel edits, so a freshly cut tunnel may lag under the wheels; a 3x3 tunnel against vehicle size and `RotateToGround`; steering and slope handling under mod control; server-side driving of an unattended vehicle; interaction with Ashen Rails track.
+
+Things to test (in game, mostly no code):
+1. **Fit and drive**: spawn a minibike (`giveself vehicleMinibikePlaceable`) and ride it through a bored tunnel: straight, a 90-degree curve, a slope, past a manhole. Does it fit, collide or snag?
+2. **Collision lag**: park a minibike, bore a TBM tunnel under or through its position, see whether it falls into the freshly cut space and how fast.
+3. **Unattended behaviour**: leave a minibike in a tunnel, walk away and return, relog and reload the chunk: does it stay, sleep, drift or despawn?
+4. **Slow speed**: I can add a test vehicle (a minibike clone in a mod `vehicles.xml`/`entityclasses.xml`/`items.xml` with a very low `velocityMax`) so you can drive it at TBM speed and check it still climbs a slope and feels right.
+5. **Rider and passengers**: can a player stand on or ride the carrier while it moves (seat parts, standing on top)?
+6. **Multiplayer smoothness** (when possible): driver on one client, another watching from a distance.
+7. **Storage**: add a storage part to the test vehicle and confirm slot count and access.
+8. **Rails**: does a minibike sit sanely on Ashen Rails track, since both want the tunnel floor?
+Outcome of tests 1 to 3 decides the vehicle versus entity-glide question.
+
+## Suggested build order
+1. Finish Phase 2c leftovers; verify the remaining manhole cases (`M*`, bounded, chained, other facings).
+2. Phase 3: storage output and costs (unlocks support kits and the cost model).
+3. Cutting heads and hardness-based speed (data-driven, small).
+4. Cap the TBM ascent angle and drop the vertical tokens. Manhole drill: offset shaft and doorway first (still inside the TBM), then split into the mounted and portable items with the level/branch program.
+5. Bore sizes and support-kit progression (wood to concrete), torches at intervals.
+6. Auto-smelt, rail layer, round lining shapes.
+7. Construction tools, one at a time (leveler first).
+8. Smooth movement spike alongside the Phase 6 model.
+
+## Open questions
+- Maximum ascent angle of the TBM (value TBD; descent limit too?).
+- Portable manhole unit: placed block or carried item that deploys? Power or fuel?
+- Offset size: stub length and doorway width (1 or 3 wide)?
+- Names, recipes and unlock order for modules and head tiers.
+- How a program expresses levels and branches in the text syntax (new tokens or a separate shaft program).
