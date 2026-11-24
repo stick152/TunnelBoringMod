@@ -48,6 +48,7 @@ namespace TunnelBoringMod
         public int ManholeFace = -1; // 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X): where the shaft's back wall (and ladder) is
         public int ShaftLo = int.MaxValue;     // lowest / highest layer the open shaft reaches (for the final lining pass)
         public int ShaftHi = int.MinValue;
+        public bool UpCapping;                 // up shafts: the dig is done, the cap is being built in stages
         public int CapStage;                   // down shafts: cap built in stages (0 none, 1 footings, 2 edges, 3 lid)
         public int ShaftCapY = int.MinValue;   // layer of the lid, once the ground level is known
         public Vector3i? SupportPos; // manhole: the single support voxel under the machine
@@ -344,6 +345,19 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (job.UpCapping)
+            {
+                if (job.CapStage < 3)
+                {
+                    BuildCapStage(world, job); // footings, edges, lid: one stage per tick
+                    return;
+                }
+
+                job.UpCapping = false;
+                Finish(job, JobState.Done, "reached the surface");
+                return;
+            }
+
             if (!job.Pending.HasValue)
             {
                 if (!job.Walker.TryNext(out var cell))
@@ -609,7 +623,7 @@ namespace TunnelBoringMod
             job.Steps++;
             if (atSurface)
             {
-                Finish(job, JobState.Done, "reached the surface");
+                job.UpCapping = true; // the cap goes up in stages over the next ticks, then the shaft is lined
             }
         }
 
@@ -641,9 +655,9 @@ namespace TunnelBoringMod
             }
 
             var cube = Block.GetBlockValue(LiningBlock);
-            for (var l = -2; l <= 2; l++)
+            for (var l = -1; l <= 1; l++)
             {
-                for (var u = -2; u <= 2; u++)
+                for (var u = -1; u <= 1; u++)
                 {
                     var cell = ShaftCell(center, face, l, u, y);
                     if (world.GetChunkFromWorldPos(cell) == null)
@@ -651,10 +665,9 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    var bv = world.GetBlock(cell);
-                    if (!bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock")
+                    if (!world.GetBlock(cell).isair)
                     {
-                        continue;
+                        continue; // solid ground is already a floor; only fill open cells, level with the tunnel floor
                     }
 
                     if (!changes.ContainsKey(cell))
@@ -837,7 +850,38 @@ namespace TunnelBoringMod
                 }
             }
 
-            return (((int)Math.Round(yaw / 90.0) % 4) + 4) % 4;
+            // No ladder yet: put it on a side wall that is solid, so it never blocks an existing tunnel. A tunnel opens
+            // through the ring where the cells just outside the 3x3 are air. Prefer the sides of the heading (the way we
+            // keep boring stays clear), then straight ahead, last the side we came from.
+            var heading = (((int)Math.Round(yaw / 90.0) % 4) + 4) % 4;
+            var order = new[] { (heading + 1) % 4, (heading + 3) % 4, heading, (heading + 2) % 4 };
+            foreach (var f in order)
+            {
+                if (!WallOpen(world, pos, f))
+                {
+                    return f;
+                }
+            }
+
+            return heading;
+        }
+
+        /// <summary>True if air (a tunnel) lies beyond the 3-wide wall on this side, at the layers the machine occupies.</summary>
+        private static bool WallOpen(World world, Vector3i pos, int face)
+        {
+            for (var l = -1; l <= 1; l++)
+            {
+                for (var y = pos.y; y < pos.y + 3; y++)
+                {
+                    var c = ShaftCell(pos, face, l, 2, y);
+                    if (world.GetChunkFromWorldPos(c) != null && world.GetBlock(c).isair)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Is there a doorway (two open cells high) through the lining ring at this layer?</summary>
@@ -872,6 +916,7 @@ namespace TunnelBoringMod
             var capY = job.ShaftCapY;
             var capBuilt = job.CapStage >= 3;
             job.CapStage = 0;
+            job.UpCapping = false;
             job.ManholeFace = -1;
             job.ShaftLo = int.MaxValue;
             job.ShaftHi = int.MinValue;
@@ -930,9 +975,9 @@ namespace TunnelBoringMod
             // step off the ladder, walk through the doorway and climb on (or arrive and carry on down).
             for (var y = lo + 1; y <= top; y++)
             {
-                if (!IsJunction(world, center, face, y))
+                if (!IsJunction(world, center, face, y) || IsJunction(world, center, face, y - 1))
                 {
-                    continue;
+                    continue; // not a doorway, or not its lowest layer (the platform belongs at the tunnel floor, never inside the tunnel)
                 }
 
                 for (var l = -1; l <= 1; l++)

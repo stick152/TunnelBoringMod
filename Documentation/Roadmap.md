@@ -51,7 +51,8 @@ Needs testing:
 - [x] (down shaft lid flush, play-tested 2026-11-23) lid height fix. [ ] `M*` from below ground: interior dug to one layer under the lid, hatch flush, ladder reaches it.
 - [ ] Ladder facing (`tbm ladder <0..31>` calibrates an offset; derived from vanilla placement logic, unverified).
 - [x] Hatch hinge over the ladder, ladder against the back wall, plates flush (play-tested 2026-11-24, down shaft on a slope and flat ground).
-- [ ] Up shafts with the new cap (no staged build yet); other compass facings.
+- [x] Up shaft with staged cap, ladder on a solid side wall (air check beside the tunnel), floor only on open cells, platform only at the tunnel floor (play-tested 2026-11-24).
+- [ ] Other compass facings; `M*` from below ground; bounded `M20`; `MD20 F10 MD20`.
 - [ ] Climb a bounded shaft (`M20`) that does not reach the surface (no lid, dead end at the top).
 
 Backlog:
