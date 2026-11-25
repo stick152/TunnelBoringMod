@@ -70,7 +70,9 @@ namespace TunnelBoringMod
         public readonly Queue<string> LadderKinds = new Queue<string>(); // the ladder blocks paid for, placed in order
         public Vector3i StraightDir;           // the last step direction (cardinal), and how many steps in a row went that way: frames and torches only go on straight, axis-aligned runs
         public int StraightRun;
+        public readonly List<KeyValuePair<Vector3i, Vector3i>> ShaftSpots = new List<KeyValuePair<Vector3i, Vector3i>>(); // shafts beside this tunnel: no frames or torches are placed in front of their doorways
         public bool FrameDue, TorchDue;        // a frame / torch is due but waits for a straight stretch
+        public int BaseLining;                 // the lining chosen in the window; a manhole segment may override it (Lining) for its own shaft
         public int Lining;                     // 0 none, 1 cobblestone, 2 concrete: the material the shaft lining is made of and paid with
         public bool HatchPaid;                 // shaft jobs: the hatch has been paid for
         public string WaitingFor = "";         // out of supplies: what the machine is waiting for (not persisted)
@@ -217,6 +219,7 @@ namespace TunnelBoringMod
                 Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw),
                 NextStep = Time.time,
                 Lining = Math.Max(0, Math.Min(lining, 2)),
+                BaseLining = Math.Max(0, Math.Min(lining, 2)),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
@@ -264,6 +267,7 @@ namespace TunnelBoringMod
                 SupportEvery = Math.Max(0, Math.Min(supportEvery, 100)),
                 TorchEvery = Math.Max(0, Math.Min(torchEvery, 100)),
                 Lining = Math.Max(0, Math.Min(lining, 2)),
+                BaseLining = Math.Max(0, Math.Min(lining, 2)),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
@@ -582,6 +586,8 @@ namespace TunnelBoringMod
                 {
                     // Square to the compass. An existing ladder next to us (a box we are continuing from) decides the side; else the tunnel heading, snapped.
                     job.ManholeFace = DetectFace(world, pos, job.Walker.Yaw);
+                    var manSeg = job.Walker.SegIndex >= 0 && job.Walker.SegIndex < job.Program.Segments.Count ? job.Program.Segments[job.Walker.SegIndex] : null;
+                    job.Lining = manSeg != null && manSeg.IsManhole && manSeg.ManLining >= 0 ? manSeg.ManLining : job.BaseLining;
                 }
 
                 if (down && next.y < MinY)
@@ -1376,12 +1382,18 @@ namespace TunnelBoringMod
         {
             var pos = parent.ConsolePos;
             var heading = (((int)Math.Round(parent.Walker.Yaw / 90.0) % 4) + 4) % 4;
+            var hall = seg.ManHall > 0 ? Math.Max(seg.ManHall, BoreProgram.MinHallway) : BoreProgram.MinHallway;
+            var dist = hall + 4; // tunnel edge, hallway, the ring's front wall (with the doorway), then the shaft interior
+            var left = (heading + 3) % 4;
+            var right = (heading + 1) % 4;
+            var candidates = seg.ManSide == 1 ? new[] { left } : seg.ManSide == 2 ? new[] { right } : new[] { right, left };
             var bestSide = -1;
             var bestAir = int.MaxValue;
-            foreach (var side in new[] { (heading + 1) % 4, (heading + 3) % 4 })
+            foreach (var side in candidates)
             {
-                var centre = ShaftCell(pos, side, 0, 5, pos.y); // 5 m out along that side (u runs toward the face)
+                var centre = ShaftCell(pos, side, 0, dist, pos.y); // out along that side (u runs toward the face)
                 var air = 0;
+                var existing = false;
                 for (var dx = -2; dx <= 2; dx++)
                 {
                     for (var dz = -2; dz <= 2; dz++)
@@ -1394,12 +1406,31 @@ namespace TunnelBoringMod
                                 return false; // chunk not loaded: wait
                             }
 
-                            if (world.GetBlock(c).isair)
+                            var cbv = world.GetBlock(c);
+                            if (cbv.isair)
                             {
                                 air++;
                             }
+                            else if (Math.Abs(dx) <= 1 && Math.Abs(dz) <= 1 && cbv.Block.GetBlockName() == LadderBlock)
+                            {
+                                existing = true; // a shaft is already here: automatic side choice joins it
+                            }
                         }
                     }
+                }
+
+                for (var k = 2; k <= dist - 2; k++)
+                {
+                    if (world.GetChunkFromWorldPos(ShaftCell(pos, side, 0, k, pos.y)) == null)
+                    {
+                        return false; // the hallway runs through an unloaded chunk: wait
+                    }
+                }
+
+                if (existing)
+                {
+                    bestSide = side;
+                    break;
                 }
 
                 if (air < bestAir)
@@ -1409,14 +1440,15 @@ namespace TunnelBoringMod
                 }
             }
 
-            var shaftCentre = ShaftCell(pos, bestSide, 0, 5, pos.y);
+            var shaftCentre = ShaftCell(pos, bestSide, 0, dist, pos.y);
+            var lining = seg.ManLining >= 0 ? seg.ManLining : parent.BaseLining;
             var consoleBv = Block.GetBlockValue("tbmConsole"); // the shaft drill is a console block (the tunnel machine may be a carrier)
             var changes = new List<BlockChangeInfo>();
-            for (var k = 2; k <= 3; k++)
+            for (var k = 2; k <= dist - 2; k++)
             {
                 for (var dy = 0; dy < 2; dy++)
                 {
-                    var d = ShaftCell(pos, bestSide, 0, k, pos.y + dy); // the doorway: through the tunnel wall and the shaft ring
+                    var d = ShaftCell(pos, bestSide, 0, k, pos.y + dy); // the hallway from the tunnel wall, and the doorway through the shaft ring
                     changes.Add(new BlockChangeInfo(d, BlockValue.Air, MarchingCubes.DensityAir));
                 }
             }
@@ -1435,12 +1467,15 @@ namespace TunnelBoringMod
                 Walker = new PathWalker(program, new Cell(shaftCentre.x, shaftCentre.y, shaftCentre.z), parent.Walker.Yaw),
                 NextStep = Time.time + 1f,
                 ParentId = parent.Id,
-                Lining = parent.Lining,
+                Lining = lining,
+                BaseLining = lining,
             };
             Jobs[child.Id] = child;
+            parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
+            parent.SupplyQueue.RemoveAll(o => NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell)); // frames still waiting to be placed would block the doorway
             parent.WaitForId = child.Id;
-            AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " beside the tunnel");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre}");
+            AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " " + hall + " m off the tunnel");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre} (side {bestSide}, hallway {hall}, lining {lining})");
             Notify(parent.OwnerEntityId, "Shaft drill started beside the tunnel.");
             return true;
         }
@@ -1515,6 +1550,41 @@ namespace TunnelBoringMod
                     {
                         return true;
                     }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Does this ring cell touch open air (the tunnel) on a side that points away from the shaft footprint?</summary>
+        private static bool FacesOutsideAir(World world, Vector3i cell, Vector3i center, int face)
+        {
+            // Sides and diagonals, one layer down, level and one up: the smoothed rock surface around an opening reaches into the neighbouring cells.
+            for (var k = 0; k < 27; k++)
+            {
+                var d = new Vector3i(k % 3 - 1, k / 9 - 1, (k / 3) % 3 - 1);
+                if (d.x == 0 && d.z == 0)
+                {
+                    continue;
+                }
+
+                var n = new Vector3i(cell.x + d.x, cell.y + d.y, cell.z + d.z);
+                var inside = false;
+                for (var l = -2; l <= 2 && !inside; l++)
+                {
+                    for (var u = -2; u <= 2; u++)
+                    {
+                        if (ShaftCell(center, face, l, u, n.y) == n)
+                        {
+                            inside = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!inside && world.GetChunkFromWorldPos(n) != null && world.GetBlock(n).isair)
+                {
+                    return true;
                 }
             }
 
@@ -1670,6 +1740,11 @@ namespace TunnelBoringMod
                         if (!IsSolidGround(bv) || IsLiningBlock(bv) || (bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock"))
                         {
                             continue; // open (tunnel entry, caves), plants, or bedrock: leave it
+                        }
+
+                        if (FacesOutsideAir(world, cell, center, face))
+                        {
+                            continue; // this rock is the wall of the tunnel that meets the shaft: a full block there would stick out into the tunnel
                         }
 
                         order.Add(cell);
@@ -1833,6 +1908,29 @@ namespace TunnelBoringMod
 
         // ---- supplies: timber frames and torches from the carrier's storage ----
 
+        /// <summary>Is the cell within 3 of the shaft's hallway (the box from the tunnel to the shaft centre)?</summary>
+        private static bool NearShaft(KeyValuePair<Vector3i, Vector3i> spot, Vector3i cell)
+        {
+            var from = spot.Key;
+            var to = spot.Value;
+            return cell.x >= Math.Min(from.x, to.x) - 3 && cell.x <= Math.Max(from.x, to.x) + 3
+                && cell.z >= Math.Min(from.z, to.z) - 3 && cell.z <= Math.Max(from.z, to.z) + 3
+                && Math.Abs(from.y - cell.y) <= 6;
+        }
+
+        private static bool NearAnyShaft(BoreJob job, Vector3i cell)
+        {
+            foreach (var spot in job.ShaftSpots)
+            {
+                if (NearShaft(spot, cell))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private const int StraightNeeded = 3;  // steps in a row along one axis before a frame or torch is placed
 
         private static void QueueSupplies(BoreJob job, Vector3i from, Vector3i to)
@@ -1853,7 +1951,7 @@ namespace TunnelBoringMod
                 job.StraightRun = cardinal ? 1 : 0;
             }
 
-            var straight = cardinal && job.StraightRun >= StraightNeeded;
+            var straight = cardinal && job.StraightRun >= StraightNeeded && !NearAnyShaft(job, to);
             var alongX = dx != 0;
             if (job.SupportEvery > 0 && job.Steps % job.SupportEvery == 0)
             {
@@ -2434,6 +2532,38 @@ namespace TunnelBoringMod
             }
 
             return got;
+        }
+
+        /// <summary>What the supply bag can pay for, as two lines of text for the program window.</summary>
+        public static string SupplyTally(Bag bag)
+        {
+            if (bag == null)
+            {
+                return "No storage to draw supplies from.";
+            }
+
+            var woodItem = ItemClass.GetItem("resourceWood");
+            var wood = CountWithBundles(bag, woodItem);
+            var torches = bag.GetItemCount(ItemClass.GetItem("meleeToolTorch"));
+            var ladders = wood / LadderWoodCost;
+            foreach (var name in LadderKinds)
+            {
+                var item = ItemClass.GetItem(name);
+                if (item != null)
+                {
+                    ladders += bag.GetItemCount(item);
+                }
+            }
+
+            var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
+            var hatchItem = ItemClass.GetItem(HatchBlock);
+            if (hatchItem != null)
+            {
+                hatches += bag.GetItemCount(hatchItem);
+            }
+
+            return "Lining cells: " + LiningAvailable(bag, 1) / LiningPerCell + " cobblestone, " + LiningAvailable(bag, 2) / LiningPerCell + " concrete\n"
+                + "Frames: " + wood / (WoodPerTimber * 7) + "   Torches: " + torches + "   Ladders: " + ladders + "   Hatches: " + hatches;
         }
 
         // ---- supplies for shafts: ladders and the hatch come from the carrier's storage (or the owner's backpack) ----

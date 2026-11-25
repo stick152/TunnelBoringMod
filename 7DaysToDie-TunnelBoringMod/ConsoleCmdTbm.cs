@@ -18,7 +18,7 @@ namespace TunnelBoringMod
         public override string getHelp()
         {
             return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
-                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down;\n" +
+                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining);\n" +
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +

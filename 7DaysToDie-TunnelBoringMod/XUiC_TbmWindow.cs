@@ -34,8 +34,10 @@ namespace TunnelBoringMod
         private bool needRefresh;
 
         private XUiC_TextInput program;
-        private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining;
+        private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining;
+        private float tallyAt = -10f;
+        private string tallyText = "";
         private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
         private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
@@ -79,6 +81,9 @@ namespace TunnelBoringMod
             cbxAscend = List("cbxAscend");
             cbxGoLen = Int("cbxGoLen");
             cbxManLen = Int("cbxManLen");
+            cbxManHall = Int("cbxManHall");
+            cbxManSide = List("cbxManSide");
+            cbxManLining = List("cbxManLining");
             cbxAngle = Int("cbxAngle");
             cbxRadius = Int("cbxRadius");
             cbxGrade = List("cbxGrade");
@@ -113,6 +118,14 @@ namespace TunnelBoringMod
             cbxSide.OnValueChanged += (_, o, n) => Edit(s => s.Left = cbxSide.SelectedIndex == 0);
             cbxAscend.OnValueChanged += (_, o, n) => Edit(s => s.Ascend = cbxAscend.SelectedIndex == 1);
             cbxGoLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxGoLen.Value);
+            cbxManHall.CustomValueFormatter = v => v == 0 ? "minimum (" + BoreProgram.MinHallway + " m)" : v + " m";
+            cbxManHall.OnValueChanged += (_, o, n) => Edit(s =>
+            {
+                var v = (int)cbxManHall.Value;
+                s.ManHall = v <= 0 ? 0 : (v < BoreProgram.MinHallway ? (s.ManHall >= BoreProgram.MinHallway ? 0 : BoreProgram.MinHallway) : v);
+            });
+            cbxManSide.OnValueChanged += (_, o, n) => Edit(s => s.ManSide = Math.Max(0, cbxManSide.SelectedIndex));
+            cbxManLining.OnValueChanged += (_, o, n) => Edit(s => s.ManLining = cbxManLining.SelectedIndex - 1);
             cbxManLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxManLen.Value);
             cbxSlopeLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxSlopeLen.Value);
             cbxAngle.OnValueChanged += (_, o, n) => Edit(s => s.Angle = (int)cbxAngle.Value);
@@ -141,7 +154,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
@@ -410,6 +423,7 @@ namespace TunnelBoringMod
             {
                 Kind = s.Kind, Dir = s.Dir, Left = s.Left, Angle = s.Angle, Radius = s.Radius,
                 Ascend = s.Ascend, Rise = s.Rise, Run = s.Run, Length = s.Length,
+                ManSide = s.ManSide, ManHall = s.ManHall, ManLining = s.ManLining,
             };
         }
 
@@ -587,6 +601,10 @@ namespace TunnelBoringMod
                     {
                         cbxManLen.Value = s.Length;
                         cbxManLen.UpdateLabel(); // the text depends on the direction, not just the value
+                        cbxManSide.SelectedIndex = s.ManSide;
+                        cbxManHall.Value = s.ManHall;
+                        cbxManHall.UpdateLabel();
+                        cbxManLining.SelectedIndex = s.ManLining + 1;
                         break;
                     }
 
@@ -614,7 +632,10 @@ namespace TunnelBoringMod
                 case SegmentKind.Go:
                     if (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)
                     {
-                        return (s.Dir == GoDir.ManholeDown ? "Manhole down " : "Manhole up ") + (s.Length == 0 ? (s.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : s.Length + " m");
+                        return (s.Dir == GoDir.ManholeDown ? "Manhole down " : "Manhole up ") + (s.Length == 0 ? (s.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : s.Length + " m")
+                            + (s.ManSide == 1 ? ", left" : s.ManSide == 2 ? ", right" : "")
+                            + (s.ManHall > 0 ? ", hall " + s.ManHall + " m" : "")
+                            + (s.ManLining == 0 ? ", unlined" : s.ManLining == 1 ? ", cobblestone" : s.ManLining == 2 ? ", concrete" : "");
                     }
 
                     return DirNames[Math.Max(0, Array.IndexOf(DirValues, s.Dir))] + " " + LenText(s.Length);
@@ -694,6 +715,17 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmcheck":
                     value = check;
+                    return true;
+                case "tbmtally":
+                    if (Time.time - tallyAt > 1f)
+                    {
+                        tallyAt = Time.time;
+                        var tworld = GameManager.Instance.World;
+                        var tbag = carrierId != 0 ? (tworld.GetEntity(carrierId) as EntityVehicle)?.bag : opener?.bag;
+                        tallyText = BoringJobs.SupplyTally(tbag);
+                    }
+
+                    value = tallyText;
                     return true;
                 case "tbmstatus":
                     value = status;
