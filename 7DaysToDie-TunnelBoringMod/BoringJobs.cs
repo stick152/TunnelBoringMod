@@ -2227,6 +2227,15 @@ namespace TunnelBoringMod
             return false;
         }
 
+        private static Vector3i DiagHeading(double yaw)
+        {
+            var rad = yaw * Math.PI / 180.0;
+            return new Vector3i((int)Math.Round(Math.Sin(rad)), 0, (int)Math.Round(Math.Cos(rad)));
+        }
+
+        // Diagonal frames are switched off: stock pole shapes cannot make a continuous diagonal beam. Needs custom models (see Roadmap).
+        private const bool DiagonalFrames = false;
+
         private const int StraightNeeded = 3;  // steps in a row along one axis before a frame or torch is placed
 
         private static void QueueSupplies(BoreJob job, Vector3i from, Vector3i to)
@@ -2277,6 +2286,11 @@ namespace TunnelBoringMod
                 job.FrameDue = false;
                 job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, ReleaseStep = job.Steps + SupplyLag });
             }
+            else if (job.FrameDue && diagonal && DiagonalFrames)
+            {
+                job.FrameDue = false;
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, Diag = true, ReleaseStep = job.Steps + SupplyLag, Step = DiagHeading(yaw) });
+            }
 
             if (job.TorchDue && straight)
             {
@@ -2286,9 +2300,7 @@ namespace TunnelBoringMod
             else if (job.TorchDue && diagonal)
             {
                 job.TorchDue = false;
-                var rad = yaw * Math.PI / 180.0;
-                var heading = new Vector3i((int)Math.Round(Math.Sin(rad)), 0, (int)Math.Round(Math.Cos(rad)));
-                job.SupplyQueue.Add(new SupplyOrder { Cell = to, Torch = true, Diag = true, ReleaseStep = job.Steps + SupplyLag, Step = heading });
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, Torch = true, Diag = true, ReleaseStep = job.Steps + SupplyLag, Step = DiagHeading(yaw) });
             }
         }
 
@@ -2329,7 +2341,10 @@ namespace TunnelBoringMod
                 }
                 else
                 {
-                    need = BuildFrame(world, order.Cell, order.AlongX, changes, true, job.FrameMat, job.Profile.HalfWidth, job.Profile.Height) * (job.FrameMat == 0 ? WoodPerTimber : FramePieceUnits);
+                    var pieces = order.Diag
+                        ? BuildDiagonalFrame(world, order.Cell, order.Step, changes, job.FrameMat, job.Profile.HalfWidth, job.Profile.Height)
+                        : BuildFrame(world, order.Cell, order.AlongX, changes, true, job.FrameMat, job.Profile.HalfWidth, job.Profile.Height);
+                    need = pieces * (job.FrameMat == 0 ? WoodPerTimber : FramePieceUnits);
                     item = ItemClass.GetItem("resourceWood");
                 }
 
@@ -2540,9 +2555,9 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The best (shape, rotation) for a role; cached per role and wall direction.</summary>
-        private static BlockValue FitPiece(string role, int roleId, Vector3 outward, Vector3 tunnel, string[] candidates)
+        private static BlockValue FitPiece(string role, int roleId, Vector3 outward, Vector3 tunnel, string[] candidates, int rotations = 24)
         {
-            var key = candidates[0] + role + outward.x.ToString("0") + outward.y.ToString("0") + outward.z.ToString("0") + tunnel.x.ToString("0") + tunnel.z.ToString("0");
+            var key = candidates[0] + role + rotations + outward.x.ToString("0.0") + outward.y.ToString("0.0") + outward.z.ToString("0.0") + tunnel.x.ToString("0.0") + tunnel.z.ToString("0.0");
             BlockValue cached;
             if (FitCache.TryGetValue(key, out cached))
             {
@@ -2561,7 +2576,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                for (var r = 0; r < 24; r++)
+                for (var r = 0; r < rotations; r++)
                 {
                     var e = FitError(points, BlockShapeNew.rotationsToQuats[r], roleId, outward, tunnel);
                     if (e < bestErr)
@@ -2685,6 +2700,117 @@ namespace TunnelBoringMod
 
                     changes.Add(new BlockChangeInfo(cell, piece, MarchingCubes.DensityAir));
                     count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>The air span of a column: down to the floor and up to the ceiling, starting from a bore of <paramref name="height"/> cells at <paramref name="y"/>.</summary>
+        private static bool ColumnSpan(World world, int x, int y, int z, int height, out int yBottom, out int yTop)
+        {
+            yBottom = y;
+            yTop = y + height - 1;
+            if (world.GetChunkFromWorldPos(new Vector3i(x, y, z)) == null)
+            {
+                return false;
+            }
+
+            while (yBottom > y - 5 && world.GetChunkFromWorldPos(new Vector3i(x, yBottom - 1, z)) != null && world.GetBlock(new Vector3i(x, yBottom - 1, z)).isair)
+            {
+                yBottom--;
+            }
+
+            while (yTop < y + height + 4 && world.GetChunkFromWorldPos(new Vector3i(x, yTop + 1, z)) != null && world.GetBlock(new Vector3i(x, yTop + 1, z)).isair)
+            {
+                yTop++;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// A frame in a diagonal tunnel (heading is one of the four (+-1, +-1) directions). The cross-section is a diagonal band:
+        /// cells P(s) = centre + s * perpendicular, s from -half to +half. The game has four extra block rotations (45, 135, 225, 315
+        /// degrees about the vertical), so the beam across the ceiling is a pole turned 45 degrees in each P(s) cell, and the two
+        /// ends are a corner piece (turned the same way) over a post flush to the staircase wall. Returns the number of pieces placed.
+        /// </summary>
+        public static int BuildDiagonalFrame(World world, Vector3i c, Vector3i heading, List<BlockChangeInfo> changes, int mat, int half, int height)
+        {
+            if (heading.x == 0 || heading.z == 0)
+            {
+                return 0;
+            }
+
+            var postShapes = PostShapes(mat);
+            var beamShapes = BeamShapes(mat);
+            var cornerShapes = CornerShapes(mat);
+            var px = -heading.z;
+            var pz = heading.x;
+
+            // The bore must be the regular diagonal band: solid staircase wall at both ends, rock over the centre.
+            int yb0, yt0;
+            if (!ColumnSpan(world, c.x, c.y, c.z, height, out yb0, out yt0))
+            {
+                return 0;
+            }
+
+            var cover = new Vector3i(c.x, yt0 + 1, c.z);
+            if (!(world.GetChunkFromWorldPos(cover) != null && IsSolidGround(world.GetBlock(cover))))
+            {
+                return 0;
+            }
+
+            var lo = new Vector3i(c.x - px * half, c.y + 1, c.z - pz * half);
+            var hi = new Vector3i(c.x + px * half, c.y + 1, c.z + pz * half);
+            if (!SolidWall(world, new Vector3i(lo.x - px, lo.y, lo.z)) || !SolidWall(world, new Vector3i(lo.x, lo.y, lo.z - pz))
+                || !SolidWall(world, new Vector3i(hi.x + px, hi.y, hi.z)) || !SolidWall(world, new Vector3i(hi.x, hi.y, hi.z + pz)))
+            {
+                return 0;
+            }
+
+            var perp = new Vector3(px, 0, pz).normalized;
+            var along = new Vector3(heading.x, 0, heading.z).normalized;
+            var beam = FitPiece("beam", 1, perp, along, beamShapes, 28);
+            var cornerLo = FitPiece("corner", 2, -perp, along, cornerShapes, 28);   // the end at -half, wall behind it
+            var cornerHi = FitPiece("corner", 2, perp, along, cornerShapes, 28);
+            var postLo = FitPiece("post", 0, new Vector3(-px, 0, 0), new Vector3(0, 0, 1), postShapes);   // flush to the wall on the x side
+            var postHi = FitPiece("post", 0, new Vector3(0, 0, pz), new Vector3(1, 0, 0), postShapes);    // flush to the wall on the z side
+            if (beam.isair || cornerLo.isair || cornerHi.isair || postLo.isair || postHi.isair)
+            {
+                return 0; // a frame is all or nothing
+            }
+
+            var count = 0;
+            for (var s = -half; s <= half; s++)
+            {
+                var x = c.x + px * s;
+                var z = c.z + pz * s;
+                int yb, yt;
+                if (!ColumnSpan(world, x, c.y, z, height, out yb, out yt))
+                {
+                    return 0;
+                }
+
+                var end = s == -half ? 0 : s == half ? 1 : -1;
+                var top = new Vector3i(x, yt, z);
+                if (world.GetBlock(top).isair)
+                {
+                    changes.Add(new BlockChangeInfo(top, end == 0 ? cornerLo : end == 1 ? cornerHi : beam, MarchingCubes.DensityAir));
+                    count++;
+                }
+
+                if (end >= 0)
+                {
+                    for (var y = yb; y < yt; y++)
+                    {
+                        var cell = new Vector3i(x, y, z);
+                        if (world.GetBlock(cell).isair)
+                        {
+                            changes.Add(new BlockChangeInfo(cell, end == 0 ? postLo : postHi, MarchingCubes.DensityAir));
+                            count++;
+                        }
+                    }
                 }
             }
 
