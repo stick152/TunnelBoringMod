@@ -93,6 +93,19 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>Step one cell further along the current heading without consuming the program (the tunnel is bored a little longer before a shaft is attached). Returns the new cell.</summary>
+        public Cell Nudge()
+        {
+            var rad = Yaw * Math.PI / 180.0;
+            X += Math.Round(Math.Sin(rad));
+            Z += Math.Round(Math.Cos(rad));
+            Current = new Cell(Round(X), Round(Y), Round(Z));
+            CellsWalked++;
+            LastWasManhole = false;
+            LastManholeDown = false;
+            return Current;
+        }
+
         /// <summary>Drop the current segment without walking it (a manhole handed to a separate shaft job).</summary>
         public void SkipSegment()
         {

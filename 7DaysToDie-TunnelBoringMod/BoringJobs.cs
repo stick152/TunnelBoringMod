@@ -50,6 +50,7 @@ namespace TunnelBoringMod
         public Vector3i Cell;
         public bool AlongX;      // the tunnel runs mostly along X here, so the frame spans Z
         public bool Torch;
+        public bool Diag;        // a torch on a diagonal run: Step is the diagonal heading
         public int ReleaseStep;  // place it when the job has bored this many cells
         public Vector3i Step;    // one cell along the tunnel (torches slide along it when the spot is taken by a frame)
         public int Tries;
@@ -78,12 +79,15 @@ namespace TunnelBoringMod
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MissingTicks;
         public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
+        public int Nudged;                     // cells the tunnel was bored on past a manhole segment to get clear of a bend
         public int Size;                       // tunnel size index (BoreProfile.ForSize)
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
         public Vector3i? LadderPaidFor;        // shaft jobs: the next cell whose ladders are already paid for (so a retry does not pay twice)
         public readonly Queue<string> LadderKinds = new Queue<string>(); // the ladder blocks paid for, placed in order
+        public double DiagYaw;                 // the diagonal heading of the current run, and how many steps in a row went that way (torches only)
+        public int DiagRun;
         public Vector3i StraightDir;           // the last step direction (cardinal), and how many steps in a row went that way: frames and torches only go on straight, axis-aligned runs
         public int StraightRun;
         public readonly List<KeyValuePair<Vector3i, Vector3i>> ShaftSpots = new List<KeyValuePair<Vector3i, Vector3i>>(); // shafts beside this tunnel: no frames or torches are placed in front of their doorways
@@ -713,18 +717,27 @@ namespace TunnelBoringMod
                 job.Walker.StopAtManhole = job.ParentId == 0 && (job.Walker.CellsWalked > 0 || job.CarrierId != 0);
                 if (!job.Walker.TryNext(out var cell))
                 {
-                    if (!job.Walker.Done)
+                    if (job.Walker.Done)
                     {
-                        if (TrySpawnShaft(world, job, job.Program.Segments[job.Walker.SegIndex]))
-                        {
-                            job.Walker.SkipSegment();
-                        }
-
+                        Finish(job, JobState.Done, "program complete");
                         return;
                     }
 
-                    Finish(job, JobState.Done, "program complete");
-                    return;
+                    if (TrySpawnShaft(world, job, job.Program.Segments[job.Walker.SegIndex], out var nudge))
+                    {
+                        job.Walker.SkipSegment();
+                        return;
+                    }
+
+                    if (!nudge)
+                    {
+                        return;
+                    }
+
+                    // The hallway would break out into the open tunnel (right after a bend): bore one more cell along the heading and look again.
+                    cell = job.Walker.Nudge();
+                    job.Nudged++;
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: shaft hallway would open into the tunnel, boring on one cell ({job.Nudged}/{MaxNudge})");
                 }
 
                 job.Pending = cell;
@@ -1550,8 +1563,46 @@ namespace TunnelBoringMod
         /// A manhole in a tunnel program becomes its own job: a shaft drill (a second console block) set 5 m to the side of
         /// the tunnel, joined to it by a 2-cell doorway, while the tunnel machine waits where it is. Returns false to retry.
         /// </summary>
-        private static bool TrySpawnShaft(World world, BoreJob parent, Segment seg)
+        private const int MaxNudge = 8;           // cells a tunnel may be bored on to get clear of a bend before a shaft hallway
+
+        /// <summary>
+        /// Is the hallway corridor on this side solid rock all round (walls, floor, ceiling)? Open cells there (the tunnel
+        /// itself, right after a bend) would let the hallway lining and doorway poke into the tunnel. Returns -1 if a chunk is not loaded.
+        /// </summary>
+        private static int CorridorAir(World world, Vector3i pos, int side, int hw, int dist)
         {
+            var air = 0;
+            for (var k = hw + 1; k <= dist - 2; k++)
+            {
+                for (var l = -1; l <= 1; l++)
+                {
+                    for (var y = pos.y - 1; y <= pos.y + 2; y++)
+                    {
+                        if (l == 0 && (y == pos.y || y == pos.y + 1))
+                        {
+                            continue; // the walkway: carved by the shaft job
+                        }
+
+                        var c = ShaftCell(pos, side, l, k, y);
+                        if (world.GetChunkFromWorldPos(c) == null)
+                        {
+                            return -1;
+                        }
+
+                        if (world.GetBlock(c).isair)
+                        {
+                            air++;
+                        }
+                    }
+                }
+            }
+
+            return air;
+        }
+
+        private static bool TrySpawnShaft(World world, BoreJob parent, Segment seg, out bool nudge)
+        {
+            nudge = false;
             var pos = parent.ConsolePos;
             var heading = (((int)Math.Round(parent.Walker.Yaw / 90.0) % 4) + 4) % 4;
             var hall = seg.ManHall > 0 ? Math.Max(seg.ManHall, BoreProgram.MinHallway) : BoreProgram.MinHallway;
@@ -1562,8 +1613,16 @@ namespace TunnelBoringMod
             var candidates = seg.ManSide == 1 ? new[] { left } : seg.ManSide == 2 ? new[] { right } : new[] { right, left };
             var bestSide = -1;
             var bestAir = int.MaxValue;
+            var clearSides = 0;
+            var joined = false;
             foreach (var side in candidates)
             {
+                var corridor = CorridorAir(world, pos, side, hw, dist);
+                if (corridor < 0)
+                {
+                    return false; // chunk not loaded: wait
+                }
+
                 var centre = ShaftCell(pos, side, 0, dist, pos.y); // out along that side (u runs toward the face)
                 var air = 0;
                 var existing = false;
@@ -1603,14 +1662,24 @@ namespace TunnelBoringMod
                 if (existing)
                 {
                     bestSide = side;
+                    joined = true;
                     break;
                 }
 
-                if (air < bestAir)
+                // A side whose corridor is open to the tunnel loses to a clear one.
+                var score = air + (corridor > 0 ? 100000 : 0);
+                clearSides += corridor == 0 ? 1 : 0;
+                if (score < bestAir)
                 {
-                    bestAir = air;
+                    bestAir = score;
                     bestSide = side;
                 }
+            }
+
+            if (!joined && clearSides == 0 && parent.Nudged < MaxNudge && Math.Abs(((parent.Walker.Yaw % 90.0) + 90.0) % 90.0) < 0.5)
+            {
+                nudge = true; // every side runs into the open tunnel (just after a bend): bore on a little first
+                return false;
             }
 
             var shaftCentre = ShaftCell(pos, bestSide, 0, dist, pos.y);
@@ -1651,6 +1720,7 @@ namespace TunnelBoringMod
             parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
             parent.SupplyQueue.RemoveAll(o => NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell, 2 + hw)); // frames still waiting to be placed would block the doorway
             parent.WaitForId = child.Id;
+            parent.Nudged = 0;
             AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " " + hall + " m off the tunnel");
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre} (side {bestSide}, hallway {hall}, lining {lining})");
             Notify(parent.OwnerEntityId, "Shaft drill started beside the tunnel.");
@@ -2178,6 +2248,19 @@ namespace TunnelBoringMod
             }
 
             var straight = cardinal && job.StraightRun >= StraightNeeded && !NearAnyShaft(job, to);
+            var yaw = job.Walker.Yaw;
+            var diagYaw = Math.Abs((((yaw % 90.0) + 90.0) % 90.0) - 45.0) < 0.5;
+            if (diagYaw && job.DiagRun > 0 && Math.Abs(job.DiagYaw - yaw) < 0.5)
+            {
+                job.DiagRun++;
+            }
+            else
+            {
+                job.DiagYaw = yaw;
+                job.DiagRun = diagYaw ? 1 : 0;
+            }
+
+            var diagonal = diagYaw && job.DiagRun >= StraightNeeded && !NearAnyShaft(job, to);
             var alongX = dx != 0;
             if (job.SupportEvery > 0 && job.Steps % job.SupportEvery == 0)
             {
@@ -2199,6 +2282,13 @@ namespace TunnelBoringMod
             {
                 job.TorchDue = false;
                 job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag, Step = dir });
+            }
+            else if (job.TorchDue && diagonal)
+            {
+                job.TorchDue = false;
+                var rad = yaw * Math.PI / 180.0;
+                var heading = new Vector3i((int)Math.Round(Math.Sin(rad)), 0, (int)Math.Round(Math.Cos(rad)));
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, Torch = true, Diag = true, ReleaseStep = job.Steps + SupplyLag, Step = heading });
             }
         }
 
@@ -2653,6 +2743,71 @@ namespace TunnelBoringMod
             return null;
         }
 
+        /// <summary>
+        /// A torch in a diagonal tunnel: walk from the tunnel's centre across to each side; the last open cell before the rock gets
+        /// the torch, hung on the solid cardinal neighbour (the wall of a diagonal tunnel is a staircase).
+        /// </summary>
+        private static int BuildDiagonalTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
+        {
+            var c = o.Cell;
+            var hw = job.Profile.HalfWidth;
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var side = ((job.TorchCount + attempt) & 1) == 0 ? 1 : -1;
+                var px = -o.Step.z * side;
+                var pz = o.Step.x * side;
+                Vector3i? spot = null;
+                for (var s = 1; s <= hw + 3; s++)
+                {
+                    var cell = new Vector3i(c.x + px * s, c.y + 1, c.z + pz * s);
+                    if (world.GetChunkFromWorldPos(cell) == null)
+                    {
+                        break;
+                    }
+
+                    if (!world.GetBlock(cell).isair)
+                    {
+                        if (s > 1)
+                        {
+                            spot = new Vector3i(c.x + px * (s - 1), c.y + 1, c.z + pz * (s - 1));
+                        }
+
+                        break;
+                    }
+                }
+
+                if (!spot.HasValue)
+                {
+                    continue;
+                }
+
+                // The wall: a solid cardinal neighbour of the torch cell, toward the side the tunnel was crossed in.
+                var cells = spot.Value;
+                var walls = new[] { new Vector3i(px, 0, 0), new Vector3i(0, 0, pz) };
+                foreach (var w in walls)
+                {
+                    if (w.x == 0 && w.z == 0)
+                    {
+                        continue;
+                    }
+
+                    var wall = new Vector3i(cells.x + w.x, cells.y, cells.z + w.z);
+                    if (!SolidWall(world, wall))
+                    {
+                        continue;
+                    }
+
+                    var face = w.z > 0 ? 0 : w.x > 0 ? 1 : w.z < 0 ? 2 : 3; // the direction of the wall: 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X)
+                    var torch = Block.GetBlockValue("wallTorchLightPlayer");
+                    torch.rotation = (byte)(((face + 2 + TorchRotation) % 4 + 4) % 4);
+                    changes.Add(new BlockChangeInfo(cells, torch, MarchingCubes.DensityAir));
+                    return 1;
+                }
+            }
+
+            return 0;
+        }
+
         /// <summary>One wall torch halfway up the side wall; alternates sides. Returns 1 if there is room, else 0.</summary>
         private static int BuildTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
         {
@@ -2661,6 +2816,11 @@ namespace TunnelBoringMod
             if (!HasCover(world, c, job.Profile.Height))
             {
                 return 0;
+            }
+
+            if (o.Diag)
+            {
+                return BuildDiagonalTorch(world, job, o, changes);
             }
 
             for (var attempt = 0; attempt < 2; attempt++)
@@ -2805,7 +2965,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>What the supply bag can pay for, as two lines of text for the program window.</summary>
-        public static string SupplyTally(Bag bag)
+        public static string SupplyTally(Bag bag, int size = 0)
         {
             if (bag == null)
             {
@@ -2833,9 +2993,11 @@ namespace TunnelBoringMod
             }
 
             var steel = CountWithBundles(bag, ItemClass.GetItem("resourceForgedSteel"));
-            var perFrame = FramePieceUnits * 7;
+            var prof = BoreProfile.ForSize(size);
+            var pieces = 2 * (prof.Height - 1) + 2 * prof.HalfWidth + 1; // two posts per wall row, plus the top row across the bore
+            var perFrame = FramePieceUnits * pieces;
             return "Lining cells: " + LiningAvailable(bag, 1) / LiningPerCell + " cobblestone, " + LiningAvailable(bag, 2) / LiningPerCell + " concrete\n"
-                + "Frames: " + wood / (WoodPerTimber * 7) + " wood, " + LiningAvailable(bag, 1) / perFrame + " stone, " + LiningAvailable(bag, 2) / perFrame + " concrete, " + steel / perFrame + " steel   Torches: " + torches + "   Ladders: " + ladders + "   Hatches: " + hatches;
+                + "Frames: " + wood / (WoodPerTimber * pieces) + " wood, " + LiningAvailable(bag, 1) / perFrame + " stone, " + LiningAvailable(bag, 2) / perFrame + " concrete, " + steel / perFrame + " steel   Torches: " + torches + "   Ladders: " + ladders + "   Hatches: " + hatches;
         }
 
         /// <summary>Why a program cannot start: it asks for steel (vault) doors that neither storage nor the owner's recipes can supply. Null if fine.</summary>
