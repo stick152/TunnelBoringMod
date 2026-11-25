@@ -120,6 +120,10 @@ namespace TunnelBoringMod
                     Say("Torch rotation offset set to " + trot);
                     return;
 
+                case "findprism":
+                    Say(BoringJobs.FindPrisms());
+                    return;
+
                 case "shapes":
                     Say(BoringJobs.FrameFitReport());
                     return;

@@ -50,6 +50,8 @@ namespace TunnelBoringMod
         public Vector3i Cell;
         public bool AlongX;      // the tunnel runs mostly along X here, so the frame spans Z
         public bool Torch;
+        public bool Lining;      // line the tunnel walls around this cell
+        public bool Bevel;       // this lining order is in a long flat straight stretch: bevel the long edges too
         public bool Diag;        // a torch on a diagonal run: Step is the diagonal heading
         public int ReleaseStep;  // place it when the job has bored this many cells
         public Vector3i Step;    // one cell along the tunnel (torches slide along it when the spot is taken by a frame)
@@ -75,12 +77,16 @@ namespace TunnelBoringMod
         public int ManholeFace = -1; // 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X): where the shaft's back wall (and ladder) is
         public int ShaftLo = int.MaxValue;     // lowest / highest layer the open shaft reaches (for the final lining pass)
         public int ShaftHi = int.MinValue;
+        public int LastYStep = -100;            // the job step at which the path last changed level (up or down)
+        public int LastRiseStep = -100;         // the job step at which the path last climbed
         public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MissingTicks;
         public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
         public int Nudged;                     // cells the tunnel was bored on past a manhole segment to get clear of a bend
         public int Size;                       // tunnel size index (BoreProfile.ForSize)
+        public bool Bevel;                     // also bevel the long edges of a straight tunnel (floor-wall, wall-ceiling)
+        public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete lined and smoothed, 3 cobblestone / 4 concrete smoothing only (carrier only)
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
@@ -143,6 +149,7 @@ namespace TunnelBoringMod
         public static int PlateRotation = 0;  // 0 = plate lies on the bottom face of its cell (the vanilla default); calibrate with "tbm plate <0..23>"
         public static int TorchRotation = 0;  // offset added to the torch rotation (face + 2); calibrate with "tbm torch <0..3>"
         public const int WoodPerTimber = 4;   // resourceWood per frame piece (a frame is up to 7 pieces)
+        private const int LiningLag = 2;     // the tunnel lining follows this many metres behind the machine
         private const int SupplyLag = 4;      // frames and torches go in this many metres behind the machine
         public static int DoorRotation = 0;   // offset added to the hallway direction for the door; calibrate with "tbm door <n>"
         private const int DoorMaterialCost = 10; // resourceWood / resourceForgedIron for a door when no door item is in storage (the vanilla recipes)
@@ -214,7 +221,7 @@ namespace TunnelBoringMod
             Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
         }
 
-        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0, int size = 0)
+        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0, int size = 0, int tunnel = 0)
         {
             if (!(world.GetBlock(pos).Block is BlockTunnelBoringConsole))
             {
@@ -253,6 +260,8 @@ namespace TunnelBoringMod
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
                 Size = Math.Max(0, Math.Min(size, 3)),
+                TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 4)),
+                Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
@@ -261,7 +270,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
-        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0, int size = 0)
+        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0, int size = 0, int tunnel = 0)
         {
             var vehicle = world.GetEntity(carrierId) as EntityVehicle;
             if (vehicle == null)
@@ -309,6 +318,8 @@ namespace TunnelBoringMod
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
                 Size = Math.Max(0, Math.Min(size, 3)),
+                TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 4)),
+                Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
@@ -975,6 +986,11 @@ namespace TunnelBoringMod
             // a vertical climb only gets the centre cell so the shaft stays open.
             Vector3i? newSupport = null;
             var vertical = next.x == pos.x && next.z == pos.z;
+            if (next.y > pos.y)
+            {
+                job.LastRiseStep = job.Steps;
+            }
+
             var level = !manhole && !vertical && next.y <= pos.y; // not climbing: the floor under the new position must be real ground
             if (level && next.y - 1 >= 1 && world.GetChunkFromWorldPos(new Vector3i(next.x, next.y - 1, next.z)) != null)
             {
@@ -986,7 +1002,8 @@ namespace TunnelBoringMod
                 for (var k = 1; k <= ahead && (hdx != 0 || hdz != 0); k++)
                 {
                     var ab = new Vector3i(next.x + hdx * k, next.y - 1, next.z + hdz * k);
-                    if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab)))
+                    if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab))
+                        && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
                     {
                         Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
                         Finish(job, JobState.Blocked, "open space ahead under the machine (edge of the ground)");
@@ -996,6 +1013,12 @@ namespace TunnelBoringMod
 
                 var centreBelow = new Vector3i(next.x, next.y - 1, next.z);
                 var centreAir = !IsSolidGround(changes.ContainsKey(centreBelow) ? changes[centreBelow].blockValue : world.GetBlock(centreBelow));
+                if (centreAir && job.Steps - job.LastRiseStep <= profile.HalfWidth + 2
+                    && IsSolidGround(world.GetBlock(new Vector3i(next.x, next.y - 2, next.z))))
+                {
+                    centreAir = false; // just after a climb the cell below was bored by the lower step; the ground is one cell further down
+                }
+
                 job.AirFloorSteps = centreAir ? job.AirFloorSteps + 1 : 0;
                 if (job.AirFloorSteps > MaxBridgeSteps)
                 {
@@ -1254,7 +1277,13 @@ namespace TunnelBoringMod
             }
 
             var shape = bv.Block.shape;
-            return shape != null && (shape.IsTerrain() || shape.IsSolidCube);
+            if (shape != null && (shape.IsTerrain() || shape.IsSolidCube))
+            {
+                return true;
+            }
+
+            var name = bv.Block.GetBlockName(); // lining cubes are ground too (the machine runs on a lined floor)
+            return name == LiningBlock || name == "cobblestoneShapes:cube" || name == "concreteShapes:cube";
         }
 
         /// <summary>Layer of the topmost solid ground block in a column (skipping grass, plants, trees on top).</summary>
@@ -2227,6 +2256,46 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>
+        /// The hallway to a shaft beside this tunnel, outside the tunnel's own bore: the wall strip (five cells wide) from the tunnel
+        /// wall to the shaft. The tunnel lining leaves it alone because the hallway is carved through it; the rest of the tunnel
+        /// next to a shaft (floor, ceiling, walls beside the hallway) is lined like everywhere else.
+        /// </summary>
+        private static bool InHallwayZone(BoreJob job, Vector3i cell)
+        {
+            var hw = job.Profile.HalfWidth;
+            foreach (var spot in job.ShaftSpots)
+            {
+                var from = spot.Key;
+                var to = spot.Value;
+                if (Math.Abs(cell.y - from.y) > 6)
+                {
+                    continue;
+                }
+
+                int along, perp, length;
+                if (to.x != from.x)
+                {
+                    along = (cell.x - from.x) * Math.Sign(to.x - from.x);
+                    perp = Math.Abs(cell.z - from.z);
+                    length = Math.Abs(to.x - from.x);
+                }
+                else
+                {
+                    along = (cell.z - from.z) * Math.Sign(to.z - from.z);
+                    perp = Math.Abs(cell.x - from.x);
+                    length = Math.Abs(to.z - from.z);
+                }
+
+                if (along >= hw + 1 && along <= length && perp <= 2)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static Vector3i DiagHeading(double yaw)
         {
             var rad = yaw * Math.PI / 180.0;
@@ -2235,6 +2304,9 @@ namespace TunnelBoringMod
 
         // Diagonal frames are switched off: stock pole shapes cannot make a continuous diagonal beam. Needs custom models (see Roadmap).
         private const bool DiagonalFrames = false;
+
+        // Beveled bore edges are switched off: a 1 m ramp is too coarse for a 3 to 5 m bore (play-test 2026-11-25: slabs). Needs smaller shapes.
+        private const bool BevelEdges = false;
 
         private const int StraightNeeded = 3;  // steps in a row along one axis before a frame or torch is placed
 
@@ -2270,6 +2342,28 @@ namespace TunnelBoringMod
             }
 
             var diagonal = diagYaw && job.DiagRun >= StraightNeeded && !NearAnyShaft(job, to);
+            if (job.TunnelLining > 0 && job.CarrierId != 0)
+            {
+                // The lining and smoothing lag is shorter than the frame lag: slot the order in by release step, so it runs before
+                // the frame that was queued earlier (a frame first would leave its posts standing in the bevel as loose triangles).
+                if (to.y != from.y)
+                {
+                    job.LastYStep = job.Steps;
+                }
+
+                // Edge bevels only go in a long flat straight stretch: in curves and on slopes the ramps pile up into slabs and the
+                // runs end in loose triangles, so there the staircase smoothing alone is used.
+                var flatStraight = cardinal && job.StraightRun >= 2 * job.Profile.HalfWidth + 3 && job.Steps - job.LastYStep > 2 * job.Profile.HalfWidth + 3;
+                var lining = new SupplyOrder { Cell = to, Lining = true, Bevel = BevelEdges && job.Bevel && flatStraight, ReleaseStep = job.Steps + LiningLag, Step = dir };
+                var at = job.SupplyQueue.Count;
+                while (at > 0 && job.SupplyQueue[at - 1].ReleaseStep > lining.ReleaseStep)
+                {
+                    at--;
+                }
+
+                job.SupplyQueue.Insert(at, lining);
+            }
+
             var alongX = dx != 0;
             if (job.SupportEvery > 0 && job.Steps % job.SupportEvery == 0)
             {
@@ -2279,6 +2373,11 @@ namespace TunnelBoringMod
             if (job.TorchEvery > 0 && job.Steps % job.TorchEvery == 0)
             {
                 job.TorchDue = true;
+            }
+
+            if (job.TunnelLining is 1 or 2)
+            {
+                job.FrameDue = false; // a lined tunnel needs no timber frames
             }
 
             if (job.FrameDue && straight)
@@ -2324,6 +2423,42 @@ namespace TunnelBoringMod
                 }
 
                 var changes = new List<BlockChangeInfo>();
+                if (order.Lining)
+                {
+                    var cells = job.TunnelLining <= 2 ? BuildTunnelLining(world, job, order.Cell, order.Step, changes) : 0;
+                    cells += BuildSmoothing(world, job, order.Cell, order.Step, order.Bevel, changes);
+
+                    if (cells > 0)
+                    {
+                        if (LiningAvailable(bag, TunnelMat(job)) < cells * LiningPerCell)
+                        {
+                            if (final)
+                            {
+                                job.SupplyQueue.RemoveAt(0);
+                                continue;
+                            }
+
+                            var what = LiningName(TunnelMat(job)) + " for the tunnel lining";
+                            if (job.WaitingFor != what)
+                            {
+                                job.WaitingFor = what;
+                                AddEvent("Job " + job.Id + " waiting: out of " + what);
+                                Notify(job.OwnerEntityId, "The TBM is out of " + what + ". Add some to its storage.");
+                            }
+
+                            ok = false;
+                            break;
+                        }
+
+                        TakeLining(bag, TunnelMat(job), cells * LiningPerCell, ref changed);
+                        changed = true;
+                        GameManager.Instance.SetBlocksRPC(changes);
+                    }
+
+                    job.SupplyQueue.RemoveAt(0);
+                    continue;
+                }
+
                 ItemValue item;
                 int need;
                 if (order.Torch)
@@ -2873,6 +3008,343 @@ namespace TunnelBoringMod
         /// A torch in a diagonal tunnel: walk from the tunnel's centre across to each side; the last open cell before the rock gets
         /// the torch, hung on the solid cardinal neighbour (the wall of a diagonal tunnel is a staircase).
         /// </summary>
+        /// <summary>
+        /// Lining behind the machine: every solid rock cell in the one-cell shell around the bored square at c (walls, ceiling, floor, edges)
+        /// becomes a lining cube. Works on any heading, because the tunnel is the sweep of that square. Air, water and cells that
+        /// are already lined are left alone. Returns the number of cells placed.
+        /// </summary>
+        private static int BuildTunnelLining(World world, BoreJob job, Vector3i c, Vector3i step, List<BlockChangeInfo> changes)
+        {
+            var hw = job.Profile.HalfWidth;
+            var height = job.Profile.Height;
+            var cube = LiningCubeFor(TunnelMat(job));
+            var count = 0;
+            for (var dx = -hw - 1; dx <= hw + 1; dx++)
+            {
+                for (var dz = -hw - 1; dz <= hw + 1; dz++)
+                {
+                    for (var dy = -1; dy <= height; dy++)
+                    {
+                        var outX = Math.Abs(dx) > hw;
+                        var outZ = Math.Abs(dz) > hw;
+                        var outY = dy < 0 || dy >= height;
+                        if (!outX && !outZ && !outY)
+                        {
+                            continue; // inside the bore (faces, edges and corners around it are all lined, so a bend has no gaps)
+                        }
+
+                        // The face straight ahead of a cardinal run is not wall: it is the rock still to be bored.
+                        if ((outX && dx == Math.Sign(step.x) * (hw + 1) && step.z == 0) || (outZ && dz == Math.Sign(step.z) * (hw + 1) && step.x == 0))
+                        {
+                            continue;
+                        }
+
+                        var cell = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
+                        if (world.GetChunkFromWorldPos(cell) == null || InHallwayZone(job, cell))
+                        {
+                            continue;
+                        }
+
+                        var bv = world.GetBlock(cell);
+                        if (!IsSolidGround(bv) || IsLiningBlock(bv))
+                        {
+                            continue;
+                        }
+
+                        changes.Add(new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir));
+                        count++;
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        // ---- smoothing: a lookup table from the neighbourhood of an air cell to a vanilla ramp ----
+        // The bore is a sweep of squares, so any turn, diagonal or slope leaves a staircase. Every air cell of the bore is looked at
+        // through its 26 neighbours (a 26-bit "solid" mask). A cell is an inside corner of a staircase when, in the plane across
+        // one axis, the neighbours a, b and a+b are solid, the cells opposite a and b are open, and the staircase continues
+        // (the cell a-b or b-a is open: a flat wall or floor fails this, so straight tunnels are left alone). Such a cell gets a
+        // standard ramp turned so its solid corner is in that corner, which makes the step a 45 degree face. The mask -> template
+        // table fills in lazily (there are only a few hundred masks that ever occur) and the ramp rotation of each template is
+        // fitted from the game's real mesh, so no orientations are written by hand.
+
+        private sealed class SmoothTemplate
+        {
+            public Vector3i Axis, A, B;   // extrusion axis and the in-plane directions of the two solid neighbours
+            public int Solid;             // mask of a, b, a+b
+            public int Open;              // mask of -a, -b
+            public int ContinueA, ContinueB; // mask bits of a-b and b-a (one of them must be open)
+        }
+
+        private static List<SmoothTemplate> smoothTemplates;
+        private static readonly Dictionary<int, int> SmoothTable = new Dictionary<int, int>();
+        private static readonly Vector3i[] AxisDirs = { new Vector3i(1, 0, 0), new Vector3i(0, 1, 0), new Vector3i(0, 0, 1) };
+
+        private static int NeighbourBit(Vector3i d)
+        {
+            return 1 << ((d.x + 1) + 3 * (d.y + 1) + 9 * (d.z + 1));
+        }
+
+        private static Vector3i Neg(Vector3i v) { return new Vector3i(-v.x, -v.y, -v.z); }
+
+        private static List<SmoothTemplate> SmoothTemplates()
+        {
+            if (smoothTemplates != null)
+            {
+                return smoothTemplates;
+            }
+
+            smoothTemplates = new List<SmoothTemplate>();
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var p1 = AxisDirs[(axis + 1) % 3];
+                var p2 = AxisDirs[(axis + 2) % 3];
+                for (var s1 = -1; s1 <= 1; s1 += 2)
+                {
+                    for (var s2 = -1; s2 <= 1; s2 += 2)
+                    {
+                        var a = new Vector3i(p1.x * s1, p1.y * s1, p1.z * s1);
+                        var b = new Vector3i(p2.x * s2, p2.y * s2, p2.z * s2);
+                        var ab = new Vector3i(a.x + b.x, a.y + b.y, a.z + b.z);
+                        var amb = new Vector3i(a.x - b.x, a.y - b.y, a.z - b.z);
+                        smoothTemplates.Add(new SmoothTemplate
+                        {
+                            Axis = AxisDirs[axis],
+                            A = a,
+                            B = b,
+                            Solid = NeighbourBit(a) | NeighbourBit(b) | NeighbourBit(ab),
+                            Open = NeighbourBit(Neg(a)) | NeighbourBit(Neg(b)),
+                            ContinueA = NeighbourBit(amb),
+                            ContinueB = NeighbourBit(Neg(amb)),
+                        });
+                    }
+                }
+            }
+
+            return smoothTemplates;
+        }
+
+        /// <summary>The template index for a neighbourhood mask (bit set = solid), or -1 (cached).</summary>
+        private static int SmoothLookup(int mask, int bevelAxis)
+        {
+            var key = mask | ((bevelAxis + 1) << 27);
+            int cached;
+            if (SmoothTable.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var found = -1;
+            var templates = SmoothTemplates();
+            for (var i = 0; i < templates.Count && found < 0; i++)
+            {
+                var t = templates[i];
+                var alongEdge = bevelAxis >= 0 && (bevelAxis == 0 ? t.Axis.x : bevelAxis == 1 ? t.Axis.y : t.Axis.z) != 0; // a bevel on a long edge of the bore
+                if ((mask & t.Solid) == t.Solid && (mask & t.Open) == 0 && (alongEdge || (mask & t.ContinueA) == 0 || (mask & t.ContinueB) == 0))
+                {
+                    found = i;
+                }
+            }
+
+            SmoothTable[key] = found;
+            return found;
+        }
+
+        /// <summary>
+        /// Smoothing for the bore cells around <paramref name="c"/>: ramps in every inside corner of a staircase (diagonal and curved
+        /// walls, slope floors and ceilings). Returns the number of ramps placed.
+        /// </summary>
+        private static int BuildSmoothing(World world, BoreJob job, Vector3i c, Vector3i step, bool bevel, List<BlockChangeInfo> changes)
+        {
+            var cardinal = (step.x == 0) != (step.z == 0);
+            var bevelAxis = bevel && cardinal ? (step.x != 0 ? 0 : 2) : -1; // straight runs may bevel the edges along them
+            var hw = job.Profile.HalfWidth;
+            var mat = TunnelMat(job);
+            var count = 0;
+            for (var dx = -hw; dx <= hw; dx++)
+            {
+                for (var dz = -hw; dz <= hw; dz++)
+                {
+                    for (var dy = 0; dy < job.Profile.Height; dy++)
+                    {
+                        var q = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
+                        if (world.GetChunkFromWorldPos(q) == null || !world.GetBlock(q).isair || NearAnyShaft(job, q))
+                        {
+                            continue;
+                        }
+
+                        var mask = 0;
+                        var loaded = true;
+                        for (var nx = -1; nx <= 1 && loaded; nx++)
+                        {
+                            for (var ny = -1; ny <= 1 && loaded; ny++)
+                            {
+                                for (var nz = -1; nz <= 1; nz++)
+                                {
+                                    if (nx == 0 && ny == 0 && nz == 0)
+                                    {
+                                        continue;
+                                    }
+
+                                    var p = new Vector3i(q.x + nx, q.y + ny, q.z + nz);
+                                    if (world.GetChunkFromWorldPos(p) == null)
+                                    {
+                                        loaded = false;
+                                        break;
+                                    }
+
+                                    if (IsSolidGround(world.GetBlock(p)))
+                                    {
+                                        mask |= NeighbourBit(new Vector3i(nx, ny, nz));
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!loaded)
+                        {
+                            continue;
+                        }
+
+                        var index = SmoothLookup(mask, bevelAxis);
+                        if (index < 0)
+                        {
+                            continue;
+                        }
+
+                        var ramp = FitSmoothRamp(mat, index);
+                        if (!ramp.isair)
+                        {
+                            changes.Add(new BlockChangeInfo(q, ramp, MarchingCubes.DensityAir));
+                            count++;
+                        }
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>The standard ramp, rotated so its solid corner is toward a+b of the template and its prism runs along the template's axis (cached).</summary>
+        private static BlockValue FitSmoothRamp(int mat, int index)
+        {
+            var t = SmoothTemplates()[index];
+            var prefix = FramePrefix[mat];
+            var key = "smooth" + prefix + index;
+            BlockValue cached;
+            if (FitCache.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var a = new Vector3(t.A.x, t.A.y, t.A.z);
+            var b = new Vector3(t.B.x, t.B.y, t.B.z);
+            var e = new Vector3(t.Axis.x, t.Axis.y, t.Axis.z);
+            var corners = new List<Vector3>();
+            foreach (var along in new[] { -0.5f, 0.5f })
+            {
+                corners.Add((a + b) * 0.5f + e * along);   // the right-angle corner
+                corners.Add((b - a) * 0.5f + e * along);   // the end of the leg along b
+                corners.Add((a - b) * 0.5f + e * along);   // the end of the leg along a
+            }
+
+            var best = BlockValue.Air;
+            var bestErr = float.MaxValue;
+            var bestName = "";
+            var name = prefix + ":ramp";
+            var points = MeshPoints(name);
+            var bv = Block.GetBlockValue(name);
+            if (points.Count > 0 && !bv.isair)
+            {
+                for (var r = 0; r < 24; r++)
+                {
+                    var q = BlockShapeNew.rotationsToQuats[r];
+                    var spread = 0f;
+                    var near = new float[corners.Count];
+                    for (var i = 0; i < near.Length; i++)
+                    {
+                        near[i] = 9f;
+                    }
+
+                    foreach (var p0 in points)
+                    {
+                        var pr = q * p0;
+                        var d = 9f;
+                        for (var i = 0; i < corners.Count; i++)
+                        {
+                            var di = (pr - corners[i]).sqrMagnitude;
+                            near[i] = Math.Min(near[i], di);
+                            d = Math.Min(d, di);
+                        }
+
+                        spread += d;
+                    }
+
+                    var err = spread / points.Count;
+                    foreach (var n in near)
+                    {
+                        err += n;
+                    }
+
+                    if (err < bestErr)
+                    {
+                        bestErr = err;
+                        best = bv;
+                        best.rotation = (byte)r;
+                        bestName = name + " rotation " + r;
+                    }
+                }
+            }
+
+            if (bestErr > MaxFitError)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Ramp fit is too poor (error {bestErr:0.000}, best {bestName}) for smoothing template {index}; skipped");
+                best = BlockValue.Air;
+            }
+
+            FitCache[key] = best;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Frame fit: smoothing template {index} (axis {t.Axis.x}{t.Axis.y}{t.Axis.z}, a {t.A.x},{t.A.y},{t.A.z}, b {t.B.x},{t.B.y},{t.B.z}): " + (best.isair ? "no usable shape" : bestName + ", error " + bestErr.ToString("0.000")));
+            return best;
+        }
+
+        /// <summary>Material of the tunnel lining and smoothing blocks: 0 none, 1 cobblestone, 2 concrete (modes 3 and 4 are smoothing only).</summary>
+        private static int TunnelMat(BoreJob job)
+        {
+            return job.TunnelLining == 0 ? 0 : (job.TunnelLining == 2 || job.TunnelLining == 4) ? 2 : 1;
+        }
+
+        /// <summary>Console "tbm findprism": lists cobblestone shapes whose floor plan has exactly three corners at cell corners (a vertical diagonal half cube).</summary>
+        public static string FindPrisms()
+        {
+            var found = new List<string>();
+            foreach (var kv in Block.nameToBlock)
+            {
+                if (!kv.Key.StartsWith("cobblestoneShapes:"))
+                {
+                    continue;
+                }
+
+                var points = MeshPoints(kv.Key);
+                var plan = new HashSet<string>();
+                var flat = true;
+                foreach (var p in points)
+                {
+                    plan.Add(p.x.ToString("0.00") + "," + p.z.ToString("0.00"));
+                    flat &= Math.Abs(Math.Abs(p.y) - 0.5f) < 0.02f;
+                }
+
+                if (flat && plan.Count == 3)
+                {
+                    found.Add(kv.Key + " [" + string.Join(" ", new List<string>(plan).ToArray()) + "]");
+                }
+            }
+
+            var text = found.Count + " candidates: " + string.Join("; ", found.ToArray());
+            Log.Out($"[{TunnelBoringModApi.ModId}] findprism: {text}");
+            return text;
+        }
+
         private static int BuildDiagonalTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
         {
             var c = o.Cell;
@@ -2997,7 +3469,12 @@ namespace TunnelBoringMod
 
         private static BlockValue LiningCube(BoreJob job)
         {
-            var bv = Block.GetBlockValue(job.Lining == 2 ? "concreteShapes:cube" : job.Lining == 1 ? "cobblestoneShapes:cube" : LiningBlock);
+            return LiningCubeFor(job.Lining);
+        }
+
+        private static BlockValue LiningCubeFor(int mat)
+        {
+            var bv = Block.GetBlockValue(mat == 2 ? "concreteShapes:cube" : mat == 1 ? "cobblestoneShapes:cube" : LiningBlock);
             return bv.isair ? Block.GetBlockValue(LiningBlock) : bv;
         }
 

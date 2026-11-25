@@ -35,10 +35,11 @@ namespace TunnelBoringMod
 
         private XUiC_TextInput program;
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel;
         private float tallyAt = -10f;
         private string haltedText = "";
         private string tallyText = "";
+        private static int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete, 3 and 4 smoothing only
         private static int sizeMode; // tunnel size: 0 3x3, 1 3x4, 2 5x3, 3 5x4
         private static int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
@@ -95,6 +96,10 @@ namespace TunnelBoringMod
             cbxSupport = Int("cbxSupport");
             cbxTorch = Int("cbxTorch");
             cbxLining = Int("cbxLining");
+            cbxTunnel = Int("cbxTunnel");
+            cbxTunnel.Value = tunnelMode;
+            cbxTunnel.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : v == 2 ? "concrete" : v == 3 ? "smooth only (cobble)" : "smooth only (concrete)";
+            cbxTunnel.OnValueChanged += (_, o, n) => tunnelMode = (int)cbxTunnel.Value;
             cbxSize = Int("cbxSize");
             cbxSize.Value = sizeMode;
             cbxSize.CustomValueFormatter = v => BoreProfile.SizeName((int)v) + " (width x height)";
@@ -169,7 +174,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize", "cbxTunnel" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
@@ -739,7 +744,7 @@ namespace TunnelBoringMod
             }
 
             BoringService.SelectCustom(parsed.ToString());
-            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode, carrierId != 0 ? frameMode : 0, sizeMode);
+            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode, carrierId != 0 ? frameMode : 0, sizeMode, carrierId != 0 ? tunnelMode : 0);
             status = "Start requested: " + parsed;
             RefreshBindings();
         }

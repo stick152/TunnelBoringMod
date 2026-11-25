@@ -18,11 +18,12 @@ namespace TunnelBoringMod
         private int lining;
         private int frame;
         private int size;
+        private int tunnel;
         private int action = -1; // 2 resume, 3 clear; otherwise start / stop by the flag
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
-        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1, int _frame = 0, int _size = 0)
+        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1, int _frame = 0, int _size = 0, int _tunnel = 0)
         {
             pos = _pos;
             start = _start;
@@ -34,6 +35,7 @@ namespace TunnelBoringMod
             lining = _lining;
             frame = _frame;
             size = _size;
+            tunnel = _tunnel;
             action = _action;
             return this;
         }
@@ -51,6 +53,7 @@ namespace TunnelBoringMod
             action = _reader.ReadInt32();
             frame = _reader.ReadInt32();
             size = _reader.ReadInt32();
+            tunnel = _reader.ReadInt32();
         }
 
         public override void write(PooledBinaryWriter _writer)
@@ -69,6 +72,7 @@ namespace TunnelBoringMod
             w.Write(action);
             w.Write(frame);
             w.Write(size);
+            w.Write(tunnel);
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)
@@ -114,11 +118,11 @@ namespace TunnelBoringMod
 
                 if (carrierId != 0)
                 {
-                    BoringJobs.StartCarrier(_world, carrierId, program, player.entityId, supportEvery, torchEvery, lining, frame, size);
+                    BoringJobs.StartCarrier(_world, carrierId, program, player.entityId, supportEvery, torchEvery, lining, frame, size, tunnel);
                 }
                 else
                 {
-                    BoringJobs.Start(_world, pos, program, yawIndex, player.entityId, lining, frame, size);
+                    BoringJobs.Start(_world, pos, program, yawIndex, player.entityId, lining, frame, size, tunnel);
                 }
             }
             else if (carrierId != 0)
