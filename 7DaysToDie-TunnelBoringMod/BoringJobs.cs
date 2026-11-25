@@ -11,6 +11,20 @@ namespace TunnelBoringMod
         public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
         public static readonly BoreProfile Bore5 = new BoreProfile(2, 3); // manhole shaft: 3x3 interior plus a lining ring
 
+        // Selectable tunnel sizes (index 0..3): 3x3, 3x4, 5x3, 5x4 (width x height). Odd widths keep a centre column.
+        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4) };
+
+        public static BoreProfile ForSize(int size)
+        {
+            return Sizes[Math.Max(0, Math.Min(size, Sizes.Length - 1))];
+        }
+
+        public static string SizeName(int size)
+        {
+            var p = ForSize(size);
+            return (p.HalfWidth * 2 + 1) + " x " + p.Height;
+        }
+
         public readonly int HalfWidth;
         public readonly int Height;
 
@@ -64,6 +78,7 @@ namespace TunnelBoringMod
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MissingTicks;
         public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
+        public int Size;                       // tunnel size index (BoreProfile.ForSize)
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
@@ -195,7 +210,7 @@ namespace TunnelBoringMod
             Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
         }
 
-        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0)
+        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0, int size = 0)
         {
             if (!(world.GetBlock(pos).Block is BlockTunnelBoringConsole))
             {
@@ -233,6 +248,8 @@ namespace TunnelBoringMod
                 NextStep = Time.time,
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
+                Size = Math.Max(0, Math.Min(size, 3)),
+                Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
@@ -240,7 +257,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
-        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0)
+        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0, int size = 0)
         {
             var vehicle = world.GetEntity(carrierId) as EntityVehicle;
             if (vehicle == null)
@@ -287,6 +304,8 @@ namespace TunnelBoringMod
                 FrameMat = Math.Max(0, Math.Min(frame, 3)),
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
+                Size = Math.Max(0, Math.Min(size, 3)),
+                Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
@@ -723,7 +742,7 @@ namespace TunnelBoringMod
                 FinishShaft(job);
             }
 
-            var profile = job.Profile;
+            var profile = manhole ? BoreProfile.Bore3 : job.Profile; // shafts are always 3x3
             var surf = int.MaxValue;
             var atSurface = false;
             if (manhole)
@@ -1536,7 +1555,8 @@ namespace TunnelBoringMod
             var pos = parent.ConsolePos;
             var heading = (((int)Math.Round(parent.Walker.Yaw / 90.0) % 4) + 4) % 4;
             var hall = seg.ManHall > 0 ? Math.Max(seg.ManHall, BoreProgram.MinHallway) : BoreProgram.MinHallway;
-            var dist = hall + 4; // tunnel edge, hallway, the ring's front wall (with the doorway), then the shaft interior
+            var hw = parent.Profile.HalfWidth;
+            var dist = hall + 4 + (hw - 1); // from the tunnel axis: tunnel half-width, hallway, the ring's front wall (with the doorway), then the shaft interior
             var left = (heading + 3) % 4;
             var right = (heading + 1) % 4;
             var candidates = seg.ManSide == 1 ? new[] { left } : seg.ManSide == 2 ? new[] { right } : new[] { right, left };
@@ -1629,7 +1649,7 @@ namespace TunnelBoringMod
             };
             Jobs[child.Id] = child;
             parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
-            parent.SupplyQueue.RemoveAll(o => NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell)); // frames still waiting to be placed would block the doorway
+            parent.SupplyQueue.RemoveAll(o => NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell, 2 + hw)); // frames still waiting to be placed would block the doorway
             parent.WaitForId = child.Id;
             AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " " + hall + " m off the tunnel");
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre} (side {bestSide}, hallway {hall}, lining {lining})");
@@ -2115,12 +2135,12 @@ namespace TunnelBoringMod
         // ---- supplies: timber frames and torches from the carrier's storage ----
 
         /// <summary>Is the cell within 3 of the shaft's hallway (the box from the tunnel to the shaft centre)?</summary>
-        private static bool NearShaft(KeyValuePair<Vector3i, Vector3i> spot, Vector3i cell)
+        private static bool NearShaft(KeyValuePair<Vector3i, Vector3i> spot, Vector3i cell, int margin)
         {
             var from = spot.Key;
             var to = spot.Value;
-            return cell.x >= Math.Min(from.x, to.x) - 3 && cell.x <= Math.Max(from.x, to.x) + 3
-                && cell.z >= Math.Min(from.z, to.z) - 3 && cell.z <= Math.Max(from.z, to.z) + 3
+            return cell.x >= Math.Min(from.x, to.x) - margin && cell.x <= Math.Max(from.x, to.x) + margin
+                && cell.z >= Math.Min(from.z, to.z) - margin && cell.z <= Math.Max(from.z, to.z) + margin
                 && Math.Abs(from.y - cell.y) <= 6;
         }
 
@@ -2128,7 +2148,7 @@ namespace TunnelBoringMod
         {
             foreach (var spot in job.ShaftSpots)
             {
-                if (NearShaft(spot, cell))
+                if (NearShaft(spot, cell, 2 + job.Profile.HalfWidth))
                 {
                     return true;
                 }
@@ -2208,7 +2228,7 @@ namespace TunnelBoringMod
                 {
                     need = BuildTorch(world, job, order, changes);
                     item = ItemClass.GetItem("meleeToolTorch");
-                    if (need == 0 && changes.Count == 0 && HasCover(world, order.Cell) && order.Tries < 3 && (order.Step.x != 0 || order.Step.z != 0))
+                    if (need == 0 && changes.Count == 0 && HasCover(world, order.Cell, job.Profile.Height) && order.Tries < 3 && (order.Step.x != 0 || order.Step.z != 0))
                     {
                         // Both side cells are taken (a frame stands here): try the next cell along the tunnel.
                         order.Cell = order.Cell + order.Step;
@@ -2219,7 +2239,7 @@ namespace TunnelBoringMod
                 }
                 else
                 {
-                    need = BuildFrame(world, order.Cell, order.AlongX, changes, true, job.FrameMat) * (job.FrameMat == 0 ? WoodPerTimber : FramePieceUnits);
+                    need = BuildFrame(world, order.Cell, order.AlongX, changes, true, job.FrameMat, job.Profile.HalfWidth, job.Profile.Height) * (job.FrameMat == 0 ? WoodPerTimber : FramePieceUnits);
                     item = ItemClass.GetItem("resourceWood");
                 }
 
@@ -2497,7 +2517,7 @@ namespace TunnelBoringMod
         /// Two posts, two corners and a beam across the bore at the order's cell, each fitted flush to the rock. Fills the
         /// change list; returns the number of pieces placed.
         /// </summary>
-        public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true, int mat = 0)
+        public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true, int mat = 0, int half = 1, int height = 3)
         {
             var postShapes = PostShapes(mat);
             var beamShapes = BeamShapes(mat);
@@ -2510,8 +2530,8 @@ namespace TunnelBoringMod
                 yBottom--;
             }
 
-            var yTop = c.y + 2;
-            while (yTop < c.y + 7 && world.GetChunkFromWorldPos(new Vector3i(c.x, yTop + 1, c.z)) != null && world.GetBlock(new Vector3i(c.x, yTop + 1, c.z)).isair)
+            var yTop = c.y + height - 1;
+            while (yTop < c.y + height + 4 && world.GetChunkFromWorldPos(new Vector3i(c.x, yTop + 1, c.z)) != null && world.GetBlock(new Vector3i(c.x, yTop + 1, c.z)).isair)
             {
                 yTop++;
             }
@@ -2539,23 +2559,23 @@ namespace TunnelBoringMod
             }
 
             var count = 0;
-            for (var side = -1; side <= 1; side++)
+            for (var side = -half; side <= half; side++)
             {
                 for (var yy = yBottom; yy <= yTop; yy++)
                 {
                     var dy = yy == yTop ? 2 : 0;
                     BlockValue piece;
-                    if (dy == 2 && side == 0)
+                    if (dy == 2 && Math.Abs(side) < half)
                     {
                         piece = FitPiece("beam", 1, cross, tunnel, beamShapes);
                     }
                     else if (dy == 2)
                     {
-                        piece = FitPiece("corner", 2, cross * side, tunnel, cornerShapes);
+                        piece = FitPiece("corner", 2, cross * Math.Sign(side), tunnel, cornerShapes);
                     }
-                    else if (side != 0)
+                    else if (Math.Abs(side) == half)
                     {
-                        piece = FitPiece("post", 0, cross * side, tunnel, postShapes);
+                        piece = FitPiece("post", 0, cross * Math.Sign(side), tunnel, postShapes);
                     }
                     else
                     {
@@ -2582,9 +2602,9 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Frames and torches only go where the tunnel is underground: at least one solid block (soil, rock) over the bore.</summary>
-        private static bool HasCover(World world, Vector3i c)
+        private static bool HasCover(World world, Vector3i c, int height)
         {
-            var above = new Vector3i(c.x, c.y + 3, c.z);
+            var above = new Vector3i(c.x, c.y + height, c.z);
             return world.GetChunkFromWorldPos(above) != null && IsSolidGround(world.GetBlock(above));
         }
 
@@ -2637,7 +2657,8 @@ namespace TunnelBoringMod
         private static int BuildTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
         {
             var c = o.Cell;
-            if (!HasCover(world, c))
+            var hw = job.Profile.HalfWidth;
+            if (!HasCover(world, c, job.Profile.Height))
             {
                 return 0;
             }
@@ -2645,7 +2666,7 @@ namespace TunnelBoringMod
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var side = ((job.TorchCount + attempt) & 1) == 0 ? 1 : -1;
-                var cell = new Vector3i(c.x + (o.AlongX ? 0 : side), c.y + 1, c.z + (o.AlongX ? side : 0));
+                var cell = new Vector3i(c.x + (o.AlongX ? 0 : side * hw), c.y + 1, c.z + (o.AlongX ? side * hw : 0));
                 if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
                 {
                     continue;

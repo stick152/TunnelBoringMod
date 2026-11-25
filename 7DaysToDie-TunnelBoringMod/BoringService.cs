@@ -61,24 +61,24 @@ namespace TunnelBoringMod
             RequestStart(pos, player, SelectedProgram);
         }
 
-        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program, int carrierId = 0, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0)
+        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program, int carrierId = 0, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0, int size = 0)
         {
             var yaw = carrierId != 0 ? 0 : ModuleYawIndex(pos);
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 if (carrierId != 0)
                 {
-                    BoringJobs.StartCarrier(GameManager.Instance.World, carrierId, program, player.entityId, supportEvery, torchEvery, lining, frame);
+                    BoringJobs.StartCarrier(GameManager.Instance.World, carrierId, program, player.entityId, supportEvery, torchEvery, lining, frame, size);
                 }
                 else
                 {
-                    BoringJobs.Start(GameManager.Instance.World, pos, program, yaw, player.entityId, lining, frame);
+                    BoringJobs.Start(GameManager.Instance.World, pos, program, yaw, player.entityId, lining, frame, size);
                 }
             }
             else
             {
                 SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
-                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw, carrierId, supportEvery, torchEvery, lining, -1, frame));
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw, carrierId, supportEvery, torchEvery, lining, -1, frame, size));
             }
         }
 
