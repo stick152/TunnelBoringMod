@@ -64,6 +64,7 @@ namespace TunnelBoringMod
                     Field(sb, "carrier", j.CarrierId);
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
+                    Field(sb, "lining", j.Lining);
                     Field(sb, "wait", j.WaitForId);
                     Field(sb, "upcap", j.UpCapping ? 1 : 0);
                     Field(sb, "sup", j.SupportPos.HasValue ? j.SupportPos.Value.x + "," + j.SupportPos.Value.y + "," + j.SupportPos.Value.z : "");
@@ -194,6 +195,7 @@ namespace TunnelBoringMod
                 if (f.TryGetValue("carrier", out sv)) { job.CarrierId = int.Parse(sv, Inv); }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }
+                if (f.TryGetValue("lining", out sv)) { job.Lining = int.Parse(sv, Inv); }
                 if (f.TryGetValue("wait", out sv)) { job.WaitForId = int.Parse(sv, Inv); }
                 if (f.TryGetValue("upcap", out sv)) { job.UpCapping = sv == "1"; }
                 string sup;

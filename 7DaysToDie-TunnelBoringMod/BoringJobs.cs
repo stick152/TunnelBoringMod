@@ -68,6 +68,10 @@ namespace TunnelBoringMod
         public int TorchCount;                 // torches placed so far (alternates the side)
         public Vector3i? LadderPaidFor;        // shaft jobs: the next cell whose ladders are already paid for (so a retry does not pay twice)
         public readonly Queue<string> LadderKinds = new Queue<string>(); // the ladder blocks paid for, placed in order
+        public Vector3i StraightDir;           // the last step direction (cardinal), and how many steps in a row went that way: frames and torches only go on straight, axis-aligned runs
+        public int StraightRun;
+        public bool FrameDue, TorchDue;        // a frame / torch is due but waits for a straight stretch
+        public int Lining;                     // 0 none, 1 cobblestone, 2 concrete: the material the shaft lining is made of and paid with
         public bool HatchPaid;                 // shaft jobs: the hatch has been paid for
         public string WaitingFor = "";         // out of supplies: what the machine is waiting for (not persisted)
         public readonly List<SupplyOrder> SupplyQueue = new List<SupplyOrder>();
@@ -102,6 +106,7 @@ namespace TunnelBoringMod
         private const float SaveInterval = 15f;
         private const string SupportBlock = "terrStone";
         private const string LiningBlock = "tbmLining";
+        private const int LiningPerCell = 1;       // lining material units per lined cell (a plate counts as one cell too)
         private const string PlateBlock = "tbmPlate";
         private const string LadderBlock = "ladderSteel";
         private const string HatchBlock = "manholeHatch";
@@ -181,7 +186,7 @@ namespace TunnelBoringMod
             Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
         }
 
-        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId)
+        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0)
         {
             if (!(world.GetBlock(pos).Block is BlockTunnelBoringConsole))
             {
@@ -211,6 +216,7 @@ namespace TunnelBoringMod
                 Program = program,
                 Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw),
                 NextStep = Time.time,
+                Lining = Math.Max(0, Math.Min(lining, 2)),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
@@ -218,7 +224,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
-        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0)
+        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0)
         {
             var vehicle = world.GetEntity(carrierId) as EntityVehicle;
             if (vehicle == null)
@@ -257,6 +263,7 @@ namespace TunnelBoringMod
                 CarrierId = carrierId,
                 SupportEvery = Math.Max(0, Math.Min(supportEvery, 100)),
                 TorchEvery = Math.Max(0, Math.Min(torchEvery, 100)),
+                Lining = Math.Max(0, Math.Min(lining, 2)),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
@@ -650,6 +657,14 @@ namespace TunnelBoringMod
                 cells.RemoveAll(c => c.y > surf);
             }
 
+            var water = WaterNear(world, cells);
+            if (water.HasValue)
+            {
+                // Digging into or next to water would flood the tunnel.
+                Finish(job, JobState.Blocked, "water ahead at " + water.Value + ": stopped before it floods the tunnel");
+                return;
+            }
+
             if (manhole && job.ManholeFace >= 0 && job.LadderPaidFor != next)
             {
                 var ladderCells = 0;
@@ -984,14 +999,13 @@ namespace TunnelBoringMod
             return new Vector3i(center.x + u * fx + l * rx, y, center.z + u * fz + l * rz);
         }
 
-        private static void AddShaftFloor(World world, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int y)
+        private static void AddShaftFloor(World world, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int y, BlockValue cube)
         {
             if (y < 1)
             {
                 return;
             }
 
-            var cube = Block.GetBlockValue(LiningBlock);
             for (var l = -1; l <= 1; l++)
             {
                 for (var u = -1; u <= 1; u++)
@@ -1073,10 +1087,16 @@ namespace TunnelBoringMod
             var face = job.ManholeFace;
             var capY = job.ShaftCapY;
             var center = job.ConsolePos;
-            var cube = Block.GetBlockValue(LiningBlock);
+            var cube = LiningCube(job);
             var plate = Plate();
             var changes = new List<BlockChangeInfo>();
             var stage = job.CapStage;
+            if (job.Lining == 0)
+            {
+                job.CapStage = 3; // unlined shaft: nothing to hang a lid from, so no cap and no hatch
+                return;
+            }
+
             if (stage == 2 && !job.HatchPaid)
             {
                 var hatchBag = SupplyBag(world, job, out var hatchVehicle);
@@ -1126,7 +1146,7 @@ namespace TunnelBoringMod
                             }
 
                             var bv = world.GetBlock(cell);
-                            if (bv.Block is BlockTunnelBoringConsole || bv.Block.GetBlockName() == LiningBlock || IsSolidGround(bv))
+                            if (bv.Block is BlockTunnelBoringConsole || IsLiningBlock(bv) || IsSolidGround(bv))
                             {
                                 continue;
                             }
@@ -1165,6 +1185,38 @@ namespace TunnelBoringMod
                         changes.Add(new BlockChangeInfo(cell, (l == 0 && u == 1) ? hatch : plate, MarchingCubes.DensityAir));
                     }
                 }
+            }
+
+            var cells = 0;
+            foreach (var ch in changes)
+            {
+                if (IsLiningBlock(ch.blockValue) || ch.blockValue.Block.GetBlockName() == PlateBlock)
+                {
+                    cells++;
+                }
+            }
+
+            if (cells > 0)
+            {
+                var liningBag = SupplyBag(world, job, out var liningVehicle);
+                if (liningBag != null)
+                {
+                    if (LiningAvailable(liningBag, job.Lining) < cells * LiningPerCell)
+                    {
+                        job.CapStage = stage; // try this stage again once the machine is restocked
+                        WaitFor(job, LiningName(job.Lining));
+                        return;
+                    }
+
+                    var liningChanged = false;
+                    TakeLining(liningBag, job.Lining, cells * LiningPerCell, ref liningChanged);
+                    if (liningChanged && liningVehicle != null)
+                    {
+                        liningVehicle.SetBagModified();
+                    }
+                }
+
+                ClearWaiting(job);
             }
 
             if (changes.Count > 0)
@@ -1383,6 +1435,7 @@ namespace TunnelBoringMod
                 Walker = new PathWalker(program, new Cell(shaftCentre.x, shaftCentre.y, shaftCentre.z), parent.Walker.Yaw),
                 NextStep = Time.time + 1f,
                 ParentId = parent.Id,
+                Lining = parent.Lining,
             };
             Jobs[child.Id] = child;
             parent.WaitForId = child.Id;
@@ -1513,9 +1566,9 @@ namespace TunnelBoringMod
             var center = job.ConsolePos;
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             var order = new List<Vector3i>();
-            var cube = Block.GetBlockValue(LiningBlock);
+            var cube = LiningCube(job);
 
-            AddShaftFloor(world, changes, order, center, face, lo - 1);
+            AddShaftFloor(world, changes, order, center, face, lo - 1, cube);
             var top = capY != int.MinValue ? capY - 1 : hi;
 
             // Uphill of where the machine started: open the interior through solid ground up to the cover.
@@ -1532,7 +1585,7 @@ namespace TunnelBoringMod
                         }
 
                         var ibv = world.GetBlock(ic);
-                        if (IsSolidGround(ibv) && !(ibv.Block is BlockTunnelBoringConsole) && ibv.Block.GetBlockName() != LiningBlock)
+                        if (IsSolidGround(ibv) && !(ibv.Block is BlockTunnelBoringConsole) && !IsLiningBlock(ibv))
                         {
                             order.Add(ic);
                             changes[ic] = new BlockChangeInfo(ic, BlockValue.Air, MarchingCubes.DensityAir);
@@ -1607,14 +1660,14 @@ namespace TunnelBoringMod
                             continue; // cover layer: only the downhill side is filled, so the lid has neighbours to hang from
                         }
 
-                        if (skirt && bv.Block.GetBlockName() != LiningBlock)
+                        if (skirt && !IsLiningBlock(bv))
                         {
                             order.Add(cell); // downhill: close the wall from the ground up to the cover (plants included)
                             changes[cell] = new BlockChangeInfo(cell, y > top ? Plate() : cube, MarchingCubes.DensityAir);
                             continue;
                         }
 
-                        if (!IsSolidGround(bv) || bv.Block.GetBlockName() == LiningBlock || (bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock"))
+                        if (!IsSolidGround(bv) || IsLiningBlock(bv) || (bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock"))
                         {
                             continue; // open (tunnel entry, caves), plants, or bedrock: leave it
                         }
@@ -1684,6 +1737,65 @@ namespace TunnelBoringMod
                 list.Add(changes[key]);
             }
 
+            // Lining is paid for from storage: an unlined shaft gets no lining, plates or hatch; otherwise as many cells as the
+            // stock covers are lined (bottom to top) and the rest are left as they are.
+            var liningCells = 0;
+            foreach (var ch in list)
+            {
+                if (IsLiningBlock(ch.blockValue) || ch.blockValue.Block.GetBlockName() == PlateBlock)
+                {
+                    liningCells++;
+                }
+            }
+
+            var liningAllowed = liningCells;
+            if (job.Lining == 0)
+            {
+                liningAllowed = 0;
+            }
+            else if (liningCells > 0)
+            {
+                var liningBag = SupplyBag(world, job, out var liningVehicle);
+                if (liningBag != null)
+                {
+                    liningAllowed = Math.Min(liningCells, LiningAvailable(liningBag, job.Lining) / LiningPerCell);
+                    var liningChanged = false;
+                    TakeLining(liningBag, job.Lining, liningAllowed * LiningPerCell, ref liningChanged);
+                    if (liningChanged && liningVehicle != null)
+                    {
+                        liningVehicle.SetBagModified();
+                    }
+                }
+
+                if (liningAllowed < liningCells)
+                {
+                    Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: only {liningAllowed} of {liningCells} lining cells could be paid for ({LiningName(job.Lining)} ran short)");
+                    AddEvent("Job " + job.Id + ": lining ran short, " + (liningCells - liningAllowed) + " cells left unlined");
+                }
+            }
+
+            list.RemoveAll(ch =>
+            {
+                var bname = ch.blockValue.Block.GetBlockName();
+                if (bname == HatchBlock)
+                {
+                    return job.Lining == 0;
+                }
+
+                if (!IsLiningBlock(ch.blockValue) && bname != PlateBlock)
+                {
+                    return false;
+                }
+
+                if (liningAllowed > 0)
+                {
+                    liningAllowed--;
+                    return false;
+                }
+
+                return true;
+            });
+
             if (list.Count == 0)
             {
                 return;
@@ -1721,17 +1833,48 @@ namespace TunnelBoringMod
 
         // ---- supplies: timber frames and torches from the carrier's storage ----
 
+        private const int StraightNeeded = 3;  // steps in a row along one axis before a frame or torch is placed
+
         private static void QueueSupplies(BoreJob job, Vector3i from, Vector3i to)
         {
-            var alongX = Math.Abs(to.x - from.x) >= Math.Abs(to.z - from.z);
+            // Frame pieces are axis-aligned blocks, so they only fit a tunnel that runs along X or Z. On diagonals and in curves
+            // a due frame or torch waits for the next straight stretch.
+            var dx = to.x - from.x;
+            var dz = to.z - from.z;
+            var cardinal = (dx == 0) != (dz == 0);
+            var dir = new Vector3i(Math.Sign(dx), 0, Math.Sign(dz));
+            if (cardinal && dir == job.StraightDir)
+            {
+                job.StraightRun++;
+            }
+            else
+            {
+                job.StraightDir = dir;
+                job.StraightRun = cardinal ? 1 : 0;
+            }
+
+            var straight = cardinal && job.StraightRun >= StraightNeeded;
+            var alongX = dx != 0;
             if (job.SupportEvery > 0 && job.Steps % job.SupportEvery == 0)
             {
-                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, ReleaseStep = job.Steps + SupplyLag });
+                job.FrameDue = true;
             }
 
             if (job.TorchEvery > 0 && job.Steps % job.TorchEvery == 0)
             {
-                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag, Step = new Vector3i(Math.Sign(to.x - from.x), 0, Math.Sign(to.z - from.z)) });
+                job.TorchDue = true;
+            }
+
+            if (job.FrameDue && straight)
+            {
+                job.FrameDue = false;
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, ReleaseStep = job.Steps + SupplyLag });
+            }
+
+            if (job.TorchDue && straight)
+            {
+                job.TorchDue = false;
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag, Step = dir });
             }
         }
 
@@ -2018,7 +2161,22 @@ namespace TunnelBoringMod
         /// </summary>
         public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true)
         {
-            if (requireCover && !HasCover(world, c))
+            // On a slope the bore at this column is taller than 3: it reaches down to the lowest floor and up to the highest ceiling of
+            // the neighbouring steps. The posts run the whole way down to the floor and the beam sits at the real ceiling.
+            var yBottom = c.y;
+            while (yBottom > c.y - 5 && world.GetChunkFromWorldPos(new Vector3i(c.x, yBottom - 1, c.z)) != null && world.GetBlock(new Vector3i(c.x, yBottom - 1, c.z)).isair)
+            {
+                yBottom--;
+            }
+
+            var yTop = c.y + 2;
+            while (yTop < c.y + 7 && world.GetChunkFromWorldPos(new Vector3i(c.x, yTop + 1, c.z)) != null && world.GetBlock(new Vector3i(c.x, yTop + 1, c.z)).isair)
+            {
+                yTop++;
+            }
+
+            var coverCell = new Vector3i(c.x, yTop + 1, c.z);
+            if (requireCover && !(world.GetChunkFromWorldPos(coverCell) != null && IsSolidGround(world.GetBlock(coverCell))))
             {
                 return 0;
             }
@@ -2042,8 +2200,9 @@ namespace TunnelBoringMod
             var count = 0;
             for (var side = -1; side <= 1; side++)
             {
-                for (var dy = 0; dy <= 2; dy++)
+                for (var yy = yBottom; yy <= yTop; yy++)
                 {
+                    var dy = yy == yTop ? 2 : 0;
                     BlockValue piece;
                     if (dy == 2 && side == 0)
                     {
@@ -2067,7 +2226,7 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    var cell = new Vector3i(c.x + (alongX ? 0 : side), c.y + dy, c.z + (alongX ? side : 0));
+                    var cell = new Vector3i(c.x + (alongX ? 0 : side), yy, c.z + (alongX ? side : 0));
                     if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
                     {
                         continue;
@@ -2088,6 +2247,51 @@ namespace TunnelBoringMod
             return world.GetChunkFromWorldPos(above) != null && IsSolidGround(world.GetBlock(above));
         }
 
+        /// <summary>A block a torch can hang on: a full cube, or terrain that is solid through (not a thin or partial surface).</summary>
+        private static bool SolidWall(World world, Vector3i p)
+        {
+            if (world.GetChunkFromWorldPos(p) == null)
+            {
+                return false;
+            }
+
+            var bv = world.GetBlock(p);
+            if (!IsSolidGround(bv))
+            {
+                return false;
+            }
+
+            return !bv.Block.shape.IsTerrain() || world.GetDensity(p.x, p.y, p.z) <= -64;
+        }
+
+        /// <summary>The first water cell in or touching the cells about to be dug, if any.</summary>
+        private static Vector3i? WaterNear(World world, List<Vector3i> cells)
+        {
+            foreach (var c in cells)
+            {
+                for (var d = 0; d < 7; d++)
+                {
+                    var p = c;
+                    switch (d)
+                    {
+                        case 1: p.x++; break;
+                        case 2: p.x--; break;
+                        case 3: p.y++; break;
+                        case 4: p.y--; break;
+                        case 5: p.z++; break;
+                        case 6: p.z--; break;
+                    }
+
+                    if (world.GetChunkFromWorldPos(p) != null && world.IsWater(p))
+                    {
+                        return p;
+                    }
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>One wall torch halfway up the side wall; alternates sides. Returns 1 if there is room, else 0.</summary>
         private static int BuildTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
         {
@@ -2106,6 +2310,12 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                var wall = new Vector3i(cell.x + (o.AlongX ? 0 : side), cell.y, cell.z + (o.AlongX ? side : 0));
+                if (!SolidWall(world, wall))
+                {
+                    continue; // nothing solid to hang on (a gap, or a partial block with air in it)
+                }
+
                 // The wall the torch hangs on lies in direction "face": 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X).
                 var face = o.AlongX ? (side > 0 ? 0 : 2) : (side > 0 ? 1 : 3);
                 var torch = Block.GetBlockValue("wallTorchLightPlayer");
@@ -2115,6 +2325,115 @@ namespace TunnelBoringMod
             }
 
             return 0;
+        }
+
+        // ---- lining: made of cobblestone or concrete, paid from the supply bag ----
+
+        private static bool IsLiningBlock(BlockValue bv)
+        {
+            if (bv.isair)
+            {
+                return false;
+            }
+
+            var n = bv.Block.GetBlockName();
+            return n == LiningBlock || n.StartsWith("cobblestoneShapes") || n.StartsWith("concreteShapes");
+        }
+
+        /// <summary>The solid lining block for the job's material (the mod's own block if the vanilla shape is missing).</summary>
+        private static BlockValue LiningCube(BoreJob job)
+        {
+            var bv = Block.GetBlockValue(job.Lining == 2 ? "concreteShapes:cube" : job.Lining == 1 ? "cobblestoneShapes:cube" : LiningBlock);
+            return bv.isair ? Block.GetBlockValue(LiningBlock) : bv;
+        }
+
+        public static string LiningName(int mode)
+        {
+            return mode == 2 ? "concrete mix" : mode == 1 ? "cobblestones (or clay and rock)" : "lining";
+        }
+
+        private static int CountWithBundles(Bag bag, ItemValue item)
+        {
+            if (item == null)
+            {
+                return 0;
+            }
+
+            var n = bag.GetItemCount(item);
+            LoadBundleRecipes();
+            foreach (var r in bundleRecipes)
+            {
+                var ing = r.ingredients[0];
+                if (ing.itemValue.type == item.type)
+                {
+                    n += bag.GetItemCount(new ItemValue(r.itemValueType)) * ing.count;
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>How many lining units the bag can supply: cobblestones plus clay/rock pairs, or concrete mix (bundles included).</summary>
+        private static int LiningAvailable(Bag bag, int mode)
+        {
+            if (mode == 2)
+            {
+                return CountWithBundles(bag, ItemClass.GetItem("resourceConcreteMix"));
+            }
+
+            if (mode == 1)
+            {
+                return CountWithBundles(bag, ItemClass.GetItem("resourceCobblestones"))
+                    + Math.Min(CountWithBundles(bag, ItemClass.GetItem("resourceClayLump")), CountWithBundles(bag, ItemClass.GetItem("resourceRockSmall")));
+            }
+
+            return 0;
+        }
+
+        private static int TakeItems(Bag bag, ItemValue item, int want, ref bool changed)
+        {
+            if (item == null || want <= 0)
+            {
+                return 0;
+            }
+
+            EnsureLoose(bag, item, want, ref changed);
+            var n = Math.Min(want, bag.GetItemCount(item));
+            if (n > 0)
+            {
+                n = bag.DecItem(item, n);
+                changed = true;
+            }
+
+            return n;
+        }
+
+        /// <summary>Take up to <paramref name="units"/> lining units (made items first, then clay and rock pairs); returns how many were taken.</summary>
+        private static int TakeLining(Bag bag, int mode, int units, ref bool changed)
+        {
+            if (mode == 2)
+            {
+                return TakeItems(bag, ItemClass.GetItem("resourceConcreteMix"), units, ref changed);
+            }
+
+            if (mode != 1)
+            {
+                return 0;
+            }
+
+            var got = TakeItems(bag, ItemClass.GetItem("resourceCobblestones"), units, ref changed);
+            var rest = units - got;
+            if (rest > 0)
+            {
+                var clay = ItemClass.GetItem("resourceClayLump");
+                var rock = ItemClass.GetItem("resourceRockSmall");
+                var pairs = Math.Min(rest, Math.Min(CountWithBundles(bag, clay), CountWithBundles(bag, rock)));
+                var c = TakeItems(bag, clay, pairs, ref changed);
+                var r = TakeItems(bag, rock, c, ref changed);
+                got += r;
+            }
+
+            return got;
         }
 
         // ---- supplies for shafts: ladders and the hatch come from the carrier's storage (or the owner's backpack) ----

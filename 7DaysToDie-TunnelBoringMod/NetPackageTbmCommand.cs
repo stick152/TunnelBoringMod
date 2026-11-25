@@ -15,10 +15,11 @@ namespace TunnelBoringMod
         private int carrierId;
         private int supportEvery;
         private int torchEvery;
+        private int lining;
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
-        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0)
+        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0)
         {
             pos = _pos;
             start = _start;
@@ -27,6 +28,7 @@ namespace TunnelBoringMod
             carrierId = _carrierId;
             supportEvery = _supportEvery;
             torchEvery = _torchEvery;
+            lining = _lining;
             return this;
         }
 
@@ -39,6 +41,7 @@ namespace TunnelBoringMod
             carrierId = _reader.ReadInt32();
             supportEvery = _reader.ReadInt32();
             torchEvery = _reader.ReadInt32();
+            lining = _reader.ReadInt32();
         }
 
         public override void write(PooledBinaryWriter _writer)
@@ -53,6 +56,7 @@ namespace TunnelBoringMod
             w.Write(carrierId);
             w.Write(supportEvery);
             w.Write(torchEvery);
+            w.Write(lining);
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)
@@ -90,11 +94,11 @@ namespace TunnelBoringMod
 
                 if (carrierId != 0)
                 {
-                    BoringJobs.StartCarrier(_world, carrierId, program, player.entityId, supportEvery, torchEvery);
+                    BoringJobs.StartCarrier(_world, carrierId, program, player.entityId, supportEvery, torchEvery, lining);
                 }
                 else
                 {
-                    BoringJobs.Start(_world, pos, program, yawIndex, player.entityId);
+                    BoringJobs.Start(_world, pos, program, yawIndex, player.entityId, lining);
                 }
             }
             else if (carrierId != 0)

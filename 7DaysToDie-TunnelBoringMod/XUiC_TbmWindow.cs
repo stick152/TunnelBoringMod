@@ -35,7 +35,8 @@ namespace TunnelBoringMod
 
         private XUiC_TextInput program;
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining;
+        private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
         private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
         private string check = "";
@@ -84,6 +85,10 @@ namespace TunnelBoringMod
             cbxSlopeLen = Int("cbxSlopeLen");
             cbxSupport = Int("cbxSupport");
             cbxTorch = Int("cbxTorch");
+            cbxLining = Int("cbxLining");
+            cbxLining.Value = liningMode;
+            cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
+            cbxLining.OnValueChanged += (_, o, n) => liningMode = (int)cbxLining.Value;
             cbxSupport.Value = supportEvery;
             cbxTorch.Value = torchEvery;
             cbxSupport.CustomValueFormatter = v => v == 0 ? "off" : v + " m";
@@ -136,7 +141,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
@@ -674,7 +679,7 @@ namespace TunnelBoringMod
             }
 
             BoringService.SelectCustom(parsed.ToString());
-            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0);
+            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode);
             status = "Start requested: " + parsed;
             RefreshBindings();
         }
