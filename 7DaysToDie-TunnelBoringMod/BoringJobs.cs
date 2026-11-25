@@ -66,6 +66,9 @@ namespace TunnelBoringMod
         public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
+        public Vector3i? LadderPaidFor;        // shaft jobs: the next cell whose ladders are already paid for (so a retry does not pay twice)
+        public readonly Queue<string> LadderKinds = new Queue<string>(); // the ladder blocks paid for, placed in order
+        public bool HatchPaid;                 // shaft jobs: the hatch has been paid for
         public string WaitingFor = "";         // out of supplies: what the machine is waiting for (not persisted)
         public readonly List<SupplyOrder> SupplyQueue = new List<SupplyOrder>();
         public int ParentId;                   // shaft jobs: the tunnel job that spawned them (0 = a top-level job)
@@ -102,6 +105,9 @@ namespace TunnelBoringMod
         private const string PlateBlock = "tbmPlate";
         private const string LadderBlock = "ladderSteel";
         private const string HatchBlock = "manholeHatch";
+        private static readonly string[] LadderKinds = { "ladderWood", "ladderMetal", "ladderSteel" }; // ladder items taken from storage, cheapest first
+        private const int LadderWoodCost = 3;      // resourceWood for a wood ladder when no ladder item is in storage (the vanilla recipe)
+        private const int HatchIronCost = 5;       // resourceForgedIron for a manhole hatch when none is in storage (its vanilla repair cost; vanilla has no recipe)
         public static int LadderRotation = 0; // calibrate in game with "tbm ladder <n>"
         public static int PlateRotation = 0;  // 0 = plate lies on the bottom face of its cell (the vanilla default); calibrate with "tbm plate <0..23>"
         public static int TorchRotation = 0;  // offset added to the torch rotation (face + 2); calibrate with "tbm torch <0..3>"
@@ -644,6 +650,46 @@ namespace TunnelBoringMod
                 cells.RemoveAll(c => c.y > surf);
             }
 
+            if (manhole && job.ManholeFace >= 0 && job.LadderPaidFor != next)
+            {
+                var ladderCells = 0;
+                foreach (var lc in cells)
+                {
+                    if (lc == ShaftCell(next, job.ManholeFace, 0, 1, lc.y) && (job.ShaftCapY == int.MinValue || lc.y < job.ShaftCapY))
+                    {
+                        ladderCells++;
+                    }
+                }
+
+                job.LadderKinds.Clear();
+                if (ladderCells > 0)
+                {
+                    var supplyBag = SupplyBag(world, job, out var supplyVehicle);
+                    if (supplyBag != null)
+                    {
+                        var paidKinds = TakeLadders(supplyBag, ladderCells, out var bagChangedByLadders);
+                        if (bagChangedByLadders && supplyVehicle != null)
+                        {
+                            supplyVehicle.SetBagModified();
+                        }
+
+                        if (paidKinds == null)
+                        {
+                            WaitFor(job, "ladders (or " + LadderWoodCost + " wood each)");
+                            return;
+                        }
+
+                        foreach (var kind in paidKinds)
+                        {
+                            job.LadderKinds.Enqueue(kind);
+                        }
+                    }
+                }
+
+                ClearWaiting(job);
+                job.LadderPaidFor = next;
+            }
+
 
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             var order = new List<Vector3i>();
@@ -816,13 +862,13 @@ namespace TunnelBoringMod
             {
                 // Ladder up the centre of the back wall of the 3x3 interior. Lining, floor and lid come in the final pass.
                 var face = job.ManholeFace;
-                var ladderBv = Block.GetBlockValue(LadderBlock);
-                // The ladder's open side faces the interior: rotation 0 faces +Z, 1 faces +X, 2 faces -Z, 3 faces -X.
-                ladderBv.rotation = LadderRot(face);
                 foreach (var cell in cells)
                 {
                     if (cell == ShaftCell(next, face, 0, 1, cell.y) && (job.ShaftCapY == int.MinValue || cell.y < job.ShaftCapY))
                     {
+                        var ladderBv = Block.GetBlockValue(job.LadderKinds.Count > 0 ? job.LadderKinds.Dequeue() : LadderBlock);
+                        // The ladder's open side faces the interior: rotation 0 faces +Z, 1 faces +X, 2 faces -Z, 3 faces -X.
+                        ladderBv.rotation = LadderRot(face);
                         if (!changes.ContainsKey(cell))
                         {
                             order.Add(cell);
@@ -903,6 +949,8 @@ namespace TunnelBoringMod
 
             job.ConsolePos = next;
             job.Pending = null;
+            job.LadderPaidFor = null;
+            job.LadderKinds.Clear();
             job.HasPrevStamp = true;
             job.Steps++;
             if (job.CarrierId != 0 && !manhole)
@@ -1029,6 +1077,29 @@ namespace TunnelBoringMod
             var plate = Plate();
             var changes = new List<BlockChangeInfo>();
             var stage = job.CapStage;
+            if (stage == 2 && !job.HatchPaid)
+            {
+                var hatchBag = SupplyBag(world, job, out var hatchVehicle);
+                if (hatchBag != null)
+                {
+                    var hatchChanged = false;
+                    var paid = TakeHatch(hatchBag, ref hatchChanged);
+                    if (hatchChanged && hatchVehicle != null)
+                    {
+                        hatchVehicle.SetBagModified();
+                    }
+
+                    if (!paid)
+                    {
+                        WaitFor(job, "a manhole hatch (or " + HatchIronCost + " forged iron)");
+                        return; // the lid waits for its hatch; the stage is retried next tick
+                    }
+                }
+
+                ClearWaiting(job);
+                job.HatchPaid = true;
+            }
+
             job.CapStage++;
             if (stage < 2)
             {
@@ -1587,6 +1658,11 @@ namespace TunnelBoringMod
                             order.Add(cell);
                         }
 
+                        if (l == 0 && u == 1)
+                        {
+                            PayHatchIfPossible(world, job); // the final pass cannot wait: it places the hatch either way so the shaft is never left open
+                        }
+
                         changes[cell] = new BlockChangeInfo(cell, (l == 0 && u == 1) ? hatch : Plate(), MarchingCubes.DensityAir);
                     }
                 }
@@ -2039,6 +2115,149 @@ namespace TunnelBoringMod
             }
 
             return 0;
+        }
+
+        // ---- supplies for shafts: ladders and the hatch come from the carrier's storage (or the owner's backpack) ----
+
+        /// <summary>The bag a job draws supplies from: its carrier's storage, the storage of the carrier that spawned a shaft drill, else the local owner's backpack (null: free).</summary>
+        private static Bag SupplyBag(World world, BoreJob job, out EntityVehicle vehicle)
+        {
+            vehicle = null;
+            if (job.CarrierId != 0)
+            {
+                vehicle = world.GetEntity(job.CarrierId) as EntityVehicle;
+            }
+
+            BoreJob parent;
+            if (vehicle == null && job.ParentId != 0 && Jobs.TryGetValue(job.ParentId, out parent) && parent.CarrierId != 0)
+            {
+                vehicle = world.GetEntity(parent.CarrierId) as EntityVehicle;
+            }
+
+            if (vehicle != null)
+            {
+                return vehicle.bag;
+            }
+
+            var local = world.GetEntity(job.OwnerEntityId) as EntityPlayerLocal;
+            return local != null ? local.bag : null;
+        }
+
+        private static void WaitFor(BoreJob job, string what)
+        {
+            if (job.WaitingFor != what)
+            {
+                job.WaitingFor = what;
+                AddEvent("Job " + job.Id + " waiting: out of " + what);
+                Notify(job.OwnerEntityId, "The boring machine is out of " + what + ". Add some to its storage.");
+            }
+        }
+
+        private static void ClearWaiting(BoreJob job)
+        {
+            if (job.WaitingFor.Length > 0)
+            {
+                job.WaitingFor = "";
+                AddEvent("Job " + job.Id + " supplies restocked, continuing");
+            }
+        }
+
+        /// <summary>Take <paramref name="count"/> ladders: ladder items first (wood, metal, steel), else 3 wood each (bundles are unpacked). Null, with nothing taken, if there are not enough.</summary>
+        private static List<string> TakeLadders(Bag bag, int count, out bool changed)
+        {
+            changed = false;
+            var taken = new List<KeyValuePair<string, bool>>(); // ladder block name, made from raw wood
+            var wood = ItemClass.GetItem("resourceWood");
+            for (var i = 0; i < count; i++)
+            {
+                string kind = null;
+                var fromWood = false;
+                foreach (var name in LadderKinds)
+                {
+                    var item = ItemClass.GetItem(name);
+                    if (item != null && bag.GetItemCount(item) >= 1 && bag.DecItem(item, 1) == 1)
+                    {
+                        kind = name;
+                        break;
+                    }
+                }
+
+                if (kind == null && EnsureLoose(bag, wood, LadderWoodCost, ref changed) && bag.DecItem(wood, LadderWoodCost) == LadderWoodCost)
+                {
+                    kind = "ladderWood";
+                    fromWood = true;
+                }
+
+                if (kind == null)
+                {
+                    foreach (var t in taken)
+                    {
+                        bag.AddItem(t.Value ? new ItemStack(wood.Clone(), LadderWoodCost) : new ItemStack(ItemClass.GetItem(t.Key).Clone(), 1));
+                    }
+
+                    return null;
+                }
+
+                taken.Add(new KeyValuePair<string, bool>(kind, fromWood));
+                changed = true;
+            }
+
+            var kinds = new List<string>();
+            foreach (var t in taken)
+            {
+                kinds.Add(t.Key);
+            }
+
+            return kinds;
+        }
+
+        /// <summary>A hatch item, else 5 forged iron. False, with nothing taken, if neither is there.</summary>
+        private static bool TakeHatch(Bag bag, ref bool changed)
+        {
+            var hatch = ItemClass.GetItem(HatchBlock);
+            if (hatch != null && bag.GetItemCount(hatch) >= 1 && bag.DecItem(hatch, 1) == 1)
+            {
+                changed = true;
+                return true;
+            }
+
+            var iron = ItemClass.GetItem("resourceForgedIron");
+            if (EnsureLoose(bag, iron, HatchIronCost, ref changed) && bag.DecItem(iron, HatchIronCost) == HatchIronCost)
+            {
+                changed = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void PayHatchIfPossible(World world, BoreJob job)
+        {
+            if (job.HatchPaid)
+            {
+                return;
+            }
+
+            var bag = SupplyBag(world, job, out var vehicle);
+            if (bag == null)
+            {
+                return;
+            }
+
+            var changed = false;
+            if (TakeHatch(bag, ref changed))
+            {
+                job.HatchPaid = true;
+            }
+            else
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: no hatch or forged iron in storage; placing the hatch anyway so the shaft is not left open");
+            }
+
+            if (changed && vehicle != null)
+            {
+                vehicle.SetBagModified();
+            }
         }
 
         private static void Notify(int entityId, string text)
