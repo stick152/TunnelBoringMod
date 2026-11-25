@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -36,6 +37,8 @@ namespace TunnelBoringMod
         public bool AlongX;      // the tunnel runs mostly along X here, so the frame spans Z
         public bool Torch;
         public int ReleaseStep;  // place it when the job has bored this many cells
+        public Vector3i Step;    // one cell along the tunnel (torches slide along it when the spot is taken by a frame)
+        public int Tries;
     }
 
     public enum JobState { Running, Paused, Done, Blocked, Aborted }
@@ -1652,7 +1655,7 @@ namespace TunnelBoringMod
 
             if (job.TorchEvery > 0 && job.Steps % job.TorchEvery == 0)
             {
-                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag });
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag, Step = new Vector3i(Math.Sign(to.x - from.x), 0, Math.Sign(to.z - from.z)) });
             }
         }
 
@@ -1682,6 +1685,14 @@ namespace TunnelBoringMod
                 {
                     need = BuildTorch(world, job, order, changes);
                     item = ItemClass.GetItem("meleeToolTorch");
+                    if (need == 0 && changes.Count == 0 && HasCover(world, order.Cell) && order.Tries < 3 && (order.Step.x != 0 || order.Step.z != 0))
+                    {
+                        // Both side cells are taken (a frame stands here): try the next cell along the tunnel.
+                        order.Cell = order.Cell + order.Step;
+                        order.Tries++;
+                        job.SupplyQueue[0] = order;
+                        continue;
+                    }
                 }
                 else
                 {
@@ -1736,100 +1747,198 @@ namespace TunnelBoringMod
             return ok;
         }
 
-        // Frame pieces are vanilla wood pole shapes: woodShapes:poleCentered (posts and the beam) and woodShapes:poleTwoWayCorner
-        // (the two top corners). Their model orientation is not documented, so it is calibrated in game: "tbm pole <x|y|z>",
-        // "tbm corner <0..7>" and "tbm testframe" (places a frame in front of you).
-        public static int PoleAxis = 1;       // 0 = the pole model runs along X, 1 = along Y (upright), 2 = along Z
-        public static int CornerBaseRot = 0;  // block rotation (0..23) that turns the corner model so one arm points down and the other east (+X): "tbm cornertest", "tbm corner <n>"
-        private static readonly List<Vector3i> CornerTestCells = new List<Vector3i>();
+        // ---- support frames: vanilla wood pole shapes, fitted by their real geometry ----
+        // A frame piece has to touch the rock: a post stands flush against the side wall, the beam lies flush under the
+        // ceiling, the corners hug the wall/ceiling edge. Shapes that are centred in their block never reach the rock, so each
+        // piece is chosen by scoring candidate shapes in all 24 rotations against where the piece has to sit (read from the
+        // game's loaded meshes), and the best fit is used.
 
-        private static Vector3 PoleModelAxis()
+        private static readonly string[] PostShapes = { "woodShapes:poleSideCentered", "woodShapes:pole" };
+        private static readonly string[] BeamShapes = { "woodShapes:poleSideCentered", "woodShapes:pole" };
+        private static readonly string[] CornerShapes = { "woodShapes:poleSquareSideCenteredCorner", "woodShapes:poleTwoWayCorner" };
+
+        private const float MaxFitError = 0.25f;
+        private static readonly Dictionary<string, List<Vector3>> ShapePoints = new Dictionary<string, List<Vector3>>();
+        private static readonly Dictionary<string, BlockValue> FitCache = new Dictionary<string, BlockValue>();
+        private static readonly Dictionary<string, string> FitReport = new Dictionary<string, string>();
+
+        /// <summary>A shape's mesh vertices in cell-centred coordinates (-0.5..0.5), read from the game's loaded model.</summary>
+        private static List<Vector3> MeshPoints(string blockName)
         {
-            return PoleAxis == 0 ? Vector3.right : PoleAxis == 2 ? Vector3.forward : Vector3.up;
+            List<Vector3> cached;
+            if (ShapePoints.TryGetValue(blockName, out cached))
+            {
+                return cached;
+            }
+
+            var points = new List<Vector3>();
+            var bv = Block.GetBlockValue(blockName);
+            var shape = bv.isair ? null : bv.Block.shape as BlockShapeNew;
+            if (shape != null)
+            {
+                var field = typeof(BlockShapeNew).GetField("visualMeshes", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                var meshes = field != null ? field.GetValue(shape) as System.Array : null;
+                if (meshes != null)
+                {
+                    foreach (var mesh in meshes)
+                    {
+                        var vf = mesh == null ? null : mesh.GetType().GetField("Vertices", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        var verts = vf != null ? vf.GetValue(mesh) as List<Vector3> : null;
+                        if (verts != null)
+                        {
+                            points.AddRange(verts);
+                        }
+                    }
+                }
+            }
+
+            if (points.Count > 0)
+            {
+                var min = points[0];
+                var max = points[0];
+                foreach (var p in points)
+                {
+                    min = Vector3.Min(min, p);
+                    max = Vector3.Max(max, p);
+                }
+
+                // Models are either centred on the cell or span 0..1; bring them to cell-centred coordinates.
+                var shifted = min.x >= -0.01f && min.y >= -0.01f && min.z >= -0.01f && max.x <= 1.01f && max.y <= 1.01f && max.z <= 1.01f;
+                if (shifted)
+                {
+                    for (var i = 0; i < points.Count; i++)
+                    {
+                        points[i] = points[i] - new Vector3(0.5f, 0.5f, 0.5f);
+                    }
+                }
+
+                Log.Out($"[{TunnelBoringModApi.ModId}] Mesh {blockName}: {points.Count} vertices, bounds {min.x:0.00},{min.y:0.00},{min.z:0.00} .. {max.x:0.00},{max.y:0.00},{max.z:0.00}{(shifted ? " (0..1 model, shifted to centred)" : "")}");
+            }
+            else
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Mesh {blockName}: no vertices found");
+            }
+
+            ShapePoints[blockName] = points;
+            return points;
         }
 
-        /// <summary>The block rotation (0..23) that turns the model direction <paramref name="a1"/> onto <paramref name="t1"/> (and <paramref name="a2"/> onto <paramref name="t2"/> when given).</summary>
-        private static byte FindRotation(Vector3 a1, Vector3 t1, Vector3? a2, Vector3? t2)
+        private static float Sq(float v)
         {
-            for (var i = 0; i < 24; i++)
-            {
-                var q = BlockShapeNew.rotationsToQuats[i];
-                if ((q * a1 - t1).sqrMagnitude > 0.01f)
-                {
-                    continue;
-                }
-
-                if (a2.HasValue && (q * a2.Value - t2.Value).sqrMagnitude > 0.01f)
-                {
-                    continue;
-                }
-
-                return (byte)i;
-            }
-
-            return 0;
-        }
-
-        /// <summary>The corner rotation for arms pointing down and toward <paramref name="inward"/> (+-X or +-Z), derived from the calibrated base rotation (down + east).</summary>
-        public static byte CornerRotation(Vector3 inward)
-        {
-            var angle = Mathf.Atan2(-inward.z, inward.x) * Mathf.Rad2Deg; // turn about the vertical axis from east to the wanted direction
-            var wanted = Quaternion.AngleAxis(angle, Vector3.up) * BlockShapeNew.rotationsToQuats[CornerBaseRot];
-            for (var i = 0; i < 24; i++)
-            {
-                if (Quaternion.Angle(wanted, BlockShapeNew.rotationsToQuats[i]) < 1f)
-                {
-                    return (byte)i;
-                }
-            }
-
-            return (byte)CornerBaseRot;
-        }
-
-        /// <summary>Calibration aid: all 24 rotations of the corner block in a 6 x 4 grid (index = row * 6 + column; columns run west to east, rows south to north).</summary>
-        public static int PlaceCornerTest(World world, Vector3i start, List<BlockChangeInfo> changes)
-        {
-            var corner = Block.GetBlockValue("woodShapes:poleTwoWayCorner");
-            if (corner.isair)
-            {
-                return 0;
-            }
-
-            CornerTestCells.Clear();
-            for (var i = 0; i < 24; i++)
-            {
-                var cell = new Vector3i(start.x + (i % 6) * 2, start.y, start.z + (i / 6) * 2);
-                if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
-                {
-                    continue;
-                }
-
-                var piece = corner;
-                piece.rotation = (byte)i;
-                changes.Add(new BlockChangeInfo(cell, piece, MarchingCubes.DensityAir));
-                CornerTestCells.Add(cell);
-            }
-
-            return changes.Count;
-        }
-
-        public static int ClearCornerTest(World world, List<BlockChangeInfo> changes)
-        {
-            foreach (var cell in CornerTestCells)
-            {
-                if (world.GetChunkFromWorldPos(cell) != null && !world.GetBlock(cell).isair)
-                {
-                    changes.Add(new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir));
-                }
-            }
-
-            CornerTestCells.Clear();
-            return changes.Count;
+            return v * v;
         }
 
         /// <summary>
-        /// Two upright posts, two corners and a beam across the bore at the order's cell. Fills the change list; returns the
-        /// number of pieces placed.
+        /// How badly a rotated shape misses its role (0 = perfect). Roles: 0 post (upright, flush against the wall on the
+        /// <paramref name="outward"/> side), 1 beam (spans across, flush under the ceiling), 2 corner (hugs the ceiling/wall edge,
+        /// one arm down the wall, one along the ceiling). <paramref name="tunnel"/> is the tunnel direction; the frame is thin and centred along it.
+        /// </summary>
+        private static float FitError(List<Vector3> points, Quaternion q, int role, Vector3 outward, Vector3 tunnel)
+        {
+            var up = Vector3.up;
+            float maxUp = -9f, minUp = 9f, maxOut = -9f, minOut = 9f, maxT = -9f, minT = 9f;
+            var centroid = Vector3.zero;
+            foreach (var p0 in points)
+            {
+                var p = q * p0;
+                centroid += p;
+                maxUp = Math.Max(maxUp, Vector3.Dot(p, up));
+                minUp = Math.Min(minUp, Vector3.Dot(p, up));
+                maxOut = Math.Max(maxOut, Vector3.Dot(p, outward));
+                minOut = Math.Min(minOut, Vector3.Dot(p, outward));
+                maxT = Math.Max(maxT, Vector3.Dot(p, tunnel));
+                minT = Math.Min(minT, Vector3.Dot(p, tunnel));
+            }
+
+            centroid /= points.Count;
+            var cUp = Vector3.Dot(centroid, up);
+            var cOut = Vector3.Dot(centroid, outward);
+            var cT = Vector3.Dot(centroid, tunnel);
+            var thinT = Sq(Math.Max(0f, (maxT - minT) - 0.5f)); // the frame is a thin slice across the tunnel
+            var err = Sq(cT) * 4f + thinT;
+            switch (role)
+            {
+                case 0: // post
+                    err += Sq(maxUp - 0.5f) + Sq(minUp + 0.5f) + Sq(maxOut - 0.5f) + Sq(Math.Max(0f, (maxOut - minOut) - 0.5f)) + Sq(Math.Max(0f, 0.2f - cOut)) + Sq(cUp);
+                    break;
+                case 1: // beam: spans across (the outward axis), lies against the ceiling
+                    err += Sq(maxOut - 0.5f) + Sq(minOut + 0.5f) + Sq(maxUp - 0.5f) + Sq(Math.Max(0f, (maxUp - minUp) - 0.5f)) + Sq(Math.Max(0f, 0.2f - cUp)) + Sq(cOut);
+                    break;
+                default: // corner: both arms reach the far faces, the bend sits at the ceiling/wall edge
+                    err += Sq(maxUp - 0.5f) + Sq(minUp + 0.5f) + Sq(maxOut - 0.5f) + Sq(minOut + 0.5f) + Sq(Math.Max(0f, 0.1f - cUp)) + Sq(Math.Max(0f, 0.1f - cOut));
+                    break;
+            }
+
+            return err;
+        }
+
+        /// <summary>The best (shape, rotation) for a role; cached per role and wall direction.</summary>
+        private static BlockValue FitPiece(string role, int roleId, Vector3 outward, Vector3 tunnel, string[] candidates)
+        {
+            var key = role + outward.x.ToString("0") + outward.y.ToString("0") + outward.z.ToString("0") + tunnel.x.ToString("0") + tunnel.z.ToString("0");
+            BlockValue cached;
+            if (FitCache.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var best = BlockValue.Air;
+            var bestErr = float.MaxValue;
+            var bestName = "";
+            foreach (var name in candidates)
+            {
+                var points = MeshPoints(name);
+                var bv = Block.GetBlockValue(name);
+                if (points.Count == 0 || bv.isair)
+                {
+                    continue;
+                }
+
+                for (var r = 0; r < 24; r++)
+                {
+                    var e = FitError(points, BlockShapeNew.rotationsToQuats[r], roleId, outward, tunnel);
+                    if (e < bestErr)
+                    {
+                        bestErr = e;
+                        best = bv;
+                        best.rotation = (byte)r;
+                        bestName = name + " rotation " + r;
+                    }
+                }
+            }
+
+            if (bestErr > MaxFitError)
+            {
+                // A poor fit would put crooked timber in the tunnel: place nothing for this role instead.
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Frame fit for {role} is too poor (error {bestErr:0.000}, best {bestName}); that piece is skipped");
+                best = BlockValue.Air;
+            }
+
+            FitCache[key] = best;
+            var report = role + " (wall " + outward.x.ToString("0") + "," + outward.z.ToString("0") + "): " + (best.isair ? "no usable shape" : bestName + ", error " + bestErr.ToString("0.000"));
+            FitReport[key] = report;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Frame fit: {report}");
+            return best;
+        }
+
+        /// <summary>The fit for every role in both tunnel directions (console command "tbm shapes").</summary>
+        public static string FrameFitReport()
+        {
+            foreach (var alongX in new[] { true, false })
+            {
+                var cross = alongX ? Vector3.forward : Vector3.right;
+                var tunnel = alongX ? Vector3.right : Vector3.forward;
+                FitPiece("post", 0, cross, tunnel, PostShapes);
+                FitPiece("beam", 1, cross, tunnel, BeamShapes);
+                FitPiece("corner", 2, cross, tunnel, CornerShapes);
+            }
+
+            return string.Join("; ", new List<string>(FitReport.Values).ToArray());
+        }
+
+        /// <summary>
+        /// Two posts, two corners and a beam across the bore at the order's cell, each fitted flush to the rock. Fills the
+        /// change list; returns the number of pieces placed.
         /// </summary>
         public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true)
         {
@@ -1838,19 +1947,21 @@ namespace TunnelBoringMod
                 return 0;
             }
 
-            var pole = Block.GetBlockValue("woodShapes:poleCentered");
-            var corner = Block.GetBlockValue("woodShapes:poleTwoWayCorner");
-            if (pole.isair || corner.isair)
+            var cross = alongX ? Vector3.forward : Vector3.right; // the frame spans the bore across the tunnel
+            var tunnel = alongX ? Vector3.right : Vector3.forward;
+            // A frame is all or nothing: if any piece has no good fit, build none of it (and spend no wood).
+            for (var wall = -1; wall <= 1; wall += 2)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Frame blocks woodShapes:poleCentered / woodShapes:poleTwoWayCorner not found");
-                return 0;
+                if (FitPiece("post", 0, cross * wall, tunnel, PostShapes).isair || FitPiece("corner", 2, cross * wall, tunnel, CornerShapes).isair)
+                {
+                    return 0;
+                }
             }
 
-            var cross = alongX ? Vector3.forward : Vector3.right; // the frame spans the bore across the tunnel
-            var upright = pole;
-            upright.rotation = FindRotation(PoleModelAxis(), Vector3.up, null, null);
-            var beam = pole;
-            beam.rotation = FindRotation(PoleModelAxis(), cross, null, null);
+            if (FitPiece("beam", 1, cross, tunnel, BeamShapes).isair)
+            {
+                return 0;
+            }
 
             var count = 0;
             for (var side = -1; side <= 1; side++)
@@ -1860,22 +1971,24 @@ namespace TunnelBoringMod
                     BlockValue piece;
                     if (dy == 2 && side == 0)
                     {
-                        piece = beam;
+                        piece = FitPiece("beam", 1, cross, tunnel, BeamShapes);
                     }
                     else if (dy == 2)
                     {
-                        // Top corner: one arm runs down the post, the other inward along the beam.
-                        piece = corner;
-                        var inward = cross * -side;
-                        piece.rotation = CornerRotation(inward);
+                        piece = FitPiece("corner", 2, cross * side, tunnel, CornerShapes);
                     }
                     else if (side != 0)
                     {
-                        piece = upright;
+                        piece = FitPiece("post", 0, cross * side, tunnel, PostShapes);
                     }
                     else
                     {
                         continue; // the middle column stays open for the machine
+                    }
+
+                    if (piece.isair)
+                    {
+                        continue;
                     }
 
                     var cell = new Vector3i(c.x + (alongX ? 0 : side), c.y + dy, c.z + (alongX ? side : 0));

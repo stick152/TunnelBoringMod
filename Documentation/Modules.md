@@ -131,6 +131,9 @@ Risks: a custom `EntityVehicle` subclass may be needed to stop the game putting 
 7. Construction tools, one at a time (leveler first).
 8. Smooth movement spike alongside the Phase 6 model.
 
+## Idea: best-fit corners and junctions (2026-11-24)
+Where tunnels turn or intersect (tracks, support frames, lining, multi-level stations), choose the best-fitting vanilla block or shape for the layout instead of one fixed piece. Classify each junction cell by which sides are open (straight, corner, tee, cross, up/down) and pick the matching corner, tee or four-way piece and rotation. Used by: rail-ready tunnels and Ashen Rails curves, the wood pole frames (corner rotation is already derived from one calibrated base rotation), manhole junction blocks and the stationary rig stations, later lining shapes.
+
 ## Open questions
 - Maximum ascent angle of the TBM (value TBD; descent limit too?).
 - Portable manhole unit: placed block or carried item that deploys? Power or fuel?

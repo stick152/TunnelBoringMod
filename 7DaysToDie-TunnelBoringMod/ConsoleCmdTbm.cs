@@ -120,50 +120,8 @@ namespace TunnelBoringMod
                     Say("Torch rotation offset set to " + trot);
                     return;
 
-                case "pole":
-                    if (_params.Count < 2 || "xyz".IndexOf(_params[1].ToLowerInvariant()) < 0 || _params[1].Length != 1)
-                    {
-                        Say("Pole model axis is " + "xyz"[BoringJobs.PoleAxis] + ". Usage: tbm pole <x|y|z>");
-                        return;
-                    }
-
-                    BoringJobs.PoleAxis = "xyz".IndexOf(_params[1].ToLowerInvariant());
-                    Say("Pole model axis set to " + _params[1]);
-                    return;
-
-                case "corner":
-                    int cv;
-                    if (_params.Count < 2 || !int.TryParse(_params[1], out cv) || cv < 0 || cv > 23)
-                    {
-                        Say("Corner base rotation is " + BoringJobs.CornerBaseRot + ". Usage: tbm corner <0..23> (the number of the test piece with one arm down and one arm east)");
-                        return;
-                    }
-
-                    BoringJobs.CornerBaseRot = cv;
-                    Say("Corner base rotation set to " + cv);
-                    return;
-
-                case "cornertest":
-                    var cw = GameManager.Instance.World;
-                    var cp = cw.GetPrimaryPlayer();
-                    if (cp == null)
-                    {
-                        return;
-                    }
-
-                    var ctest = new List<BlockChangeInfo>();
-                    if (_params.Count > 1 && _params[1].ToLowerInvariant() == "clear")
-                    {
-                        var removed = BoringJobs.ClearCornerTest(cw, ctest);
-                        GameManager.Instance.SetBlocksRPC(ctest);
-                        Say("Removed " + removed + " test pieces.");
-                        return;
-                    }
-
-                    var cstart = new Vector3i(cp.position + cp.GetForwardVector() * 3f) + new Vector3i(-5, 1, -3);
-                    var cplaced = BoringJobs.PlaceCornerTest(cw, cstart, ctest);
-                    GameManager.Instance.SetBlocksRPC(ctest);
-                    Say("Placed " + cplaced + " corner pieces (rotations 0..23) from " + cstart + ": 6 per row, west to east, then the next row to the north (index = row*6 + column, starting 0). Find the one with one arm pointing down and the other pointing east, then run: tbm corner <index>. Remove them with: tbm cornertest clear");
+                case "shapes":
+                    Say(BoringJobs.FrameFitReport());
                     return;
 
                 case "testframe":
