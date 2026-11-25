@@ -35,10 +35,11 @@ namespace TunnelBoringMod
 
         private XUiC_TextInput program;
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame;
         private float tallyAt = -10f;
         private string haltedText = "";
         private string tallyText = "";
+        private static int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
         private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
@@ -93,6 +94,10 @@ namespace TunnelBoringMod
             cbxSupport = Int("cbxSupport");
             cbxTorch = Int("cbxTorch");
             cbxLining = Int("cbxLining");
+            cbxFrame = Int("cbxFrame");
+            cbxFrame.Value = frameMode;
+            cbxFrame.CustomValueFormatter = v => v == 3 ? "steel" : v == 2 ? "concrete" : v == 1 ? "cobblestone" : "wood";
+            cbxFrame.OnValueChanged += (_, o, n) => frameMode = (int)cbxFrame.Value;
             cbxLining.Value = liningMode;
             cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
             cbxLining.OnValueChanged += (_, o, n) => liningMode = (int)cbxLining.Value;
@@ -159,7 +164,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
@@ -361,7 +366,7 @@ namespace TunnelBoringMod
                 segs.Clear();
                 segs.AddRange(parsed.Segments);
                 sel = segs.Count == 0 ? -1 : Math.Min(sel, segs.Count - 1);
-                check = "OK";
+                check = CheckText(parsed);
             }
             else
             {
@@ -437,6 +442,20 @@ namespace TunnelBoringMod
             return new Segment { Kind = SegmentKind.Go, Dir = GoDir.Forward, Length = 10 };
         }
 
+        /// <summary>The program checks out against what is in storage: null if fine, else the reason it cannot start.</summary>
+        private string StorageProblem(BoreProgram prog)
+        {
+            var world = GameManager.Instance.World;
+            var bag = carrierId != 0 ? (world.GetEntity(carrierId) as EntityVehicle)?.bag : opener?.bag;
+            return BoringJobs.SteelDoorProblem(bag, opener, prog);
+        }
+
+        private string CheckText(BoreProgram prog)
+        {
+            var problem = StorageProblem(prog);
+            return problem != null ? "Invalid: " + problem : "OK";
+        }
+
         private void Revalidate()
         {
             if (segs.Count == 0)
@@ -447,7 +466,7 @@ namespace TunnelBoringMod
 
             BoreProgram parsed;
             string error;
-            check = BoreProgram.TryParse(ProgramText(), out parsed, out error) ? "OK" : "Invalid: " + error;
+            check = BoreProgram.TryParse(ProgramText(), out parsed, out error) ? CheckText(parsed) : "Invalid: " + error;
         }
 
         private static int KindIndex(Segment s)
@@ -706,8 +725,16 @@ namespace TunnelBoringMod
                 return;
             }
 
+            var problem = StorageProblem(parsed);
+            if (problem != null)
+            {
+                check = "Invalid: " + problem;
+                RefreshBindings();
+                return;
+            }
+
             BoringService.SelectCustom(parsed.ToString());
-            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode);
+            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode, carrierId != 0 ? frameMode : 0);
             status = "Start requested: " + parsed;
             RefreshBindings();
         }

@@ -66,8 +66,10 @@
 				<label depth="3" pos="300,-416" width="80" height="30" font_size="22" text="Torch" />
 				<combobox depth="3" name="cbxTorch" pos="382,-414" width="208" height="32" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
 
-				<label depth="3" pos="12,-456" width="80" height="30" font_size="22" text="Lining" />
-				<combobox depth="3" name="cbxLining" pos="92,-454" width="498" height="32" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+				<label depth="3" pos="12,-456" width="80" height="30" font_size="22" text="Default" />
+				<combobox depth="3" name="cbxLining" pos="92,-454" width="190" height="32" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+				<label depth="3" pos="300,-456" width="80" height="30" font_size="22" text="Frames" />
+				<combobox depth="3" name="cbxFrame" pos="382,-454" width="208" height="32" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
 
 				<label depth="3" name="lblTally" pos="12,-494" width="580" height="48" font_size="20" text="{tbmtally}" />
 

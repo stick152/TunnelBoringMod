@@ -64,6 +64,7 @@ namespace TunnelBoringMod
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MissingTicks;
         public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
+        public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
         public Vector3i? LadderPaidFor;        // shaft jobs: the next cell whose ladders are already paid for (so a retry does not pay twice)
@@ -194,7 +195,7 @@ namespace TunnelBoringMod
             Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
         }
 
-        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0)
+        public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0)
         {
             if (!(world.GetBlock(pos).Block is BlockTunnelBoringConsole))
             {
@@ -239,7 +240,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
-        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0)
+        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0, int lining = 0, int frame = 0)
         {
             var vehicle = world.GetEntity(carrierId) as EntityVehicle;
             if (vehicle == null)
@@ -283,6 +284,7 @@ namespace TunnelBoringMod
                 CarrierId = carrierId,
                 SupportEvery = Math.Max(0, Math.Min(supportEvery, 100)),
                 TorchEvery = Math.Max(0, Math.Min(torchEvery, 100)),
+                FrameMat = Math.Max(0, Math.Min(frame, 3)),
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
             };
@@ -1908,11 +1910,12 @@ namespace TunnelBoringMod
                 }
             }
 
-            // The hallway to the tunnel: lined on its walls, floor and ceiling (all but the cell at the tunnel mouth), with the door in that last cell.
+            // The hallway to the tunnel: lined on its walls, floor and ceiling from the doorway in the shaft ring to the wall around the door, with the door in the last cell.
+            var hallCells = new HashSet<Vector3i>(); // hallway cells are not subject to the shaft's height limit below
             if (job.HallLen > 0 && job.HallFace >= 0)
             {
                 var hc = new Vector3i(center.x, job.HallY, center.z);
-                for (var k = 3; job.Lining > 0 && k <= job.HallLen + 1; k++)
+                for (var k = 2; job.Lining > 0 && k <= job.HallLen + 2; k++) // k = 2 is the doorway through the shaft ring, k = HallLen + 2 the wall plane around the door
                 {
                     for (var l = -1; l <= 1; l++)
                     {
@@ -1936,6 +1939,7 @@ namespace TunnelBoringMod
                             }
 
                             order.Add(wc);
+                            hallCells.Add(wc);
                             changes[wc] = new BlockChangeInfo(wc, cube, MarchingCubes.DensityAir);
                         }
                     }
@@ -1948,6 +1952,7 @@ namespace TunnelBoringMod
                     if (!door.isair)
                     {
                         door.rotation = (byte)(((job.HallFace + DoorRotation) % 4 + 4) % 4);
+                        hallCells.Add(doorCell);
                         order.Add(doorCell); // the upper half is added by the block itself (a 1 x 2 multi-block)
                         changes[doorCell] = new BlockChangeInfo(doorCell, door, MarchingCubes.DensityAir);
                     }
@@ -2005,7 +2010,7 @@ namespace TunnelBoringMod
             var list = new List<BlockChangeInfo>(order.Count);
             foreach (var key in order)
             {
-                if (capY != int.MinValue && key.y > capY)
+                if (capY != int.MinValue && key.y > capY && !hallCells.Contains(key))
                 {
                     continue; // hard limit: the cover layer is as high as the shaft ever builds
                 }
@@ -2214,14 +2219,16 @@ namespace TunnelBoringMod
                 }
                 else
                 {
-                    need = BuildFrame(world, order.Cell, order.AlongX, changes) * WoodPerTimber;
+                    need = BuildFrame(world, order.Cell, order.AlongX, changes, true, job.FrameMat) * (job.FrameMat == 0 ? WoodPerTimber : FramePieceUnits);
                     item = ItemClass.GetItem("resourceWood");
                 }
 
                 if (changes.Count > 0 && need > 0)
                 {
                     // Bundled stock counts too: bundles are unpacked when the loose stock runs short.
-                    if (!EnsureLoose(bag, item, need, ref changed))
+                    var frameOrder = !order.Torch;
+                    var paid = frameOrder ? FrameAvailable(bag, job.FrameMat) >= need : EnsureLoose(bag, item, need, ref changed);
+                    if (!paid)
                     {
                         if (final)
                         {
@@ -2229,7 +2236,7 @@ namespace TunnelBoringMod
                             continue;
                         }
 
-                        var what = order.Torch ? "torches (1)" : "wood (" + need + ")";
+                        var what = order.Torch ? "torches (1)" : FrameMaterialName(job.FrameMat) + " (" + need + ")";
                         if (job.WaitingFor != what)
                         {
                             job.WaitingFor = what;
@@ -2241,9 +2248,17 @@ namespace TunnelBoringMod
                         break;
                     }
 
-                    bag.DecItem(item, need);
+                    if (frameOrder)
+                    {
+                        TakeFrameMaterial(bag, job.FrameMat, need, ref changed);
+                    }
+                    else
+                    {
+                        bag.DecItem(item, need);
+                    }
+
                     changed = true;
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: placed {(order.Torch ? "a torch" : changes.Count + " frame pieces")} at {order.Cell}, used {need} {(order.Torch ? "torch" : "wood")}");
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: placed {(order.Torch ? "a torch" : changes.Count + " frame pieces")} at {order.Cell}, used {need} {(order.Torch ? "torch" : FrameMaterialName(job.FrameMat))}");
                     GameManager.Instance.SetBlocksRPC(changes);
                     job.TorchCount += order.Torch ? 1 : 0;
                 }
@@ -2271,9 +2286,33 @@ namespace TunnelBoringMod
         // piece is chosen by scoring candidate shapes in all 24 rotations against where the piece has to sit (read from the
         // game's loaded meshes), and the best fit is used.
 
-        private static readonly string[] PostShapes = { "woodShapes:poleSideCentered", "woodShapes:pole" };
-        private static readonly string[] BeamShapes = { "woodShapes:poleSideCentered", "woodShapes:pole" };
-        private static readonly string[] CornerShapes = { "woodShapes:poleSquareSideCenteredCorner", "woodShapes:poleTwoWayCorner" };
+        private static readonly string[] FramePrefix = { "woodShapes", "cobblestoneShapes", "concreteShapes", "steelShapes" };
+
+        private static string[] PostShapes(int mat) { var p = FramePrefix[mat]; return new[] { p + ":poleSideCentered", p + ":pole" }; }
+        private static string[] BeamShapes(int mat) { return PostShapes(mat); }
+        private static string[] CornerShapes(int mat) { var p = FramePrefix[mat]; return new[] { p + ":poleSquareSideCenteredCorner", p + ":poleTwoWayCorner" }; }
+
+        public const int FramePieceUnits = 2;      // stone, concrete or steel units per frame piece (wood: WoodPerTimber)
+
+        public static string FrameMaterialName(int mat)
+        {
+            return mat == 3 ? "forged steel" : mat == 2 ? "concrete mix" : mat == 1 ? "cobblestones (or clay and rock)" : "wood";
+        }
+
+        /// <summary>Frame material units the bag holds: wood, cobblestone (or clay/rock pairs), concrete mix, forged steel (bundles included).</summary>
+        private static int FrameAvailable(Bag bag, int mat)
+        {
+            return mat == 0 ? CountWithBundles(bag, ItemClass.GetItem("resourceWood"))
+                : mat == 3 ? CountWithBundles(bag, ItemClass.GetItem("resourceForgedSteel"))
+                : LiningAvailable(bag, mat);
+        }
+
+        private static int TakeFrameMaterial(Bag bag, int mat, int units, ref bool changed)
+        {
+            return mat == 0 ? TakeItems(bag, ItemClass.GetItem("resourceWood"), units, ref changed)
+                : mat == 3 ? TakeItems(bag, ItemClass.GetItem("resourceForgedSteel"), units, ref changed)
+                : TakeLining(bag, mat, units, ref changed);
+        }
 
         private const float MaxFitError = 0.25f;
         private static readonly Dictionary<string, List<Vector3>> ShapePoints = new Dictionary<string, List<Vector3>>();
@@ -2393,7 +2432,7 @@ namespace TunnelBoringMod
         /// <summary>The best (shape, rotation) for a role; cached per role and wall direction.</summary>
         private static BlockValue FitPiece(string role, int roleId, Vector3 outward, Vector3 tunnel, string[] candidates)
         {
-            var key = role + outward.x.ToString("0") + outward.y.ToString("0") + outward.z.ToString("0") + tunnel.x.ToString("0") + tunnel.z.ToString("0");
+            var key = candidates[0] + role + outward.x.ToString("0") + outward.y.ToString("0") + outward.z.ToString("0") + tunnel.x.ToString("0") + tunnel.z.ToString("0");
             BlockValue cached;
             if (FitCache.TryGetValue(key, out cached))
             {
@@ -2446,9 +2485,9 @@ namespace TunnelBoringMod
             {
                 var cross = alongX ? Vector3.forward : Vector3.right;
                 var tunnel = alongX ? Vector3.right : Vector3.forward;
-                FitPiece("post", 0, cross, tunnel, PostShapes);
-                FitPiece("beam", 1, cross, tunnel, BeamShapes);
-                FitPiece("corner", 2, cross, tunnel, CornerShapes);
+                FitPiece("post", 0, cross, tunnel, PostShapes(0));
+                FitPiece("beam", 1, cross, tunnel, BeamShapes(0));
+                FitPiece("corner", 2, cross, tunnel, CornerShapes(0));
             }
 
             return string.Join("; ", new List<string>(FitReport.Values).ToArray());
@@ -2458,8 +2497,11 @@ namespace TunnelBoringMod
         /// Two posts, two corners and a beam across the bore at the order's cell, each fitted flush to the rock. Fills the
         /// change list; returns the number of pieces placed.
         /// </summary>
-        public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true)
+        public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true, int mat = 0)
         {
+            var postShapes = PostShapes(mat);
+            var beamShapes = BeamShapes(mat);
+            var cornerShapes = CornerShapes(mat);
             // On a slope the bore at this column is taller than 3: it reaches down to the lowest floor and up to the highest ceiling of
             // the neighbouring steps. The posts run the whole way down to the floor and the beam sits at the real ceiling.
             var yBottom = c.y;
@@ -2485,13 +2527,13 @@ namespace TunnelBoringMod
             // A frame is all or nothing: if any piece has no good fit, build none of it (and spend no wood).
             for (var wall = -1; wall <= 1; wall += 2)
             {
-                if (FitPiece("post", 0, cross * wall, tunnel, PostShapes).isair || FitPiece("corner", 2, cross * wall, tunnel, CornerShapes).isair)
+                if (FitPiece("post", 0, cross * wall, tunnel, postShapes).isair || FitPiece("corner", 2, cross * wall, tunnel, cornerShapes).isair)
                 {
                     return 0;
                 }
             }
 
-            if (FitPiece("beam", 1, cross, tunnel, BeamShapes).isair)
+            if (FitPiece("beam", 1, cross, tunnel, beamShapes).isair)
             {
                 return 0;
             }
@@ -2505,15 +2547,15 @@ namespace TunnelBoringMod
                     BlockValue piece;
                     if (dy == 2 && side == 0)
                     {
-                        piece = FitPiece("beam", 1, cross, tunnel, BeamShapes);
+                        piece = FitPiece("beam", 1, cross, tunnel, beamShapes);
                     }
                     else if (dy == 2)
                     {
-                        piece = FitPiece("corner", 2, cross * side, tunnel, CornerShapes);
+                        piece = FitPiece("corner", 2, cross * side, tunnel, cornerShapes);
                     }
                     else if (side != 0)
                     {
-                        piece = FitPiece("post", 0, cross * side, tunnel, PostShapes);
+                        piece = FitPiece("post", 0, cross * side, tunnel, postShapes);
                     }
                     else
                     {
@@ -2769,8 +2811,56 @@ namespace TunnelBoringMod
                 hatches += bag.GetItemCount(hatchItem);
             }
 
+            var steel = CountWithBundles(bag, ItemClass.GetItem("resourceForgedSteel"));
+            var perFrame = FramePieceUnits * 7;
             return "Lining cells: " + LiningAvailable(bag, 1) / LiningPerCell + " cobblestone, " + LiningAvailable(bag, 2) / LiningPerCell + " concrete\n"
-                + "Frames: " + wood / (WoodPerTimber * 7) + "   Torches: " + torches + "   Ladders: " + ladders + "   Hatches: " + hatches;
+                + "Frames: " + wood / (WoodPerTimber * 7) + " wood, " + LiningAvailable(bag, 1) / perFrame + " stone, " + LiningAvailable(bag, 2) / perFrame + " concrete, " + steel / perFrame + " steel   Torches: " + torches + "   Ladders: " + ladders + "   Hatches: " + hatches;
+        }
+
+        /// <summary>Why a program cannot start: it asks for steel (vault) doors that neither storage nor the owner's recipes can supply. Null if fine.</summary>
+        public static string SteelDoorProblem(Bag bag, EntityPlayer owner, BoreProgram program)
+        {
+            var wanted = 0;
+            foreach (var seg in program.Segments)
+            {
+                if (seg.IsManhole && seg.ManDoor == 3)
+                {
+                    wanted++;
+                }
+            }
+
+            if (wanted == 0 || bag == null)
+            {
+                return null;
+            }
+
+            var have = 0;
+            var doorItem = ItemClass.GetItem("vaultDoor01");
+            if (doorItem != null)
+            {
+                have += bag.GetItemCount(doorItem);
+            }
+
+            var canCraft = RecipeUnlocked("vaultDoor01", owner);
+            if (canCraft)
+            {
+                var most = int.MaxValue;
+                foreach (var name in new[] { "resourceForgedSteel", "resourceSpring", "resourceMechanicalParts" })
+                {
+                    most = Math.Min(most, CountWithBundles(bag, ItemClass.GetItem(name)) / DoorMaterialCost);
+                }
+
+                have += Math.Max(0, most);
+            }
+
+            if (have >= wanted)
+            {
+                return null;
+            }
+
+            return "steel door" + (wanted > 1 ? "s" : "") + ": storage has " + have + " of " + wanted + (canCraft
+                ? " (each needs a vault door, or " + DoorMaterialCost + " each of forged steel, springs and mechanical parts)"
+                : " (no vault door in storage and the recipe is not unlocked)");
         }
 
         private static bool RecipeUnlocked(string name, EntityPlayer owner)
