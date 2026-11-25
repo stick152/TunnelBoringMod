@@ -52,6 +52,12 @@
 					<combobox depth="3" name="cbxSlopeLen" pos="170,-370" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="4000" value_increment="1" value_wrap="false" />
 				</rect>
 
+				<!-- supplies (carrier only): taken from the vehicle's storage -->
+				<label depth="3" pos="12,-416" width="80" height="30" font_size="22" text="Frame" />
+				<combobox depth="3" name="cbxSupport" pos="92,-414" width="190" height="32" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+				<label depth="3" pos="300,-416" width="80" height="30" font_size="22" text="Torch" />
+				<combobox depth="3" name="cbxTorch" pos="382,-414" width="208" height="32" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+
 				<!-- raw program text + presets -->
 				<textfield depth="3" name="txtProgram" pos="12,-456" width="579" height="36" font_size="24" character_limit="400" justify="left" />
 				<label depth="3" name="lblCheck" pos="12,-498" width="380" height="30" font_size="22" text="{tbmcheck}" />

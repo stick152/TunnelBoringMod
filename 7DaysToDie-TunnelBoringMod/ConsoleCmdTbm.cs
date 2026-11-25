@@ -108,6 +108,81 @@ namespace TunnelBoringMod
                     Say("Carrier height set to " + hh + " (applies to the next job).");
                     return;
 
+                case "torch":
+                    int trot;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out trot) || trot < 0 || trot > 3)
+                    {
+                        Say("Torch rotation offset is " + BoringJobs.TorchRotation + ". Usage: tbm torch <0..3> (server / single-player)");
+                        return;
+                    }
+
+                    BoringJobs.TorchRotation = trot;
+                    Say("Torch rotation offset set to " + trot);
+                    return;
+
+                case "pole":
+                    if (_params.Count < 2 || "xyz".IndexOf(_params[1].ToLowerInvariant()) < 0 || _params[1].Length != 1)
+                    {
+                        Say("Pole model axis is " + "xyz"[BoringJobs.PoleAxis] + ". Usage: tbm pole <x|y|z>");
+                        return;
+                    }
+
+                    BoringJobs.PoleAxis = "xyz".IndexOf(_params[1].ToLowerInvariant());
+                    Say("Pole model axis set to " + _params[1]);
+                    return;
+
+                case "corner":
+                    int cv;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out cv) || cv < 0 || cv > 23)
+                    {
+                        Say("Corner base rotation is " + BoringJobs.CornerBaseRot + ". Usage: tbm corner <0..23> (the number of the test piece with one arm down and one arm east)");
+                        return;
+                    }
+
+                    BoringJobs.CornerBaseRot = cv;
+                    Say("Corner base rotation set to " + cv);
+                    return;
+
+                case "cornertest":
+                    var cw = GameManager.Instance.World;
+                    var cp = cw.GetPrimaryPlayer();
+                    if (cp == null)
+                    {
+                        return;
+                    }
+
+                    var ctest = new List<BlockChangeInfo>();
+                    if (_params.Count > 1 && _params[1].ToLowerInvariant() == "clear")
+                    {
+                        var removed = BoringJobs.ClearCornerTest(cw, ctest);
+                        GameManager.Instance.SetBlocksRPC(ctest);
+                        Say("Removed " + removed + " test pieces.");
+                        return;
+                    }
+
+                    var cstart = new Vector3i(cp.position + cp.GetForwardVector() * 3f) + new Vector3i(-5, 1, -3);
+                    var cplaced = BoringJobs.PlaceCornerTest(cw, cstart, ctest);
+                    GameManager.Instance.SetBlocksRPC(ctest);
+                    Say("Placed " + cplaced + " corner pieces (rotations 0..23) from " + cstart + ": 6 per row, west to east, then the next row to the north (index = row*6 + column, starting 0). Find the one with one arm pointing down and the other pointing east, then run: tbm corner <index>. Remove them with: tbm cornertest clear");
+                    return;
+
+                case "testframe":
+                    var tw = GameManager.Instance.World;
+                    var me = tw.GetPrimaryPlayer();
+                    if (me == null)
+                    {
+                        return;
+                    }
+
+                    var fwdv = me.GetForwardVector();
+                    var alongX = System.Math.Abs(fwdv.x) >= System.Math.Abs(fwdv.z);
+                    var spot = new Vector3i(me.position + fwdv * 3f);
+                    var test = new List<BlockChangeInfo>();
+                    var placed = BoringJobs.BuildFrame(tw, spot, alongX, test, false);
+                    GameManager.Instance.SetBlocksRPC(test);
+                    Say("Test frame: " + placed + " pieces at " + spot + (alongX ? " (tunnel along X)" : " (tunnel along Z)") + "; needs air there.");
+                    return;
+
                 case "plate":
                     int prot;
                     if (_params.Count < 2 || !int.TryParse(_params[1], out prot) || prot < 0 || prot > 23)

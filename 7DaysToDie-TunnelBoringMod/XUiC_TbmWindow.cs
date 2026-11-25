@@ -35,7 +35,8 @@ namespace TunnelBoringMod
 
         private XUiC_TextInput program;
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxSlopeLen;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch;
+        private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
         private string check = "";
         private string status = "";
@@ -81,6 +82,14 @@ namespace TunnelBoringMod
             cbxRadius = Int("cbxRadius");
             cbxGrade = List("cbxGrade");
             cbxSlopeLen = Int("cbxSlopeLen");
+            cbxSupport = Int("cbxSupport");
+            cbxTorch = Int("cbxTorch");
+            cbxSupport.Value = supportEvery;
+            cbxTorch.Value = torchEvery;
+            cbxSupport.CustomValueFormatter = v => v == 0 ? "off" : v + " m";
+            cbxTorch.CustomValueFormatter = v => v == 0 ? "off" : v + " m";
+            cbxSupport.OnValueChanged += (_, o, n) => supportEvery = (int)cbxSupport.Value;
+            cbxTorch.OnValueChanged += (_, o, n) => torchEvery = (int)cbxTorch.Value;
 
             cbxGoLen.CustomValueFormatter = LenText;
             cbxManLen.CustomValueFormatter = v => v == 0 ? (draft.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : v + " m";
@@ -127,7 +136,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxSlopeLen" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
@@ -665,7 +674,7 @@ namespace TunnelBoringMod
             }
 
             BoringService.SelectCustom(parsed.ToString());
-            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId);
+            BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0);
             status = "Start requested: " + parsed;
             RefreshBindings();
         }

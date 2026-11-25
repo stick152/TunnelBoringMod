@@ -29,6 +29,15 @@ namespace TunnelBoringMod
         }
     }
 
+    /// <summary>A timber frame or torch to place behind the machine once it has moved on (queued when the cell was bored).</summary>
+    public struct SupplyOrder
+    {
+        public Vector3i Cell;
+        public bool AlongX;      // the tunnel runs mostly along X here, so the frame spans Z
+        public bool Torch;
+        public int ReleaseStep;  // place it when the job has bored this many cells
+    }
+
     public enum JobState { Running, Paused, Done, Blocked, Aborted }
 
     public sealed class BoreJob
@@ -51,6 +60,11 @@ namespace TunnelBoringMod
         public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MissingTicks;
+        public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
+        public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
+        public int TorchCount;                 // torches placed so far (alternates the side)
+        public string WaitingFor = "";         // out of supplies: what the machine is waiting for (not persisted)
+        public readonly List<SupplyOrder> SupplyQueue = new List<SupplyOrder>();
         public int ParentId;                   // shaft jobs: the tunnel job that spawned them (0 = a top-level job)
         public int WaitForId;                  // tunnel jobs: waiting for this shaft job to finish
         public bool UpCapping;                 // up shafts: the dig is done, the cap is being built in stages
@@ -87,6 +101,9 @@ namespace TunnelBoringMod
         private const string HatchBlock = "manholeHatch";
         public static int LadderRotation = 0; // calibrate in game with "tbm ladder <n>"
         public static int PlateRotation = 0;  // 0 = plate lies on the bottom face of its cell (the vanilla default); calibrate with "tbm plate <0..23>"
+        public static int TorchRotation = 0;  // offset added to the torch rotation (face + 2); calibrate with "tbm torch <0..3>"
+        public const int WoodPerTimber = 4;   // resourceWood per frame piece (a frame is up to 7 pieces)
+        private const int SupplyLag = 4;      // frames and torches go in this many metres behind the machine
         public static int HatchRotation = 0;  // offset added to the shaft face for the hatch; calibrate with "tbm hatch <n>"
         private const int MaxEvents = 50;
 
@@ -192,7 +209,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
-        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId)
+        public static void StartCarrier(World world, int carrierId, string programText, int ownerEntityId, int supportEvery = 0, int torchEvery = 0)
         {
             var vehicle = world.GetEntity(carrierId) as EntityVehicle;
             if (vehicle == null)
@@ -229,6 +246,8 @@ namespace TunnelBoringMod
                 Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw),
                 NextStep = Time.time,
                 CarrierId = carrierId,
+                SupportEvery = Math.Max(0, Math.Min(supportEvery, 100)),
+                TorchEvery = Math.Max(0, Math.Min(torchEvery, 100)),
             };
             Jobs[job.Id] = job;
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
@@ -410,6 +429,18 @@ namespace TunnelBoringMod
 
         private static void Finish(BoreJob job, JobState state, string reason)
         {
+            if (job.CarrierId != 0 && job.SupplyQueue.Count > 0)
+            {
+                var world = GameManager.Instance?.World;
+                var vehicle = world?.GetEntity(job.CarrierId) as EntityVehicle;
+                if (vehicle != null)
+                {
+                    ProcessSupplies(world, job, vehicle, true); // the last frames behind the machine
+                }
+
+                job.SupplyQueue.Clear();
+            }
+
             RemoveShaftMachine(job);
             if (job.ManholeFace >= 0)
             {
@@ -483,6 +514,11 @@ namespace TunnelBoringMod
                 job.UpCapping = false;
                 Finish(job, JobState.Done, "reached the surface");
                 return;
+            }
+
+            if (carrier != null && !ProcessSupplies(world, job, carrier, false))
+            {
+                return; // waiting for wood or torches in the carrier's storage
             }
 
             if (!job.Pending.HasValue)
@@ -697,6 +733,7 @@ namespace TunnelBoringMod
                     var ab = new Vector3i(next.x + hdx * k, next.y - 1, next.z + hdz * k);
                     if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab)))
                     {
+                        Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
                         Finish(job, JobState.Blocked, "open space ahead under the machine (edge of the ground)");
                         return;
                     }
@@ -707,6 +744,7 @@ namespace TunnelBoringMod
                 job.AirFloorSteps = centreAir ? job.AirFloorSteps + 1 : 0;
                 if (job.AirFloorSteps > MaxBridgeSteps)
                 {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: no ground under {centreBelow} ({DescribeBlock(world.GetBlock(centreBelow))}), machine at {pos}, next {next}");
                     Finish(job, JobState.Blocked, "no ground under the machine ahead (open air or a drop)");
                     return;
                 }
@@ -864,6 +902,11 @@ namespace TunnelBoringMod
             job.Pending = null;
             job.HasPrevStamp = true;
             job.Steps++;
+            if (job.CarrierId != 0 && !manhole)
+            {
+                QueueSupplies(job, pos, next);
+            }
+
             if (atSurface)
             {
                 job.UpCapping = true; // the cap goes up in stages over the next ticks, then the shaft is lined
@@ -940,6 +983,11 @@ namespace TunnelBoringMod
         private static byte LadderRot(int face)
         {
             return (byte)(((face + 2 + LadderRotation) % 4 + 4) % 4); // faces the interior, back flat against the wall block
+        }
+
+        private static string DescribeBlock(BlockValue bv)
+        {
+            return bv.isair ? "air" : bv.Block.GetBlockName();
         }
 
         private static bool IsSolidGround(BlockValue bv)
@@ -1057,6 +1105,68 @@ namespace TunnelBoringMod
         /// Packs raw resources into the game's bundle ("pallet") items whenever the owner has that recipe unlocked and the bag
         /// holds enough (6000 small rocks, wood, scrap iron, coal, ...). Returns true if the bag changed.
         /// </summary>
+        private static void LoadBundleRecipes()
+        {
+            if (bundleRecipes != null)
+            {
+                return;
+            }
+
+            bundleRecipes = new List<Recipe>();
+            foreach (var r in CraftingManager.GetAllRecipes())
+            {
+                var name = r.GetName();
+                if (name != null && name.EndsWith("Bundle") && r.ingredients.Count == 1 && r.ingredients[0].count >= 1000)
+                {
+                    bundleRecipes.Add(r);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Make sure the bag holds at least <paramref name="need"/> of an item, unpacking bundles of it when the loose stock is
+        /// short (vanilla only ever packs bundles, it never reads from them). Returns true when enough is available.
+        /// </summary>
+        private static bool EnsureLoose(Bag bag, ItemValue item, int need, ref bool changed)
+        {
+            if (bag.GetItemCount(item) >= need)
+            {
+                return true;
+            }
+
+            LoadBundleRecipes();
+            foreach (var r in bundleRecipes)
+            {
+                var ing = r.ingredients[0];
+                if (ing.itemValue.type != item.type)
+                {
+                    continue;
+                }
+
+                var bundle = new ItemValue(r.itemValueType);
+                while (bag.GetItemCount(item) < need && bag.GetItemCount(bundle) > 0 && bag.DecItem(bundle, 1) == 1)
+                {
+                    var rest = ing.count;
+                    while (rest > 0)
+                    {
+                        var part = Math.Min(rest, item.ItemClass.Stacknumber.Value);
+                        if (!bag.AddItem(new ItemStack(item.Clone(), part)))
+                        {
+                            // No room to unpack: put the bundle back and give up.
+                            bag.AddItem(new ItemStack(bundle.Clone(), 1));
+                            return bag.GetItemCount(item) >= need;
+                        }
+
+                        rest -= part;
+                    }
+
+                    changed = true;
+                }
+            }
+
+            return bag.GetItemCount(item) >= need;
+        }
+
         private static bool BundleUp(Bag bag, EntityPlayer owner)
         {
             if (bag == null || owner == null)
@@ -1064,19 +1174,7 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            if (bundleRecipes == null)
-            {
-                bundleRecipes = new List<Recipe>();
-                foreach (var r in CraftingManager.GetAllRecipes())
-                {
-                    var name = r.GetName();
-                    if (name != null && name.EndsWith("Bundle") && r.ingredients.Count == 1 && r.ingredients[0].count >= 1000)
-                    {
-                        bundleRecipes.Add(r);
-                    }
-                }
-            }
-
+            LoadBundleRecipes();
             var changed = false;
             foreach (var r in bundleRecipes)
             {
@@ -1540,6 +1638,294 @@ namespace TunnelBoringMod
                     }
                 }
             }
+        }
+
+        // ---- supplies: timber frames and torches from the carrier's storage ----
+
+        private static void QueueSupplies(BoreJob job, Vector3i from, Vector3i to)
+        {
+            var alongX = Math.Abs(to.x - from.x) >= Math.Abs(to.z - from.z);
+            if (job.SupportEvery > 0 && job.Steps % job.SupportEvery == 0)
+            {
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, ReleaseStep = job.Steps + SupplyLag });
+            }
+
+            if (job.TorchEvery > 0 && job.Steps % job.TorchEvery == 0)
+            {
+                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag });
+            }
+        }
+
+        /// <summary>Place the queued frames and torches that are due. Returns false while the machine must wait for supplies.</summary>
+        private static bool ProcessSupplies(World world, BoreJob job, EntityVehicle carrier, bool final)
+        {
+            var bag = carrier.bag;
+            var changed = false;
+            var ok = true;
+            while (job.SupplyQueue.Count > 0)
+            {
+                var order = job.SupplyQueue[0];
+                if (!final && job.Steps < order.ReleaseStep)
+                {
+                    break;
+                }
+
+                if (world.GetChunkFromWorldPos(order.Cell) == null)
+                {
+                    break; // not loaded: try again next tick
+                }
+
+                var changes = new List<BlockChangeInfo>();
+                ItemValue item;
+                int need;
+                if (order.Torch)
+                {
+                    need = BuildTorch(world, job, order, changes);
+                    item = ItemClass.GetItem("meleeToolTorch");
+                }
+                else
+                {
+                    need = BuildFrame(world, order.Cell, order.AlongX, changes) * WoodPerTimber;
+                    item = ItemClass.GetItem("resourceWood");
+                }
+
+                if (changes.Count > 0 && need > 0)
+                {
+                    // Bundled stock counts too: bundles are unpacked when the loose stock runs short.
+                    if (!EnsureLoose(bag, item, need, ref changed))
+                    {
+                        if (final)
+                        {
+                            job.SupplyQueue.RemoveAt(0);
+                            continue;
+                        }
+
+                        var what = order.Torch ? "torches (1)" : "wood (" + need + ")";
+                        if (job.WaitingFor != what)
+                        {
+                            job.WaitingFor = what;
+                            AddEvent("Job " + job.Id + " waiting: out of " + what);
+                            Notify(job.OwnerEntityId, "The TBM is out of " + what + ". Add some to its storage.");
+                        }
+
+                        ok = false;
+                        break;
+                    }
+
+                    bag.DecItem(item, need);
+                    changed = true;
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: placed {(order.Torch ? "a torch" : changes.Count + " frame pieces")} at {order.Cell}, used {need} {(order.Torch ? "torch" : "wood")}");
+                    GameManager.Instance.SetBlocksRPC(changes);
+                    job.TorchCount += order.Torch ? 1 : 0;
+                }
+
+                job.SupplyQueue.RemoveAt(0);
+            }
+
+            if (ok && job.WaitingFor.Length > 0)
+            {
+                job.WaitingFor = "";
+                AddEvent("Job " + job.Id + " supplies restocked, continuing");
+            }
+
+            if (changed)
+            {
+                carrier.SetBagModified();
+            }
+
+            return ok;
+        }
+
+        // Frame pieces are vanilla wood pole shapes: woodShapes:poleCentered (posts and the beam) and woodShapes:poleTwoWayCorner
+        // (the two top corners). Their model orientation is not documented, so it is calibrated in game: "tbm pole <x|y|z>",
+        // "tbm corner <0..7>" and "tbm testframe" (places a frame in front of you).
+        public static int PoleAxis = 1;       // 0 = the pole model runs along X, 1 = along Y (upright), 2 = along Z
+        public static int CornerBaseRot = 0;  // block rotation (0..23) that turns the corner model so one arm points down and the other east (+X): "tbm cornertest", "tbm corner <n>"
+        private static readonly List<Vector3i> CornerTestCells = new List<Vector3i>();
+
+        private static Vector3 PoleModelAxis()
+        {
+            return PoleAxis == 0 ? Vector3.right : PoleAxis == 2 ? Vector3.forward : Vector3.up;
+        }
+
+        /// <summary>The block rotation (0..23) that turns the model direction <paramref name="a1"/> onto <paramref name="t1"/> (and <paramref name="a2"/> onto <paramref name="t2"/> when given).</summary>
+        private static byte FindRotation(Vector3 a1, Vector3 t1, Vector3? a2, Vector3? t2)
+        {
+            for (var i = 0; i < 24; i++)
+            {
+                var q = BlockShapeNew.rotationsToQuats[i];
+                if ((q * a1 - t1).sqrMagnitude > 0.01f)
+                {
+                    continue;
+                }
+
+                if (a2.HasValue && (q * a2.Value - t2.Value).sqrMagnitude > 0.01f)
+                {
+                    continue;
+                }
+
+                return (byte)i;
+            }
+
+            return 0;
+        }
+
+        /// <summary>The corner rotation for arms pointing down and toward <paramref name="inward"/> (+-X or +-Z), derived from the calibrated base rotation (down + east).</summary>
+        public static byte CornerRotation(Vector3 inward)
+        {
+            var angle = Mathf.Atan2(-inward.z, inward.x) * Mathf.Rad2Deg; // turn about the vertical axis from east to the wanted direction
+            var wanted = Quaternion.AngleAxis(angle, Vector3.up) * BlockShapeNew.rotationsToQuats[CornerBaseRot];
+            for (var i = 0; i < 24; i++)
+            {
+                if (Quaternion.Angle(wanted, BlockShapeNew.rotationsToQuats[i]) < 1f)
+                {
+                    return (byte)i;
+                }
+            }
+
+            return (byte)CornerBaseRot;
+        }
+
+        /// <summary>Calibration aid: all 24 rotations of the corner block in a 6 x 4 grid (index = row * 6 + column; columns run west to east, rows south to north).</summary>
+        public static int PlaceCornerTest(World world, Vector3i start, List<BlockChangeInfo> changes)
+        {
+            var corner = Block.GetBlockValue("woodShapes:poleTwoWayCorner");
+            if (corner.isair)
+            {
+                return 0;
+            }
+
+            CornerTestCells.Clear();
+            for (var i = 0; i < 24; i++)
+            {
+                var cell = new Vector3i(start.x + (i % 6) * 2, start.y, start.z + (i / 6) * 2);
+                if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
+                {
+                    continue;
+                }
+
+                var piece = corner;
+                piece.rotation = (byte)i;
+                changes.Add(new BlockChangeInfo(cell, piece, MarchingCubes.DensityAir));
+                CornerTestCells.Add(cell);
+            }
+
+            return changes.Count;
+        }
+
+        public static int ClearCornerTest(World world, List<BlockChangeInfo> changes)
+        {
+            foreach (var cell in CornerTestCells)
+            {
+                if (world.GetChunkFromWorldPos(cell) != null && !world.GetBlock(cell).isair)
+                {
+                    changes.Add(new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir));
+                }
+            }
+
+            CornerTestCells.Clear();
+            return changes.Count;
+        }
+
+        /// <summary>
+        /// Two upright posts, two corners and a beam across the bore at the order's cell. Fills the change list; returns the
+        /// number of pieces placed.
+        /// </summary>
+        public static int BuildFrame(World world, Vector3i c, bool alongX, List<BlockChangeInfo> changes, bool requireCover = true)
+        {
+            if (requireCover && !HasCover(world, c))
+            {
+                return 0;
+            }
+
+            var pole = Block.GetBlockValue("woodShapes:poleCentered");
+            var corner = Block.GetBlockValue("woodShapes:poleTwoWayCorner");
+            if (pole.isair || corner.isair)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Frame blocks woodShapes:poleCentered / woodShapes:poleTwoWayCorner not found");
+                return 0;
+            }
+
+            var cross = alongX ? Vector3.forward : Vector3.right; // the frame spans the bore across the tunnel
+            var upright = pole;
+            upright.rotation = FindRotation(PoleModelAxis(), Vector3.up, null, null);
+            var beam = pole;
+            beam.rotation = FindRotation(PoleModelAxis(), cross, null, null);
+
+            var count = 0;
+            for (var side = -1; side <= 1; side++)
+            {
+                for (var dy = 0; dy <= 2; dy++)
+                {
+                    BlockValue piece;
+                    if (dy == 2 && side == 0)
+                    {
+                        piece = beam;
+                    }
+                    else if (dy == 2)
+                    {
+                        // Top corner: one arm runs down the post, the other inward along the beam.
+                        piece = corner;
+                        var inward = cross * -side;
+                        piece.rotation = CornerRotation(inward);
+                    }
+                    else if (side != 0)
+                    {
+                        piece = upright;
+                    }
+                    else
+                    {
+                        continue; // the middle column stays open for the machine
+                    }
+
+                    var cell = new Vector3i(c.x + (alongX ? 0 : side), c.y + dy, c.z + (alongX ? side : 0));
+                    if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
+                    {
+                        continue;
+                    }
+
+                    changes.Add(new BlockChangeInfo(cell, piece, MarchingCubes.DensityAir));
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>Frames and torches only go where the tunnel is underground: at least one solid block (soil, rock) over the bore.</summary>
+        private static bool HasCover(World world, Vector3i c)
+        {
+            var above = new Vector3i(c.x, c.y + 3, c.z);
+            return world.GetChunkFromWorldPos(above) != null && IsSolidGround(world.GetBlock(above));
+        }
+
+        /// <summary>One wall torch halfway up the side wall; alternates sides. Returns 1 if there is room, else 0.</summary>
+        private static int BuildTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
+        {
+            var c = o.Cell;
+            if (!HasCover(world, c))
+            {
+                return 0;
+            }
+
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var side = ((job.TorchCount + attempt) & 1) == 0 ? 1 : -1;
+                var cell = new Vector3i(c.x + (o.AlongX ? 0 : side), c.y + 1, c.z + (o.AlongX ? side : 0));
+                if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
+                {
+                    continue;
+                }
+
+                // The wall the torch hangs on lies in direction "face": 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X).
+                var face = o.AlongX ? (side > 0 ? 0 : 2) : (side > 0 ? 1 : 3);
+                var torch = Block.GetBlockValue("wallTorchLightPlayer");
+                torch.rotation = (byte)(((face + 2 + TorchRotation) % 4 + 4) % 4);
+                changes.Add(new BlockChangeInfo(cell, torch, MarchingCubes.DensityAir));
+                return 1;
+            }
+
+            return 0;
         }
 
         private static void Notify(int entityId, string text)

@@ -61,14 +61,14 @@ namespace TunnelBoringMod
             RequestStart(pos, player, SelectedProgram);
         }
 
-        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program, int carrierId = 0)
+        public static void RequestStart(Vector3i pos, EntityPlayerLocal player, string program, int carrierId = 0, int supportEvery = 0, int torchEvery = 0)
         {
             var yaw = carrierId != 0 ? 0 : ModuleYawIndex(pos);
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 if (carrierId != 0)
                 {
-                    BoringJobs.StartCarrier(GameManager.Instance.World, carrierId, program, player.entityId);
+                    BoringJobs.StartCarrier(GameManager.Instance.World, carrierId, program, player.entityId, supportEvery, torchEvery);
                 }
                 else
                 {
@@ -78,7 +78,7 @@ namespace TunnelBoringMod
             else
             {
                 SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
-                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw, carrierId));
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, true, program, yaw, carrierId, supportEvery, torchEvery));
             }
         }
 

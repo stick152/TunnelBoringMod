@@ -105,6 +105,7 @@ First slice built and play-tested 2026-11-24 (UI entry, job, storage capture, dr
 - [ ] Smooth machine movement: vanilla-vehicle (minibike) carrier moved by our code (kinematic spike works, see `Modules.md`). Next: drive it along the boring path with the cutting in step, rider/passenger test, console on the vehicle.
 - [x] Limit the TBM's ascent angle (slopes use a fixed grade list 1:8 1:6 1:4 1:3 1:2 1:1; climbing max 1:3, about 18 degrees; diving up to 1:1) and remove plain vertical `U`/`D` from the TBM (parser rejects them, window no longer offers Up/Down). Shafts up **or down** from a tunnel come only from the Manhole Drill (`M`/`MD`). Built 2026-11-24, untested in game.
 - [ ] Recipes, progression, unlocks, power/fuel.
+- [x] Supplies from storage, first slice (built 2026-11-24, untested): carrier jobs set a wood pole frame (2 upright posts, 2 top corners, 1 beam; vanilla `woodShapes:poleCentered` and `woodShapes:poleTwoWayCorner`, 4 `resourceWood` per piece) every N m and hang a torch (`meleeToolTorch`, block `wallTorchLightPlayer`) every N m, 4 m behind the machine; N is set in the window (0 = off, defaults 6 and 12); the job waits with a message when the storage runs out and resumes when restocked. `tbm torch <0..3>`, `tbm pole <x|y|z>`, `tbm corner <0..7>` and `tbm testframe` calibrate rotations in game. Still to do: ladders/hatches for manholes from storage, concrete lining upgrade, status shown in the window, wait state across reloads.
 - [ ] Material costs (supports, lining, ladders, hatches, rail pieces).
 
 ## Phase 5: smelt, lining, rails
