@@ -18,7 +18,7 @@ namespace TunnelBoringMod
         public override string getHelp()
         {
             return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
-                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining);\n" +
+                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining, :dw/:di/:ds door);\n" +
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
@@ -163,6 +163,18 @@ namespace TunnelBoringMod
 
                     BoringJobs.HatchRotation = hrot;
                     Say("Hatch rotation offset set to " + hrot);
+                    return;
+
+                case "door":
+                    int drot;
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out drot) || drot < 0 || drot > 3)
+                    {
+                        Say("Door rotation offset is " + BoringJobs.DoorRotation + ". Usage: tbm door <0..3> (server / single-player)");
+                        return;
+                    }
+
+                    BoringJobs.DoorRotation = drot;
+                    Say("Door rotation offset set to " + drot);
                     return;
 
                 case "list":

@@ -41,7 +41,7 @@ namespace TunnelBoringMod
         public int Tries;
     }
 
-    public enum JobState { Running, Paused, Done, Blocked, Aborted }
+    public enum JobState { Running, Paused, Done, Blocked, Aborted, Stopped }
 
     public sealed class BoreJob
     {
@@ -72,6 +72,10 @@ namespace TunnelBoringMod
         public int StraightRun;
         public readonly List<KeyValuePair<Vector3i, Vector3i>> ShaftSpots = new List<KeyValuePair<Vector3i, Vector3i>>(); // shafts beside this tunnel: no frames or torches are placed in front of their doorways
         public bool FrameDue, TorchDue;        // a frame / torch is due but waits for a straight stretch
+        public int HallFace = -1;              // shaft jobs: the direction from the shaft toward its hallway and the tunnel, the hallway length, the tunnel level, and the door
+        public int HallLen;
+        public int HallY;
+        public int Door;                       // 0 none, 1 wood, 2 iron, 3 steel
         public int BaseLining;                 // the lining chosen in the window; a manhole segment may override it (Lining) for its own shaft
         public int Lining;                     // 0 none, 1 cobblestone, 2 concrete: the material the shaft lining is made of and paid with
         public bool HatchPaid;                 // shaft jobs: the hatch has been paid for
@@ -120,6 +124,8 @@ namespace TunnelBoringMod
         public static int TorchRotation = 0;  // offset added to the torch rotation (face + 2); calibrate with "tbm torch <0..3>"
         public const int WoodPerTimber = 4;   // resourceWood per frame piece (a frame is up to 7 pieces)
         private const int SupplyLag = 4;      // frames and torches go in this many metres behind the machine
+        public static int DoorRotation = 0;   // offset added to the hallway direction for the door; calibrate with "tbm door <n>"
+        private const int DoorMaterialCost = 10; // resourceWood / resourceForgedIron for a door when no door item is in storage (the vanilla recipes)
         public static int HatchRotation = 0;  // offset added to the shaft face for the hatch; calibrate with "tbm hatch <n>"
         private const int MaxEvents = 50;
 
@@ -196,10 +202,16 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (FindJob(pos, 0) != null)
+            var already = FindJob(pos, 0);
+            if (already != null)
             {
-                Notify(ownerEntityId, "The boring machine is already running.");
-                return;
+                if (!Halted(already))
+                {
+                    Notify(ownerEntityId, "The boring machine is already running.");
+                    return;
+                }
+
+                Jobs.Remove(already.Id); // a stopped program is replaced by the new one
             }
 
             if (!BoreProgram.TryParse(programText, out var program, out var error))
@@ -236,12 +248,17 @@ namespace TunnelBoringMod
                 return;
             }
 
-            foreach (var existing in Jobs.Values)
+            foreach (var existing in new List<BoreJob>(Jobs.Values))
             {
-                if (existing.CarrierId == carrierId)
+                if (existing.CarrierId == carrierId && existing.ParentId == 0)
                 {
-                    Notify(ownerEntityId, "The boring machine is already running.");
-                    return;
+                    if (!Halted(existing))
+                    {
+                        Notify(ownerEntityId, "The boring machine is already running.");
+                        return;
+                    }
+
+                    Jobs.Remove(existing.Id); // a stopped program is replaced by the new one
                 }
             }
 
@@ -274,6 +291,114 @@ namespace TunnelBoringMod
             Notify(ownerEntityId, "Boring started: " + program);
         }
 
+        private static bool Halted(BoreJob job)
+        {
+            return job.State == JobState.Stopped || job.State == JobState.Blocked;
+        }
+
+        private static BoreJob HaltedJob(int carrierId, Vector3i pos)
+        {
+            BoreJob best = null;
+            var bestDistSq = NearestStopRange * NearestStopRange;
+            foreach (var job in Jobs.Values)
+            {
+                if (job.ParentId != 0 || !Halted(job))
+                {
+                    continue;
+                }
+
+                if (carrierId != 0)
+                {
+                    if (job.CarrierId == carrierId)
+                    {
+                        return job;
+                    }
+
+                    continue;
+                }
+
+                var d = job.ConsolePos - pos;
+                var distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+                if (job.CarrierId == 0 && distSq <= bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    best = job;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Text for the program window when a stopped or blocked program is waiting for a resume or a clear; empty if none.</summary>
+        public static string DescribeHalted(int carrierId, Vector3i pos)
+        {
+            var job = HaltedJob(carrierId, pos);
+            if (job == null)
+            {
+                return "";
+            }
+
+            return (job.State == JobState.Blocked ? "Blocked" : "Stopped") + " after " + job.Steps + " m (segment " + Math.Min(job.Walker.SegIndex + 1, job.Program.Segments.Count) + " of " + job.Program.Segments.Count + "): " + job.Reason + ". Resume continues, Clear discards, Start begins a new program.";
+        }
+
+        /// <summary>Continue a stopped or blocked program where it left off.</summary>
+        public static void Resume(int carrierId, Vector3i pos, int ownerEntityId)
+        {
+            var job = HaltedJob(carrierId, pos);
+            if (job == null)
+            {
+                Notify(ownerEntityId, "There is no stopped program to resume.");
+                return;
+            }
+
+            var world = GameManager.Instance?.World;
+            if (world == null)
+            {
+                return;
+            }
+
+            if (job.CarrierId != 0)
+            {
+                var vehicle = world.GetEntity(job.CarrierId) as EntityVehicle;
+                if (vehicle == null)
+                {
+                    Notify(ownerEntityId, "The carrier is not available.");
+                    return;
+                }
+
+                if ((vehicle.position - job.ConsolePos.ToVector3Center()).sqrMagnitude > 36f)
+                {
+                    Notify(ownerEntityId, "Move the carrier back to where it stopped (" + job.ConsolePos + ") to resume.");
+                    return;
+                }
+            }
+
+            job.State = JobState.Running;
+            job.Reason = "";
+            job.WaitingFor = "";
+            job.MissingTicks = 0;
+            job.NextStep = Time.time;
+            AddEvent("Job " + job.Id + " resumed by player at " + job.Steps + " m");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} resumed by player after {job.Steps} steps");
+            Notify(ownerEntityId, "Boring resumed.");
+        }
+
+        /// <summary>Throw away a stopped or blocked program.</summary>
+        public static void ClearHalted(int carrierId, Vector3i pos, int ownerEntityId)
+        {
+            var job = HaltedJob(carrierId, pos);
+            if (job == null)
+            {
+                Notify(ownerEntityId, "There is no stopped program to clear.");
+                return;
+            }
+
+            Jobs.Remove(job.Id);
+            AddEvent("Job " + job.Id + " cleared by player after " + job.Steps + " m");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} cleared by player");
+            Notify(ownerEntityId, "Stopped program cleared.");
+        }
+
         public static void StopCarrier(int carrierId)
         {
             foreach (var job in new List<BoreJob>(Jobs.Values))
@@ -300,7 +425,17 @@ namespace TunnelBoringMod
                 return;
             }
 
-            Jobs.Remove(job.Id);
+            if (job.ParentId != 0 || job.State == JobState.Stopped || job.State == JobState.Blocked)
+            {
+                Jobs.Remove(job.Id);
+            }
+            else
+            {
+                job.State = JobState.Stopped; // kept: Resume continues where it left off, Clear discards it
+                job.Reason = "stopped by the player";
+                job.WaitForId = 0;
+            }
+
             RemoveShaftMachine(job);
             if (job.ManholeFace >= 0)
             {
@@ -381,14 +516,23 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (Halted(job))
+                {
+                    continue; // stopped or blocked: waits for Resume or Clear
+                }
+
                 job.NextStep = Time.time + StepInterval;
                 Tick(world, job);
                 if (job.State == JobState.Done || job.State == JobState.Blocked || job.State == JobState.Aborted)
                 {
-                    Finished.Add(job.Id);
+                    if (!(job.State == JobState.Blocked && job.ParentId == 0))
+                    {
+                        Finished.Add(job.Id);
+                    }
+
                     AddEvent("Job " + job.Id + " " + job.State + " after " + job.Steps + " m: " + job.Reason);
                     Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} {job.State} after {job.Steps} steps: {job.Reason}");
-                    Notify(job.OwnerEntityId, $"Boring {job.State.ToString().ToLowerInvariant()}: {job.Reason} ({job.Steps} m)");
+                    Notify(job.OwnerEntityId, $"Boring {job.State.ToString().ToLowerInvariant()}: {job.Reason} ({job.Steps} m)" + (job.State == JobState.Blocked && job.ParentId == 0 ? ". Resume or clear it in the program window." : ""));
                 }
             }
 
@@ -596,6 +740,13 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                if (down && job.ShaftCapY == int.MinValue && FromTunnel(job))
+                {
+                    // Dug down from inside a tunnel: the lid and hatch go over the shaft at the tunnel floor, so the chamber at the
+                    // top of the shaft gets the manhole. Nothing is dug or built up to the surface.
+                    job.ShaftCapY = job.HallY;
+                }
+
                 if (!down || job.ShaftCapY == int.MinValue)
                 {
                     // Ground level = the real ground block under the machine's own (centre) column, so on a slope the
@@ -653,7 +804,7 @@ namespace TunnelBoringMod
             }
 
             AddStamp(cells, profile, next, pos, null); // the stamp around the console is already dug (or was added above)
-            if (manhole && down && job.ShaftCapY != int.MinValue)
+            if (manhole && down && job.ShaftCapY != int.MinValue && !FromTunnel(job))
             {
                 cells.RemoveAll(c => c.y > job.ShaftCapY); // nothing is dug above the cover layer, even on uphill ground
             }
@@ -1469,6 +1620,10 @@ namespace TunnelBoringMod
                 ParentId = parent.Id,
                 Lining = lining,
                 BaseLining = lining,
+                HallFace = (bestSide + 2) % 4,
+                HallLen = hall,
+                HallY = pos.y,
+                Door = seg.ManDoor,
             };
             Jobs[child.Id] = child;
             parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
@@ -1749,6 +1904,52 @@ namespace TunnelBoringMod
 
                         order.Add(cell);
                         changes[cell] = new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir);
+                    }
+                }
+            }
+
+            // The hallway to the tunnel: lined on its walls, floor and ceiling (all but the cell at the tunnel mouth), with the door in that last cell.
+            if (job.HallLen > 0 && job.HallFace >= 0)
+            {
+                var hc = new Vector3i(center.x, job.HallY, center.z);
+                for (var k = 3; job.Lining > 0 && k <= job.HallLen + 1; k++)
+                {
+                    for (var l = -1; l <= 1; l++)
+                    {
+                        for (var dy = -1; dy <= 2; dy++)
+                        {
+                            if (l == 0 && (dy == 0 || dy == 1))
+                            {
+                                continue; // the walkway itself
+                            }
+
+                            var wc = ShaftCell(hc, job.HallFace, l, k, job.HallY + dy);
+                            if (wc.y < 1 || world.GetChunkFromWorldPos(wc) == null || changes.ContainsKey(wc))
+                            {
+                                continue;
+                            }
+
+                            var wbv = world.GetBlock(wc);
+                            if (!IsSolidGround(wbv) || IsLiningBlock(wbv) || (wbv.Block.blockMaterial != null && wbv.Block.blockMaterial.id == "Mbedrock"))
+                            {
+                                continue;
+                            }
+
+                            order.Add(wc);
+                            changes[wc] = new BlockChangeInfo(wc, cube, MarchingCubes.DensityAir);
+                        }
+                    }
+                }
+
+                var doorCell = ShaftCell(hc, job.HallFace, 0, job.HallLen + 2, job.HallY); // the tunnel end of the hallway
+                if (job.Door > 0 && world.GetChunkFromWorldPos(doorCell) != null && world.GetBlock(doorCell).isair)
+                {
+                    var door = PayDoor(world, job);
+                    if (!door.isair)
+                    {
+                        door.rotation = (byte)(((job.HallFace + DoorRotation) % 4 + 4) % 4);
+                        order.Add(doorCell); // the upper half is added by the block itself (a 1 x 2 multi-block)
+                        changes[doorCell] = new BlockChangeInfo(doorCell, door, MarchingCubes.DensityAir);
                     }
                 }
             }
@@ -2439,6 +2640,12 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The solid lining block for the job's material (the mod's own block if the vanilla shape is missing).</summary>
+        /// <summary>A shaft drill that was handed a manhole by a tunnel job (it starts underground, beside the tunnel, not at the surface).</summary>
+        private static bool FromTunnel(BoreJob job)
+        {
+            return job.ParentId != 0 && job.HallLen > 0;
+        }
+
         private static BlockValue LiningCube(BoreJob job)
         {
             var bv = Block.GetBlockValue(job.Lining == 2 ? "concreteShapes:cube" : job.Lining == 1 ? "cobblestoneShapes:cube" : LiningBlock);
@@ -2564,6 +2771,106 @@ namespace TunnelBoringMod
 
             return "Lining cells: " + LiningAvailable(bag, 1) / LiningPerCell + " cobblestone, " + LiningAvailable(bag, 2) / LiningPerCell + " concrete\n"
                 + "Frames: " + wood / (WoodPerTimber * 7) + "   Torches: " + torches + "   Ladders: " + ladders + "   Hatches: " + hatches;
+        }
+
+        private static bool RecipeUnlocked(string name, EntityPlayer owner)
+        {
+            if (owner == null)
+            {
+                return false;
+            }
+
+            foreach (var r in CraftingManager.GetAllRecipes())
+            {
+                if (r.GetName() == name)
+                {
+                    return r.IsUnlocked(owner);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The door for the hallway, paid from the supply bag: a door item, else its materials (wood 10 wood, iron 10 forged iron, steel vault door 10 steel + 10 springs + 10 mechanical parts, if the owner can craft it). Air if it cannot be paid.</summary>
+        private static BlockValue PayDoor(World world, BoreJob job)
+        {
+            var tier = job.Door;
+            var blockName = tier == 1 ? "oldWoodDoor" : tier == 2 ? "ironDoorWhite" : "vaultDoor01";
+            var itemName = tier == 1 ? "oldWoodDoor" : tier == 2 ? "ironDoorBlockVariantHelper" : "vaultDoor01";
+            var door = Block.GetBlockValue(blockName);
+            if (door.isair)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Door block not found ({blockName})");
+                return BlockValue.Air;
+            }
+
+            var bag = SupplyBag(world, job, out var vehicle);
+            if (bag == null)
+            {
+                return door;
+            }
+
+            var changed = false;
+            var paid = false;
+            var what = tier == 1 ? "a wood door (or " + DoorMaterialCost + " wood)"
+                : tier == 2 ? "an iron door (or " + DoorMaterialCost + " forged iron)"
+                : "a vault door (or " + DoorMaterialCost + " each of forged steel, springs and mechanical parts)";
+            var item = ItemClass.GetItem(itemName);
+            if (item != null && bag.GetItemCount(item) >= 1 && bag.DecItem(item, 1) == 1)
+            {
+                paid = true;
+                changed = true;
+            }
+            else if (tier == 3)
+            {
+                var owner = world.GetEntity(job.OwnerEntityId) as EntityPlayer;
+                if (!RecipeUnlocked("vaultDoor01", owner))
+                {
+                    what = "a vault door (the recipe is not unlocked, and none is in storage)";
+                }
+                else
+                {
+                    var parts = new[] { ItemClass.GetItem("resourceForgedSteel"), ItemClass.GetItem("resourceSpring"), ItemClass.GetItem("resourceMechanicalParts") };
+                    var enough = true;
+                    foreach (var part in parts)
+                    {
+                        enough = enough && part != null && CountWithBundles(bag, part) >= DoorMaterialCost;
+                    }
+
+                    if (enough)
+                    {
+                        foreach (var part in parts)
+                        {
+                            TakeItems(bag, part, DoorMaterialCost, ref changed);
+                        }
+
+                        paid = true;
+                    }
+                }
+            }
+            else
+            {
+                var material = ItemClass.GetItem(tier == 1 ? "resourceWood" : "resourceForgedIron");
+                if (material != null && EnsureLoose(bag, material, DoorMaterialCost, ref changed) && bag.DecItem(material, DoorMaterialCost) == DoorMaterialCost)
+                {
+                    paid = true;
+                    changed = true;
+                }
+            }
+
+            if (changed && vehicle != null)
+            {
+                vehicle.SetBagModified();
+            }
+
+            if (!paid)
+            {
+                AddEvent("Job " + job.Id + ": no door placed, out of " + what);
+                Notify(job.OwnerEntityId, "No door was placed on the shaft hallway: out of " + what + ".");
+                return BlockValue.Air;
+            }
+
+            return door;
         }
 
         // ---- supplies for shafts: ladders and the hatch come from the carrier's storage (or the owner's backpack) ----

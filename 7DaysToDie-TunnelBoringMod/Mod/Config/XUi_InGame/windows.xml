@@ -1,11 +1,11 @@
 <configs>
 	<append xpath="/windows">
-		<window name="windowTbm" width="603" height="780" pos="-300, 395" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+		<window name="windowTbm" width="603" height="830" pos="-300, 420" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
 			<rect name="header" height="43" depth="1">
 				<headerbg />
 				<label style="header.name" text="{tbmtitle}" width="550" />
 			</rect>
-			<rect name="content" pos="0,-46" height="736" depth="1">
+			<rect name="content" pos="0,-46" height="786" depth="1">
 				<sprite depth="8" name="backgroundMain" sprite="menu_empty3px" pos="0,0" width="603" color="[black]" type="sliced" fillcenter="false" />
 				<sprite color="[darkGrey]" type="sliced" />
 
@@ -39,7 +39,9 @@
 					<label depth="3" pos="316,-332" width="80" height="30" font_size="24" text="Hall" />
 					<combobox depth="3" name="cbxManHall" pos="390,-330" width="200" height="32" type="ComboBoxInt" value_min="0" value_max="24" value_increment="1" value_wrap="false" />
 					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" text="Lining" />
-					<combobox depth="3" name="cbxManLining" pos="170,-370" width="300" height="32" type="ComboBoxList`1[System.String]" values="Default,None,Cobblestone,Concrete" value_wrap="true" />
+					<combobox depth="3" name="cbxManLining" pos="170,-370" width="200" height="32" type="ComboBoxList`1[System.String]" values="Default,None,Cobblestone,Concrete" value_wrap="true" />
+					<label depth="3" pos="386,-372" width="80" height="30" font_size="24" text="Door" />
+					<combobox depth="3" name="cbxManDoor" pos="460,-370" width="130" height="32" type="ComboBoxList`1[System.String]" values="None,Wood,Iron,Steel" value_wrap="true" />
 				</rect>
 				<rect name="grpTurn" depth="3" pos="0,0" width="603" height="400" visible="{tbmturn}">
 					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" text="Side" />
@@ -79,7 +81,9 @@
 
 				<simplebutton name="btnStart" depth="3" pos="12,-686" width="180" height="42" caption="START" font_size="30" />
 				<simplebutton name="btnStop" depth="3" pos="211,-686" width="180" height="42" caption="STOP" font_size="30" />
-				<simplebutton name="btnClose" depth="3" pos="410,-686" width="180" height="42" caption="CLOSE" font_size="30" />
+				<simplebutton name="btnResume" depth="3" pos="410,-686" width="180" height="42" caption="RESUME" font_size="30" />
+				<simplebutton name="btnClear" depth="3" pos="12,-736" width="284" height="42" caption="CLEAR" font_size="30" />
+				<simplebutton name="btnClose" depth="3" pos="307,-736" width="284" height="42" caption="CLOSE" font_size="30" />
 			</rect>
 		</window>
 	</append>

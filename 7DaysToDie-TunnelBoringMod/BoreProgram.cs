@@ -25,6 +25,7 @@ namespace TunnelBoringMod
         public int Length;           // Go: metres; Slope: horizontal metres; 0 = until stopped
         public int ManSide;          // Manhole: which side of the tunnel the shaft goes: 0 auto, 1 left, 2 right
         public int ManHall;          // Manhole: metres of hallway between the tunnel and the shaft (0 = the minimum, BoreProgram.MinHallway)
+        public int ManDoor;          // Manhole: a door at the tunnel end of the hallway: 0 none, 1 wood, 2 iron, 3 steel (vault door)
         public int ManLining = -1;   // Manhole: -1 the job's default, 0 none, 1 cobblestone, 2 concrete
 
         public bool Unlimited => Length == 0 && Kind != SegmentKind.Turn;
@@ -200,7 +201,7 @@ namespace TunnelBoringMod
                 }
 
                 seg = new Segment { Kind = SegmentKind.Go, Dir = DirFromCode(m.Groups[1].Value), Length = mlen };
-                bool sideSet = false, hallSet = false, liningSet = false;
+                bool sideSet = false, hallSet = false, liningSet = false, doorSet = false;
                 foreach (var opt in m.Groups[3].Value.Split(new[] { ':' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     var o = opt.ToUpperInvariant();
@@ -209,6 +210,11 @@ namespace TunnelBoringMod
                     {
                         seg.ManSide = o == "L" ? 1 : o == "R" ? 2 : 0;
                         sideSet = true;
+                    }
+                    else if ((o == "DW" || o == "DI" || o == "DS" || o == "D-") && !doorSet)
+                    {
+                        seg.ManDoor = o == "DW" ? 1 : o == "DI" ? 2 : o == "DS" ? 3 : 0;
+                        doorSet = true;
                     }
                     else if ((o == "S" || o == "C" || o == "-") && !liningSet)
                     {
@@ -228,7 +234,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        error = "bad manhole option ':" + opt + "' in '" + token + "' (side L R A, hallway " + MinHallway + "-" + MaxHallway + ", lining s c -)";
+                        error = "bad manhole option ':" + opt + "' in '" + token + "' (side L R A, hallway " + MinHallway + "-" + MaxHallway + ", lining s c -, door dw di ds)";
                         return false;
                     }
                 }
@@ -336,6 +342,11 @@ namespace TunnelBoringMod
                             if (s.ManHall > 0)
                             {
                                 sb.Append(':').Append(s.ManHall);
+                            }
+
+                            if (s.ManDoor != 0)
+                            {
+                                sb.Append(s.ManDoor == 1 ? ":dw" : s.ManDoor == 2 ? ":di" : ":ds");
                             }
 
                             if (s.ManLining >= 0)

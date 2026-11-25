@@ -16,10 +16,11 @@ namespace TunnelBoringMod
         private int supportEvery;
         private int torchEvery;
         private int lining;
+        private int action = -1; // 2 resume, 3 clear; otherwise start / stop by the flag
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
-        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0)
+        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1)
         {
             pos = _pos;
             start = _start;
@@ -29,6 +30,7 @@ namespace TunnelBoringMod
             supportEvery = _supportEvery;
             torchEvery = _torchEvery;
             lining = _lining;
+            action = _action;
             return this;
         }
 
@@ -42,6 +44,7 @@ namespace TunnelBoringMod
             supportEvery = _reader.ReadInt32();
             torchEvery = _reader.ReadInt32();
             lining = _reader.ReadInt32();
+            action = _reader.ReadInt32();
         }
 
         public override void write(PooledBinaryWriter _writer)
@@ -57,6 +60,7 @@ namespace TunnelBoringMod
             w.Write(supportEvery);
             w.Write(torchEvery);
             w.Write(lining);
+            w.Write(action);
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)
@@ -85,7 +89,15 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (start)
+            if (action == 2)
+            {
+                BoringJobs.Resume(carrierId, pos, player.entityId);
+            }
+            else if (action == 3)
+            {
+                BoringJobs.ClearHalted(carrierId, pos, player.entityId);
+            }
+            else if (start)
             {
                 if (program.Length > BoreProgram.MaxTextLength)
                 {

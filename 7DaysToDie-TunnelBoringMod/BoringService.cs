@@ -82,6 +82,27 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Resume (action 2) or clear (action 3) a stopped program.</summary>
+        public static void RequestHalted(Vector3i pos, EntityPlayerLocal player, int carrierId, int action)
+        {
+            if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                if (action == 2)
+                {
+                    BoringJobs.Resume(carrierId, pos, player.entityId);
+                }
+                else
+                {
+                    BoringJobs.ClearHalted(carrierId, pos, player.entityId);
+                }
+            }
+            else
+            {
+                SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0, carrierId, 0, 0, 0, action));
+            }
+        }
+
         public static void RequestStop(Vector3i pos, int carrierId = 0)
         {
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
