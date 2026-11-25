@@ -14,11 +14,11 @@ namespace TunnelBoringMod
     [Preserve]
     public class XUiC_TbmWindow : XUiController
     {
-        private static readonly string[] DirNames = { "Forward", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest", "Up", "Down" };
+        private static readonly string[] DirNames = { "Forward", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
         private static readonly GoDir[] DirValues =
         {
             GoDir.Forward, GoDir.North, GoDir.NorthEast, GoDir.East, GoDir.SouthEast, GoDir.South,
-            GoDir.SouthWest, GoDir.West, GoDir.NorthWest, GoDir.Up, GoDir.Down,
+            GoDir.SouthWest, GoDir.West, GoDir.NorthWest,
         };
 
         private static Vector3i consolePos;
@@ -34,8 +34,8 @@ namespace TunnelBoringMod
         private bool needRefresh;
 
         private XUiC_TextInput program;
-        private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxRise, cbxRun, cbxSlopeLen;
+        private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxAngle, cbxRadius, cbxSlopeLen;
 
         private string check = "";
         private string status = "";
@@ -79,8 +79,7 @@ namespace TunnelBoringMod
             cbxManLen = Int("cbxManLen");
             cbxAngle = Int("cbxAngle");
             cbxRadius = Int("cbxRadius");
-            cbxRise = Int("cbxRise");
-            cbxRun = Int("cbxRun");
+            cbxGrade = List("cbxGrade");
             cbxSlopeLen = Int("cbxSlopeLen");
 
             cbxGoLen.CustomValueFormatter = LenText;
@@ -104,8 +103,7 @@ namespace TunnelBoringMod
             cbxSlopeLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxSlopeLen.Value);
             cbxAngle.OnValueChanged += (_, o, n) => Edit(s => s.Angle = (int)cbxAngle.Value);
             cbxRadius.OnValueChanged += (_, o, n) => Edit(s => s.Radius = (int)cbxRadius.Value);
-            cbxRise.OnValueChanged += (_, o, n) => Edit(s => { s.Rise = (int)cbxRise.Value; if (s.Run < s.Rise) { s.Run = s.Rise; } });
-            cbxRun.OnValueChanged += (_, o, n) => Edit(s => { s.Run = (int)cbxRun.Value; if (s.Rise > s.Run) { s.Rise = s.Run; } });
+            cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
             Hook("btnSegPrev", () => Select(sel - 1));
@@ -129,7 +127,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxRise", "cbxRun", "cbxSlopeLen" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxAngle", "cbxRadius", "cbxSlopeLen" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
@@ -387,6 +385,7 @@ namespace TunnelBoringMod
             }
 
             change(draft);
+            BoreProgram.ClampAscent(draft);
             needRefresh = true;
             RefreshBindings();
         }
@@ -586,8 +585,7 @@ namespace TunnelBoringMod
                     break;
                 default:
                     cbxAscend.SelectedIndex = s.Ascend ? 1 : 0;
-                    cbxRise.Value = s.Rise;
-                    cbxRun.Value = s.Run;
+                    cbxGrade.SelectedIndex = Math.Max(0, Array.IndexOf(BoreProgram.GradeRuns, s.Run));
                     cbxSlopeLen.Value = s.Length;
                     break;
             }

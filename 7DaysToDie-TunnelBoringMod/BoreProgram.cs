@@ -42,6 +42,37 @@ namespace TunnelBoringMod
         private const int MinRadius = 3;
         private const int MaxRadius = 64;
 
+        /// <summary>Allowed slope grades are 1:run for these runs, gentlest first (1:8 about 7 degrees, 1:1 is 45 degrees).</summary>
+        public static readonly int[] GradeRuns = { 8, 6, 4, 3, 2, 1 };
+
+        /// <summary>The TBM is a big machine: it may climb at most 1 m per 3 m of horizontal travel (about 18 degrees). Diving may go to 1:1.</summary>
+        public const int MaxAscentRun = 3;
+
+        public static bool IsGrade(int rise, int run, bool ascend)
+        {
+            return rise == 1 && Array.IndexOf(GradeRuns, run) >= 0 && (!ascend || run >= MaxAscentRun);
+        }
+
+        /// <summary>Pull a slope back to a legal grade (used by the window so values never go illegal).</summary>
+        public static void ClampAscent(Segment s)
+        {
+            if (s.Kind != SegmentKind.Slope)
+            {
+                return;
+            }
+
+            s.Rise = 1;
+            if (Array.IndexOf(GradeRuns, s.Run) < 0)
+            {
+                s.Run = 4;
+            }
+
+            if (s.Ascend && s.Run < MaxAscentRun)
+            {
+                s.Run = MaxAscentRun;
+            }
+        }
+
         private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex TurnRx = new Regex(@"^([LR])(\d+)/(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D|MD|MU|M)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -101,9 +132,16 @@ namespace TunnelBoringMod
             {
                 var rise = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
                 var run = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
-                if (rise < 1 || run < 1 || rise > run || run > 64)
+                var ascending = char.ToUpperInvariant(m.Groups[1].Value[0]) == 'U';
+                if (rise != 1 || Array.IndexOf(GradeRuns, run) < 0)
                 {
-                    error = "bad slope '" + token + "' (rise must be 1..run, run max 64; 1:1 is 45 degrees)";
+                    error = "bad slope '" + token + "': the grade must be one of 1:8 1:6 1:4 1:3 1:2 1:1";
+                    return false;
+                }
+
+                if (ascending && run < MaxAscentRun)
+                {
+                    error = "'" + token + "' climbs too steeply: the TBM climbs at most 1:" + MaxAscentRun + " (use a manhole M for vertical shafts)";
                     return false;
                 }
 
@@ -155,7 +193,14 @@ namespace TunnelBoringMod
                     return false;
                 }
 
-                seg = new Segment { Kind = SegmentKind.Go, Dir = DirFromCode(m.Groups[1].Value), Length = length };
+                var dir = DirFromCode(m.Groups[1].Value);
+                if (dir == GoDir.Up || dir == GoDir.Down)
+                {
+                    error = "'" + token + "': the TBM does not dig vertical shafts; use a manhole (M up, MD down) or a slope like D1:4x*";
+                    return false;
+                }
+
+                seg = new Segment { Kind = SegmentKind.Go, Dir = dir, Length = length };
                 return true;
             }
 
@@ -256,7 +301,7 @@ namespace TunnelBoringMod
             new Preset { Name = "Straight 100 m (facing)", Text = "F100" },
             new Preset { Name = "North 1000 m", Text = "N1000" },
             new Preset { Name = "Descend 1:4 to bedrock", Text = "F5 D1:4x*" },
-            new Preset { Name = "Shaft down to bedrock", Text = "D*" },
+            new Preset { Name = "Manhole down to bedrock", Text = "MD*" },
             new Preset { Name = "Left 90 curve (r8), then 50 m", Text = "L90/8 F50" },
             new Preset { Name = "Right 90 curve (r8), then 50 m", Text = "R90/8 F50" },
         };

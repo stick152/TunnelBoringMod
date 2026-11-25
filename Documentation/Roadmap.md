@@ -103,7 +103,7 @@ First slice built and play-tested 2026-11-24 (UI entry, job, storage capture, dr
 - [ ] Support progression: wood supports, ladders and torches at intervals first; concrete/steel lining on upgrade.
 - [ ] Construction tools line (terrain leveler, trencher, ramp builder, backfill, pad).
 - [ ] Smooth machine movement: vanilla-vehicle (minibike) carrier moved by our code (kinematic spike works, see `Modules.md`). Next: drive it along the boring path with the cutting in step, rider/passenger test, console on the vehicle.
-- [ ] Limit the TBM's ascent angle and remove plain vertical `U`/`D` from the TBM; shafts up **or down** from a tunnel come only from the Manhole Drill (connects multi-layer tunnels).
+- [x] Limit the TBM's ascent angle (slopes use a fixed grade list 1:8 1:6 1:4 1:3 1:2 1:1; climbing max 1:3, about 18 degrees; diving up to 1:1) and remove plain vertical `U`/`D` from the TBM (parser rejects them, window no longer offers Up/Down). Shafts up **or down** from a tunnel come only from the Manhole Drill (`M`/`MD`). Built 2026-11-24, untested in game.
 - [ ] Recipes, progression, unlocks, power/fuel.
 - [ ] Material costs (supports, lining, ladders, hatches, rail pieces).
 

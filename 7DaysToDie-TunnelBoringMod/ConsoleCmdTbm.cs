@@ -4,7 +4,7 @@ using System.Text;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// F1 console: "tbm program N100 NE50 D5" sets a custom program for the next Start, "tbm list" shows presets,
+    /// F1 console: "tbm program N100 NE50 MD*" sets a custom program for the next Start, "tbm list" shows presets,
     /// "tbm select &lt;n&gt;" picks one, "tbm status" lists running jobs (server / single-player only).
     /// </summary>
     public class ConsoleCmdTbm : ConsoleCmdAbstract
@@ -17,9 +17,9 @@ namespace TunnelBoringMod
 
         public override string getHelp()
         {
-            return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 D5 L90/8 F50 D1:4x*\n" +
-                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; U/D vertical;\n" +
-                   "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope (rise<=run)\n" +
+            return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
+                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down;\n" +
+                   "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
                    "tbm status           - show running jobs (server / single-player)\n" +

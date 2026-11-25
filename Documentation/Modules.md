@@ -3,7 +3,7 @@
 Planning document. Nothing here is built yet unless marked. Status lives in `Roadmap.md`; engine findings in `Design.md`.
 
 ## Principles
-- **The TBM is a large machine that bores a tunnel and nothing else.** Forward, turns and slopes only, with a **limit on how steeply it can ascend** (decision 2026-11-24; the limit value is TBD, today the slope token allows up to 45 degrees). It never digs vertical shafts, and the plain vertical `U`/`D` tokens are to be removed from the TBM. Vertical travel comes only from the Manhole Drill. (Today's `M`/`MD` tokens are the prototype of the shaft logic; they move to the manhole drill below.)
+- **The TBM is a large machine that bores a tunnel and nothing else.** Forward, turns and slopes only, with a **limit on how steeply it can ascend** (decision 2026-11-24; limit set 2026-11-24: climb at most 1:3, about 18 degrees; diving still allows up to 1:1). It never digs vertical shafts, and the plain vertical `U`/`D` tokens are to be removed from the TBM. Vertical travel comes only from the Manhole Drill. (Today's `M`/`MD` tokens are the prototype of the shaft logic; they move to the manhole drill below.)
 - Capabilities come from **modules** (mounted add-ons) and **upgrades** (tiers), not from one do-everything block. Each module is a separate vanilla-style block/item with its own recipe and unlock.
 - Everything that places or removes blocks runs through the shared **BoringJobs core** (server-authoritative, persisted, staged placement). New machines reuse the stability findings (staged cap, bottom-up lining, `StabilityFull` blocks, `DensityAir`).
 - Costs come from machine storage (Phase 3). Until then everything is free.

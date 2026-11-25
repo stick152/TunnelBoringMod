@@ -34,9 +34,9 @@ Target: 7 Days to Die V3.4 (b10), Unity 2022.3.62, Mono, net48 DLL mod + Harmony
 
 ## Program syntax (Phase 2a)
 Tokens separated by spaces, e.g. `N1000 NE500 D5 L90/8 F50 D1:4x*`.
-- `N NE E SE S SW W NW` + metres or `*` (until stopped): absolute compass heading. `F` = keep heading. `U`/`D` + metres or `*`: vertical.
+- `N NE E SE S SW W NW` + metres or `*` (until stopped): absolute compass heading. `F` = keep heading. `U`/`D` + metres are no longer accepted (vertical shafts are manholes `M`/`MD`); slopes are `U`/`D1:<run>x<metres|*>` with run 8, 6, 4, 3, 2 or 1 only; climbing is limited to 1:3.
 - `L`/`R` + `degrees/radius`: arc turn relative to the current heading (radius 3-64).
-- `U`/`D` + `rise:run` + `x` + metres or `*`: slope along the current heading (rise <= run, so up to 45 degrees; 1:4 is ~14 degrees). Length counts horizontal metres.
+- `U`/`D` + `rise:run` + `x` + metres or `*`: slope along the current heading (fixed grades only: 1:8, 1:6, 1:4, 1:3, 1:2, 1:1; 1:1 is 45 degrees). Length counts horizontal metres.
 - Nothing may follow an until-stopped (`*`) segment. Lengths are metric (a 10 m diagonal is about 7 cells each way).
 - Stop conditions: program complete, bedrock block or y < 3, trader area / land claim (`World.CanPlaceBlockAt`), water ahead, console removed, job length cap (4000 m).
 - **Pause rule (decided):** the machine runs only while a player is within 48 m of it; otherwise it pauses and resumes when a player returns. No chunk force-loading (`ChunkManager.AddChunkObserver` exists if ever wanted).
