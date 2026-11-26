@@ -53,6 +53,10 @@ namespace TunnelBoringMod
         public bool Lining;      // line the tunnel walls around this cell
         public bool Bevel;       // this lining order is in a long flat straight stretch: bevel the long edges too
         public bool Diag;        // a torch on a diagonal run: Step is the diagonal heading
+        public bool FloorRamp;   // a rail-grade floor ramp (RampRun pieces of ramp6m0k / ramp8m0k): Cell is the first column of the new level, Step the heading
+        public int RampRun;
+        public bool RampAscend;
+        public bool NoSmooth;    // a lining order on a rail-grade slope: the floor ramps replace the 45 degree staircase smoothing
         public int ReleaseStep;  // place it when the job has bored this many cells
         public Vector3i Step;    // one cell along the tunnel (torches slide along it when the spot is taken by a frame)
         public int Tries;
@@ -2436,7 +2440,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// The hallway to a shaft beside this tunnel, outside the tunnel's own bore: the wall strip (five cells wide) from the tunnel
+        /// The hallway to a shaft beside this tunnel, outside the tunnel's own bore: the walkway strip (one cell wide, two high) from the tunnel
         /// wall to the shaft. The tunnel lining leaves it alone because the hallway is carved through it; the rest of the tunnel
         /// next to a shaft (floor, ceiling, walls beside the hallway) is lined like everywhere else.
         /// </summary>
@@ -2447,9 +2451,9 @@ namespace TunnelBoringMod
             {
                 var from = spot.Key;
                 var to = spot.Value;
-                if (Math.Abs(cell.y - from.y) > 6)
+                if (cell.y - from.y < 0 || cell.y - from.y > 1)
                 {
-                    continue;
+                    continue; // only the two layers of the walkway are carved by the hallway; everything else around it is lined like the rest of the tunnel
                 }
 
                 int along, perp, length;
@@ -2466,7 +2470,7 @@ namespace TunnelBoringMod
                     length = Math.Abs(to.z - from.z);
                 }
 
-                if (along >= hw + 1 && along <= length && perp <= 2)
+                if (along >= hw + 1 && along <= length && perp == 0)
                 {
                     return true;
                 }
@@ -2533,14 +2537,26 @@ namespace TunnelBoringMod
                 // Edge bevels only go in a long flat straight stretch: in curves and on slopes the ramps pile up into slabs and the
                 // runs end in loose triangles, so there the staircase smoothing alone is used.
                 var flatStraight = cardinal && job.StraightRun >= 2 * job.Profile.HalfWidth + 3 && job.Steps - job.LastYStep > 2 * job.Profile.HalfWidth + 3;
-                var lining = new SupplyOrder { Cell = to, Lining = true, Bevel = BevelEdges && job.Bevel && flatStraight, ReleaseStep = job.Steps + LiningLag, Step = dir };
-                var at = job.SupplyQueue.Count;
-                while (at > 0 && job.SupplyQueue[at - 1].ReleaseStep > lining.ReleaseStep)
+                // Rail-grade slopes (1:6 and 1:8) get floor ramps of the vanilla ramp6m0k / ramp8m0k pieces where the rail ramps will sit,
+                // so the 45 degree staircase smoothing is left out there.
+                var stepSeg = job.Walker.StepSegment;
+                var railRun = stepSeg != null && stepSeg.Kind == SegmentKind.Slope && (stepSeg.Run == 6 || stepSeg.Run == 8) ? stepSeg.Run : 0;
+                var lining = new SupplyOrder { Cell = to, Lining = true, Bevel = BevelEdges && job.Bevel && flatStraight, ReleaseStep = job.Steps + LiningLag, Step = dir, NoSmooth = railRun > 0 };
+                InsertByRelease(job, lining);
+                if (railRun > 0 && to.y != from.y)
                 {
-                    at--;
+                    var rad = job.Walker.Yaw * Math.PI / 180.0;
+                    int hx = (int)Math.Round(Math.Sin(rad)), hz = (int)Math.Round(Math.Cos(rad));
+                    if (Math.Abs(hx) + Math.Abs(hz) == 1)
+                    {
+                        // The new level's floor starts HalfWidth cells behind the machine (the bore reaches back that far). The ramp lies on
+                        // the low side of that step: before it when climbing (already bored), after it when diving (bored RunLength cells on).
+                        var ascend = to.y > from.y;
+                        var hw = job.Profile.HalfWidth;
+                        var first = new Vector3i(to.x - hw * hx, ascend ? from.y : to.y, to.z - hw * hz);
+                        InsertByRelease(job, new SupplyOrder { Cell = first, FloorRamp = true, RampRun = railRun, RampAscend = ascend, Step = new Vector3i(hx, 0, hz), ReleaseStep = job.Steps + LiningLag + (ascend ? 0 : railRun) });
+                    }
                 }
-
-                job.SupplyQueue.Insert(at, lining);
             }
 
             var alongX = dx != 0;
@@ -2582,6 +2598,17 @@ namespace TunnelBoringMod
             }
         }
 
+        private static void InsertByRelease(BoreJob job, SupplyOrder order)
+        {
+            var at = job.SupplyQueue.Count;
+            while (at > 0 && job.SupplyQueue[at - 1].ReleaseStep > order.ReleaseStep)
+            {
+                at--;
+            }
+
+            job.SupplyQueue.Insert(at, order);
+        }
+
         /// <summary>Place the queued frames and torches that are due. Returns false while the machine must wait for supplies.</summary>
         private static bool ProcessSupplies(World world, BoreJob job, EntityVehicle carrier, bool final)
         {
@@ -2602,10 +2629,21 @@ namespace TunnelBoringMod
                 }
 
                 var changes = new List<BlockChangeInfo>();
-                if (order.Lining)
+                if (order.Lining || order.FloorRamp)
                 {
-                    var cells = BuildTunnelLining(world, job, order.Cell, order.Step, changes);
-                    cells += BuildSmoothing(world, job, order.Cell, order.Step, order.Bevel, changes);
+                    int cells;
+                    if (order.FloorRamp)
+                    {
+                        cells = BuildFloorRamp(world, job, order, changes);
+                    }
+                    else
+                    {
+                        cells = BuildTunnelLining(world, job, order.Cell, order.Step, changes);
+                        if (!order.NoSmooth)
+                        {
+                            cells += BuildSmoothing(world, job, order.Cell, order.Step, order.Bevel, changes);
+                        }
+                    }
 
                     if (cells > 0)
                     {
@@ -3484,6 +3522,126 @@ namespace TunnelBoringMod
 
             FitCache[key] = best;
             Log.Out($"[{TunnelBoringModApi.ModId}] Frame fit: smoothing template {index} (axis {t.Axis.x}{t.Axis.y}{t.Axis.z}, a {t.A.x},{t.A.y},{t.A.z}, b {t.B.x},{t.B.y},{t.B.z}): " + (best.isair ? "no usable shape" : bestName + ", error " + bestErr.ToString("0.000")));
+            return best;
+        }
+
+        /// <summary>
+        /// The floor ramp of a rail-grade step: RampRun pieces (ramp6m01..06 or ramp8m01..08), each rising 1/RampRun, across the bore width
+        /// on the low side of the step, the tallest piece against the step so the ramp meets the upper floor flush. Returns the pieces placed.
+        /// </summary>
+        private static int BuildFloorRamp(World world, BoreJob job, SupplyOrder order, List<BlockChangeInfo> changes)
+        {
+            var h = order.Step;
+            var hw = job.Profile.HalfWidth;
+            var run = order.RampRun;
+            var mat = TunnelMat(job);
+            var perp = new Vector3i(-h.z, 0, h.x);
+            var rising = order.RampAscend ? h : new Vector3i(-h.x, 0, -h.z);
+            var count = 0;
+            for (var k = 1; k <= run; k++)
+            {
+                var piece = FitFloorRamp(mat, run, k, rising.x, rising.z);
+                if (piece.isair)
+                {
+                    continue;
+                }
+
+                var along = order.RampAscend ? -(run - k + 1) : run - k;
+                for (var l = -hw; l <= hw; l++)
+                {
+                    var c = new Vector3i(order.Cell.x + along * h.x + l * perp.x, order.Cell.y, order.Cell.z + along * h.z + l * perp.z);
+                    if (world.GetChunkFromWorldPos(c) == null || !world.GetBlock(c).isair || NearAnyShaft(job, c))
+                    {
+                        continue;
+                    }
+
+                    changes.Add(new BlockChangeInfo(c, piece, MarchingCubes.DensityAir));
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>Piece k of the rail-grade ramp of the given run, rotated so its height rises toward (ux, uz); fitted by its real mesh (cached).</summary>
+        private static BlockValue FitFloorRamp(int mat, int run, int k, int ux, int uz)
+        {
+            var prefix = FramePrefix[mat];
+            var key = "floorramp" + prefix + run + "," + k + "," + ux + "," + uz;
+            BlockValue cached;
+            if (FitCache.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var u = new Vector3(ux, 0, uz);
+            var p = new Vector3(-uz, 0, ux);
+            var lowTop = -0.5f + (k - 1f) / run;
+            var highTop = -0.5f + (float)k / run;
+            var corners = new List<Vector3>();
+            foreach (var pp in new[] { -0.5f, 0.5f })
+            {
+                corners.Add(u * 0.5f + p * pp + Vector3.up * -0.5f);
+                corners.Add(u * -0.5f + p * pp + Vector3.up * -0.5f);
+                corners.Add(u * 0.5f + p * pp + Vector3.up * highTop);
+                corners.Add(u * -0.5f + p * pp + Vector3.up * lowTop);
+            }
+
+            var name = prefix + ":ramp" + run + "m0" + k;
+            var best = BlockValue.Air;
+            var bestErr = float.MaxValue;
+            var points = MeshPoints(name);
+            var bv = Block.GetBlockValue(name);
+            if (points.Count > 0 && !bv.isair)
+            {
+                for (var r = 0; r < 24; r++)
+                {
+                    var q = BlockShapeNew.rotationsToQuats[r];
+                    var spread = 0f;
+                    var near = new float[corners.Count];
+                    for (var i = 0; i < near.Length; i++)
+                    {
+                        near[i] = 9f;
+                    }
+
+                    foreach (var p0 in points)
+                    {
+                        var pr = q * p0;
+                        var d = 9f;
+                        for (var i = 0; i < corners.Count; i++)
+                        {
+                            var di = (pr - corners[i]).sqrMagnitude;
+                            near[i] = Math.Min(near[i], di);
+                            d = Math.Min(d, di);
+                        }
+
+                        spread += d;
+                    }
+
+                    var err = spread / points.Count;
+                    foreach (var n in near)
+                    {
+                        err += n;
+                    }
+
+                    if (err < bestErr)
+                    {
+                        bestErr = err;
+                        best = bv;
+                        best.rotation = (byte)r;
+                    }
+                }
+            }
+
+            var report = name + " rising (" + ux + "," + uz + "): " + (best.isair ? "shape not found or has no mesh" : "rotation " + best.rotation + ", error " + bestErr.ToString("0.000"));
+            if (!best.isair && bestErr > MaxFitError)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Floor ramp fit is too poor, piece skipped: {report}");
+                best = BlockValue.Air;
+            }
+
+            FitCache[key] = best;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Frame fit: floor ramp {report}");
             return best;
         }
 

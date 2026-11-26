@@ -39,6 +39,7 @@ namespace TunnelBoringMod
         public double X, Y, Z, Yaw;
         public Cell Current;
         public bool Done;
+        public Segment StepSegment;      // the segment the most recent micro-step belonged to (the cell that just changed came from it)
         public double Pitch;             // degrees, for display
         public long CellsWalked;
         public bool LastWasManhole;      // the last cell returned by TryNext came from an M (manhole) segment
@@ -127,6 +128,7 @@ namespace TunnelBoringMod
         private void MicroStep()
         {
             var seg = program.Segments[SegIndex];
+            StepSegment = seg;
             switch (seg.Kind)
             {
                 case SegmentKind.Go:
