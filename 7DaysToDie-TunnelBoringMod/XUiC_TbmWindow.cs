@@ -38,6 +38,8 @@ namespace TunnelBoringMod
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel;
         private float tallyAt = -10f;
+        private string liveText = "", previewText = "";
+        private float liveProgress, refreshAt;
         private string haltedText = "";
         private string tallyText = "";
         private static int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete
@@ -338,6 +340,12 @@ namespace TunnelBoringMod
         {
             base.Update(_dt);
             HoldRepeat(_dt);
+            if (Time.time - refreshAt > 1f)
+            {
+                refreshAt = Time.time;
+                RefreshBindings(); // the live strip and the supply lights follow the machine
+            }
+
             if (needRefresh)
             {
                 needRefresh = false;
@@ -694,7 +702,7 @@ namespace TunnelBoringMod
 
             cbxGoLen.incrementSize = step;
             cbxManLen.incrementSize = step;
-            cbxSlopeLen.incrementSize = step;
+            cbxSlopeLen.incrementSize = draft.Kind == SegmentKind.Slope ? draft.Run : step; // slopes go in whole runs
         }
 
         // ---- view ----
@@ -736,6 +744,7 @@ namespace TunnelBoringMod
                     cbxAscend.SelectedIndex = s.Ascend ? 1 : 0;
                     cbxGrade.SelectedIndex = Math.Max(0, Array.IndexOf(BoreProgram.GradeRuns, s.Run));
                     cbxSlopeLen.Value = s.Length;
+                    ApplyStep(); // the length arrows move by one run
                     break;
             }
 
@@ -859,6 +868,8 @@ namespace TunnelBoringMod
                         BoreProgram.TryParse(ProgramText(), out tprog, out terr);
                         tallyText = BoringJobs.SupplyLights(tbag, tprog, sizeMode, carrierId != 0 ? tunnelMode : 0, frameMode, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0);
                         haltedText = BoringJobs.DescribeHalted(carrierId, consolePos);
+                        liveText = BoringJobs.DescribeLive(carrierId, consolePos, out liveProgress);
+                        previewText = BoringJobs.ProgramSummary(tprog);
                     }
 
                     value = tallyText;
@@ -867,7 +878,14 @@ namespace TunnelBoringMod
                     value = "Preset: " + PresetLabel();
                     return true;
                 case "tbmstatus":
-                    value = status + (status.Length > 0 && haltedText.Length > 0 ? "\n" : "") + haltedText;
+                    var shown = liveText.Length > 0 ? liveText : haltedText;
+                    value = status + (status.Length > 0 && shown.Length > 0 ? "\n" : "") + shown;
+                    return true;
+                case "tbmprogress":
+                    value = liveProgress.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                    return true;
+                case "tbmpreview":
+                    value = previewText;
                     return true;
                 case "tbmqueue":
                     value = QueueText();

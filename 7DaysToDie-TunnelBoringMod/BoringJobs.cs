@@ -365,6 +365,147 @@ namespace TunnelBoringMod
             return best;
         }
 
+        private static int DistSq(Vector3i a, Vector3i b)
+        {
+            var d = a - b;
+            return d.x * d.x + d.y * d.y + d.z * d.z;
+        }
+
+        private static readonly string[] Compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        /// <summary>Metres of tunnel a program digs (turn arcs counted, manholes skipped); known is false when a segment runs until stopped.</summary>
+        public static long EstimateMetres(BoreProgram prog, out bool known)
+        {
+            long metres = 0;
+            known = prog != null && prog.Segments.Count > 0;
+            if (!known)
+            {
+                return 0;
+            }
+
+            foreach (var seg in prog.Segments)
+            {
+                if (seg.IsManhole)
+                {
+                    continue;
+                }
+
+                if (seg.Kind == SegmentKind.Turn)
+                {
+                    metres += (long)Math.Ceiling(seg.Radius * seg.Angle * Math.PI / 180.0);
+                }
+                else if (seg.Unlimited)
+                {
+                    known = false;
+                }
+                else
+                {
+                    metres += seg.Length;
+                }
+            }
+
+            return metres;
+        }
+
+        /// <summary>One line describing a program: segments, tunnel length, turns, shafts and the net climb.</summary>
+        public static string ProgramSummary(BoreProgram prog)
+        {
+            if (prog == null || prog.Segments.Count == 0)
+            {
+                return "Empty program.";
+            }
+
+            bool known;
+            var metres = EstimateMetres(prog, out known);
+            int turns = 0, shafts = 0;
+            double climb = 0;
+            foreach (var seg in prog.Segments)
+            {
+                if (seg.IsManhole)
+                {
+                    shafts++;
+                }
+                else if (seg.Kind == SegmentKind.Turn)
+                {
+                    turns++;
+                }
+                else if (seg.Kind == SegmentKind.Slope && seg.Length > 0)
+                {
+                    climb += (seg.Ascend ? 1 : -1) * (double)seg.Length * seg.Rise / seg.Run;
+                }
+            }
+
+            var sb = new System.Text.StringBuilder();
+            sb.Append(prog.Segments.Count).Append(prog.Segments.Count == 1 ? " segment" : " segments").Append(", ");
+            sb.Append(known ? "about " + metres + " m" : "open-ended");
+            if (turns > 0)
+            {
+                sb.Append(", ").Append(turns).Append(turns == 1 ? " turn" : " turns");
+            }
+
+            if (shafts > 0)
+            {
+                sb.Append(", ").Append(shafts).Append(shafts == 1 ? " shaft" : " shafts");
+            }
+
+            if (Math.Abs(climb) >= 0.5)
+            {
+                sb.Append(", net ").Append(climb > 0 ? "+" : "").Append((int)Math.Round(climb)).Append(" m height");
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// A live line for the window's status strip: segment, distance, heading, level and what the machine waits for. Empty if
+        /// nothing runs here. progress is 0..1 against the program's estimated length, or 0 if that is not known.
+        /// </summary>
+        public static string DescribeLive(int carrierId, Vector3i pos, out float progress)
+        {
+            progress = 0f;
+            BoreJob found = null;
+            foreach (var job in Jobs.Values)
+            {
+                if (job.ParentId != 0 || (job.State != JobState.Running && job.State != JobState.Paused))
+                {
+                    continue;
+                }
+
+                if (carrierId != 0 ? job.CarrierId == carrierId : job.CarrierId == 0 && DistSq(job.ConsolePos, pos) <= NearestStopRange * NearestStopRange)
+                {
+                    found = job;
+                    break;
+                }
+            }
+
+            if (found == null)
+            {
+                return "";
+            }
+
+            bool known;
+            var total = EstimateMetres(found.Program, out known);
+            if (known && total > 0)
+            {
+                progress = Math.Max(0f, Math.Min(1f, found.Steps / (float)total));
+            }
+
+            var seg = Math.Min(found.Walker.SegIndex + 1, found.Program.Segments.Count);
+            var heading = Compass[((int)Math.Round(found.Walker.Yaw / 45.0) % 8 + 8) % 8];
+            var line = (found.State == JobState.Paused ? "PAUSED" : "RUNNING") + "  segment " + seg + "/" + found.Program.Segments.Count + "  "
+                + found.Steps + (known ? "/" + total : "") + " m  heading " + heading + "  level y" + found.Walker.Current.Y;
+            if (found.WaitForId != 0)
+            {
+                line += "\nShaft drill at work beside the tunnel.";
+            }
+            else if (!string.IsNullOrEmpty(found.WaitingFor))
+            {
+                line += "\nWaiting: " + found.WaitingFor;
+            }
+
+            return line;
+        }
+
         /// <summary>Text for the program window when a stopped or blocked program is waiting for a resume or a clear; empty if none.</summary>
         public static string DescribeHalted(int carrierId, Vector3i pos)
         {
@@ -1063,13 +1204,16 @@ namespace TunnelBoringMod
                 }
             }
 
-            var reach = vertical ? 0 : profile.HalfWidth;
+            // A carrier that climbs a step gets a real floor under the new level (support voxels over the bored air), so it never hovers
+            // there when the climb is the last thing the program does, and the next program can start from it.
+            var carrierRise = job.CarrierId != 0 && vertical && !manhole && next.y > pos.y;
+            var reach = vertical && !carrierRise ? 0 : profile.HalfWidth;
             for (var dx = -reach; dx <= reach; dx++)
             {
                 for (var dz = -reach; dz <= reach; dz++)
                 {
                     var below = new Vector3i(next.x + dx, next.y - 1, next.z + dz);
-                    if (job.CarrierId != 0 || below.y < 1 || world.GetChunkFromWorldPos(below) == null)
+                    if ((job.CarrierId != 0 && !carrierRise) || below.y < 1 || world.GetChunkFromWorldPos(below) == null)
                     {
                         continue; // a carrier vehicle needs no support voxels
                     }

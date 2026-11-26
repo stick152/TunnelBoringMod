@@ -78,9 +78,9 @@ namespace TunnelBoringMod
                 s.Run = MaxAscentRun;
             }
 
-            if (s.Length > 0 && s.Length < s.Run)
+            if (s.Length > 0 && s.Length % s.Run != 0)
             {
-                s.Length = s.Run; // shorter than one run would not even climb a metre
+                s.Length = Math.Max(1, (int)Math.Round(s.Length / (double)s.Run)) * s.Run; // whole runs only: the rail slope pieces are one run long
             }
         }
 
@@ -171,9 +171,9 @@ namespace TunnelBoringMod
                     return false;
                 }
 
-                if (seg.Length > 0 && seg.Length < run)
+                if (seg.Length > 0 && seg.Length % run != 0)
                 {
-                    error = "'" + token + "' is shorter than its run: the length must be at least " + run + " m (one metre of rise)";
+                    error = "'" + token + "': a slope must be a whole number of runs long (a multiple of " + run + " m for 1:" + run + ") so rail pieces fit";
                     return false;
                 }
 
