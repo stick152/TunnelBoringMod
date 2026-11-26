@@ -1190,6 +1190,13 @@ namespace TunnelBoringMod
                         && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
                     {
                         Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
+                        // Breaking out above the terrain surface (a hillside, a cliff) is the end of the tunnel, not a fault.
+                        if (ab.y > GroundTop(world, ab.x, ab.z))
+                        {
+                            Finish(job, JobState.Done, "reached open air");
+                            return;
+                        }
+
                         Finish(job, JobState.Blocked, "open space ahead under the machine (edge of the ground)");
                         return;
                     }
