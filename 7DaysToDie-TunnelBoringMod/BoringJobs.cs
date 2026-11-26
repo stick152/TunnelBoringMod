@@ -2086,8 +2086,9 @@ namespace TunnelBoringMod
                     }
                 }
 
-                if (!inside && world.GetChunkFromWorldPos(n) != null && world.GetBlock(n).isair)
+                if (!inside && world.GetChunkFromWorldPos(n) != null && world.GetBlock(n).isair && n.y <= GroundTop(world, n.x, n.z))
                 {
+                    // Only open space under the surface counts (a tunnel or cave); the sky over a slope does not, or the rock of a hillside would be skipped.
                     return true;
                 }
             }
