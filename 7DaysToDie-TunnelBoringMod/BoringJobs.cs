@@ -199,6 +199,166 @@ namespace TunnelBoringMod
             dirty = false;
         }
 
+        /// <summary>
+        /// Restore the world to how it was before job (or the root job of a child shaft) touched it: every journaled cell that still holds
+        /// what the job placed goes back to its old block and terrain density. Cells changed since (gravel, water, player edits) and cells
+        /// in unloaded chunks are left alone and counted. Returns a report. Supplies are not refunded yet.
+        /// </summary>
+        public static string Undo(int jobId)
+        {
+            var world = GameManager.Instance?.World;
+            if (world == null)
+            {
+                return "No world.";
+            }
+
+            BoreJob job;
+            var rootId = jobId;
+            if (Jobs.TryGetValue(jobId, out job))
+            {
+                rootId = RootOf(job).Id;
+            }
+
+            foreach (var other in Jobs.Values)
+            {
+                if ((other.State == JobState.Running || other.State == JobState.Paused) && RootOf(other).Id == rootId)
+                {
+                    return "Job " + rootId + " is still running. Stop it first (and move the carrier out of the tunnel).";
+                }
+            }
+
+            var map = UndoJournal.Get(rootId);
+            if (map.Count == 0)
+            {
+                return "Nothing to undo for job " + rootId + " (no journal).";
+            }
+
+            // Restoring rock around a player or a vehicle entombs it (the terrain pushes a player out to the surface and wrecks a carrier).
+            var inTheWay = UndoBlockers(world, map);
+            if (inTheWay.Length > 0)
+            {
+                return "Undo job " + rootId + " cancelled: " + inTheWay + " is inside the tunnel being restored. Move it well clear (outside the bored area) and run undo again.";
+            }
+
+            var cells = new List<KeyValuePair<Vector3i, UndoJournal.Entry>>(map);
+            cells.Sort((a, b) => b.Key.y.CompareTo(a.Key.y)); // top down, so lining comes off before what it held back
+            int restored = 0, changedSince = 0, unloaded = 0;
+            var batch = new List<BlockChangeInfo>();
+            foreach (var kv in cells)
+            {
+                var p = kv.Key;
+                if (world.GetChunkFromWorldPos(p) == null)
+                {
+                    unloaded++;
+                    continue;
+                }
+
+                var e = kv.Value;
+                if (world.GetBlock(p).rawData != e.PlacedRaw)
+                {
+                    changedSince++;
+                    map.Remove(p);
+                    continue;
+                }
+
+                var bv = new BlockValue(e.OldRaw);
+                bv.damage = e.OldDamage;
+                batch.Add(new BlockChangeInfo(p, bv, e.OldDensity));
+                map.Remove(p);
+                restored++;
+                if (batch.Count >= 2000)
+                {
+                    GameManager.Instance.SetBlocksRPC(batch);
+                    batch = new List<BlockChangeInfo>();
+                }
+            }
+
+            if (batch.Count > 0)
+            {
+                GameManager.Instance.SetBlocksRPC(batch);
+            }
+
+            // Jobs of this tree are done with; the journal stays only for cells that could not be reached.
+            if (unloaded == 0)
+            {
+                UndoJournal.Discard(rootId);
+            }
+            else
+            {
+                UndoJournal.MarkDirty(rootId);
+            }
+
+            var doomed = new List<int>();
+            foreach (var other in Jobs.Values)
+            {
+                if (RootOf(other).Id == rootId)
+                {
+                    doomed.Add(other.Id);
+                }
+            }
+
+            foreach (var id in doomed)
+            {
+                Jobs.Remove(id);
+            }
+
+            dirty = true;
+            var text = "Undo job " + rootId + ": restored " + restored + " cells, " + changedSince + " changed since and left alone, " + unloaded + " in unloaded chunks (stand near them and run it again).";
+            AddEvent(text);
+            Log.Out($"[{TunnelBoringModApi.ModId}] {text}");
+            return text;
+        }
+
+        /// <summary>Names of the players and vehicles standing in or beside cells an undo would fill back in; empty if none.</summary>
+        private static string UndoBlockers(World world, Dictionary<Vector3i, UndoJournal.Entry> map)
+        {
+            var names = new List<string>();
+            foreach (var entity in world.Entities.list)
+            {
+                if (!(entity is EntityPlayer) && !(entity is EntityVehicle))
+                {
+                    continue;
+                }
+
+                var c = new Vector3i(entity.position);
+                var hit = false;
+                for (var dx = -3; dx <= 3 && !hit; dx++)
+                {
+                    for (var dz = -3; dz <= 3 && !hit; dz++)
+                    {
+                        for (var dy = -2; dy <= 4 && !hit; dy++)
+                        {
+                            hit = map.ContainsKey(new Vector3i(c.x + dx, c.y + dy, c.z + dz));
+                        }
+                    }
+                }
+
+                if (hit)
+                {
+                    names.Add(entity is EntityPlayer ? "player " + ((EntityPlayer)entity).EntityName : "a vehicle at " + c);
+                }
+            }
+
+            return string.Join(", ", names.ToArray());
+        }
+
+        private static BoreJob RootOf(BoreJob job)
+        {
+            var root = job;
+            while (root.ParentId != 0)
+            {
+                BoreJob up;
+                if (!Jobs.TryGetValue(root.ParentId, out up))
+                {
+                    break;
+                }
+
+                root = up;
+            }
+
+            return root;
+        }
+
         /// <summary>Apply block changes for a job, journaling what they replace so the job can be undone.</summary>
         private static void Apply(BoreJob job, List<BlockChangeInfo> changes)
         {
@@ -1211,8 +1371,9 @@ namespace TunnelBoringMod
                         && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
                     {
                         Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
-                        // Breaking out above the terrain surface (a hillside, a cliff) is the end of the tunnel, not a fault.
-                        if (ab.y > GroundTop(world, ab.x, ab.z))
+                        // Breaking out above the terrain surface (a hillside, a cliff) after a real stretch of tunnel is the end of it, not a fault;
+                        // a machine that has not dug anything yet and stands at an edge is simply blocked.
+                        if (job.Steps >= 4 && ab.y > GroundTop(world, ab.x, ab.z))
                         {
                             Finish(job, JobState.Done, "reached open air");
                             return;
@@ -3496,7 +3657,10 @@ namespace TunnelBoringMod
                             continue;
                         }
 
-                        if (!IsSolidGround(bv) || IsLiningBlock(bv))
+                        // A thin skin of terrain (a terrain block with too little density to count as solid) on a hillside would show through the
+                        // wall as a gap with a rock wedge in it: line it like rock.
+                        var weakTerrain = !bv.isair && !IsLiningBlock(bv) && bv.Block.shape.IsTerrain() && !IsSolidGround(bv);
+                        if ((!IsSolidGround(bv) && !weakTerrain) || IsLiningBlock(bv))
                         {
                             continue;
                         }

@@ -22,6 +22,7 @@ namespace TunnelBoringMod
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
+                   "tbm undo <job>      - restore the world as it was before a stopped job (server / single-player)\n" +
                    "tbm status           - show running jobs (server / single-player)\n" +
                    "tbm                  - show the selected program";
         }
@@ -202,6 +203,23 @@ namespace TunnelBoringMod
 
                     BoringService.SelectPreset(n - 1);
                     Say("Selected: " + BoringService.SelectedName);
+                    return;
+
+                case "undo":
+                    int undoId;
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    {
+                        Say("Undo is only available on the server / in single-player.");
+                        return;
+                    }
+
+                    if (_params.Count < 2 || !int.TryParse(_params[1], out undoId))
+                    {
+                        Say("Usage: tbm undo <job id> (see tbm status). Restores everything that job (and its shafts) changed; stop it first.");
+                        return;
+                    }
+
+                    Say(BoringJobs.Undo(undoId));
                     return;
 
                 case "status":

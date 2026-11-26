@@ -68,6 +68,11 @@ namespace TunnelBoringMod
             Dirty.Add(rootId);
         }
 
+        public static void MarkDirty(int rootId)
+        {
+            Dirty.Add(rootId);
+        }
+
         public static void Discard(int rootId)
         {
             Journals.Remove(rootId);
