@@ -39,7 +39,8 @@ namespace TunnelBoringMod
         private float tallyAt = -10f;
         private string haltedText = "";
         private string tallyText = "";
-        private static int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete, 3 and 4 smoothing only
+        private static int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete
+        private static int tabIndex; // 0 Route, 1 Machine, 2 Supplies, 3 Run
         private static int sizeMode; // tunnel size: 0 3x3, 1 3x4, 2 5x3, 3 5x4
         private static int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
@@ -98,7 +99,7 @@ namespace TunnelBoringMod
             cbxLining = Int("cbxLining");
             cbxTunnel = Int("cbxTunnel");
             cbxTunnel.Value = tunnelMode;
-            cbxTunnel.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : v == 2 ? "concrete" : v == 3 ? "smooth only (cobble)" : "smooth only (concrete)";
+            cbxTunnel.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
             cbxTunnel.OnValueChanged += (_, o, n) => tunnelMode = (int)cbxTunnel.Value;
             cbxSize = Int("cbxSize");
             cbxSize.Value = sizeMode;
@@ -150,6 +151,12 @@ namespace TunnelBoringMod
             cbxRadius.OnValueChanged += (_, o, n) => Edit(s => s.Radius = (int)cbxRadius.Value);
             cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
+
+            for (var tabNo = 0; tabNo < 4; tabNo++)
+            {
+                var chosen = tabNo;
+                Hook("btnTab" + tabNo, () => { tabIndex = chosen; RefreshBindings(); });
+            }
 
             Hook("btnSegPrev", () => Select(sel - 1));
             Hook("btnSegNext", () => Select(sel + 1));
@@ -777,6 +784,12 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmqueue":
                     value = QueueText();
+                    return true;
+                case "tbmtab0":
+                case "tbmtab1":
+                case "tbmtab2":
+                case "tbmtab3":
+                    value = tabIndex == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
                     return true;
                 case "tbmgo":
                     value = (s != null && s.Kind == SegmentKind.Go && s.Dir != GoDir.Manhole && s.Dir != GoDir.ManholeDown) ? "true" : "false";

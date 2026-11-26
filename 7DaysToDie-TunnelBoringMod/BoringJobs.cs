@@ -86,7 +86,7 @@ namespace TunnelBoringMod
         public int Nudged;                     // cells the tunnel was bored on past a manhole segment to get clear of a bend
         public int Size;                       // tunnel size index (BoreProfile.ForSize)
         public bool Bevel;                     // also bevel the long edges of a straight tunnel (floor-wall, wall-ceiling)
-        public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete lined and smoothed, 3 cobblestone / 4 concrete smoothing only (carrier only)
+        public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete: lines and smooths the tunnel behind the machine (carrier only)
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
@@ -260,7 +260,7 @@ namespace TunnelBoringMod
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
                 Size = Math.Max(0, Math.Min(size, 3)),
-                TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 4)),
+                TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 2)),
                 Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
             };
@@ -318,7 +318,7 @@ namespace TunnelBoringMod
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
                 Size = Math.Max(0, Math.Min(size, 3)),
-                TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 4)),
+                TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 2)),
                 Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
             };
@@ -2375,7 +2375,7 @@ namespace TunnelBoringMod
                 job.TorchDue = true;
             }
 
-            if (job.TunnelLining is 1 or 2)
+            if (job.TunnelLining > 0)
             {
                 job.FrameDue = false; // a lined tunnel needs no timber frames
             }
@@ -2425,7 +2425,7 @@ namespace TunnelBoringMod
                 var changes = new List<BlockChangeInfo>();
                 if (order.Lining)
                 {
-                    var cells = job.TunnelLining <= 2 ? BuildTunnelLining(world, job, order.Cell, order.Step, changes) : 0;
+                    var cells = BuildTunnelLining(world, job, order.Cell, order.Step, changes);
                     cells += BuildSmoothing(world, job, order.Cell, order.Step, order.Bevel, changes);
 
                     if (cells > 0)
@@ -3308,10 +3308,10 @@ namespace TunnelBoringMod
             return best;
         }
 
-        /// <summary>Material of the tunnel lining and smoothing blocks: 0 none, 1 cobblestone, 2 concrete (modes 3 and 4 are smoothing only).</summary>
+        /// <summary>Material of the tunnel lining and smoothing blocks: 0 none, 1 cobblestone, 2 concrete.</summary>
         private static int TunnelMat(BoreJob job)
         {
-            return job.TunnelLining == 0 ? 0 : (job.TunnelLining == 2 || job.TunnelLining == 4) ? 2 : 1;
+            return job.TunnelLining;
         }
 
         /// <summary>Console "tbm findprism": lists cobblestone shapes whose floor plan has exactly three corners at cell corners (a vertical diagonal half cube).</summary>

@@ -8,6 +8,13 @@
 				<property name="Class" value="SpawnVehicle"/>
 				<property name="Vehicle" value="vehicleTbmCarrier"/>
 			</property>
+			<!-- Extends does not carry the effect group over: without DegradationMax the vehicle has a maximum health of 0 and the
+			     HUD health bar divides 0 by 0 every frame (NaN mesh bounds spam while seated). -->
+			<effect_group name="vehicleTbmCarrierPlaceable" tiered="false">
+				<passive_effect name="ModSlots" operation="base_set" value="3"/>
+				<passive_effect name="ModPowerBonus" operation="base_add" value="300" tags="EconomicValue"/>
+				<passive_effect name="DegradationMax" operation="base_set" value="2000"/>
+			</effect_group>
 		</item>
 	</append>
 </configs>

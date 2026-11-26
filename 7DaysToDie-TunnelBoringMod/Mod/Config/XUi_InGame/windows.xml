@@ -1,96 +1,127 @@
 <configs>
 	<append xpath="/windows">
-		<window name="windowTbm" width="603" height="870" pos="-300, 440" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+		<window name="windowTbm" width="640" height="702" pos="-320, 351" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
 			<rect name="header" height="43" depth="1">
-				<headerbg />
-				<label style="header.name" text="{tbmtitle}" width="550" />
+				<sprite depth="1" pos="0,0" width="640" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite depth="2" pos="40,0" width="120" height="43" sprite="menu_empty" color="40,28,14,38" type="sliced" /><sprite depth="2" pos="250,-4" width="70" height="39" sprite="menu_empty" color="40,28,14,30" type="sliced" /><sprite depth="2" pos="430,0" width="150" height="43" sprite="menu_empty" color="40,28,14,44" type="sliced" /><sprite depth="2" pos="590,-10" width="50" height="33" sprite="menu_empty" color="40,28,14,36" type="sliced" />
+				<label depth="3" pos="14,-6" width="610" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle}" />
 			</rect>
-			<rect name="content" pos="0,-46" height="826" depth="1">
-				<sprite depth="8" name="backgroundMain" sprite="menu_empty3px" pos="0,0" width="603" color="[black]" type="sliced" fillcenter="false" />
-				<sprite color="[darkGrey]" type="sliced" />
+			<rect name="stripe" pos="0,-43" height="9" depth="2">
+				<sprite depth="2" pos="0,0" width="40" height="9" sprite="menu_empty" color="222,170,52,255" type="sliced" /><sprite depth="2" pos="40,0" width="40" height="9" sprite="menu_empty" color="26,24,20,255" type="sliced" /><sprite depth="2" pos="80,0" width="40" height="9" sprite="menu_empty" color="196,144,38,255" type="sliced" /><sprite depth="2" pos="120,0" width="40" height="9" sprite="menu_empty" color="22,20,17,255" type="sliced" /><sprite depth="2" pos="160,0" width="40" height="9" sprite="menu_empty" color="214,160,40,255" type="sliced" /><sprite depth="2" pos="200,0" width="40" height="9" sprite="menu_empty" color="26,24,20,255" type="sliced" /><sprite depth="2" pos="240,0" width="40" height="9" sprite="menu_empty" color="214,160,40,255" type="sliced" /><sprite depth="2" pos="280,0" width="40" height="9" sprite="menu_empty" color="34,30,24,255" type="sliced" /><sprite depth="2" pos="320,0" width="40" height="9" sprite="menu_empty" color="214,160,40,255" type="sliced" /><sprite depth="2" pos="360,0" width="40" height="9" sprite="menu_empty" color="22,20,17,255" type="sliced" /><sprite depth="2" pos="400,0" width="40" height="9" sprite="menu_empty" color="204,150,36,255" type="sliced" /><sprite depth="2" pos="440,0" width="40" height="9" sprite="menu_empty" color="26,24,20,255" type="sliced" /><sprite depth="2" pos="480,0" width="40" height="9" sprite="menu_empty" color="214,160,40,255" type="sliced" /><sprite depth="2" pos="520,0" width="40" height="9" sprite="menu_empty" color="34,30,24,255" type="sliced" /><sprite depth="2" pos="560,0" width="40" height="9" sprite="menu_empty" color="196,144,38,255" type="sliced" /><sprite depth="2" pos="600,0" width="40" height="9" sprite="menu_empty" color="26,24,20,255" type="sliced" />
+			</rect>
+			<rect name="content" pos="0,-52" height="650" depth="1">
+				<sprite depth="0" pos="0,0" width="640" height="650" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+				<sprite depth="9" pos="0,0" width="640" height="650" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
 
-				<!-- queue -->
-				<label depth="3" name="lblQueue" pos="12,-8" width="580" height="190" font_size="22" text="{tbmqueue}" />
-				<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="78" height="34" caption="&lt; Seg" font_size="20" />
-				<simplebutton name="btnSegNext" depth="3" pos="95,-204" width="78" height="34" caption="Seg &gt;" font_size="20" />
-				<simplebutton name="btnAdd" depth="3" pos="178,-204" width="78" height="34" caption="Add" font_size="20" />
-				<simplebutton name="btnUpdate" depth="3" pos="261,-204" width="78" height="34" caption="Update" font_size="20" />
-				<simplebutton name="btnDel" depth="3" pos="344,-204" width="78" height="34" caption="Delete" font_size="20" />
-				<simplebutton name="btnUp" depth="3" pos="427,-204" width="78" height="34" caption="Up" font_size="20" />
-				<simplebutton name="btnDown" depth="3" pos="510,-204" width="78" height="34" caption="Down" font_size="20" />
+				<sprite depth="1" pos="0,0" width="640" height="70" sprite="menu_empty" color="20,14,8,40" type="sliced" /><sprite depth="1" pos="0,-560" width="640" height="90" sprite="menu_empty" color="20,14,8,46" type="sliced" /><sprite depth="1" pos="560,-120" width="80" height="300" sprite="menu_empty" color="20,14,8,26" type="sliced" /><sprite depth="1" pos="0,-300" width="50" height="200" sprite="menu_empty" color="20,14,8,24" type="sliced" />
+
+				<!-- tabs -->
+				<simplebutton name="btnTab0" depth="3" pos="12,-8" width="150" height="38" caption="ROUTE" font_size="24" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab0" />
+				<simplebutton name="btnTab1" depth="3" pos="167,-8" width="150" height="38" caption="MACHINE" font_size="24" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab1" />
+				<simplebutton name="btnTab2" depth="3" pos="322,-8" width="150" height="38" caption="SUPPLIES" font_size="24" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab2" />
+				<simplebutton name="btnTab3" depth="3" pos="477,-8" width="150" height="38" caption="RUN" font_size="24" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab3" />
+				<sprite depth="4" pos="12,-46" width="150" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab0}" />
+				<sprite depth="4" pos="167,-46" width="150" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab1}" />
+				<sprite depth="4" pos="322,-46" width="150" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab2}" />
+				<sprite depth="4" pos="477,-46" width="150" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab3}" />
+
+				<!-- ROUTE: the segment queue and the segment editor -->
+				<rect name="tabRoute" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab0}">
+					<!-- queue -->
+				<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<label depth="3" name="lblQueue" pos="20,-12" width="590" height="182" font_size="22" text="{tbmqueue}" />
+				<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="78" height="34" caption="&lt; Seg" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegPrev" />
+				<simplebutton name="btnSegNext" depth="3" pos="95,-204" width="78" height="34" caption="Seg &gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegNext" />
+				<simplebutton name="btnAdd" depth="3" pos="178,-204" width="78" height="34" caption="Add" font_size="20" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAdd" />
+				<simplebutton name="btnUpdate" depth="3" pos="261,-204" width="78" height="34" caption="Update" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUpdate" />
+				<simplebutton name="btnDel" depth="3" pos="344,-204" width="78" height="34" caption="Delete" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
+				<simplebutton name="btnUp" depth="3" pos="427,-204" width="78" height="34" caption="Up" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
+				<simplebutton name="btnDown" depth="3" pos="510,-204" width="78" height="34" caption="Down" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
 
 				<!-- selected segment -->
-				<label depth="3" pos="12,-252" width="150" height="30" font_size="24" text="Type" />
+				<label depth="3" pos="12,-252" width="150" height="30" font_size="24" color="214,160,40,255" text="Type" />
 				<combobox depth="3" name="cbxKind" pos="170,-250" width="140" height="32" type="ComboBoxList`1[System.String]" values="Go,Turn,Slope,Manhole Up,Manhole Down" value_wrap="true" />
-				<label depth="3" pos="330,-252" width="70" height="30" font_size="24" text="Step" />
+				<label depth="3" pos="330,-252" width="70" height="30" font_size="24" color="214,160,40,255" text="Step" />
 				<combobox depth="3" name="cbxStep" pos="400,-250" width="190" height="32" type="ComboBoxList`1[System.String]" values="1,5,10,50,100" value_wrap="true" />
 
 				<rect name="grpGo" depth="3" pos="0,0" width="603" height="400" visible="{tbmgo}">
-					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" text="Direction" />
+					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Direction" />
 					<combobox depth="3" name="cbxDir" pos="170,-290" width="300" height="32" type="ComboBoxList`1[System.String]" values="Forward,North,NorthEast,East,SouthEast,South,SouthWest,West,NorthWest" value_wrap="true" />
-					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" text="Length" />
+					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" color="214,160,40,255" text="Length" />
 					<combobox depth="3" name="cbxGoLen" pos="170,-330" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="4000" value_increment="1" value_wrap="false" />
 				</rect>
 				<rect name="grpMan" depth="3" pos="0,0" width="603" height="400" visible="{tbmmanhole}">
-					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" text="Height" />
+					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Height" />
 					<combobox depth="3" name="cbxManLen" pos="170,-290" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="300" value_increment="1" value_wrap="false" />
-					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" text="Side" />
+					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" color="214,160,40,255" text="Side" />
 					<combobox depth="3" name="cbxManSide" pos="170,-330" width="130" height="32" type="ComboBoxList`1[System.String]" values="Auto,Left,Right" value_wrap="true" />
-					<label depth="3" pos="316,-332" width="80" height="30" font_size="24" text="Hall" />
+					<label depth="3" pos="316,-332" width="80" height="30" font_size="24" color="214,160,40,255" text="Hall" />
 					<combobox depth="3" name="cbxManHall" pos="390,-330" width="200" height="32" type="ComboBoxInt" value_min="0" value_max="24" value_increment="1" value_wrap="false" />
-					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" text="Lining" />
+					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" color="214,160,40,255" text="Lining" />
 					<combobox depth="3" name="cbxManLining" pos="170,-370" width="200" height="32" type="ComboBoxList`1[System.String]" values="Default,None,Cobblestone,Concrete" value_wrap="true" />
-					<label depth="3" pos="386,-372" width="80" height="30" font_size="24" text="Door" />
+					<label depth="3" pos="386,-372" width="80" height="30" font_size="24" color="214,160,40,255" text="Door" />
 					<combobox depth="3" name="cbxManDoor" pos="460,-370" width="130" height="32" type="ComboBoxList`1[System.String]" values="None,Wood,Iron,Steel" value_wrap="true" />
 				</rect>
 				<rect name="grpTurn" depth="3" pos="0,0" width="603" height="400" visible="{tbmturn}">
-					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" text="Side" />
+					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Side" />
 					<combobox depth="3" name="cbxSide" pos="170,-290" width="300" height="32" type="ComboBoxList`1[System.String]" values="Left,Right" value_wrap="true" />
-					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" text="Angle" />
+					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" color="214,160,40,255" text="Angle" />
 					<combobox depth="3" name="cbxAngle" pos="170,-330" width="300" height="32" type="ComboBoxInt" value_min="1" value_max="180" value_increment="5" value_wrap="false" />
-					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" text="Radius" />
+					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" color="214,160,40,255" text="Radius" />
 					<combobox depth="3" name="cbxRadius" pos="170,-370" width="300" height="32" type="ComboBoxInt" value_min="3" value_max="64" value_increment="1" value_wrap="false" />
 				</rect>
 				<rect name="grpSlope" depth="3" pos="0,0" width="603" height="400" visible="{tbmslope}">
-					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" text="Heading" />
+					<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Heading" />
 					<combobox depth="3" name="cbxAscend" pos="170,-290" width="300" height="32" type="ComboBoxList`1[System.String]" values="Down,Up" value_wrap="true" />
-					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" text="Grade" />
+					<label depth="3" pos="12,-332" width="150" height="30" font_size="24" color="214,160,40,255" text="Grade" />
 					<combobox depth="3" name="cbxGrade" pos="170,-330" width="300" height="32" type="ComboBoxList`1[System.String]" values="1:8,1:6,1:4,1:3,1:2,1:1" value_wrap="false" />
-					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" text="Length" />
+					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" color="214,160,40,255" text="Length" />
 					<combobox depth="3" name="cbxSlopeLen" pos="170,-370" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="4000" value_increment="1" value_wrap="false" />
 				</rect>
+				</rect>
 
-				<!-- supplies (carrier only): taken from the vehicle's storage -->
-				<label depth="3" pos="12,-416" width="80" height="30" font_size="22" text="Frame" />
-				<combobox depth="3" name="cbxSupport" pos="92,-414" width="190" height="32" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
-				<label depth="3" pos="300,-416" width="80" height="30" font_size="22" text="Torch" />
-				<combobox depth="3" name="cbxTorch" pos="382,-414" width="208" height="32" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+				<!-- MACHINE: size, lining and what the machine places behind itself -->
+				<rect name="tabMachine" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab1}">
+					<label depth="3" pos="14,-18" width="196" height="30" font_size="24" color="214,160,40,255" text="Tunnel size" />
+					<combobox depth="3" name="cbxSize" pos="220,-16" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
+					<label depth="3" pos="14,-76" width="196" height="30" font_size="24" color="214,160,40,255" text="Tunnel lining" />
+					<combobox depth="3" name="cbxTunnel" pos="220,-74" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="3" pos="14,-134" width="196" height="30" font_size="24" color="214,160,40,255" text="Frame timber" />
+					<combobox depth="3" name="cbxFrame" pos="220,-132" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
+					<label depth="3" pos="14,-192" width="196" height="30" font_size="24" color="214,160,40,255" text="Frame every" />
+					<combobox depth="3" name="cbxSupport" pos="220,-190" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+					<label depth="3" pos="14,-250" width="196" height="30" font_size="24" color="214,160,40,255" text="Torch every" />
+					<combobox depth="3" name="cbxTorch" pos="220,-248" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+					<label depth="3" pos="14,-308" width="196" height="30" font_size="24" color="214,160,40,255" text="Shaft lining" />
+					<combobox depth="3" name="cbxLining" pos="220,-306" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+				</rect>
 
-				<label depth="3" pos="12,-456" width="80" height="30" font_size="22" text="Default" />
-				<combobox depth="3" name="cbxLining" pos="92,-454" width="190" height="32" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
-				<label depth="3" pos="300,-456" width="80" height="30" font_size="22" text="Frames" />
-				<combobox depth="3" name="cbxFrame" pos="382,-454" width="208" height="32" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
+				<!-- SUPPLIES: what the carrier storage holds -->
+				<rect name="tabSupplies" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab2}">
+					<sprite depth="2" pos="12,-10" width="616" height="380" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<label depth="3" name="lblTally" pos="24,-18" width="592" height="364" font_size="24" text="{tbmtally}" />
+				</rect>
 
-				<label depth="3" pos="12,-496" width="80" height="30" font_size="22" text="Size" />
-				<combobox depth="3" name="cbxSize" pos="92,-494" width="190" height="32" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
-				<label depth="3" pos="300,-496" width="80" height="30" font_size="22" text="Tunnel" />
-				<combobox depth="3" name="cbxTunnel" pos="382,-494" width="208" height="32" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="true" />
+				<!-- RUN: the program as text -->
+				<rect name="tabRun" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab3}">
+					<label depth="3" pos="14,-12" width="400" height="30" font_size="24" color="214,160,40,255" text="Program" />
+					<textfield depth="3" name="txtProgram" pos="12,-48" width="616" height="40" font_size="24" character_limit="400" justify="left" />
+					<label depth="3" name="lblCheck" pos="14,-100" width="600" height="60" font_size="22" text="{tbmcheck}" />
+					<label depth="3" pos="14,-176" width="400" height="30" font_size="24" color="214,160,40,255" text="Presets" />
+					<simplebutton name="btnPrev" depth="3" pos="12,-212" width="300" height="40" caption="&lt; Previous preset" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipPrev" />
+					<simplebutton name="btnNext" depth="3" pos="328,-212" width="300" height="40" caption="Next preset &gt;" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipNext" />
+				</rect>
 
-				<label depth="3" name="lblTally" pos="12,-534" width="580" height="48" font_size="20" text="{tbmtally}" />
+				<!-- status strip and controls, always visible -->
+				<sprite depth="2" pos="12,-486" width="616" height="58" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+				<sprite depth="3" pos="12,-486" width="6" height="58" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<label depth="3" name="lblStatus" pos="26,-490" width="596" height="52" font_size="22" text="{tbmstatus}" />
 
-				<!-- raw program text + presets -->
-				<textfield depth="3" name="txtProgram" pos="12,-586" width="579" height="36" font_size="24" character_limit="400" justify="left" />
-				<label depth="3" name="lblCheck" pos="12,-628" width="380" height="30" font_size="22" text="{tbmcheck}" />
-				<simplebutton name="btnPrev" depth="3" pos="402,-626" width="93" height="32" caption="&lt; Pre" font_size="22" />
-				<simplebutton name="btnNext" depth="3" pos="501,-626" width="90" height="32" caption="Pre &gt;" font_size="22" />
-
-				<label depth="3" name="lblStatus" pos="12,-668" width="580" height="50" font_size="22" text="{tbmstatus}" />
-
-				<simplebutton name="btnStart" depth="3" pos="12,-726" width="180" height="42" caption="START" font_size="30" />
-				<simplebutton name="btnStop" depth="3" pos="211,-726" width="180" height="42" caption="STOP" font_size="30" />
-				<simplebutton name="btnResume" depth="3" pos="410,-726" width="180" height="42" caption="RESUME" font_size="30" />
-				<simplebutton name="btnClear" depth="3" pos="12,-776" width="284" height="42" caption="CLEAR" font_size="30" />
-				<simplebutton name="btnClose" depth="3" pos="307,-776" width="284" height="42" caption="CLOSE" font_size="30" />
+				<simplebutton name="btnStart" depth="3" pos="12,-556" width="200" height="44" caption="START" font_size="30" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipStart" />
+				<simplebutton name="btnStop" depth="3" pos="220,-556" width="200" height="44" caption="STOP" font_size="30" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipStop" />
+				<simplebutton name="btnResume" depth="3" pos="428,-556" width="200" height="44" caption="RESUME" font_size="30" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipResume" />
+				<simplebutton name="btnClear" depth="3" pos="12,-604" width="304" height="38" caption="CLEAR" font_size="26" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClear" />
+				<simplebutton name="btnClose" depth="3" pos="324,-604" width="304" height="38" caption="CLOSE" font_size="26" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClose" />
 			</rect>
 		</window>
 	</append>
