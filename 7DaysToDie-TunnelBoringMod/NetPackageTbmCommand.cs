@@ -101,7 +101,14 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (action == 2)
+            if (action == 4)
+            {
+                float progress;
+                var live = BoringJobs.DescribeLive(carrierId, pos, out progress);
+                var halted = BoringJobs.DescribeHalted(carrierId, pos);
+                Sender.SendPackage(NetPackageManager.GetPackage<NetPackageTbmStatus>().Setup(carrierId, pos, live, halted, progress));
+            }
+            else if (action == 2)
             {
                 BoringJobs.Resume(carrierId, pos, player.entityId);
             }

@@ -867,8 +867,22 @@ namespace TunnelBoringMod
                         string terr;
                         BoreProgram.TryParse(ProgramText(), out tprog, out terr);
                         tallyText = BoringJobs.SupplyLights(tbag, tprog, sizeMode, carrierId != 0 ? tunnelMode : 0, frameMode, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0);
-                        haltedText = BoringJobs.DescribeHalted(carrierId, consolePos);
-                        liveText = BoringJobs.DescribeLive(carrierId, consolePos, out liveProgress);
+                        if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                        {
+                            haltedText = BoringJobs.DescribeHalted(carrierId, consolePos);
+                            liveText = BoringJobs.DescribeLive(carrierId, consolePos, out liveProgress);
+                        }
+                        else
+                        {
+                            // Not the host: ask the server, and show its last answer for this machine.
+                            SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
+                                NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(consolePos, false, "", 0, carrierId, 0, 0, 0, 4));
+                            var fresh = NetPackageTbmStatus.CachedCarrier == carrierId && NetPackageTbmStatus.CachedPos == consolePos;
+                            haltedText = fresh ? NetPackageTbmStatus.CachedHalted : "";
+                            liveText = fresh ? NetPackageTbmStatus.CachedLive : "";
+                            liveProgress = fresh ? NetPackageTbmStatus.CachedProgress : 0f;
+                        }
+
                         previewText = BoringJobs.ProgramSummary(tprog);
                     }
 
