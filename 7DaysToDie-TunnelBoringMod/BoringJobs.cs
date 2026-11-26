@@ -781,6 +781,41 @@ namespace TunnelBoringMod
 
                 if (down && next.y < MinY)
                 {
+                    if (job.ShaftHi < job.ShaftLo)
+                    {
+                        // Bedrock is too close to dig any shaft: close it as a lined chamber, so the hallway is still lined and the door still fitted.
+                        job.ShaftLo = pos.y;
+                        job.ShaftHi = pos.y + 1;
+                        var room = new List<BlockChangeInfo>();
+                        for (var l = -1; l <= 1; l++)
+                        {
+                            for (var u = -1; u <= 1; u++)
+                            {
+                                for (var y = pos.y; y <= pos.y + 1; y++)
+                                {
+                                    var rc = ShaftCell(pos, job.ManholeFace, l, u, y);
+                                    if (world.GetChunkFromWorldPos(rc) == null)
+                                    {
+                                        continue;
+                                    }
+
+                                    var rbv = world.GetBlock(rc);
+                                    if (IsSolidGround(rbv) && !(rbv.Block is BlockTunnelBoringConsole) && !IsLiningBlock(rbv) && (rbv.Block.blockMaterial == null || rbv.Block.blockMaterial.id != "Mbedrock"))
+                                    {
+                                        room.Add(new BlockChangeInfo(rc, BlockValue.Air, MarchingCubes.DensityAir));
+                                    }
+                                }
+                            }
+                        }
+
+                        if (room.Count > 0)
+                        {
+                            GameManager.Instance.SetBlocksRPC(room); // the chamber itself: the machine never got to dig it
+                        }
+
+                        Notify(job.OwnerEntityId, "Bedrock is too close for a shaft here: finished as a lined chamber with its hallway and door.");
+                    }
+
                     Finish(job, JobState.Done, "reached the bedrock layer");
                     return;
                 }
@@ -3568,6 +3603,119 @@ namespace TunnelBoringMod
         }
 
         /// <summary>What the supply bag can pay for, as two lines of text for the program window.</summary>
+        private static string Light(long have, long need, bool known)
+        {
+            if (!known)
+            {
+                return have == 0 ? "[C0392B][sup]\u25CF[/sup][-]" : "[B0AA9C][sup]\u25CF[/sup][-]"; // need unknown: empty is surely short, stocked is unjudged
+            }
+
+            return have >= need ? "[6FAE6A][sup]\u25CF[/sup][-]" : have * 2 >= need ? "[D6A028][sup]\u25CF[/sup][-]" : "[C0392B][sup]\u25CF[/sup][-]";
+        }
+
+        /// <summary>
+        /// One line per supply, with a traffic light: green when storage holds what the program needs, amber when it holds at least half,
+        /// red below that. Needs are estimated from the program (turn arcs counted, manhole shafts and "*" lengths unknown).
+        /// </summary>
+        public static string SupplyLights(Bag bag, BoreProgram prog, int size, int tunnel, int frame, int support, int torch)
+        {
+            if (bag == null)
+            {
+                return "No storage to draw supplies from.";
+            }
+
+            long metres = 0;
+            var known = prog != null && prog.Segments.Count > 0;
+            if (known)
+            {
+                foreach (var seg in prog.Segments)
+                {
+                    if (seg.IsManhole)
+                    {
+                        continue;
+                    }
+
+                    if (seg.Kind == SegmentKind.Turn)
+                    {
+                        metres += (long)Math.Ceiling(seg.Radius * seg.Angle * Math.PI / 180.0);
+                    }
+                    else if (seg.Unlimited)
+                    {
+                        known = false;
+                    }
+                    else
+                    {
+                        metres += seg.Length;
+                    }
+                }
+            }
+
+            var prof = BoreProfile.ForSize(size);
+            var hw = prof.HalfWidth;
+            var wood = CountWithBundles(bag, ItemClass.GetItem("resourceWood"));
+            var steel = CountWithBundles(bag, ItemClass.GetItem("resourceForgedSteel"));
+            var torches = bag.GetItemCount(ItemClass.GetItem("meleeToolTorch"));
+            var sb = new System.Text.StringBuilder();
+            sb.Append(known ? "Need is estimated for " + metres + " m of tunnel.\n\n" : "Open-ended program (*): needs cannot be estimated.\n\n");
+
+            long ringCells = (2 * hw + 3) * (prof.Height + 2) - (2 * hw + 1) * prof.Height;
+            if (tunnel > 0)
+            {
+                var have = LiningAvailable(bag, tunnel) / LiningPerCell;
+                var need = metres * ringCells / LiningPerCell;
+                sb.Append(Light(have, need, known)).Append("  Lining (").Append(tunnel == 1 ? "cobblestone" : "concrete").Append("): ").Append(have).Append(known ? " of ~" + need : "").Append(" cells\n");
+            }
+
+            var pieces = 2 * (prof.Height - 1) + 2 * hw + 1;
+            if (tunnel == 0 && support > 0)
+            {
+                var perFrame = (long)pieces * (frame == 0 ? WoodPerTimber : FramePieceUnits);
+                var have = (frame == 0 ? wood : frame == 3 ? steel : LiningAvailable(bag, frame)) / perFrame;
+                var need = metres / support;
+                var kind = frame == 0 ? "timber" : frame == 1 ? "cobblestone" : frame == 2 ? "concrete" : "steel";
+                sb.Append(Light(have, need, known)).Append("  Frames (").Append(kind).Append("): ").Append(have).Append(known ? " of ~" + need : "").Append("\n");
+            }
+
+            if (torch > 0)
+            {
+                var need = metres / torch;
+                sb.Append(Light(torches, need, known)).Append("  Torches: ").Append(torches).Append(known ? " of ~" + need : "").Append("\n");
+            }
+
+            var ladders = wood / LadderWoodCost;
+            foreach (var name in LadderKinds)
+            {
+                var item = ItemClass.GetItem(name);
+                if (item != null)
+                {
+                    ladders += bag.GetItemCount(item);
+                }
+            }
+
+            var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
+            var hatchItem = ItemClass.GetItem(HatchBlock);
+            if (hatchItem != null)
+            {
+                hatches += bag.GetItemCount(hatchItem);
+            }
+
+            var shafts = 0;
+            if (prog != null)
+            {
+                foreach (var seg in prog.Segments)
+                {
+                    if (seg.IsManhole)
+                    {
+                        shafts++;
+                    }
+                }
+            }
+
+            sb.Append(shafts > 0 ? Light(hatches, shafts, true) : "[B0AA9C][sup]\u25CF[/sup][-]").Append("  Hatches: ").Append(hatches).Append(shafts > 0 ? " (" + shafts + " shafts planned)" : "").Append("\n");
+            sb.Append(shafts > 0 ? Light(ladders, shafts * 10L, true) : "[B0AA9C][sup]\u25CF[/sup][-]").Append("  Ladders: ").Append(ladders).Append(shafts > 0 ? " (shafts need about 10 each)" : "").Append("\n");
+            return sb.ToString();
+        }
+
         public static string SupplyTally(Bag bag, int size = 0)
         {
             if (bag == null)

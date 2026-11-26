@@ -773,7 +773,10 @@ namespace TunnelBoringMod
                         tallyAt = Time.time;
                         var tworld = GameManager.Instance.World;
                         var tbag = carrierId != 0 ? (tworld.GetEntity(carrierId) as EntityVehicle)?.bag : opener?.bag;
-                        tallyText = BoringJobs.SupplyTally(tbag, sizeMode);
+                        BoreProgram tprog;
+                        string terr;
+                        BoreProgram.TryParse(ProgramText(), out tprog, out terr);
+                        tallyText = BoringJobs.SupplyLights(tbag, tprog, sizeMode, carrierId != 0 ? tunnelMode : 0, frameMode, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0);
                         haltedText = BoringJobs.DescribeHalted(carrierId, consolePos);
                     }
 
