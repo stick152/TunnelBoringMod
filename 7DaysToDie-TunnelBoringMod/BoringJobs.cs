@@ -1443,6 +1443,50 @@ namespace TunnelBoringMod
             return bv;
         }
 
+        private static bool IsBedrock(BlockValue bv)
+        {
+            return !bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock";
+        }
+
+        /// <summary>One torch inside a shaft chamber at layer y, on the side wall (right of the ladder wall), paid from storage; skipped if there is none.</summary>
+        private static void HangShaftTorch(World world, BoreJob job, Vector3i center, int face, int y, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order)
+        {
+            int fx, fz, rx, rz;
+            Basis(face, out fx, out fz, out rx, out rz);
+            var cell = ShaftCell(center, face, 1, 0, y);
+            var wall = ShaftCell(center, face, 2, 0, y);
+            if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair || changes.ContainsKey(cell))
+            {
+                return;
+            }
+
+            var wallBv = world.GetBlock(wall);
+            if (!changes.ContainsKey(wall) && !IsSolidGround(wallBv) && !IsLiningBlock(wallBv))
+            {
+                return;
+            }
+
+            var bag = SupplyBag(world, job, out var vehicle);
+            var item = ItemClass.GetItem("meleeToolTorch");
+            var changed = false;
+            if (bag == null || item == null || !EnsureLoose(bag, item, 1, ref changed))
+            {
+                return;
+            }
+
+            bag.DecItem(item, 1);
+            if (vehicle != null)
+            {
+                vehicle.SetBagModified();
+            }
+
+            var wallFace = rz > 0 ? 0 : rx > 0 ? 1 : rz < 0 ? 2 : 3;
+            var torch = Block.GetBlockValue("wallTorchLightPlayer");
+            torch.rotation = (byte)(((wallFace + 2 + TorchRotation) % 4 + 4) % 4);
+            order.Add(cell);
+            changes[cell] = new BlockChangeInfo(cell, torch, MarchingCubes.DensityAir);
+        }
+
         private static byte LadderRot(int face)
         {
             return (byte)(((face + 2 + LadderRotation) % 4 + 4) % 4); // faces the interior, back flat against the wall block
@@ -2213,6 +2257,98 @@ namespace TunnelBoringMod
                 }
             }
 
+            // Bottom chamber of a down shaft from a tunnel: the 3x3 base is the room. A doorway on the side the tunnel heads (never the
+            // ladder wall or the hallway) leads into a short lined stub where the next tunnel can start, and one torch hangs inside.
+            var seg0 = job.Program != null && job.Program.Segments.Count > 0 ? job.Program.Segments[0] : null;
+            if (seg0 != null && seg0.Dir == GoDir.ManholeDown && FromTunnel(job) && hi - lo >= 4 && lo >= 2)
+            {
+                var heading = (((int)Math.Round(job.Walker.Yaw / 90.0) % 4) + 4) % 4;
+                var dir = -1;
+                foreach (var cand in new[] { heading, (heading + 1) % 4, (heading + 3) % 4, (heading + 2) % 4 })
+                {
+                    if (cand != face && cand != job.HallFace)
+                    {
+                        dir = cand;
+                        break;
+                    }
+                }
+
+                if (dir >= 0)
+                {
+                    // A shaft that ends on bedrock cannot open the bottom layer of the doorway: raise it one layer (the room has no floor to line there).
+                    var yd = lo;
+                    for (var k = 2; k <= 3; k++)
+                    {
+                        var bc = ShaftCell(center, dir, 0, k, lo);
+                        if (world.GetChunkFromWorldPos(bc) != null && IsBedrock(world.GetBlock(bc)))
+                        {
+                            yd = lo + 1;
+                        }
+                    }
+
+                    for (var y = yd; y <= yd + 1; y++)
+                    {
+                        for (var k = 2; k <= 3; k++)
+                        {
+                            var dc = ShaftCell(center, dir, 0, k, y);
+                            if (world.GetChunkFromWorldPos(dc) == null)
+                            {
+                                continue;
+                            }
+
+                            var dbv = world.GetBlock(dc);
+                            if (dbv.isair || (dbv.Block.blockMaterial != null && dbv.Block.blockMaterial.id == "Mbedrock") || dbv.Block is BlockTunnelBoringConsole)
+                            {
+                                continue;
+                            }
+
+                            if (changes.ContainsKey(dc))
+                            {
+                                order.Remove(dc);
+                            }
+
+                            order.Add(dc);
+                            changes[dc] = new BlockChangeInfo(dc, BlockValue.Air, MarchingCubes.DensityAir);
+                        }
+                    }
+
+                    // Walls of the stub: both sides, floor, ceiling at k = 3, and the end wall at k = 4.
+                    for (var l = -1; l <= 1; l++)
+                    {
+                        for (var y = yd - 1; y <= yd + 2; y++)
+                        {
+                            foreach (var k in new[] { 3, 4 })
+                            {
+                                var inside = k == 3 && l == 0 && (y == yd || y == yd + 1);
+                                if (inside)
+                                {
+                                    continue;
+                                }
+
+                                var wc = ShaftCell(center, dir, l, k, y);
+                                if (y < 1 || world.GetChunkFromWorldPos(wc) == null || changes.ContainsKey(wc))
+                                {
+                                    continue;
+                                }
+
+                                var wbv = world.GetBlock(wc);
+                                if (!IsSolidGround(wbv) || IsLiningBlock(wbv) || (wbv.Block.blockMaterial != null && wbv.Block.blockMaterial.id == "Mbedrock"))
+                                {
+                                    continue;
+                                }
+
+                                order.Add(wc);
+                                changes[wc] = new BlockChangeInfo(wc, cube, MarchingCubes.DensityAir);
+                            }
+                        }
+                    }
+
+                    HangShaftTorch(world, job, center, face, lo + 1, changes, order);
+
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: bottom chamber doorway on side {dir} at layer {yd}");
+                }
+            }
+
             // The hallway to the tunnel: lined on its walls, floor and ceiling from the doorway in the shaft ring to the wall around the door, with the door in the last cell.
             var hallCells = new HashSet<Vector3i>(); // hallway cells are not subject to the shaft's height limit below
             if (job.HallLen > 0 && job.HallFace >= 0)
@@ -2260,6 +2396,11 @@ namespace TunnelBoringMod
                         changes[doorCell] = new BlockChangeInfo(doorCell, door, MarchingCubes.DensityAir);
                     }
                 }
+            }
+
+            if (capY != int.MinValue && seg0 != null && seg0.Dir == GoDir.Manhole && capY - 2 > lo)
+            {
+                HangShaftTorch(world, job, center, face, capY - 2, changes, order); // the chamber under the hatch
             }
 
             if (capY != int.MinValue)
