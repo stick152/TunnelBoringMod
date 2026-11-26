@@ -53,6 +53,7 @@ namespace TunnelBoringMod
         public bool Lining;      // line the tunnel walls around this cell
         public bool Bevel;       // this lining order is in a long flat straight stretch: bevel the long edges too
         public bool Diag;        // a torch on a diagonal run: Step is the diagonal heading
+        public bool RampCeiling; // the ramp is for the ceiling (a thickening of the top layer, pieces upside down)
         public bool FloorRamp;   // a rail-grade floor ramp (RampRun pieces of ramp6m0k / ramp8m0k): Cell is the first column of the new level, Step the heading
         public int RampRun;
         public bool RampAscend;
@@ -2540,7 +2541,7 @@ namespace TunnelBoringMod
                 // Rail-grade slopes (1:6 and 1:8) get floor ramps of the vanilla ramp6m0k / ramp8m0k pieces where the rail ramps will sit,
                 // so the 45 degree staircase smoothing is left out there.
                 var stepSeg = job.Walker.StepSegment;
-                var railRun = stepSeg != null && stepSeg.Kind == SegmentKind.Slope && (stepSeg.Run == 6 || stepSeg.Run == 8) ? stepSeg.Run : 0;
+                var railRun = stepSeg != null && stepSeg.Kind == SegmentKind.Slope && SlopePieceName(stepSeg.Run, 1) != null ? stepSeg.Run : 0;
                 var lining = new SupplyOrder { Cell = to, Lining = true, Bevel = BevelEdges && job.Bevel && flatStraight, ReleaseStep = job.Steps + LiningLag, Step = dir, NoSmooth = railRun > 0 };
                 InsertByRelease(job, lining);
                 if (railRun > 0 && to.y != from.y)
@@ -2555,6 +2556,11 @@ namespace TunnelBoringMod
                         var hw = job.Profile.HalfWidth;
                         var first = new Vector3i(to.x - hw * hx, ascend ? from.y : to.y, to.z - hw * hz);
                         InsertByRelease(job, new SupplyOrder { Cell = first, FloorRamp = true, RampRun = railRun, RampAscend = ascend, Step = new Vector3i(hx, 0, hz), ReleaseStep = job.Steps + LiningLag + (ascend ? 0 : railRun) });
+
+                        // The ceiling ramp lies over the floor ramp, in the lining layer above the low level: the ceiling rises as the floor
+                        // does, so the clearance stays the full tunnel height (a ceiling ramp on the high side would pinch it by a block).
+                        var lowY = ascend ? from.y : to.y;
+                        InsertByRelease(job, new SupplyOrder { Cell = new Vector3i(first.x, lowY + job.Profile.Height, first.z), FloorRamp = true, RampCeiling = true, RampRun = railRun, RampAscend = ascend, Step = new Vector3i(hx, 0, hz), ReleaseStep = job.Steps + LiningLag + (ascend ? 0 : railRun) });
                     }
                 }
             }
@@ -2589,7 +2595,10 @@ namespace TunnelBoringMod
             if (job.TorchDue && straight)
             {
                 job.TorchDue = false;
-                job.SupplyQueue.Add(new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + SupplyLag, Step = dir });
+                // On a lined slope the floor ramps go in up to LiningLag + 8 metres behind the machine; the torch waits for them so it can
+                // be hung at mid-wall height above the ramp instead of the flat floor.
+                var torchLag = job.TunnelLining > 0 && HasSlope(job.Program) ? LiningLag + 9 : SupplyLag;
+                InsertByRelease(job, new SupplyOrder { Cell = to, AlongX = alongX, Torch = true, ReleaseStep = job.Steps + torchLag, Step = dir });
             }
             else if (job.TorchDue && diagonal)
             {
@@ -3172,8 +3181,24 @@ namespace TunnelBoringMod
         /// <summary>Frames and torches only go where the tunnel is underground: at least one solid block (soil, rock) over the bore.</summary>
         private static bool HasCover(World world, Vector3i c, int height)
         {
-            var above = new Vector3i(c.x, c.y + height, c.z);
-            return world.GetChunkFromWorldPos(above) != null && IsSolidGround(world.GetBlock(above));
+            // The layer over the bore, or the one above it: where the next level up of a climb has been bored back over this column
+            // the top bore cell is air and the lining (or a ceiling ramp piece) sits one layer higher.
+            for (var up = 0; up <= 1; up++)
+            {
+                var above = new Vector3i(c.x, c.y + height + up, c.z);
+                if (world.GetChunkFromWorldPos(above) == null)
+                {
+                    return false;
+                }
+
+                var bv = world.GetBlock(above);
+                if (!bv.isair && (IsSolidGround(bv) || IsLiningBlock(bv)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>A block a torch can hang on: a full cube, or terrain that is solid through (not a thin or partial surface).</summary>
@@ -3536,23 +3561,56 @@ namespace TunnelBoringMod
             var run = order.RampRun;
             var mat = TunnelMat(job);
             var perp = new Vector3i(-h.z, 0, h.x);
+            var ceiling = order.RampCeiling;
+            // Both ramps lie on the low side of the step, in the same columns. The floor rises toward the step; the ceiling over it rises
+            // with it, so its pieces are thickest away from the step (piece m of the ceiling sits over floor piece run - m + 1).
             var rising = order.RampAscend ? h : new Vector3i(-h.x, 0, -h.z);
+            if (ceiling)
+            {
+                rising = new Vector3i(-rising.x, 0, -rising.z);
+            }
+            var prefix = FramePrefix[mat] + ":";
             var count = 0;
             for (var k = 1; k <= run; k++)
             {
-                var piece = FitFloorRamp(mat, run, k, rising.x, rising.z);
+                var piece = FitSlopePiece(mat, run, ceiling ? run - k + 1 : k, rising.x, rising.z, ceiling);
                 if (piece.isair)
                 {
                     continue;
                 }
 
+                // Floor piece k is k/run thick; the thickest (k = run) touches the step. The ceiling piece over it has the same column.
                 var along = order.RampAscend ? -(run - k + 1) : run - k;
+
                 for (var l = -hw; l <= hw; l++)
                 {
                     var c = new Vector3i(order.Cell.x + along * h.x + l * perp.x, order.Cell.y, order.Cell.z + along * h.z + l * perp.z);
-                    if (world.GetChunkFromWorldPos(c) == null || !world.GetBlock(c).isair || NearAnyShaft(job, c))
+                    if (world.GetChunkFromWorldPos(c) == null || NearAnyShaft(job, c))
                     {
                         continue;
+                    }
+
+                    var there = world.GetBlock(c);
+                    // A ceiling piece replaces the lining block of its own material in that layer; anything else is left alone.
+                    if (!there.isair && !(ceiling && Block.list[there.type].GetBlockName().StartsWith(prefix)))
+                    {
+                        continue;
+                    }
+
+                    if (ceiling)
+                    {
+                        // The wedge leaves the lower part of its cell open, so what lies above it loses its support: loose ground (gravel) there
+                        // would fall into the tunnel. A lining cube goes in over the wedge first, in the same batch.
+                        var over = new Vector3i(c.x, c.y + 1, c.z);
+                        if (world.GetChunkFromWorldPos(over) != null)
+                        {
+                            var ob = world.GetBlock(over);
+                            if (IsSolidGround(ob) && !IsLiningBlock(ob))
+                            {
+                                changes.Add(new BlockChangeInfo(over, LiningCubeFor(mat), MarchingCubes.DensityAir));
+                                count++;
+                            }
+                        }
                     }
 
                     changes.Add(new BlockChangeInfo(c, piece, MarchingCubes.DensityAir));
@@ -3563,11 +3621,38 @@ namespace TunnelBoringMod
             return count;
         }
 
+        /// <summary>
+        /// The vanilla shape (without material prefix) that is piece k of a smooth slope of the given run, or null if vanilla has none.
+        /// Piece k is k/run thick, so run pieces side by side make a continuous 1-in-run ramp. Extend this as the shape scan finds more.
+        /// </summary>
+        private static string SlopePieceName(int run, int k)
+        {
+            if (k < 1 || k > run)
+            {
+                return null;
+            }
+
+            switch (run)
+            {
+                case 1:
+                    return "ramp";                                                      // 1:1, the standard 45 degree ramp
+                case 2:
+                    return k == 1 ? "wedge60Tip" : "wedge60";                           // 1:2
+                case 4:
+                    return new[] { "wedgeNarrowTip", "wedgeNarrowLow", "wedgeNarrowMid", "wedgeNarrowHigh" }[k - 1]; // 1:4
+                case 6:
+                case 8:
+                    return "ramp" + run + "m0" + k;                                     // 1:6 and 1:8
+                default:
+                    return null;                                                        // 1:3 has no exact vanilla pieces (findslopes): custom model needed
+            }
+        }
+
         /// <summary>Piece k of the rail-grade ramp of the given run, rotated so its height rises toward (ux, uz); fitted by its real mesh (cached).</summary>
-        private static BlockValue FitFloorRamp(int mat, int run, int k, int ux, int uz)
+        private static BlockValue FitSlopePiece(int mat, int run, int k, int ux, int uz, bool ceiling)
         {
             var prefix = FramePrefix[mat];
-            var key = "floorramp" + prefix + run + "," + k + "," + ux + "," + uz;
+            var key = "slopepiece" + prefix + run + "," + k + "," + ux + "," + uz + (ceiling ? "c" : "f");
             BlockValue cached;
             if (FitCache.TryGetValue(key, out cached))
             {
@@ -3576,18 +3661,22 @@ namespace TunnelBoringMod
 
             var u = new Vector3(ux, 0, uz);
             var p = new Vector3(-uz, 0, ux);
-            var lowTop = -0.5f + (k - 1f) / run;
-            var highTop = -0.5f + (float)k / run;
+            var thin = (k - 1f) / run;
+            var thick = (float)k / run;
             var corners = new List<Vector3>();
             foreach (var pp in new[] { -0.5f, 0.5f })
             {
-                corners.Add(u * 0.5f + p * pp + Vector3.up * -0.5f);
-                corners.Add(u * -0.5f + p * pp + Vector3.up * -0.5f);
-                corners.Add(u * 0.5f + p * pp + Vector3.up * highTop);
-                corners.Add(u * -0.5f + p * pp + Vector3.up * lowTop);
+                // Floor: flat bottom, top rising toward u. Ceiling: flat top, underside dropping toward u.
+                var flat = ceiling ? 0.5f : -0.5f;
+                var sign = ceiling ? -1f : 1f;
+                corners.Add(u * 0.5f + p * pp + Vector3.up * flat);
+                corners.Add(u * -0.5f + p * pp + Vector3.up * flat);
+                corners.Add(u * 0.5f + p * pp + Vector3.up * (flat + sign * thick));
+                corners.Add(u * -0.5f + p * pp + Vector3.up * (flat + sign * thin));
             }
 
-            var name = prefix + ":ramp" + run + "m0" + k;
+            var baseName = SlopePieceName(run, k);
+            var name = baseName == null ? prefix + ":(none)" : prefix + ":" + baseName;
             var best = BlockValue.Air;
             var bestErr = float.MaxValue;
             var points = MeshPoints(name);
@@ -3633,15 +3722,15 @@ namespace TunnelBoringMod
                 }
             }
 
-            var report = name + " rising (" + ux + "," + uz + "): " + (best.isair ? "shape not found or has no mesh" : "rotation " + best.rotation + ", error " + bestErr.ToString("0.000"));
+            var report = name + (ceiling ? " ceiling" : " floor") + " rising (" + ux + "," + uz + "): " + (best.isair ? "shape not found or has no mesh" : "rotation " + best.rotation + ", error " + bestErr.ToString("0.000"));
             if (!best.isair && bestErr > MaxFitError)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Floor ramp fit is too poor, piece skipped: {report}");
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Slope piece fit is too poor, piece skipped: {report}");
                 best = BlockValue.Air;
             }
 
             FitCache[key] = best;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Frame fit: floor ramp {report}");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Frame fit: slope piece {report}");
             return best;
         }
 
@@ -3649,6 +3738,107 @@ namespace TunnelBoringMod
         private static int TunnelMat(BoreJob job)
         {
             return job.TunnelLining;
+        }
+
+        /// <summary>
+        /// Console "tbm findslopes": for every grade a tunnel can have, finds the vanilla shape (any cobblestone shape, any of the 24 rotations) that
+        /// best matches each floor piece of a smooth slope (piece k of run n is k/n thick), and reports the fit error (0.000 = exact).
+        /// Grades with no exact match need a custom model.
+        /// </summary>
+        public static string FindSlopes()
+        {
+            var names = new List<string>();
+            foreach (var kv in Block.nameToBlock)
+            {
+                if (kv.Key.StartsWith("cobblestoneShapes:"))
+                {
+                    names.Add(kv.Key);
+                }
+            }
+
+            var report = new System.Text.StringBuilder();
+            report.Append(names.Count).Append(" shapes scanned.\n");
+            foreach (var run in new[] { 1, 2, 3, 4, 6, 8 })
+            {
+                var exact = 0;
+                var lines = new List<string>();
+                for (var k = 1; k <= run; k++)
+                {
+                    var u = new Vector3(1, 0, 0);
+                    var p = new Vector3(0, 0, 1);
+                    var thin = (k - 1f) / run;
+                    var thick = (float)k / run;
+                    var corners = new List<Vector3>();
+                    foreach (var pp in new[] { -0.5f, 0.5f })
+                    {
+                        corners.Add(u * 0.5f + p * pp + Vector3.up * -0.5f);
+                        corners.Add(u * -0.5f + p * pp + Vector3.up * -0.5f);
+                        corners.Add(u * 0.5f + p * pp + Vector3.up * (-0.5f + thick));
+                        corners.Add(u * -0.5f + p * pp + Vector3.up * (-0.5f + thin));
+                    }
+
+                    var bestName = "";
+                    var bestErr = float.MaxValue;
+                    foreach (var name in names)
+                    {
+                        var points = MeshPoints(name);
+                        if (points.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        for (var r = 0; r < 24; r++)
+                        {
+                            var q = BlockShapeNew.rotationsToQuats[r];
+                            var spread = 0f;
+                            var near = new float[corners.Count];
+                            for (var i = 0; i < near.Length; i++)
+                            {
+                                near[i] = 9f;
+                            }
+
+                            foreach (var p0 in points)
+                            {
+                                var pr = q * p0;
+                                var d = 9f;
+                                for (var i = 0; i < corners.Count; i++)
+                                {
+                                    var di = (pr - corners[i]).sqrMagnitude;
+                                    near[i] = Math.Min(near[i], di);
+                                    d = Math.Min(d, di);
+                                }
+
+                                spread += d;
+                            }
+
+                            var err = spread / points.Count;
+                            foreach (var n in near)
+                            {
+                                err += n;
+                            }
+
+                            if (err < bestErr)
+                            {
+                                bestErr = err;
+                                bestName = name.Substring("cobblestoneShapes:".Length) + " r" + r;
+                            }
+                        }
+                    }
+
+                    if (bestErr < 0.01f)
+                    {
+                        exact++;
+                    }
+
+                    lines.Add("k" + k + " " + bestName + " " + bestErr.ToString("0.000"));
+                }
+
+                report.Append("1:").Append(run).Append(": ").Append(exact).Append(" of ").Append(run).Append(" exact - ").Append(string.Join("; ", lines.ToArray())).Append('\n');
+            }
+
+            var text = report.ToString();
+            Log.Out($"[{TunnelBoringModApi.ModId}] findslopes: {text}");
+            return text;
         }
 
         /// <summary>Console "tbm findprism": lists cobblestone shapes whose floor plan has exactly three corners at cell corners (a vertical diagonal half cube).</summary>
@@ -3743,6 +3933,63 @@ namespace TunnelBoringMod
             return 0;
         }
 
+        private static string BlockName(World world, Vector3i p)
+        {
+            if (world.GetChunkFromWorldPos(p) == null)
+            {
+                return "unloaded";
+            }
+
+            var bv = world.GetBlock(p);
+            return bv.isair ? "air" : bv.Block.GetBlockName();
+        }
+
+        private static bool HasSlope(BoreProgram prog)
+        {
+            if (prog != null)
+            {
+                foreach (var seg in prog.Segments)
+                {
+                    if (seg.Kind == SegmentKind.Slope)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>1 if the block in this floor-level cell is a floor ramp piece at least half a block thick, else 0.</summary>
+        private static int FloorRise(World world, Vector3i floorCell)
+        {
+            if (world.GetChunkFromWorldPos(floorCell) == null)
+            {
+                return 0;
+            }
+
+            var bv = world.GetBlock(floorCell);
+            if (bv.isair)
+            {
+                return 0;
+            }
+
+            var points = MeshPoints(bv.Block.GetBlockName());
+            if (points.Count == 0)
+            {
+                return 0;
+            }
+
+            var q = BlockShapeNew.rotationsToQuats[bv.rotation & 31];
+            var top = -1f;
+            foreach (var p in points)
+            {
+                top = Math.Max(top, (q * p).y);
+            }
+
+            return top + 0.5f >= 0.5f ? 1 : 0;
+        }
+
         /// <summary>One wall torch halfway up the side wall; alternates sides. Returns 1 if there is room, else 0.</summary>
         private static int BuildTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
         {
@@ -3750,6 +3997,7 @@ namespace TunnelBoringMod
             var hw = job.Profile.HalfWidth;
             if (!HasCover(world, c, job.Profile.Height))
             {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Torch at {c} skipped: no solid cover above (block {BlockName(world, new Vector3i(c.x, c.y + job.Profile.Height, c.z))})");
                 return 0;
             }
 
@@ -3761,15 +4009,20 @@ namespace TunnelBoringMod
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var side = ((job.TorchCount + attempt) & 1) == 0 ? 1 : -1;
-                var cell = new Vector3i(c.x + (o.AlongX ? 0 : side * hw), c.y + 1, c.z + (o.AlongX ? side * hw : 0));
+                var cell = new Vector3i(c.x + (o.AlongX ? 0 : side * hw), c.y, c.z + (o.AlongX ? side * hw : 0));
+                // Mid-wall height above the real floor: one block higher where a floor ramp has risen half a block or more here.
+                var rise = FloorRise(world, cell);
+                cell.y = c.y + 1 + Math.Min(rise, Math.Max(0, job.Profile.Height - 2));
                 if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
                 {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Torch at {c} side {side}: spot {cell} is taken by {BlockName(world, cell)}");
                     continue;
                 }
 
                 var wall = new Vector3i(cell.x + (o.AlongX ? 0 : side), cell.y, cell.z + (o.AlongX ? side : 0));
                 if (!SolidWall(world, wall))
                 {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Torch at {c} side {side}: wall {wall} is not solid ({BlockName(world, wall)}), rise {rise}");
                     continue; // nothing solid to hang on (a gap, or a partial block with air in it)
                 }
 

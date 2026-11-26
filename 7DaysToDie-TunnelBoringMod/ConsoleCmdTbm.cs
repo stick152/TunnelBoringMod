@@ -124,6 +124,10 @@ namespace TunnelBoringMod
                     Say(BoringJobs.FindPrisms());
                     return;
 
+                case "findslopes":
+                    Say(BoringJobs.FindSlopes());
+                    return;
+
                 case "shapes":
                     Say(BoringJobs.FrameFitReport());
                     return;
