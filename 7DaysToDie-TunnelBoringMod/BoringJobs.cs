@@ -193,13 +193,34 @@ namespace TunnelBoringMod
         public static void Clear()
         {
             Jobs.Clear();
+            UndoJournal.Clear();
             Events.Clear();
             nextId = 1;
             dirty = false;
         }
 
+        /// <summary>Apply block changes for a job, journaling what they replace so the job can be undone.</summary>
+        private static void Apply(BoreJob job, List<BlockChangeInfo> changes)
+        {
+            var root = job;
+            while (root.ParentId != 0)
+            {
+                BoreJob up;
+                if (!Jobs.TryGetValue(root.ParentId, out up))
+                {
+                    break;
+                }
+
+                root = up;
+            }
+
+            UndoJournal.Record(GameManager.Instance.World, root.Id, changes);
+            GameManager.Instance.SetBlocksRPC(changes);
+        }
+
         public static void Save()
         {
+            UndoJournal.SaveDirty();
             BoreStore.Save(Jobs.Values, nextId, Events);
             dirty = false;
             lastSave = Time.time;
@@ -959,7 +980,7 @@ namespace TunnelBoringMod
 
                         if (room.Count > 0)
                         {
-                            GameManager.Instance.SetBlocksRPC(room); // the chamber itself: the machine never got to dig it
+                            Apply(job, room); // the chamber itself: the machine never got to dig it
                         }
 
                         Notify(job.OwnerEntityId, "Bedrock is too close for a shaft here: finished as a lined chamber with its hallway and door.");
@@ -1368,7 +1389,7 @@ namespace TunnelBoringMod
                 storage.SetBagModified();
             }
 
-            GameManager.Instance.SetBlocksRPC(list);
+            Apply(job, list);
 
             job.ConsolePos = next;
             job.Pending = null;
@@ -1679,7 +1700,7 @@ namespace TunnelBoringMod
 
             if (changes.Count > 0)
             {
-                GameManager.Instance.SetBlocksRPC(changes);
+                Apply(job, changes);
             }
         }
 
@@ -1822,7 +1843,7 @@ namespace TunnelBoringMod
 
             if (list.Count > 0)
             {
-                GameManager.Instance.SetBlocksRPC(list);
+                Apply(job, list);
             }
         }
 
@@ -1963,7 +1984,7 @@ namespace TunnelBoringMod
             }
 
             changes.Add(new BlockChangeInfo(shaftCentre, consoleBv, MarchingCubes.DensityAir));
-            GameManager.Instance.SetBlocksRPC(changes);
+            Apply(parent, changes);
 
             var program = new BoreProgram();
             program.Segments.Add(seg);
@@ -2537,7 +2558,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            GameManager.Instance.SetBlocksRPC(list);
+            Apply(job, list);
             AddEvent("Shaft lined: " + (hi - lo + 1) + " layers");
         }
 
@@ -2835,7 +2856,7 @@ namespace TunnelBoringMod
 
                     if (changes.Count > 0)
                     {
-                        GameManager.Instance.SetBlocksRPC(changes);
+                        Apply(job, changes);
                         HarvestPortalDrops(world, job, bag, ref changed);
                     }
 
@@ -2904,7 +2925,7 @@ namespace TunnelBoringMod
 
                     changed = true;
                     Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: placed {(order.Torch ? "a torch" : changes.Count + " frame pieces")} at {order.Cell}, used {need} {(order.Torch ? "torch" : FrameMaterialName(job.FrameMat))}");
-                    GameManager.Instance.SetBlocksRPC(changes);
+                    Apply(job, changes);
                     job.TorchCount += order.Torch ? 1 : 0;
                 }
 
