@@ -91,6 +91,9 @@ namespace TunnelBoringMod
         public int Nudged;                     // cells the tunnel was bored on past a manhole segment to get clear of a bend
         public int Size;                       // tunnel size index (BoreProfile.ForSize)
         public bool Bevel;                     // also bevel the long edges of a straight tunnel (floor-wall, wall-ceiling)
+        public readonly List<KeyValuePair<BlockValue, Vector3i>> PortalDrops = new List<KeyValuePair<BlockValue, Vector3i>>(); // debris cleared at a tunnel mouth, to be harvested into storage
+        public readonly HashSet<Vector3i> PortalSkipLogged = new HashSet<Vector3i>();
+        public readonly HashSet<Vector3i> PortalCols = new HashSet<Vector3i>(); // (x, 0, z) columns of portal collar lining: no staircase smoothing in or next to them
         public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete: lines and smooths the tunnel behind the machine (carrier only)
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
@@ -2783,6 +2786,7 @@ namespace TunnelBoringMod
                 if (order.Lining || order.FloorRamp)
                 {
                     int cells;
+                    job.PortalDrops.Clear();
                     if (order.FloorRamp)
                     {
                         cells = BuildFloorRamp(world, job, order, changes);
@@ -2820,9 +2824,15 @@ namespace TunnelBoringMod
 
                         TakeLining(bag, TunnelMat(job), cells * LiningPerCell, ref changed);
                         changed = true;
-                        GameManager.Instance.SetBlocksRPC(changes);
                     }
 
+                    if (changes.Count > 0)
+                    {
+                        GameManager.Instance.SetBlocksRPC(changes);
+                        HarvestPortalDrops(world, job, bag, ref changed);
+                    }
+
+                    job.PortalDrops.Clear();
                     job.SupplyQueue.RemoveAt(0);
                     continue;
                 }
@@ -3414,6 +3424,14 @@ namespace TunnelBoringMod
                         var outY = dy < 0 || dy >= height;
                         if (!outX && !outZ && !outY)
                         {
+                            // Debris (ember piles, burnt wood) lying in the open mouth of a tunnel would block the opening: clear it.
+                            var inCell = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
+                            if (world.GetChunkFromWorldPos(inCell) != null && IsDebris(world.GetBlock(inCell)) && IsPortalCell(world, job, inCell, c.y, step))
+                            {
+                                job.PortalDrops.Add(new KeyValuePair<BlockValue, Vector3i>(world.GetBlock(inCell), inCell));
+                                changes.Add(new BlockChangeInfo(inCell, BlockValue.Air, MarchingCubes.DensityAir));
+                            }
+
                             continue; // inside the bore (faces, edges and corners around it are all lined, so a bend has no gaps)
                         }
 
@@ -3430,6 +3448,26 @@ namespace TunnelBoringMod
                         }
 
                         var bv = world.GetBlock(cell);
+                        // The cap rows (one past the bore along the heading) would close the tunnel: they are never part of a collar.
+                        var along = step.x != 0 ? dx : dz;
+                        if (!bv.isair && !IsSolidGround(bv) && !IsLiningBlock(bv) && !IsDebris(bv) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step) && job.PortalSkipLogged.Add(cell))
+                        {
+                            Log.Out($"[{TunnelBoringModApi.ModId}] Portal cell {cell} skipped: {BlockName(world, cell)} is not clearable debris");
+                        }
+
+                        if ((bv.isair || IsDebris(bv)) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step))
+                        {
+                            if (!bv.isair)
+                            {
+                                job.PortalDrops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
+                            }
+
+                            job.PortalCols.Add(new Vector3i(cell.x, 0, cell.z));
+                            changes.Add(new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir));
+                            count++;
+                            continue;
+                        }
+
                         if (!IsSolidGround(bv) || IsLiningBlock(bv))
                         {
                             continue;
@@ -3442,6 +3480,132 @@ namespace TunnelBoringMod
             }
 
             return count;
+        }
+
+        /// <summary>Loose decoration the surface leaves around (burnt forest ember piles and burnt wood): safe to replace or clear at a tunnel mouth.</summary>
+        private static bool IsDebris(BlockValue bv)
+        {
+            if (bv.isair || IsSolidGround(bv) || IsLiningBlock(bv))
+            {
+                return false;
+            }
+
+            var block = bv.Block;
+            var n = block.GetBlockName();
+            if (n.StartsWith("tbm"))
+            {
+                return false;
+            }
+
+            // Never anything a player or the machine put there: containers, signs, doors, ladders, hatches, workstations, torches, our own pieces.
+            var type = block.GetType().Name;
+            foreach (var bad in new[] { "Loot", "Sign", "Door", "Ladder", "Console", "Workstation", "Trader", "Hatch", "Torch", "Vehicle", "Spawn", "Powered", "Trigger" })
+            {
+                if (type.Contains(bad) || n.Contains("Torch") || n.Contains("Shapes:"))
+                {
+                    return false;
+                }
+            }
+
+            return n.StartsWith("emberPile") || n.StartsWith("burntWood") || n.StartsWith("treeBurnt") || n.StartsWith("terrDestroyedWoodDebris")
+                || block.IsDecoration || block.IsTerrainDecoration || block.IsPlant();
+        }
+
+        /// <summary>Puts what the cleared debris drops (vanilla Harvest drops) into the carrier's storage, or at its feet if the storage is full.</summary>
+        private static void HarvestPortalDrops(World world, BoreJob job, Bag bag, ref bool changed)
+        {
+            foreach (var d in job.PortalDrops)
+            {
+                var block = d.Key.Block;
+                var center = World.blockToTransformPos(d.Value);
+                block.DropItemsOnEvent(world, d.Key, EnumDropEvent.Harvest, 0f, center, Vector3.zero, 0f, -1, false);
+                foreach (var stack in block.itemsDropped.ToArray())
+                {
+                    if (stack.IsEmpty())
+                    {
+                        continue;
+                    }
+
+                    if (bag != null && bag.AddItem(stack.Clone()))
+                    {
+                        changed = true;
+                    }
+                    else
+                    {
+                        GameManager.Instance.ItemDropServer(stack.Clone(), center, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
+                    }
+                }
+            }
+
+            job.PortalDrops.Clear();
+        }
+
+        /// <summary>Is the cell in or next to a portal collar column? Smoothing ramps there would only block the opening.</summary>
+        private static bool NearPortal(BoreJob job, Vector3i q)
+        {
+            if (job.PortalCols.Count == 0)
+            {
+                return false;
+            }
+
+            for (var x = -1; x <= 1; x++)
+            {
+                for (var z = -1; z <= 1; z++)
+                {
+                    if (job.PortalCols.Contains(new Vector3i(q.x + x, 0, q.z + z)))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>How far along the heading (cells) a portal collar reaches from the rock into the open.</summary>
+        public const int PortalLen = 4;
+
+        /// <summary>
+        /// Portal collar: an open shell cell (wall or ceiling) at a tunnel mouth, where the bore meets the open air at a hillside entrance
+        /// or a slope exit. It is above the ground surface of its column (so a tunnel or cave under the surface is never plugged) and
+        /// has rock or lining within <see cref="PortalLen"/> cells along the heading, so the lined tunnel continues out to a short porch.
+        /// Cardinal level runs only.
+        /// </summary>
+        private static bool IsPortalCell(World world, BoreJob job, Vector3i cell, int baseY, Vector3i step)
+        {
+            if (job.TunnelLining == 0)
+            {
+                return false;
+            }
+
+            if (step.y != 0 || Math.Abs(step.x) + Math.Abs(step.z) != 1 || cell.y <= GroundTop(world, cell.x, cell.z))
+            {
+                return false;
+            }
+
+            for (var k = 1; k <= PortalLen; k++)
+            {
+                foreach (var sign in new[] { 1, -1 })
+                {
+                    // Rock at any height of the tunnel counts, so the porch is a full-height box (like the exit) and not a staircase that follows the hillside.
+                    for (var y = baseY - 1; y <= baseY + job.Profile.Height; y++)
+                    {
+                        var n = new Vector3i(cell.x + sign * k * step.x, y, cell.z + sign * k * step.z);
+                        if (world.GetChunkFromWorldPos(n) == null)
+                        {
+                            continue;
+                        }
+
+                        var nb = world.GetBlock(n);
+                        if (IsSolidGround(nb) && !IsBedrock(nb) || IsLiningBlock(nb))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         // ---- smoothing: a lookup table from the neighbourhood of an air cell to a vanilla ramp ----
@@ -3553,7 +3717,7 @@ namespace TunnelBoringMod
                     for (var dy = 0; dy < job.Profile.Height; dy++)
                     {
                         var q = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
-                        if (world.GetChunkFromWorldPos(q) == null || !world.GetBlock(q).isair || NearAnyShaft(job, q))
+                        if (world.GetChunkFromWorldPos(q) == null || !world.GetBlock(q).isair || NearAnyShaft(job, q) || NearPortal(job, q))
                         {
                             continue;
                         }
