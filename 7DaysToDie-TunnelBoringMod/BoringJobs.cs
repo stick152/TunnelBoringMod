@@ -1186,7 +1186,7 @@ namespace TunnelBoringMod
                 for (var k = 1; k <= ahead && (hdx != 0 || hdz != 0); k++)
                 {
                     var ab = new Vector3i(next.x + hdx * k, next.y - 1, next.z + hdz * k);
-                    if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab))
+                    if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab)) && !(IsDebris(world.GetBlock(ab)) && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z))))
                         && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
                     {
                         Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
