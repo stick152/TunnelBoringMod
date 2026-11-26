@@ -110,6 +110,10 @@
 					<label depth="3" pos="14,-176" width="400" height="30" font_size="24" color="214,160,40,255" text="Presets" />
 					<simplebutton name="btnPrev" depth="3" pos="12,-212" width="300" height="40" caption="&lt; Previous preset" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipPrev" />
 					<simplebutton name="btnNext" depth="3" pos="328,-212" width="300" height="40" caption="Next preset &gt;" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipNext" />
+					<label depth="3" name="lblPreset" pos="14,-258" width="610" height="30" font_size="22" text="{tbmpreset}" />
+					<textfield depth="3" name="txtPresetName" pos="12,-296" width="616" height="40" font_size="24" character_limit="40" justify="left" />
+					<simplebutton name="btnSavePreset" depth="3" pos="12,-346" width="300" height="40" caption="Save as preset" font_size="22" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSavePreset" />
+					<simplebutton name="btnDelPreset" depth="3" pos="328,-346" width="300" height="40" caption="Delete preset" font_size="22" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelPreset" />
 				</rect>
 
 				<!-- status strip and controls, always visible -->

@@ -204,6 +204,10 @@ namespace TunnelBoringMod
             {
                 segStarted = true;
                 Pitch = Math.Atan2(seg.Rise, seg.Run) * 180.0 / Math.PI * (seg.Ascend ? 1 : -1);
+                if (seg.Ascend)
+                {
+                    Y -= 0.5; // a climb runs first and steps up at the end of each run (a descent steps down first), so a tunnel has the same shape from either end
+                }
             }
 
             var amount = seg.Length == 0 ? Micro : Math.Min(Micro, seg.Length - SegProgress);
@@ -213,6 +217,11 @@ namespace TunnelBoringMod
             SegProgress += amount;
             if (seg.Length != 0 && SegProgress >= seg.Length - Eps)
             {
+                if (seg.Ascend)
+                {
+                    Y = Round(Y); // the half-metre offset ends here: the cell level is kept
+                }
+
                 NextSegment();
             }
         }

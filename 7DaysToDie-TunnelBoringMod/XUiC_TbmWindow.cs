@@ -33,7 +33,8 @@ namespace TunnelBoringMod
         private bool syncing;
         private bool needRefresh;
 
-        private XUiC_TextInput program;
+        private XUiC_TextInput program, presetName;
+        private static int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel;
         private float tallyAt = -10f;
@@ -70,6 +71,7 @@ namespace TunnelBoringMod
         {
             base.Init();
             program = (XUiC_TextInput)GetChildById("txtProgram");
+            presetName = (XUiC_TextInput)GetChildById("txtPresetName");
             HookHold();
             program.OnChangeHandler += (_, text, fromCode) =>
             {
@@ -149,7 +151,7 @@ namespace TunnelBoringMod
             cbxSlopeLen.OnValueChanged += (_, o, n) => Edit(s => s.Length = (int)cbxSlopeLen.Value);
             cbxAngle.OnValueChanged += (_, o, n) => Edit(s => s.Angle = (int)cbxAngle.Value);
             cbxRadius.OnValueChanged += (_, o, n) => Edit(s => s.Radius = (int)cbxRadius.Value);
-            cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; });
+            cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { var was = s.Run; s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; if (s.Length == was) { s.Length = s.Run; } });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
             for (var tabNo = 0; tabNo < 4; tabNo++)
@@ -165,8 +167,10 @@ namespace TunnelBoringMod
             Hook("btnDel", DeleteSegment);
             Hook("btnUp", () => Move(-1));
             Hook("btnDown", () => Move(1));
-            Hook("btnPrev", () => { for (var i = 1; i < BorePresets.All.Length; i++) { BoringService.SelectNextPreset(); } LoadSelectedPreset(); });
-            Hook("btnNext", () => { BoringService.SelectNextPreset(); LoadSelectedPreset(); });
+            Hook("btnPrev", () => StepPreset(-1));
+            Hook("btnNext", () => StepPreset(1));
+            Hook("btnSavePreset", SavePreset);
+            Hook("btnDelPreset", DeletePreset);
             Hook("btnStart", OnStart);
             Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
             Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2); status = "Resume requested."; RefreshBindings(); });
@@ -363,9 +367,80 @@ namespace TunnelBoringMod
 
         // ---- model ----
 
-        private void LoadSelectedPreset()
+        private static int PresetCount => BorePresets.All.Length + UserPresets.All.Count;
+
+        private void StepPreset(int dir)
         {
-            LoadText(BoringService.SelectedProgram, true);
+            var n = PresetCount;
+            presetSel = ((presetSel < 0 ? (dir > 0 ? -1 : 0) : presetSel) + dir + n) % n;
+            var builtIn = BorePresets.All.Length;
+            if (presetSel < builtIn)
+            {
+                LoadText(BorePresets.All[presetSel].Text, true); // built-in programs leave the machine settings alone
+            }
+            else
+            {
+                var p = UserPresets.All[presetSel - builtIn];
+                sizeMode = p.Size; cbxSize.Value = p.Size;
+                tunnelMode = p.Tunnel; cbxTunnel.Value = p.Tunnel;
+                frameMode = p.Frame; cbxFrame.Value = p.Frame;
+                liningMode = p.Lining; cbxLining.Value = p.Lining;
+                supportEvery = p.Support; cbxSupport.Value = p.Support;
+                torchEvery = p.Torch; cbxTorch.Value = p.Torch;
+                LoadText(p.Text, true);
+            }
+
+            status = "Loaded preset: " + PresetLabel();
+            RefreshBindings();
+        }
+
+        private static string PresetLabel()
+        {
+            var builtIn = BorePresets.All.Length;
+            if (presetSel < 0 || presetSel >= PresetCount)
+            {
+                return "none chosen";
+            }
+
+            return presetSel < builtIn ? BorePresets.All[presetSel].Name + " (built-in)" : UserPresets.All[presetSel - builtIn].Name + " (saved)";
+        }
+
+        private void SavePreset()
+        {
+            if (segs.Count == 0)
+            {
+                status = "Nothing to save: the queue is empty.";
+                RefreshBindings();
+                return;
+            }
+
+            var name = UserPresets.CleanName(presetName != null ? presetName.Text : "");
+            if (name.Length == 0)
+            {
+                name = "Preset " + (UserPresets.All.Count + 1);
+            }
+
+            var at = UserPresets.Save(new UserPreset { Name = name, Text = ProgramText(), Size = sizeMode, Tunnel = tunnelMode, Frame = frameMode, Lining = liningMode, Support = supportEvery, Torch = torchEvery });
+            presetSel = BorePresets.All.Length + at;
+            status = "Saved preset: " + name;
+            RefreshBindings();
+        }
+
+        private void DeletePreset()
+        {
+            var at = presetSel - BorePresets.All.Length;
+            if (at < 0 || at >= UserPresets.All.Count)
+            {
+                status = "Pick one of your saved presets first (built-in ones cannot be deleted).";
+            }
+            else
+            {
+                status = "Deleted preset: " + UserPresets.All[at].Name;
+                UserPresets.Remove(at);
+                presetSel = -1;
+            }
+
+            RefreshBindings();
         }
 
         private void LoadText(string text, bool writeText)
@@ -517,7 +592,7 @@ namespace TunnelBoringMod
                     s.Ascend = false;
                     s.Rise = 1;
                     s.Run = 4;
-                    s.Length = 20;
+                    s.Length = 4; // one run, the shortest slope: it climbs or dives a metre
                     break;
                 case 4:
                     s.Kind = SegmentKind.Go;
@@ -771,7 +846,13 @@ namespace TunnelBoringMod
                     if (Time.time - tallyAt > 1f)
                     {
                         tallyAt = Time.time;
-                        var tworld = GameManager.Instance.World;
+                        var tworld = GameManager.Instance?.World;
+                        if (tworld == null)
+                        {
+                            value = ""; // the window is being built (or the world is gone): carrierId and opener are left over from the last session
+                            return true;
+                        }
+
                         var tbag = carrierId != 0 ? (tworld.GetEntity(carrierId) as EntityVehicle)?.bag : opener?.bag;
                         BoreProgram tprog;
                         string terr;
@@ -781,6 +862,9 @@ namespace TunnelBoringMod
                     }
 
                     value = tallyText;
+                    return true;
+                case "tbmpreset":
+                    value = "Preset: " + PresetLabel();
                     return true;
                 case "tbmstatus":
                     value = status + (status.Length > 0 && haltedText.Length > 0 ? "\n" : "") + haltedText;

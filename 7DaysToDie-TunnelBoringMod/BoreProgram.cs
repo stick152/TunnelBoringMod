@@ -77,6 +77,11 @@ namespace TunnelBoringMod
             {
                 s.Run = MaxAscentRun;
             }
+
+            if (s.Length > 0 && s.Length < s.Run)
+            {
+                s.Length = s.Run; // shorter than one run would not even climb a metre
+            }
         }
 
         private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -163,6 +168,12 @@ namespace TunnelBoringMod
                 if (m.Groups[4].Success && m.Groups[4].Value != "*" && seg.Length < 1)
                 {
                     error = "slope length must be at least 1 in '" + token + "'";
+                    return false;
+                }
+
+                if (seg.Length > 0 && seg.Length < run)
+                {
+                    error = "'" + token + "' is shorter than its run: the length must be at least " + run + " m (one metre of rise)";
                     return false;
                 }
 
