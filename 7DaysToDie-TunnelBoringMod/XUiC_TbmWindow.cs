@@ -38,6 +38,7 @@ namespace TunnelBoringMod
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel;
         private float tallyAt = -10f;
+        private float undoAskedAt = -100f;
         private string liveText = "", previewText = "";
         private float liveProgress, refreshAt;
         private string haltedText = "";
@@ -195,6 +196,30 @@ namespace TunnelBoringMod
             Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
             Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2); status = "Resume requested."; RefreshBindings(); });
             Hook("btnClear", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
+            Hook("btnUndo", () =>
+            {
+                if (Time.time - undoAskedAt > 6f)
+                {
+                    undoAskedAt = Time.time;
+                    status = "Undo restores the ground as it was before this program. Press UNDO again within 6 seconds to confirm. The carrier and you return to the start spot; anyone else in the tunnel moves to flat ground.";
+                }
+                else
+                {
+                    undoAskedAt = -100f;
+                    BoringService.RequestHalted(consolePos, opener, carrierId, 5);
+                    status = "Undo requested.";
+                    tallyAt = -10f;
+                }
+
+                RefreshBindings();
+            });
+            Hook("btnRedo", () =>
+            {
+                BoringService.RequestHalted(consolePos, opener, carrierId, 6);
+                status = "Redo requested.";
+                tallyAt = -10f;
+                RefreshBindings();
+            });
             Hook("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
         }
 

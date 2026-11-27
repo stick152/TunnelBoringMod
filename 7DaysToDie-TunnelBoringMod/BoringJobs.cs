@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -194,24 +195,18 @@ namespace TunnelBoringMod
         {
             Jobs.Clear();
             UndoJournal.Clear();
+            UndoHistory.Clear();
             Events.Clear();
             nextId = 1;
             dirty = false;
         }
 
         /// <summary>
-        /// Restore the world to how it was before job (or the root job of a child shaft) touched it: every journaled cell that still holds
-        /// what the job placed goes back to its old block and terrain density. Cells changed since (gravel, water, player edits) and cells
-        /// in unloaded chunks are left alone and counted. Returns a report. Supplies are not refunded yet.
+        /// Console undo: restore the world to how it was before job (or the root job of a child shaft) touched it, for any job id still
+        /// journaled. Anyone in the way is moved to flat ground first. The journal is dropped afterwards (no redo).
         /// </summary>
         public static string Undo(int jobId)
         {
-            var world = GameManager.Instance?.World;
-            if (world == null)
-            {
-                return "No world.";
-            }
-
             BoreJob job;
             var rootId = jobId;
             if (Jobs.TryGetValue(jobId, out job))
@@ -219,29 +214,60 @@ namespace TunnelBoringMod
                 rootId = RootOf(job).Id;
             }
 
+            return RestoreWorld(rootId, false, null);
+        }
+
+        /// <summary>Undo or redo the program of root job rootId. h (the history entry) is null for the console path.</summary>
+        private static string RestoreWorld(int rootId, bool redo, UndoHistory.Entry h, int carrierNow = 0)
+        {
+            var world = GameManager.Instance?.World;
+            if (world == null)
+            {
+                return "No world.";
+            }
+
             foreach (var other in Jobs.Values)
             {
                 if ((other.State == JobState.Running || other.State == JobState.Paused) && RootOf(other).Id == rootId)
                 {
-                    return "Job " + rootId + " is still running. Stop it first (and move the carrier out of the tunnel).";
+                    return "Job " + rootId + " is still running. Stop it first.";
                 }
             }
 
             var map = UndoJournal.Get(rootId);
             if (map.Count == 0)
             {
-                return "Nothing to undo for job " + rootId + " (no journal).";
+                return "Nothing to " + (redo ? "redo" : "undo") + " for job " + rootId + " (no journal).";
             }
 
-            // Restoring rock around a player or a vehicle entombs it (the terrain pushes a player out to the surface and wrecks a carrier).
-            var inTheWay = UndoBlockers(world, map);
-            if (inTheWay.Length > 0)
+            var used = new List<Vector3>();
+            var carrierEnt = h != null ? world.GetEntity(carrierNow != 0 ? carrierNow : h.CarrierId) : null;
+            var ownerEnt = h != null ? world.GetEntity(h.OwnerId) as EntityPlayer : null;
+            if (h != null && !redo)
             {
-                return "Undo job " + rootId + " cancelled: " + inTheWay + " is inside the tunnel being restored. Move it well clear (outside the bored area) and run undo again.";
+                // Remember where the carrier and the player stood in the tunnel so redo can put them back there.
+                h.HasEndCarrier = carrierEnt != null && NearJournal(map, new Vector3i(carrierEnt.position), 6, 4, 6);
+                if (h.HasEndCarrier) { h.EndCarrierPos = carrierEnt.position; h.EndCarrierRot = carrierEnt.rotation; }
+                h.HasEndPlayer = ownerEnt != null && NearJournal(map, new Vector3i(ownerEnt.position), 6, 4, 6);
+                if (h.HasEndPlayer) { h.EndPlayerPos = ownerEnt.position; h.EndPlayerRot = ownerEnt.rotation; }
+            }
+
+            // On redo the carrier and the owner are about to be put back at their recorded tunnel spots, so do not shuffle them out first.
+            var skip = new List<int>();
+            if (redo && h != null)
+            {
+                if (h.HasEndCarrier && carrierEnt != null) { skip.Add(carrierEnt.entityId); }
+                if (h.HasEndPlayer && ownerEnt != null) { skip.Add(ownerEnt.entityId); }
+            }
+
+            var moved = RelocateBlockers(world, map, h, used, skip);
+            if (moved == null)
+            {
+                return (redo ? "Redo" : "Undo") + " job " + rootId + " cancelled: a player or vehicle is inside the tunnel and no flat, safe ground was found nearby to move it to. Move it well clear and try again.";
             }
 
             var cells = new List<KeyValuePair<Vector3i, UndoJournal.Entry>>(map);
-            cells.Sort((a, b) => b.Key.y.CompareTo(a.Key.y)); // top down, so lining comes off before what it held back
+            cells.Sort((x, y) => redo ? x.Key.y.CompareTo(y.Key.y) : y.Key.y.CompareTo(x.Key.y)); // undo goes top down so lining comes off before what it held back
             int restored = 0, changedSince = 0, unloaded = 0;
             var batch = new List<BlockChangeInfo>();
             foreach (var kv in cells)
@@ -254,17 +280,19 @@ namespace TunnelBoringMod
                 }
 
                 var e = kv.Value;
-                if (world.GetBlock(p).rawData != e.PlacedRaw)
+                if (world.GetBlock(p).rawData != (redo ? e.OldRaw : e.PlacedRaw))
                 {
                     changedSince++;
-                    map.Remove(p);
                     continue;
                 }
 
-                var bv = new BlockValue(e.OldRaw);
-                bv.damage = e.OldDamage;
-                batch.Add(new BlockChangeInfo(p, bv, e.OldDensity));
-                map.Remove(p);
+                var bv = new BlockValue(redo ? e.PlacedRaw : e.OldRaw);
+                if (!redo)
+                {
+                    bv.damage = e.OldDamage;
+                }
+
+                batch.Add(new BlockChangeInfo(p, bv, redo ? e.PlacedDensity : e.OldDensity));
                 restored++;
                 if (batch.Count >= 2000)
                 {
@@ -278,68 +306,393 @@ namespace TunnelBoringMod
                 GameManager.Instance.SetBlocksRPC(batch);
             }
 
-            // Jobs of this tree are done with; the journal stays only for cells that could not be reached.
-            if (unloaded == 0)
+            if (!redo)
             {
-                UndoJournal.Discard(rootId);
-            }
-            else
-            {
-                UndoJournal.MarkDirty(rootId);
-            }
-
-            var doomed = new List<int>();
-            foreach (var other in Jobs.Values)
-            {
-                if (RootOf(other).Id == rootId)
+                var doomed = new List<int>();
+                foreach (var other in Jobs.Values)
                 {
-                    doomed.Add(other.Id);
+                    if (RootOf(other).Id == rootId)
+                    {
+                        doomed.Add(other.Id);
+                    }
+                }
+
+                foreach (var id in doomed)
+                {
+                    Jobs.Remove(id);
+                }
+
+                if (h == null && unloaded == 0)
+                {
+                    UndoJournal.Discard(rootId);
+                }
+
+                // The ground is back: set the carrier and the player who started the program on flat ground at their recorded spots.
+                if (h != null)
+                {
+                    var home = new List<string>();
+                    Vector3 spot;
+                    var carrier = h.HasCarrier ? carrierEnt : null;
+                    if (carrier != null && (Underground(world, h.CarrierPos) ? Fixed(h.CarrierPos, out spot) : FindFlatSpot(world, null, h.CarrierPos, true, used, out spot)))
+                    {
+                        PlaceEntity(carrier, spot, h.CarrierRot);
+                        used.Add(spot);
+                        home.Add("the carrier");
+                    }
+
+                    var owner = ownerEnt;
+                    if (h.HasPlayer && owner != null && (Underground(world, h.PlayerPos) ? Fixed(h.PlayerPos, out spot) : FindFlatSpot(world, null, h.PlayerPos, false, used, out spot)))
+                    {
+                        PlaceEntity(owner, spot, h.PlayerRot);
+                        used.Add(spot);
+                        home.Add(owner.EntityName);
+                    }
+
+                    if (home.Count > 0)
+                    {
+                        moved += (moved.Length > 0 ? "; " : "") + string.Join(" and ", home.ToArray()) + " returned to the start";
+                    }
                 }
             }
 
-            foreach (var id in doomed)
+            if (redo && h != null)
             {
-                Jobs.Remove(id);
+                var touched = ChunksOf(world, map);
+                Log.Out($"[{TunnelBoringModApi.ModId}] redo end spots: carrier {h.HasEndCarrier} {h.EndCarrierPos} (entity {(carrierEnt != null)}), player {h.HasEndPlayer} {h.EndPlayerPos} (entity {(ownerEnt != null)})");
+                if (h.HasEndCarrier && carrierEnt != null)
+                {
+                    // Same wait as for the player: a carrier put into a tunnel the physics has not rebuilt yet is "in ground" and takes damage.
+                    ThreadManager.StartCoroutine(DelayedPlace(carrierEnt, h.EndCarrierPos, h.EndCarrierRot, RedoCarrierDelay, touched));
+                }
+                if (h.HasEndPlayer && ownerEnt != null)
+                {
+                    // Give the rebuilt tunnel a moment to reach the player's client, or the teleport finds solid ground and pops them up to the surface.
+                    ThreadManager.StartCoroutine(DelayedPlace(ownerEnt, h.EndPlayerPos, h.EndPlayerRot, RedoPlayerDelay, touched));
+                }
             }
 
             dirty = true;
-            var text = "Undo job " + rootId + ": restored " + restored + " cells, " + changedSince + " changed since and left alone, " + unloaded + " in unloaded chunks (stand near them and run it again).";
+            var text = (moved.Length > 0 ? moved + ". " : "") + (redo ? "Redo" : "Undo") + " job " + rootId + ": " + (redo ? "rebuilt " : "restored ") + restored + " cells, " + changedSince + " changed since and left alone, " + unloaded + " in unloaded chunks (stand near them and run it again).";
             AddEvent(text);
             Log.Out($"[{TunnelBoringModApi.ModId}] {text}");
             return text;
         }
 
-        /// <summary>Names of the players and vehicles standing in or beside cells an undo would fill back in; empty if none.</summary>
-        private static string UndoBlockers(World world, Dictionary<Vector3i, UndoJournal.Entry> map)
+        private static string HistoryCounts(int ownerId)
         {
-            var names = new List<string>();
+            int undo, redo;
+            UndoHistory.Counts(ownerId, out undo, out redo);
+            return " (" + undo + " more to undo, " + redo + " to redo)";
+        }
+
+        private static bool Failed(string text)
+        {
+            return text.StartsWith("Job ") || text.StartsWith("Nothing") || text.Contains("cancelled") || text == "No world.";
+        }
+
+        /// <summary>Window Undo: take back the newest program run on this machine this session.</summary>
+        public static void UndoLast(int carrierId, Vector3i pos, int ownerEntityId)
+        {
+            var h = UndoHistory.LastApplied(ownerEntityId);
+            if (h == null)
+            {
+                var job = HaltedJob(carrierId, pos);
+                Notify(ownerEntityId, job != null ? Undo(job.Id) : "Nothing to undo: no program has been run on this machine this session.");
+                return;
+            }
+
+            var text = RestoreWorld(h.RootId, false, h, carrierId);
+            if (!Failed(text))
+            {
+                h.Undone = true;
+            }
+
+            Notify(ownerEntityId, text + HistoryCounts(ownerEntityId));
+        }
+
+        /// <summary>Window Redo: replay the newest undone program of this machine.</summary>
+        public static void RedoLast(int carrierId, Vector3i pos, int ownerEntityId)
+        {
+            var h = UndoHistory.NextRedo(ownerEntityId);
+            if (h == null)
+            {
+                Notify(ownerEntityId, "Nothing to redo.");
+                return;
+            }
+
+            var text = RestoreWorld(h.RootId, true, h, carrierId);
+            if (!Failed(text))
+            {
+                h.Undone = false;
+            }
+
+            Notify(ownerEntityId, text + HistoryCounts(ownerEntityId));
+        }
+
+        private static bool NearJournal(Dictionary<Vector3i, UndoJournal.Entry> map, Vector3i c, int rx, int below, int above)
+        {
+            for (var dx = -rx; dx <= rx; dx++)
+            {
+                for (var dz = -rx; dz <= rx; dz++)
+                {
+                    for (var dy = -below; dy <= above; dy++)
+                    {
+                        if (map.ContainsKey(new Vector3i(c.x + dx, c.y + dy, c.z + dz)))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Restoring rock around a player or a vehicle entombs it (or drops it on a jagged point), so anything in or beside the cells about
+        /// to change is first moved to flat, solid ground outside them, as near the program's start as possible. Returns a description of
+        /// what moved (empty if nothing), or null if something is in the way and no such spot was found.
+        /// </summary>
+        private static string RelocateBlockers(World world, Dictionary<Vector3i, UndoJournal.Entry> map, UndoHistory.Entry h, List<Vector3> used, ICollection<int> skip = null)
+        {
+            var players = new List<Entity>();
+            var vehicles = new List<Entity>();
             foreach (var entity in world.Entities.list)
             {
-                if (!(entity is EntityPlayer) && !(entity is EntityVehicle))
+                var isPlayer = entity is EntityPlayer;
+                if ((!isPlayer && !(entity is EntityVehicle)) || (skip != null && skip.Contains(entity.entityId)) || !NearJournal(map, new Vector3i(entity.position), 3, 2, 4))
                 {
                     continue;
                 }
 
-                var c = new Vector3i(entity.position);
-                var hit = false;
-                for (var dx = -3; dx <= 3 && !hit; dx++)
+                (isPlayer ? players : vehicles).Add(entity);
+            }
+
+            var names = new List<string>();
+            foreach (var entity in players.Concat(vehicles))
+            {
+                var origin = h != null && h.HasCarrier ? h.CarrierPos : h != null && h.HasPlayer ? h.PlayerPos : entity.position;
+                Vector3 spot;
+                if (!FindFlatSpot(world, map, origin, entity is EntityVehicle, used, out spot))
                 {
-                    for (var dz = -3; dz <= 3 && !hit; dz++)
-                    {
-                        for (var dy = -2; dy <= 4 && !hit; dy++)
-                        {
-                            hit = map.ContainsKey(new Vector3i(c.x + dx, c.y + dy, c.z + dz));
-                        }
-                    }
+                    return null;
                 }
 
-                if (hit)
+                PlaceEntity(entity, spot, entity.rotation);
+                used.Add(spot);
+                names.Add(entity is EntityPlayer ? "player " + ((EntityPlayer)entity).EntityName : "a vehicle");
+            }
+
+            return names.Count > 0 ? string.Join(" and ", names.ToArray()) + " moved to flat ground" : "";
+        }
+
+        private const float RedoCarrierDelay = 0.3f;
+        private const float RedoPlayerDelay = 0.5f;
+
+        private const float ReadyTimeout = 12f;
+
+        private static List<Chunk> ChunksOf(World world, Dictionary<Vector3i, UndoJournal.Entry> map)
+        {
+            var seen = new HashSet<long>();
+            var list = new List<Chunk>();
+            foreach (var p in map.Keys)
+            {
+                var key = ((long)(p.x >> 4) << 32) ^ (uint)(p.z >> 4);
+                if (seen.Add(key))
                 {
-                    names.Add(entity is EntityPlayer ? "player " + ((EntityPlayer)entity).EntityName : "a vehicle at " + c);
+                    var chunk = world.GetChunkFromWorldPos(p) as Chunk;
+                    if (chunk != null)
+                    {
+                        list.Add(chunk);
+                    }
                 }
             }
 
-            return string.Join(", ", names.ToArray());
+            return list;
+        }
+
+        /// <summary>
+        /// True once every chunk has rebuilt its mesh and collision after the block changes (the same state the vehicle "in ground" check waits for).
+        /// A dedicated server shows no chunks, so it never reports ready and callers fall back to their minimum delay.
+        /// </summary>
+        private static bool ChunksReady(List<Chunk> chunks)
+        {
+            foreach (var c in chunks)
+            {
+                if (c.NeedsRegeneration || c.NeedsCopying || !c.IsCollisionMeshGenerated || !c.IsDisplayed)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Place an entity once the rebuilt chunks are ready (at least minSeconds, at most ReadyTimeout), instead of after a guessed wait.</summary>
+        private static System.Collections.IEnumerator DelayedPlace(Entity entity, Vector3 spot, Vector3 rotation, float minSeconds, List<Chunk> chunks)
+        {
+            var start = Time.time;
+            var steady = 0;
+            while (Time.time - start < ReadyTimeout)
+            {
+                steady = ChunksReady(chunks) ? steady + 1 : 0;
+                if (Time.time - start >= minSeconds && steady >= 3)
+                {
+                    break;
+                }
+
+                yield return null;
+            }
+
+            Log.Out($"[{TunnelBoringModApi.ModId}] chunks ready after {Time.time - start:0.00}s ({(steady >= 3 ? "rebuilt" : "timed out")})");
+
+            if (entity != null && !entity.IsDead())
+            {
+                Log.Out($"[{TunnelBoringModApi.ModId}] placing {entity.GetType().Name} {entity.entityId} at {spot}");
+                PlaceEntity(entity, spot, rotation);
+            }
+        }
+
+        /// <summary>True if a recorded spot lies inside the ground (an earlier tunnel), where it must be used as is rather than moved to the surface.</summary>
+        private static bool Underground(World world, Vector3 p)
+        {
+            var x = (int)Math.Floor(p.x);
+            var z = (int)Math.Floor(p.z);
+            return world.GetChunkFromWorldPos(new Vector3i(x, 0, z)) != null && p.y < GroundTop(world, x, z) - 1;
+        }
+
+        private static bool Fixed(Vector3 p, out Vector3 spot)
+        {
+            spot = p;
+            return true;
+        }
+
+        private static void PlaceEntity(Entity entity, Vector3 spot, Vector3 rotation)
+        {
+            var player = entity as EntityPlayer;
+            if (player != null)
+            {
+                var client = SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(player.entityId);
+                if (client != null)
+                {
+                    client.SendPackage(NetPackageManager.GetPackage<NetPackageTeleportPlayer>().Setup(spot, rotation));
+                }
+                else if (player is EntityPlayerLocal)
+                {
+                    // A plain Teleport respawns the player on the surface; this one sets the exact height once the respawn is done.
+                    ((EntityPlayerLocal)player).TeleportToPosition(spot, false, rotation);
+                }
+                else
+                {
+                    player.Teleport(spot, rotation.y);
+                }
+
+                return;
+            }
+
+            entity.SetPosition(spot);
+            entity.SetRotation(rotation);
+            entity.motion = Vector3.zero;
+            var vehicle = entity as EntityVehicle;
+            if (vehicle != null)
+            {
+                // A vehicle lives in its rigidbody: moving only the entity leaves the body behind (where the ground is about to be refilled),
+                // and the game's "in the ground" recovery then drags it back and kills it. Move the body too, and forget the old safe spot.
+                vehicle.hasWorldValidPos = false;
+                vehicle.worldTerrainFailCount = 0;
+                var local = spot - Origin.position;
+                if (vehicle.PhysicsTransform != null)
+                {
+                    vehicle.PhysicsTransform.position = local;
+                    vehicle.PhysicsTransform.rotation = Quaternion.Euler(rotation);
+                }
+
+                if (vehicle.vehicleRB != null)
+                {
+                    vehicle.vehicleRB.position = local;
+                    vehicle.vehicleRB.rotation = Quaternion.Euler(rotation);
+                    vehicle.vehicleRB.velocity = Vector3.zero;
+                    vehicle.vehicleRB.angularVelocity = Vector3.zero;
+                }
+
+                // A parked carrier is held at its stop position every physics tick; hold it at the new spot instead, or it is dragged back.
+                CarrierDrive.States.Remove(vehicle.entityId);
+                CarrierDrive.Parked[vehicle.entityId] = local;
+                Physics.SyncTransforms();
+            }
+        }
+
+        /// <summary>
+        /// The nearest spot to from where a footprint (3x3 for a player, 5x5 for a vehicle) stands on ground of one height with clear air above,
+        /// away from the other spots already handed out and, if map is given, clear of every journaled cell. Searches outward in rings.
+        /// </summary>
+        private static bool FindFlatSpot(World world, Dictionary<Vector3i, UndoJournal.Entry> map, Vector3 from, bool vehicle, List<Vector3> used, out Vector3 spot)
+        {
+            var half = vehicle ? 2 : 1;
+            for (var r = 0; r <= 80; r += 2)
+            {
+                var steps = r == 0 ? 1 : 16;
+                for (var a = 0; a < steps; a++)
+                {
+                    var ang = a * Math.PI / 8;
+                    var x = (int)Math.Floor(from.x + r * Math.Cos(ang));
+                    var z = (int)Math.Floor(from.z + r * Math.Sin(ang));
+                    if (FlatAt(world, map, x, z, half, used))
+                    {
+                        var top = GroundTop(world, x, z);
+                        spot = new Vector3(x + 0.5f, top + (vehicle ? 1.2f : 1.1f), z + 0.5f);
+                        return true;
+                    }
+                }
+            }
+
+            spot = from;
+            return false;
+        }
+
+        private static bool FlatAt(World world, Dictionary<Vector3i, UndoJournal.Entry> map, int x, int z, int half, List<Vector3> used)
+        {
+            foreach (var u in used)
+            {
+                if ((u.x - x - 0.5f) * (u.x - x - 0.5f) + (u.z - z - 0.5f) * (u.z - z - 0.5f) < 25f)
+                {
+                    return false;
+                }
+            }
+
+            var top = int.MinValue;
+            for (var dx = -half; dx <= half; dx++)
+            {
+                for (var dz = -half; dz <= half; dz++)
+                {
+                    if (world.GetChunkFromWorldPos(new Vector3i(x + dx, 0, z + dz)) == null)
+                    {
+                        return false;
+                    }
+
+                    var t = GroundTop(world, x + dx, z + dz);
+                    if (top == int.MinValue)
+                    {
+                        top = t;
+                    }
+
+                    if (t != top || !IsSolidGround(world.GetBlock(new Vector3i(x + dx, t, z + dz))))
+                    {
+                        return false;
+                    }
+
+                    for (var y = 1; y <= 3; y++)
+                    {
+                        var above = world.GetBlock(new Vector3i(x + dx, t + y, z + dz));
+                        if (!above.isair && above.Block.shape.IsTerrain())
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            return map == null || !NearJournal(map, new Vector3i(x, top + 1, z), half + 3, 4, 6);
         }
 
         private static BoreJob RootOf(BoreJob job)
@@ -454,6 +807,7 @@ namespace TunnelBoringMod
                 Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
+            UndoHistory.Begin(world, job);
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
             Notify(ownerEntityId, "Boring started: " + program);
         }
@@ -512,6 +866,7 @@ namespace TunnelBoringMod
                 Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
+            UndoHistory.Begin(world, job);
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
             Notify(ownerEntityId, "Boring started: " + program);
         }
@@ -704,7 +1059,7 @@ namespace TunnelBoringMod
                 return "";
             }
 
-            return (job.State == JobState.Blocked ? "Blocked" : "Stopped") + " after " + job.Steps + " m (segment " + Math.Min(job.Walker.SegIndex + 1, job.Program.Segments.Count) + " of " + job.Program.Segments.Count + "): " + job.Reason + ". Resume continues, Clear discards, Start begins a new program.";
+            return (job.State == JobState.Blocked ? "Blocked" : "Stopped") + " after " + job.Steps + " m (segment " + Math.Min(job.Walker.SegIndex + 1, job.Program.Segments.Count) + " of " + job.Program.Segments.Count + "): " + job.Reason + ". Resume continues, Clear discards, Undo restores the ground, Start begins a new program.";
         }
 
         /// <summary>Continue a stopped or blocked program where it left off.</summary>

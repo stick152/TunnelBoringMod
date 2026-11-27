@@ -91,6 +91,14 @@ namespace TunnelBoringMod
                 {
                     BoringJobs.Resume(carrierId, pos, player.entityId);
                 }
+                else if (action == 5)
+                {
+                    BoringJobs.UndoLast(carrierId, pos, player.entityId);
+                }
+                else if (action == 6)
+                {
+                    BoringJobs.RedoLast(carrierId, pos, player.entityId);
+                }
                 else
                 {
                     BoringJobs.ClearHalted(carrierId, pos, player.entityId);

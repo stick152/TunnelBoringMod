@@ -19,7 +19,7 @@ namespace TunnelBoringMod
         private int frame;
         private int size;
         private int tunnel;
-        private int action = -1; // 2 resume, 3 clear; otherwise start / stop by the flag
+        private int action = -1; // 2 resume, 3 clear, 4 status, 5 undo, 6 redo; otherwise start / stop by the flag
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
@@ -111,6 +111,14 @@ namespace TunnelBoringMod
             else if (action == 2)
             {
                 BoringJobs.Resume(carrierId, pos, player.entityId);
+            }
+            else if (action == 5)
+            {
+                BoringJobs.UndoLast(carrierId, pos, player.entityId);
+            }
+            else if (action == 6)
+            {
+                BoringJobs.RedoLast(carrierId, pos, player.entityId);
             }
             else if (action == 3)
             {
