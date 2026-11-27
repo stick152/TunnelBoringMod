@@ -27,6 +27,7 @@ namespace TunnelBoringMod
 
         private readonly List<Segment> segs = new List<Segment>();
         private static string lastText = "";
+        private static readonly Dictionary<int, string> carrierPrograms = new Dictionary<int, string>(); // the queue of each carrier, by entity id
 
         private int sel = -1;
         private Segment draft = NewDraft();
@@ -192,6 +193,7 @@ namespace TunnelBoringMod
             Hook("btnAdd", AddSegment);
             Hook("btnUpdate", UpdateSegment);
             Hook("btnDel", DeleteSegment);
+            Hook("btnToggle", ToggleSegment);
             Hook("btnUp", () => Move(-1));
             Hook("btnDown", () => Move(1));
             Hook("btnPrev", () => StepPreset(-1));
@@ -200,7 +202,7 @@ namespace TunnelBoringMod
             Hook("btnDelPreset", DeletePreset);
             Hook("btnStart", OnStart);
             Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
-            Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2); status = "Resume requested."; RefreshBindings(); });
+            Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2, 0, ProgramText()); status = "Resume requested."; RefreshBindings(); });
             Hook("btnClear", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
             for (var row = 0; row < HistRowsPerPage; row++)
             {
@@ -218,7 +220,27 @@ namespace TunnelBoringMod
         {
             base.OnOpen();
             status = "";
-            LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
+            // Each carrier keeps its own queue. A carrier picked up and placed again has a new entity id: it takes over the queue of a carrier that is gone.
+            var text = lastText;
+            if (carrierId != 0)
+            {
+                if (!carrierPrograms.TryGetValue(carrierId, out text))
+                {
+                    text = "";
+                    var world = GameManager.Instance?.World;
+                    foreach (var kv in carrierPrograms)
+                    {
+                        if (world != null && world.GetEntity(kv.Key) == null)
+                        {
+                            text = kv.Value;
+                            carrierPrograms.Remove(kv.Key);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            LoadText(text, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
         private const int HistRowsPerPage = 7;
@@ -235,7 +257,7 @@ namespace TunnelBoringMod
 
             for (var i = UndoHistory.All.Count - 1; i >= 0; i--)
             {
-                if (UndoHistory.All[i].OwnerId == opener.entityId)
+                if (UndoHistory.SameMachine(UndoHistory.All[i], opener.entityId, carrierId))
                 {
                     list.Add(UndoHistory.All[i]);
                 }
@@ -596,6 +618,11 @@ namespace TunnelBoringMod
         private void Sync(bool writeText)
         {
             lastText = ProgramText();
+            if (carrierId != 0)
+            {
+                carrierPrograms[carrierId] = lastText;
+            }
+
             PublishQueue();
             if (writeText)
             {
@@ -628,7 +655,7 @@ namespace TunnelBoringMod
             {
                 Kind = s.Kind, Dir = s.Dir, Left = s.Left, Angle = s.Angle, Radius = s.Radius,
                 Ascend = s.Ascend, Rise = s.Rise, Run = s.Run, Length = s.Length,
-                ManSide = s.ManSide, ManHall = s.ManHall, ManLining = s.ManLining, ManDoor = s.ManDoor,
+                ManSide = s.ManSide, ManHall = s.ManHall, ManLining = s.ManLining, ManDoor = s.ManDoor, Disabled = s.Disabled,
             };
         }
 
@@ -744,7 +771,9 @@ namespace TunnelBoringMod
             }
 
             var at = sel < 0 ? segs.Count : sel + 1;
-            segs.Insert(at, Clone(draft));
+            var added = Clone(draft);
+            added.Disabled = false;
+            segs.Insert(at, added);
             sel = at;
             status = "";
             Revalidate();
@@ -769,6 +798,30 @@ namespace TunnelBoringMod
 
             segs[sel] = Clone(draft);
             status = "";
+            Revalidate();
+            Sync(true);
+        }
+
+        /// <summary>Switch the selected segment on or off. Allowed while a program is stopped (Resume takes the change over), not while it runs.</summary>
+        private void ToggleSegment()
+        {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
+            if (sel < 0 || sel >= segs.Count)
+            {
+                status = "Pick a queue entry (Seg buttons) to switch on or off.";
+                RefreshBindings();
+                return;
+            }
+
+            segs[sel].Disabled = !segs[sel].Disabled;
+            draft.Disabled = segs[sel].Disabled;
+            status = "Segment " + (sel + 1) + (segs[sel].Disabled ? " is off: the machine skips it." : " is on.");
             Revalidate();
             Sync(true);
         }
@@ -971,7 +1024,11 @@ namespace TunnelBoringMod
                 sb.Append("QUEUE: ").Append(segs.Count).Append(" segment(s), about ").Append((int)metres).Append(" m  (all of these run)\n");
                 for (var i = first; i < last; i++)
                 {
-                    if (cur >= 0)
+                    if (segs[i].Disabled)
+                    {
+                        sb.Append(Dim).Append(i == sel ? "> " : "   ").Append(i + 1).Append(".  (off)  ").Append(Describe(segs[i])).Append(Off).Append('\n');
+                    }
+                    else if (cur >= 0)
                     {
                         var tint = i < cur ? Dim : i == cur ? live : "";
                         sb.Append(tint).Append(i == cur ? mark : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append(tint.Length > 0 ? Off : "").Append('\n');
@@ -1007,6 +1064,13 @@ namespace TunnelBoringMod
             if (!BoreProgram.TryParse(text, out parsed, out error))
             {
                 check = "Invalid: " + error;
+                RefreshBindings();
+                return;
+            }
+
+            if (!parsed.HasEnabled)
+            {
+                check = "Every segment is switched off: switch at least one on.";
                 RefreshBindings();
                 return;
             }

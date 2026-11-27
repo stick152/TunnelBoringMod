@@ -28,6 +28,8 @@ namespace TunnelBoringMod
         public int ManDoor;          // Manhole: a door at the tunnel end of the hallway: 0 none, 1 wood, 2 iron, 3 steel (vault door)
         public int ManLining = -1;   // Manhole: -1 the job's default, 0 none, 1 cobblestone, 2 concrete
 
+        public bool Disabled;        // switched off: kept in the program text (a ~ prefix) but skipped by the walker, the estimates and the supply counts
+
         public bool Unlimited => Length == 0 && Kind != SegmentKind.Turn;
 
         /// <summary>A manhole (M / MD): drilled by its own shaft job, so even "M*" (to the surface / bedrock) ends and may be followed.</summary>
@@ -91,6 +93,22 @@ namespace TunnelBoringMod
 
         public readonly List<Segment> Segments = new List<Segment>();
 
+        public bool HasEnabled
+        {
+            get
+            {
+                foreach (var s in Segments)
+                {
+                    if (!s.Disabled)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
         public static bool TryParse(string text, out BoreProgram program, out string error)
         {
             program = null;
@@ -110,7 +128,13 @@ namespace TunnelBoringMod
             var result = new BoreProgram();
             foreach (var token in text.Split(new[] { ' ', ',', '\t' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (result.Segments.Count > 0 && result.Segments[result.Segments.Count - 1].Unlimited && !result.Segments[result.Segments.Count - 1].IsManhole)
+                var blocked = false;
+                foreach (var earlier in result.Segments)
+                {
+                    blocked = blocked || (earlier.Unlimited && !earlier.IsManhole && !earlier.Disabled);
+                }
+
+                if (blocked)
                 {
                     error = "nothing can follow an until-stopped segment (before '" + token + "')";
                     return false;
@@ -122,10 +146,13 @@ namespace TunnelBoringMod
                     return false;
                 }
 
-                if (!TryParseToken(token, out var seg, out error))
+                var off = token.StartsWith("~");
+                if (!TryParseToken(off ? token.Substring(1) : token, out var seg, out error))
                 {
                     return false;
                 }
+
+                seg.Disabled = off;
 
                 result.Segments.Add(seg);
             }
@@ -337,6 +364,11 @@ namespace TunnelBoringMod
                 if (sb.Length > 0)
                 {
                     sb.Append(' ');
+                }
+
+                if (s.Disabled)
+                {
+                    sb.Append('~');
                 }
 
                 switch (s.Kind)

@@ -62,6 +62,22 @@ namespace TunnelBoringMod
             Yaw = Normalise(startYaw);
             Current = start;
             Done = program.Segments.Count == 0;
+            SkipDisabled();
+        }
+
+        /// <summary>Move past segments that are switched off (also after the flags were changed on a stopped job).</summary>
+        public void SkipDisabled()
+        {
+            while (!Done && program.Segments[SegIndex].Disabled)
+            {
+                SegIndex++;
+                SegProgress = 0;
+                segStarted = false;
+                if (SegIndex >= program.Segments.Count)
+                {
+                    Done = true;
+                }
+            }
         }
 
         /// <summary>Advance to the next distinct cell. Returns false when the program is complete.</summary>
@@ -119,6 +135,8 @@ namespace TunnelBoringMod
                 {
                     Done = true;
                 }
+
+                SkipDisabled();
             }
         }
 
@@ -237,6 +255,8 @@ namespace TunnelBoringMod
             {
                 Done = true;
             }
+
+            SkipDisabled();
         }
 
         private static int Round(double v) => (int)Math.Floor(v + 0.5 + 1e-6);

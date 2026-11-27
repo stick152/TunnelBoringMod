@@ -149,10 +149,30 @@ namespace TunnelBoringMod
             return best;
         }
 
-        /// <summary>History belongs to the player, not the carrier: picking the carrier up and placing it again gives it a new entity id.</summary>
-        private static bool SameMachine(Entry e, int ownerId)
+        /// <summary>
+        /// History belongs to a player and a carrier (0 = any carrier). A carrier picked up and placed again has a new entity id: entries of a
+        /// carrier that no longer exists are taken over by the carrier that asks for them first.
+        /// </summary>
+        public static bool SameMachine(Entry e, int ownerId, int carrierId = 0)
         {
-            return e.OwnerId == ownerId;
+            if (e.OwnerId != ownerId)
+            {
+                return false;
+            }
+
+            if (carrierId == 0 || e.CarrierId == 0 || e.CarrierId == carrierId)
+            {
+                return true;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world != null && world.GetEntity(e.CarrierId) == null)
+            {
+                e.CarrierId = carrierId;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>Record a started program. Redo entries of the same machine are dropped (a new action ends the redo chain).</summary>
@@ -160,7 +180,7 @@ namespace TunnelBoringMod
         {
             for (var i = All.Count - 1; i >= 0; i--)
             {
-                if (All[i].Undone && SameMachine(All[i], job.OwnerEntityId))
+                if (All[i].Undone && SameMachine(All[i], job.OwnerEntityId, job.CarrierId))
                 {
                     UndoJournal.Discard(All[i].RootId);
                     All.RemoveAt(i);
@@ -188,11 +208,11 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The newest program of this machine that is still applied (null if none).</summary>
-        public static Entry LastApplied(int ownerId)
+        public static Entry LastApplied(int ownerId, int carrierId = 0)
         {
             for (var i = All.Count - 1; i >= 0; i--)
             {
-                if (!All[i].Undone && SameMachine(All[i], ownerId))
+                if (!All[i].Undone && SameMachine(All[i], ownerId, carrierId))
                 {
                     return All[i];
                 }
@@ -202,11 +222,11 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The program to redo: the oldest undone one of this machine (null if none).</summary>
-        public static Entry NextRedo(int ownerId)
+        public static Entry NextRedo(int ownerId, int carrierId = 0)
         {
             foreach (var e in All)
             {
-                if (e.Undone && SameMachine(e, ownerId))
+                if (e.Undone && SameMachine(e, ownerId, carrierId))
                 {
                     return e;
                 }
@@ -228,12 +248,12 @@ namespace TunnelBoringMod
             return null;
         }
 
-        public static void Counts(int ownerId, out int undo, out int redo)
+        public static void Counts(int ownerId, out int undo, out int redo, int carrierId = 0)
         {
             undo = redo = 0;
             foreach (var e in All)
             {
-                if (SameMachine(e, ownerId))
+                if (SameMachine(e, ownerId, carrierId))
                 {
                     if (e.Undone)
                     {

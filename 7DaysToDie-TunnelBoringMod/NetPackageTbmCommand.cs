@@ -118,7 +118,7 @@ namespace TunnelBoringMod
             }
             else if (action == 2)
             {
-                BoringJobs.Resume(carrierId, pos, player.entityId);
+                BoringJobs.Resume(carrierId, pos, player.entityId, program);
             }
             else if (action == 5)
             {

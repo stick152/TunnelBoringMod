@@ -261,7 +261,8 @@ namespace TunnelBoringMod
                 if (h.HasEndPlayer && ownerEnt != null) { skip.Add(ownerEnt.entityId); }
             }
 
-            var moved = RelocateBlockers(world, map, h, used, skip);
+            var settle = new List<KeyValuePair<Entity, KeyValuePair<Vector3, Vector3>>>();
+            var moved = RelocateBlockers(world, map, h, used, skip, settle);
             if (moved == null)
             {
                 return (redo ? "Redo" : "Undo") + " job " + rootId + " cancelled: a player or vehicle is inside the tunnel and no flat, safe ground was found nearby to move it to. Move it well clear and try again.";
@@ -337,6 +338,7 @@ namespace TunnelBoringMod
                     if (carrier != null && (Underground(world, h.CarrierPos) ? Fixed(h.CarrierPos, out spot) : FindFlatSpot(world, null, h.CarrierPos, true, used, out spot)))
                     {
                         PlaceEntity(carrier, spot, h.CarrierRot);
+                        settle.Add(new KeyValuePair<Entity, KeyValuePair<Vector3, Vector3>>(carrier, new KeyValuePair<Vector3, Vector3>(spot, h.CarrierRot)));
                         used.Add(spot);
                         home.Add("the carrier");
                     }
@@ -353,6 +355,16 @@ namespace TunnelBoringMod
                     {
                         moved += (moved.Length > 0 ? "; " : "") + string.Join(" and ", home.ToArray()) + " returned to the start";
                     }
+                }
+            }
+
+            if (settle.Count > 0)
+            {
+                // A vehicle put down before the rebuilt chunks have their collision falls through the floor: put it down again once they are ready.
+                var rebuilt = ChunksOf(world, map);
+                foreach (var s in settle)
+                {
+                    ThreadManager.StartCoroutine(DelayedPlace(s.Key, s.Value.Key, s.Value.Value, RedoCarrierDelay, rebuilt));
                 }
             }
 
@@ -387,10 +399,10 @@ namespace TunnelBoringMod
             return text;
         }
 
-        private static string HistoryCounts(int ownerId)
+        private static string HistoryCounts(int ownerId, int carrierId = 0)
         {
             int undo, redo;
-            UndoHistory.Counts(ownerId, out undo, out redo);
+            UndoHistory.Counts(ownerId, out undo, out redo, carrierId);
             return " (" + undo + " more to undo, " + redo + " to redo)";
         }
 
@@ -406,7 +418,7 @@ namespace TunnelBoringMod
         /// </summary>
         public static void UndoLast(int carrierId, Vector3i pos, int ownerEntityId, int amount = 0)
         {
-            var h = UndoHistory.LastApplied(ownerEntityId);
+            var h = UndoHistory.LastApplied(ownerEntityId, carrierId);
             if (h == null)
             {
                 var job = HaltedJob(carrierId, pos);
@@ -439,7 +451,7 @@ namespace TunnelBoringMod
                     h.Undone = true;
                 }
 
-                return whole + HistoryCounts(h.OwnerId);
+                return whole + HistoryCounts(h.OwnerId, h.CarrierId);
             }
 
             foreach (var other in Jobs.Values)
@@ -473,7 +485,7 @@ namespace TunnelBoringMod
                 Jobs.Remove(id);
             }
 
-            return text + HistoryCounts(h.OwnerId);
+            return text + HistoryCounts(h.OwnerId, h.CarrierId);
         }
 
         /// <summary>Steps to keep so that the last instruction (the segment the machine was in) is removed entirely; 0 = it was the only one.</summary>
@@ -635,7 +647,7 @@ namespace TunnelBoringMod
 
         public static void RedoLast(int carrierId, Vector3i pos, int ownerEntityId)
         {
-            var h = UndoHistory.NextRedo(ownerEntityId);
+            var h = UndoHistory.NextRedo(ownerEntityId, carrierId);
             Notify(ownerEntityId, h == null ? "Nothing to redo." : RedoEntry(h, carrierId));
         }
 
@@ -648,7 +660,7 @@ namespace TunnelBoringMod
                 h.Undone = false;
             }
 
-            return text + HistoryCounts(h.OwnerId);
+            return text + HistoryCounts(h.OwnerId, h.CarrierId);
         }
 
         /// <summary>
@@ -773,7 +785,7 @@ namespace TunnelBoringMod
         /// one, else the surface. Riders move with their vehicle. Returns a description of what moved (empty if nothing), or null if
         /// something is in the way and no spot was found.
         /// </summary>
-        private static string RelocateBlockers(World world, Dictionary<Vector3i, UndoJournal.Entry> map, UndoHistory.Entry h, List<Vector3> used, ICollection<int> skip = null)
+        private static string RelocateBlockers(World world, Dictionary<Vector3i, UndoJournal.Entry> map, UndoHistory.Entry h, List<Vector3> used, ICollection<int> skip = null, List<KeyValuePair<Entity, KeyValuePair<Vector3, Vector3>>> settle = null)
         {
             var movers = new List<Entity>();
             foreach (var entity in world.Entities.list)
@@ -805,6 +817,11 @@ namespace TunnelBoringMod
                 }
 
                 PlaceEntity(entity, spot, entity.rotation);
+                if (settle != null && entity is EntityVehicle)
+                {
+                    settle.Add(new KeyValuePair<Entity, KeyValuePair<Vector3, Vector3>>(entity, new KeyValuePair<Vector3, Vector3>(spot, entity.rotation)));
+                }
+
                 used.Add(spot);
                 names.Add(entity is EntityPlayer ? "player " + ((EntityPlayer)entity).EntityName : entity is EntityDrone ? "a drone" : "a vehicle");
             }
@@ -933,7 +950,7 @@ namespace TunnelBoringMod
                             {
                                 best = d;
                                 found = true;
-                                spot = new Vector3(x + 0.5f, y + (vehicle ? 0.2f : 0.1f), z + 0.5f);
+                                spot = new Vector3(x + 0.5f, y + (vehicle ? 1.2f : 0.1f), z + 0.5f);
                             }
                         }
                     }
@@ -990,9 +1007,35 @@ namespace TunnelBoringMod
         {
             var start = Time.time;
             var steady = 0;
+            var vehicle = entity as EntityVehicle;
+            var groundSeen = float.NaN;
+            var lastTick = -1;
             while (Time.time - start < ReadyTimeout)
             {
-                steady = ChunksReady(chunks) ? steady + 1 : 0;
+                var groundOk = true;
+                if (vehicle != null && vehicle.PhysicsTransform != null)
+                {
+                    // The block meshes may be flagged ready before their colliders exist: a ray down from the spot must hit the floor at the spot height.
+                    float gy;
+                    Vector3 gn;
+                    groundOk = CarrierSpike.GroundAt(vehicle, spot - Origin.position, out gy, out gn) && gy + Origin.position.y >= spot.y - 0.5f; // the ray is in local coordinates
+                    groundSeen = groundOk ? gy + Origin.position.y : float.NaN;
+                }
+
+                var chunksOk = ChunksReady(chunks);
+                if (vehicle != null && (int)((Time.time - start) * 2f) != lastTick && (Time.time - start) > 1f)
+                {
+                    lastTick = (int)((Time.time - start) * 2f);
+                    if (lastTick % 4 == 0)
+                    {
+                        float dy;
+                        Vector3 dn;
+                        var any = CarrierSpike.GroundAt(vehicle, spot - Origin.position, out dy, out dn);
+                        Log.Out($"[{TunnelBoringModApi.ModId}] wait {vehicle.entityId}: chunksReady={chunksOk} ray={(any ? dy.ToString("0.00") : "none")} spot y {spot.y:0.00} chunks={chunks.Count}");
+                    }
+                }
+
+                steady = chunksOk && groundOk ? steady + 1 : 0;
                 if (Time.time - start >= minSeconds && steady >= 3)
                 {
                     break;
@@ -1001,7 +1044,13 @@ namespace TunnelBoringMod
                 yield return null;
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] chunks ready after {Time.time - start:0.00}s ({(steady >= 3 ? "rebuilt" : "timed out")})");
+            Log.Out($"[{TunnelBoringModApi.ModId}] chunks ready after {Time.time - start:0.00}s ({(steady >= 3 ? "rebuilt" : "timed out")}), floor under the spot {(float.IsNaN(groundSeen) ? "not found" : groundSeen.ToString("0.00"))} for spot y {spot.y:0.00}");
+
+            if (vehicle != null && !float.IsNaN(groundSeen) && groundSeen + 0.1f > spot.y)
+            {
+                // The recorded height can lie inside the floor that is there now: set the vehicle just above the floor the ray found (at most 2 m up; the recorded spot already sits at floor level).
+                spot.y = Math.Min(groundSeen + 0.1f, spot.y + 2f);
+            }
 
             if (entity != null && !entity.IsDead())
             {
@@ -1386,6 +1435,15 @@ namespace TunnelBoringMod
 
             foreach (var seg in prog.Segments)
             {
+
+                if (seg.Disabled)
+
+                {
+
+                    continue;
+
+                }
+
                 if (seg.IsManhole)
                 {
                     continue;
@@ -1422,6 +1480,11 @@ namespace TunnelBoringMod
             double climb = 0;
             foreach (var seg in prog.Segments)
             {
+                if (seg.Disabled)
+                {
+                    continue;
+                }
+
                 if (seg.IsManhole)
                 {
                     shafts++;
@@ -1520,7 +1583,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Continue a stopped or blocked program where it left off.</summary>
-        public static void Resume(int carrierId, Vector3i pos, int ownerEntityId)
+        public static void Resume(int carrierId, Vector3i pos, int ownerEntityId, string programText = "")
         {
             var job = HaltedJob(carrierId, pos);
             if (job == null)
@@ -1549,6 +1612,19 @@ namespace TunnelBoringMod
                     Notify(ownerEntityId, "Move the carrier back to where it stopped (" + job.ConsolePos + ") to resume.");
                     return;
                 }
+            }
+
+            // The window may have switched segments on or off while the job was stopped: take those flags over (same list of segments only).
+            BoreProgram edited;
+            string editError;
+            if (!string.IsNullOrEmpty(programText) && BoreProgram.TryParse(programText, out edited, out editError) && edited.Segments.Count == job.Program.Segments.Count)
+            {
+                for (var i = 0; i < edited.Segments.Count; i++)
+                {
+                    job.Program.Segments[i].Disabled = edited.Segments[i].Disabled;
+                }
+
+                job.Walker.SkipDisabled();
             }
 
             job.State = JobState.Running;
@@ -2179,8 +2255,8 @@ namespace TunnelBoringMod
                 for (var k = 1; k <= ahead && (hdx != 0 || hdz != 0); k++)
                 {
                     var ab = new Vector3i(next.x + hdx * k, next.y - 1, next.z + hdz * k);
-                    if (world.GetChunkFromWorldPos(ab) != null && !IsSolidGround(world.GetBlock(ab)) && !(IsDebris(world.GetBlock(ab)) && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z))))
-                        && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSolidGround(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
+                    if (world.GetChunkFromWorldPos(ab) != null && !IsSupport(world.GetBlock(ab)) && !(IsDebris(world.GetBlock(ab)) && IsSupport(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z))))
+                        && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSupport(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
                     {
                         Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
                         // Breaking out above the terrain surface (a hillside, a cliff) after a real stretch of tunnel is the end of it, not a fault;
@@ -2197,9 +2273,9 @@ namespace TunnelBoringMod
                 }
 
                 var centreBelow = new Vector3i(next.x, next.y - 1, next.z);
-                var centreAir = !IsSolidGround(changes.ContainsKey(centreBelow) ? changes[centreBelow].blockValue : world.GetBlock(centreBelow));
+                var centreAir = !IsSupport(changes.ContainsKey(centreBelow) ? changes[centreBelow].blockValue : world.GetBlock(centreBelow));
                 if (centreAir && job.Steps - job.LastRiseStep <= profile.HalfWidth + 2
-                    && IsSolidGround(world.GetBlock(new Vector3i(next.x, next.y - 2, next.z))))
+                    && IsSupport(world.GetBlock(new Vector3i(next.x, next.y - 2, next.z))))
                 {
                     centreAir = false; // just after a climb the cell below was bored by the lower step; the ground is one cell further down
                 }
@@ -2504,6 +2580,20 @@ namespace TunnelBoringMod
         private static string DescribeBlock(BlockValue bv)
         {
             return bv.isair ? "air" : bv.Block.GetBlockName();
+        }
+
+        /// <summary>
+        /// Something a carrier can stand on: solid ground, or any block a player built (cubes of wood, metal, concrete and so on, ramps, stairs).
+        /// Used for the "is there floor under the machine" checks only; digging decisions keep using IsSolidGround.
+        /// </summary>
+        private static bool IsSupport(BlockValue bv)
+        {
+            if (bv.isair)
+            {
+                return false;
+            }
+
+            return IsSolidGround(bv) || bv.Block.GetBlockName().EndsWith(":cube") || (bv.Block.IsCollideMovement && bv.Block.shape is BlockShapeNew);
         }
 
         private static bool IsSolidGround(BlockValue bv)
@@ -2984,7 +3074,7 @@ namespace TunnelBoringMod
             };
             Jobs[child.Id] = child;
             parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
-            parent.SupplyQueue.RemoveAll(o => NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell, 2 + hw)); // frames still waiting to be placed would block the doorway
+            parent.SupplyQueue.RemoveAll(o => !o.Lining && !o.FloorRamp && NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell, 2 + hw)); // frames still waiting to be placed would block the doorway
             parent.WaitForId = child.Id;
             parent.Nudged = 0;
             AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " " + hall + " m off the tunnel");
@@ -4904,6 +4994,7 @@ namespace TunnelBoringMod
                     var c = new Vector3i(order.Cell.x + along * h.x + l * perp.x, order.Cell.y, order.Cell.z + along * h.z + l * perp.z);
                     if (world.GetChunkFromWorldPos(c) == null)
                     {
+                        Log.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: chunk not loaded");
                         continue;
                     }
 
@@ -4911,6 +5002,7 @@ namespace TunnelBoringMod
                     // A ceiling piece replaces the lining block of its own material in that layer; anything else is left alone.
                     if (!there.isair && !(ceiling && Block.list[there.type].GetBlockName().StartsWith(prefix)))
                     {
+                        Log.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: cell holds {Block.list[there.type].GetBlockName()}");
                         continue;
                     }
 
@@ -4935,6 +5027,7 @@ namespace TunnelBoringMod
                 }
             }
 
+            Log.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} order at {order.Cell}: run {run}, {(order.RampAscend ? "ascending" : "descending")}, heading {h}, {count} pieces placed");
             return count;
         }
 
@@ -5267,6 +5360,11 @@ namespace TunnelBoringMod
             {
                 foreach (var seg in prog.Segments)
                 {
+                    if (seg.Disabled)
+                    {
+                        continue;
+                    }
+
                     if (seg.Kind == SegmentKind.Slope)
                     {
                         return true;
@@ -5502,6 +5600,11 @@ namespace TunnelBoringMod
             {
                 foreach (var seg in prog.Segments)
                 {
+                    if (seg.Disabled)
+                    {
+                        continue;
+                    }
+
                     if (seg.IsManhole)
                     {
                         continue;
@@ -5576,6 +5679,11 @@ namespace TunnelBoringMod
             {
                 foreach (var seg in prog.Segments)
                 {
+                    if (seg.Disabled)
+                    {
+                        continue;
+                    }
+
                     if (seg.IsManhole)
                     {
                         shafts++;
@@ -5629,6 +5737,11 @@ namespace TunnelBoringMod
             var wanted = 0;
             foreach (var seg in program.Segments)
             {
+                if (seg.Disabled)
+                {
+                    continue;
+                }
+
                 if (seg.IsManhole && seg.ManDoor == 3)
                 {
                     wanted++;
