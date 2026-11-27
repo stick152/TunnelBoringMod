@@ -213,6 +213,19 @@ namespace TunnelBoringMod
             return null;
         }
 
+        public static Entry Find(int rootId)
+        {
+            foreach (var e in All)
+            {
+                if (e.RootId == rootId)
+                {
+                    return e;
+                }
+            }
+
+            return null;
+        }
+
         public static void Counts(int ownerId, out int undo, out int redo)
         {
             undo = redo = 0;

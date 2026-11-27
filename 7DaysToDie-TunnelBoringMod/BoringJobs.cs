@@ -196,6 +196,7 @@ namespace TunnelBoringMod
             Jobs.Clear();
             UndoJournal.Clear();
             UndoHistory.Clear();
+            CarrierDrive.Reset();
             Events.Clear();
             nextId = 1;
             dirty = false;
@@ -413,6 +414,12 @@ namespace TunnelBoringMod
                 return;
             }
 
+            Notify(ownerEntityId, UndoEntry(h, carrierId, amount));
+        }
+
+        /// <summary>Undo one history entry (whole, last step or last N metres, see UndoLast); returns the report.</summary>
+        public static string UndoEntry(UndoHistory.Entry h, int carrierId, int amount)
+        {
             var keep = 0;
             if (amount != 0)
             {
@@ -423,8 +430,7 @@ namespace TunnelBoringMod
             {
                 if (amount != 0 && h.Trail.Count == 0)
                 {
-                    Notify(ownerEntityId, "Nothing to undo in part: no steps were recorded for this program. Use Program.");
-                    return;
+                    return "Nothing to undo in part: no steps were recorded for this program. Use Program.";
                 }
 
                 var whole = RestoreWorld(h.RootId, false, h, carrierId);
@@ -433,16 +439,14 @@ namespace TunnelBoringMod
                     h.Undone = true;
                 }
 
-                Notify(ownerEntityId, whole + HistoryCounts(ownerEntityId));
-                return;
+                return whole + HistoryCounts(h.OwnerId);
             }
 
             foreach (var other in Jobs.Values)
             {
                 if ((other.State == JobState.Running || other.State == JobState.Paused) && RootOf(other).Id == h.RootId)
                 {
-                    Notify(ownerEntityId, "Job " + h.RootId + " is still running. Stop it first.");
-                    return;
+                    return "Job " + h.RootId + " is still running. Stop it first.";
                 }
             }
 
@@ -451,8 +455,7 @@ namespace TunnelBoringMod
             if (Failed(text))
             {
                 MergeHistory(h, h2);
-                Notify(ownerEntityId, text);
-                return;
+                return text;
             }
 
             h2.Undone = true;
@@ -470,7 +473,7 @@ namespace TunnelBoringMod
                 Jobs.Remove(id);
             }
 
-            Notify(ownerEntityId, text + HistoryCounts(ownerEntityId));
+            return text + HistoryCounts(h.OwnerId);
         }
 
         /// <summary>Steps to keep so that the last instruction (the segment the machine was in) is removed entirely; 0 = it was the only one.</summary>
@@ -587,19 +590,116 @@ namespace TunnelBoringMod
         public static void RedoLast(int carrierId, Vector3i pos, int ownerEntityId)
         {
             var h = UndoHistory.NextRedo(ownerEntityId);
-            if (h == null)
-            {
-                Notify(ownerEntityId, "Nothing to redo.");
-                return;
-            }
+            Notify(ownerEntityId, h == null ? "Nothing to redo." : RedoEntry(h, carrierId));
+        }
 
+        /// <summary>Redo one undone history entry; returns the report.</summary>
+        public static string RedoEntry(UndoHistory.Entry h, int carrierId)
+        {
             var text = RestoreWorld(h.RootId, true, h, carrierId);
             if (!Failed(text))
             {
                 h.Undone = false;
             }
 
-            Notify(ownerEntityId, text + HistoryCounts(ownerEntityId));
+            return text + HistoryCounts(h.OwnerId);
+        }
+
+        /// <summary>
+        /// Console undo (tbm undo [job] [step|metres]): the newest applied program, or the one that job id belongs to, through the
+        /// session history; a job without a history entry (an older journal) is restored whole without redo.
+        /// </summary>
+        public static string ConsoleUndo(int jobId, int amount)
+        {
+            UndoHistory.Entry h = null;
+            if (jobId == 0)
+            {
+                for (var i = UndoHistory.All.Count - 1; i >= 0 && h == null; i--)
+                {
+                    h = UndoHistory.All[i].Undone ? null : UndoHistory.All[i];
+                }
+
+                if (h == null)
+                {
+                    return "Nothing to undo: no program applied in this session.";
+                }
+            }
+            else
+            {
+                BoreJob job;
+                var rootId = Jobs.TryGetValue(jobId, out job) ? RootOf(job).Id : jobId;
+                h = UndoHistory.Find(rootId);
+                if (h == null)
+                {
+                    return Undo(jobId);
+                }
+
+                if (h.Undone)
+                {
+                    return "Job " + rootId + " is already undone (tbm redo " + rootId + " brings it back).";
+                }
+            }
+
+            var later = false;
+            foreach (var e in UndoHistory.All)
+            {
+                later = later || (UndoHistory.All.IndexOf(e) > UndoHistory.All.IndexOf(h) && !e.Undone && e.OwnerId == h.OwnerId);
+            }
+
+            return UndoEntry(h, 0, amount) + (later ? " Note: newer programs of this player are still applied; cells they changed since are left alone." : "");
+        }
+
+        /// <summary>Console redo (tbm redo [job]): the oldest undone program, or the one that job id belongs to.</summary>
+        public static string ConsoleRedo(int jobId)
+        {
+            UndoHistory.Entry h = null;
+            if (jobId == 0)
+            {
+                foreach (var e in UndoHistory.All)
+                {
+                    if (e.Undone)
+                    {
+                        h = e;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                BoreJob job;
+                h = UndoHistory.Find(Jobs.TryGetValue(jobId, out job) ? RootOf(job).Id : jobId);
+            }
+
+            if (h == null || !h.Undone)
+            {
+                return "Nothing to redo.";
+            }
+
+            return RedoEntry(h, 0);
+        }
+
+        public static bool IsKnownJob(int id)
+        {
+            return Jobs.ContainsKey(id) || UndoHistory.Find(id) != null;
+        }
+
+        /// <summary>One line per history entry, oldest first (tbm history).</summary>
+        public static string HistoryReport()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var e in UndoHistory.All)
+            {
+                var spent = e.Totals();
+                var cost = new List<string>();
+                foreach (var kv in spent)
+                {
+                    cost.Add(kv.Value + " " + kv.Key);
+                }
+
+                sb.AppendLine((e.Undone ? "[undone]  " : "[applied] ") + "job " + e.RootId + ", player " + e.OwnerId + ", " + e.Trail.Count + " m, program '" + e.Program + "', spent " + (cost.Count > 0 ? string.Join(", ", cost.ToArray()) : "nothing"));
+            }
+
+            return sb.Length > 0 ? sb.ToString().TrimEnd() : "No programs run in this session.";
         }
 
         private static bool NearJournal(Dictionary<Vector3i, UndoJournal.Entry> map, Vector3i c, int rx, int below, int above)
@@ -790,7 +890,7 @@ namespace TunnelBoringMod
 
                 // A parked carrier is held at its stop position every physics tick; hold it at the new spot instead, or it is dragged back.
                 CarrierDrive.States.Remove(vehicle.entityId);
-                CarrierDrive.Parked[vehicle.entityId] = local;
+                CarrierDrive.Parked[vehicle.entityId] = spot;
                 Physics.SyncTransforms();
             }
         }

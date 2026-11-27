@@ -25,7 +25,14 @@ namespace TunnelBoringMod
         public static float HeightOverride = -1f; // "tbm height <m>": rest height of the vehicle above the floor, -1 = measure
 
         public static readonly Dictionary<int, State> States = new Dictionary<int, State>();
-        public static readonly Dictionary<int, Vector3> Parked = new Dictionary<int, Vector3>(); // finished carriers are held where they stopped until someone drives them
+        public static readonly Dictionary<int, Vector3> Parked = new Dictionary<int, Vector3>(); // finished carriers are held where they stopped until someone drives them (WORLD position: the physics frame shifts with the floating origin)
+
+        /// <summary>Forget every drive and parking hold (a world is closing: entity ids and the physics origin do not carry over).</summary>
+        public static void Reset()
+        {
+            States.Clear();
+            Parked.Clear();
+        }
 
         public static bool IsDriven(EntityVehicle v)
         {
@@ -90,7 +97,7 @@ namespace TunnelBoringMod
                 rb.isKinematic = true;
             }
 
-            rb.MovePosition(at);
+            rb.MovePosition(at - Origin.position);
             return true;
         }
 
@@ -113,7 +120,7 @@ namespace TunnelBoringMod
                 States.Remove(vehicle.entityId); // job over: hold the vehicle where it stopped (it would roll down any slope)
                 if (vehicle.vehicleRB != null)
                 {
-                    Parked[vehicle.entityId] = vehicle.vehicleRB.position;
+                    Parked[vehicle.entityId] = vehicle.vehicleRB.position + Origin.position;
                 }
 
                 return Park(vehicle);

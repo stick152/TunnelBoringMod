@@ -22,7 +22,9 @@ namespace TunnelBoringMod
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
-                   "tbm undo <job>      - restore the world as it was before a stopped job (server / single-player)\n" +
+                   "tbm undo [job] [step|<metres>] - take back the newest applied program (or that job), its last step or last N metres; refunds supplies; carrier and player return (server / single-player)\n" +
+                   "tbm redo [job]      - replay the oldest undone program (or that job)\n" +
+                   "tbm history         - list the programs run this session and their state\n" +
                    "tbm status           - show running jobs (server / single-player)\n" +
                    "tbm                  - show the selected program";
         }
@@ -206,20 +208,52 @@ namespace TunnelBoringMod
                     return;
 
                 case "undo":
-                    int undoId;
+                case "redo":
+                case "history":
                     if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
                     {
-                        Say("Undo is only available on the server / in single-player.");
+                        Say("Undo, redo and history are only available on the server / in single-player.");
                         return;
                     }
 
-                    if (_params.Count < 2 || !int.TryParse(_params[1], out undoId))
+                    if (sub == "history")
                     {
-                        Say("Usage: tbm undo <job id> (see tbm status). Restores everything that job (and its shafts) changed; stop it first.");
+                        Say(BoringJobs.HistoryReport());
                         return;
                     }
 
-                    Say(BoringJobs.Undo(undoId));
+                    int jobArg = 0, amountArg = 0;
+                    foreach (var word in _params.GetRange(1, _params.Count - 1))
+                    {
+                        int number;
+                        if (word.ToLowerInvariant() == "step")
+                        {
+                            amountArg = -1;
+                        }
+                        else if (word.ToLowerInvariant() == "program")
+                        {
+                            amountArg = 0;
+                        }
+                        else if (int.TryParse(word, out number))
+                        {
+                            // The first number is a job id if one is known by that number, otherwise it is metres.
+                            if (jobArg == 0 && (sub == "redo" || BoringJobs.IsKnownJob(number)))
+                            {
+                                jobArg = number;
+                            }
+                            else
+                            {
+                                amountArg = number;
+                            }
+                        }
+                        else
+                        {
+                            Say("Usage: tbm undo [job] [step|<metres>]   tbm redo [job]   tbm history");
+                            return;
+                        }
+                    }
+
+                    Say(sub == "undo" ? BoringJobs.ConsoleUndo(jobArg, amountArg) : BoringJobs.ConsoleRedo(jobArg));
                     return;
 
                 case "status":
