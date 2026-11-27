@@ -38,7 +38,6 @@ namespace TunnelBoringMod
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo;
         private float tallyAt = -10f;
-        private float undoAskedAt = -100f;
         private string liveText = "", previewText = "";
         private float liveProgress, refreshAt;
         private string haltedText = "";
@@ -182,7 +181,7 @@ namespace TunnelBoringMod
             cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { var was = s.Run; s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; if (s.Length == was) { s.Length = s.Run; } });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
-            for (var tabNo = 0; tabNo < 4; tabNo++)
+            for (var tabNo = 0; tabNo < 5; tabNo++)
             {
                 var chosen = tabNo;
                 Hook("btnTab" + tabNo, () => { tabIndex = chosen; RefreshBindings(); });
@@ -203,30 +202,15 @@ namespace TunnelBoringMod
             Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
             Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2); status = "Resume requested."; RefreshBindings(); });
             Hook("btnClear", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
-            Hook("btnUndo", () =>
+            for (var row = 0; row < HistRowsPerPage; row++)
             {
-                if (Time.time - undoAskedAt > 6f)
-                {
-                    undoAskedAt = Time.time;
-                    status = (undoMode == 0 ? "Undo restores the ground as it was before this program." : "Undo takes back " + UndoLabels[undoMode].ToLowerInvariant() + " of this program.") + " Press UNDO again within 6 seconds to confirm. The carrier and you return to the spot where that part began; anyone else in the way moves to flat ground.";
-                }
-                else
-                {
-                    undoAskedAt = -100f;
-                    BoringService.RequestHalted(consolePos, opener, carrierId, 5, UndoAmounts[undoMode]);
-                    status = "Undo requested.";
-                    tallyAt = -10f;
-                }
+                var slot = row;
+                Hook("btnHUndo" + row, () => HistoryAct(slot, false));
+                Hook("btnHRedo" + row, () => HistoryAct(slot, true));
+            }
 
-                RefreshBindings();
-            });
-            Hook("btnRedo", () =>
-            {
-                BoringService.RequestHalted(consolePos, opener, carrierId, 6);
-                status = "Redo requested.";
-                tallyAt = -10f;
-                RefreshBindings();
-            });
+            Hook("btnHNewer", () => { histPage = Math.Max(0, histPage - 1); RefreshBindings(); });
+            Hook("btnHOlder", () => { histPage++; RefreshBindings(); });
             Hook("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
         }
 
@@ -235,6 +219,58 @@ namespace TunnelBoringMod
             base.OnOpen();
             status = "";
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
+        }
+
+        private const int HistRowsPerPage = 7;
+        private static int histPage;
+
+        /// <summary>This player's history entries, newest first (host / single-player: the history lives on the server).</summary>
+        private static List<UndoHistory.Entry> HistRows()
+        {
+            var list = new List<UndoHistory.Entry>();
+            if (opener == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return list;
+            }
+
+            for (var i = UndoHistory.All.Count - 1; i >= 0; i--)
+            {
+                if (UndoHistory.All[i].OwnerId == opener.entityId)
+                {
+                    list.Add(UndoHistory.All[i]);
+                }
+            }
+
+            return list;
+        }
+
+        private static UndoHistory.Entry HistRow(int slot)
+        {
+            var rows = HistRows();
+            var pages = Math.Max(1, (rows.Count + HistRowsPerPage - 1) / HistRowsPerPage);
+            histPage = Math.Max(0, Math.Min(histPage, pages - 1));
+            var at = histPage * HistRowsPerPage + slot;
+            return at < rows.Count ? rows[at] : null;
+        }
+
+        private static string HistText(UndoHistory.Entry e)
+        {
+            var p = e.Program ?? "";
+            return (e.Undone ? "[undone] " : "[applied] ") + e.Trail.Count + " m  " + (p.Length > 38 ? p.Substring(0, 37) + "..." : p);
+        }
+
+        private void HistoryAct(int slot, bool redo)
+        {
+            var e = HistRow(slot);
+            if (e == null)
+            {
+                return;
+            }
+
+            BoringService.RequestJob(consolePos, opener, carrierId, redo ? 8 : 7, e.RootId, redo ? 0 : UndoAmounts[undoMode]);
+            status = (redo ? "Redo" : "Undo") + " requested.";
+            tallyAt = -10f;
+            RefreshBindings();
         }
 
         private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize", "cbxTunnel", "cbxUndo" };
@@ -960,7 +996,13 @@ namespace TunnelBoringMod
                 case "tbmtab1":
                 case "tbmtab2":
                 case "tbmtab3":
+                case "tbmtab4":
                     value = tabIndex == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
+                    return true;
+                case "tbmhpage":
+                    HistRow(0);
+                    var allRows = HistRows();
+                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No programs run yet" : "Page " + (histPage + 1) + " of " + Math.Max(1, (allRows.Count + HistRowsPerPage - 1) / HistRowsPerPage) + "  (" + allRows.Count + " programs)";
                     return true;
                 case "tbmgo":
                     value = (s != null && s.Kind == SegmentKind.Go && s.Dir != GoDir.Manhole && s.Dir != GoDir.ManholeDown) ? "true" : "false";
@@ -974,6 +1016,26 @@ namespace TunnelBoringMod
                 case "tbmslope":
                     value = (s != null && s.Kind == SegmentKind.Slope) ? "true" : "false";
                     return true;
+            }
+
+            if (bindingName.StartsWith("tbmh") && char.IsDigit(bindingName[bindingName.Length - 1]))
+            {
+                var row = HistRow(bindingName[bindingName.Length - 1] - '0');
+                switch (bindingName.Substring(0, bindingName.Length - 1))
+                {
+                    case "tbmhshow":
+                        value = row != null ? "true" : "false";
+                        return true;
+                    case "tbmhrow":
+                        value = row != null ? HistText(row) : "";
+                        return true;
+                    case "tbmhundo":
+                        value = row != null && !row.Undone ? "true" : "false";
+                        return true;
+                    case "tbmhredo":
+                        value = row != null && row.Undone ? "true" : "false";
+                        return true;
+                }
             }
 
             return base.GetBindingValueInternal(ref value, bindingName);

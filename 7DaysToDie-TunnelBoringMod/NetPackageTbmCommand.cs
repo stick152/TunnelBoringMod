@@ -19,12 +19,13 @@ namespace TunnelBoringMod
         private int frame;
         private int size;
         private int tunnel;
+        private int jobId; // undo / redo of one history entry
         private int amount; // undo: 0 whole program, -1 last instruction, N metres
         private int action = -1; // 2 resume, 3 clear, 4 status, 5 undo, 6 redo; otherwise start / stop by the flag
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
-        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1, int _frame = 0, int _size = 0, int _tunnel = 0, int _amount = 0)
+        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1, int _frame = 0, int _size = 0, int _tunnel = 0, int _amount = 0, int _jobId = 0)
         {
             pos = _pos;
             start = _start;
@@ -39,6 +40,7 @@ namespace TunnelBoringMod
             tunnel = _tunnel;
             action = _action;
             amount = _amount;
+            jobId = _jobId;
             return this;
         }
 
@@ -57,6 +59,7 @@ namespace TunnelBoringMod
             size = _reader.ReadInt32();
             tunnel = _reader.ReadInt32();
             amount = _reader.ReadInt32();
+            jobId = _reader.ReadInt32();
         }
 
         public override void write(PooledBinaryWriter _writer)
@@ -77,6 +80,7 @@ namespace TunnelBoringMod
             w.Write(size);
             w.Write(tunnel);
             w.Write(amount);
+            w.Write(jobId);
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)
@@ -123,6 +127,14 @@ namespace TunnelBoringMod
             else if (action == 6)
             {
                 BoringJobs.RedoLast(carrierId, pos, player.entityId);
+            }
+            else if (action == 7)
+            {
+                BoringJobs.UndoJob(player.entityId, carrierId, jobId, amount);
+            }
+            else if (action == 8)
+            {
+                BoringJobs.RedoJob(player.entityId, carrierId, jobId);
             }
             else if (action == 3)
             {

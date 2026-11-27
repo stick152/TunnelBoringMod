@@ -111,6 +111,27 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Undo (7) or redo (8) one program of the session history by its root job id.</summary>
+        public static void RequestJob(Vector3i pos, EntityPlayerLocal player, int carrierId, int action, int jobId, int amount)
+        {
+            if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                if (action == 7)
+                {
+                    BoringJobs.UndoJob(player.entityId, carrierId, jobId, amount);
+                }
+                else
+                {
+                    BoringJobs.RedoJob(player.entityId, carrierId, jobId);
+                }
+            }
+            else
+            {
+                SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0, carrierId, 0, 0, 0, action, 0, 0, 0, amount, jobId));
+            }
+        }
+
         public static void RequestStop(Vector3i pos, int carrierId = 0)
         {
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)

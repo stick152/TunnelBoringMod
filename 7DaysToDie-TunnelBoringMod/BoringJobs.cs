@@ -595,6 +595,44 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Window Redo: replay the newest undone program of this machine.</summary>
+        /// <summary>Undo one program of the session history (the window History tab); only the player who ran it may.</summary>
+        public static void UndoJob(int ownerId, int carrierId, int jobId, int amount)
+        {
+            var h = UndoHistory.Find(jobId);
+            if (h == null || h.OwnerId != ownerId)
+            {
+                Notify(ownerId, "That program is no longer in the history.");
+                return;
+            }
+
+            if (h.Undone)
+            {
+                Notify(ownerId, "That program is already undone.");
+                return;
+            }
+
+            var later = false;
+            for (var i = UndoHistory.All.IndexOf(h) + 1; i < UndoHistory.All.Count; i++)
+            {
+                later = later || (!UndoHistory.All[i].Undone && UndoHistory.All[i].OwnerId == ownerId);
+            }
+
+            Notify(ownerId, UndoEntry(h, carrierId, amount) + (later ? " Note: newer programs are still applied; cells they changed since are left alone." : ""));
+        }
+
+        /// <summary>Redo one undone program of the session history (the window History tab).</summary>
+        public static void RedoJob(int ownerId, int carrierId, int jobId)
+        {
+            var h = UndoHistory.Find(jobId);
+            if (h == null || h.OwnerId != ownerId || !h.Undone)
+            {
+                Notify(ownerId, "Nothing to redo for that program.");
+                return;
+            }
+
+            Notify(ownerId, RedoEntry(h, carrierId));
+        }
+
         public static void RedoLast(int carrierId, Vector3i pos, int ownerEntityId)
         {
             var h = UndoHistory.NextRedo(ownerEntityId);
