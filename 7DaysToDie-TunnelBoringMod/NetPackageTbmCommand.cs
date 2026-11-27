@@ -19,11 +19,12 @@ namespace TunnelBoringMod
         private int frame;
         private int size;
         private int tunnel;
+        private int amount; // undo: 0 whole program, -1 last instruction, N metres
         private int action = -1; // 2 resume, 3 clear, 4 status, 5 undo, 6 redo; otherwise start / stop by the flag
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
-        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1, int _frame = 0, int _size = 0, int _tunnel = 0)
+        public NetPackageTbmCommand Setup(Vector3i _pos, bool _start, string _program, int _yawIndex, int _carrierId = 0, int _supportEvery = 0, int _torchEvery = 0, int _lining = 0, int _action = -1, int _frame = 0, int _size = 0, int _tunnel = 0, int _amount = 0)
         {
             pos = _pos;
             start = _start;
@@ -37,6 +38,7 @@ namespace TunnelBoringMod
             size = _size;
             tunnel = _tunnel;
             action = _action;
+            amount = _amount;
             return this;
         }
 
@@ -54,6 +56,7 @@ namespace TunnelBoringMod
             frame = _reader.ReadInt32();
             size = _reader.ReadInt32();
             tunnel = _reader.ReadInt32();
+            amount = _reader.ReadInt32();
         }
 
         public override void write(PooledBinaryWriter _writer)
@@ -73,6 +76,7 @@ namespace TunnelBoringMod
             w.Write(frame);
             w.Write(size);
             w.Write(tunnel);
+            w.Write(amount);
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)
@@ -114,7 +118,7 @@ namespace TunnelBoringMod
             }
             else if (action == 5)
             {
-                BoringJobs.UndoLast(carrierId, pos, player.entityId);
+                BoringJobs.UndoLast(carrierId, pos, player.entityId, amount);
             }
             else if (action == 6)
             {

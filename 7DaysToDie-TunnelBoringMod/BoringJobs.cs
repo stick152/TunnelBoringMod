@@ -398,8 +398,12 @@ namespace TunnelBoringMod
             return text.StartsWith("Job ") || text.StartsWith("Nothing") || text.Contains("cancelled") || text == "No world.";
         }
 
-        /// <summary>Window Undo: take back the newest program run on this machine this session.</summary>
-        public static void UndoLast(int carrierId, Vector3i pos, int ownerEntityId)
+        /// <summary>
+        /// Window Undo: take back the newest program run on this player. amount 0 = the whole program, -1 = its last instruction (step),
+        /// N &gt; 0 = its last N metres. A partial undo splits the program into the part that stays and the removed part, which is
+        /// then undone like a program of its own (so redo brings exactly that part back).
+        /// </summary>
+        public static void UndoLast(int carrierId, Vector3i pos, int ownerEntityId, int amount = 0)
         {
             var h = UndoHistory.LastApplied(ownerEntityId);
             if (h == null)
@@ -409,13 +413,174 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var text = RestoreWorld(h.RootId, false, h, carrierId);
-            if (!Failed(text))
+            var keep = 0;
+            if (amount != 0)
             {
-                h.Undone = true;
+                keep = amount < 0 ? KeepBeforeLastInstruction(h) : Math.Max(0, h.Trail.Count - amount);
+            }
+
+            if (keep <= 0 || keep >= h.Trail.Count)
+            {
+                if (amount != 0 && h.Trail.Count == 0)
+                {
+                    Notify(ownerEntityId, "Nothing to undo in part: no steps were recorded for this program. Use Program.");
+                    return;
+                }
+
+                var whole = RestoreWorld(h.RootId, false, h, carrierId);
+                if (!Failed(whole))
+                {
+                    h.Undone = true;
+                }
+
+                Notify(ownerEntityId, whole + HistoryCounts(ownerEntityId));
+                return;
+            }
+
+            foreach (var other in Jobs.Values)
+            {
+                if ((other.State == JobState.Running || other.State == JobState.Paused) && RootOf(other).Id == h.RootId)
+                {
+                    Notify(ownerEntityId, "Job " + h.RootId + " is still running. Stop it first.");
+                    return;
+                }
+            }
+
+            var h2 = SplitHistory(h, keep);
+            var text = RestoreWorld(h2.RootId, false, h2, carrierId);
+            if (Failed(text))
+            {
+                MergeHistory(h, h2);
+                Notify(ownerEntityId, text);
+                return;
+            }
+
+            h2.Undone = true;
+            var doomed = new List<int>();
+            foreach (var other in Jobs.Values)
+            {
+                if (RootOf(other).Id == h.RootId)
+                {
+                    doomed.Add(other.Id); // the program now ends earlier: the halted job can no longer be resumed
+                }
+            }
+
+            foreach (var id in doomed)
+            {
+                Jobs.Remove(id);
             }
 
             Notify(ownerEntityId, text + HistoryCounts(ownerEntityId));
+        }
+
+        /// <summary>Steps to keep so that the last instruction (the segment the machine was in) is removed entirely; 0 = it was the only one.</summary>
+        private static int KeepBeforeLastInstruction(UndoHistory.Entry h)
+        {
+            if (h.Trail.Count == 0)
+            {
+                return 0;
+            }
+
+            var seg = h.Trail[h.Trail.Count - 1].Seg;
+            var i = h.Trail.Count;
+            while (i > 0 && h.Trail[i - 1].Seg == seg)
+            {
+                i--;
+            }
+
+            return i;
+        }
+
+        /// <summary>
+        /// Cut a program in two at step keep: h keeps the first keep steps, the returned entry takes everything beyond (journal cells,
+        /// supply ledger, trail). Cells and supplies belong to the nearest step of the path.
+        /// </summary>
+        private static UndoHistory.Entry SplitHistory(UndoHistory.Entry h, int keep)
+        {
+            var map = UndoJournal.Get(h.RootId);
+            var newId = UndoHistory.NewSplitId();
+            UndoJournal.Discard(newId);
+            var newMap = UndoJournal.Get(newId);
+            var move = new List<Vector3i>();
+            foreach (var p in map.Keys)
+            {
+                if (UndoHistory.NearestTrail(h.Trail, p) >= keep)
+                {
+                    move.Add(p);
+                }
+            }
+
+            foreach (var p in move)
+            {
+                newMap[p] = map[p];
+                map.Remove(p);
+            }
+
+            UndoJournal.MarkDirty(h.RootId);
+            UndoJournal.MarkDirty(newId);
+
+            var cut = h.Trail[keep - 1];
+            var h2 = new UndoHistory.Entry
+            {
+                RootId = newId,
+                CarrierId = h.CarrierId,
+                Console = h.Console,
+                Program = h.Program + " (after " + keep + " m)",
+                OwnerId = h.OwnerId,
+                HasCarrier = cut.HasCarrier,
+                CarrierPos = cut.CarrierPos,
+                CarrierRot = cut.CarrierRot,
+                HasPlayer = cut.HasPlayer,
+                PlayerPos = cut.PlayerPos,
+                PlayerRot = cut.PlayerRot
+            };
+            for (var i = keep; i < h.Trail.Count; i++)
+            {
+                h2.Trail.Add(h.Trail[i]);
+            }
+
+            h.Trail.RemoveRange(keep, h.Trail.Count - keep);
+            var rest = new List<UndoHistory.SpendRec>();
+            var all = CombinedTrail(h, h2);
+            foreach (var r in h.Ledger)
+            {
+                if (UndoHistory.NearestTrail(all, r.Cell) >= keep)
+                {
+                    h2.Ledger.Add(r);
+                }
+                else
+                {
+                    rest.Add(r);
+                }
+            }
+
+            h.Ledger.Clear();
+            h.Ledger.AddRange(rest);
+            UndoHistory.All.Insert(UndoHistory.All.IndexOf(h) + 1, h2);
+            return h2;
+        }
+
+        private static List<UndoHistory.TrailPoint> CombinedTrail(UndoHistory.Entry h, UndoHistory.Entry h2)
+        {
+            var all = new List<UndoHistory.TrailPoint>(h.Trail);
+            all.AddRange(h2.Trail);
+            return all;
+        }
+
+        /// <summary>Undo of a split part was refused: put the part back into its program.</summary>
+        private static void MergeHistory(UndoHistory.Entry h, UndoHistory.Entry h2)
+        {
+            var map = UndoJournal.Get(h.RootId);
+            foreach (var kv in UndoJournal.Get(h2.RootId))
+            {
+                map[kv.Key] = kv.Value;
+            }
+
+            UndoJournal.MarkDirty(h.RootId);
+            UndoJournal.Discard(h2.RootId);
+            h.Trail.AddRange(h2.Trail);
+            h.Ledger.AddRange(h2.Ledger);
+            UndoHistory.All.Remove(h2);
         }
 
         /// <summary>Window Redo: replay the newest undone program of this machine.</summary>
@@ -1921,6 +2086,11 @@ namespace TunnelBoringMod
             job.LadderKinds.Clear();
             job.HasPrevStamp = true;
             job.Steps++;
+            if (job.ParentId == 0)
+            {
+                UndoHistory.AddTrail(world, job, next);
+            }
+
             if (job.CarrierId != 0 && !manhole)
             {
                 QueueSupplies(job, pos, next);
@@ -3335,6 +3505,7 @@ namespace TunnelBoringMod
                     break; // not loaded: try again next tick
                 }
 
+                UndoHistory.LedgerCell = order.Cell;
                 var changes = new List<BlockChangeInfo>();
                 if (order.Lining || order.FloorRamp)
                 {
@@ -5331,7 +5502,8 @@ namespace TunnelBoringMod
         /// <summary>Undo: give the supplies a program took back, into the carrier storage, else at the carrier or the player.</summary>
         private static string RefundSpent(UndoHistory.Entry h, Entity carrierEnt, EntityPlayer owner)
         {
-            if (h.Spent.Count == 0)
+            var totals = h.Totals();
+            if (totals.Count == 0)
             {
                 return "";
             }
@@ -5341,7 +5513,7 @@ namespace TunnelBoringMod
             var at = carrierEnt != null ? carrierEnt.position : owner != null ? owner.position : Vector3.zero;
             var parts = new List<string>();
             var dropped = 0;
-            foreach (var kv in h.Spent)
+            foreach (var kv in totals)
             {
                 var item = ItemClass.GetItem(kv.Key);
                 if (item == null)
@@ -5377,7 +5549,8 @@ namespace TunnelBoringMod
         /// <summary>Redo: take the supplies again from the carrier storage. Whatever is missing is reported; the redo goes ahead.</summary>
         private static string RepaySpent(UndoHistory.Entry h, Entity carrierEnt)
         {
-            if (h.Spent.Count == 0)
+            var totals = h.Totals();
+            if (totals.Count == 0)
             {
                 return "";
             }
@@ -5391,7 +5564,7 @@ namespace TunnelBoringMod
             var parts = new List<string>();
             var missing = new List<string>();
             var changed = false;
-            foreach (var kv in h.Spent)
+            foreach (var kv in totals)
             {
                 var item = ItemClass.GetItem(kv.Key);
                 if (item == null)
@@ -5420,6 +5593,7 @@ namespace TunnelBoringMod
         private static Bag SupplyBag(World world, BoreJob job, out EntityVehicle vehicle)
         {
             UndoHistory.LedgerRoot = RootOf(job).Id;
+            UndoHistory.LedgerCell = job.ConsolePos;
             vehicle = null;
             if (job.CarrierId != 0)
             {

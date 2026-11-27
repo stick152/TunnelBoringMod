@@ -10,6 +10,21 @@ namespace TunnelBoringMod
     /// </summary>
     public static class UndoHistory
     {
+        public struct TrailPoint
+        {
+            public Vector3i Cell;
+            public int Seg;
+            public bool HasCarrier, HasPlayer;
+            public Vector3 CarrierPos, CarrierRot, PlayerPos, PlayerRot;
+        }
+
+        public struct SpendRec
+        {
+            public Vector3i Cell;
+            public string Name;
+            public int Count;
+        }
+
         public sealed class Entry
         {
             public int RootId;
@@ -23,14 +38,51 @@ namespace TunnelBoringMod
             public bool Undone;
             public Vector3 EndCarrierPos, EndCarrierRot, EndPlayerPos, EndPlayerRot;
             public bool HasEndCarrier, HasEndPlayer;
-            /// <summary>Supplies this program took from storage, by item name (what undo refunds and redo takes again).</summary>
-            public readonly Dictionary<string, int> Spent = new Dictionary<string, int>();
+            /// <summary>Where the program went, one point per step (carrier and player positions then): lets undo cut the last metres or the last instruction.</summary>
+            public readonly List<TrailPoint> Trail = new List<TrailPoint>();
+            /// <summary>Supplies this program took from storage and for which cell (what undo refunds and redo takes again).</summary>
+            public readonly List<SpendRec> Ledger = new List<SpendRec>();
+
+            /// <summary>The ledger summed by item name.</summary>
+            public Dictionary<string, int> Totals()
+            {
+                var sum = new Dictionary<string, int>();
+                foreach (var r in Ledger)
+                {
+                    int have;
+                    sum.TryGetValue(r.Name, out have);
+                    sum[r.Name] = have + r.Count;
+                }
+
+                var gone = new List<string>();
+                foreach (var kv in sum)
+                {
+                    if (kv.Value <= 0)
+                    {
+                        gone.Add(kv.Key);
+                    }
+                }
+
+                foreach (var k in gone)
+                {
+                    sum.Remove(k);
+                }
+
+                return sum;
+            }
         }
 
         public static readonly List<Entry> All = new List<Entry>();
 
-        /// <summary>Root job id that the supplies being taken right now are charged to (set where a job reaches for its supply bag).</summary>
+        /// <summary>Root job id and cell that the supplies being taken right now are charged to (set where a job reaches for its supply bag).</summary>
         public static int LedgerRoot;
+        public static Vector3i LedgerCell;
+        private static int splitCounter = -1000;
+
+        public static int NewSplitId()
+        {
+            return --splitCounter;
+        }
 
         public static void Record(string itemName, int count)
         {
@@ -38,21 +90,61 @@ namespace TunnelBoringMod
             {
                 if (e.RootId == LedgerRoot)
                 {
-                    int have;
-                    e.Spent.TryGetValue(itemName, out have);
-                    have += count;
-                    if (have > 0)
-                    {
-                        e.Spent[itemName] = have;
-                    }
-                    else
-                    {
-                        e.Spent.Remove(itemName);
-                    }
-
+                    e.Ledger.Add(new SpendRec { Cell = LedgerCell, Name = itemName, Count = count });
                     return;
                 }
             }
+        }
+
+        /// <summary>Note the cell a root job has just bored, with where the carrier and the player are.</summary>
+        public static void AddTrail(World world, BoreJob job, Vector3i cell)
+        {
+            foreach (var e in All)
+            {
+                if (e.RootId != job.Id)
+                {
+                    continue;
+                }
+
+                var p = new TrailPoint { Cell = cell, Seg = job.Walker != null && job.Walker.StepSegment != null ? job.Program.Segments.IndexOf(job.Walker.StepSegment) : 0 };
+                var carrier = job.CarrierId != 0 ? world.GetEntity(job.CarrierId) : null;
+                if (carrier != null)
+                {
+                    p.HasCarrier = true;
+                    p.CarrierPos = carrier.position;
+                    p.CarrierRot = carrier.rotation;
+                }
+
+                var player = world.GetEntity(job.OwnerEntityId) as EntityPlayer;
+                if (player != null)
+                {
+                    p.HasPlayer = true;
+                    p.PlayerPos = player.position;
+                    p.PlayerRot = player.rotation;
+                }
+
+                e.Trail.Add(p);
+                return;
+            }
+        }
+
+        /// <summary>Index of the trail point nearest to a cell.</summary>
+        public static int NearestTrail(List<TrailPoint> trail, Vector3i c)
+        {
+            var best = 0;
+            var bestD = long.MaxValue;
+            for (var i = 0; i < trail.Count; i++)
+            {
+                long dx = trail[i].Cell.x - c.x, dy = trail[i].Cell.y - c.y, dz = trail[i].Cell.z - c.z;
+                var d = dx * dx + dy * dy + dz * dz;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+
+            return best;
         }
 
         /// <summary>History belongs to the player, not the carrier: picking the carrier up and placing it again gives it a new entity id.</summary>

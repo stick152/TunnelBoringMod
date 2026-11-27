@@ -83,7 +83,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Resume (action 2) or clear (action 3) a stopped program.</summary>
-        public static void RequestHalted(Vector3i pos, EntityPlayerLocal player, int carrierId, int action)
+        public static void RequestHalted(Vector3i pos, EntityPlayerLocal player, int carrierId, int action, int amount = 0)
         {
             if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
@@ -93,7 +93,7 @@ namespace TunnelBoringMod
                 }
                 else if (action == 5)
                 {
-                    BoringJobs.UndoLast(carrierId, pos, player.entityId);
+                    BoringJobs.UndoLast(carrierId, pos, player.entityId, amount);
                 }
                 else if (action == 6)
                 {
@@ -107,7 +107,7 @@ namespace TunnelBoringMod
             else
             {
                 SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
-                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0, carrierId, 0, 0, 0, action));
+                    NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(pos, false, "", 0, carrierId, 0, 0, 0, action, 0, 0, 0, amount));
             }
         }
 

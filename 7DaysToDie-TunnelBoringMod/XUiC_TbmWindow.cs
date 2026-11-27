@@ -36,7 +36,7 @@ namespace TunnelBoringMod
         private XUiC_TextInput program, presetName;
         private static int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo;
         private float tallyAt = -10f;
         private float undoAskedAt = -100f;
         private string liveText = "", previewText = "";
@@ -53,6 +53,9 @@ namespace TunnelBoringMod
         private string check = "";
         private string status = "";
 
+        private static readonly string[] UndoLabels = { "Program", "Last step", "Last 5 m", "Last 10 m", "Last 25 m", "Last 50 m", "Last 100 m" };
+        private static readonly int[] UndoAmounts = { 0, -1, 5, 10, 25, 50, 100 };
+        private static int undoMode;
         private static bool loadingPreset;
 
         private static void SaveMachine()
@@ -120,6 +123,10 @@ namespace TunnelBoringMod
             cbxSupport = Int("cbxSupport");
             cbxTorch = Int("cbxTorch");
             cbxLining = Int("cbxLining");
+            cbxUndo = Int("cbxUndo");
+            cbxUndo.Value = undoMode;
+            cbxUndo.CustomValueFormatter = v => UndoLabels[(int)v];
+            cbxUndo.OnValueChanged += (_, o, nv) => { undoMode = (int)cbxUndo.Value; };
             cbxTunnel = Int("cbxTunnel");
             cbxTunnel.Value = tunnelMode;
             cbxTunnel.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
@@ -201,12 +208,12 @@ namespace TunnelBoringMod
                 if (Time.time - undoAskedAt > 6f)
                 {
                     undoAskedAt = Time.time;
-                    status = "Undo restores the ground as it was before this program. Press UNDO again within 6 seconds to confirm. The carrier and you return to the start spot; anyone else in the tunnel moves to flat ground.";
+                    status = (undoMode == 0 ? "Undo restores the ground as it was before this program." : "Undo takes back " + UndoLabels[undoMode].ToLowerInvariant() + " of this program.") + " Press UNDO again within 6 seconds to confirm. The carrier and you return to the spot where that part began; anyone else in the way moves to flat ground.";
                 }
                 else
                 {
                     undoAskedAt = -100f;
-                    BoringService.RequestHalted(consolePos, opener, carrierId, 5);
+                    BoringService.RequestHalted(consolePos, opener, carrierId, 5, UndoAmounts[undoMode]);
                     status = "Undo requested.";
                     tallyAt = -10f;
                 }
@@ -230,7 +237,7 @@ namespace TunnelBoringMod
             LoadText(lastText, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize", "cbxTunnel" };
+        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize", "cbxTunnel", "cbxUndo" };
         private bool holdLogged;
         private XUiC_ComboBoxInt heldBox;
         private bool heldForward;
