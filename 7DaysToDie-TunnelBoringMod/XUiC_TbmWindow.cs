@@ -94,7 +94,7 @@ namespace TunnelBoringMod
             HookHold();
             program.OnChangeHandler += (_, text, fromCode) =>
             {
-                if (!syncing && !fromCode)
+                if (!syncing && !fromCode && !Locked)
                 {
                     LoadText(text, false);
                 }
@@ -465,6 +465,13 @@ namespace TunnelBoringMod
 
         private void StepPreset(int dir)
         {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
             var n = PresetCount;
             presetSel = ((presetSel < 0 ? (dir > 0 ? -1 : 0) : presetSel) + dir + n) % n;
             var builtIn = BorePresets.All.Length;
@@ -722,6 +729,13 @@ namespace TunnelBoringMod
 
         private void AddSegment()
         {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
             if (segs.Count >= BoreProgram.MaxSegments)
             {
                 status = "Queue is full (" + BoreProgram.MaxSegments + " segments).";
@@ -739,6 +753,13 @@ namespace TunnelBoringMod
 
         private void UpdateSegment()
         {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
             if (sel < 0 || sel >= segs.Count)
             {
                 status = "Pick a queue entry (Seg buttons) to update.";
@@ -754,6 +775,13 @@ namespace TunnelBoringMod
 
         private void DeleteSegment()
         {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
             if (sel < 0 || sel >= segs.Count)
             {
                 return;
@@ -767,6 +795,13 @@ namespace TunnelBoringMod
 
         private void Move(int delta)
         {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
             var to = sel + delta;
             if (sel < 0 || to < 0 || to >= segs.Count)
             {
@@ -861,6 +896,52 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>A program is running or paused on this machine (the Route tab is read-only then).</summary>
+        private bool Locked => liveText.StartsWith("RUNNING") || liveText.StartsWith("PAUSED");
+
+        private const string Green = "[5FD35F]", Amber = "[F0B429]", Red = "[E0533D]", Dim = "[8A8478]", Off = "[-]";
+
+        /// <summary>
+        /// The segment being worked on or stopped at (0-based, -1 if none) with its traffic-light colour, marker and header word, read from the
+        /// live status line (running: green, paused or waiting: amber) or the halted text (blocked by air, water, bedrock, protection: red;
+        /// stopped by the player: amber).
+        /// </summary>
+        private int LiveSegment(out string colour, out string mark, out string head)
+        {
+            colour = Green;
+            mark = ">> ";
+            head = "RUNNING: ";
+            if (Locked)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(liveText, @"segment (\d+)/(\d+)");
+                if (!m.Success)
+                {
+                    return -1;
+                }
+
+                if (liveText.StartsWith("PAUSED") || liveText.Contains("Waiting:") || liveText.Contains("Shaft drill"))
+                {
+                    colour = Amber;
+                    mark = "|| ";
+                    head = "WAITING: ";
+                }
+
+                return int.Parse(m.Groups[1].Value) - 1;
+            }
+
+            var h = System.Text.RegularExpressions.Regex.Match(haltedText, @"^(Blocked|Stopped) after \d+ m \(segment (\d+) of");
+            if (!h.Success)
+            {
+                return -1;
+            }
+
+            var blocked = h.Groups[1].Value == "Blocked";
+            colour = blocked ? Red : Amber;
+            mark = blocked ? "!! " : "|| ";
+            head = blocked ? "BLOCKED: " : "STOPPED: ";
+            return int.Parse(h.Groups[2].Value) - 1;
+        }
+
         private string QueueText()
         {
             var sb = new StringBuilder();
@@ -871,7 +952,10 @@ namespace TunnelBoringMod
             else
             {
                 const int rows = 6;
-                var first = Math.Max(0, Math.Min(sel - 2, segs.Count - rows));
+                string live, mark, head;
+                var cur = LiveSegment(out live, out mark, out head);
+                var focus = cur >= 0 ? cur : sel;
+                var first = Math.Max(0, Math.Min(focus - 2, segs.Count - rows));
                 var last = Math.Min(segs.Count, first + rows);
                 double metres = 0;
                 foreach (var s in segs)
@@ -879,10 +963,23 @@ namespace TunnelBoringMod
                     metres += s.Kind == SegmentKind.Turn ? Math.PI * s.Radius * s.Angle / 180.0 : s.Length;
                 }
 
+                if (cur >= 0)
+                {
+                    sb.Append(live).Append(head).Append(Off);
+                }
+
                 sb.Append("QUEUE: ").Append(segs.Count).Append(" segment(s), about ").Append((int)metres).Append(" m  (all of these run)\n");
                 for (var i = first; i < last; i++)
                 {
-                    sb.Append(i == sel ? "> " : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append('\n');
+                    if (cur >= 0)
+                    {
+                        var tint = i < cur ? Dim : i == cur ? live : "";
+                        sb.Append(tint).Append(i == cur ? mark : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append(tint.Length > 0 ? Off : "").Append('\n');
+                    }
+                    else
+                    {
+                        sb.Append(i == sel ? "> " : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append('\n');
+                    }
                 }
 
                 if (last < segs.Count)
@@ -991,6 +1088,12 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmqueue":
                     value = QueueText();
+                    return true;
+                case "tbmedit":
+                    value = Locked ? "false" : "true";
+                    return true;
+                case "tbmlocked":
+                    value = Locked ? "true" : "false";
                     return true;
                 case "tbmtab0":
                 case "tbmtab1":

@@ -33,6 +33,7 @@
 					<!-- queue -->
 				<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<label depth="3" name="lblQueue" pos="20,-12" width="590" height="182" font_size="22" text="{tbmqueue}" />
+				<rect name="grpEdit" depth="3" pos="0,0" width="640" height="420" visible="{tbmedit}">
 				<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="78" height="34" caption="&lt; Seg" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegPrev" />
 				<simplebutton name="btnSegNext" depth="3" pos="95,-204" width="78" height="34" caption="Seg &gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegNext" />
 				<simplebutton name="btnAdd" depth="3" pos="178,-204" width="78" height="34" caption="Add" font_size="20" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAdd" />
@@ -81,6 +82,8 @@
 					<label depth="3" pos="12,-372" width="150" height="30" font_size="24" color="214,160,40,255" text="Length" />
 					<combobox depth="3" name="cbxSlopeLen" tooltip_key="tbmTip_cbxSlopeLen" pos="170,-370" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="4000" value_increment="1" value_wrap="false" />
 				</rect>
+				</rect>
+				<label depth="3" pos="14,-208" width="600" height="60" font_size="22" color="240,180,41,255" text="Read-only while the program runs. Press STOP to edit the route." visible="{tbmlocked}" />
 				</rect>
 
 				<!-- MACHINE: size, lining and what the machine places behind itself -->
