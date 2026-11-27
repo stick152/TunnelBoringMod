@@ -52,6 +52,20 @@ namespace TunnelBoringMod
         private string check = "";
         private string status = "";
 
+        private static bool loadingPreset;
+
+        private static void SaveMachine()
+        {
+            if (loadingPreset)
+            {
+                return; // browsing presets must not overwrite the player's own sticky choices
+            }
+
+            MachineSettings.Size = sizeMode; MachineSettings.Tunnel = tunnelMode; MachineSettings.Frame = frameMode;
+            MachineSettings.Lining = liningMode; MachineSettings.Support = supportEvery; MachineSettings.Torch = torchEvery;
+            MachineSettings.Save();
+        }
+
         public static void OpenCarrier(EntityPlayerLocal player, EntityVehicle vehicle)
         {
             Open(player, new Vector3i(vehicle.position), vehicle.entityId);
@@ -83,6 +97,10 @@ namespace TunnelBoringMod
                 }
             };
 
+            MachineSettings.EnsureLoaded();
+            sizeMode = MachineSettings.Size; tunnelMode = MachineSettings.Tunnel; frameMode = MachineSettings.Frame;
+            liningMode = MachineSettings.Lining; supportEvery = MachineSettings.Support; torchEvery = MachineSettings.Torch;
+
             cbxKind = List("cbxKind");
             cbxStep = List("cbxStep");
             cbxDir = List("cbxDir");
@@ -104,24 +122,24 @@ namespace TunnelBoringMod
             cbxTunnel = Int("cbxTunnel");
             cbxTunnel.Value = tunnelMode;
             cbxTunnel.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
-            cbxTunnel.OnValueChanged += (_, o, n) => tunnelMode = (int)cbxTunnel.Value;
+            cbxTunnel.OnValueChanged += (_, o, n) => { tunnelMode = (int)cbxTunnel.Value; SaveMachine(); };
             cbxSize = Int("cbxSize");
             cbxSize.Value = sizeMode;
             cbxSize.CustomValueFormatter = v => BoreProfile.SizeName((int)v) + " (width x height)";
-            cbxSize.OnValueChanged += (_, o, n) => sizeMode = (int)cbxSize.Value;
+            cbxSize.OnValueChanged += (_, o, n) => { sizeMode = (int)cbxSize.Value; SaveMachine(); };
             cbxFrame = Int("cbxFrame");
             cbxFrame.Value = frameMode;
             cbxFrame.CustomValueFormatter = v => v == 3 ? "steel" : v == 2 ? "concrete" : v == 1 ? "cobblestone" : "wood";
-            cbxFrame.OnValueChanged += (_, o, n) => frameMode = (int)cbxFrame.Value;
+            cbxFrame.OnValueChanged += (_, o, n) => { frameMode = (int)cbxFrame.Value; SaveMachine(); };
             cbxLining.Value = liningMode;
             cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
-            cbxLining.OnValueChanged += (_, o, n) => liningMode = (int)cbxLining.Value;
+            cbxLining.OnValueChanged += (_, o, n) => { liningMode = (int)cbxLining.Value; SaveMachine(); };
             cbxSupport.Value = supportEvery;
             cbxTorch.Value = torchEvery;
             cbxSupport.CustomValueFormatter = v => v == 0 ? "off" : v + " m";
             cbxTorch.CustomValueFormatter = v => v == 0 ? "off" : v + " m";
-            cbxSupport.OnValueChanged += (_, o, n) => supportEvery = (int)cbxSupport.Value;
-            cbxTorch.OnValueChanged += (_, o, n) => torchEvery = (int)cbxTorch.Value;
+            cbxSupport.OnValueChanged += (_, o, n) => { supportEvery = (int)cbxSupport.Value; SaveMachine(); };
+            cbxTorch.OnValueChanged += (_, o, n) => { torchEvery = (int)cbxTorch.Value; SaveMachine(); };
 
             cbxGoLen.CustomValueFormatter = LenText;
             cbxManLen.CustomValueFormatter = v => v == 0 ? (draft.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : v + " m";
@@ -389,12 +407,14 @@ namespace TunnelBoringMod
             else
             {
                 var p = UserPresets.All[presetSel - builtIn];
+                loadingPreset = true;
                 sizeMode = p.Size; cbxSize.Value = p.Size;
                 tunnelMode = p.Tunnel; cbxTunnel.Value = p.Tunnel;
                 frameMode = p.Frame; cbxFrame.Value = p.Frame;
                 liningMode = p.Lining; cbxLining.Value = p.Lining;
                 supportEvery = p.Support; cbxSupport.Value = p.Support;
                 torchEvery = p.Torch; cbxTorch.Value = p.Torch;
+                loadingPreset = false;
                 LoadText(p.Text, true);
             }
 
