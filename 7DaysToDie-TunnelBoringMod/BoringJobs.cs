@@ -1371,6 +1371,20 @@ namespace TunnelBoringMod
 
             var p = vehicle.position;
             var pos = new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + 0.2f), Mathf.FloorToInt(p.z));
+            // The carrier rests a cell or two behind the cutter when a program ends. A program started from there would dig those cells again and
+            // its slope steps would fall out of step with the ramp before it, so start where the last program really ended.
+            CarriedRamps carry;
+            EnsureCarryLoaded();
+            if (CarryOver.TryGetValue(carrierId, out carry) && Math.Abs(carry.End.x - pos.x) <= 3 && Math.Abs(carry.End.z - pos.z) <= 3 && Math.Abs(carry.End.y - pos.y) <= 2)
+            {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {carrierId} at {pos}: starting from the end of the last program at {carry.End}");
+                pos = carry.End;
+            }
+            else
+            {
+                carry = null;
+            }
+
             var fwd = vehicle.PhysicsTransform != null ? vehicle.PhysicsTransform.forward : vehicle.transform.forward;
             var yaw = (((Mathf.RoundToInt(Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg / 45f) % 8) + 8) % 8) * 45.0;
             var job = new BoreJob
@@ -1393,6 +1407,23 @@ namespace TunnelBoringMod
                 Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
+            if (carry != null)
+            {
+                CarryOver.Remove(carrierId);
+                SaveCarry();
+                foreach (var kv in carry.Orders)
+                {
+                    var o = kv.Key;
+                    o.ReleaseStep = job.Steps + kv.Value;
+                    InsertByRelease(job, o);
+                }
+
+                if (carry.Orders.Count > 0)
+                {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} takes over {carry.Orders.Count} unfinished ramp orders from the previous program");
+                }
+            }
+
             UndoHistory.Begin(world, job);
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
             Notify(ownerEntityId, "Boring started: " + program);
@@ -1866,8 +1897,124 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>
+        /// Floor and ceiling ramp orders still waiting when a carrier program ends: the last run of a slope is only partly dug, so only part of
+        /// its pieces could be placed. The next program that starts at the same spot takes them over and finishes the ramp as it digs those cells.
+        /// </summary>
+        private sealed class CarriedRamps
+        {
+            public Vector3i End;
+            public readonly List<KeyValuePair<SupplyOrder, int>> Orders = new List<KeyValuePair<SupplyOrder, int>>(); // order, steps still to dig before it is due
+        }
+
+        private static readonly Dictionary<int, CarriedRamps> CarryOver = new Dictionary<int, CarriedRamps>();
+        private static string carryLoadedFrom = "";
+
+        private static string CarryPath { get { return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.carry.txt"); } }
+
+        /// <summary>Unfinished ramps survive a relog: they are kept in a small text file in the save folder (one line per carrier).</summary>
+        private static void EnsureCarryLoaded()
+        {
+            var path = CarryPath;
+            if (carryLoadedFrom == path)
+            {
+                return;
+            }
+
+            carryLoadedFrom = path;
+            CarryOver.Clear();
+            try
+            {
+                if (!System.IO.File.Exists(path))
+                {
+                    return;
+                }
+
+                foreach (var line in System.IO.File.ReadAllLines(path))
+                {
+                    var parts = line.Split(';');
+                    if (parts.Length < 3)
+                    {
+                        continue;
+                    }
+
+                    var end = parts[1].Split(',');
+                    var carried = new CarriedRamps { End = new Vector3i(int.Parse(end[0]), int.Parse(end[1]), int.Parse(end[2])) };
+                    for (var i = 2; i < parts.Length; i++)
+                    {
+                        var f = parts[i].Split(',');
+                        if (f.Length < 9)
+                        {
+                            continue;
+                        }
+
+                        var o = new SupplyOrder
+                        {
+                            Cell = new Vector3i(int.Parse(f[0]), int.Parse(f[1]), int.Parse(f[2])),
+                            Step = new Vector3i(int.Parse(f[3]), 0, int.Parse(f[4])),
+                            RampRun = int.Parse(f[5]),
+                            RampAscend = f[6] == "1",
+                            RampCeiling = f[7] == "1",
+                            FloorRamp = true,
+                        };
+                        carried.Orders.Add(new KeyValuePair<SupplyOrder, int>(o, int.Parse(f[8])));
+                    }
+
+                    CarryOver[int.Parse(parts[0])] = carried;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the unfinished ramps: {e.Message}");
+            }
+        }
+
+        private static void SaveCarry()
+        {
+            try
+            {
+                var lines = new List<string>();
+                foreach (var kv in CarryOver)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    sb.Append(kv.Key).Append(';').Append(kv.Value.End.x).Append(',').Append(kv.Value.End.y).Append(',').Append(kv.Value.End.z);
+                    foreach (var ord in kv.Value.Orders)
+                    {
+                        var o = ord.Key;
+                        sb.Append(';').Append(o.Cell.x).Append(',').Append(o.Cell.y).Append(',').Append(o.Cell.z).Append(',').Append(o.Step.x).Append(',').Append(o.Step.z)
+                            .Append(',').Append(o.RampRun).Append(',').Append(o.RampAscend ? 1 : 0).Append(',').Append(o.RampCeiling ? 1 : 0).Append(',').Append(ord.Value);
+                    }
+
+                    lines.Add(sb.ToString());
+                }
+
+                System.IO.File.WriteAllLines(CarryPath, lines.ToArray());
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the unfinished ramps: {e.Message}");
+            }
+        }
+
         private static void Finish(BoreJob job, JobState state, string reason)
         {
+            if (job.CarrierId != 0 && job.ParentId == 0)
+            {
+                EnsureCarryLoaded();
+                CarryOver.Remove(job.CarrierId);
+                var carried = new CarriedRamps { End = job.ConsolePos };
+                foreach (var o in job.SupplyQueue)
+                {
+                    if (o.FloorRamp && o.ReleaseStep > job.Steps)
+                    {
+                        carried.Orders.Add(new KeyValuePair<SupplyOrder, int>(o, o.ReleaseStep - job.Steps));
+                    }
+                }
+
+                CarryOver[job.CarrierId] = carried; // also without ramp orders: it remembers where the cutter really ended
+                SaveCarry();
+            }
+
             if (job.CarrierId != 0 && job.SupplyQueue.Count > 0)
             {
                 var world = GameManager.Instance?.World;
@@ -2244,6 +2391,11 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (job.CarrierId != 0 && job.Steps < 8 && IsRampPiece(bv))
+                {
+                    continue; // a new program that starts on the end of a ramp drives over it instead of digging it away
+                }
+
                 if (!bv.ischild)
                 {
                     drops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
@@ -2258,12 +2410,15 @@ namespace TunnelBoringMod
             }
 
             // Move the console: old cell -> air, new cell -> console.
-            if (!changes.ContainsKey(pos))
+            if (!(job.CarrierId != 0 && job.Steps < 8 && IsRampPiece(world.GetBlock(pos))))
             {
-                order.Add(pos);
-            }
+                if (!changes.ContainsKey(pos))
+                {
+                    order.Add(pos);
+                }
 
-            changes[pos] = new BlockChangeInfo(pos, BlockValue.Air, MarchingCubes.DensityAir);
+                changes[pos] = new BlockChangeInfo(pos, BlockValue.Air, MarchingCubes.DensityAir);
+            }
 
             if (job.CarrierId == 0)
             {
@@ -5041,6 +5196,11 @@ namespace TunnelBoringMod
                     }
 
                     var there = world.GetBlock(c);
+                    if (there.type == piece.type && there.rotation == piece.rotation)
+                    {
+                        continue; // already placed (a ramp carried over from the previous program)
+                    }
+
                     // A ceiling piece replaces the lining block of its own material in that layer; anything else is left alone.
                     if (!there.isair && !(ceiling && Block.list[there.type].GetBlockName().StartsWith(prefix)))
                     {
@@ -5495,6 +5655,18 @@ namespace TunnelBoringMod
         }
 
         // ---- lining: made of cobblestone or concrete, paid from the supply bag ----
+
+        /// <summary>One of our own slope pieces (a floor or ceiling ramp of cobblestone or concrete shapes).</summary>
+        private static bool IsRampPiece(BlockValue bv)
+        {
+            if (!IsLiningBlock(bv))
+            {
+                return false;
+            }
+
+            var n = bv.Block.GetBlockName();
+            return n.Contains(":ramp") || n.Contains(":wedge");
+        }
 
         private static bool IsLiningBlock(BlockValue bv)
         {

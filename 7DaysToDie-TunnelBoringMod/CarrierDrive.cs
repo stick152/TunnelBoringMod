@@ -19,7 +19,8 @@ namespace TunnelBoringMod
             public Vector3 Dir;
             public float Slope;
             public float OffsetY;
-            public float Pace = -1f;     // smoothed glide speed factor (1 = the throttle pace)
+            public float Pace = 1f;
+            public float NextLog;     // smoothed glide speed factor (1 = the throttle pace)
         }
 
         private const float FollowGap = 1.2f;   // metres the carrier trails the newest dug cell once settled
@@ -183,14 +184,19 @@ namespace TunnelBoringMod
                 : 1f;
             s.Pace = s.Pace < 0f ? want : Mathf.Lerp(s.Pace, want, 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.8f));
             var budget = pace * s.Pace * Time.fixedDeltaTime;
+            // Chase the trail by horizontal distance: the height follows separately (and the floor lift below can raise the carrier above the trail
+            // on a ramp), so a vertical gap must not use up the movement budget and leave the carrier standing while the cutter digs on.
             var step = rb.position;
+            var wantY = step.y;
             while (budget > 0f && s.Trail.Count > 0)
             {
                 var tp = s.Trail[0] - Origin.position;
-                var dist = Vector3.Distance(step, tp);
+                var level = new Vector3(tp.x, step.y, tp.z);
+                var dist = Vector3.Distance(step, level);
+                wantY = tp.y;
                 if (dist <= budget)
                 {
-                    step = tp;
+                    step = level;
                     budget -= dist;
                     if (s.Trail.Count > 1)
                     {
@@ -203,10 +209,12 @@ namespace TunnelBoringMod
                 }
                 else
                 {
-                    step = Vector3.MoveTowards(step, tp, budget);
+                    step = Vector3.MoveTowards(step, level, budget);
                     budget = 0f;
                 }
             }
+
+            step.y = Mathf.MoveTowards(step.y, wantY, 0.15f);
 
             // Never ride inside the floor: floor ramps are built behind the machine and rise above the bore bottom, so lift the carrier onto them.
             float floorY;
@@ -220,9 +228,20 @@ namespace TunnelBoringMod
             var flat = new Vector3(delta.x, 0f, delta.z);
             if (flat.sqrMagnitude > 1e-8f)
             {
-                s.Dir = Vector3.Slerp(s.Dir, flat.normalized, 0.08f).normalized;
+                // A carrier that starts a bit ahead of the first cell backs up to it: reversing keeps its heading instead of spinning round and back.
+                if (Vector3.Dot(flat.normalized, s.Dir) > -0.3f)
+                {
+                    s.Dir = Vector3.Slerp(s.Dir, flat.normalized, 0.08f).normalized;
+                }
+
                 var slope = Mathf.Clamp(delta.y / flat.magnitude, -0.6f, 0.6f);
                 s.Slope = Mathf.Lerp(s.Slope, slope, 0.05f);
+            }
+
+            if (Time.time >= s.NextLog)
+            {
+                s.NextLog = Time.time + 2f;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {vehicle.entityId} follow: at {step + Origin.position}, cutter cell {s.Job.ConsolePos}, trail {s.Trail.Count}, gap {gap:0.00} m, pace {s.Pace:0.00}");
             }
 
             rb.MovePosition(step);
