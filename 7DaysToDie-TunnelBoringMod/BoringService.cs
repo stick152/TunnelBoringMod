@@ -99,6 +99,10 @@ namespace TunnelBoringMod
                 {
                     BoringJobs.RedoLast(carrierId, pos, player.entityId);
                 }
+                else if (action == 9)
+                {
+                    BoringJobs.SetSpeed(carrierId, amount);
+                }
                 else
                 {
                     BoringJobs.ClearHalted(carrierId, pos, player.entityId);

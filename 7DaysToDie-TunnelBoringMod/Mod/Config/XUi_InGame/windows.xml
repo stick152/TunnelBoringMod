@@ -101,6 +101,8 @@
 					<combobox depth="3" name="cbxTorch" tooltip_key="tbmTip_cbxTorch" pos="220,-248" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
 					<label depth="3" pos="14,-308" width="196" height="30" font_size="24" color="214,160,40,255" text="Shaft lining" />
 					<combobox depth="3" name="cbxLining" tooltip_key="tbmTip_cbxLining" pos="220,-306" width="390" height="36" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="3" pos="14,-366" width="196" height="30" font_size="24" color="214,160,40,255" text="Speed" />
+					<combobox depth="3" name="cbxSpeed" tooltip_key="tbmTip_cbxSpeed" pos="220,-364" width="390" height="36" type="ComboBoxInt" value_min="10" value_max="200" value_increment="10" value_wrap="false" />
 				</rect>
 
 				<!-- SUPPLIES: what the carrier storage holds -->

@@ -136,6 +136,10 @@ namespace TunnelBoringMod
             {
                 BoringJobs.RedoJob(player.entityId, carrierId, jobId);
             }
+            else if (action == 9)
+            {
+                BoringJobs.SetSpeed(carrierId, amount);
+            }
             else if (action == 3)
             {
                 BoringJobs.ClearHalted(carrierId, pos, player.entityId);

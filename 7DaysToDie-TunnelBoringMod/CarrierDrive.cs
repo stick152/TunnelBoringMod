@@ -19,12 +19,15 @@ namespace TunnelBoringMod
             public Vector3 Dir;
             public float Slope;
             public float OffsetY;
+            public float Pace = -1f;     // smoothed glide speed factor (1 = the throttle pace)
         }
 
-        private const float Speed = 2.6f;
+        private const float FollowGap = 1.2f;   // metres the carrier trails the newest dug cell once settled
+        private const float CellsPerSecond = 2f; // full throttle: one cell per StepInterval (0.5 s)
         public static float HeightOverride = -1f; // "tbm height <m>": rest height of the vehicle above the floor, -1 = measure
 
         public static readonly Dictionary<int, State> States = new Dictionary<int, State>();
+        private static readonly Dictionary<int, float> ParkedRest = new Dictionary<int, float>(); // rest height above the floor of each parked carrier
         public static readonly Dictionary<int, Vector3> Parked = new Dictionary<int, Vector3>(); // finished carriers are held where they stopped until someone drives them (WORLD position: the physics frame shifts with the floating origin)
 
         /// <summary>Forget every drive and parking hold (a world is closing: entity ids and the physics origin do not carry over).</summary>
@@ -32,6 +35,7 @@ namespace TunnelBoringMod
         {
             States.Clear();
             Parked.Clear();
+            ParkedRest.Clear();
         }
 
         public static bool IsDriven(EntityVehicle v)
@@ -97,7 +101,18 @@ namespace TunnelBoringMod
                 rb.isKinematic = true;
             }
 
-            rb.MovePosition(at - Origin.position);
+            var here = at - Origin.position;
+            float rest;
+            float gy;
+            Vector3 gn;
+            if (ParkedRest.TryGetValue(vehicle.entityId, out rest) && CarrierSpike.GroundAt(vehicle, here, out gy, out gn) && gy + rest > here.y && gy + rest - here.y < 1.5f)
+            {
+                // The floor ramp under the stop was built after the carrier passed: lift it onto the floor instead of leaving it in the blocks.
+                here.y = gy + rest;
+                Parked[vehicle.entityId] = here + Origin.position;
+            }
+
+            rb.MovePosition(here);
             return true;
         }
 
@@ -118,6 +133,7 @@ namespace TunnelBoringMod
             if (!BoringJobs.IsActive(s.Job) || (s.Job.State != JobState.Running && s.Job.State != JobState.Paused))
             {
                 States.Remove(vehicle.entityId); // job over: hold the vehicle where it stopped (it would roll down any slope)
+                ParkedRest[vehicle.entityId] = s.OffsetY;
                 if (vehicle.vehicleRB != null)
                 {
                     Parked[vehicle.entityId] = vehicle.vehicleRB.position + Origin.position;
@@ -147,7 +163,26 @@ namespace TunnelBoringMod
                 s.Trail.Add(Point(c, s.OffsetY));
             }
 
-            var budget = Speed * Time.fixedDeltaTime * (s.Trail.Count > 3 ? 2f : 1f);
+            // Glide behind the cutter like a follower with a rope: the speed is proportional to how far the carrier trails the newest dug cell,
+            // so it settles at the rate the machine drills (cells per second follow the throttle) and never reaches the cell and waits for the next.
+            var gap = 0f;
+            var from = rb.position;
+            foreach (var tpoint in s.Trail)
+            {
+                var to = tpoint - Origin.position;
+                gap += Vector3.Distance(from, to);
+                from = to;
+            }
+
+            var pace = CellsPerSecond * BoringJobs.SpeedPercent(s.Job.CarrierId) / 100f;
+            // The gap grows by a whole cell each time the cutter digs one, so a plain proportional speed pulses with every step. Hold the throttle
+            // pace while the gap stays in a comfortable band (one cell either side of the follow distance) and only slow down or speed up outside it,
+            // then low-pass the factor so even that changes gently.
+            var want = gap < FollowGap - 0.5f ? Mathf.Max(0f, gap / (FollowGap - 0.5f))
+                : gap > FollowGap + 1f ? Mathf.Min(3f, 1f + (gap - FollowGap - 1f) / 1.5f)
+                : 1f;
+            s.Pace = s.Pace < 0f ? want : Mathf.Lerp(s.Pace, want, 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.8f));
+            var budget = pace * s.Pace * Time.fixedDeltaTime;
             var step = rb.position;
             while (budget > 0f && s.Trail.Count > 0)
             {
@@ -171,6 +206,14 @@ namespace TunnelBoringMod
                     step = Vector3.MoveTowards(step, tp, budget);
                     budget = 0f;
                 }
+            }
+
+            // Never ride inside the floor: floor ramps are built behind the machine and rise above the bore bottom, so lift the carrier onto them.
+            float floorY;
+            Vector3 floorN;
+            if (CarrierSpike.GroundAt(vehicle, step, out floorY, out floorN) && floorY + s.OffsetY > step.y && floorY + s.OffsetY - step.y < 1.5f)
+            {
+                step.y = floorY + s.OffsetY;
             }
 
             var delta = step - rb.position;

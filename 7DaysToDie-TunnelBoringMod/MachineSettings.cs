@@ -12,7 +12,7 @@ namespace TunnelBoringMod
     public static class MachineSettings
     {
         private const string FileName = "TunnelBoringMod-machine.txt";
-        public static int Size, Tunnel, Frame, Lining = 1, Support = 6, Torch = 12;
+        public static int Size, Tunnel, Frame, Lining = 1, Support = 6, Torch = 12, Speed = 100;
         private static bool loaded;
 
         private static string FilePath => Path.Combine(GameIO.GetUserGameDataDir(), FileName);
@@ -39,6 +39,11 @@ namespace TunnelBoringMod
                     && int.TryParse(f[3], out lining) && int.TryParse(f[4], out support) && int.TryParse(f[5], out torch))
                 {
                     Size = size; Tunnel = tunnel; Frame = frame; Lining = lining; Support = support; Torch = torch;
+                    int speed;
+                    if (f.Length >= 7 && int.TryParse(f[6], out speed))
+                    {
+                        Speed = Math.Max(10, Math.Min(speed, 200));
+                    }
                 }
             }
             catch (Exception e)
@@ -51,7 +56,7 @@ namespace TunnelBoringMod
         {
             try
             {
-                File.WriteAllText(FilePath, string.Join("\t", new[] { Size, Tunnel, Frame, Lining, Support, Torch }.Select(v => v.ToString()).ToArray()), new UTF8Encoding(false));
+                File.WriteAllText(FilePath, string.Join("\t", new[] { Size, Tunnel, Frame, Lining, Support, Torch, Speed }.Select(v => v.ToString()).ToArray()), new UTF8Encoding(false));
             }
             catch (Exception e)
             {

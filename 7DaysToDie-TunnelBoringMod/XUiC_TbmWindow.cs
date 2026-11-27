@@ -37,7 +37,7 @@ namespace TunnelBoringMod
         private XUiC_TextInput program, presetName;
         private static int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
-        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo;
+        private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo, cbxSpeed;
         private float tallyAt = -10f;
         private string liveText = "", previewText = "";
         private float liveProgress, refreshAt;
@@ -48,6 +48,7 @@ namespace TunnelBoringMod
         private static int sizeMode; // tunnel size: 0 3x3, 1 3x4, 2 5x3, 3 5x4
         private static int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
+        private static int speedPct = 100; // throttle in percent of full speed
         private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
         private string check = "";
@@ -66,7 +67,7 @@ namespace TunnelBoringMod
             }
 
             MachineSettings.Size = sizeMode; MachineSettings.Tunnel = tunnelMode; MachineSettings.Frame = frameMode;
-            MachineSettings.Lining = liningMode; MachineSettings.Support = supportEvery; MachineSettings.Torch = torchEvery;
+            MachineSettings.Lining = liningMode; MachineSettings.Support = supportEvery; MachineSettings.Torch = torchEvery; MachineSettings.Speed = speedPct;
             MachineSettings.Save();
         }
 
@@ -103,7 +104,7 @@ namespace TunnelBoringMod
 
             MachineSettings.EnsureLoaded();
             sizeMode = MachineSettings.Size; tunnelMode = MachineSettings.Tunnel; frameMode = MachineSettings.Frame;
-            liningMode = MachineSettings.Lining; supportEvery = MachineSettings.Support; torchEvery = MachineSettings.Torch;
+            liningMode = MachineSettings.Lining; supportEvery = MachineSettings.Support; torchEvery = MachineSettings.Torch; speedPct = MachineSettings.Speed;
 
             cbxKind = List("cbxKind");
             cbxStep = List("cbxStep");
@@ -123,6 +124,18 @@ namespace TunnelBoringMod
             cbxSupport = Int("cbxSupport");
             cbxTorch = Int("cbxTorch");
             cbxLining = Int("cbxLining");
+            cbxSpeed = Int("cbxSpeed");
+            cbxSpeed.Value = speedPct;
+            cbxSpeed.CustomValueFormatter = v => (int)v + "%  (" + (2f * v / 100f).ToString("0.0") + " m/s)";
+            cbxSpeed.OnValueChanged += (_, o, n) =>
+            {
+                speedPct = (int)cbxSpeed.Value;
+                SaveMachine();
+                if (carrierId != 0 && opener != null && !syncing)
+                {
+                    BoringService.RequestHalted(consolePos, opener, carrierId, 9, speedPct); // takes effect at once, also while the program runs
+                }
+            };
             cbxUndo = Int("cbxUndo");
             cbxUndo.Value = undoMode;
             cbxUndo.CustomValueFormatter = v => UndoLabels[(int)v];
@@ -1088,6 +1101,11 @@ namespace TunnelBoringMod
             }
 
             BoringService.SelectCustom(parsed.ToString());
+            if (carrierId != 0)
+            {
+                BoringService.RequestHalted(consolePos, opener, carrierId, 9, speedPct);
+            }
+
             BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode, carrierId != 0 ? frameMode : 0, sizeMode, carrierId != 0 ? tunnelMode : 0);
             status = "Start requested: " + parsed;
             RefreshBindings();

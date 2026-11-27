@@ -136,6 +136,27 @@ namespace TunnelBoringMod
     public static class BoringJobs
     {
         private const float StepInterval = 0.5f;
+
+        /// <summary>Throttle per carrier in percent of full speed (100 = one step per StepInterval); set from the window while a program runs or before it starts.</summary>
+        private static readonly Dictionary<int, int> CarrierSpeed = new Dictionary<int, int>();
+
+        public static void SetSpeed(int carrierId, int percent)
+        {
+            CarrierSpeed[carrierId] = Math.Max(10, Math.Min(percent, 200));
+        }
+
+        /// <summary>The throttle of a carrier in percent (100 = full speed).</summary>
+        public static int SpeedPercent(int carrierId)
+        {
+            int percent;
+            return CarrierSpeed.TryGetValue(carrierId, out percent) ? percent : 100;
+        }
+
+        private static float StepSeconds(BoreJob job)
+        {
+            int percent;
+            return StepInterval * 100f / (CarrierSpeed.TryGetValue(RootOf(job).CarrierId, out percent) ? percent : 100);
+        }
         private const int MinY = 3;                  // stay clear of the bedrock layer
         private const float PauseRange = 48f;        // a player must be this close to keep the machine running
         private const int MaxSteps = 4000;           // hard cap per job, for unlimited segments
@@ -1775,7 +1796,7 @@ namespace TunnelBoringMod
                     continue; // stopped or blocked: waits for Resume or Clear
                 }
 
-                job.NextStep = Time.time + StepInterval;
+                job.NextStep = Time.time + StepSeconds(job);
                 Tick(world, job);
                 if (job.State == JobState.Done || job.State == JobState.Blocked || job.State == JobState.Aborted)
                 {
