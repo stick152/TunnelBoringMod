@@ -23,9 +23,37 @@ namespace TunnelBoringMod
             public bool Undone;
             public Vector3 EndCarrierPos, EndCarrierRot, EndPlayerPos, EndPlayerRot;
             public bool HasEndCarrier, HasEndPlayer;
+            /// <summary>Supplies this program took from storage, by item name (what undo refunds and redo takes again).</summary>
+            public readonly Dictionary<string, int> Spent = new Dictionary<string, int>();
         }
 
         public static readonly List<Entry> All = new List<Entry>();
+
+        /// <summary>Root job id that the supplies being taken right now are charged to (set where a job reaches for its supply bag).</summary>
+        public static int LedgerRoot;
+
+        public static void Record(string itemName, int count)
+        {
+            foreach (var e in All)
+            {
+                if (e.RootId == LedgerRoot)
+                {
+                    int have;
+                    e.Spent.TryGetValue(itemName, out have);
+                    have += count;
+                    if (have > 0)
+                    {
+                        e.Spent[itemName] = have;
+                    }
+                    else
+                    {
+                        e.Spent.Remove(itemName);
+                    }
+
+                    return;
+                }
+            }
+        }
 
         /// <summary>History belongs to the player, not the carrier: picking the carrier up and placing it again gives it a new entity id.</summary>
         private static bool SameMachine(Entry e, int ownerId)

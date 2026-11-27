@@ -371,8 +371,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            string money = "";
+            if (h != null)
+            {
+                // Repay / refund after the world change; the Spent tally stays so the next undo or redo balances again.
+                UndoHistory.LedgerRoot = -1;
+                money = redo ? RepaySpent(h, carrierEnt) : RefundSpent(h, carrierEnt, ownerEnt);
+            }
+
             dirty = true;
-            var text = (moved.Length > 0 ? moved + ". " : "") + (redo ? "Redo" : "Undo") + " job " + rootId + ": " + (redo ? "rebuilt " : "restored ") + restored + " cells, " + changedSince + " changed since and left alone, " + unloaded + " in unloaded chunks (stand near them and run it again).";
+            var text = (money.Length > 0 ? money + ". " : "") + (moved.Length > 0 ? moved + ". " : "") + (redo ? "Redo" : "Undo") + " job " + rootId + ": " + (redo ? "rebuilt " : "restored ") + restored + " cells, " + changedSince + " changed since and left alone, " + unloaded + " in unloaded chunks (stand near them and run it again).";
             AddEvent(text);
             Log.Out($"[{TunnelBoringModApi.ModId}] {text}");
             return text;
@@ -2021,7 +2029,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            bag.DecItem(item, 1);
+            Spend(bag, item, 1);
             if (vehicle != null)
             {
                 vehicle.SetBagModified();
@@ -3310,6 +3318,7 @@ namespace TunnelBoringMod
         /// <summary>Place the queued frames and torches that are due. Returns false while the machine must wait for supplies.</summary>
         private static bool ProcessSupplies(World world, BoreJob job, EntityVehicle carrier, bool final)
         {
+            UndoHistory.LedgerRoot = RootOf(job).Id;
             var bag = carrier.bag;
             var changed = false;
             var ok = true;
@@ -3436,7 +3445,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        bag.DecItem(item, need);
+                        Spend(bag, item, need);
                     }
 
                     changed = true;
@@ -4975,7 +4984,7 @@ namespace TunnelBoringMod
             var n = Math.Min(want, bag.GetItemCount(item));
             if (n > 0)
             {
-                n = bag.DecItem(item, n);
+                n = Spend(bag, item, n);
                 changed = true;
             }
 
@@ -5248,7 +5257,7 @@ namespace TunnelBoringMod
                 : tier == 2 ? "an iron door (or " + DoorMaterialCost + " forged iron)"
                 : "a vault door (or " + DoorMaterialCost + " each of forged steel, springs and mechanical parts)";
             var item = ItemClass.GetItem(itemName);
-            if (item != null && bag.GetItemCount(item) >= 1 && bag.DecItem(item, 1) == 1)
+            if (item != null && bag.GetItemCount(item) >= 1 && Spend(bag, item, 1) == 1)
             {
                 paid = true;
                 changed = true;
@@ -5283,7 +5292,7 @@ namespace TunnelBoringMod
             else
             {
                 var material = ItemClass.GetItem(tier == 1 ? "resourceWood" : "resourceForgedIron");
-                if (material != null && EnsureLoose(bag, material, DoorMaterialCost, ref changed) && bag.DecItem(material, DoorMaterialCost) == DoorMaterialCost)
+                if (material != null && EnsureLoose(bag, material, DoorMaterialCost, ref changed) && Spend(bag, material, DoorMaterialCost) == DoorMaterialCost)
                 {
                     paid = true;
                     changed = true;
@@ -5307,9 +5316,110 @@ namespace TunnelBoringMod
 
         // ---- supplies for shafts: ladders and the hatch come from the carrier's storage (or the owner's backpack) ----
 
+        /// <summary>Take items out of a bag and charge them to the program being run (see UndoHistory.Record).</summary>
+        private static int Spend(Bag bag, ItemValue item, int count)
+        {
+            var taken = bag.DecItem(item, count);
+            if (taken > 0 && item.ItemClass != null)
+            {
+                UndoHistory.Record(item.ItemClass.Name, taken);
+            }
+
+            return taken;
+        }
+
+        /// <summary>Undo: give the supplies a program took back, into the carrier storage, else at the carrier or the player.</summary>
+        private static string RefundSpent(UndoHistory.Entry h, Entity carrierEnt, EntityPlayer owner)
+        {
+            if (h.Spent.Count == 0)
+            {
+                return "";
+            }
+
+            var vehicle = carrierEnt as EntityVehicle;
+            var bag = vehicle != null ? vehicle.bag : null;
+            var at = carrierEnt != null ? carrierEnt.position : owner != null ? owner.position : Vector3.zero;
+            var parts = new List<string>();
+            var dropped = 0;
+            foreach (var kv in h.Spent)
+            {
+                var item = ItemClass.GetItem(kv.Key);
+                if (item == null)
+                {
+                    continue;
+                }
+
+                var left = kv.Value;
+                var stackMax = Math.Max(1, item.ItemClass.Stacknumber.Value);
+                while (left > 0)
+                {
+                    var n = Math.Min(left, stackMax);
+                    if (bag == null || !bag.AddItem(new ItemStack(item.Clone(), n)))
+                    {
+                        GameManager.Instance.ItemDropServer(new ItemStack(item.Clone(), n), at + Vector3.up, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
+                        dropped += n;
+                    }
+
+                    left -= n;
+                }
+
+                parts.Add(kv.Value + " " + item.ItemClass.GetLocalizedItemName());
+            }
+
+            if (vehicle != null)
+            {
+                vehicle.SetBagModified();
+            }
+
+            return "Refunded " + string.Join(", ", parts.ToArray()) + (dropped > 0 ? " (" + dropped + " did not fit and were dropped at the carrier)" : "");
+        }
+
+        /// <summary>Redo: take the supplies again from the carrier storage. Whatever is missing is reported; the redo goes ahead.</summary>
+        private static string RepaySpent(UndoHistory.Entry h, Entity carrierEnt)
+        {
+            if (h.Spent.Count == 0)
+            {
+                return "";
+            }
+
+            var vehicle = carrierEnt as EntityVehicle;
+            if (vehicle == null)
+            {
+                return "No carrier to take the supplies from";
+            }
+
+            var parts = new List<string>();
+            var missing = new List<string>();
+            var changed = false;
+            foreach (var kv in h.Spent)
+            {
+                var item = ItemClass.GetItem(kv.Key);
+                if (item == null)
+                {
+                    continue;
+                }
+
+                var got = TakeItems(vehicle.bag, item, kv.Value, ref changed);
+                var name = item.ItemClass.GetLocalizedItemName();
+                parts.Add(got + " " + name);
+                if (got < kv.Value)
+                {
+                    missing.Add((kv.Value - got) + " " + name);
+                }
+            }
+
+            if (changed)
+            {
+                vehicle.SetBagModified();
+            }
+
+            return "Took " + string.Join(", ", parts.ToArray()) + (missing.Count > 0 ? " (short by " + string.Join(", ", missing.ToArray()) + ")" : "");
+        }
+
         /// <summary>The bag a job draws supplies from: its carrier's storage, the storage of the carrier that spawned a shaft drill, else the local owner's backpack (null: free).</summary>
         private static Bag SupplyBag(World world, BoreJob job, out EntityVehicle vehicle)
         {
+            UndoHistory.LedgerRoot = RootOf(job).Id;
             vehicle = null;
             if (job.CarrierId != 0)
             {
@@ -5363,14 +5473,14 @@ namespace TunnelBoringMod
                 foreach (var name in LadderKinds)
                 {
                     var item = ItemClass.GetItem(name);
-                    if (item != null && bag.GetItemCount(item) >= 1 && bag.DecItem(item, 1) == 1)
+                    if (item != null && bag.GetItemCount(item) >= 1 && Spend(bag, item, 1) == 1)
                     {
                         kind = name;
                         break;
                     }
                 }
 
-                if (kind == null && EnsureLoose(bag, wood, LadderWoodCost, ref changed) && bag.DecItem(wood, LadderWoodCost) == LadderWoodCost)
+                if (kind == null && EnsureLoose(bag, wood, LadderWoodCost, ref changed) && Spend(bag, wood, LadderWoodCost) == LadderWoodCost)
                 {
                     kind = "ladderWood";
                     fromWood = true;
@@ -5381,6 +5491,7 @@ namespace TunnelBoringMod
                     foreach (var t in taken)
                     {
                         bag.AddItem(t.Value ? new ItemStack(wood.Clone(), LadderWoodCost) : new ItemStack(ItemClass.GetItem(t.Key).Clone(), 1));
+                        UndoHistory.Record(t.Value ? wood.ItemClass.Name : t.Key, t.Value ? -LadderWoodCost : -1);
                     }
 
                     return null;
@@ -5403,14 +5514,14 @@ namespace TunnelBoringMod
         private static bool TakeHatch(Bag bag, ref bool changed)
         {
             var hatch = ItemClass.GetItem(HatchBlock);
-            if (hatch != null && bag.GetItemCount(hatch) >= 1 && bag.DecItem(hatch, 1) == 1)
+            if (hatch != null && bag.GetItemCount(hatch) >= 1 && Spend(bag, hatch, 1) == 1)
             {
                 changed = true;
                 return true;
             }
 
             var iron = ItemClass.GetItem("resourceForgedIron");
-            if (EnsureLoose(bag, iron, HatchIronCost, ref changed) && bag.DecItem(iron, HatchIronCost) == HatchIronCost)
+            if (EnsureLoose(bag, iron, HatchIronCost, ref changed) && Spend(bag, iron, HatchIronCost) == HatchIronCost)
             {
                 changed = true;
                 return true;
