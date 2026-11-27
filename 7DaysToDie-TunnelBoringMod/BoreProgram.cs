@@ -131,7 +131,7 @@ namespace TunnelBoringMod
                 var blocked = false;
                 foreach (var earlier in result.Segments)
                 {
-                    blocked = blocked || (earlier.Unlimited && !earlier.IsManhole && !earlier.Disabled);
+                    blocked = blocked || (earlier.Unlimited && !earlier.IsManhole && earlier.Kind != SegmentKind.Slope && !earlier.Disabled); // a slope without a length ends at bedrock or the surface and the program carries on
                 }
 
                 if (blocked)

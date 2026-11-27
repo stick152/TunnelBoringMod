@@ -123,6 +123,16 @@ namespace TunnelBoringMod
             return Current;
         }
 
+        /// <summary>A slope that cannot go on (bedrock below, the surface above): put the walker back on the cell the machine stands on and drop the rest of the slope, so the next segment carries on from the new level.</summary>
+        public void EndSlopeAt(Cell standing)
+        {
+            X = standing.X;
+            Y = standing.Y;
+            Z = standing.Z;
+            Current = standing;
+            SkipSegment();
+        }
+
         /// <summary>Drop the current segment without walking it (a manhole handed to a separate shaft job).</summary>
         public void SkipSegment()
         {

@@ -2085,8 +2085,19 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (!manhole && next.y > pos.y && world.GetChunkFromWorldPos(next) != null && GroundTop(world, next.x, next.z) < next.y + profile.Height + 1
+                && EndSlope(job, pos, "the surface"))
+            {
+                return; // a climb stops while a layer of rock is still left over the ceiling
+            }
+
             if (!manhole && world.GetChunkFromWorldPos(next) != null && GroundTop(world, next.x, next.z) < next.y - 2)
             {
+                if (EndSlope(job, pos, "the surface"))
+                {
+                    return;
+                }
+
                 // Out the other side of the hill: no ground at the machine's level. Stop at the portal instead of
                 // pushing the console out into the open where there is nothing to hold it.
                 Finish(job, JobState.Blocked, "broke out into open air (no ground under the machine)");
@@ -2174,6 +2185,11 @@ namespace TunnelBoringMod
 
                 if (cell.y < MinY)
                 {
+                    if (EndSlope(job, pos, "the bedrock layer"))
+                    {
+                        return;
+                    }
+
                     Finish(job, JobState.Blocked, "reached the bedrock layer");
                     return;
                 }
@@ -2181,6 +2197,11 @@ namespace TunnelBoringMod
                 var bv = world.GetBlock(cell);
                 if (!bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock")
                 {
+                    if (EndSlope(job, pos, "bedrock"))
+                    {
+                        return;
+                    }
+
                     Finish(job, JobState.Blocked, "hit bedrock");
                     return;
                 }
@@ -6128,6 +6149,25 @@ namespace TunnelBoringMod
             {
                 vehicle.SetBagModified();
             }
+        }
+
+        /// <summary>
+        /// A slope that meets bedrock (diving) or the surface (climbing) ends by itself and the program carries on with the next segment at the
+        /// new level. Returns false when the step is not part of a slope (then the caller stops the job as before).
+        /// </summary>
+        private static bool EndSlope(BoreJob job, Vector3i standing, string why)
+        {
+            var seg = job.Walker.StepSegment;
+            if (seg == null || seg.Kind != SegmentKind.Slope || job.PendingManhole)
+            {
+                return false;
+            }
+
+            job.Pending = null;
+            job.Walker.EndSlopeAt(new Cell(standing.x, standing.y, standing.z));
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: slope ended after {job.Steps} m, {why}; carrying on at y {standing.y}");
+            Notify(job.OwnerEntityId, "The slope ended at " + why + ", " + job.Steps + " m in. Carrying on with the next segment at this level.");
+            return true;
         }
 
         private static void Notify(int entityId, string text)

@@ -689,6 +689,10 @@ namespace TunnelBoringMod
             BoreProgram parsed;
             string error;
             check = BoreProgram.TryParse(ProgramText(), out parsed, out error) ? CheckText(parsed) : "Invalid: " + error;
+            if (check.StartsWith("Invalid"))
+            {
+                status = check; // the status line is always visible; the check text is only on one tab
+            }
         }
 
         private static int KindIndex(Segment s)
