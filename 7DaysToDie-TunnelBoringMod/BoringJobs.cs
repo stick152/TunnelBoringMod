@@ -542,6 +542,14 @@ namespace TunnelBoringMod
                 h2.Trail.Add(h.Trail[i]);
             }
 
+            for (var i = keep - 1; i >= 0; i--)
+            {
+                if (h.Trail[i].HasCarrier && (h2.SafeSpots.Count == 0 || Vector3.Distance(h2.SafeSpots[h2.SafeSpots.Count - 1], h.Trail[i].CarrierPos) >= 4f))
+                {
+                    h2.SafeSpots.Add(h.Trail[i].CarrierPos);
+                }
+            }
+
             h.Trail.RemoveRange(keep, h.Trail.Count - keep);
             var rest = new List<UndoHistory.SpendRec>();
             var all = CombinedTrail(h, h2);
@@ -722,41 +730,179 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// Restoring rock around a player or a vehicle entombs it (or drops it on a jagged point), so anything in or beside the cells about
-        /// to change is first moved to flat, solid ground outside them, as near the program's start as possible. Returns a description of
-        /// what moved (empty if nothing), or null if something is in the way and no such spot was found.
+        /// Restoring rock around a player, a vehicle or a drone entombs it, so anything in or beside the cells about to change is first moved
+        /// to the nearest open, flat, solid-floored spot that is not itself about to change: kept tunnel next to the cut point when there is
+        /// one, else the surface. Riders move with their vehicle. Returns a description of what moved (empty if nothing), or null if
+        /// something is in the way and no spot was found.
         /// </summary>
         private static string RelocateBlockers(World world, Dictionary<Vector3i, UndoJournal.Entry> map, UndoHistory.Entry h, List<Vector3> used, ICollection<int> skip = null)
         {
-            var players = new List<Entity>();
-            var vehicles = new List<Entity>();
+            var movers = new List<Entity>();
             foreach (var entity in world.Entities.list)
             {
-                var isPlayer = entity is EntityPlayer;
-                if ((!isPlayer && !(entity is EntityVehicle)) || (skip != null && skip.Contains(entity.entityId)) || !NearJournal(map, new Vector3i(entity.position), 3, 2, 4))
+                if ((!(entity is EntityPlayer) && !(entity is EntityVehicle) && !(entity is EntityDrone)) || (skip != null && skip.Contains(entity.entityId)) || !NearJournal(map, new Vector3i(entity.position), 3, 2, 4))
                 {
                     continue;
                 }
 
-                (isPlayer ? players : vehicles).Add(entity);
+                // A passenger goes where its vehicle goes.
+                if (entity is EntityPlayer && ((EntityPlayer)entity).AttachedToEntity != null)
+                {
+                    continue;
+                }
+
+                movers.Add(entity);
             }
 
+            movers.Sort((x, y) => (x is EntityPlayer ? 0 : 1).CompareTo(y is EntityPlayer ? 0 : 1));
             var names = new List<string>();
-            foreach (var entity in players.Concat(vehicles))
+            foreach (var entity in movers)
             {
                 var origin = h != null && h.HasCarrier ? h.CarrierPos : h != null && h.HasPlayer ? h.PlayerPos : entity.position;
+                var big = entity is EntityVehicle;
                 Vector3 spot;
-                if (!FindFlatSpot(world, map, origin, entity is EntityVehicle, used, out spot))
+                if (!SafeSpot(world, map, h, entity, big, used, out spot) && !FindOpenSpot(world, map, origin, big, used, out spot) && !FindFlatSpot(world, map, origin, big, used, out spot))
                 {
                     return null;
                 }
 
                 PlaceEntity(entity, spot, entity.rotation);
                 used.Add(spot);
-                names.Add(entity is EntityPlayer ? "player " + ((EntityPlayer)entity).EntityName : "a vehicle");
+                names.Add(entity is EntityPlayer ? "player " + ((EntityPlayer)entity).EntityName : entity is EntityDrone ? "a drone" : "a vehicle");
             }
 
-            return names.Count > 0 ? string.Join(" and ", names.ToArray()) + " moved to flat ground" : "";
+            return names.Count > 0 ? string.Join(" and ", names.ToArray()) + " moved to the nearest open ground" : "";
+        }
+
+        /// <summary>
+        /// A place the carrier drove through in the part of the tunnel that stays, nearest the cut: open by construction, even on a ramp.
+        /// Kept clear of the carrier and player home spots (unless that is who is being moved) and of spots already handed out.
+        /// </summary>
+        private static bool SafeSpot(World world, Dictionary<Vector3i, UndoJournal.Entry> map, UndoHistory.Entry h, Entity entity, bool big, List<Vector3> used, out Vector3 spot)
+        {
+            spot = Vector3.zero;
+            if (h == null)
+            {
+                return false;
+            }
+
+            var avoid = new List<Vector3>(used);
+            if (h.HasCarrier && entity.entityId != h.CarrierId) { avoid.Add(h.CarrierPos); }
+            if (h.HasPlayer && entity.entityId != h.OwnerId) { avoid.Add(h.PlayerPos); }
+            foreach (var s in h.SafeSpots)
+            {
+                if (NearJournal(map, new Vector3i(s), 2, 1, 3))
+                {
+                    continue;
+                }
+
+                var clear = true;
+                foreach (var u in avoid)
+                {
+                    if ((u.x - s.x) * (u.x - s.x) + (u.z - s.z) * (u.z - s.z) < 16f && Math.Abs(u.y - s.y) < 3f)
+                    {
+                        clear = false;
+                        break;
+                    }
+                }
+
+                if (clear)
+                {
+                    spot = big ? s : s + new Vector3(0f, -0.1f, 0f);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool Open(World world, Dictionary<Vector3i, UndoJournal.Entry> map, Vector3i c)
+        {
+            if (map.ContainsKey(c))
+            {
+                return false;
+            }
+
+            var b = world.GetBlock(c);
+            return b.isair || (!b.Block.shape.IsTerrain() && !b.Block.IsCollideMovement); // ramps, frames and doors collide, so they are not open air
+        }
+
+        /// <summary>
+        /// The open spot nearest to from, tunnel or surface: a flat floor of solid blocks (3x3 for a vehicle, 1x1 for a player) with clear air above
+        /// (3 or 2 high), none of it in a cell that is about to change. Shells outward up to 24 cells; null-safe on unloaded chunks.
+        /// </summary>
+        private static bool FindOpenSpot(World world, Dictionary<Vector3i, UndoJournal.Entry> map, Vector3 from, bool vehicle, List<Vector3> used, out Vector3 spot)
+        {
+            const int Reach = 24;
+            var half = vehicle ? 1 : 0;
+            var height = vehicle ? 3 : 2;
+            var fx = (int)Math.Floor(from.x);
+            var fy = (int)Math.Floor(from.y);
+            var fz = (int)Math.Floor(from.z);
+            var best = float.MaxValue;
+            var found = false;
+            spot = from;
+            for (var r = 0; r <= Reach && !(found && r * r > best); r++)
+            {
+                for (var dx = -r; dx <= r; dx++)
+                {
+                    for (var dy = -r; dy <= r; dy++)
+                    {
+                        var edge = Math.Abs(dx) == r || Math.Abs(dy) == r;
+                        for (var dz = -r; dz <= r; dz += edge ? 1 : Math.Max(1, 2 * r))
+                        {
+                            var d = dx * dx + dy * dy + dz * dz;
+                            if (d >= best)
+                            {
+                                continue;
+                            }
+
+                            var x = fx + dx;
+                            var y = fy + dy;
+                            var z = fz + dz;
+                            var ok = true;
+                            foreach (var u in used)
+                            {
+                                if ((u.x - x - 0.5f) * (u.x - x - 0.5f) + (u.z - z - 0.5f) * (u.z - z - 0.5f) < 25f && Math.Abs(u.y - y) < 4f)
+                                {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+
+                            for (var ax = -half; ok && ax <= half; ax++)
+                            {
+                                for (var az = -half; ok && az <= half; az++)
+                                {
+                                    var cx = x + ax;
+                                    var cz = z + az;
+                                    if (world.GetChunkFromWorldPos(new Vector3i(cx, 0, cz)) == null)
+                                    {
+                                        ok = false;
+                                        break;
+                                    }
+
+                                    var floor = new Vector3i(cx, y - 1, cz);
+                                    ok = !map.ContainsKey(floor) && IsSolidGround(world.GetBlock(floor));
+                                    for (var ay = 0; ok && ay < height; ay++)
+                                    {
+                                        ok = Open(world, map, new Vector3i(cx, y + ay, cz));
+                                    }
+                                }
+                            }
+
+                            if (ok)
+                            {
+                                best = d;
+                                found = true;
+                                spot = new Vector3(x + 0.5f, y + (vehicle ? 0.2f : 0.1f), z + 0.5f);
+                            }
+                        }
+                    }
+                }
+            }
+
+            return found;
         }
 
         private const float RedoCarrierDelay = 0.3f;
@@ -4718,7 +4864,7 @@ namespace TunnelBoringMod
                 for (var l = -hw; l <= hw; l++)
                 {
                     var c = new Vector3i(order.Cell.x + along * h.x + l * perp.x, order.Cell.y, order.Cell.z + along * h.z + l * perp.z);
-                    if (world.GetChunkFromWorldPos(c) == null || NearAnyShaft(job, c))
+                    if (world.GetChunkFromWorldPos(c) == null)
                     {
                         continue;
                     }

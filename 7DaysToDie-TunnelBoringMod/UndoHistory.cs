@@ -42,6 +42,8 @@ namespace TunnelBoringMod
             public readonly List<TrailPoint> Trail = new List<TrailPoint>();
             /// <summary>Supplies this program took from storage and for which cell (what undo refunds and redo takes again).</summary>
             public readonly List<SpendRec> Ledger = new List<SpendRec>();
+            /// <summary>Carrier positions along the part of the tunnel an undo keeps, nearest the cut first (places the carrier drove, so they are open and safe).</summary>
+            public readonly List<Vector3> SafeSpots = new List<Vector3>();
 
             /// <summary>The ledger summed by item name.</summary>
             public Dictionary<string, int> Totals()
