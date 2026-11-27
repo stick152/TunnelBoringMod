@@ -34,7 +34,9 @@ namespace TunnelBoringMod
         private bool syncing;
         private bool needRefresh;
 
-        private XUiC_TextInput program, presetName;
+        private XUiC_TextInput program, presetName, presetFind;
+        private static string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
+        private static bool presetSorted;
         private static int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo, cbxSpeed;
@@ -93,6 +95,23 @@ namespace TunnelBoringMod
             base.Init();
             program = (XUiC_TextInput)GetChildById("txtProgram");
             presetName = (XUiC_TextInput)GetChildById("txtPresetName");
+            presetFind = (XUiC_TextInput)GetChildById("txtPresetFind");
+            if (presetFind != null)
+            {
+                presetFind.Text = presetFilter;
+                presetFind.OnChangeHandler += (_, text, fromCode) =>
+                {
+                    presetFilter = text ?? "";
+                    RefreshBindings();
+                };
+            }
+
+            Hook("btnSortPresets", () =>
+            {
+                presetSorted = !presetSorted;
+                status = presetSorted ? "Presets are in alphabetical order." : "Presets are in the usual order.";
+                RefreshBindings();
+            });
             HookHold();
             program.OnChangeHandler += (_, text, fromCode) =>
             {
@@ -498,6 +517,46 @@ namespace TunnelBoringMod
 
         private static int PresetCount => BorePresets.All.Length + UserPresets.All.Count;
 
+        private static string PresetNameAt(int i)
+        {
+            var builtIn = BorePresets.All.Length;
+            return i < builtIn ? BorePresets.All[i].Name : UserPresets.All[i - builtIn].Name;
+        }
+
+        private static string PresetTextAt(int i)
+        {
+            var builtIn = BorePresets.All.Length;
+            return i < builtIn ? BorePresets.All[i].Text : UserPresets.All[i - builtIn].Text;
+        }
+
+        /// <summary>The presets Previous and Next walk through: those matching the search words (in the name or the program), in the chosen order.</summary>
+        private static List<int> PresetOrder()
+        {
+            var words = (presetFilter ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var order = new List<int>();
+            for (var i = 0; i < PresetCount; i++)
+            {
+                var hay = PresetNameAt(i) + " " + PresetTextAt(i);
+                var all = true;
+                foreach (var w in words)
+                {
+                    all = all && hay.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+
+                if (all)
+                {
+                    order.Add(i);
+                }
+            }
+
+            if (presetSorted)
+            {
+                order.Sort((a, b) => string.Compare(PresetNameAt(a), PresetNameAt(b), StringComparison.OrdinalIgnoreCase));
+            }
+
+            return order;
+        }
+
         private void StepPreset(int dir)
         {
             if (Locked)
@@ -507,8 +566,17 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var n = PresetCount;
-            presetSel = ((presetSel < 0 ? (dir > 0 ? -1 : 0) : presetSel) + dir + n) % n;
+            var order = PresetOrder();
+            if (order.Count == 0)
+            {
+                status = PresetCount == 0 ? "There are no presets." : "No preset matches '" + presetFilter.Trim() + "'.";
+                RefreshBindings();
+                return;
+            }
+
+            var at = order.IndexOf(presetSel);
+            at = at < 0 ? (dir > 0 ? 0 : order.Count - 1) : (at + dir + order.Count) % order.Count;
+            presetSel = order[at];
             var builtIn = BorePresets.All.Length;
             if (presetSel < builtIn)
             {
@@ -540,7 +608,14 @@ namespace TunnelBoringMod
                 return "none chosen";
             }
 
-            return presetSel < builtIn ? BorePresets.All[presetSel].Name + " (built-in)" : UserPresets.All[presetSel - builtIn].Name + " (saved)";
+            var label = presetSel < builtIn ? BorePresets.All[presetSel].Name + " (built-in)" : UserPresets.All[presetSel - builtIn].Name + " (saved)";
+            if ((presetFilter ?? "").Trim().Length > 0)
+            {
+                var order = PresetOrder();
+                label += "  [" + (order.IndexOf(presetSel) + 1) + " of " + order.Count + " matches]";
+            }
+
+            return label;
         }
 
         private void SavePreset()
@@ -555,7 +630,7 @@ namespace TunnelBoringMod
             var name = UserPresets.CleanName(presetName != null ? presetName.Text : "");
             if (name.Length == 0)
             {
-                name = "Preset " + (UserPresets.All.Count + 1);
+                name = PresetNames.Unused(ProgramText(), UserPresets.All); // named the way the game names counties, from the program itself
             }
 
             var at = UserPresets.Save(new UserPreset { Name = name, Text = ProgramText(), Size = sizeMode, Tunnel = tunnelMode, Frame = frameMode, Lining = liningMode, Support = supportEvery, Torch = torchEvery });

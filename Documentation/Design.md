@@ -113,3 +113,47 @@ Decompiled source lives outside the repo: `C:\Users\edwar\repo\_decompiled\Assem
 - Ladder rotation follows vanilla `TowardsPlacerInverted`: the ladder faces its placer (0 faces +Z, 1 +X, 2 -Z, 3 -X). `tbm ladder <n>` adds a calibration offset.
 - Continuing from an existing box: a new shaft inherits the side of an existing ladder next to the console; the final pass fills ladder gaps and adds platforms (floor except the ladder cell) at every layer where a doorway opens into the shaft.
 - Lining `tbmLining` and ladders/hatch (`ladderSteel`, `manholeHatch`) are free for now; costs come with storage (Phase 3/4).
+
+## Project records, naming and chainage (draft, 2026-11-27, nothing built yet)
+Engineers name and locate tunnel works by project, alignment and chainage, not by raw coordinates. The mod should keep the same records so that history, the route map, the survey, maintenance and undo all talk about the same things.
+
+### Principles
+- **Chainage is the address, coordinates are derived.** A position along a tunnel is the distance travelled along the alignment (`0+450` = 450 m from the start, written km+m). It stays valid if the world position of a cell is corrected, and it is what people say ("the lining is cracked at 0+450"). World coordinates are kept alongside as an index for lookup and for the map.
+- **IDs are structured, not random.** A random generator is for names people remember, never for identifiers.
+- **A program is an alignment.** The program text already is an ordered list of legs, turns and slopes that the walker turns into cells. A *design* (the preset) is the alignment as planned. An *as-built record* is what was actually dug: when, which carrier, which settings, which cells, where it stopped. The History tab is the start of the as-built record.
+
+### Record hierarchy
+| Record | What it is | Identifier example |
+|---|---|---|
+| Project | A named piece of work spanning one or more alignments, per save game | name `Old Kemaru Tunnel`, code `OKT` |
+| Alignment | One route from a start to an end, usually one program run (or a chain of runs on one carrier) | `OKT-A`, `OKT-B` |
+| Section | One program segment (a leg, turn or slope) with a chainage range | `OKT-A-S012`, `0+120 to 0+180` |
+| Asset | A thing the machine placed: lining ring, rail piece, torch, manhole shaft, support frame | section id plus chainage, e.g. `OKT-A-S012@0+145 torch` |
+
+- **Names.** Only projects get a generated name (the county-style recipe in `PresetNames.cs`, see below). The player can rename it. The project code is the initials, made unique per save.
+- **Section numbers** run in the order the sections were dug and are never reused, so an id keeps its meaning after an undo (an undone section is marked void, not renumbered).
+- **Station marks.** A section stores its start and end chainage, its start and end cell, its heading, grade and turn data. A manhole is a spur: its own section on a branch alignment that starts at the chainage where it leaves the main line.
+
+### What gets saved, and where
+- Per save game, in the save folder next to `TunnelBoringMod.carry.txt`: the project list, alignments, sections and a chainage-to-cell index (one entry per station mark every 10 m plus every section start and end; cells in between are recomputed by walking the stored section geometry). Assets are not stored one by one: they are found by walking the section at its stored geometry and the lining and rail rules.
+- Per player, in the user data folder next to the presets: designs (presets). A preset can be started as a new alignment in any project.
+- Format: plain text lines, tab separated, versioned by a first line, like the carry and preset files, so it can be read and repaired by hand.
+- Multiplayer: the server owns the records. Clients get them in the same way as the history, through the existing network packets, read-only.
+
+### What it enables
+- Route map and survey: the plan and profile views are drawn from alignments and sections, labelled with chainage and section ids (see the roadmap items for the map).
+- History and undo by section or alignment, not only by program.
+- Maintenance: the machine, or a handheld controller, can go to `0+450` and repair or relight a section.
+- Cost and supply reports per section and per project.
+- Hand-offs between machines and later vehicles (rail layers, loaders) by section.
+
+### Name generation
+- The game names counties from a seed with `WorldGenerationEngineFinal.RandomCountyNameGenerator`: an optional direction (Old, New, North, East, South, West), three or four consonant and vowel syllables, then a place word. It reseeds the shared random generator that other systems use, so `PresetNames.cs` runs the same recipe on a private generator, with tunnel place words instead of County and Valley.
+- Open: move the prefix, syllable and place-word tables into a data file so they can be changed or localised without rebuilding (the idea of mapping each vanilla piece to our own table). The seed for a project name should come from the project (its first alignment text and the save name), so the same project always gets the same name.
+- Open: whether a project should also carry the game's county name for the place it was started in.
+
+### Open questions
+- Chainage across turns: measure along the centreline (arc length) as engineers do. Manholes and multi-carrier jobs need a rule for which alignment owns a cell.
+- Where an as-built record ends when the carrier is moved by hand between programs: a new alignment, or a gap in the chainage.
+- How much to keep: a long-lived save could collect many thousands of sections, so records of fully lined, long-finished sections may be summarised.
+- Naming of the other record kinds (alignments, sections, assets) by the player: free text names on top of the ids, or ids only.

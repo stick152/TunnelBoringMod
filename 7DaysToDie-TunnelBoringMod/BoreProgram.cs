@@ -429,6 +429,10 @@ namespace TunnelBoringMod
             new Preset { Name = "Manhole down to bedrock", Text = "MD*" },
             new Preset { Name = "Left 90 curve (r8), then 50 m", Text = "L90/8 F50" },
             new Preset { Name = "Right 90 curve (r8), then 50 m", Text = "R90/8 F50" },
+            // Showpieces: a slope cannot bend, so each quarter turn is a straight 1:4 (or 1:3) leg followed by a flat 90 degree curve. Checked for self-crossings with 5+ m of rock between levels.
+            new Preset { Name = "Descending spiral (3 turns, 36 m down)", Text = "D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8" },
+            new Preset { Name = "Ascending spiral (2 turns, 32 m up)", Text = "U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8" },
+            new Preset { Name = "Cloverleaf (4 loops, 24 m down)", Text = "D1:2x12 R270/12 D1:2x12 R270/12 D1:2x12 R270/12 D1:2x12 R270/12" },
         };
     }
 }
