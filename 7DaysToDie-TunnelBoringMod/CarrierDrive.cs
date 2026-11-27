@@ -19,8 +19,7 @@ namespace TunnelBoringMod
             public Vector3 Dir;
             public float Slope;
             public float OffsetY;
-            public float Pace = 1f;
-            public float NextLog;     // smoothed glide speed factor (1 = the throttle pace)
+            public float Pace = 1f;   // smoothed glide speed factor (1 = the throttle pace)
         }
 
         private const float FollowGap = 1.2f;   // metres the carrier trails the newest dug cell once settled
@@ -184,6 +183,23 @@ namespace TunnelBoringMod
                 : 1f;
             s.Pace = s.Pace < 0f ? want : Mathf.Lerp(s.Pace, want, 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.8f));
             var budget = pace * s.Pace * Time.fixedDeltaTime;
+            // A carrier that is not facing the way the trail leads (a program that starts east of a south-facing carrier) turns on the spot first,
+            // instead of crabbing sideways through the terrain. Backing up (heading opposite) keeps its facing and is left alone.
+            if (s.Trail.Count > 0)
+            {
+                var toward = s.Trail[0] - Origin.position - rb.position;
+                toward.y = 0f;
+                if (toward.sqrMagnitude > 0.25f)
+                {
+                    var wanted = toward.normalized;
+                    if (Vector3.Dot(wanted, s.Dir) > -0.3f && Vector3.Angle(s.Dir, wanted) > 25f)
+                    {
+                        s.Dir = Vector3.RotateTowards(s.Dir, wanted, 120f * Mathf.Deg2Rad * Time.fixedDeltaTime, 0f).normalized;
+                        budget = 0f;
+                    }
+                }
+            }
+
             // Chase the trail by horizontal distance: the height follows separately (and the floor lift below can raise the carrier above the trail
             // on a ramp), so a vertical gap must not use up the movement budget and leave the carrier standing while the cutter digs on.
             var step = rb.position;
@@ -236,12 +252,6 @@ namespace TunnelBoringMod
 
                 var slope = Mathf.Clamp(delta.y / flat.magnitude, -0.6f, 0.6f);
                 s.Slope = Mathf.Lerp(s.Slope, slope, 0.05f);
-            }
-
-            if (Time.time >= s.NextLog)
-            {
-                s.NextLog = Time.time + 2f;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {vehicle.entityId} follow: at {step + Origin.position}, cutter cell {s.Job.ConsolePos}, trail {s.Trail.Count}, gap {gap:0.00} m, pace {s.Pace:0.00}");
             }
 
             rb.MovePosition(step);

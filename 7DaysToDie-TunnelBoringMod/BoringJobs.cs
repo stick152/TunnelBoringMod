@@ -1030,7 +1030,6 @@ namespace TunnelBoringMod
             var steady = 0;
             var vehicle = entity as EntityVehicle;
             var groundSeen = float.NaN;
-            var lastTick = -1;
             while (Time.time - start < ReadyTimeout)
             {
                 var groundOk = true;
@@ -1044,18 +1043,6 @@ namespace TunnelBoringMod
                 }
 
                 var chunksOk = ChunksReady(chunks);
-                if (vehicle != null && (int)((Time.time - start) * 2f) != lastTick && (Time.time - start) > 1f)
-                {
-                    lastTick = (int)((Time.time - start) * 2f);
-                    if (lastTick % 4 == 0)
-                    {
-                        float dy;
-                        Vector3 dn;
-                        var any = CarrierSpike.GroundAt(vehicle, spot - Origin.position, out dy, out dn);
-                        Log.Out($"[{TunnelBoringModApi.ModId}] wait {vehicle.entityId}: chunksReady={chunksOk} ray={(any ? dy.ToString("0.00") : "none")} spot y {spot.y:0.00} chunks={chunks.Count}");
-                    }
-                }
-
                 steady = chunksOk && groundOk ? steady + 1 : 0;
                 if (Time.time - start >= minSeconds && steady >= 3)
                 {
@@ -1065,7 +1052,10 @@ namespace TunnelBoringMod
                 yield return null;
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] chunks ready after {Time.time - start:0.00}s ({(steady >= 3 ? "rebuilt" : "timed out")}), floor under the spot {(float.IsNaN(groundSeen) ? "not found" : groundSeen.ToString("0.00"))} for spot y {spot.y:0.00}");
+            if (steady < 3)
+            {
+                Log.Out($"[{TunnelBoringModApi.ModId}] chunks did not settle within {ReadyTimeout:0}s, placing anyway; floor under the spot {(float.IsNaN(groundSeen) ? "not found" : groundSeen.ToString("0.00"))} for spot y {spot.y:0.00}");
+            }
 
             if (vehicle != null && !float.IsNaN(groundSeen) && groundSeen + 0.1f > spot.y)
             {
