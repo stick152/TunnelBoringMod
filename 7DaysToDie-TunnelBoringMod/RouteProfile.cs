@@ -75,23 +75,41 @@ namespace TunnelBoringMod
 
             if (Input.GetKeyDown(KeyCode.F8))
             {
-                if (active)
-                {
-                    Leave(area);
-                }
-                else
-                {
-                    Enter(area, null);
-                }
+                Toggle(area);
             }
             else if (active && Input.GetKeyDown(KeyCode.F9))
             {
-                var routes = Routes();
-                if (routes.Count > 0)
-                {
-                    var at = routes.FindIndex(a => a.Id == alignId);
-                    Enter(area, routes[(at + 1) % routes.Count].Id);
-                }
+                Next(area);
+            }
+        }
+
+        /// <summary>Plan view to profile and back (the map menu's TBM PROFILE / TBM PLAN, also F8).</summary>
+        public static void Toggle(XUiC_MapArea area)
+        {
+            if (active)
+            {
+                Leave(area);
+            }
+            else
+            {
+                Enter(area, null);
+            }
+        }
+
+        /// <summary>The profile of the next route (the map menu's NEXT ROUTE, also F9); from the plan it opens the profile of the newest route.</summary>
+        public static void Next(XUiC_MapArea area)
+        {
+            if (!active)
+            {
+                Enter(area, null);
+                return;
+            }
+
+            var routes = Routes();
+            if (routes.Count > 0)
+            {
+                var at = routes.FindIndex(a => a.Id == alignId);
+                Enter(area, routes[(at + 1) % routes.Count].Id);
             }
         }
 
