@@ -1136,6 +1136,11 @@ namespace TunnelBoringMod
             }
 
             PublishQueue();
+            if (carrierId != 0)
+            {
+                RoutePreview.Set(carrierId, segs.Count > 0 ? lastText : "");
+            }
+
             if (writeText)
             {
                 syncing = true;
@@ -1627,6 +1632,7 @@ namespace TunnelBoringMod
             }
 
             BoringService.RequestStart(consolePos, opener, parsed.ToString(), carrierId, carrierId != 0 ? supportEvery : 0, carrierId != 0 ? torchEvery : 0, liningMode, carrierId != 0 ? frameMode : 0, sizeMode, carrierId != 0 ? tunnelMode : 0);
+            RoutePreview.Clear(); // the real route takes its place on the map as it is bored
             status = "Start requested: " + parsed;
             RefreshBindings();
         }

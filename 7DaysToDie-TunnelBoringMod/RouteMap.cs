@@ -170,7 +170,7 @@ namespace TunnelBoringMod
         private static void Rebuild(XUiC_MapArea area)
         {
             var current = ProjectRecords.Current; // loads the records of this save game
-            if (current == null || ProjectRecords.Sections.Count == 0)
+            if (current == null || (ProjectRecords.Sections.Count == 0 && !RoutePreview.Has))
             {
                 Hide();
                 return;
@@ -186,7 +186,7 @@ namespace TunnelBoringMod
                 voids += s.Void ? 1 : 0;
             }
 
-            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level;
+            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version;
             if (sig == signature && root != null && texture != null)
             {
                 return;
@@ -282,6 +282,16 @@ namespace TunnelBoringMod
                 {
                     see(p);
                 }
+            }
+
+            foreach (var c in RoutePreview.Cells)
+            {
+                see(c);
+            }
+
+            if (minX > maxX)
+            {
+                minX = maxX = minZ = maxZ = 0;
             }
 
             mpp = Math.Max(1, (Math.Max(maxX - minX, maxZ - minZ) + 2 * Pad * 2) / MaxSide + 1);
@@ -380,6 +390,23 @@ namespace TunnelBoringMod
                 {
                     Pen(X(s.Start), Y(s.Start), 7, StartColor);
                 }
+            }
+
+            // the dry run: the program on the carrier's queue, walked from where it stands, dashed and pale
+            if (RoutePreview.Has)
+            {
+                var ghost = new Color32(120, 230, 255, 255);
+                var gx = X(RoutePreview.Start);
+                var gy = Y(RoutePreview.Start);
+                foreach (var c in RoutePreview.Cells)
+                {
+                    Line(gx, gy, X(c), Y(c), penLevel, ghost, true);
+                    gx = X(c);
+                    gy = Y(c);
+                }
+
+                Pen(X(RoutePreview.Start), Y(RoutePreview.Start), 7, ghost);
+                Pen(gx, gy, 7, new Color32(255, 120, 120, 255)); // where it would end
             }
 
             texture.SetPixels32(px);

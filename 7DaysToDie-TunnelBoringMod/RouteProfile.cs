@@ -65,6 +65,11 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (RoutePreview.Has)
+            {
+                list.Add(new Alignment { Id = RoutePreview.Id, Project = "" }); // the dry run, as the last route
+            }
+
             return list;
         }
 
@@ -314,6 +319,14 @@ namespace TunnelBoringMod
         private static void Cells(Alignment a, out int[] liveX, out int[] liveY, out int[] liveZ, out bool[] live, out int[] voidY, out bool[] voided)
         {
             var secs = ProjectRecords.Sections.FindAll(s => s.Alignment == a.Id);
+            if (a.Id == RoutePreview.Id)
+            {
+                // the dry run is one section from the start cell through the cells the walker returned
+                var ghost = new Section { Id = "PREVIEW", Alignment = a.Id, From = 0, To = RoutePreview.Cells.Count, Start = RoutePreview.Start, End = RoutePreview.Cells.Count > 0 ? RoutePreview.Cells[RoutePreview.Cells.Count - 1] : RoutePreview.Start };
+                ghost.Points.AddRange(RoutePreview.Cells);
+                secs = new List<Section> { ghost };
+            }
+
             var len = 0;
             foreach (var s in secs)
             {
