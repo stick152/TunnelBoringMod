@@ -21,6 +21,8 @@ namespace TunnelBoringMod
             return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
                    "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining, :dw/:di/:ds door);\n" +
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
+                   "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
+                   "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
                    "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
@@ -188,6 +190,47 @@ namespace TunnelBoringMod
 
                     BoringJobs.DoorRotation = drot;
                     Say("Door rotation offset set to " + drot);
+                    return;
+
+                case "records":
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    {
+                        Say("The project records live on the host.");
+                        return;
+                    }
+
+                    foreach (var line in ProjectRecords.Report().Split('\n'))
+                    {
+                        Say(line);
+                    }
+
+                    return;
+
+                case "project":
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    {
+                        Say("The project records live on the host.");
+                        return;
+                    }
+
+                    var what = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
+                    var pname = _params.Count > 2 ? string.Join(" ", _params.GetRange(2, _params.Count - 2).ToArray()) : "";
+                    var world0 = GameManager.Instance != null ? GameManager.Instance.World : null;
+                    if (what == "rename" && pname.Length > 0 && ProjectRecords.RenameCurrent(pname))
+                    {
+                        Say("Current project is now called " + pname + ".");
+                    }
+                    else if (what == "new" && pname.Length > 0 && world0 != null)
+                    {
+                        var created = ProjectRecords.NewProject(pname, world0.worldTime);
+                        ProjectRecords.Save();
+                        Say("Started project " + created.Name + " (" + created.Code + ").");
+                    }
+                    else
+                    {
+                        Say("Usage: tbm project rename <name>  or  tbm project new <name>");
+                    }
+
                     return;
 
                 case "look":

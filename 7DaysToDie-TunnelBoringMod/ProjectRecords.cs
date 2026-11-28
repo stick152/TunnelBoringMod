@@ -1,0 +1,442 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace TunnelBoringMod
+{
+    /// <summary>A named piece of work (per save game), code from the initials of its name: "Old Kemaru Tunnel" is OKT.</summary>
+    public sealed class Project
+    {
+        public string Code, Name;
+        public ulong Created;
+    }
+
+    /// <summary>One route from a start: a carrier's programs run back to back along the same tunnel are one alignment. Length is the chainage of its end.</summary>
+    public sealed class Alignment
+    {
+        public string Id, Project;
+        public int Carrier;
+        public int Length;
+        public int NextSection = 1;
+        public Vector3i EndCell;
+    }
+
+    /// <summary>One program segment as built: a stretch of an alignment between two chainages.</summary>
+    public sealed class Section
+    {
+        public string Id, Alignment, Kind;
+        public int From, To;
+        public Vector3i Start, End;
+        public int WorkOrder;
+        public bool Void;
+    }
+
+    /// <summary>
+    /// Project, alignment and section records (see Documentation/Design.md): where along a tunnel something is, by chainage (metres along the
+    /// alignment, written 0+450), and what built it. Kept per save game in <c>TunnelBoringMod.records.txt</c> next to the save. Sections are
+    /// cut from the steps the history already records; an undo voids or trims them. Runs where the boring runs (single player and the host).
+    /// </summary>
+    public static class ProjectRecords
+    {
+        public static readonly List<Project> Projects = new List<Project>();
+        public static readonly List<Alignment> Alignments = new List<Alignment>();
+        public static readonly List<Section> Sections = new List<Section>();
+
+        private static string loadedFor;
+        private static bool dirty;
+
+        private static string FilePath { get { return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.records.txt"); } }
+
+        /// <summary>0+450 style station text: kilometres, a plus, metres.</summary>
+        public static string Chain(int metres)
+        {
+            return (metres / 1000) + "+" + (metres % 1000).ToString("000");
+        }
+
+        public static void Clear()
+        {
+            Projects.Clear();
+            Alignments.Clear();
+            Sections.Clear();
+            loadedFor = null;
+            dirty = false;
+        }
+
+        private static void EnsureLoaded()
+        {
+            string path;
+            try
+            {
+                path = FilePath;
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            if (loadedFor == path)
+            {
+                return;
+            }
+
+            Clear();
+            loadedFor = path;
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+
+                foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
+                {
+                    var f = line.Split('\t');
+                    if (f[0] == "P" && f.Length >= 4)
+                    {
+                        Projects.Add(new Project { Code = f[1], Name = f[2], Created = ulong.Parse(f[3]) });
+                    }
+                    else if (f[0] == "A" && f.Length >= 8)
+                    {
+                        Alignments.Add(new Alignment { Id = f[1], Project = f[2], Length = int.Parse(f[3]), NextSection = int.Parse(f[4]), EndCell = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), Carrier = f.Length > 8 ? int.Parse(f[8]) : 0 });
+                    }
+                    else if (f[0] == "S" && f.Length >= 13)
+                    {
+                        Sections.Add(new Section
+                        {
+                            Id = f[1], Alignment = f[2], From = int.Parse(f[3]), To = int.Parse(f[4]), Kind = f[5],
+                            Start = new Vector3i(int.Parse(f[6]), int.Parse(f[7]), int.Parse(f[8])), End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
+                            WorkOrder = int.Parse(f[12]), Void = f.Length > 13 && f[13] == "1"
+                        });
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the project records: {e.Message}");
+            }
+        }
+
+        public static void SaveIfDirty()
+        {
+            if (dirty)
+            {
+                Save();
+            }
+        }
+
+        public static void Save()
+        {
+            dirty = false;
+            try
+            {
+                var sb = new StringBuilder();
+                foreach (var p in Projects)
+                {
+                    sb.Append("P\t").Append(p.Code).Append('\t').Append(p.Name).Append('\t').Append(p.Created).Append('\n');
+                }
+
+                foreach (var a in Alignments)
+                {
+                    sb.Append("A\t").Append(a.Id).Append('\t').Append(a.Project).Append('\t').Append(a.Length).Append('\t').Append(a.NextSection).Append('\t')
+                        .Append(a.EndCell.x).Append('\t').Append(a.EndCell.y).Append('\t').Append(a.EndCell.z).Append('\t').Append(a.Carrier).Append('\n');
+                }
+
+                foreach (var s in Sections)
+                {
+                    sb.Append("S\t").Append(s.Id).Append('\t').Append(s.Alignment).Append('\t').Append(s.From).Append('\t').Append(s.To).Append('\t').Append(s.Kind).Append('\t')
+                        .Append(s.Start.x).Append('\t').Append(s.Start.y).Append('\t').Append(s.Start.z).Append('\t')
+                        .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\n');
+                }
+
+                File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the project records: {e.Message}");
+            }
+        }
+
+        // ---- projects ----
+
+        public static Project Current
+        {
+            get
+            {
+                EnsureLoaded();
+                return Projects.Count > 0 ? Projects[Projects.Count - 1] : null;
+            }
+        }
+
+        private static string CodeOf(string name)
+        {
+            var code = new StringBuilder();
+            foreach (var word in name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (char.IsLetterOrDigit(word[0]))
+                {
+                    code.Append(char.ToUpperInvariant(word[0]));
+                }
+            }
+
+            return code.Length == 0 ? "P" : code.ToString();
+        }
+
+        private static string UniqueCode(string wanted)
+        {
+            var code = wanted;
+            for (var n = 2; Projects.Exists(p => p.Code == code); n++)
+            {
+                code = wanted + n;
+            }
+
+            return code;
+        }
+
+        public static Project NewProject(string name, ulong now)
+        {
+            EnsureLoaded();
+            name = (name ?? "").Replace('\t', ' ').Replace('\n', ' ').Trim();
+            if (name.Length == 0)
+            {
+                name = "Project " + (Projects.Count + 1);
+            }
+
+            var p = new Project { Name = name, Code = UniqueCode(CodeOf(name)), Created = now };
+            Projects.Add(p);
+            dirty = true;
+            return p;
+        }
+
+        public static bool RenameCurrent(string name)
+        {
+            var p = Current;
+            name = (name ?? "").Replace('\t', ' ').Replace('\n', ' ').Trim();
+            if (p == null || name.Length == 0)
+            {
+                return false;
+            }
+
+            p.Name = name; // the code stays: ids already handed out keep their meaning
+            dirty = true;
+            Save();
+            return true;
+        }
+
+        private static string LetterId(int index)
+        {
+            var s = "";
+            for (var n = index; n >= 0; n = n / 26 - 1)
+            {
+                s = (char)('A' + n % 26) + s;
+            }
+
+            return s;
+        }
+
+        public static Alignment FindAlignment(string id)
+        {
+            return Alignments.Find(a => a.Id == id);
+        }
+
+        // ---- the work of a program ----
+
+        /// <summary>A carrier program starts: it continues the carrier's alignment when it begins where that one ended, else it opens a new one.</summary>
+        public static void Begin(World world, BoreJob job, UndoHistory.Entry entry)
+        {
+            if (job.CarrierId == 0)
+            {
+                return;
+            }
+
+            EnsureLoaded();
+            var project = Current;
+            if (project == null)
+            {
+                var seed = PresetNames.SeedOf(GameIO.GetSaveGameDir() + "|" + job.Program);
+                project = NewProject(PresetNames.GetName(seed), world.worldTime);
+            }
+
+            Alignment al = null;
+            for (var i = Alignments.Count - 1; i >= 0 && al == null; i--)
+            {
+                if (Alignments[i].Carrier == job.CarrierId && Alignments[i].Project == project.Code)
+                {
+                    al = Alignments[i];
+                }
+            }
+
+            var near = al != null && Math.Abs(al.EndCell.x - job.ConsolePos.x) <= 3 && Math.Abs(al.EndCell.z - job.ConsolePos.z) <= 3 && Math.Abs(al.EndCell.y - job.ConsolePos.y) <= 2;
+            if (!near)
+            {
+                var count = 0;
+                foreach (var a in Alignments)
+                {
+                    count += a.Project == project.Code ? 1 : 0;
+                }
+
+                al = new Alignment { Id = project.Code + "-" + LetterId(count), Project = project.Code, Carrier = job.CarrierId, EndCell = job.ConsolePos };
+                Alignments.Add(al);
+                Log.Out($"[{TunnelBoringModApi.ModId}] Records: new alignment {al.Id} in project {project.Name}");
+            }
+
+            entry.Alignment = al.Id;
+            entry.StartChain = al.Length;
+            entry.CurSeg = -1;
+            entry.CurSection = null;
+            dirty = true;
+        }
+
+        /// <summary>The program bored one more cell: extend the section it is in, or open the next one when the program moved on to another segment.</summary>
+        public static void Step(UndoHistory.Entry entry, Vector3i cell, int seg, BoreProgram program)
+        {
+            if (string.IsNullOrEmpty(entry.Alignment))
+            {
+                return;
+            }
+
+            var al = FindAlignment(entry.Alignment);
+            if (al == null)
+            {
+                return;
+            }
+
+            var chain = entry.StartChain + entry.Trail.Count;
+            if (entry.CurSection == null || entry.CurSeg != seg)
+            {
+                var from = entry.Trail.Count >= 2 ? entry.Trail[entry.Trail.Count - 2].Cell : entry.Console;
+                var one = new BoreProgram();
+                if (program != null && seg >= 0 && seg < program.Segments.Count)
+                {
+                    one.Segments.Add(program.Segments[seg]);
+                }
+
+                var section = new Section
+                {
+                    Id = al.Id + "-S" + al.NextSection++.ToString("000"),
+                    Alignment = al.Id, From = chain - 1, To = chain, Kind = one.ToString(), Start = from, End = cell, WorkOrder = entry.Number
+                };
+                Sections.Add(section);
+                entry.CurSection = section;
+                entry.CurSeg = seg;
+            }
+            else
+            {
+                entry.CurSection.To = chain;
+                entry.CurSection.End = cell;
+            }
+
+            al.Length = chain;
+            al.EndCell = cell;
+            dirty = true;
+        }
+
+        /// <summary>A program ended (finished, stopped or blocked): write the records.</summary>
+        public static void End()
+        {
+            SaveIfDirty();
+        }
+
+        /// <summary>
+        /// An undo or redo changed what stands of a work order: sections inside the undone steps are void (and come back with a redo), a section
+        /// that straddles the cut is trimmed to the steps that remain. The alignment's length follows its last section that stands.
+        /// </summary>
+        public static void Resync(UndoHistory.Entry entry)
+        {
+            if (string.IsNullOrEmpty(entry.Alignment))
+            {
+                return;
+            }
+
+            var al = FindAlignment(entry.Alignment);
+            if (al == null)
+            {
+                return;
+            }
+
+            var start = entry.StartChain;
+            var end = start + entry.Trail.Count;
+            foreach (var s in Sections)
+            {
+                if (s.Alignment != al.Id || s.WorkOrder != entry.Number)
+                {
+                    continue;
+                }
+
+                if (s.From >= start && s.To <= end)
+                {
+                    s.Void = entry.Undone;
+                }
+                else if (s.From >= start && s.From < end && s.To > end && !entry.Undone)
+                {
+                    s.To = end;
+                }
+            }
+
+            var length = 0;
+            var endCell = al.EndCell;
+            foreach (var s in Sections)
+            {
+                if (s.Alignment == al.Id && !s.Void && s.To >= length)
+                {
+                    length = s.To;
+                    endCell = s.End;
+                }
+            }
+
+            al.Length = length;
+            al.EndCell = endCell;
+            dirty = true;
+            Save();
+        }
+
+        /// <summary>Alignment and chainage of a work order for its history row, e.g. "OKT-A 0+120-0+168" (empty without records).</summary>
+        public static string Label(UndoHistory.Entry entry)
+        {
+            if (string.IsNullOrEmpty(entry.Alignment))
+            {
+                return "";
+            }
+
+            return entry.Alignment + " " + Chain(entry.StartChain) + "-" + Chain(entry.StartChain + entry.Trail.Count);
+        }
+
+        // ---- the console report ----
+
+        public static string Report()
+        {
+            EnsureLoaded();
+            var sb = new StringBuilder();
+            if (Projects.Count == 0)
+            {
+                return "No project records yet: they start with the first carrier program.";
+            }
+
+            foreach (var p in Projects)
+            {
+                sb.Append(p == Current ? "* " : "  ").Append(p.Code).Append("  ").Append(p.Name).Append('\n');
+                foreach (var a in Alignments)
+                {
+                    if (a.Project != p.Code)
+                    {
+                        continue;
+                    }
+
+                    sb.Append("    ").Append(a.Id).Append("  length ").Append(Chain(a.Length)).Append("  (").Append(a.Length).Append(" m), ends at ").Append(a.EndCell).Append('\n');
+                    var shown = 0;
+                    for (var i = Sections.Count - 1; i >= 0 && shown < 12; i--)
+                    {
+                        var s = Sections[i];
+                        if (s.Alignment == a.Id)
+                        {
+                            sb.Insert(sb.Length, "        " + s.Id + "  " + Chain(s.From) + " to " + Chain(s.To) + "  " + s.Kind + "  WO-" + s.WorkOrder.ToString("000") + (s.Void ? "  VOID" : "") + "\n");
+                            shown++;
+                        }
+                    }
+                }
+            }
+
+            return sb.ToString().TrimEnd('\n');
+        }
+    }
+}

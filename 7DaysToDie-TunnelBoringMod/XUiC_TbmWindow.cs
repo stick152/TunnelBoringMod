@@ -439,6 +439,14 @@ namespace TunnelBoringMod
                 used += (i > 0 ? ", " : "") + mats[i].Value + " " + Localization.Get(mats[i].Key);
             }
 
+            // With project records the first line names where the work is (alignment and chainage); the time moves to the second line.
+            var where = ProjectRecords.Label(e);
+            if (where.Length > 0)
+            {
+                return "WO-" + e.Number.ToString("000") + "  " + where + "  " + e.Trail.Count + " m  " + HistStatus(e)
+                    + "\n[B0AA9C]" + when + "  " + (p.Length > 16 ? p.Substring(0, 15) + "..." : p) + (used.Length > 0 ? "  |  " + used : "") + "[-]";
+            }
+
             return "WO-" + e.Number.ToString("000") + "  " + when + "  " + e.Trail.Count + " m  " + HistStatus(e)
                 + "\n[B0AA9C]" + (p.Length > 30 ? p.Substring(0, 29) + "..." : p) + (used.Length > 0 ? "  |  " + used : "") + "[-]";
         }

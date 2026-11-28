@@ -217,6 +217,7 @@ namespace TunnelBoringMod
             Jobs.Clear();
             UndoJournal.Clear();
             UndoHistory.Clear();
+            ProjectRecords.Clear();
             CarrierDrive.Reset();
             Events.Clear();
             nextId = 1;
@@ -470,6 +471,7 @@ namespace TunnelBoringMod
                 if (!Failed(whole))
                 {
                     h.Undone = true;
+                    ProjectRecords.Resync(h);
                 }
 
                 return whole + HistoryCounts(h.OwnerId, h.CarrierId);
@@ -492,6 +494,8 @@ namespace TunnelBoringMod
             }
 
             h2.Undone = true;
+            ProjectRecords.Resync(h2);
+            ProjectRecords.Resync(h);
             var doomed = new List<int>();
             foreach (var other in Jobs.Values)
             {
@@ -559,6 +563,12 @@ namespace TunnelBoringMod
             var h2 = new UndoHistory.Entry
             {
                 RootId = newId,
+                Number = h.Number,
+                Started = h.Started,
+                Ended = h.Ended,
+                Outcome = h.Outcome,
+                Alignment = h.Alignment,
+                StartChain = h.StartChain + keep,
                 CarrierId = h.CarrierId,
                 Console = h.Console,
                 Program = h.Program + " (after " + keep + " m)",
@@ -679,6 +689,7 @@ namespace TunnelBoringMod
             if (!Failed(text))
             {
                 h.Undone = false;
+                ProjectRecords.Resync(h);
             }
 
             return text + HistoryCounts(h.OwnerId, h.CarrierId);
@@ -1328,6 +1339,7 @@ namespace TunnelBoringMod
         public static void Save()
         {
             UndoJournal.SaveDirty();
+            ProjectRecords.SaveIfDirty();
             BoreStore.Save(Jobs.Values, nextId, Events);
             dirty = false;
             lastSave = Time.time;
@@ -2092,6 +2104,7 @@ namespace TunnelBoringMod
             if (job.ParentId == 0)
             {
                 UndoHistory.Close(job.Id, state + ": " + reason);
+                ProjectRecords.End();
             }
 
             if (job.CarrierId != 0 && job.ParentId == 0)

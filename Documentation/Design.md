@@ -152,6 +152,9 @@ Engineers name and locate tunnel works by project, alignment and chainage, not b
 - Open: move the prefix, syllable and place-word tables into a data file so they can be changed or localised without rebuilding (the idea of mapping each vanilla piece to our own table). The seed for a project name should come from the project (its first alignment text and the save name), so the same project always gets the same name.
 - Open: whether a project should also carry the game's county name for the place it was started in.
 
+### Status (2026-11-27)
+First slice built: projects, alignments and sections with chainage, saved per save game, shown on the history rows and listed by `tbm records` (see the roadmap entry). Open questions below still stand: chainage across turns is counted in steps (one per cell, as the program lengths are), a hand-moved carrier starts a new alignment unless it is within three cells of where the last program ended, and the chainage of a partial undo is trimmed rather than renumbered.
+
 ### Open questions
 - Chainage across turns: measure along the centreline (arc length) as engineers do. Manholes and multi-carrier jobs need a rule for which alignment owns a cell.
 - Where an as-built record ends when the carrier is moved by hand between programs: a new alignment, or a gap in the chainage.

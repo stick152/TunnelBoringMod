@@ -31,6 +31,10 @@ namespace TunnelBoringMod
             public int Number;           // work order number, counted up through the session, never reused
             public ulong Started, Ended; // game clock (world time) at the start and when the job ended; Ended 0 = not ended yet
             public string Outcome = "";  // how the job ended: "Done: ...", "Blocked: ...", "Stopped: ..."
+            public string Alignment = ""; // project record: the alignment this work order extends (carrier programs only) ...
+            public int StartChain;       // ... and the chainage, in metres, where its first step began
+            public int CurSeg = -1;      // the program segment the section being built belongs to
+            public Section CurSection;   // the section being built
             public int CarrierId;
             public Vector3i Console;
             public string Program;
@@ -145,6 +149,7 @@ namespace TunnelBoringMod
                 }
 
                 e.Trail.Add(p);
+                ProjectRecords.Step(e, cell, p.Seg, job.Program);
                 return;
             }
         }
@@ -224,6 +229,7 @@ namespace TunnelBoringMod
             }
 
             All.Add(e);
+            ProjectRecords.Begin(world, job, e);
         }
 
         /// <summary>The newest program of this machine that is still applied (null if none).</summary>
