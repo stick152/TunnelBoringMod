@@ -11,7 +11,7 @@ namespace TunnelBoringMod
     /// </summary>
     public static class MapMenu
     {
-        private static XUiController profileEntry;
+        private static XUiController profileEntry, viewEntry;
 
         private static XUiC_MapArea AreaOf(XUiController any)
         {
@@ -58,6 +58,20 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         ClearPins(area);
+                    }
+                };
+            }
+
+            viewEntry = list.GetChildById("optTbmView");
+            if (viewEntry != null)
+            {
+                viewEntry.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        area.closeAllPopups();
+                        RouteProfile.ToggleView(area);
                     }
                 };
             }
@@ -158,6 +172,13 @@ namespace TunnelBoringMod
             if (label != null)
             {
                 label.Text = RouteProfile.Active ? "TBM PLAN" : "TBM PROFILE";
+            }
+
+            var view = viewEntry != null ? viewEntry.GetChildById("Name") : null;
+            var viewLabel = view != null ? view.ViewComponent as XUiV_Label : null;
+            if (viewLabel != null)
+            {
+                viewLabel.Text = RouteProfile.DepthView ? "TBM LENGTH" : "TBM DEPTH";
             }
         }
     }

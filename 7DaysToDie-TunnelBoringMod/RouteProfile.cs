@@ -11,7 +11,7 @@ namespace TunnelBoringMod
     /// where a profile image is laid out, east for chainage along the route and north for elevation (stretched), so the map's pan, zoom,
     /// mouse, keyboard and controller work on it. It draws the ground (from the chunk where one is loaded, else from the world heightmap),
     /// the bedrock layer, the floor and roof the machine cut, the cover over the roof (thin cover in red) and the grade of each slope.
-    /// F8 turns it on and off; F9 steps to the next route.
+    /// Home turns it on and off, Period and Comma step to the next and previous route, End switches between the depth and length views (F8 to F10 are the game's own FPS and screenshot keys).
     /// </summary>
     public static class RouteProfile
     {
@@ -32,6 +32,9 @@ namespace TunnelBoringMod
         private static float[] surface = new float[0];
         private static int[] floor = new int[0];
         private static bool[] has = new bool[0];
+        private static int[] colOf = new int[0];   // the column of the image each chainage is drawn in
+        private static int viewChoice;       // 0: the route decides (depth view when it doubles back), 1: length view, 2: depth view
+        private static bool depthShown;
         private static readonly MethodInfo CursorToWorld = AccessTools.Method(typeof(XUiC_MapArea), "screenPosToWorldPos");
 
         public static bool Active { get { return active; } }
@@ -65,7 +68,7 @@ namespace TunnelBoringMod
             return list;
         }
 
-        /// <summary>Key handling while the map shows: F8 toggles the profile, F9 goes to the next route.</summary>
+        /// <summary>Key handling while the map shows: Home toggles the profile, Period and Comma step through the routes, End switches the view.</summary>
         public static void Keys(XUiC_MapArea area)
         {
             if (PopupOpen(area))
@@ -73,17 +76,25 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.F8))
+            if (Input.GetKeyDown(KeyCode.Home))
             {
                 Toggle(area);
             }
-            else if (active && Input.GetKeyDown(KeyCode.F9))
+            else if (active && Input.GetKeyDown(KeyCode.Period))
             {
-                Next(area);
+                Next(area, 1);
+            }
+            else if (active && Input.GetKeyDown(KeyCode.Comma))
+            {
+                Next(area, -1);
+            }
+            else if (active && Input.GetKeyDown(KeyCode.End))
+            {
+                ToggleView(area);
             }
         }
 
-        /// <summary>Plan view to profile and back (the map menu's TBM PROFILE / TBM PLAN, also F8).</summary>
+        /// <summary>Plan view to profile and back (the map menu's TBM PROFILE / TBM PLAN, also Home).</summary>
         public static void Toggle(XUiC_MapArea area)
         {
             if (active)
@@ -96,8 +107,25 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>The profile of the next route (the map menu's NEXT ROUTE, also F9); from the plan it opens the profile of the newest route.</summary>
+        /// <summary>Length view (along the tunnel) and depth view (along the ground, loops one under the other); the map menu's TBM DEPTH / TBM LENGTH, also End.</summary>
+        public static void ToggleView(XUiC_MapArea area)
+        {
+            viewChoice = depthShown ? 1 : 2;
+            if (active)
+            {
+                Enter(area, alignId);
+            }
+        }
+
+        public static bool DepthView { get { return depthShown; } }
+
+        /// <summary>The profile of the next route (the map menu's NEXT ROUTE, also Period); from the plan it opens the profile of the newest route.</summary>
         public static void Next(XUiC_MapArea area)
+        {
+            Next(area, 1);
+        }
+
+        public static void Next(XUiC_MapArea area, int step)
         {
             if (!active)
             {
@@ -109,7 +137,7 @@ namespace TunnelBoringMod
             if (routes.Count > 0)
             {
                 var at = routes.FindIndex(a => a.Id == alignId);
-                Enter(area, routes[(at + 1) % routes.Count].Id);
+                Enter(area, routes[((at + step) % routes.Count + routes.Count) % routes.Count].Id);
             }
         }
 
@@ -282,11 +310,6 @@ namespace TunnelBoringMod
             return MarginB + (int)(elevation * exag);
         }
 
-        private static int ColumnX(int chain)
-        {
-            return MarginL + chain / mpp;
-        }
-
         /// <summary>The recorded cells of a route by chainage, both what stands and what was undone (undone work is drawn faint).</summary>
         private static void Cells(Alignment a, out int[] liveX, out int[] liveY, out int[] liveZ, out bool[] live, out int[] voidY, out bool[] voided)
         {
@@ -366,6 +389,7 @@ namespace TunnelBoringMod
             floor = new int[len + 1];
             has = new bool[len + 1];
             var maxElev = 20f;
+            var liveCount = 0;
             for (var c = 0; c <= len; c++)
             {
                 if (live[c])
@@ -373,6 +397,7 @@ namespace TunnelBoringMod
                     surface[c] = SurfaceAt(world, lx[c], lz[c]);
                     floor[c] = ly[c];
                     has[c] = true;
+                    liveCount++;
                     maxElev = Math.Max(maxElev, Math.Max(surface[c], ly[c] + TunnelHeight));
                 }
                 else if (voided[c])
@@ -381,10 +406,112 @@ namespace TunnelBoringMod
                 }
             }
 
+            // where each chainage sits across the page. Length view: along the tunnel, one column per metre of it. Depth view: along the
+            // route's main direction on the ground, so that a tunnel which doubles back (a spiral) lies under the ground it passes
+            // beneath, one loop below the other.
+            int minX = int.MaxValue, maxX = int.MinValue, minZ = int.MaxValue, maxZ = int.MinValue;
+            for (var c = 0; c <= len; c++)
+            {
+                if (has[c])
+                {
+                    minX = Math.Min(minX, lx[c]);
+                    maxX = Math.Max(maxX, lx[c]);
+                    minZ = Math.Min(minZ, lz[c]);
+                    maxZ = Math.Max(maxZ, lz[c]);
+                }
+            }
+
+            // a route that stays within a small area for its length (a spiral, a switchback) is shown by depth unless asked otherwise
+            var doublesBack = liveCount >= 2 && Math.Sqrt((maxX - minX) * (double)(maxX - minX) + (maxZ - minZ) * (double)(maxZ - minZ)) < 0.6 * len;
+            depthShown = liveCount >= 2 && (viewChoice == 2 || (viewChoice == 0 && doublesBack));
+            colOf = new int[len + 1];
+            var far = new bool[len + 1]; // depth view: the half of the route on the far side of the axis, drawn lighter behind the near half
+            int cols;
+            if (depthShown)
+            {
+                double mx = 0, mz = 0;
+                for (var c = 0; c <= len; c++)
+                {
+                    if (has[c])
+                    {
+                        mx += lx[c];
+                        mz += lz[c];
+                    }
+                }
+
+                mx /= liveCount;
+                mz /= liveCount;
+                double sxx = 0, szz = 0, sxz = 0;
+                for (var c = 0; c <= len; c++)
+                {
+                    if (has[c])
+                    {
+                        sxx += (lx[c] - mx) * (lx[c] - mx);
+                        szz += (lz[c] - mz) * (lz[c] - mz);
+                        sxz += (lx[c] - mx) * (lz[c] - mz);
+                    }
+                }
+
+                var theta = 0.5 * Math.Atan2(2 * sxz, sxx - szz);
+                double ux = Math.Cos(theta), uz = Math.Sin(theta);
+                var proj = new double[len + 1];
+                double tmin = double.MaxValue, tmax = double.MinValue;
+                for (var c = 0; c <= len; c++)
+                {
+                    if (has[c])
+                    {
+                        proj[c] = (lx[c] + 0.5 - mx) * ux + (lz[c] + 0.5 - mz) * uz;
+                        tmin = Math.Min(tmin, proj[c]);
+                        tmax = Math.Max(tmax, proj[c]);
+                    }
+                }
+
+                var side = new double[len + 1];
+                var sides = new List<double>();
+                for (var c = 0; c <= len; c++)
+                {
+                    if (has[c])
+                    {
+                        side[c] = -(lx[c] + 0.5 - mx) * uz + (lz[c] + 0.5 - mz) * ux;
+                        sides.Add(side[c]);
+                    }
+                }
+
+                sides.Sort();
+                var median = sides[sides.Count / 2];
+                for (var c = 0; c <= len; c++)
+                {
+                    far[c] = has[c] && side[c] < median;
+                }
+
+                mpp = Math.Max(1, ((int)Math.Ceiling(tmax - tmin) + 1399) / 1400);
+                var last = 0;
+                for (var c = 0; c <= len; c++)
+                {
+                    if (has[c])
+                    {
+                        last = (int)((proj[c] - tmin) / mpp);
+                    }
+
+                    colOf[c] = last;
+                }
+
+                cols = (int)((tmax - tmin) / mpp) + 1;
+            }
+            else
+            {
+                mpp = Math.Max(1, (len + 1399) / 1400);
+                for (var c = 0; c <= len; c++)
+                {
+                    colOf[c] = c / mpp;
+                }
+
+                cols = len / mpp + 1;
+            }
+
             maxElev += 8f;
             exag = Math.Max(2, Math.Min(8, (int)(600f / maxElev)));
-            mpp = Math.Max(1, (len + 1399) / 1400);
-            w = len / mpp + 1 + MarginL + MarginR;
+            w = cols + MarginL + MarginR;
             h = Math.Min(2040, (int)(maxElev * exag) + MarginB + MarginT);
             if (texture == null || texture.width != w || texture.height != h)
             {
@@ -408,45 +535,51 @@ namespace TunnelBoringMod
             var ground = new Color32(236, 232, 214, 255);
             var amber = new Color32(255, 190, 40, 255);
             var faint = new Color32(110, 106, 96, 255);
-            var cols = len / mpp + 1;
 
-            // the ground ribbon under the route: bedrock, rock, the surface line
-            var prevS = -1;
-            for (var col = 0; col < cols; col++)
+            // the ground ribbon under the route: bedrock, rock, the surface line. A column's ground is the mean of the ground over the cells in it.
+            var sum = new float[cols];
+            var count = new int[cols];
+            var firstCol = -1;
+            var lastCol = -1;
+            for (var c = 0; c <= len; c++)
             {
-                var c = Math.Min(len, col * mpp);
-                if (!has[c] && !voided[c])
+                if (has[c] && surface[c] > 0f)
                 {
-                    prevS = -1;
-                    continue;
+                    sum[colOf[c]] += surface[c];
+                    count[colOf[c]]++;
+                    firstCol = firstCol < 0 ? colOf[c] : Math.Min(firstCol, colOf[c]);
+                    lastCol = Math.Max(lastCol, colOf[c]);
                 }
+            }
 
-                var s = has[c] ? surface[c] : (c > 0 && has[c - 1] ? surface[c - 1] : 0f);
-                if (s <= 0f)
+            var prevS = -1;
+            var carry = 0f;
+            for (var col = Math.Max(0, firstCol); firstCol >= 0 && col <= lastCol; col++)
+            {
+                if (count[col] > 0)
                 {
-                    continue;
+                    carry = sum[col] / count[col];
                 }
 
                 var px = MarginL + col;
                 Fill(px, ColumnY(0), px, ColumnY(BedrockTop) - 1, bedrock);
-                Fill(px, ColumnY(BedrockTop), px, ColumnY(s) - 1, rock);
-                var ys = ColumnY(s);
+                Fill(px, ColumnY(BedrockTop), px, ColumnY(carry) - 1, rock);
+                var ys = ColumnY(carry);
                 Fill(px, prevS < 0 ? ys : Math.Min(ys, prevS), px, prevS < 0 ? ys : Math.Max(ys, prevS), ground);
                 prevS = ys;
             }
 
             // what was undone: faint outline of the floor and roof
             var prevF = -1;
-            for (var col = 0; col < cols; col++)
+            for (var c = 0; c <= len; c++)
             {
-                var c = Math.Min(len, col * mpp);
                 if (!voided[c] || has[c])
                 {
                     prevF = -1;
                     continue;
                 }
 
-                var px = MarginL + col;
+                var px = MarginL + colOf[c];
                 var yf = ColumnY(vy[c]);
                 var yr = ColumnY(vy[c] + TunnelHeight);
                 Fill(px, prevF < 0 ? yf : Math.Min(yf, prevF), px, prevF < 0 ? yf : Math.Max(yf, prevF), faint);
@@ -455,34 +588,39 @@ namespace TunnelBoringMod
             }
 
             // the tunnel: dark inside, amber floor and roof, red cover where the rock above the roof is thin, magenta where it breaks out
-            var lastF = -1;
-            var lastR = -1;
-            for (var col = 0; col < cols; col++)
+            // the far half first and lighter, then the near half over it: the near slashes read as the tunnel, the far ones as what joins them
+            for (var pass = 0; pass < 2; pass++)
             {
-                var c = Math.Min(len, col * mpp);
-                if (!has[c])
+                var lastF = -1;
+                var lastR = -1;
+                var inside = pass == 0 ? new Color32(44, 41, 37, 255) : new Color32(18, 16, 14, 255);
+                var edge = pass == 0 ? new Color32(150, 112, 40, 255) : amber;
+                for (var c = 0; c <= len; c++)
                 {
-                    lastF = lastR = -1;
-                    continue;
-                }
+                    if (!has[c] || far[c] != (pass == 0))
+                    {
+                        lastF = lastR = -1;
+                        continue;
+                    }
 
-                var px = MarginL + col;
-                var yf = ColumnY(floor[c]);
-                var yr = ColumnY(floor[c] + TunnelHeight);
-                var cover = surface[c] - (floor[c] + TunnelHeight);
-                if (cover < 3f)
-                {
-                    Fill(px, yr, px, ColumnY(surface[c]), cover < 0f ? new Color32(220, 60, 200, 255) : new Color32(170, 60, 50, 255));
-                }
+                    var px = MarginL + colOf[c];
+                    var yf = ColumnY(floor[c]);
+                    var yr = ColumnY(floor[c] + TunnelHeight);
+                    var cover = surface[c] - (floor[c] + TunnelHeight);
+                    if (cover < 3f && pass == 1)
+                    {
+                        Fill(px, yr, px, ColumnY(surface[c]), cover < 0f ? new Color32(220, 60, 200, 255) : new Color32(170, 60, 50, 255));
+                    }
 
-                Fill(px, yf, px, yr, new Color32(18, 16, 14, 255));
-                Fill(px, lastF < 0 ? yf : Math.Min(yf, lastF), px, lastF < 0 ? yf : Math.Max(yf, lastF), amber);
-                Fill(px, lastR < 0 ? yr : Math.Min(yr, lastR), px, lastR < 0 ? yr : Math.Max(yr, lastR), amber);
-                lastF = yf;
-                lastR = yr;
+                    Fill(px, yf, px, yr, inside);
+                    Fill(px, lastF < 0 ? yf : Math.Min(yf, lastF), px, lastF < 0 ? yf : Math.Max(yf, lastF), edge);
+                    Fill(px, lastR < 0 ? yr : Math.Min(yr, lastR), px, lastR < 0 ? yr : Math.Max(yr, lastR), edge);
+                    lastF = yf;
+                    lastR = yr;
+                }
             }
 
-            // grid over everything: elevation every 10 or more metres, chainage by distance on the page
+            // grid over everything: elevation every 10 or more metres, distance by spacing on the page
             var elevStep = 10;
             while (elevStep * exag < 30)
             {
@@ -502,38 +640,37 @@ namespace TunnelBoringMod
             }
 
             var steps = new[] { 10, 20, 50, 100, 200, 500, 1000, 2000 };
-            var chainStep = 2000;
+            var distStep = 2000;
             foreach (var st in steps)
             {
-                if (st / mpp >= 90)
+                if (st / mpp >= (depthShown ? 60 : 90))
                 {
-                    chainStep = st;
+                    distStep = st;
                     break;
                 }
             }
 
-            for (var c = 0; c <= len; c += chainStep)
+            for (var d = 0; d / mpp < cols; d += distStep)
             {
-                var px = ColumnX(c);
+                var px = MarginL + d / mpp;
                 for (var py = MarginB; py < MarginB + (int)(maxElev * exag); py += 3)
                 {
                     Blend(px, py, 0.16f);
                 }
 
-                var label = ProjectRecords.Chain(c);
+                var label = depthShown ? d + "m" : ProjectRecords.Chain(d);
                 Text(px - TextWidth(label) / 2, MarginB - 14 - 5 * TextScale, label, new Color32(200, 196, 180, 255), false);
             }
 
             // the grade of each slope, written above the ground at the middle of it. A run of slopes of one grade (a stair of 12 m
-            // slope sections with level bits between them) is one label, repeated at most every 100 m; a label never covers the one before.
+            // slope sections with level bits between them) is one label, repeated at most every 100 m; a label never covers another.
             var slopes = ProjectRecords.Sections.FindAll(x => x.Alignment == a.Id && !x.Void && x.To - x.From >= 6);
             slopes.Sort((p, q) => p.From.CompareTo(q.From));
             var lastText = "";
             var lastAt = -1000;
-            var lastRight = -1000;
+            var placed = new List<int[]>();
             foreach (var s in slopes)
             {
-
                 var dy = s.End.y - s.Start.y;
                 if (dy == 0)
                 {
@@ -553,16 +690,23 @@ namespace TunnelBoringMod
                 }
 
                 var label = (dy > 0 ? "+" : "-") + Math.Round(Math.Abs(dy) / run * 100).ToString("0") + "%";
-                var left = ColumnX(mid) - TextWidth(label) / 2;
-                if ((label == lastText && mid - lastAt < 100) || left < lastRight + 6)
+                var left = MarginL + colOf[mid] - TextWidth(label) / 2;
+                var below = ColumnY(surface[mid]) + 14;
+                if (label == lastText && mid - lastAt < 100)
                 {
                     continue;
                 }
 
-                Text(left, ColumnY(surface[mid]) + 14, label, amber, true);
+                var right = left + TextWidth(label);
+                if (placed.Exists(r => left < r[1] + 6 && right > r[0] - 6 && Math.Abs(below - r[2]) < 5 * TextScale + 10))
+                {
+                    continue;
+                }
+
+                Text(left, below, label, amber, true);
                 lastText = label;
                 lastAt = mid;
-                lastRight = left + TextWidth(label);
+                placed.Add(new[] { left, right, below });
             }
 
             texture.SetPixels32(buf);
@@ -592,9 +736,36 @@ namespace TunnelBoringMod
 
             var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
             var at = (Vector3)CursorToWorld.Invoke(area, new object[] { (Vector3)cursor, false });
-            var chain = (int)Math.Round((at.x - (x0 + MarginL)) * mpp);
+            var col = (int)Math.Round(at.x - (x0 + MarginL));
             var elev = (at.z - (z0 + MarginB)) / exag;
-            var text = alignId + "   " + ProjectRecords.Chain(Math.Max(0, chain));
+            var text = alignId + "   ";
+            var chain = -1;
+            if (depthShown)
+            {
+                // the cell in this column nearest to the cursor in height: the loops lie one under the other
+                var best = double.MaxValue;
+                for (var c = 0; c <= length; c++)
+                {
+                    if (has[c] && Math.Abs(colOf[c] - col) <= 1 && Math.Abs(floor[c] + 1.5 - elev) < best)
+                    {
+                        best = Math.Abs(floor[c] + 1.5 - elev);
+                        chain = c;
+                    }
+                }
+
+                if (best > 6)
+                {
+                    chain = -1;
+                }
+
+                text += (int)(col * mpp) + " m along   ";
+            }
+            else
+            {
+                chain = (int)Math.Round((double)col * mpp);
+            }
+
+            text += chain >= 0 ? ProjectRecords.Chain(chain) : "";
             if (chain >= 0 && chain <= length && has[chain])
             {
                 var roof = floor[chain] + TunnelHeight;
@@ -605,7 +776,7 @@ namespace TunnelBoringMod
                 text += "   elevation " + elev.ToString("0.0") + " m";
             }
 
-            area.uiLblCursorPos.Text = text + "   (x" + exag + " vertical, F9 next route, F8 plan)";
+            area.uiLblCursorPos.Text = text + "   (x" + exag + " vertical, . , routes, End " + (depthShown ? "length" : "depth") + " view, Home plan)";
             area.uiLblCursorPos.IsVisible = true;
         }
     }

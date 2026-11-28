@@ -292,10 +292,10 @@
 		<simplebutton name="btnTbm" depth="3" width="250" height="46" caption="TBM Help" font_size="34" />
 	</insertAfter>
 	<!-- Map right-click popup: two more rows (TBM PROFILE / TBM PLAN, NEXT ROUTE). The game's window is 98 high with two 43 rows; the handlers are attached by MapMenu.cs. -->
-	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/@height">270</set>
-	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/@height">270</set>
-	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/grid[@name='list']/@rows">6</set>
-	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/grid[@name='list']/@height">264</set>
+	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/@height">313</set>
+	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/@height">313</set>
+	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/grid[@name='list']/@rows">7</set>
+	<set xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/grid[@name='list']/@height">307</set>
 	<append xpath="/windows/window[@name='mapAreaSetWaypoint']/rect[@name='content']/grid[@name='list']">
 			<rect name="optTbmProfile" depth="3" height="43" style="press" on_hover="true" on_scroll="false" disabled_font_color="148,148,148,255" controller="MapPopupEntry" sound="[craft_click]" sound_play_on_hover="[default_hover]">
 				<sprite name="background" color="[darkGrey]" />
@@ -316,6 +316,11 @@
 				<sprite name="background" color="[darkGrey]" />
 				<sprite depth="4" name="Icon" sprite="ui_game_symbol_map_cabin" style="icon32px" pos="8,-3"/>
 				<label depth="4" name="Name" pos="112,-20" width="150" height="28" text="CLEAR PINS" font_size="28" justify="center" pivot="center" />
+			</rect>
+			<rect name="optTbmView" depth="3" height="43" style="press" on_hover="true" on_scroll="false" disabled_font_color="148,148,148,255" controller="MapPopupEntry" sound="[craft_click]" sound_play_on_hover="[default_hover]">
+				<sprite name="background" color="[darkGrey]" />
+				<sprite depth="4" name="Icon" sprite="ui_game_symbol_map_cabin" style="icon32px" pos="8,-3"/>
+				<label depth="4" name="Name" pos="112,-20" width="150" height="28" text="TBM DEPTH" font_size="28" justify="center" pivot="center" />
 			</rect>
 	</append>
 </configs>
