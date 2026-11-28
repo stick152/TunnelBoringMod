@@ -64,6 +64,17 @@ namespace TunnelBoringMod
     {
         public static bool Prepare(EntityVehicle carrier, EntityPlayerLocal player)
         {
+            var ok = PrepareContents(carrier, player);
+            if (ok && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                MachineSettings.MarkPickedUp(carrier.entityId); // the carrier placed next takes over its machine settings
+            }
+
+            return ok;
+        }
+
+        private static bool PrepareContents(EntityVehicle carrier, EntityPlayerLocal player)
+        {
             if (carrier.bag == null || carrier.bag.IsEmpty() || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return true; // nothing to move (or not ours to move): the game's own pick-up decides

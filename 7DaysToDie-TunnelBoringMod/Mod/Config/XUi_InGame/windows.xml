@@ -19,7 +19,7 @@
 				<simplebutton name="btnTab0" depth="3" pos="12,-8" width="98" height="38" caption="ROUTE" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab0" />
 				<simplebutton name="btnTab1" depth="3" pos="114,-8" width="98" height="38" caption="MACHINE" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab1" />
 				<simplebutton name="btnTab2" depth="3" pos="216,-8" width="98" height="38" caption="SUPPLIES" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab2" />
-				<simplebutton name="btnTab3" depth="3" pos="318,-8" width="98" height="38" caption="RUN" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab3" />
+				<simplebutton name="btnTab3" depth="3" pos="318,-8" width="98" height="38" caption="PRESETS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab3" />
 				<simplebutton name="btnTab4" depth="3" pos="420,-8" width="98" height="38" caption="HISTORY" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab4" />
 				<simplebutton name="btnTab5" depth="3" pos="522,-8" width="98" height="38" caption="RECORDS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab5" />
 				<sprite depth="4" pos="12,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab0}" />
@@ -114,7 +114,7 @@
 					<label depth="3" name="lblTally" pos="24,-18" width="592" height="364" font_size="24" text="{tbmtally}" />
 				</rect>
 
-				<!-- RUN: the program as text -->
+				<!-- PRESETS: the program as text, and the presets -->
 				<rect name="tabRun" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab3}">
 					<label depth="3" pos="14,-12" width="400" height="30" font_size="24" color="214,160,40,255" text="Program" />
 					<textfield depth="3" name="txtProgram" pos="12,-48" width="616" height="40" font_size="24" character_limit="400" justify="left" />
@@ -247,7 +247,7 @@
 				<sprite depth="4" pos="8,-212" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon4}" />
 				<simplebutton name="btnTopic4" depth="3" pos="16,-212" width="196" height="42" caption="Supplies" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-262" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon5}" />
-				<simplebutton name="btnTopic5" depth="3" pos="16,-262" width="196" height="42" caption="Undo and history" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnTopic5" depth="3" pos="16,-262" width="196" height="42" caption="History and records" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-312" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon6}" />
 				<simplebutton name="btnTopic6" depth="3" pos="16,-312" width="196" height="42" caption="Presets" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-362" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon7}" />

@@ -112,11 +112,57 @@ namespace TunnelBoringMod
             }
         }
 
+        private static readonly System.Collections.Generic.Dictionary<string, int> PickedUp = new System.Collections.Generic.Dictionary<string, int>();
+
+        /// <summary>A carrier with its own settings is being picked up: the next carrier placed takes them over (the item keeps no data, the carrier gets a new entity id).</summary>
+        public static void MarkPickedUp(int carrierId)
+        {
+            EnsureCarriersLoaded();
+            if (carrierId != 0 && ByCarrier.ContainsKey(CarrierKey(carrierId)))
+            {
+                PickedUp[CarrierKey(carrierId)] = carrierId;
+            }
+        }
+
+        /// <summary>A carrier without settings of its own takes over those of a carrier that was picked up and is gone.</summary>
+        private static void Adopt(int carrierId)
+        {
+            if (carrierId == 0 || PickedUp.Count == 0 || ByCarrier.ContainsKey(CarrierKey(carrierId)))
+            {
+                return;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                return;
+            }
+
+            foreach (var kv in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, int>>(PickedUp))
+            {
+                if (kv.Key != CarrierKey(kv.Value) || world.GetEntity(kv.Value) != null)
+                {
+                    continue; // another save, or the carrier is still there (the pick-up did not happen)
+                }
+
+                int[] v;
+                if (ByCarrier.TryGetValue(kv.Key, out v))
+                {
+                    PickedUp.Remove(kv.Key);
+                    ByCarrier.Remove(kv.Key);
+                    SetForCarrier(carrierId, v);
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {carrierId} took over the settings of picked-up carrier {kv.Value}");
+                    return;
+                }
+            }
+        }
+
         /// <summary>The settings of one carrier (size, tunnel, frame, lining, support, torch, speed) or the defaults when it has none yet.</summary>
         public static int[] ForCarrier(int carrierId)
         {
             EnsureLoaded();
             EnsureCarriersLoaded();
+            Adopt(carrierId);
             int[] v;
             if (carrierId != 0 && ByCarrier.TryGetValue(CarrierKey(carrierId), out v))
             {
@@ -135,6 +181,7 @@ namespace TunnelBoringMod
         public static bool HasCarrier(int carrierId)
         {
             EnsureCarriersLoaded();
+            Adopt(carrierId);
             return carrierId != 0 && ByCarrier.ContainsKey(CarrierKey(carrierId));
         }
 
