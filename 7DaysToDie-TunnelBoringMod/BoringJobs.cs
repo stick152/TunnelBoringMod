@@ -1419,6 +1419,20 @@ namespace TunnelBoringMod
             Notify(ownerEntityId, "Boring started: " + program);
         }
 
+        /// <summary>True while a program is digging with this carrier (it must not be picked up then).</summary>
+        public static bool CarrierBusy(int carrierId)
+        {
+            foreach (var job in Jobs.Values)
+            {
+                if (job.CarrierId == carrierId && job.ParentId == 0 && !Halted(job))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool Halted(BoreJob job)
         {
             return job.State == JobState.Stopped || job.State == JobState.Blocked;
