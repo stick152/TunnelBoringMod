@@ -398,7 +398,24 @@ namespace TunnelBoringMod
                 return "";
             }
 
-            return entry.Alignment + " " + Chain(entry.StartChain) + "-" + Chain(entry.StartChain + entry.Trail.Count);
+            // The project's current name leads (so a rename shows); the record ID stays on `tbm records`.
+            var name = ProjectName(entry);
+            var id = name.Length == 0 ? entry.Alignment : (name.Length > 14 ? name.Substring(0, 13) + "..." : name) + " " + entry.Alignment.Substring(entry.Alignment.LastIndexOf('-') + 1);
+            return id + " " + Chain(entry.StartChain) + "-" + Chain(entry.StartChain + entry.Trail.Count);
+        }
+
+        /// <summary>Current name of the project a work order belongs to (empty without records).</summary>
+        public static string ProjectName(UndoHistory.Entry entry)
+        {
+            var dash = string.IsNullOrEmpty(entry.Alignment) ? -1 : entry.Alignment.LastIndexOf('-');
+            if (dash <= 0)
+            {
+                return "";
+            }
+
+            var code = entry.Alignment.Substring(0, dash);
+            var p = Projects.Find(x => x.Code == code);
+            return p != null ? p.Name : "";
         }
 
         // ---- the console report ----

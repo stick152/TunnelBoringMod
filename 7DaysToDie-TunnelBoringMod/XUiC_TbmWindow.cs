@@ -444,7 +444,7 @@ namespace TunnelBoringMod
             if (where.Length > 0)
             {
                 return "WO-" + e.Number.ToString("000") + "  " + where + "  " + e.Trail.Count + " m  " + HistStatus(e)
-                    + "\n[B0AA9C]" + when + "  " + (p.Length > 16 ? p.Substring(0, 15) + "..." : p) + (used.Length > 0 ? "  |  " + used : "") + "[-]";
+                    + "\n[B0AA9C]" + when + "  " + (p.Length > 12 ? p.Substring(0, 11) + "..." : p) + (used.Length > 0 ? "  |  " + used : "") + "[-]";
             }
 
             return "WO-" + e.Number.ToString("000") + "  " + when + "  " + e.Trail.Count + " m  " + HistStatus(e)
