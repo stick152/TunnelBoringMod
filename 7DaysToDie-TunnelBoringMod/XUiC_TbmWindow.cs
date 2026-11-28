@@ -68,9 +68,28 @@ namespace TunnelBoringMod
                 return; // browsing presets must not overwrite the player's own sticky choices
             }
 
-            MachineSettings.Size = sizeMode; MachineSettings.Tunnel = tunnelMode; MachineSettings.Frame = frameMode;
-            MachineSettings.Lining = liningMode; MachineSettings.Support = supportEvery; MachineSettings.Torch = torchEvery; MachineSettings.Speed = speedPct;
-            MachineSettings.Save();
+            MachineSettings.SetForCarrier(carrierId, new[] { sizeMode, tunnelMode, frameMode, liningMode, supportEvery, torchEvery, speedPct });
+        }
+
+        /// <summary>Show this carrier's own machine settings (or the defaults for one that has none yet).</summary>
+        private void ApplyMachine()
+        {
+            var v = MachineSettings.ForCarrier(carrierId);
+            loadingPreset = true; // setting the boxes must not write the values back
+            try
+            {
+                sizeMode = v[0]; cbxSize.Value = v[0];
+                tunnelMode = v[1]; cbxTunnel.Value = v[1];
+                frameMode = v[2]; cbxFrame.Value = v[2];
+                liningMode = v[3]; cbxLining.Value = v[3];
+                supportEvery = v[4]; cbxSupport.Value = v[4];
+                torchEvery = v[5]; cbxTorch.Value = v[5];
+                speedPct = v[6]; cbxSpeed.Value = v[6];
+            }
+            finally
+            {
+                loadingPreset = false;
+            }
         }
 
         public static void OpenCarrier(EntityPlayerLocal player, EntityVehicle vehicle)
@@ -252,6 +271,7 @@ namespace TunnelBoringMod
         {
             base.OnOpen();
             status = "";
+            ApplyMachine();
             // Each carrier keeps its own queue. A carrier picked up and placed again has a new entity id: it takes over the queue of a carrier that is gone.
             var text = lastText;
             if (carrierId != 0)

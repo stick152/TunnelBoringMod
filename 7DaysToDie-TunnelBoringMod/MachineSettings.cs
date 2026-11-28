@@ -7,7 +7,9 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// The Machine and Supplies tab choices, remembered between game sessions in the user data folder (next to the presets):
-    /// size, tunnel lining, frame material, shaft lining, frame and torch spacing. Presets still override them when loaded.
+    /// size, tunnel lining, frame material, shaft lining, frame and torch spacing, speed. Presets still override them when loaded.
+    /// The values above are the defaults a carrier without its own settings starts from (the last ones changed); each carrier then
+    /// keeps its own set, remembered per save game in the same user data folder.
     /// </summary>
     public static class MachineSettings
     {
@@ -49,6 +51,112 @@ namespace TunnelBoringMod
             catch (Exception e)
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the saved machine settings: {e.Message}");
+            }
+        }
+
+        private const string CarrierFileName = "TunnelBoringMod-carriers.txt";
+        private static readonly System.Collections.Generic.Dictionary<string, int[]> ByCarrier = new System.Collections.Generic.Dictionary<string, int[]>();
+        private static bool carriersLoaded;
+
+        private static string CarrierFilePath => Path.Combine(GameIO.GetUserGameDataDir(), CarrierFileName);
+
+        private static string CarrierKey(int carrierId)
+        {
+            string save;
+            try
+            {
+                save = GameIO.GetSaveGameDir();
+            }
+            catch (Exception)
+            {
+                save = "";
+            }
+
+            return save + "|" + carrierId;
+        }
+
+        private static void EnsureCarriersLoaded()
+        {
+            if (carriersLoaded)
+            {
+                return;
+            }
+
+            carriersLoaded = true;
+            try
+            {
+                if (!File.Exists(CarrierFilePath))
+                {
+                    return;
+                }
+
+                foreach (var line in File.ReadAllLines(CarrierFilePath, Encoding.UTF8))
+                {
+                    var f = line.Split('\t');
+                    var v = new int[7];
+                    var ok = f.Length == 8;
+                    for (var i = 0; ok && i < 7; i++)
+                    {
+                        ok = int.TryParse(f[i + 1], out v[i]);
+                    }
+
+                    if (ok)
+                    {
+                        ByCarrier[f[0]] = v;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the per-carrier machine settings: {e.Message}");
+            }
+        }
+
+        /// <summary>The settings of one carrier (size, tunnel, frame, lining, support, torch, speed) or the defaults when it has none yet.</summary>
+        public static int[] ForCarrier(int carrierId)
+        {
+            EnsureLoaded();
+            EnsureCarriersLoaded();
+            int[] v;
+            if (carrierId != 0 && ByCarrier.TryGetValue(CarrierKey(carrierId), out v))
+            {
+                return (int[])v.Clone();
+            }
+
+            return new[] { Size, Tunnel, Frame, Lining, Support, Torch, Speed };
+        }
+
+        /// <summary>Remember the settings of one carrier, and make them the defaults for carriers set up later.</summary>
+        public static void SetForCarrier(int carrierId, int[] v)
+        {
+            EnsureCarriersLoaded();
+            Size = v[0]; Tunnel = v[1]; Frame = v[2]; Lining = v[3]; Support = v[4]; Torch = v[5]; Speed = v[6];
+            Save();
+            if (carrierId == 0)
+            {
+                return;
+            }
+
+            ByCarrier[CarrierKey(carrierId)] = (int[])v.Clone();
+            try
+            {
+                var sb = new StringBuilder();
+                foreach (var kv in ByCarrier)
+                {
+                    sb.Append(kv.Key);
+                    foreach (var x in kv.Value)
+                    {
+                        sb.Append('\t').Append(x);
+                    }
+
+                    sb.Append('\n');
+                }
+
+                File.WriteAllText(CarrierFilePath, sb.ToString(), new UTF8Encoding(false));
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the per-carrier machine settings: {e.Message}");
             }
         }
 
