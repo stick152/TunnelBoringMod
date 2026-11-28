@@ -75,6 +75,11 @@ namespace TunnelBoringMod
         private void ApplyMachine()
         {
             var v = MachineSettings.ForCarrier(carrierId);
+            if (carrierId != 0 && !MachineSettings.HasCarrier(carrierId))
+            {
+                MachineSettings.SetForCarrier(carrierId, v); // a carrier seen for the first time gets its own copy of the defaults, so later changes to another carrier do not show up here
+            }
+
             loadingPreset = true; // setting the boxes must not write the values back
             try
             {

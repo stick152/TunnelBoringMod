@@ -126,6 +126,12 @@ namespace TunnelBoringMod
             return new[] { Size, Tunnel, Frame, Lining, Support, Torch, Speed };
         }
 
+        public static bool HasCarrier(int carrierId)
+        {
+            EnsureCarriersLoaded();
+            return carrierId != 0 && ByCarrier.ContainsKey(CarrierKey(carrierId));
+        }
+
         /// <summary>Remember the settings of one carrier, and make them the defaults for carriers set up later.</summary>
         public static void SetForCarrier(int carrierId, int[] v)
         {
