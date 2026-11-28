@@ -61,6 +61,31 @@ namespace TunnelBoringMod
         private static int undoMode;
         private static bool loadingPreset;
 
+        private string armedKey = "";
+        private float armedUntil;
+
+        /// <summary>With "confirm" on, the first press only arms the action (and says so); a second press within five seconds does it.</summary>
+        private bool Confirmed(string key, string what)
+        {
+            GlobalSettings.EnsureLoaded();
+            if (!GlobalSettings.Confirm)
+            {
+                return true;
+            }
+
+            if (armedKey == key && Time.time < armedUntil)
+            {
+                armedKey = "";
+                return true;
+            }
+
+            armedKey = key;
+            armedUntil = Time.time + 5f;
+            status = "Press again within 5 s to confirm: " + what + ".";
+            RefreshBindings();
+            return false;
+        }
+
         private static void SaveMachine()
         {
             if (loadingPreset)
@@ -74,7 +99,10 @@ namespace TunnelBoringMod
         /// <summary>Show this carrier's own machine settings (or the defaults for one that has none yet).</summary>
         private void ApplyMachine()
         {
+            GlobalSettings.EnsureLoaded();
             var v = MachineSettings.ForCarrier(carrierId);
+            v[6] = Math.Min(v[6], GlobalSettings.SpeedCap); // the cap on the Settings page
+            cbxSpeed.Max = GlobalSettings.SpeedCap;
             if (carrierId != 0 && !MachineSettings.HasCarrier(carrierId))
             {
                 MachineSettings.SetForCarrier(carrierId, v); // a carrier seen for the first time gets its own copy of the defaults, so later changes to another carrier do not show up here
@@ -260,7 +288,7 @@ namespace TunnelBoringMod
             Hook("btnStart", OnStart);
             Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
             Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2, 0, ProgramText()); status = "Resume requested."; RefreshBindings(); });
-            Hook("btnClear", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
+            Hook("btnClear", () => { if (!Confirmed("clearJob", "discard the stopped program")) { return; } BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
             for (var row = 0; row < HistRowsPerPage; row++)
             {
                 var slot = row;
@@ -419,6 +447,11 @@ namespace TunnelBoringMod
         {
             var e = HistRow(slot);
             if (e == null)
+            {
+                return;
+            }
+
+            if (!redo && UndoAmounts[undoMode] == 0 && !Confirmed("undo" + e.RootId, "void work order WO-" + e.Number.ToString("000") + " (the whole program)"))
             {
                 return;
             }
@@ -745,6 +778,11 @@ namespace TunnelBoringMod
         private void DeletePreset()
         {
             var at = presetSel - BorePresets.All.Length;
+            if (at >= 0 && at < UserPresets.All.Count && !Confirmed("delPreset" + at, "delete preset " + UserPresets.All[at].Name))
+            {
+                return;
+            }
+
             if (at < 0 || at >= UserPresets.All.Count)
             {
                 status = "Pick one of your saved presets first (built-in ones cannot be deleted).";
@@ -1027,6 +1065,11 @@ namespace TunnelBoringMod
             {
                 status = "The route is read-only while the program runs. Press STOP to edit it.";
                 RefreshBindings();
+                return;
+            }
+
+            if (segs.Count > 0 && !Confirmed("clearRoute", "clear the whole route"))
+            {
                 return;
             }
 

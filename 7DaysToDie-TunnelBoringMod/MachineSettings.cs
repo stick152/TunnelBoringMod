@@ -123,6 +123,12 @@ namespace TunnelBoringMod
                 return (int[])v.Clone();
             }
 
+            if (carrierId != 0)
+            {
+                GlobalSettings.EnsureLoaded();
+                return (int[])GlobalSettings.Defaults.Clone(); // a carrier set up for the first time starts from the defaults on the Settings page
+            }
+
             return new[] { Size, Tunnel, Frame, Lining, Support, Torch, Speed };
         }
 
@@ -132,14 +138,14 @@ namespace TunnelBoringMod
             return carrierId != 0 && ByCarrier.ContainsKey(CarrierKey(carrierId));
         }
 
-        /// <summary>Remember the settings of one carrier, and make them the defaults for carriers set up later.</summary>
+        /// <summary>Remember the settings of one carrier (carrier 0, a console, keeps the shared sticky values instead).</summary>
         public static void SetForCarrier(int carrierId, int[] v)
         {
             EnsureCarriersLoaded();
-            Size = v[0]; Tunnel = v[1]; Frame = v[2]; Lining = v[3]; Support = v[4]; Torch = v[5]; Speed = v[6];
-            Save();
             if (carrierId == 0)
             {
+                Size = v[0]; Tunnel = v[1]; Frame = v[2]; Lining = v[3]; Support = v[4]; Torch = v[5]; Speed = v[6];
+                Save(); // the sticky values of the console and of anything without a carrier
                 return;
             }
 
