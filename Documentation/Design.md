@@ -160,3 +160,28 @@ First slice built: projects, alignments and sections with chainage, saved per sa
 - Where an as-built record ends when the carrier is moved by hand between programs: a new alignment, or a gap in the chainage.
 - How much to keep: a long-lived save could collect many thousands of sections, so records of fully lined, long-finished sections may be summarised.
 - Naming of the other record kinds (alignments, sections, assets) by the player: free text names on top of the ids, or ids only.
+
+## Route map and survey (draft, 2026-11-28, nothing built yet)
+An engineer's view of the works: where each alignment runs, how it climbs and how much rock is above it. It answers different questions from the game's M map (the world), so it does **not** replace the M key (which would clash with other map mods). It is a mod window opened from the console, later also from the handheld tablet; a key binding to open it can be added without redesign.
+
+### Views
+- **Plan (top-down).** North up. Each alignment is a line coloured by project and labelled with its route letter; ticks every 10 m of chainage, labels every 50 m. Section boundaries are cross-ticks; undone or void work is faint and dashed. Markers: carriers (arrow), the player (dot), manholes, the work order in progress highlighted.
+- **Profile (long section).** Chainage along the horizontal axis, elevation up. Draws the ground surface above the route (sampled live from the world), the tunnel floor and roof, the grade in percent per section, and the cover (rock above the roof; thin cover is flagged). It follows the selected alignment, so bends do not distort it.
+- **Linked.** Selecting a chainage in either view selects it in the other and shows the section, its work order, length and materials.
+- **Scope.** Whole project, or one alignment. Pan and zoom; zoom to fit.
+
+### Survey: dry-run preview (first version)
+The current program is walked offline with the existing `PathWalker` (no digging, no cost) from the carrier's position and heading, and drawn as a ghost line in both views, with estimated length, climb, where it breaks out of the ground and estimated materials. Collision with existing tunnels or unbreakable blocks is not simulated at first (it can be, by testing the walked cells against the world). Click-to-place waypoints that write a program are a later step.
+
+### Rendering
+`XUiV_Texture` has a public `Texture` setter, so the window owns a `Texture2D` (point filtered, around 600x300) painted from code: grid, lines, ticks, markers. Text labels are normal XUi labels laid over it, not drawn into the texture. The picture is repainted only when the data or the view changes, never per frame. A spike (a test image in the Records tab, 2026-11-28) confirmed that XUi shows a runtime texture, with the origin at the bottom-left; the spike was removed again.
+
+### Data
+- Plan and profile come from the per-metre trails of the work orders, but the history can be cleared and the records outlive it, so each **section stores a compact polyline** (cell per metre, run-length coded for straight legs) in `TunnelBoringMod.records.txt`. This is a version bump of that file; old files load with no geometry (drawn as a straight line between the section's start and end cells).
+- Terrain height along the route is sampled when drawing, not saved.
+- Host and single player draw from the server records; remote clients wait on the same network read-only copy planned for the history.
+
+### Open questions
+- Window or seventh tab: leaning to a separate, larger window opened from the Records tab and the console.
+- Chainage is still counted in steps; the plan view may show a small mismatch with metres on diagonals until arc length is used.
+- How much of a long project to keep drawn: simplify or merge old fully lined sections when zoomed out.
