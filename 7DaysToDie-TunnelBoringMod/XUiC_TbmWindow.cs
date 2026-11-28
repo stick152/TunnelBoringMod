@@ -294,7 +294,12 @@ namespace TunnelBoringMod
                 var slot = row;
                 Hook("btnHUndo" + row, () => HistoryAct(slot, false));
                 Hook("btnHRedo" + row, () => HistoryAct(slot, true));
+                Hook("btnHSel" + row, () => { var picked = HistRow(slot); selectedRoot = picked != null ? picked.RootId : 0; RefreshBindings(); });
             }
+
+            Hook("btnHBack", () => { selectedRoot = 0; RefreshBindings(); });
+            Hook("btnHDUndo", () => HistoryAct(Selected(), false));
+            Hook("btnHDRedo", () => HistoryAct(Selected(), true));
 
             Hook("btnHNewer", () => { histPage = Math.Max(0, histPage - 1); RefreshBindings(); });
             Hook("btnHOlder", () => { histPage++; RefreshBindings(); });
@@ -305,6 +310,7 @@ namespace TunnelBoringMod
         {
             base.OnOpen();
             status = "";
+            selectedRoot = 0;
             ApplyMachine();
             // Each carrier keeps its own queue. A carrier picked up and placed again has a new entity id: it takes over the queue of a carrier that is gone.
             var text = lastText;
@@ -365,6 +371,105 @@ namespace TunnelBoringMod
             }
 
             return sum;
+        }
+
+        private static int selectedRoot;
+
+        /// <summary>The work order open in the detail view (null: the list shows).</summary>
+        private static UndoHistory.Entry Selected()
+        {
+            if (selectedRoot == 0)
+            {
+                return null;
+            }
+
+            foreach (var r in HistRows())
+            {
+                if (r.RootId == selectedRoot)
+                {
+                    return r;
+                }
+            }
+
+            return null;
+        }
+
+        private static void WrapInto(List<string> lines, string text, int width, string indent)
+        {
+            var cur = "";
+            foreach (var word in (text ?? "").Replace('\n', ' ').Replace('\r', ' ').Split(' '))
+            {
+                if (word.Length == 0)
+                {
+                    continue;
+                }
+
+                if (cur.Length > 0 && cur.Length + 1 + word.Length > width)
+                {
+                    lines.Add(indent + cur);
+                    cur = word;
+                }
+                else
+                {
+                    cur = cur.Length == 0 ? word : cur + " " + word;
+                }
+            }
+
+            if (cur.Length > 0)
+            {
+                lines.Add(indent + cur);
+            }
+        }
+
+        /// <summary>The whole work order as a job record: where, when, result, materials and the full program (ten lines at most).</summary>
+        private static string HistDetail(UndoHistory.Entry e)
+        {
+            var lines = new List<string>();
+            lines.Add("WO-" + e.Number.ToString("000") + "   " + HistStatus(e) + "   " + e.Trail.Count + " m");
+            if (!string.IsNullOrEmpty(e.Alignment))
+            {
+                var sections = 0;
+                foreach (var s in ProjectRecords.Sections)
+                {
+                    sections += s.WorkOrder == e.Number && s.Alignment == e.Alignment && !s.Void ? 1 : 0;
+                }
+
+                lines.Add("Project " + ProjectRecords.ProjectName(e) + "   alignment " + e.Alignment + "   chainage " + ProjectRecords.Chain(e.StartChain) + " to " + ProjectRecords.Chain(e.StartChain + e.Trail.Count) + "   " + sections + " sections");
+            }
+
+            var when = "Started " + Clock(e.Started);
+            if (e.Ended != 0UL && e.Ended >= e.Started)
+            {
+                var end = GameUtils.WorldTimeToElements(e.Ended);
+                when += ", ended " + end.Hours.ToString("00") + ":" + end.Minutes.ToString("00");
+            }
+
+            lines.Add(when);
+            var o = e.Outcome ?? "";
+            var at = o.IndexOf(": ", StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                WrapInto(lines, "Result: " + o.Substring(0, at) + " - " + o.Substring(at + 2), 66, "");
+            }
+
+            var mats = new List<KeyValuePair<string, int>>(e.Totals());
+            mats.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var used = "";
+            foreach (var m in mats)
+            {
+                used += (used.Length > 0 ? ", " : "") + m.Value + " " + Localization.Get(m.Key);
+            }
+
+            WrapInto(lines, used.Length > 0 ? "Materials: " + used : "Materials: none recorded", 66, "");
+            lines.Add("Program:");
+            WrapInto(lines, e.Program ?? "", 64, "  ");
+            if (lines.Count > 10)
+            {
+                lines.RemoveRange(10, lines.Count - 10);
+                lines[9] = "  ...";
+            }
+
+            return string.Join("\n", lines.ToArray());
         }
 
         private static UndoHistory.Entry HistRow(int slot)
@@ -453,7 +558,11 @@ namespace TunnelBoringMod
 
         private void HistoryAct(int slot, bool redo)
         {
-            var e = HistRow(slot);
+            HistoryAct(HistRow(slot), redo);
+        }
+
+        private void HistoryAct(UndoHistory.Entry e, bool redo)
+        {
             if (e == null)
             {
                 return;
@@ -1433,6 +1542,24 @@ namespace TunnelBoringMod
                 case "tbmtab4":
                     value = tabIndex == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
                     return true;
+                case "tbmhdetail":
+                    value = Selected() != null ? "true" : "false";
+                    return true;
+                case "tbmhlist":
+                    value = Selected() == null ? "true" : "false";
+                    return true;
+                case "tbmhdetailtext":
+                    var chosen = Selected();
+                    value = chosen != null ? HistDetail(chosen) : "";
+                    return true;
+                case "tbmhdundo":
+                    var du = Selected();
+                    value = du != null && !du.Undone ? "true" : "false";
+                    return true;
+                case "tbmhdredo":
+                    var dr = Selected();
+                    value = dr != null && dr.Undone ? "true" : "false";
+                    return true;
                 case "tbmhpage":
                     HistRow(0);
                     var allRows = HistRows();
@@ -1458,7 +1585,7 @@ namespace TunnelBoringMod
                 switch (bindingName.Substring(0, bindingName.Length - 1))
                 {
                     case "tbmhshow":
-                        value = row != null ? "true" : "false";
+                        value = row != null && Selected() == null ? "true" : "false";
                         return true;
                     case "tbmhrow":
                         value = row != null ? HistText(row) : "";
