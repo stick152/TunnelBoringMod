@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine;
 
 namespace TunnelBoringMod
 {
@@ -20,6 +21,7 @@ namespace TunnelBoringMod
             return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
                    "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining, :dw/:di/:ds door);\n" +
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
+                   "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
                    "tbm undo [job] [step|<metres>] - take back the newest applied program (or that job), its last step or last N metres; refunds supplies; carrier and player return (server / single-player)\n" +
@@ -186,6 +188,47 @@ namespace TunnelBoringMod
 
                     BoringJobs.DoorRotation = drot;
                     Say("Door rotation offset set to " + drot);
+                    return;
+
+                case "look":
+                    var viewer = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+                    if (viewer == null || !viewer.HitInfo.bHitValid)
+                    {
+                        Say("Aim at a block first (within reach), then run tbm look.");
+                        return;
+                    }
+
+                    var at = viewer.HitInfo.hit.blockPos;
+                    var lw = GameManager.Instance.World;
+                    Say("Looking at " + at + ", you face " + viewer.rotation.y.ToString("0") + " degrees (0 = +Z, 90 = +X).");
+                    for (var dy = 2; dy >= -2; dy--)
+                    {
+                        var rowText = new StringBuilder("y" + (dy >= 0 ? "+" : "") + dy + ":");
+                        var any = false;
+                        for (var dz = -2; dz <= 2; dz++)
+                        {
+                            for (var dx = -2; dx <= 2; dx++)
+                            {
+                                var p = new Vector3i(at.x + dx, at.y + dy, at.z + dz);
+                                if (lw.GetChunkFromWorldPos(p) == null)
+                                {
+                                    continue;
+                                }
+
+                                var bv = lw.GetBlock(p);
+                                if (bv.isair)
+                                {
+                                    continue;
+                                }
+
+                                any = true;
+                                rowText.Append("  (" + dx + "," + dz + ") " + Block.list[bv.type].GetBlockName() + " r" + bv.rotation);
+                            }
+                        }
+
+                        Say(any ? rowText.ToString() : rowText + " all air");
+                    }
+
                     return;
 
                 case "list":
