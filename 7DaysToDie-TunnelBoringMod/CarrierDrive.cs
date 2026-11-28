@@ -20,6 +20,7 @@ namespace TunnelBoringMod
             public float Slope;
             public float OffsetY;
             public float Pace = 1f;   // smoothed glide speed factor (1 = the throttle pace)
+            public bool Finishing;    // the program is complete: the carrier glides on to the last cell before it parks
         }
 
         private const float FollowGap = 1.2f;   // metres the carrier trails the newest dug cell once settled
@@ -116,6 +117,19 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>The job is over: forget the drive and hold the vehicle where it stands.</summary>
+        private static bool Hold(EntityVehicle vehicle, State s)
+        {
+            States.Remove(vehicle.entityId);
+            ParkedRest[vehicle.entityId] = s.OffsetY;
+            if (vehicle.vehicleRB != null)
+            {
+                Parked[vehicle.entityId] = vehicle.vehicleRB.position + Origin.position;
+            }
+
+            return Park(vehicle);
+        }
+
         private static Vector3 Point(Vector3i c, float offsetY)
         {
             return new Vector3(c.x + 0.5f, c.y + offsetY, c.z + 0.5f);
@@ -130,16 +144,15 @@ namespace TunnelBoringMod
                 return Park(vehicle);
             }
 
-            if (!BoringJobs.IsActive(s.Job) || (s.Job.State != JobState.Running && s.Job.State != JobState.Paused))
+            var over = !BoringJobs.IsActive(s.Job) || (s.Job.State != JobState.Running && s.Job.State != JobState.Paused);
+            if (over && !s.Finishing && s.Job.State == JobState.Done && vehicle.vehicleRB != null)
             {
-                States.Remove(vehicle.entityId); // job over: hold the vehicle where it stopped (it would roll down any slope)
-                ParkedRest[vehicle.entityId] = s.OffsetY;
-                if (vehicle.vehicleRB != null)
-                {
-                    Parked[vehicle.entityId] = vehicle.vehicleRB.position + Origin.position;
-                }
+                s.Finishing = true; // a program that ran to its end: the carrier was still trailing the cutter, let it reach the last cell
+            }
 
-                return Park(vehicle);
+            if (over && (!s.Finishing || s.Trail.Count == 0))
+            {
+                return Hold(vehicle, s); // stopped, blocked or undone: hold the vehicle where it is (it would roll down any slope)
             }
 
             var rb = vehicle.vehicleRB;
@@ -181,6 +194,11 @@ namespace TunnelBoringMod
             var want = gap < FollowGap - 0.5f ? Mathf.Max(0f, gap / (FollowGap - 0.5f))
                 : gap > FollowGap + 1f ? Mathf.Min(3f, 1f + (gap - FollowGap - 1f) / 1.5f)
                 : 1f;
+            if (s.Finishing)
+            {
+                want = 1f; // no waiting for a gap to build up: head for the last cell at the throttle pace
+            }
+
             s.Pace = s.Pace < 0f ? want : Mathf.Lerp(s.Pace, want, 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.8f));
             var budget = pace * s.Pace * Time.fixedDeltaTime;
             // A carrier that is not facing the way the trail leads (a program that starts east of a south-facing carrier) turns on the spot first,
@@ -256,6 +274,15 @@ namespace TunnelBoringMod
 
             rb.MovePosition(step);
             rb.MoveRotation(Quaternion.LookRotation(new Vector3(s.Dir.x, s.Slope, s.Dir.z).normalized, Vector3.up));
+            if (s.Finishing && s.Trail.Count == 1)
+            {
+                var last = s.Trail[0] - Origin.position;
+                if (new Vector3(last.x - step.x, 0f, last.z - step.z).sqrMagnitude < 0.0025f)
+                {
+                    return Hold(vehicle, s); // arrived: the glide is over
+                }
+            }
+
             return true;
         }
     }

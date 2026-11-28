@@ -1255,6 +1255,74 @@ namespace TunnelBoringMod
 
             UndoJournal.Record(GameManager.Instance.World, root.Id, changes);
             GameManager.Instance.SetBlocksRPC(changes);
+            LiftBuriedPlayers(GameManager.Instance.World, changes);
+        }
+
+        /// <summary>
+        /// Floor, ramp and lining blocks are built behind the machine, and a player standing there (the floor rises under them on a climb)
+        /// would be inside the new blocks. Anyone whose feet or head ended up inside a block just placed is set on top of it, on the first
+        /// spot with two open cells above.
+        /// </summary>
+        private static void LiftBuriedPlayers(World world, List<BlockChangeInfo> changes)
+        {
+            if (world == null || world.Players == null || world.Players.list.Count == 0)
+            {
+                return;
+            }
+
+            HashSet<Vector3i> placed = null;
+            foreach (var player in world.Players.list)
+            {
+                if (player == null || player.IsDead())
+                {
+                    continue;
+                }
+
+                var pos = player.position;
+                var fx = Mathf.FloorToInt(pos.x);
+                var fz = Mathf.FloorToInt(pos.z);
+                var feet = new Vector3i(fx, Mathf.FloorToInt(pos.y + 0.05f), fz);
+                var head = new Vector3i(fx, Mathf.FloorToInt(pos.y + 1.6f), fz);
+                if (placed == null)
+                {
+                    placed = new HashSet<Vector3i>();
+                    foreach (var c in changes)
+                    {
+                        if (!c.blockValue.isair)
+                        {
+                            placed.Add(c.blockValueRef.BlockPosition);
+                        }
+                    }
+
+                    if (placed.Count == 0)
+                    {
+                        return;
+                    }
+                }
+
+                var buried = (placed.Contains(feet) && !world.GetBlock(feet).isair) || (placed.Contains(head) && !world.GetBlock(head).isair);
+                if (!buried)
+                {
+                    continue;
+                }
+
+                for (var y = feet.y; y <= feet.y + 6; y++)
+                {
+                    var here = new Vector3i(fx, y, fz);
+                    var above = new Vector3i(fx, y + 1, fz);
+                    if (world.GetChunkFromWorldPos(here) == null || world.GetChunkFromWorldPos(above) == null)
+                    {
+                        break;
+                    }
+
+                    if (world.GetBlock(here).isair && world.GetBlock(above).isair)
+                    {
+                        Log.Out($"[{TunnelBoringModApi.ModId}] Player {player.EntityName} was inside new floor at {feet}: lifted to {y}");
+                        PlaceEntity(player, new Vector3(pos.x, y + 0.02f, pos.z), player.rotation);
+                        break;
+                    }
+                }
+            }
         }
 
         public static void Save()
