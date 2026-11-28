@@ -471,6 +471,7 @@ namespace TunnelBoringMod
                 if (!Failed(whole))
                 {
                     h.Undone = true;
+                    UndoHistory.Dirty = true;
                     ProjectRecords.Resync(h);
                 }
 
@@ -494,6 +495,7 @@ namespace TunnelBoringMod
             }
 
             h2.Undone = true;
+            UndoHistory.Dirty = true;
             ProjectRecords.Resync(h2);
             ProjectRecords.Resync(h);
             var doomed = new List<int>();
@@ -689,6 +691,7 @@ namespace TunnelBoringMod
             if (!Failed(text))
             {
                 h.Undone = false;
+                UndoHistory.Dirty = true;
                 ProjectRecords.Resync(h);
             }
 
@@ -1339,6 +1342,7 @@ namespace TunnelBoringMod
         public static void Save()
         {
             UndoJournal.SaveDirty();
+            UndoHistory.SaveIfDirty();
             ProjectRecords.SaveIfDirty();
             BoreStore.Save(Jobs.Values, nextId, Events);
             dirty = false;
@@ -1355,6 +1359,7 @@ namespace TunnelBoringMod
 
             Jobs.Clear();
             Events.Clear();
+            UndoHistory.Load();
             List<BoreJob> jobs;
             List<string> events;
             BoreStore.Load(out jobs, out nextId, out events);
@@ -1893,7 +1898,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if ((dirty || Jobs.Count > 0) && Time.time - lastSave >= SaveInterval)
+            if ((dirty || UndoHistory.Dirty || Jobs.Count > 0) && Time.time - lastSave >= SaveInterval)
             {
                 Save();
             }

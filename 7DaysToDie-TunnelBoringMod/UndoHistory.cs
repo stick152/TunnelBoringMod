@@ -1,12 +1,15 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The undo/redo stack of this game session (not saved): every program started, with where the carrier and the player who pressed Start
+    /// The undo/redo stack of this game session (saved per save game): every program started, with where the carrier and the player who pressed Start
     /// stood at that moment. Undo restores the newest applied program of a machine and puts the carrier and that player back on flat ground at
     /// their recorded spots; redo replays the newest undone one. Starting a new program drops the redo entries of that machine.
+    /// Saved with the save game (<c>TunnelBoringMod.history.bin</c>), so the work orders survive a relog.
     /// </summary>
     public static class UndoHistory
     {
@@ -89,6 +92,9 @@ namespace TunnelBoringMod
         private static int splitCounter = -1000;
         private static int orderCounter;
 
+        /// <summary>Set whenever the history changes; the next save writes it out.</summary>
+        public static bool Dirty;
+
         /// <summary>Note how a program ended (its root job): the work order is closed with the game clock and the outcome.</summary>
         public static void Close(int rootId, string outcome)
         {
@@ -99,6 +105,7 @@ namespace TunnelBoringMod
                 {
                     e.Ended = world != null ? world.worldTime : 0UL;
                     e.Outcome = outcome ?? "";
+                    Dirty = true;
                     return;
                 }
             }
@@ -106,6 +113,7 @@ namespace TunnelBoringMod
 
         public static int NewSplitId()
         {
+            Dirty = true;
             return --splitCounter;
         }
 
@@ -116,6 +124,7 @@ namespace TunnelBoringMod
                 if (e.RootId == LedgerRoot)
                 {
                     e.Ledger.Add(new SpendRec { Cell = LedgerCell, Name = itemName, Count = count });
+                    Dirty = true;
                     return;
                 }
             }
@@ -149,6 +158,7 @@ namespace TunnelBoringMod
                 }
 
                 e.Trail.Add(p);
+                Dirty = true;
                 ProjectRecords.Step(e, cell, p.Seg, job.Program);
                 return;
             }
@@ -229,6 +239,7 @@ namespace TunnelBoringMod
             }
 
             All.Add(e);
+            Dirty = true;
             ProjectRecords.Begin(world, job, e);
         }
 
@@ -295,6 +306,230 @@ namespace TunnelBoringMod
         public static void Clear()
         {
             All.Clear();
+            orderCounter = 0;
+            splitCounter = -1000;
+            Dirty = false;
+        }
+
+        private const int FileVersion = 1;
+
+        private static string FilePath
+        {
+            get { return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.history.bin"); }
+        }
+
+        private static void W(BinaryWriter w, Vector3 v)
+        {
+            w.Write(v.x);
+            w.Write(v.y);
+            w.Write(v.z);
+        }
+
+        private static Vector3 RV(BinaryReader r)
+        {
+            return new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+        }
+
+        private static void W(BinaryWriter w, Vector3i v)
+        {
+            w.Write(v.x);
+            w.Write(v.y);
+            w.Write(v.z);
+        }
+
+        private static Vector3i RI(BinaryReader r)
+        {
+            return new Vector3i(r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+        }
+
+        /// <summary>Write the history next to the save game (only when it changed).</summary>
+        public static void SaveIfDirty()
+        {
+            if (!Dirty)
+            {
+                return;
+            }
+
+            try
+            {
+                var tmp = FilePath + ".tmp";
+                using (var w = new BinaryWriter(File.Create(tmp)))
+                {
+                    w.Write(FileVersion);
+                    w.Write(orderCounter);
+                    w.Write(splitCounter);
+                    w.Write(All.Count);
+                    foreach (var e in All)
+                    {
+                        w.Write(e.RootId);
+                        w.Write(e.Number);
+                        w.Write(e.Started);
+                        w.Write(e.Ended);
+                        w.Write(e.Outcome ?? "");
+                        w.Write(e.Alignment ?? "");
+                        w.Write(e.StartChain);
+                        w.Write(e.CarrierId);
+                        W(w, e.Console);
+                        w.Write(e.Program ?? "");
+                        w.Write(e.OwnerId);
+                        W(w, e.CarrierPos);
+                        W(w, e.CarrierRot);
+                        W(w, e.PlayerPos);
+                        W(w, e.PlayerRot);
+                        w.Write(e.HasCarrier);
+                        w.Write(e.HasPlayer);
+                        w.Write(e.Undone);
+                        W(w, e.EndCarrierPos);
+                        W(w, e.EndCarrierRot);
+                        W(w, e.EndPlayerPos);
+                        W(w, e.EndPlayerRot);
+                        w.Write(e.HasEndCarrier);
+                        w.Write(e.HasEndPlayer);
+                        w.Write(e.Trail.Count);
+                        foreach (var p in e.Trail)
+                        {
+                            W(w, p.Cell);
+                            w.Write(p.Seg);
+                            w.Write(p.HasCarrier);
+                            w.Write(p.HasPlayer);
+                            W(w, p.CarrierPos);
+                            W(w, p.CarrierRot);
+                            W(w, p.PlayerPos);
+                            W(w, p.PlayerRot);
+                        }
+
+                        w.Write(e.Ledger.Count);
+                        foreach (var l in e.Ledger)
+                        {
+                            W(w, l.Cell);
+                            w.Write(l.Name ?? "");
+                            w.Write(l.Count);
+                        }
+
+                        w.Write(e.SafeSpots.Count);
+                        foreach (var s in e.SafeSpots)
+                        {
+                            W(w, s);
+                        }
+                    }
+                }
+
+                File.Copy(tmp, FilePath, true);
+                File.Delete(tmp);
+                Dirty = false;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the work order history: {ex.Message}");
+            }
+        }
+
+        /// <summary>Read the history of this save game (server). Entries of a failed read are dropped, never half-loaded.</summary>
+        public static void Load()
+        {
+            All.Clear();
+            orderCounter = 0;
+            splitCounter = -1000;
+            Dirty = false;
+            string path;
+            try
+            {
+                path = FilePath;
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            var loaded = new List<Entry>();
+            try
+            {
+                using (var r = new BinaryReader(File.OpenRead(path)))
+                {
+                    if (r.ReadInt32() != FileVersion)
+                    {
+                        return;
+                    }
+
+                    var order = r.ReadInt32();
+                    var split = r.ReadInt32();
+                    var count = r.ReadInt32();
+                    for (var i = 0; i < count; i++)
+                    {
+                        var e = new Entry
+                        {
+                            RootId = r.ReadInt32(),
+                            Number = r.ReadInt32(),
+                            Started = r.ReadUInt64(),
+                            Ended = r.ReadUInt64(),
+                            Outcome = r.ReadString(),
+                            Alignment = r.ReadString(),
+                            StartChain = r.ReadInt32(),
+                            CarrierId = r.ReadInt32(),
+                            Console = RI(r),
+                            Program = r.ReadString(),
+                            OwnerId = r.ReadInt32(),
+                            CarrierPos = RV(r),
+                            CarrierRot = RV(r),
+                            PlayerPos = RV(r),
+                            PlayerRot = RV(r),
+                            HasCarrier = r.ReadBoolean(),
+                            HasPlayer = r.ReadBoolean(),
+                            Undone = r.ReadBoolean(),
+                            EndCarrierPos = RV(r),
+                            EndCarrierRot = RV(r),
+                            EndPlayerPos = RV(r),
+                            EndPlayerRot = RV(r),
+                            HasEndCarrier = r.ReadBoolean(),
+                            HasEndPlayer = r.ReadBoolean(),
+                        };
+                        var trail = r.ReadInt32();
+                        for (var k = 0; k < trail; k++)
+                        {
+                            var p = new TrailPoint { Cell = RI(r), Seg = r.ReadInt32(), HasCarrier = r.ReadBoolean(), HasPlayer = r.ReadBoolean() };
+                            p.CarrierPos = RV(r);
+                            p.CarrierRot = RV(r);
+                            p.PlayerPos = RV(r);
+                            p.PlayerRot = RV(r);
+                            e.Trail.Add(p);
+                        }
+
+                        var ledger = r.ReadInt32();
+                        for (var k = 0; k < ledger; k++)
+                        {
+                            e.Ledger.Add(new SpendRec { Cell = RI(r), Name = r.ReadString(), Count = r.ReadInt32() });
+                        }
+
+                        var spots = r.ReadInt32();
+                        for (var k = 0; k < spots; k++)
+                        {
+                            e.SafeSpots.Add(RV(r));
+                        }
+
+                        loaded.Add(e);
+                    }
+
+                    orderCounter = order;
+                    splitCounter = split;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the work order history: {ex.Message}");
+                return;
+            }
+
+            All.AddRange(loaded);
+            foreach (var e in All)
+            {
+                orderCounter = Math.Max(orderCounter, e.Number);
+            }
+
+            Log.Out($"[{TunnelBoringModApi.ModId}] Restored {All.Count} work order(s)");
         }
     }
 }
