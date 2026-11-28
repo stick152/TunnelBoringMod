@@ -249,6 +249,7 @@ namespace TunnelBoringMod
             Hook("btnAdd", AddSegment);
             Hook("btnUpdate", UpdateSegment);
             Hook("btnDel", DeleteSegment);
+            Hook("btnClearRoute", ClearRoute);
             Hook("btnToggle", ToggleSegment);
             Hook("btnUp", () => Move(-1));
             Hook("btnDown", () => Move(1));
@@ -300,7 +301,7 @@ namespace TunnelBoringMod
             LoadText(text, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private const int HistRowsPerPage = 7;
+        private const int HistRowsPerPage = 6;
         private static int histPage;
 
         /// <summary>This player's history entries, newest first (host / single-player: the history lives on the server).</summary>
@@ -323,6 +324,21 @@ namespace TunnelBoringMod
             return list;
         }
 
+        /// <summary>Metres of tunnel that stand (voided work orders do not count).</summary>
+        private static int HistNetMetres(List<UndoHistory.Entry> rows)
+        {
+            var sum = 0;
+            foreach (var r in rows)
+            {
+                if (!r.Undone)
+                {
+                    sum += r.Trail.Count;
+                }
+            }
+
+            return sum;
+        }
+
         private static UndoHistory.Entry HistRow(int slot)
         {
             var rows = HistRows();
@@ -332,10 +348,71 @@ namespace TunnelBoringMod
             return at < rows.Count ? rows[at] : null;
         }
 
+        /// <summary>The state of a work order in a construction firm's words.</summary>
+        private static string HistStatus(UndoHistory.Entry e)
+        {
+            if (e.Undone)
+            {
+                return "VOID (undone)";
+            }
+
+            if (BoringJobs.IsRunning(e.RootId))
+            {
+                return "IN PROGRESS";
+            }
+
+            var o = e.Outcome ?? "";
+            var why = o.IndexOf(": ", StringComparison.Ordinal) >= 0 ? o.Substring(o.IndexOf(": ", StringComparison.Ordinal) + 2) : "";
+            if (why.Length > 26)
+            {
+                why = why.Substring(0, 25) + "...";
+            }
+
+            if (o.StartsWith("Done"))
+            {
+                return "COMPLETE";
+            }
+
+            if (o.StartsWith("Blocked"))
+            {
+                return "SUSPENDED: " + why;
+            }
+
+            if (o.StartsWith("Stopped"))
+            {
+                return "STOPPED";
+            }
+
+            return e.Ended == 0UL ? "IN PROGRESS" : "ENDED";
+        }
+
+        private static string Clock(ulong worldTime)
+        {
+            var t = GameUtils.WorldTimeToElements(worldTime);
+            return "Day " + t.Days + " " + t.Hours.ToString("00") + ":" + t.Minutes.ToString("00");
+        }
+
+        /// <summary>Two lines like a line on a daily work report: work order, date and time, metres, status; then the work (program) and materials used.</summary>
         private static string HistText(UndoHistory.Entry e)
         {
+            var when = Clock(e.Started);
+            if (e.Ended != 0UL && e.Ended >= e.Started)
+            {
+                var end = GameUtils.WorldTimeToElements(e.Ended);
+                when += "-" + end.Hours.ToString("00") + ":" + end.Minutes.ToString("00");
+            }
+
             var p = e.Program ?? "";
-            return (e.Undone ? "[undone] " : "[applied] ") + e.Trail.Count + " m  " + (p.Length > 38 ? p.Substring(0, 37) + "..." : p);
+            var mats = new List<KeyValuePair<string, int>>(e.Totals());
+            mats.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var used = "";
+            for (var i = 0; i < mats.Count && i < 2; i++)
+            {
+                used += (i > 0 ? ", " : "") + mats[i].Value + " " + Localization.Get(mats[i].Key);
+            }
+
+            return "WO-" + e.Number.ToString("000") + "  " + when + "  " + e.Trail.Count + " m  " + HistStatus(e)
+                + "\n[B0AA9C]" + (p.Length > 30 ? p.Substring(0, 29) + "..." : p) + (used.Length > 0 ? "  |  " + used : "") + "[-]";
         }
 
         private void HistoryAct(int slot, bool redo)
@@ -605,7 +682,8 @@ namespace TunnelBoringMod
             var builtIn = BorePresets.All.Length;
             if (presetSel < builtIn)
             {
-                LoadText(BorePresets.All[presetSel].Text, true); // built-in programs leave the machine settings alone
+                ApplyMachine(); // built-in programs use the carrier's own machine settings: a saved preset browsed past a moment ago must not leave its settings behind
+                LoadText(BorePresets.All[presetSel].Text, true);
             }
             else
             {
@@ -621,7 +699,7 @@ namespace TunnelBoringMod
                 LoadText(p.Text, true);
             }
 
-            status = "Loaded preset: " + PresetLabel();
+            status = "Loaded preset: " + PresetLabel() + (presetSel >= builtIn ? ". Its machine settings are in force: tunnel lining " + (tunnelMode == 0 ? "none" : tunnelMode == 1 ? "cobblestone" : "concrete") + ", frames every " + supportEvery + " m, torches every " + torchEvery + " m." : "");
             RefreshBindings();
         }
 
@@ -939,6 +1017,22 @@ namespace TunnelBoringMod
             segs[sel].Disabled = !segs[sel].Disabled;
             draft.Disabled = segs[sel].Disabled;
             status = "Segment " + (sel + 1) + (segs[sel].Disabled ? " is off: the machine skips it." : " is on.");
+            Revalidate();
+            Sync(true);
+        }
+
+        private void ClearRoute()
+        {
+            if (Locked)
+            {
+                status = "The route is read-only while the program runs. Press STOP to edit it.";
+                RefreshBindings();
+                return;
+            }
+
+            segs.Clear();
+            sel = -1;
+            status = "Route cleared.";
             Revalidate();
             Sync(true);
         }
@@ -1291,7 +1385,7 @@ namespace TunnelBoringMod
                 case "tbmhpage":
                     HistRow(0);
                     var allRows = HistRows();
-                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No programs run yet" : "Page " + (histPage + 1) + " of " + Math.Max(1, (allRows.Count + HistRowsPerPage - 1) / HistRowsPerPage) + "  (" + allRows.Count + " programs)";
+                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No work orders yet" : "Page " + (histPage + 1) + " of " + Math.Max(1, (allRows.Count + HistRowsPerPage - 1) / HistRowsPerPage) + "   " + allRows.Count + " work orders, " + HistNetMetres(allRows) + " m net";
                     return true;
                 case "tbmgo":
                     value = (s != null && s.Kind == SegmentKind.Go && s.Dir != GoDir.Manhole && s.Dir != GoDir.ManholeDown) ? "true" : "false";

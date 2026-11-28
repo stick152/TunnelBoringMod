@@ -432,7 +432,7 @@ namespace TunnelBoringMod
             // Showpieces: a slope cannot bend, so each quarter turn is a straight 1:4 (or 1:3) leg followed by a flat 90 degree curve. Checked for self-crossings with 5+ m of rock between levels.
             new Preset { Name = "Descending spiral (3 turns, 36 m down)", Text = "D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8 D1:4x12 R90/8" },
             new Preset { Name = "Ascending spiral (2 turns, 32 m up)", Text = "U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8 U1:3x12 L90/8" },
-            new Preset { Name = "Cloverleaf (4 loops, 24 m down)", Text = "D1:2x12 R270/12 D1:2x12 R270/12 D1:2x12 R270/12 D1:2x12 R270/12" },
+            new Preset { Name = "Cloverleaf (4 leaves, 32 m down)", Text = "D1:2x16 R270/8 D1:2x16 R270/8 D1:2x16 R270/8 D1:2x16 R270/8" },
         };
     }
 }

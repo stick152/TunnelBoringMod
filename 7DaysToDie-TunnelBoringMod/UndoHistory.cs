@@ -28,6 +28,9 @@ namespace TunnelBoringMod
         public sealed class Entry
         {
             public int RootId;
+            public int Number;           // work order number, counted up through the session, never reused
+            public ulong Started, Ended; // game clock (world time) at the start and when the job ended; Ended 0 = not ended yet
+            public string Outcome = "";  // how the job ended: "Done: ...", "Blocked: ...", "Stopped: ..."
             public int CarrierId;
             public Vector3i Console;
             public string Program;
@@ -80,6 +83,22 @@ namespace TunnelBoringMod
         public static int LedgerRoot;
         public static Vector3i LedgerCell;
         private static int splitCounter = -1000;
+        private static int orderCounter;
+
+        /// <summary>Note how a program ended (its root job): the work order is closed with the game clock and the outcome.</summary>
+        public static void Close(int rootId, string outcome)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            foreach (var e in All)
+            {
+                if (e.RootId == rootId)
+                {
+                    e.Ended = world != null ? world.worldTime : 0UL;
+                    e.Outcome = outcome ?? "";
+                    return;
+                }
+            }
+        }
 
         public static int NewSplitId()
         {
@@ -187,7 +206,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var e = new Entry { RootId = job.Id, CarrierId = job.CarrierId, Console = job.ConsolePos, Program = job.Program.ToString(), OwnerId = job.OwnerEntityId };
+            var e = new Entry { RootId = job.Id, Number = ++orderCounter, Started = world.worldTime, CarrierId = job.CarrierId, Console = job.ConsolePos, Program = job.Program.ToString(), OwnerId = job.OwnerEntityId };
             var carrier = job.CarrierId != 0 ? world.GetEntity(job.CarrierId) : null;
             if (carrier != null)
             {

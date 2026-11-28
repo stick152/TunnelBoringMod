@@ -32,6 +32,7 @@ tbmTipToggle,UI,Tooltip,,,"Switch the selected segment on or off. An off segment
 tbmTipDown,UI,Tooltip,,,"Move the selected segment later."
 tbmTipFind,UI,Tooltip,,,"Type part of a preset name or program to narrow the list. Previous and Next then step through the matches only. Blank shows every preset."
 tbmTipSort,UI,Tooltip,,,"Switch between the usual order (built-in first, then yours as saved) and alphabetical order."
+tbmTipClearRoute,UI,Tooltip,,,"Remove every step from the route (the queue on this tab). A paused or stopped job is cleared with CLEAR at the bottom."
 tbmTipPrev,UI,Tooltip,,,"Load the previous preset program."
 tbmTipNext,UI,Tooltip,,,"Load the next preset program."
 tbmTipSavePreset,UI,Tooltip,,,"Save the queue and these machine settings under the name typed above (blank = a numbered name). Saved presets stay on this computer."

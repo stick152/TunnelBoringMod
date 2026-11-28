@@ -1030,6 +1030,7 @@ namespace TunnelBoringMod
             var steady = 0;
             var vehicle = entity as EntityVehicle;
             var groundSeen = float.NaN;
+            var rawGround = float.NaN; // the last floor the ray found at all, whatever its height
             while (Time.time - start < ReadyTimeout)
             {
                 var groundOk = true;
@@ -1038,7 +1039,11 @@ namespace TunnelBoringMod
                     // The block meshes may be flagged ready before their colliders exist: a ray down from the spot must hit the floor at the spot height.
                     float gy;
                     Vector3 gn;
-                    groundOk = CarrierSpike.GroundAt(vehicle, spot - Origin.position, out gy, out gn) && gy + Origin.position.y >= spot.y - 0.5f; // the ray is in local coordinates
+                    // The ray is in local coordinates. The floor may lie a little below the recorded height (natural terrain is smoothed, so the
+                    // recorded spot can float above it): accept a floor up to 1.5 m under the spot, but not one far below (the real floor is not built yet).
+                    var found = CarrierSpike.GroundAt(vehicle, spot - Origin.position, out gy, out gn);
+                    rawGround = found ? gy + Origin.position.y : float.NaN;
+                    groundOk = found && gy + Origin.position.y >= spot.y - 1.5f;
                     groundSeen = groundOk ? gy + Origin.position.y : float.NaN;
                 }
 
@@ -1054,13 +1059,17 @@ namespace TunnelBoringMod
 
             if (steady < 3)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] chunks did not settle within {ReadyTimeout:0}s, placing anyway; floor under the spot {(float.IsNaN(groundSeen) ? "not found" : groundSeen.ToString("0.00"))} for spot y {spot.y:0.00}");
+                Log.Out($"[{TunnelBoringModApi.ModId}] chunks did not settle within {ReadyTimeout:0}s, placing anyway; floor under the spot {(float.IsNaN(groundSeen) ? "not accepted" : groundSeen.ToString("0.00"))}, ray found {(float.IsNaN(rawGround) ? "nothing" : rawGround.ToString("0.00"))}, spot y {spot.y:0.00}");
             }
 
             if (vehicle != null && !float.IsNaN(groundSeen) && groundSeen + 0.1f > spot.y)
             {
                 // The recorded height can lie inside the floor that is there now: set the vehicle just above the floor the ray found (at most 2 m up; the recorded spot already sits at floor level).
                 spot.y = Math.Min(groundSeen + 0.1f, spot.y + 2f);
+            }
+            else if (vehicle != null && !float.IsNaN(groundSeen) && spot.y - groundSeen > 0.5f)
+            {
+                spot.y = groundSeen + 0.1f; // floating above smoothed terrain: set it down on the floor
             }
 
             if (entity != null && !entity.IsDead())
@@ -1326,6 +1335,7 @@ namespace TunnelBoringMod
             Jobs[job.Id] = job;
             UndoHistory.Begin(world, job);
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
             Notify(ownerEntityId, "Boring started: " + program);
         }
 
@@ -1416,6 +1426,7 @@ namespace TunnelBoringMod
 
             UndoHistory.Begin(world, job);
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
             Notify(ownerEntityId, "Boring started: " + program);
         }
 
@@ -1743,6 +1754,7 @@ namespace TunnelBoringMod
             {
                 job.State = JobState.Stopped; // kept: Resume continues where it left off, Clear discards it
                 job.Reason = "stopped by the player";
+                UndoHistory.Close(job.Id, "Stopped: stopped by the player");
                 job.WaitForId = 0;
             }
 
@@ -2000,8 +2012,20 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>True while the program with this root job id is still running or paused (not finished, stopped or blocked).</summary>
+        public static bool IsRunning(int rootId)
+        {
+            BoreJob job;
+            return Jobs.TryGetValue(rootId, out job) && (job.State == JobState.Running || job.State == JobState.Paused);
+        }
+
         private static void Finish(BoreJob job, JobState state, string reason)
         {
+            if (job.ParentId == 0)
+            {
+                UndoHistory.Close(job.Id, state + ": " + reason);
+            }
+
             if (job.CarrierId != 0 && job.ParentId == 0)
             {
                 EnsureCarryLoaded();

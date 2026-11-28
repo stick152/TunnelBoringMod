@@ -34,14 +34,15 @@
 				<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<label depth="3" name="lblQueue" pos="20,-12" width="590" height="182" font_size="22" text="{tbmqueue}" />
 				<rect name="grpEdit" depth="3" pos="0,0" width="640" height="420" visible="{tbmedit}">
-				<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="70" height="34" caption="&lt; Seg" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegPrev" />
-				<simplebutton name="btnSegNext" depth="3" pos="87,-204" width="70" height="34" caption="Seg &gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegNext" />
-				<simplebutton name="btnAdd" depth="3" pos="162,-204" width="70" height="34" caption="Add" font_size="20" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAdd" />
-				<simplebutton name="btnUpdate" depth="3" pos="237,-204" width="70" height="34" caption="Update" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUpdate" />
-				<simplebutton name="btnDel" depth="3" pos="312,-204" width="70" height="34" caption="Delete" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
-				<simplebutton name="btnToggle" depth="3" pos="387,-204" width="70" height="34" caption="On/Off" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
-				<simplebutton name="btnUp" depth="3" pos="462,-204" width="70" height="34" caption="Up" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
-				<simplebutton name="btnDown" depth="3" pos="537,-204" width="70" height="34" caption="Down" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
+				<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="64" height="34" caption="&lt; Seg" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegPrev" />
+				<simplebutton name="btnSegNext" depth="3" pos="81,-204" width="64" height="34" caption="Seg &gt;" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegNext" />
+				<simplebutton name="btnAdd" depth="3" pos="150,-204" width="64" height="34" caption="Add" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAdd" />
+				<simplebutton name="btnUpdate" depth="3" pos="219,-204" width="64" height="34" caption="Update" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUpdate" />
+				<simplebutton name="btnDel" depth="3" pos="288,-204" width="64" height="34" caption="Delete" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
+				<simplebutton name="btnToggle" depth="3" pos="357,-204" width="64" height="34" caption="On/Off" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
+				<simplebutton name="btnUp" depth="3" pos="426,-204" width="64" height="34" caption="Up" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
+				<simplebutton name="btnDown" depth="3" pos="495,-204" width="64" height="34" caption="Down" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
+				<simplebutton name="btnClearRoute" depth="3" pos="564,-204" width="64" height="34" caption="Clear" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClearRoute" />
 
 				<!-- selected segment -->
 				<label depth="3" pos="12,-252" width="150" height="30" font_size="24" color="214,160,40,255" text="Type" />
@@ -133,41 +134,36 @@
 					<label depth="3" pos="14,-10" width="150" height="30" font_size="22" color="214,160,40,255" text="Undo scope" />
 					<combobox depth="3" name="cbxUndo" tooltip_key="tbmTip_cbxUndo" pos="170,-6" width="260" height="36" type="ComboBoxInt" value_min="0" value_max="6" value_increment="1" value_wrap="true" />
 					<sprite depth="2" pos="12,-78" width="616" height="280" sprite="menu_empty" color="25,23,20,255" type="sliced" />
-					<label depth="3" pos="14,-48" width="610" height="28" font_size="20" color="176,170,156,255" text="Programs this session, newest first. UNDO takes back the scope above; REDO digs it again." />
-					<rect depth="3" pos="0,-84" width="640" height="36" visible="{tbmhshow0}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow0}" />
-						<simplebutton name="btnHUndo0" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo0}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo0" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo0}" tooltip_key="tbmTipHRedo" />
+					<label depth="3" pos="14,-48" width="610" height="28" font_size="20" color="176,170,156,255" text="Work orders this session, newest first. UNDO voids the scope above; REDO digs it again." />
+					<rect depth="3" pos="0,-84" width="640" height="44" visible="{tbmhshow0}">
+						<label depth="4" pos="22,-2" width="490" height="42" font_size="18" text="{tbmhrow0}" />
+						<simplebutton name="btnHUndo0" depth="4" pos="524,-4" width="96" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo0}" tooltip_key="tbmTipHUndo" />
+						<simplebutton name="btnHRedo0" depth="4" pos="524,-4" width="96" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo0}" tooltip_key="tbmTipHRedo" />
 					</rect>
-					<rect depth="3" pos="0,-122" width="640" height="36" visible="{tbmhshow1}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow1}" />
-						<simplebutton name="btnHUndo1" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo1}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo1" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo1}" tooltip_key="tbmTipHRedo" />
+					<rect depth="3" pos="0,-128" width="640" height="44" visible="{tbmhshow1}">
+						<label depth="4" pos="22,-2" width="490" height="42" font_size="18" text="{tbmhrow1}" />
+						<simplebutton name="btnHUndo1" depth="4" pos="524,-4" width="96" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo1}" tooltip_key="tbmTipHUndo" />
+						<simplebutton name="btnHRedo1" depth="4" pos="524,-4" width="96" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo1}" tooltip_key="tbmTipHRedo" />
 					</rect>
-					<rect depth="3" pos="0,-160" width="640" height="36" visible="{tbmhshow2}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow2}" />
-						<simplebutton name="btnHUndo2" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo2}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo2" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo2}" tooltip_key="tbmTipHRedo" />
+					<rect depth="3" pos="0,-172" width="640" height="44" visible="{tbmhshow2}">
+						<label depth="4" pos="22,-2" width="490" height="42" font_size="18" text="{tbmhrow2}" />
+						<simplebutton name="btnHUndo2" depth="4" pos="524,-4" width="96" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo2}" tooltip_key="tbmTipHUndo" />
+						<simplebutton name="btnHRedo2" depth="4" pos="524,-4" width="96" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo2}" tooltip_key="tbmTipHRedo" />
 					</rect>
-					<rect depth="3" pos="0,-198" width="640" height="36" visible="{tbmhshow3}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow3}" />
-						<simplebutton name="btnHUndo3" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo3}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo3" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo3}" tooltip_key="tbmTipHRedo" />
+					<rect depth="3" pos="0,-216" width="640" height="44" visible="{tbmhshow3}">
+						<label depth="4" pos="22,-2" width="490" height="42" font_size="18" text="{tbmhrow3}" />
+						<simplebutton name="btnHUndo3" depth="4" pos="524,-4" width="96" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo3}" tooltip_key="tbmTipHUndo" />
+						<simplebutton name="btnHRedo3" depth="4" pos="524,-4" width="96" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo3}" tooltip_key="tbmTipHRedo" />
 					</rect>
-					<rect depth="3" pos="0,-236" width="640" height="36" visible="{tbmhshow4}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow4}" />
-						<simplebutton name="btnHUndo4" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo4}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo4" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo4}" tooltip_key="tbmTipHRedo" />
+					<rect depth="3" pos="0,-260" width="640" height="44" visible="{tbmhshow4}">
+						<label depth="4" pos="22,-2" width="490" height="42" font_size="18" text="{tbmhrow4}" />
+						<simplebutton name="btnHUndo4" depth="4" pos="524,-4" width="96" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo4}" tooltip_key="tbmTipHUndo" />
+						<simplebutton name="btnHRedo4" depth="4" pos="524,-4" width="96" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo4}" tooltip_key="tbmTipHRedo" />
 					</rect>
-					<rect depth="3" pos="0,-274" width="640" height="36" visible="{tbmhshow5}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow5}" />
-						<simplebutton name="btnHUndo5" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo5}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo5" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo5}" tooltip_key="tbmTipHRedo" />
-					</rect>
-					<rect depth="3" pos="0,-312" width="640" height="36" visible="{tbmhshow6}">
-						<label depth="4" pos="22,-3" width="440" height="30" font_size="20" text="{tbmhrow6}" />
-						<simplebutton name="btnHUndo6" depth="4" pos="470,-1" width="150" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo6}" tooltip_key="tbmTipHUndo" />
-						<simplebutton name="btnHRedo6" depth="4" pos="470,-1" width="150" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo6}" tooltip_key="tbmTipHRedo" />
+					<rect depth="3" pos="0,-304" width="640" height="44" visible="{tbmhshow5}">
+						<label depth="4" pos="22,-2" width="490" height="42" font_size="18" text="{tbmhrow5}" />
+						<simplebutton name="btnHUndo5" depth="4" pos="524,-4" width="96" height="34" caption="UNDO" font_size="20" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhundo5}" tooltip_key="tbmTipHUndo" />
+						<simplebutton name="btnHRedo5" depth="4" pos="524,-4" width="96" height="34" caption="REDO" font_size="20" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmhredo5}" tooltip_key="tbmTipHRedo" />
 					</rect>
 					<simplebutton name="btnHNewer" depth="3" pos="12,-364" width="150" height="38" caption="&lt; NEWER" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipHNewer" />
 					<label depth="3" pos="170,-370" width="300" height="30" font_size="22" justify="center" text="{tbmhpage}" />
