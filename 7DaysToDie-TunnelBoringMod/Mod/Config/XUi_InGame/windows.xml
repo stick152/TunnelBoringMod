@@ -208,7 +208,8 @@
 					</rect>
 					<sprite depth="2" pos="12,-240" width="616" height="116" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<label depth="3" pos="22,-244" width="596" height="110" font_size="18" text="{tbmrdetail}" />
-					<textfield depth="3" name="txtProjectName" pos="12,-324" width="616" height="40" font_size="24" character_limit="40" justify="left" tooltip_key="tbmTipRName" />
+					<textfield depth="3" name="txtProjectName" pos="12,-324" width="400" height="40" font_size="24" character_limit="40" justify="left" tooltip_key="tbmTipRName" />
+					<simplebutton name="btnRMap" depth="3" pos="432,-324" width="196" height="40" caption="MAP" font_size="22" defaultcolor="96,168,224,255" hovercolor="140,196,236,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRMap" />
 					<simplebutton name="btnRRename" depth="3" pos="12,-372" width="196" height="38" caption="RENAME" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRRename" />
 					<simplebutton name="btnRUse" depth="3" pos="222,-372" width="196" height="38" caption="USE" font_size="22" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRUse" />
 					<simplebutton name="btnRNew" depth="3" pos="432,-372" width="196" height="38" caption="NEW PROJECT" font_size="22" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRNew" />

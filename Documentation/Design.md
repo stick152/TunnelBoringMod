@@ -161,7 +161,7 @@ First slice built: projects, alignments and sections with chainage, saved per sa
 - How much to keep: a long-lived save could collect many thousands of sections, so records of fully lined, long-finished sections may be summarised.
 - Naming of the other record kinds (alignments, sections, assets) by the player: free text names on top of the ids, or ids only.
 
-## Route map and survey (draft, 2026-11-28, nothing built yet)
+## Route map and survey (draft, 2026-11-28; the map is now built on the game's own map, see "Route map on the game's map" below, which supersedes the rendering and window parts of this section)
 An engineer's view of the works: where each alignment runs, how it climbs and how much rock is above it. It answers different questions from the game's M map (the world), so it does **not** replace the M key (which would clash with other map mods). It is a mod window opened from the console, later also from the handheld tablet; a key binding to open it can be added without redesign.
 
 ### Views
@@ -185,3 +185,28 @@ The current program is walked offline with the existing `PathWalker` (no digging
 - Window or seventh tab: leaning to a separate, larger window opened from the Records tab and the console.
 - Chainage is still counted in steps; the plan view may show a small mismatch with metres on diagonals until arc length is used.
 - How much of a long project to keep drawn: simplify or merge old fully lined sections when zoomed out.
+
+## Route map on the game's map (revised 2026-11-28)
+The first idea (our own map window, then a pane in the Records tab) was dropped: it was cramped and needed hand-built pan, zoom, keyboard, mouse and controller input. The game's own map (the M key) already has all of that, plus waypoints, so the route map lives on it.
+
+### Built
+- **Route layer** (`RouteMap.cs`, built 2026-11-28, verified on screen): one transparent texture under the map's icons, drawn from the project records (every section's bored cells), kept in step with the map's pan and zoom through a Harmony postfix on `XUiC_MapArea.Update`. The world-to-screen mapping is the map's own (`(x - mapMiddlePosPixel.x) * 2.1190476 / zoomScale + cTexMiddle.x`; the game's `worldPosToScreenPos` is private, its inputs are public). Line weight follows the zoom; chainage marks every 10 m and larger every 50 m; green squares at route starts; undone work is dim and dashed; sections recorded before the polylines are a dashed straight guess. The Records tab has a MAP button that closes the tablet and opens the map centred on the selected project and zoomed to fit. Host and single player only, as the records are.
+
+### Planning pins (to do)
+- A pin is a normal saved game waypoint named `TBM 1`, `TBM 2`, ... in order, with a TBM icon. They show in the player's waypoint list (rename, delete, compass tracking and sharing come free). The game allows one *quick* waypoint but any number of saved ones.
+- **Menu entries:** the right-click (keyboard) or A (controller) popup on the map, `mapAreaSetWaypoint` in the game's `windows.xml`, is a two-row list wired only to its first two children. A mod patch can append rows and enlarge the window; a Harmony postfix on `XUiC_MapPopupList.Init` attaches our handlers. Planned entries: **TBM PIN** (adds the next pin of the working route at the clicked spot, no icon picker, no name dialog; the click position comes from the map's screen-to-world mapping, as `OnWaypointCreated` does) and **TBM CLEAR PINS**. Guard against a game update that reorders that window.
+- **Icon:** mods can ship UI sprites (`ModManager` loads a mod's `UIAtlases` folder); to be tested. Fallback: an existing game symbol.
+- **Data popups:** the map already finds the nearest nav object under the cursor (`closestMouseOverNavObject`, 20 px, also for the controller cursor) and enlarges its icon. A new small window and controller (`XUiC_TbmPinInfo`) shows the pin's facts next to it when it is one of ours (number and role, bearing and distance to the next pin, grade, ground height, cover, estimated materials). Over a route line the map has no hit test, so we add one (a lookup of the recorded cells near the cursor): chainage, section, work order, ground depth. A left click on one of our pins opens the detail popup instead of toggling its compass visibility (a prefix patch for our pins only).
+- Multiplayer: waypoints are per player; the records and survey live on the host. A client's pins need to reach the host (later).
+
+### Profile view by map mode (to do)
+- **Idea (from the player):** use the map itself for the side view. A toggle (menu entry, later a key) saves the map position and moves the view to a blank corner of the world map where our profile image sits on an opaque background. Along the image, east is chainage and north is elevation, so panning, scroll and controller zoom, and the keyboard keys all work with no input code of our own. Switching back restores the plan view.
+- The map scales both axes equally, so the image stretches the vertical axis (vertical exaggeration, to be tuned, about 4 times, adjustable, labelled).
+- The coordinate readout would show nonsense there; patch it to show chainage and elevation under the cursor.
+- **Fog of war:** reveal only what is known (dug stretches, surveyed stretches of proposed routes); the rest stays fogged.
+- **Data:** the world heightmap is on disk as `dtm.raw` (16 bit, width times height values; the game converts a value to metres with `255 / 65535`) and in memory through `World.GetHeightAt(x, z)`, which reads the terrain generator and needs no loaded chunk. It is the natural terrain: player digging, building and the levelling under points of interest are not in it, so loaded chunks use the real surface (`GetHeight`) and the heightmap fills in elsewhere. The bedrock layer is a fixed line (the mod already stays above y=3). Ore, water and caves need real voxel sampling: that is the survey, where chunks must load.
+- **Linked plan and profile** (a marker moving in both views) is not possible in this mode, since only one is shown; a later strip could do it at the cost of our own input handling.
+- To verify: that the chosen corner is blank and unclamped on a normal world, and the feel of pan and zoom there.
+
+### Survey and the three routes (later)
+From two endpoints (pins) the survey proposes up to three routes (fastest, most minerals, safest or cheapest, as in the roadmap), each drawn in its own colour on the map and as its own line in the profile, with the program written for the one chosen. The dry-run preview (walking the program offline with `PathWalker`) draws a ghost line in the plan layer.

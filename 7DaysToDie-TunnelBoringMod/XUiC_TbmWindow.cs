@@ -304,6 +304,14 @@ namespace TunnelBoringMod
                 Hook("btnRSel" + row, () => { var picked = RecRow(slot); if (picked != null) { recSel = picked.Code; if (projectName != null) { projectName.Text = picked.Name; } } RefreshBindings(); });
             }
 
+            Hook("btnRMap", () =>
+            {
+                if (!RouteMap.OpenAt(xui, RecSelected()))
+                {
+                    status = "Nothing is recorded in that project yet, or the records live on the host.";
+                    RefreshBindings();
+                }
+            });
             Hook("btnRNewer", () => { recPage = Math.Max(0, recPage - 1); RefreshBindings(); });
             Hook("btnROlder", () => { recPage++; RefreshBindings(); });
             Hook("btnRRename", () =>

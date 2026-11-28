@@ -28,6 +28,7 @@ tbmTipRRename,UI,Tooltip,,,"Give the selected project the name typed below. Its 
 tbmTipRUse,UI,Tooltip,,,"File new carrier programs under the selected project."
 tbmTipRNew,UI,Tooltip,,,"Start a new project with the name typed below and file new programs under it."
 tbmTipHBack,UI,Tooltip,,,"Back to the list of work orders."
+tbmTipRMap,UI,Tooltip,,,"Open the map at this project. The routes show on the map (M) as coloured lines."
 tbmTipHNewer,UI,Tooltip,,,"Newer programs."
 tbmTipHOlder,UI,Tooltip,,,"Older programs."
 tbmTipSegPrev,UI,Tooltip,,,"Select the previous segment."
