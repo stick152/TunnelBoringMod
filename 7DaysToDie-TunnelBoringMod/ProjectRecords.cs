@@ -30,6 +30,9 @@ namespace TunnelBoringMod
         public Vector3i Start, End;
         public int WorkOrder;
         public bool Void;
+
+        /// <summary>The cells bored in this section, one per step, in order (the first is the cell after <see cref="Start"/>). Empty for sections recorded before the route map.</summary>
+        public readonly List<Vector3i> Points = new List<Vector3i>();
     }
 
     /// <summary>
@@ -108,6 +111,10 @@ namespace TunnelBoringMod
                             Start = new Vector3i(int.Parse(f[6]), int.Parse(f[7]), int.Parse(f[8])), End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
                             WorkOrder = int.Parse(f[12]), Void = f.Length > 13 && f[13] == "1"
                         });
+                        if (f.Length > 14)
+                        {
+                            DecodePoints(Sections[Sections.Count - 1], f[14]);
+                        }
                     }
                 }
             }
@@ -115,6 +122,79 @@ namespace TunnelBoringMod
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the project records: {e.Message}");
             }
+        }
+
+        /// <summary>
+        /// The cells of a section as run-length coded steps from its start cell: "1,0,0*12;0,1,0*3" is twelve steps of +x then three of +y.
+        /// A straight leg costs a few characters however long it is.
+        /// </summary>
+        private static string EncodePoints(Section s)
+        {
+            var sb = new StringBuilder();
+            var prev = s.Start;
+            var run = default(Vector3i);
+            var count = 0;
+            foreach (var p in s.Points)
+            {
+                var d = p - prev;
+                prev = p;
+                if (count > 0 && d == run)
+                {
+                    count++;
+                    continue;
+                }
+
+                if (count > 0)
+                {
+                    sb.Append(run.x).Append(',').Append(run.y).Append(',').Append(run.z).Append('*').Append(count).Append(';');
+                }
+
+                run = d;
+                count = 1;
+            }
+
+            if (count > 0)
+            {
+                sb.Append(run.x).Append(',').Append(run.y).Append(',').Append(run.z).Append('*').Append(count).Append(';');
+            }
+
+            return sb.ToString();
+        }
+
+        private static void DecodePoints(Section s, string text)
+        {
+            var cur = s.Start;
+            foreach (var run in text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var star = run.IndexOf('*');
+                var xyz = run.Substring(0, star).Split(',');
+                var d = new Vector3i(int.Parse(xyz[0]), int.Parse(xyz[1]), int.Parse(xyz[2]));
+                var n = int.Parse(run.Substring(star + 1));
+                for (var i = 0; i < n; i++)
+                {
+                    cur += d;
+                    s.Points.Add(cur);
+                }
+            }
+        }
+
+        /// <summary>Number of cells and the lowest and highest cell height of a section (for the console report).</summary>
+        private static string Shape(Section s)
+        {
+            if (s.Points.Count == 0)
+            {
+                return "no route";
+            }
+
+            var lo = int.MaxValue;
+            var hi = int.MinValue;
+            foreach (var p in s.Points)
+            {
+                lo = Math.Min(lo, p.y);
+                hi = Math.Max(hi, p.y);
+            }
+
+            return s.Points.Count + " cells, y " + lo + (hi != lo ? " to " + hi : "");
         }
 
         public static void SaveIfDirty()
@@ -146,7 +226,7 @@ namespace TunnelBoringMod
                 {
                     sb.Append("S\t").Append(s.Id).Append('\t').Append(s.Alignment).Append('\t').Append(s.From).Append('\t').Append(s.To).Append('\t').Append(s.Kind).Append('\t')
                         .Append(s.Start.x).Append('\t').Append(s.Start.y).Append('\t').Append(s.Start.z).Append('\t')
-                        .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\n');
+                        .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\t').Append(EncodePoints(s)).Append('\n');
                 }
 
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
@@ -369,6 +449,8 @@ namespace TunnelBoringMod
                 entry.CurSection.End = cell;
             }
 
+            entry.CurSection.Points.Add(cell);
+
             al.Length = chain;
             al.EndCell = cell;
             dirty = true;
@@ -413,6 +495,15 @@ namespace TunnelBoringMod
                 else if (s.From >= start && s.From < end && s.To > end && !entry.Undone)
                 {
                     s.To = end;
+                    var keep = s.To - s.From;
+                    if (s.Points.Count > keep && keep >= 0)
+                    {
+                        s.Points.RemoveRange(keep, s.Points.Count - keep);
+                        if (keep > 0)
+                        {
+                            s.End = s.Points[keep - 1];
+                        }
+                    }
                 }
             }
 
@@ -489,7 +580,7 @@ namespace TunnelBoringMod
                         var s = Sections[i];
                         if (s.Alignment == a.Id)
                         {
-                            sb.Insert(sb.Length, "        " + s.Id + "  " + Chain(s.From) + " to " + Chain(s.To) + "  " + s.Kind + "  WO-" + s.WorkOrder.ToString("000") + (s.Void ? "  VOID" : "") + "\n");
+                            sb.Insert(sb.Length, "        " + s.Id + "  " + Chain(s.From) + " to " + Chain(s.To) + "  " + s.Kind + "  WO-" + s.WorkOrder.ToString("000") + "  " + Shape(s) + (s.Void ? "  VOID" : "") + "\n");
                             shown++;
                         }
                     }
