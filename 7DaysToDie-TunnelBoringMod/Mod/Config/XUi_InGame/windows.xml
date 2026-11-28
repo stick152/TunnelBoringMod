@@ -184,5 +184,38 @@
 				<simplebutton name="btnClose" depth="3" pos="328,-604" width="300" height="38" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClose" />
 			</rect>
 		</window>
+		<window name="windowTbmHelp" width="660" height="560" pos="-330, 300" controller="TunnelBoringMod.TbmHelp, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+			<rect name="header" height="43" depth="1">
+				<sprite depth="1" pos="0,0" width="660" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<label depth="3" pos="14,-6" width="630" height="32" font_size="30" color="30,27,22,255" text="TUNNEL BORING MACHINE - HELP" />
+			</rect>
+			<rect name="content" pos="0,-46" height="514" depth="1">
+				<sprite depth="0" pos="0,0" width="660" height="514" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+				<sprite depth="9" pos="0,0" width="660" height="514" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+				<sprite depth="4" pos="8,-12" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon0}" />
+				<simplebutton name="btnTopic0" depth="3" pos="16,-12" width="196" height="42" caption="Overview" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-62" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon1}" />
+				<simplebutton name="btnTopic1" depth="3" pos="16,-62" width="196" height="42" caption="Writing a route" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-112" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon2}" />
+				<simplebutton name="btnTopic2" depth="3" pos="16,-112" width="196" height="42" caption="Slopes and turns" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-162" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon3}" />
+				<simplebutton name="btnTopic3" depth="3" pos="16,-162" width="196" height="42" caption="Manholes" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-212" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon4}" />
+				<simplebutton name="btnTopic4" depth="3" pos="16,-212" width="196" height="42" caption="Supplies" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-262" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon5}" />
+				<simplebutton name="btnTopic5" depth="3" pos="16,-262" width="196" height="42" caption="Undo and history" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-312" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon6}" />
+				<simplebutton name="btnTopic6" depth="3" pos="16,-312" width="196" height="42" caption="Presets" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-362" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon7}" />
+				<simplebutton name="btnTopic7" depth="3" pos="16,-362" width="196" height="42" caption="Tips" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="2" pos="224,-12" width="424" height="440" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+				<label depth="3" name="lblHelpTitle" pos="236,-18" width="400" height="32" font_size="26" color="214,160,40,255" text="{tbmhelptitle}" />
+				<label depth="3" name="lblHelpText" pos="236,-56" width="404" height="390" font_size="19" text="{tbmhelptext}" />
+				<simplebutton name="btnClose" depth="3" pos="224,-460" width="424" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+			</rect>
+		</window>
 	</append>
+	<insertAfter xpath="/windows/window[@name='ingameMenu']/grid[@name='buttons']/simplebutton[@name='btnHelp']">
+		<simplebutton name="btnTbm" depth="3" width="250" height="46" caption="TBM Help" font_size="34" />
+	</insertAfter>
 </configs>
