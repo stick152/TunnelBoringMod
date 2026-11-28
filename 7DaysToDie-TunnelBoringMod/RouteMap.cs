@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
@@ -95,6 +96,27 @@ namespace TunnelBoringMod
             {
                 if (area == null || area.windowGroup == null || !area.windowGroup.isShowing || area.transformSpritesParent == null)
                 {
+                    if (profile)
+                    {
+                        profile = false; // the map closed: it opens on the plan again
+                        if (profRoot != null)
+                        {
+                            profRoot.SetActive(false);
+                        }
+                    }
+
+                    return;
+                }
+
+                if (Input.GetKeyDown(KeyCode.F8) && !PopupOpen(area))
+                {
+                    ToggleProfile(area);
+                }
+
+                if (profile)
+                {
+                    Hide();
+                    ShowProfile(area);
                     return;
                 }
 
@@ -140,6 +162,170 @@ namespace TunnelBoringMod
                     Log.Warning($"[{TunnelBoringModApi.ModId}] Route map: {ex}");
                 }
             }
+        }
+
+        // ---- profile mode (spike) ----
+        // The map view is moved to a blank corner of the world map where a profile image sits: east is chainage, north is elevation (stretched).
+        private const int Exag = 4;
+        private const int Margin = 150;
+        private const int Length = 500;
+        private static bool profile;
+        private static Vector2 savedMid;
+        private static float savedZoom;
+        private static GameObject profRoot;
+        private static UITexture profWidget;
+        private static Texture2D profTex;
+        private static double profX0, profZ0;
+        private static int profW, profH;
+        private static readonly MethodInfo CursorToWorld = AccessTools.Method(typeof(XUiC_MapArea), "screenPosToWorldPos");
+
+        private static bool PopupOpen(XUiC_MapArea area)
+        {
+            var w = area.xui.GetWindow("mapAreaEnterWaypointName");
+            return w != null && w.IsVisible;
+        }
+
+        private static void ToggleProfile(XUiC_MapArea area)
+        {
+            var world = GameManager.Instance.World;
+            if (profile)
+            {
+                profile = false;
+                if (profRoot != null)
+                {
+                    profRoot.SetActive(false);
+                }
+
+                area.PositionMapAt(new Vector3(savedMid.x, 0f, savedMid.y));
+                area.mapMiddlePosPixel = savedMid;
+                area.zoomScale = area.targetZoomScale = savedZoom;
+                signature = ""; // repaint the plan layer
+                return;
+            }
+
+            var player = area.xui.playerUI.entityPlayer;
+            if (world == null || player == null)
+            {
+                return;
+            }
+
+            savedMid = area.mapMiddlePosPixel;
+            savedZoom = area.targetZoomScale;
+            var corner = world.ClampToValidWorldPosForMap(new Vector2(-1e7f, -1e7f));
+            profX0 = corner.x + 100;
+            profZ0 = corner.y + 100;
+
+            // the natural ground along a line east from the player, from the world heightmap (no chunk needs to be loaded)
+            var x0 = Mathf.FloorToInt(player.position.x);
+            var z0 = Mathf.FloorToInt(player.position.z);
+            var surface = new float[Length + 1];
+            var top = 0f;
+            for (var i = 0; i <= Length; i++)
+            {
+                surface[i] = world.GetHeightAt(x0 + i, z0);
+                top = Mathf.Max(top, surface[i]);
+            }
+
+            profW = Length + 2 * Margin;
+            profH = Math.Min(2000, (int)(top * Exag) + 2 * Margin);
+            if (profTex == null || profTex.width != profW || profTex.height != profH)
+            {
+                if (profTex != null)
+                {
+                    UnityEngine.Object.Destroy(profTex);
+                }
+
+                profTex = new Texture2D(profW, profH, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.Profile" };
+            }
+
+            var buf = new Color32[profW * profH];
+            var sky = new Color32(34, 36, 42, 255);
+            var rock = new Color32(96, 78, 58, 255);
+            var bed = new Color32(70, 70, 76, 255);
+            var line = new Color32(240, 236, 220, 255);
+            var gridc = new Color32(52, 54, 62, 255);
+            for (var i = 0; i < buf.Length; i++)
+            {
+                buf[i] = sky;
+            }
+
+            var floorY = Mathf.Max(6f, surface[0] - 12f);
+            var roofY = floorY + 4f;
+            for (var c = 0; c <= Length; c++)
+            {
+                var px = Margin + c;
+                var ys = Margin + (int)(surface[c] * Exag);
+                for (var py = Margin; py < ys && py < profH; py++)
+                {
+                    var e = (py - Margin) / (float)Exag;
+                    var thin = surface[c] - roofY < 3f;
+                    buf[py * profW + px] = e < 3f ? bed : (e >= floorY && e <= roofY ? new Color32(20, 18, 16, 255) : (thin && e > roofY ? new Color32(150, 60, 50, 255) : rock));
+                }
+
+                if (ys >= 0 && ys < profH)
+                {
+                    buf[ys * profW + px] = line;
+                }
+
+                var fy = Margin + (int)(floorY * Exag);
+                var ry = Margin + (int)(roofY * Exag);
+                buf[fy * profW + px] = new Color32(255, 190, 40, 255);
+                buf[ry * profW + px] = new Color32(255, 190, 40, 255);
+            }
+
+            // grid: every 10 m of elevation, every 50 m of chainage
+            for (var e = 0; e * Exag + Margin < profH; e += 10)
+            {
+                for (var px = Margin; px <= Margin + Length; px += 2)
+                {
+                    buf[(Margin + e * Exag) * profW + px] = gridc;
+                }
+            }
+
+            for (var c = 0; c <= Length; c += 50)
+            {
+                for (var py = Margin; py < profH - Margin / 2; py += 2)
+                {
+                    buf[py * profW + Margin + c] = gridc;
+                }
+            }
+
+            profTex.SetPixels32(buf);
+            profTex.Apply();
+            profile = true;
+            area.PositionMapAt(new Vector3((float)(profX0 + profW / 2.0), 0f, (float)(profZ0 + profH / 2.0)));
+            area.zoomScale = area.targetZoomScale = 2.5f;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Profile spike: corner {corner.x},{corner.y}, image {profW}x{profH}, top {top:0.0} m, start surface {surface[0]:0.0} m");
+        }
+
+        private static void ShowProfile(XUiC_MapArea area)
+        {
+            if (profRoot == null)
+            {
+                profRoot = new GameObject("TunnelBoringModProfile");
+                profRoot.layer = area.transformSpritesParent.gameObject.layer;
+                profRoot.transform.SetParent(area.transformSpritesParent, false);
+                profWidget = profRoot.AddComponent<UITexture>();
+                profWidget.depth = 0;
+            }
+
+            profRoot.SetActive(true);
+            profWidget.mainTexture = profTex;
+            var k = PixelsPerMetre / area.zoomScale;
+            profWidget.width = Math.Max(1, (int)Math.Round(profW * k));
+            profWidget.height = Math.Max(1, (int)Math.Round(profH * k));
+            var cx = profX0 + profW / 2.0;
+            var cz = profZ0 + profH / 2.0;
+            profRoot.transform.localPosition = new Vector3(
+                (float)((cx - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x),
+                (float)((cz - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
+
+            // the readout under the cursor: chainage and elevation, not world coordinates
+            var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
+            var at = (Vector3)CursorToWorld.Invoke(area, new object[] { (Vector3)cursor, false });
+            var chain = at.x - (profX0 + Margin);
+            var elev = (at.z - (profZ0 + Margin)) / Exag;
+            area.uiLblCursorPos.Text = "chainage " + chain.ToString("0") + " m   elevation " + elev.ToString("0.0") + " m   (x" + Exag + " vertical)";
         }
 
         private static void Hide()
