@@ -1,3 +1,5 @@
+using Audio;
+using Platform;
 using HarmonyLib;
 
 namespace TunnelBoringMod
@@ -34,6 +36,32 @@ namespace TunnelBoringMod
                 };
             }
 
+            var pin = list.GetChildById("optTbmPin");
+            if (pin != null)
+            {
+                pin.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        PlacePin(area);
+                    }
+                };
+            }
+
+            var clear = list.GetChildById("optTbmClear");
+            if (clear != null)
+            {
+                clear.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        ClearPins(area);
+                    }
+                };
+            }
+
             var next = list.GetChildById("optTbmNext");
             if (next != null)
             {
@@ -47,6 +75,74 @@ namespace TunnelBoringMod
                     }
                 };
             }
+        }
+
+        private const string PinPrefix = "TBM ";
+        private const string PinIcon = "ui_game_symbol_map_cave";
+
+        private static bool IsPin(Waypoint w)
+        {
+            return w.name.Text != null && w.name.Text.StartsWith(PinPrefix);
+        }
+
+        /// <summary>A saved waypoint named "TBM n" where the popup was opened. Not in the profile, where the map does not show the world.</summary>
+        private static void PlacePin(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            if (RouteProfile.Active)
+            {
+                GameManager.ShowTooltip(GameManager.Instance.World.GetPrimaryPlayer(), "Pins go on the plan view: switch with TBM PLAN first.");
+                return;
+            }
+
+            var player = area.xui.playerUI.entityPlayer;
+            var number = 1;
+            foreach (var w in player.Waypoints.Collection.list)
+            {
+                if (IsPin(w) && int.TryParse(w.name.Text.Substring(PinPrefix.Length), out var k) && k >= number)
+                {
+                    number = k + 1;
+                }
+            }
+
+            var wp = new Waypoint();
+            wp.pos = World.worldToBlockPos(area.screenPosToWorldPos(area.nextMarkerMousePosition, true));
+            wp.icon = PinIcon;
+            wp.name.Update(PinPrefix + number, PlatformManager.MultiPlatform.User.PlatformUserId);
+            player.Waypoints.Collection.Add(wp);
+            wp.navObject = NavObjectManager.Instance.RegisterNavObject("waypoint", wp.pos.ToVector3(), wp.icon);
+            wp.navObject.IsActive = false;
+            wp.navObject.name = wp.name.Text;
+            var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
+            if (list != null)
+            {
+                list.UpdateWaypointsList();
+            }
+
+            Manager.PlayInsidePlayerHead("ui_waypoint_add");
+        }
+
+        private static void ClearPins(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            var player = area.xui.playerUI.entityPlayer;
+            var gone = player.Waypoints.Collection.list.FindAll(IsPin);
+            foreach (var w in gone)
+            {
+                player.Waypoints.Collection.Remove(w);
+                if (w.navObject != null)
+                {
+                    NavObjectManager.Instance.UnRegisterNavObject(w.navObject);
+                }
+            }
+
+            var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
+            if (list != null)
+            {
+                list.UpdateWaypointsList();
+            }
+
+            Manager.PlayInsidePlayerHead(gone.Count > 0 ? "ui_waypoint_delete" : "ui_denied");
         }
 
         /// <summary>The popup opens: the first entry reads PLAN while the profile shows, PROFILE otherwise.</summary>
