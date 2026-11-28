@@ -34,7 +34,7 @@ namespace TunnelBoringMod
         private bool syncing;
         private bool needRefresh;
 
-        private XUiC_TextInput program, presetName, presetFind;
+        private XUiC_TextInput program, presetName, presetFind, projectName;
         private static string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
         private static bool presetSorted;
         private static int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
@@ -147,6 +147,7 @@ namespace TunnelBoringMod
             base.Init();
             program = (XUiC_TextInput)GetChildById("txtProgram");
             presetName = (XUiC_TextInput)GetChildById("txtPresetName");
+            projectName = (XUiC_TextInput)GetChildById("txtProjectName");
             presetFind = (XUiC_TextInput)GetChildById("txtPresetFind");
             if (presetFind != null)
             {
@@ -266,7 +267,7 @@ namespace TunnelBoringMod
             cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { var was = s.Run; s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; if (s.Length == was) { s.Length = s.Run; } });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
-            for (var tabNo = 0; tabNo < 5; tabNo++)
+            for (var tabNo = 0; tabNo < 6; tabNo++)
             {
                 var chosen = tabNo;
                 Hook("btnTab" + tabNo, () => { tabIndex = chosen; RefreshBindings(); });
@@ -297,6 +298,51 @@ namespace TunnelBoringMod
                 Hook("btnHSel" + row, () => { var picked = HistRow(slot); selectedRoot = picked != null ? picked.RootId : 0; RefreshBindings(); });
             }
 
+            for (var row = 0; row < RecRows; row++)
+            {
+                var slot = row;
+                Hook("btnRSel" + row, () => { var picked = RecRow(slot); if (picked != null) { recSel = picked.Code; if (projectName != null) { projectName.Text = picked.Name; } } RefreshBindings(); });
+            }
+
+            Hook("btnRNewer", () => { recPage = Math.Max(0, recPage - 1); RefreshBindings(); });
+            Hook("btnROlder", () => { recPage++; RefreshBindings(); });
+            Hook("btnRRename", () =>
+            {
+                var p = RecSelected();
+                var ok = p != null && ProjectRecords.Rename(p, projectName != null ? projectName.Text : "");
+                status = ok ? "Project renamed." : "Pick a project and type its new name first.";
+                RefreshBindings();
+            });
+            Hook("btnRNew", () =>
+            {
+                var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+                if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                {
+                    status = "The project records live on the host.";
+                }
+                else
+                {
+                    var created = ProjectRecords.NewProject(projectName != null ? projectName.Text : "", world.worldTime);
+                    ProjectRecords.Save();
+                    recSel = created.Code;
+                    recPage = 0;
+                    status = "Started project " + created.Name + " (" + created.Code + "); new programs are filed under it.";
+                }
+
+                RefreshBindings();
+            });
+            Hook("btnRUse", () =>
+            {
+                var p = RecSelected();
+                if (p != null)
+                {
+                    ProjectRecords.Use(p);
+                    recPage = 0;
+                    status = "New programs are filed under " + p.Name + ".";
+                }
+
+                RefreshBindings();
+            });
             Hook("btnHBack", () => { selectedRoot = 0; RefreshBindings(); });
             Hook("btnHDUndo", () => HistoryAct(Selected(), false));
             Hook("btnHDRedo", () => HistoryAct(Selected(), true));
@@ -371,6 +417,118 @@ namespace TunnelBoringMod
             }
 
             return sum;
+        }
+
+        // ---- the Records tab: projects, their alignments and chainage ----
+
+        private const int RecRows = 4;
+        private static string recSel = "";
+        private static int recPage;
+
+        /// <summary>Projects, the one in use first (host / single-player: the records live on the server).</summary>
+        private static List<Project> RecList()
+        {
+            var list = new List<Project>();
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || ProjectRecords.Current == null)
+            {
+                return list;
+            }
+
+            for (var i = ProjectRecords.Projects.Count - 1; i >= 0; i--)
+            {
+                list.Add(ProjectRecords.Projects[i]);
+            }
+
+            return list;
+        }
+
+        private static Project RecSelected()
+        {
+            var list = RecList();
+            foreach (var p in list)
+            {
+                if (p.Code == recSel)
+                {
+                    return p;
+                }
+            }
+
+            return list.Count > 0 ? list[0] : null;
+        }
+
+        private static Project RecRow(int slot)
+        {
+            var list = RecList();
+            var pages = Math.Max(1, (list.Count + RecRows - 1) / RecRows);
+            recPage = Math.Max(0, Math.Min(recPage, pages - 1));
+            var at = recPage * RecRows + slot;
+            return at < list.Count ? list[at] : null;
+        }
+
+        private static string RecText(Project p)
+        {
+            var routes = 0;
+            var metres = 0;
+            foreach (var a in ProjectRecords.Alignments)
+            {
+                if (a.Project == p.Code)
+                {
+                    routes++;
+                    metres += a.Length;
+                }
+            }
+
+            var name = p.Name.Length > 28 ? p.Name.Substring(0, 27) + "..." : p.Name;
+            return (p == RecSelected() ? "> " : "   ") + (p == ProjectRecords.Current ? "[IN USE]  " : "") + p.Code + "   " + name
+                + "\n[B0AA9C]" + routes + (routes == 1 ? " alignment, " : " alignments, ") + metres + " m   started " + Clock(p.Created) + "[-]";
+        }
+
+        private static string RecDetail()
+        {
+            var p = RecSelected();
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return "The project records live on the host.";
+            }
+
+            if (p == null)
+            {
+                return "No projects yet. The first program a carrier runs starts one, or type a name below and press NEW PROJECT.";
+            }
+
+            var lines = new List<string>();
+            lines.Add(p.Name + "  (" + p.Code + ")" + (p == ProjectRecords.Current ? "  - new programs are filed here" : ""));
+            var shown = 0;
+            var total = 0;
+            foreach (var a in ProjectRecords.Alignments)
+            {
+                if (a.Project != p.Code)
+                {
+                    continue;
+                }
+
+                total++;
+                if (shown >= 4)
+                {
+                    continue;
+                }
+
+                shown++;
+                int sections, voids;
+                ProjectRecords.CountSections(a, out sections, out voids);
+                lines.Add(a.Id + "   0+000 to " + ProjectRecords.Chain(a.Length) + "   " + (sections - voids) + " sections" + (voids > 0 ? " (" + voids + " void)" : "") + "   ends " + a.EndCell.x + " " + a.EndCell.y + " " + a.EndCell.z);
+            }
+
+            if (total == 0)
+            {
+                lines.Add("No alignments yet.");
+            }
+            else if (total > shown)
+            {
+                lines.Add("... and " + (total - shown) + " more (F1: tbm records)");
+            }
+
+            return string.Join("\n", lines.ToArray());
         }
 
         private static int selectedRoot;
@@ -1540,7 +1698,16 @@ namespace TunnelBoringMod
                 case "tbmtab2":
                 case "tbmtab3":
                 case "tbmtab4":
+                case "tbmtab5":
                     value = tabIndex == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
+                    return true;
+                case "tbmrdetail":
+                    value = RecDetail();
+                    return true;
+                case "tbmrpage":
+                    RecRow(0);
+                    var recAll = RecList();
+                    value = recAll.Count == 0 ? "" : "Page " + (recPage + 1) + " of " + Math.Max(1, (recAll.Count + RecRows - 1) / RecRows);
                     return true;
                 case "tbmhdetail":
                     value = Selected() != null ? "true" : "false";
@@ -1577,6 +1744,20 @@ namespace TunnelBoringMod
                 case "tbmslope":
                     value = (s != null && s.Kind == SegmentKind.Slope) ? "true" : "false";
                     return true;
+            }
+
+            if (bindingName.StartsWith("tbmr") && char.IsDigit(bindingName[bindingName.Length - 1]))
+            {
+                var rec = RecRow(bindingName[bindingName.Length - 1] - '0');
+                switch (bindingName.Substring(0, bindingName.Length - 1))
+                {
+                    case "tbmrshow":
+                        value = rec != null ? "true" : "false";
+                        return true;
+                    case "tbmrrow":
+                        value = rec != null ? RecText(rec) : "";
+                        return true;
+                }
             }
 
             if (bindingName.StartsWith("tbmh") && char.IsDigit(bindingName[bindingName.Length - 1]))

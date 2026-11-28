@@ -208,6 +208,49 @@ namespace TunnelBoringMod
             return p;
         }
 
+        /// <summary>Give a project a new name (its code stays, so the ids already handed out keep their meaning).</summary>
+        public static bool Rename(Project p, string name)
+        {
+            name = (name ?? "").Replace('\t', ' ').Replace('\n', ' ').Trim();
+            if (p == null || name.Length == 0)
+            {
+                return false;
+            }
+
+            p.Name = name;
+            dirty = true;
+            Save();
+            return true;
+        }
+
+        /// <summary>Make a project the one new programs are filed under (the newest in the list is the one in use).</summary>
+        public static void Use(Project p)
+        {
+            if (p == null || Projects.IndexOf(p) < 0)
+            {
+                return;
+            }
+
+            Projects.Remove(p);
+            Projects.Add(p);
+            dirty = true;
+            Save();
+        }
+
+        /// <summary>Sections and voided sections of an alignment.</summary>
+        public static void CountSections(Alignment a, out int sections, out int voids)
+        {
+            sections = voids = 0;
+            foreach (var s in Sections)
+            {
+                if (s.Alignment == a.Id)
+                {
+                    sections++;
+                    voids += s.Void ? 1 : 0;
+                }
+            }
+        }
+
         public static bool RenameCurrent(string name)
         {
             var p = Current;
