@@ -159,7 +159,7 @@ namespace TunnelBoringMod
 
                 e.Trail.Add(p);
                 Dirty = true;
-                ProjectRecords.Step(e, cell, p.Seg, job.Program);
+                ProjectRecords.Step(e, cell, p.Seg, job.Program, job.Profile != null ? job.Profile.Height : 0);
                 return;
             }
         }

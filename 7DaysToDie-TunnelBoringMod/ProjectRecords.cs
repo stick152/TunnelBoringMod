@@ -31,6 +31,9 @@ namespace TunnelBoringMod
         public int WorkOrder;
         public bool Void;
 
+        /// <summary>Height of the tunnel stamp (3 or 4 m, from the size the job was started with); 0 for sections recorded before it was kept (read as 3).</summary>
+        public int Height;
+
         /// <summary>The cells bored in this section, one per step, in order (the first is the cell after <see cref="Start"/>). Empty for sections recorded before the route map.</summary>
         public readonly List<Vector3i> Points = new List<Vector3i>();
     }
@@ -114,6 +117,13 @@ namespace TunnelBoringMod
                         if (f.Length > 14)
                         {
                             DecodePoints(Sections[Sections.Count - 1], f[14]);
+                        }
+
+                        if (f.Length > 15)
+                        {
+                            int height;
+                            int.TryParse(f[15], out height);
+                            Sections[Sections.Count - 1].Height = height;
                         }
                     }
                 }
@@ -226,7 +236,7 @@ namespace TunnelBoringMod
                 {
                     sb.Append("S\t").Append(s.Id).Append('\t').Append(s.Alignment).Append('\t').Append(s.From).Append('\t').Append(s.To).Append('\t').Append(s.Kind).Append('\t')
                         .Append(s.Start.x).Append('\t').Append(s.Start.y).Append('\t').Append(s.Start.z).Append('\t')
-                        .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\t').Append(EncodePoints(s)).Append('\n');
+                        .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\t').Append(EncodePoints(s)).Append('\t').Append(s.Height).Append('\n');
                 }
 
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
@@ -411,7 +421,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The program bored one more cell: extend the section it is in, or open the next one when the program moved on to another segment.</summary>
-        public static void Step(UndoHistory.Entry entry, Vector3i cell, int seg, BoreProgram program)
+        public static void Step(UndoHistory.Entry entry, Vector3i cell, int seg, BoreProgram program, int height = 0)
         {
             if (string.IsNullOrEmpty(entry.Alignment))
             {
@@ -437,7 +447,7 @@ namespace TunnelBoringMod
                 var section = new Section
                 {
                     Id = al.Id + "-S" + al.NextSection++.ToString("000"),
-                    Alignment = al.Id, From = chain - 1, To = chain, Kind = one.ToString(), Start = from, End = cell, WorkOrder = entry.Number
+                    Alignment = al.Id, From = chain - 1, To = chain, Kind = one.ToString(), Start = from, End = cell, WorkOrder = entry.Number, Height = height
                 };
                 Sections.Add(section);
                 entry.CurSection = section;

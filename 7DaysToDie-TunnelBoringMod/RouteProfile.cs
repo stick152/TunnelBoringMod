@@ -16,7 +16,7 @@ namespace TunnelBoringMod
     public static class RouteProfile
     {
         private const int BedrockTop = 3;     // the mod stays above y=3
-        private const int TunnelHeight = 3;   // roof above the recorded floor cell (the stamp is 3 or 4 high; the size is not in the records yet)
+        private const int TunnelHeight = 3;   // roof above the recorded floor cell (the stamp is 3 or 4 high; sections record theirs, older ones are read as 3)
         private const int MarginL = 120, MarginR = 120, MarginB = 110, MarginT = 120;
         private const int TextScale = 3;
 
@@ -32,6 +32,7 @@ namespace TunnelBoringMod
         private static float[] surface = new float[0];
         private static int[] floor = new int[0];
         private static bool[] has = new bool[0];
+        private static int[] cellHeight = new int[0]; // tunnel height at each chainage, 0 where the records do not say
         private static int[] colOf = new int[0];   // the column of the image each chainage is drawn in
         private static int viewChoice;       // 0: the route decides (depth view when it doubles back), 1: length view, 2: depth view
         private static bool depthShown;
@@ -310,6 +311,11 @@ namespace TunnelBoringMod
             return ground > 0 ? ground : (int)world.GetHeightAt(x, z);
         }
 
+        private static int Hgt(int chain)
+        {
+            return chain >= 0 && chain < cellHeight.Length && cellHeight[chain] > 0 ? cellHeight[chain] : TunnelHeight;
+        }
+
         private static int ColumnY(float elevation)
         {
             return MarginB + (int)(elevation * exag);
@@ -340,6 +346,7 @@ namespace TunnelBoringMod
             var lLive = new bool[len + 1];
             var vY = new int[len + 1];
             var vHas = new bool[len + 1];
+            var hgt = new int[len + 1];
             foreach (var s in secs)
             {
                 Action<int, Vector3i> put = (c, cell) =>
@@ -349,6 +356,7 @@ namespace TunnelBoringMod
                         return;
                     }
 
+                    hgt[c] = s.Height;
                     if (s.Void)
                     {
                         vY[c] = cell.y;
@@ -384,6 +392,7 @@ namespace TunnelBoringMod
                 }
             }
 
+            cellHeight = hgt;
             liveX = lX;
             liveY = lY;
             liveZ = lZ;
@@ -411,11 +420,11 @@ namespace TunnelBoringMod
                     floor[c] = ly[c];
                     has[c] = true;
                     liveCount++;
-                    maxElev = Math.Max(maxElev, Math.Max(surface[c], ly[c] + TunnelHeight));
+                    maxElev = Math.Max(maxElev, Math.Max(surface[c], ly[c] + Hgt(c)));
                 }
                 else if (voided[c])
                 {
-                    maxElev = Math.Max(maxElev, vy[c] + TunnelHeight);
+                    maxElev = Math.Max(maxElev, vy[c] + Hgt(c));
                 }
             }
 
@@ -594,7 +603,7 @@ namespace TunnelBoringMod
 
                 var px = MarginL + colOf[c];
                 var yf = ColumnY(vy[c]);
-                var yr = ColumnY(vy[c] + TunnelHeight);
+                var yr = ColumnY(vy[c] + Hgt(c));
                 Fill(px, prevF < 0 ? yf : Math.Min(yf, prevF), px, prevF < 0 ? yf : Math.Max(yf, prevF), faint);
                 Put(px, yr, faint);
                 prevF = yf;
@@ -618,8 +627,8 @@ namespace TunnelBoringMod
 
                     var px = MarginL + colOf[c];
                     var yf = ColumnY(floor[c]);
-                    var yr = ColumnY(floor[c] + TunnelHeight);
-                    var cover = surface[c] - (floor[c] + TunnelHeight);
+                    var yr = ColumnY(floor[c] + Hgt(c));
+                    var cover = surface[c] - (floor[c] + Hgt(c));
                     if (cover < 3f && pass == 1)
                     {
                         Fill(px, yr, px, ColumnY(surface[c]), cover < 0f ? new Color32(220, 60, 200, 255) : new Color32(170, 60, 50, 255));
@@ -781,7 +790,7 @@ namespace TunnelBoringMod
             text += chain >= 0 ? ProjectRecords.Chain(chain) : "";
             if (chain >= 0 && chain <= length && has[chain])
             {
-                var roof = floor[chain] + TunnelHeight;
+                var roof = floor[chain] + Hgt(chain);
                 text += "   ground " + surface[chain].ToString("0") + "  floor " + floor[chain] + "  roof " + roof + "  cover " + (surface[chain] - roof).ToString("0") + " m";
             }
             else

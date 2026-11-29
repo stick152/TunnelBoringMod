@@ -17,6 +17,7 @@ namespace TunnelBoringMod
             public int Chain;
             public Vector3i Cell;
             public double Distance;
+            public int Height;
         }
 
         /// <summary>The recorded cell nearest to a point of the ground, within a distance.</summary>
@@ -48,7 +49,7 @@ namespace TunnelBoringMod
                     var d = Math.Sqrt((c.x + 0.5 - x) * (c.x + 0.5 - x) + (c.z + 0.5 - z) * (c.z + 0.5 - z));
                     if (d < hit.Distance)
                     {
-                        hit = new Hit { Alignment = s.Alignment, Chain = s.From + i + 1, Cell = c, Distance = d };
+                        hit = new Hit { Alignment = s.Alignment, Chain = s.From + i + 1, Cell = c, Distance = d, Height = s.Height > 0 ? s.Height : 3 };
                         found = true;
                     }
                 }
@@ -61,7 +62,7 @@ namespace TunnelBoringMod
         {
             var world = GameManager.Instance.World;
             var ground = world != null ? world.GetHeightAt(h.Cell.x, h.Cell.z) : 0f;
-            var roof = h.Cell.y + 3;
+            var roof = h.Cell.y + h.Height;
             return h.Alignment + " " + ProjectRecords.Chain(h.Chain) + "   floor " + h.Cell.y + "  ground " + ground.ToString("0") + "  cover " + (ground - roof).ToString("0") + " m";
         }
 
