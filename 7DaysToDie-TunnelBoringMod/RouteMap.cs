@@ -96,6 +96,7 @@ namespace TunnelBoringMod
                 if (area == null || area.windowGroup == null || !area.windowGroup.isShowing || area.transformSpritesParent == null)
                 {
                     RouteProfile.Close(); // the map closed: it opens on the plan again
+                    PlacementMode.Cancel();
                     return;
                 }
 
@@ -103,11 +104,13 @@ namespace TunnelBoringMod
                 if (RouteProfile.Active)
                 {
                     Hide();
+                    PlacementMode.Hide();
                     RouteProfile.Show(area);
                     return;
                 }
 
                 RouteInfo.Tick(area);
+                PlacementMode.Tick(area);
                 MapMenu.CheckPin(area);
 
                 if (pending)

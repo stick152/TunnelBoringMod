@@ -141,7 +141,7 @@ namespace TunnelBoringMod
             return w.name.Text != null && w.name.Text.StartsWith(PinPrefix);
         }
 
-        private static void AddWaypoint(XUiC_MapArea area, Vector3i pos, string name)
+        public static void AddWaypoint(XUiC_MapArea area, Vector3i pos, string name)
         {
             var player = area.xui.playerUI.entityPlayer;
             var wp = new Waypoint();
@@ -165,7 +165,33 @@ namespace TunnelBoringMod
             Manager.PlayInsidePlayerHead("ui_waypoint_add");
         }
 
-        /// <summary>NEW PLAN: a plan starts where the popup was opened (a START waypoint); PLAN END: the next point is its END; after that the next one starts another plan.</summary>
+        /// <summary>Cancelling a plan being laid: the plan and its START waypoint go (a START cannot be moved yet, so there is nothing to keep it for).</summary>
+        public static void DiscardPlan(XUiC_MapArea area, Plan plan)
+        {
+            var player = area.xui.playerUI.entityPlayer;
+            var name = PinPrefix + plan.Name + " START";
+            var gone = player.Waypoints.Collection.list.FindAll(w => w.name.Text == name);
+            foreach (var w in gone)
+            {
+                player.Waypoints.Collection.Remove(w);
+                if (w.navObject != null)
+                {
+                    NavObjectManager.Instance.UnRegisterNavObject(w.navObject);
+                }
+            }
+
+            ProjectRecords.RemovePlan(plan);
+            RouteMap.Invalidate();
+            var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
+            if (list != null)
+            {
+                list.UpdateWaypointsList();
+            }
+
+            Manager.PlayInsidePlayerHead("ui_waypoint_delete");
+        }
+
+        /// <summary>NEW PLAN: a plan starts where the popup was opened (a START waypoint) and the line to its END follows the cursor; PLAN END (after a cancel): the line comes back; once the END is placed the next use starts another plan.</summary>
         private static void PlanPoint(XUiC_MapArea area)
         {
             area.closeAllPopups();
@@ -181,11 +207,14 @@ namespace TunnelBoringMod
             {
                 plan = ProjectRecords.NewPlan(pos);
                 AddWaypoint(area, pos, PinPrefix + plan.Name + " START");
+                PlacementMode.Begin(plan);
+                GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Move the cursor and press to place the END of " + plan.Name + ". Hold Shift (or press the right stick) to snap, Backspace (or X) to cancel.");
             }
             else
             {
-                ProjectRecords.SetPlanEnd(plan, pos);
-                AddWaypoint(area, pos, PinPrefix + plan.Name + " END");
+                // a plan with a START only (placing was cancelled): the line comes back, and the next press places the END
+                PlacementMode.Begin(plan);
+                GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Move the cursor and press to place the END of " + plan.Name + ". Hold Shift (or press the right stick) to snap, Backspace (or X) to cancel.");
             }
 
             RouteMap.Invalidate();

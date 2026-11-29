@@ -85,13 +85,34 @@ namespace TunnelBoringMod
         {
             var project = Current;
             var code = project != null ? project.Code : "X";
-            var number = Plans.FindAll(p => p.Project == code).Count + 1;
+            var number = 1; // one more than the highest number in use, so a plan taken away never leaves a number used twice
+            foreach (var p in Plans)
+            {
+                int n;
+                if (p.Project == code && p.Name.StartsWith("Plan ") && int.TryParse(p.Name.Substring(5), out n) && n >= number)
+                {
+                    number = n + 1;
+                }
+            }
+
             var plan = new Plan { Id = code + "-P" + number.ToString("00"), Project = code, Name = "Plan " + number, Start = start };
             Plans.Add(plan);
             activePlan = plan;
             dirty = true;
             Save();
             return plan;
+        }
+
+        public static void RemovePlan(Plan plan)
+        {
+            Plans.Remove(plan);
+            if (activePlan == plan)
+            {
+                activePlan = null;
+            }
+
+            dirty = true;
+            Save();
         }
 
         public static void SetPlanEnd(Plan plan, Vector3i end)

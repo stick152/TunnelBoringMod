@@ -76,11 +76,17 @@ namespace TunnelBoringMod
                 return "start of " + plan.Name + " (the next point from the map menu is its end)";
             }
 
-            double dx = plan.End.x - plan.Start.x, dz = plan.End.z - plan.Start.z;
+            return Describe(plan.Name, plan.Start, plan.End);
+        }
+
+        /// <summary>A straight line between two places: its length, compass heading, the ground at both ends and the overall rise.</summary>
+        public static string Describe(string name, Vector3i a, Vector3i b)
+        {
+            double dx = b.x - a.x, dz = b.z - a.z;
             var dist = Math.Sqrt(dx * dx + dz * dz);
             var bearing = ((int)Math.Round(Math.Atan2(dx, dz) * 180.0 / Math.PI / 45.0) % 8 + 8) % 8;
-            var grade = dist > 0 ? (plan.End.y - plan.Start.y) / dist * 100.0 : 0.0;
-            return plan.Name + ": " + dist.ToString("0") + " m " + Compass[bearing] + " as the crow flies, ground " + plan.Start.y + " to " + plan.End.y + " (" + (grade >= 0 ? "+" : "") + grade.ToString("0") + "% overall)";
+            var grade = dist > 0 ? (b.y - a.y) / dist * 100.0 : 0.0;
+            return name + ": " + dist.ToString("0") + " m " + Compass[bearing] + " as the crow flies, ground " + a.y + " to " + b.y + " (" + (grade >= 0 ? "+" : "") + grade.ToString("0") + "% overall)";
         }
 
         public static void Tick(XUiC_MapArea area)
