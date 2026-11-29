@@ -79,7 +79,7 @@ namespace TunnelBoringMod
             var pin = area.closestMouseOverNavObject;
             if (pin != null && pin.name != null && pin.name.StartsWith(PinPrefix))
             {
-                var p = pin.GetPosition();
+                var p = pin.GetPosition() + Origin.position; // nav object positions are relative to the floating origin
                 var text = pin.name + "   " + Mathf.RoundToInt(p.x) + ", " + Mathf.RoundToInt(p.z);
                 if (Nearest(p.x, p.z, 400, out var near))
                 {

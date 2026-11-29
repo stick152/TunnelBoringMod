@@ -164,6 +164,20 @@ namespace TunnelBoringMod
         private const int MaxBridgeSteps = 0;        // floating support voxels collapse, so the machine never bridges open air: it stops at the edge
 
         private static readonly Dictionary<int, BoreJob> Jobs = new Dictionary<int, BoreJob>();
+
+        /// <summary>Whether a carrier has a program on it, running or stopped (the dry run is not drawn then: the queue is the program already being bored).</summary>
+        public static bool CarrierHasJob(int carrierId)
+        {
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId == carrierId && j.ParentId == 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         private static readonly List<int> Finished = new List<int>();
         private const float SaveInterval = 15f;
         private const string SupportBlock = "terrStone";

@@ -33,6 +33,10 @@ namespace TunnelBoringMod
         private static int[] floor = new int[0];
         private static bool[] has = new bool[0];
         private static int[] cellHeight = new int[0]; // tunnel height at each chainage, 0 where the records do not say
+        private static int[] cellX = new int[0], cellZ = new int[0]; // where each chainage is, for finding the carrier on the profile
+        private static GameObject carrierRoot;
+        private static UITexture carrierWidget;
+        private static Texture2D carrierTex;
         private static int[] colOf = new int[0];   // the column of the image each chainage is drawn in
         private static int viewChoice;       // 0: the route decides (depth view when it doubles back), 1: length view, 2: depth view
         private static bool depthShown;
@@ -121,6 +125,10 @@ namespace TunnelBoringMod
             {
                 Enter(area, alignId);
             }
+            else
+            {
+                Enter(area, null); // from the plan this opens the profile, in the view chosen
+            }
         }
 
         public static bool DepthView { get { return depthShown; } }
@@ -155,6 +163,81 @@ namespace TunnelBoringMod
             {
                 root.SetActive(false);
             }
+
+            if (carrierRoot != null)
+            {
+                carrierRoot.SetActive(false);
+            }
+        }
+
+        /// <summary>A red diamond at the carrier's place on the route shown (the route's own carrier, or the one whose queue is being previewed).</summary>
+        private static void ShowCarrier(XUiC_MapArea area, float k)
+        {
+            var world = GameManager.Instance.World;
+            var al = ProjectRecords.Alignments.Find(x => x.Id == alignId);
+            var carrierId = alignId == RoutePreview.Id ? RoutePreview.CarrierId : (al != null ? al.Carrier : 0);
+            var entity = carrierId != 0 && world != null ? world.GetEntity(carrierId) : null;
+            var best = -1;
+            var bestD = 15.0; // further than that from the route: the carrier is not on it
+            if (entity != null)
+            {
+                var p = entity.position;
+                int cx = Mathf.FloorToInt(p.x), cy = Mathf.FloorToInt(p.y + 0.2f), cz = Mathf.FloorToInt(p.z);
+                for (var c = 0; c <= length && c < cellX.Length; c++)
+                {
+                    if (!has[c])
+                    {
+                        continue;
+                    }
+
+                    var d = Math.Sqrt((cellX[c] - cx) * (double)(cellX[c] - cx) + (floor[c] - cy) * (double)(floor[c] - cy) + (cellZ[c] - cz) * (double)(cellZ[c] - cz));
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        best = c;
+                    }
+                }
+            }
+
+            if (best < 0)
+            {
+                if (carrierRoot != null)
+                {
+                    carrierRoot.SetActive(false);
+                }
+
+                return;
+            }
+
+            if (carrierRoot == null)
+            {
+                carrierTex = new Texture2D(15, 15, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.Carrier" };
+                var cp = new Color32[15 * 15];
+                for (var y = 0; y < 15; y++)
+                {
+                    for (var x = 0; x < 15; x++)
+                    {
+                        var dist = Math.Abs(x - 7) + Math.Abs(y - 7);
+                        cp[y * 15 + x] = dist <= 6 ? (dist >= 5 ? new Color32(255, 255, 255, 255) : new Color32(235, 60, 50, 255)) : new Color32(0, 0, 0, 0);
+                    }
+                }
+
+                carrierTex.SetPixels32(cp);
+                carrierTex.Apply();
+                carrierRoot = new GameObject("TunnelBoringModCarrier");
+                carrierRoot.layer = area.transformSpritesParent.gameObject.layer;
+                carrierRoot.transform.SetParent(area.transformSpritesParent, false);
+                carrierWidget = carrierRoot.AddComponent<UITexture>();
+                carrierWidget.depth = 1;
+                carrierWidget.mainTexture = carrierTex;
+            }
+
+            carrierRoot.SetActive(true);
+            carrierWidget.width = Math.Max(1, (int)Math.Round(15 * k));
+            carrierWidget.height = Math.Max(1, (int)Math.Round(15 * k));
+            var wx = x0 + MarginL + colOf[best];
+            var wz = z0 + MarginB + floor[best] * exag + exag;
+            carrierRoot.transform.localPosition = new Vector3((float)((wx - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x), (float)((wz - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
         }
 
         private static void Leave(XUiC_MapArea area)
@@ -406,6 +489,8 @@ namespace TunnelBoringMod
             int[] lx, ly, lz, vy;
             bool[] live, voided;
             Cells(a, out lx, out ly, out lz, out live, out vy, out voided);
+            cellX = lx;
+            cellZ = lz;
             var len = length;
             surface = new float[len + 1];
             floor = new int[len + 1];
@@ -756,6 +841,7 @@ namespace TunnelBoringMod
                 (float)((x0 + w / 2.0 - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x),
                 (float)((z0 + h / 2.0 - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
 
+            ShowCarrier(area, k);
             var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
             var at = (Vector3)CursorToWorld.Invoke(area, new object[] { (Vector3)cursor, false });
             var col = (int)Math.Round(at.x - (x0 + MarginL));

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,11 +13,13 @@ namespace TunnelBoringMod
     {
         public const string Id = "PREVIEW";
         private const int Limit = 3000;
+        private const int MinY = 3; // the real job stays above the bedrock layer
 
         public static readonly List<Vector3i> Cells = new List<Vector3i>();
         public static Vector3i Start;
         public static int Version;
         public static bool Capped;
+        public static int CarrierId;
 
         public static bool Has { get { return Cells.Count > 0; } }
 
@@ -42,6 +45,12 @@ namespace TunnelBoringMod
             var vehicle = world != null ? world.GetEntity(carrierId) as EntityVehicle : null;
             BoreProgram program;
             string error;
+            if (BoringJobs.CarrierHasJob(carrierId))
+            {
+                Clear();
+                return;
+            }
+
             if (vehicle == null || !BoreProgram.TryParse(programText, out program, out error) || !program.HasEnabled)
             {
                 Clear();
@@ -54,6 +63,7 @@ namespace TunnelBoringMod
             var yaw = (((Mathf.RoundToInt(Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg / 45f) % 8) + 8) % 8) * 45.0;
             var walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw);
             Cells.Clear();
+            CarrierId = carrierId;
             Start = pos;
             Capped = false;
             Cell cell;
@@ -65,7 +75,8 @@ namespace TunnelBoringMod
                     break;
                 }
 
-                Cells.Add(new Vector3i(cell.X, cell.Y, cell.Z));
+                // a slope that meets the bedrock layer ends there and the program goes on level, as the real job does
+                Cells.Add(new Vector3i(cell.X, Math.Max(cell.Y, MinY), cell.Z));
             }
 
             Version++;

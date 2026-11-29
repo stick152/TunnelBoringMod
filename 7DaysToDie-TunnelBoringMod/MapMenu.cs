@@ -1,6 +1,7 @@
 using Audio;
 using Platform;
 using HarmonyLib;
+using UnityEngine;
 
 namespace TunnelBoringMod
 {
@@ -12,6 +13,27 @@ namespace TunnelBoringMod
     public static class MapMenu
     {
         private static XUiController profileEntry, viewEntry;
+        private static NavObject lastPin;
+        private static float lastPinAt;
+
+        /// <summary>A moment after a pin was placed: is it on the map? If the map has not made its icon, ask it to, and say what was found.</summary>
+        public static void CheckPin(XUiC_MapArea area)
+        {
+            if (lastPin == null || Time.time - lastPinAt < 1.5f)
+            {
+                return;
+            }
+
+            var nav = lastPin;
+            lastPin = null;
+            var onMap = area.keyToNavObject.ContainsKey(nav.Key);
+            Log.Out($"[{TunnelBoringModApi.ModId}] Pin check: nav object {nav.Key} on the map {onMap}, hidden {nav.hiddenOnMap}, active {nav.IsActive}, map settings {(nav.CurrentMapSettings != null)}");
+            if (!onMap)
+            {
+                area.updateNavObjectList();
+                Log.Out($"[{TunnelBoringModApi.ModId}] Pin check: asked the map to refresh, now on the map {area.keyToNavObject.ContainsKey(nav.Key)}");
+            }
+        }
 
         private static XUiC_MapArea AreaOf(XUiController any)
         {
@@ -127,6 +149,10 @@ namespace TunnelBoringMod
             wp.navObject = NavObjectManager.Instance.RegisterNavObject("waypoint", wp.pos.ToVector3(), wp.icon);
             wp.navObject.IsActive = false;
             wp.navObject.name = wp.name.Text;
+            wp.navObject.hiddenOnMap = false;
+            lastPin = wp.navObject;
+            lastPinAt = Time.time;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Pin {wp.name.Text} placed at {wp.pos}, nav object {wp.navObject.Key}");
             var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
             if (list != null)
             {

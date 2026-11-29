@@ -108,6 +108,7 @@ namespace TunnelBoringMod
                 }
 
                 RouteInfo.Tick(area);
+                MapMenu.CheckPin(area);
 
                 if (pending)
                 {
@@ -398,9 +399,15 @@ namespace TunnelBoringMod
                 var ghost = new Color32(120, 230, 255, 255);
                 var gx = X(RoutePreview.Start);
                 var gy = Y(RoutePreview.Start);
+                var at = 0;
                 foreach (var c in RoutePreview.Cells)
                 {
-                    Line(gx, gy, X(c), Y(c), penLevel, ghost, true);
+                    // each step is one cell, so the dashes are counted in cells across the whole line: four metres drawn, four left out
+                    if ((at++ / 4) % 2 == 0)
+                    {
+                        Line(gx, gy, X(c), Y(c), penLevel, ghost, false);
+                    }
+
                     gx = X(c);
                     gy = Y(c);
                 }
