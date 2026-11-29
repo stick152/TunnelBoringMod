@@ -93,6 +93,7 @@ namespace TunnelBoringMod
         public int Size;                       // tunnel size index (BoreProfile.ForSize)
         public bool Bevel;                     // also bevel the long edges of a straight tunnel (floor-wall, wall-ceiling)
         public readonly List<KeyValuePair<BlockValue, Vector3i>> PortalDrops = new List<KeyValuePair<BlockValue, Vector3i>>(); // debris cleared at a tunnel mouth, to be harvested into storage
+        public readonly Dictionary<Vector3i, int> CutGround = new Dictionary<Vector3i, int>(); // (x, 0, z) -> the ground height of a column before an open cut took the rock off it
         public readonly HashSet<Vector3i> PortalSkipLogged = new HashSet<Vector3i>();
         public readonly HashSet<Vector3i> PortalCols = new HashSet<Vector3i>(); // (x, 0, z) columns of portal collar lining: no staircase smoothing in or next to them
         public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete: lines and smooths the tunnel behind the machine (carrier only)
@@ -2381,13 +2382,22 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (!manhole && next.y > pos.y && world.GetChunkFromWorldPos(next) != null && GroundTop(world, next.x, next.z) < next.y + profile.Height + 1
+            // a breaching slope (token ends in b) is an open cut where the rock over the roof is thin, and a climb goes on until its floor is level with the ground
+            var stepSeg = job.Walker.StepSegment;
+            var breach = !manhole && stepSeg != null && stepSeg.Kind == SegmentKind.Slope && stepSeg.Breach;
+            if (!manhole && !breach && next.y > pos.y && world.GetChunkFromWorldPos(next) != null && GroundTop(world, next.x, next.z) < next.y + profile.Height + 1
                 && EndSlope(job, pos, "the surface"))
             {
                 return; // a climb stops while a layer of rock is still left over the ceiling
             }
 
-            if (!manhole && world.GetChunkFromWorldPos(next) != null && GroundTop(world, next.x, next.z) < next.y - 2)
+            if (breach && next.y > pos.y && world.GetChunkFromWorldPos(next) != null && CutTop(world, job, next.x, next.z) < next.y
+                && EndSlope(job, pos, "the surface (breached)"))
+            {
+                return; // the floor has come up level with the ground: the way out
+            }
+
+            if (!manhole && world.GetChunkFromWorldPos(next) != null && (breach ? CutTop(world, job, next.x, next.z) : GroundTop(world, next.x, next.z)) < next.y - 2)
             {
                 if (EndSlope(job, pos, "the surface"))
                 {
@@ -2409,6 +2419,11 @@ namespace TunnelBoringMod
             }
 
             AddStamp(cells, profile, next, pos, null); // the stamp around the console is already dug (or was added above)
+            if (breach)
+            {
+                AddCut(world, job, cells, profile, next);
+            }
+
             if (manhole && down && job.ShaftCapY != int.MinValue && !FromTunnel(job))
             {
                 cells.RemoveAll(c => c.y > job.ShaftCapY); // nothing is dug above the cover layer, even on uphill ground
@@ -3961,6 +3976,56 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Add the stamp's cells around <paramref name="center"/>, skipping ones already inside the previous stamp.</summary>
+        /// <summary>Open cut: over each column of the stamp, the rock between the roof and the ground goes too where no more than <see cref="CutCover"/> layers lie over the roof, so the way out is a trench, not a tube under a skin of rock.</summary>
+        private static void AddCut(World world, BoreJob job, List<Vector3i> cells, BoreProfile profile, Vector3i center)
+        {
+            for (var dx = -profile.HalfWidth; dx <= profile.HalfWidth; dx++)
+            {
+                for (var dz = -profile.HalfWidth; dz <= profile.HalfWidth; dz++)
+                {
+                    var x = center.x + dx;
+                    var z = center.z + dz;
+                    if (world.GetChunkFromWorldPos(new Vector3i(x, center.y, z)) == null)
+                    {
+                        continue;
+                    }
+
+                    var top = CutTop(world, job, x, z);
+                    var roof = center.y + profile.Height - 1;
+                    if (top - roof > CutCover)
+                    {
+                        continue;
+                    }
+
+                    for (var y = roof + 1; y <= top; y++)
+                    {
+                        var cell = new Vector3i(x, y, z);
+                        if (!cells.Contains(cell))
+                        {
+                            cells.Add(cell);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>The ground height of a column as it was before the cut took the rock off it (the cut lowers the height the world reports, which would end the climb at once).</summary>
+        private static int CutTop(World world, BoreJob job, int x, int z)
+        {
+            var key = new Vector3i(x, 0, z);
+            int top;
+            if (!job.CutGround.TryGetValue(key, out top))
+            {
+                top = GroundTop(world, x, z);
+                job.CutGround[key] = top;
+            }
+
+            return top;
+        }
+
+        /// <summary>Layers of rock over the roof at which a breaching slope opens the cut.</summary>
+        public const int CutCover = 3;
+
         private static void AddStamp(List<Vector3i> cells, BoreProfile profile, Vector3i center, Vector3i? previous, Vector3i? exclude)
         {
             for (var dx = -profile.HalfWidth; dx <= profile.HalfWidth; dx++)

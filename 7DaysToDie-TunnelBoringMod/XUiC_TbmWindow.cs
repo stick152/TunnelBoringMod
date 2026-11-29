@@ -1177,7 +1177,7 @@ namespace TunnelBoringMod
             return new Segment
             {
                 Kind = s.Kind, Dir = s.Dir, Left = s.Left, Angle = s.Angle, Radius = s.Radius,
-                Ascend = s.Ascend, Rise = s.Rise, Run = s.Run, Length = s.Length,
+                Ascend = s.Ascend, Rise = s.Rise, Run = s.Run, Length = s.Length, Breach = s.Breach,
                 ManSide = s.ManSide, ManHall = s.ManHall, ManLining = s.ManLining, ManDoor = s.ManDoor, Disabled = s.Disabled,
             };
         }

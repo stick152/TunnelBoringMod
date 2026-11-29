@@ -171,7 +171,8 @@ namespace TunnelBoringMod
                 var seg = walker.StepSegment;
                 var slope = seg != null && seg.Kind == SegmentKind.Slope;
                 var ground = (int)world.GetHeightAt(cell.X + 0.5f, cell.Z + 0.5f);
-                var ends = (cell.Y > prev.y && ground < cell.Y + Height + 1) || ground < cell.Y - 2 || cell.Y < MinY;
+                var breach = slope && seg.Breach;
+                var ends = (!breach && cell.Y > prev.y && ground < cell.Y + Height + 1) || (breach && cell.Y > prev.y && ground < cell.Y) || ground < cell.Y - 2 || cell.Y < MinY;
                 if (ends)
                 {
                     if (slope)

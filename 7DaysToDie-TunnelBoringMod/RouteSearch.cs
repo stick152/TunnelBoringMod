@@ -150,7 +150,7 @@ namespace TunnelBoringMod
 
             var y1 = ground[total2];
             var riseDown = y0 - level;
-            var riseUp = Math.Max(1, y1 - height - 1 - level);
+            var riseUp = Math.Max(1, y1 + 1 - level); // the climb goes on until its floor is level with the ground: a breach
             var diveOrder = new List<int>(DiveRuns);
             var climbOrder = new List<int>(ClimbRuns);
             if (safest)
@@ -213,7 +213,7 @@ namespace TunnelBoringMod
 
         private static Segment Slope(bool ascend, int run, int length)
         {
-            return new Segment { Kind = SegmentKind.Slope, Ascend = ascend, Rise = 1, Run = run, Length = length };
+            return new Segment { Kind = SegmentKind.Slope, Ascend = ascend, Rise = 1, Run = run, Length = length, Breach = true };
         }
 
         /// <summary>Lengths of the two legs (metres along each heading) that, with a 45 degree turn of the given radius between them, cover the displacement.</summary>
@@ -257,7 +257,10 @@ namespace TunnelBoringMod
             }
 
             var least = int.MaxValue;
-            for (var i = 8; i < cells.Count - 8; i++)
+            // the two slopes are open cuts where they meet the ground: the cover is measured between them
+            var from = RoutePreview.Nodes.Count > 2 ? RoutePreview.Nodes[1].Index + 1 : 8; // after the 1 m heading segment and the dive
+            var to = RoutePreview.Nodes.Count > 1 ? RoutePreview.Nodes[RoutePreview.Nodes.Count - 2].Index : cells.Count - 8;
+            for (var i = from; i < to; i++)
             {
                 var g = (int)world.GetHeightAt(cells[i].x + 0.5f, cells[i].z + 0.5f);
                 least = Math.Min(least, g - cells[i].y - height);

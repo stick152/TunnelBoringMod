@@ -28,6 +28,7 @@ namespace TunnelBoringMod
         public int ManDoor;          // Manhole: a door at the tunnel end of the hallway: 0 none, 1 wood, 2 iron, 3 steel (vault door)
         public int ManLining = -1;   // Manhole: -1 the job's default, 0 none, 1 cobblestone, 2 concrete
 
+        public bool Breach;          // Slope: an open cut where the rock over the roof is thin, and a climb goes on to the surface (the token ends in b)
         public bool Disabled;        // switched off: kept in the program text (a ~ prefix) but skipped by the walker, the estimates and the supply counts
 
         public bool Unlimited => Length == 0 && Kind != SegmentKind.Turn;
@@ -86,7 +87,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?(b)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex TurnRx = new Regex(@"^([LR])(\d+)/(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ManRx = new Regex(@"^(MD|MU|M)(\d+|\*)((?::[A-Za-z0-9\-]+)*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D|MD|MU|M)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -191,6 +192,7 @@ namespace TunnelBoringMod
                     Rise = rise,
                     Run = run,
                     Length = m.Groups[4].Success ? ParseLength(m.Groups[4].Value) : 0,
+                    Breach = m.Groups[5].Success,
                 };
                 if (m.Groups[4].Success && m.Groups[4].Value != "*" && seg.Length < 1)
                 {
@@ -404,6 +406,11 @@ namespace TunnelBoringMod
                         break;
                     default:
                         sb.Append(s.Ascend ? 'U' : 'D').Append(s.Rise).Append(':').Append(s.Run).Append('x').Append(Len(s.Length));
+                        if (s.Breach)
+                        {
+                            sb.Append('b');
+                        }
+
                         break;
                 }
             }
