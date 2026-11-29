@@ -15,7 +15,16 @@ namespace TunnelBoringMod
         private const int Limit = 3000;
         private const int MinY = 3; // the real job stays above the bedrock layer
 
+        /// <summary>The end of one program segment: a task node, drawn as a square on the map and the profile.</summary>
+        public sealed class Node
+        {
+            public int Index;      // index into Cells of the last cell of the segment (the chainage is Index + 1)
+            public string Text;    // the segment as program text, e.g. D1:6x60
+            public Vector3i Cell;
+        }
+
         public static readonly List<Vector3i> Cells = new List<Vector3i>();
+        public static readonly List<Node> Nodes = new List<Node>();
         public static Vector3i Start;
         public static int Version;
         public static bool Capped;
@@ -29,6 +38,7 @@ namespace TunnelBoringMod
             if (Cells.Count > 0)
             {
                 Cells.Clear();
+                Nodes.Clear();
                 Version++;
             }
         }
@@ -69,6 +79,19 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The segment just walked ends at the last cell: note a node there.</summary>
+        private static void EndNode(Segment seg)
+        {
+            if (seg == null || Cells.Count == 0)
+            {
+                return;
+            }
+
+            var one = new BoreProgram();
+            one.Segments.Add(seg);
+            Nodes.Add(new Node { Index = Cells.Count - 1, Text = one.ToString(), Cell = Cells[Cells.Count - 1] });
+        }
+
         /// <summary>Walk a program from where the carrier is, facing as it faces (to the nearest eighth of the compass).</summary>
         private static void Compute(int carrierId, string programText)
         {
@@ -100,6 +123,7 @@ namespace TunnelBoringMod
             var yaw = (((Mathf.RoundToInt(Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg / 45f) % 8) + 8) % 8) * 45.0;
             var walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw);
             Cells.Clear();
+            Nodes.Clear();
             CarrierId = carrierId;
             Start = pos;
             walkedFrom = pos;
@@ -108,6 +132,7 @@ namespace TunnelBoringMod
             var settings = MachineSettings.ForCarrier(carrierId);
             Height = BoreProfile.ForSize(settings[0]).Height;
             var prev = pos;
+            Segment current = null;
             Cell cell;
             while (walker.TryNext(out cell))
             {
@@ -134,10 +159,18 @@ namespace TunnelBoringMod
                     break;
                 }
 
+                if (seg != current)
+                {
+                    EndNode(current);
+                    current = seg;
+                }
+
                 var here = new Vector3i(cell.X, cell.Y, cell.Z);
                 Cells.Add(here);
                 prev = here;
             }
+
+            EndNode(current);
 
             Version++;
         }

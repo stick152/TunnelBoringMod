@@ -735,6 +735,24 @@ namespace TunnelBoringMod
                 }
             }
 
+            // the dry run's task nodes: a white square at the end of each program segment
+            if (a.Id == RoutePreview.Id)
+            {
+                foreach (var n in RoutePreview.Nodes)
+                {
+                    var chain = n.Index + 1;
+                    if (chain < 0 || chain > len || !has[chain])
+                    {
+                        continue;
+                    }
+
+                    var nx = MarginL + colOf[chain];
+                    var ny = ColumnY(floor[chain] + Hgt(chain) / 2f);
+                    Fill(nx - 4, ny - 4, nx + 4, ny + 4, new Color32(255, 255, 255, 255));
+                    Fill(nx - 2, ny - 2, nx + 2, ny + 2, new Color32(18, 16, 14, 255));
+                }
+            }
+
             // manhole shafts: a bar up and down from where each leaves the tunnel, teal edged, with its chainage
             foreach (var h in ProjectRecords.Shafts)
             {
@@ -896,6 +914,18 @@ namespace TunnelBoringMod
             }
 
             text += chain >= 0 ? ProjectRecords.Chain(chain) : "";
+            if (alignId == RoutePreview.Id && chain >= 0)
+            {
+                for (var i = 0; i < RoutePreview.Nodes.Count; i++)
+                {
+                    if (Math.Abs(RoutePreview.Nodes[i].Index + 1 - chain) <= Math.Max(2, 5 * mpp))
+                    {
+                        text = "Node " + (i + 1) + " of " + RoutePreview.Nodes.Count + ": " + RoutePreview.Nodes[i].Text + " ends   " + text;
+                        break;
+                    }
+                }
+            }
+
             if (chain >= 0 && chain <= length && has[chain])
             {
                 var roof = floor[chain] + Hgt(chain);

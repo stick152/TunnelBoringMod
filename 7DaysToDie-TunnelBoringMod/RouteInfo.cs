@@ -68,7 +68,7 @@ namespace TunnelBoringMod
 
         public static void Tick(XUiC_MapArea area)
         {
-            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || ProjectRecords.Sections.Count == 0 || !area.bMouseOverMap && area.closestMouseOverNavObject == null)
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || (ProjectRecords.Sections.Count == 0 && !RoutePreview.Has) || !area.bMouseOverMap && area.closestMouseOverNavObject == null)
             {
                 return;
             }
@@ -97,6 +97,17 @@ namespace TunnelBoringMod
 
             // ten screen pixels of reach, whatever the zoom
             var reach = 10.0 * area.zoomScale / RouteMap.PixelsPerMetre;
+            for (var i = 0; i < RoutePreview.Nodes.Count; i++)
+            {
+                var n = RoutePreview.Nodes[i];
+                if (Math.Sqrt((n.Cell.x + 0.5 - at.x) * (n.Cell.x + 0.5 - at.x) + (n.Cell.z + 0.5 - at.z) * (n.Cell.z + 0.5 - at.z)) <= Math.Max(2.0, reach))
+                {
+                    area.uiLblCursorPos.Text = "Node " + (i + 1) + " of " + RoutePreview.Nodes.Count + ": " + n.Text + " ends here   " + ProjectRecords.Chain(n.Index + 1) + "   floor " + n.Cell.y;
+                    area.uiLblCursorPos.IsVisible = true;
+                    return;
+                }
+            }
+
             if (Nearest(at.x, at.z, Math.Max(2.0, reach), out var hit))
             {
                 area.uiLblCursorPos.Text = Describe(hit);

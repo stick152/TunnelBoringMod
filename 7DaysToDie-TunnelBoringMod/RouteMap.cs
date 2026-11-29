@@ -433,6 +433,13 @@ namespace TunnelBoringMod
                     gy = Y(c);
                 }
 
+                // task nodes: a white square with a dark centre where each segment ends
+                foreach (var n in RoutePreview.Nodes)
+                {
+                    Pen(X(n.Cell), Y(n.Cell), 7, new Color32(255, 255, 255, 255));
+                    Pen(X(n.Cell), Y(n.Cell), 3, new Color32(18, 16, 14, 255));
+                }
+
                 Pen(X(RoutePreview.Start), Y(RoutePreview.Start), 7, ghost);
                 Pen(gx, gy, 7, new Color32(255, 120, 120, 255)); // where it would end
             }
