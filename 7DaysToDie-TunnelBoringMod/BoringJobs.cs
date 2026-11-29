@@ -94,6 +94,9 @@ namespace TunnelBoringMod
         public bool Bevel;                     // also bevel the long edges of a straight tunnel (floor-wall, wall-ceiling)
         public readonly List<KeyValuePair<BlockValue, Vector3i>> PortalDrops = new List<KeyValuePair<BlockValue, Vector3i>>(); // debris cleared at a tunnel mouth, to be harvested into storage
         public readonly Dictionary<Vector3i, int> CutGround = new Dictionary<Vector3i, int>(); // (x, 0, z) -> the ground height of a column before an open cut took the rock off it
+        public readonly HashSet<Vector3i> CutCols = new HashSet<Vector3i>(); // (x, 0, z) columns an open cut took the rock off
+        public Segment CutSeg;   // the breaching slope the cut state below belongs to
+        public int CutState;     // 0 not yet open, 1 open, 2 closed again (a dive that has gone deep)
         public readonly HashSet<Vector3i> PortalSkipLogged = new HashSet<Vector3i>();
         public readonly HashSet<Vector3i> PortalCols = new HashSet<Vector3i>(); // (x, 0, z) columns of portal collar lining: no staircase smoothing in or next to them
         public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete: lines and smooths the tunnel behind the machine (carrier only)
@@ -2421,7 +2424,28 @@ namespace TunnelBoringMod
             AddStamp(cells, profile, next, pos, null); // the stamp around the console is already dug (or was added above)
             if (breach)
             {
-                AddCut(world, job, cells, profile, next);
+                // The cut opens where the rock over the roof is thin and, on a climb, stays open to the way out (an undulating ground leaves no pits
+                // with a roof between them); a dive's cut closes for good once the cover is deep.
+                if (job.CutSeg != stepSeg)
+                {
+                    job.CutSeg = stepSeg;
+                    job.CutState = 0;
+                }
+
+                var cutCover = CutTop(world, job, next.x, next.z) - (next.y + profile.Height - 1);
+                if (job.CutState == 0 && cutCover <= CutCover)
+                {
+                    job.CutState = 1;
+                }
+                else if (job.CutState == 1 && !stepSeg.Ascend && cutCover > CutCover)
+                {
+                    job.CutState = 2;
+                }
+
+                if (job.CutState == 1)
+                {
+                    AddCut(world, job, cells, profile, next);
+                }
             }
 
             if (manhole && down && job.ShaftCapY != int.MinValue && !FromTunnel(job))
@@ -2526,6 +2550,14 @@ namespace TunnelBoringMod
                 if (world.IsWater(cell))
                 {
                     Finish(job, JobState.Blocked, "water ahead");
+                    return;
+                }
+
+                // Another tunnel, a track, a building: not ours to dig up. The cells over the roof of an open cut are left out (trees stand there).
+                if (job.ParentId == 0 && !manhole && job.Steps >= 8 && cell.y < next.y + profile.Height && IsStructure(bv))
+                {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: built structure ahead at {cell}: {BlockName(world, cell)}");
+                    Finish(job, JobState.Blocked, "a built structure is ahead at " + cell + " (" + BlockName(world, cell) + "): stopped before it");
                     return;
                 }
 
@@ -2870,6 +2902,18 @@ namespace TunnelBoringMod
             var bv = Block.GetBlockValue(PlateBlock);
             bv.rotation = (byte)PlateRotation;
             return bv;
+        }
+
+        /// <summary>A block somebody built or a prefab put there: not natural ground (terrain) and not loose decoration.</summary>
+        private static bool IsStructure(BlockValue bv)
+        {
+            if (bv.isair || bv.ischild)
+            {
+                return false;
+            }
+
+            var shape = bv.Block.shape;
+            return !(shape != null && shape.IsTerrain()) && !IsDebris(bv);
         }
 
         private static bool IsBedrock(BlockValue bv)
@@ -3992,10 +4036,7 @@ namespace TunnelBoringMod
 
                     var top = CutTop(world, job, x, z);
                     var roof = center.y + profile.Height - 1;
-                    if (top - roof > CutCover)
-                    {
-                        continue;
-                    }
+                    job.CutCols.Add(new Vector3i(x, 0, z));
 
                     for (var y = roof + 1; y <= top; y++)
                     {
@@ -4178,7 +4219,11 @@ namespace TunnelBoringMod
                 // so the 45 degree staircase smoothing is left out there.
                 var stepSeg = job.Walker.StepSegment;
                 var railRun = stepSeg != null && stepSeg.Kind == SegmentKind.Slope && SlopePieceName(stepSeg.Run, 1) != null ? stepSeg.Run : 0;
-                var lining = new SupplyOrder { Cell = to, Lining = true, Bevel = BevelEdges && job.Bevel && flatStraight, ReleaseStep = job.Steps + LiningLag, Step = dir, NoSmooth = railRun > 0 };
+                // A level run that has been straight since its start (or for a few metres) has flat walls: staircase smoothing there only finds false
+                // corners at the open mouth, where the roof starts or stops, and puts wedges on the wall tops.
+                var levelStraight = cardinal && to.y == from.y && job.Steps - job.LastYStep > 2 * job.Profile.HalfWidth + 3
+                    && (job.StraightRun >= 2 * job.Profile.HalfWidth + 3 || job.StraightRun >= job.Steps);
+                var lining = new SupplyOrder { Cell = to, Lining = true, Bevel = BevelEdges && job.Bevel && flatStraight, ReleaseStep = job.Steps + LiningLag, Step = dir, NoSmooth = railRun > 0 || levelStraight };
                 InsertByRelease(job, lining);
                 if (railRun > 0 && to.y != from.y)
                 {
@@ -4919,7 +4964,7 @@ namespace TunnelBoringMod
                         {
                             // Debris (ember piles, burnt wood) lying in the open mouth of a tunnel would block the opening: clear it.
                             var inCell = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
-                            if (world.GetChunkFromWorldPos(inCell) != null && IsDebris(world.GetBlock(inCell)) && IsPortalCell(world, job, inCell, c.y, step))
+                            if (world.GetChunkFromWorldPos(inCell) != null && IsDebris(world.GetBlock(inCell)) && IsPortalCell(world, job, inCell, c.y, step, c, false))
                             {
                                 job.PortalDrops.Add(new KeyValuePair<BlockValue, Vector3i>(world.GetBlock(inCell), inCell));
                                 changes.Add(new BlockChangeInfo(inCell, BlockValue.Air, MarchingCubes.DensityAir));
@@ -4943,12 +4988,12 @@ namespace TunnelBoringMod
                         var bv = world.GetBlock(cell);
                         // The cap rows (one past the bore along the heading) would close the tunnel: they are never part of a collar.
                         var along = step.x != 0 ? dx : dz;
-                        if (!bv.isair && !IsSolidGround(bv) && !IsLiningBlock(bv) && !IsDebris(bv) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step) && job.PortalSkipLogged.Add(cell))
+                        if (!bv.isair && !IsSolidGround(bv) && !IsLiningBlock(bv) && !IsDebris(bv) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step, c, true) && job.PortalSkipLogged.Add(cell))
                         {
                             Log.Out($"[{TunnelBoringModApi.ModId}] Portal cell {cell} skipped: {BlockName(world, cell)} is not clearable debris");
                         }
 
-                        if ((bv.isair || IsDebris(bv)) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step))
+                        if ((bv.isair || IsDebris(bv)) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step, c, true))
                         {
                             if (!bv.isair)
                             {
@@ -4973,6 +5018,78 @@ namespace TunnelBoringMod
                         count++;
                     }
                 }
+            }
+
+            return count + BuildCutWalls(world, job, c, step, cube, changes);
+        }
+
+        /// <summary>
+        /// The walls of an open cut: where the rock over the roof was cut away, the ground beside the bore is lined up to the surface, so the
+        /// lining replaces ground blocks and the cut is a lined channel, with no tube standing above the ground.
+        /// </summary>
+        private static int BuildCutWalls(World world, BoreJob job, Vector3i c, Vector3i step, BlockValue cube, List<BlockChangeInfo> changes)
+        {
+            if (job.CutGround.Count == 0)
+            {
+                return 0;
+            }
+
+            var hw = job.Profile.HalfWidth;
+            var roof = c.y + job.Profile.Height - 1;
+            var count = 0;
+            for (var dx = -hw - 1; dx <= hw + 1; dx++)
+            {
+                for (var dz = -hw - 1; dz <= hw + 1; dz++)
+                {
+                    var outX = Math.Abs(dx) > hw;
+                    var outZ = Math.Abs(dz) > hw;
+                    if (outX == outZ)
+                    {
+                        continue; // inside the bore, or a corner
+                    }
+
+                    if ((outX && dx == Math.Sign(step.x) * (hw + 1) && step.z == 0) || (outZ && dz == Math.Sign(step.z) * (hw + 1) && step.x == 0))
+                    {
+                        continue; // straight ahead: rock still to be bored
+                    }
+
+                    // the bore column next to this wall column
+                    var inner = new Vector3i(c.x + (outX ? dx - Math.Sign(dx) : dx), 0, c.z + (outZ ? dz - Math.Sign(dz) : dz));
+                    int innerTop;
+                    if (!job.CutCols.Contains(inner) || !job.CutGround.TryGetValue(inner, out innerTop) || innerTop <= roof)
+                    {
+                        continue; // that column was not cut
+                    }
+
+                    var x = c.x + dx;
+                    var z = c.z + dz;
+                    if (world.GetChunkFromWorldPos(new Vector3i(x, roof, z)) == null)
+                    {
+                        continue;
+                    }
+
+                    var top = GroundTop(world, x, z);
+                    for (var y = roof + 1; y <= top; y++)
+                    {
+                        var cell = new Vector3i(x, y, z);
+                        if (InHallwayZone(job, cell))
+                        {
+                            continue;
+                        }
+
+                        var bv = world.GetBlock(cell);
+                        if (IsSolidGround(bv) && !IsLiningBlock(bv))
+                        {
+                            changes.Add(new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir));
+                            count++;
+                        }
+                    }
+                }
+            }
+
+            if (count > 0)
+            {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: cut walls lined at {c}: {count} cells, step {job.Steps}");
             }
 
             return count;
@@ -5067,7 +5184,7 @@ namespace TunnelBoringMod
         /// has rock or lining within <see cref="PortalLen"/> cells along the heading, so the lined tunnel continues out to a short porch.
         /// Cardinal level runs only.
         /// </summary>
-        private static bool IsPortalCell(World world, BoreJob job, Vector3i cell, int baseY, Vector3i step)
+        private static bool IsPortalCell(World world, BoreJob job, Vector3i cell, int baseY, Vector3i step, Vector3i centre, bool shell)
         {
             if (job.TunnelLining == 0)
             {
@@ -5077,6 +5194,25 @@ namespace TunnelBoringMod
             if (step.y != 0 || Math.Abs(step.x) + Math.Abs(step.z) != 1 || cell.y <= GroundTop(world, cell.x, cell.z))
             {
                 return false;
+            }
+
+            if (shell)
+            {
+                // Nothing is built on top of the open ground: no roof where no terrain is overhead, and a wall only where the ground beside it
+                // stands as high as the cell (a cutting wall). On flat soil that leaves no porch at all: the walls of the cut are the ground itself.
+                if (cell.y >= baseY + job.Profile.Height)
+                {
+                    return false;
+                }
+
+                var lateral = step.x != 0 ? cell.z - centre.z : cell.x - centre.x;
+                var side = Math.Sign(lateral);
+                var bx = cell.x + (step.x != 0 ? 0 : side);
+                var bz = cell.z + (step.x != 0 ? side : 0);
+                if (side == 0 || world.GetChunkFromWorldPos(new Vector3i(bx, cell.y, bz)) == null || GroundTop(world, bx, bz) < cell.y)
+                {
+                    return false;
+                }
             }
 
             for (var k = 1; k <= PortalLen; k++)
@@ -5399,8 +5535,9 @@ namespace TunnelBoringMod
                         continue; // already placed (a ramp carried over from the previous program)
                     }
 
-                    // A ceiling piece replaces the lining block of its own material in that layer; anything else is left alone.
-                    if (!there.isair && !(ceiling && Block.list[there.type].GetBlockName().StartsWith(prefix)))
+                    // A ceiling piece replaces the lining block of its own material in that layer; anything else is left alone. Where there is no
+                    // block to replace (open air: an open cut, or ground that is not over the tunnel) there is no ceiling.
+                    if (ceiling ? !(!there.isair && Block.list[there.type].GetBlockName().StartsWith(prefix)) : !there.isair)
                     {
                         Diag.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: cell holds {Block.list[there.type].GetBlockName()}");
                         continue;

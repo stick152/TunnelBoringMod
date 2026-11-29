@@ -133,7 +133,7 @@ namespace TunnelBoringMod
                 var n = RoutePreview.Nodes[i];
                 if (Math.Sqrt((n.Cell.x + 0.5 - at.x) * (n.Cell.x + 0.5 - at.x) + (n.Cell.z + 0.5 - at.z) * (n.Cell.z + 0.5 - at.z)) <= Math.Max(2.0, reach))
                 {
-                    area.uiLblCursorPos.Text = "Node " + (i + 1) + " of " + RoutePreview.Nodes.Count + ": " + n.Text + " ends here   " + ProjectRecords.Chain(n.Index + 1) + "   floor " + n.Cell.y;
+                    area.uiLblCursorPos.Text = (RoutePreview.Proposal ? RoutePreview.ActiveName + " node " : "Node ") + (i + 1) + " of " + RoutePreview.Nodes.Count + ": " + n.Text + " ends here   " + ProjectRecords.Chain(n.Index + 1) + "   floor " + n.Cell.y;
                     area.uiLblCursorPos.IsVisible = true;
                     return;
                 }

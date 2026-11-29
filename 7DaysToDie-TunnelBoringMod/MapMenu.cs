@@ -14,8 +14,6 @@ namespace TunnelBoringMod
     public static class MapMenu
     {
         private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
-        private static string proposalText = "";
-        private static int proposalShown; // 0 none, 1 fastest, 2 safest: what the ghost shows for the active plan
         private static NavObject lastPin;
         private static float lastPinAt;
 
@@ -57,19 +55,6 @@ namespace TunnelBoringMod
                     {
                         area.closeAllPopups();
                         RouteProfile.Toggle(area);
-                    }
-                };
-            }
-
-            var pin = list.GetChildById("optTbmPin");
-            if (pin != null)
-            {
-                pin.OnPress += (_, __) =>
-                {
-                    var area = AreaOf(list);
-                    if (area != null)
-                    {
-                        PlacePin(area);
                     }
                 };
             }
@@ -256,9 +241,10 @@ namespace TunnelBoringMod
             area.closeAllPopups();
             var player = area.xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
-            if (plan == null || !plan.HasEnd || !RoutePreview.Proposal || proposalText.Length == 0)
+            var chosen = RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count ? RoutePreview.Alts[RoutePreview.Active] : null;
+            if (plan == null || !plan.HasEnd || chosen == null)
             {
-                GameManager.ShowTooltip(player, "Propose a route for a plan first (PROPOSE).");
+                GameManager.ShowTooltip(player, "Work out the routes for a plan first (PLAN ROUTE).");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
@@ -294,12 +280,11 @@ namespace TunnelBoringMod
                 return;
             }
 
-            XUiC_TbmWindow.QueueProgram(best.entityId, proposalText);
+            XUiC_TbmWindow.QueueProgram(best.entityId, chosen.Program);
             ProjectRecords.ChoosePlan(plan);
-            RoutePreview.Set(best.entityId, proposalText);
-            proposalShown = 0;
+            RoutePreview.Set(best.entityId, chosen.Program);
             RouteMap.Invalidate();
-            Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} sent to carrier {best.entityId}: {proposalText}");
+            Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} sent to carrier {best.entityId}: {chosen.Name} {chosen.Program}");
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
         }
 
@@ -310,8 +295,6 @@ namespace TunnelBoringMod
             {
                 RoutePreview.Clear();
             }
-
-            proposalShown = 0;
         }
 
         /// <summary>PROPOSE: lay a route for the active plan from its START to its END, fastest first, then safest on the next press, shown as the ghost route.</summary>
@@ -327,50 +310,41 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var safest = proposalShown == 1;
+            // all the proposals at once: fastest, safest and a level cut, each walked and kept, the first that works is shown
             var height = RoutePreview.Height;
-            var result = RouteSearch.Make(plan, safest, height);
-            if (result.Program != null && RoutePreview.SetProposal(plan.Start, result.Program, height))
+            RoutePreview.BeginProposals();
+            string why = null;
+            var line = "";
+            for (var mode = 0; mode < 3; mode++)
             {
-                RouteSearch.Describe(result, plan, height);
+                var result = RouteSearch.Make(plan, mode, height);
+                if (result.Program != null && RoutePreview.SetProposal(plan.Start, result.Program, height))
+                {
+                    RouteSearch.Describe(result, plan, height);
+                }
+
+                if (result.Failure != null)
+                {
+                    why = why ?? result.Name + ": " + result.Failure;
+                    continue;
+                }
+
+                RoutePreview.KeepProposal(result.Name, result.Program, result.Summary);
+                Log.Out($"[{TunnelBoringModApi.ModId}] Proposal for {plan.Name}: {result.Summary}");
+                line += (line.Length > 0 ? "   " : "") + result.Name + " " + result.Length + " m";
             }
 
-            if (result.Failure != null)
+            if (RoutePreview.Alts.Count == 0)
             {
-                GameManager.ShowTooltip(player, result.Failure);
+                RoutePreview.Clear();
+                GameManager.ShowTooltip(player, why ?? "No route fits between the START and END.");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
 
-            proposalShown = safest ? 2 : 1;
-            proposalText = result.Program;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Proposal for {plan.Name}: {result.Summary}");
-            GameManager.ShowTooltip(player, plan.Name + " - " + result.Summary);
+            RoutePreview.Select(0);
+            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet. Press . or , (or NEXT ROUTE) to choose, then USE ROUTE.");
             RouteMap.Invalidate();
-        }
-
-        /// <summary>A saved waypoint named "TBM n" where the popup was opened. Not in the profile, where the map does not show the world.</summary>
-        private static void PlacePin(XUiC_MapArea area)
-        {
-            area.closeAllPopups();
-            if (RouteProfile.Active)
-            {
-                GameManager.ShowTooltip(GameManager.Instance.World.GetPrimaryPlayer(), "Pins go on the top view: switch with TBM TOP VIEW first.");
-                return;
-            }
-
-            var player = area.xui.playerUI.entityPlayer;
-            var number = 1;
-            foreach (var w in player.Waypoints.Collection.list)
-            {
-                int k;
-                if (IsPin(w) && int.TryParse(w.name.Text.Substring(PinPrefix.Length), out k) && k >= number)
-                {
-                    number = k + 1;
-                }
-            }
-
-            AddWaypoint(area, World.worldToBlockPos(area.screenPosToWorldPos(area.nextMarkerMousePosition, true)), PinPrefix + number);
         }
 
         private static void ClearPins(XUiC_MapArea area)
@@ -412,7 +386,7 @@ namespace TunnelBoringMod
             var label = name != null ? name.ViewComponent as XUiV_Label : null;
             if (label != null)
             {
-                label.Text = RouteProfile.Active ? "TBM TOP VIEW" : "TBM PROFILE";
+                label.Text = RouteProfile.Active ? "TBM TOP VIEW" : "TBM SIDE VIEW";
             }
 
             var plan = planEntry != null ? planEntry.GetChildById("Name") : null;
@@ -427,12 +401,7 @@ namespace TunnelBoringMod
             var proposeLabel = propose != null ? propose.ViewComponent as XUiV_Label : null;
             if (proposeLabel != null)
             {
-                if (!RoutePreview.Proposal)
-                {
-                    proposalShown = 0;
-                }
-
-                proposeLabel.Text = proposalShown == 1 ? "PROPOSE SAFE" : "PROPOSE FAST";
+                proposeLabel.Text = "PLAN ROUTE";
             }
 
             var view = viewEntry != null ? viewEntry.GetChildById("Name") : null;

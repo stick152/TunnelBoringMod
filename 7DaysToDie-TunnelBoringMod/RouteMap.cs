@@ -294,6 +294,14 @@ namespace TunnelBoringMod
                 see(c);
             }
 
+            foreach (var alt in RoutePreview.Alts)
+            {
+                foreach (var c in alt.Cells)
+                {
+                    see(c);
+                }
+            }
+
             foreach (var sh in ProjectRecords.Shafts)
             {
                 see(sh.Tunnel);
@@ -438,7 +446,38 @@ namespace TunnelBoringMod
             // the dry run: the program on the carrier's queue, walked from where it stands, dashed and pale
             if (RoutePreview.Has)
             {
-                var ghost = new Color32(120, 230, 255, 255);
+                // the other proposals, fainter, each in its own colour, under the one chosen
+                for (var ai = 0; ai < RoutePreview.Alts.Count; ai++)
+                {
+                    if (ai == RoutePreview.Active)
+                    {
+                        continue;
+                    }
+
+                    var other = RoutePreview.Alts[ai];
+                    var faint = RoutePreview.ColorOf(other.Name);
+                    faint.a = 150;
+                    var ox = X(other.Start);
+                    var oy = Y(other.Start);
+                    var oat = 0;
+                    foreach (var c in other.Cells)
+                    {
+                        if ((oat++ / 2) % 3 == 0)
+                        {
+                            Line(ox, oy, X(c), Y(c), penLevel, faint, false);
+                        }
+
+                        ox = X(c);
+                        oy = Y(c);
+                    }
+
+                    if (other.Cells.Count > 0)
+                    {
+                        Pen(ox, oy, 5, faint);
+                    }
+                }
+
+                var ghost = RoutePreview.Proposal ? RoutePreview.ColorOf(RoutePreview.ActiveName) : new Color32(120, 230, 255, 255);
                 var gx = X(RoutePreview.Start);
                 var gy = Y(RoutePreview.Start);
                 var at = 0;

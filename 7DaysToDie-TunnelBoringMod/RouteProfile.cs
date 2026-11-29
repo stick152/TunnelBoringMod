@@ -90,11 +90,11 @@ namespace TunnelBoringMod
             {
                 Toggle(area);
             }
-            else if (active && Input.GetKeyDown(KeyCode.Period))
+            else if ((active || RoutePreview.Alts.Count > 1) && Input.GetKeyDown(KeyCode.Period))
             {
                 Next(area, 1);
             }
-            else if (active && Input.GetKeyDown(KeyCode.Comma))
+            else if ((active || RoutePreview.Alts.Count > 1) && Input.GetKeyDown(KeyCode.Comma))
             {
                 Next(area, -1);
             }
@@ -141,6 +141,24 @@ namespace TunnelBoringMod
 
         public static void Next(XUiC_MapArea area, int step)
         {
+            // proposals for a plan: stepping goes through them first (on the plan, round and round; on the side view, then on to the other routes)
+            var count = RoutePreview.Alts.Count;
+            if (RoutePreview.Proposal && count > 1 && (!active || alignId == RoutePreview.Id))
+            {
+                var to = RoutePreview.Active + step;
+                if (!active || (to >= 0 && to < count))
+                {
+                    RoutePreview.Select(((to % count) + count) % count);
+                    GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, RoutePreview.Alts[RoutePreview.Active].Summary);
+                    if (active)
+                    {
+                        Enter(area, RoutePreview.Id);
+                    }
+
+                    return;
+                }
+            }
+
             if (!active)
             {
                 Enter(area, null);
@@ -259,7 +277,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance.World;
             if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                Tip(area, "The route profile needs the project records, which live on the host.");
+                Tip(area, "The side view needs the project records, which live on the host.");
                 return;
             }
 
@@ -920,7 +938,7 @@ namespace TunnelBoringMod
                 {
                     if (Math.Abs(RoutePreview.Nodes[i].Index + 1 - chain) <= Math.Max(2, 5 * mpp))
                     {
-                        text = "Node " + (i + 1) + " of " + RoutePreview.Nodes.Count + ": " + RoutePreview.Nodes[i].Text + " ends   " + text;
+                        text = (RoutePreview.Proposal ? RoutePreview.ActiveName + " node " : "Node ") + (i + 1) + " of " + RoutePreview.Nodes.Count + ": " + RoutePreview.Nodes[i].Text + " ends   " + text;
                         break;
                     }
                 }

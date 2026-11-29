@@ -23,6 +23,66 @@ namespace TunnelBoringMod
             public Vector3i Cell;
         }
 
+        /// <summary>One of the proposals worked out together for a plan: its program and the cells and nodes it walks.</summary>
+        public sealed class Alt
+        {
+            public string Name, Program, Summary;
+            public Vector3i Start;
+            public readonly List<Vector3i> Cells = new List<Vector3i>();
+            public readonly List<Node> Nodes = new List<Node>();
+        }
+
+        public static readonly List<Alt> Alts = new List<Alt>();
+        public static int Active; // the proposal that is the ghost (the others are drawn fainter)
+
+        public static string ActiveName { get { return Proposal && Active < Alts.Count ? Alts[Active].Name : ""; } }
+
+        /// <summary>Each proposal has its own colour on the plan and the side view.</summary>
+        public static Color32 ColorOf(string name)
+        {
+            switch (name)
+            {
+                case "Fastest": return new Color32(255, 150, 40, 255);
+                case "Safest": return new Color32(110, 220, 110, 255);
+                case "Level": return new Color32(190, 140, 255, 255);
+                default: return new Color32(120, 230, 255, 255);
+            }
+        }
+
+        public static void BeginProposals()
+        {
+            Alts.Clear();
+            Active = 0;
+        }
+
+        /// <summary>Keep the route just walked (by <see cref="SetProposal"/>) as one of the proposals.</summary>
+        public static void KeepProposal(string name, string program, string summary)
+        {
+            var alt = new Alt { Name = name, Program = program, Summary = summary, Start = Start };
+            alt.Cells.AddRange(Cells);
+            alt.Nodes.AddRange(Nodes);
+            Alts.Add(alt);
+        }
+
+        /// <summary>Make one of the proposals the ghost.</summary>
+        public static void Select(int index)
+        {
+            if (index < 0 || index >= Alts.Count)
+            {
+                return;
+            }
+
+            var alt = Alts[index];
+            Cells.Clear();
+            Cells.AddRange(alt.Cells);
+            Nodes.Clear();
+            Nodes.AddRange(alt.Nodes);
+            Start = alt.Start;
+            Active = index;
+            Proposal = true;
+            Version++;
+        }
+
         public static readonly List<Vector3i> Cells = new List<Vector3i>();
         public static readonly List<Node> Nodes = new List<Node>();
         public static Vector3i Start;
@@ -37,6 +97,7 @@ namespace TunnelBoringMod
         public static void Clear()
         {
             Proposal = false;
+            Alts.Clear();
             if (Cells.Count > 0)
             {
                 Cells.Clear();
@@ -153,6 +214,11 @@ namespace TunnelBoringMod
             Start = pos;
             walkedFrom = pos;
             Capped = false;
+            if (!proposal)
+            {
+                Alts.Clear();
+            }
+
             Proposal = proposal;
             Height = height;
             var prev = pos;
