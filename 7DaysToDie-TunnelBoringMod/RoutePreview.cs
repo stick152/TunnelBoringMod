@@ -30,11 +30,13 @@ namespace TunnelBoringMod
         public static bool Capped;
         public static int CarrierId;
         public static int Height = 3; // tunnel height of the carrier the dry run is for
+        public static bool Proposal;  // the walk is a proposal for a plan (from the plan's START), not the carrier's queue
 
         public static bool Has { get { return Cells.Count > 0; } }
 
         public static void Clear()
         {
+            Proposal = false;
             if (Cells.Count > 0)
             {
                 Cells.Clear();
@@ -50,6 +52,7 @@ namespace TunnelBoringMod
         /// <summary>The queue on a carrier's window changed: keep it, and walk it.</summary>
         public static void Set(int carrierId, string programText)
         {
+            Proposal = false;
             queueCarrier = carrierId;
             queueText = programText ?? "";
             Compute(carrierId, programText);
@@ -58,7 +61,7 @@ namespace TunnelBoringMod
         /// <summary>Once a second while the map shows: the carrier has moved or its program has ended since the queue was last walked, so walk it again from where it stands (and drop it while a program is on the carrier).</summary>
         public static void Refresh()
         {
-            if (queueCarrier == 0 || queueText.Length == 0 || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (Proposal || queueCarrier == 0 || queueText.Length == 0 || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return;
             }
@@ -121,6 +124,28 @@ namespace TunnelBoringMod
             var pos = new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + 0.2f), Mathf.FloorToInt(p.z));
             var fwd = vehicle.PhysicsTransform != null ? vehicle.PhysicsTransform.forward : vehicle.transform.forward;
             var yaw = (((Mathf.RoundToInt(Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg / 45f) % 8) + 8) % 8) * 45.0;
+            // the tunnel height of this carrier (3 or 4), for the rock left over the roof
+            var settings = MachineSettings.ForCarrier(carrierId);
+            Walk(program, pos, yaw, carrierId, BoreProfile.ForSize(settings[0]).Height, false);
+        }
+
+        /// <summary>A proposal for a plan: the program walked from the plan's START and shown as the ghost, in place of the carrier's queue.</summary>
+        public static bool SetProposal(Vector3i start, string programText, int height)
+        {
+            BoreProgram program;
+            string error;
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || !BoreProgram.TryParse(programText, out program, out error))
+            {
+                return false;
+            }
+
+            Walk(program, start, 0.0, 0, height, true);
+            return true;
+        }
+
+        private static void Walk(BoreProgram program, Vector3i pos, double yaw, int carrierId, int height, bool proposal)
+        {
+            var world = GameManager.Instance.World;
             var walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), yaw);
             Cells.Clear();
             Nodes.Clear();
@@ -128,9 +153,8 @@ namespace TunnelBoringMod
             Start = pos;
             walkedFrom = pos;
             Capped = false;
-            // the tunnel height of this carrier (3 or 4), for the rock left over the roof
-            var settings = MachineSettings.ForCarrier(carrierId);
-            Height = BoreProfile.ForSize(settings[0]).Height;
+            Proposal = proposal;
+            Height = height;
             var prev = pos;
             Segment current = null;
             Cell cell;

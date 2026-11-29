@@ -12,7 +12,8 @@ namespace TunnelBoringMod
     /// </summary>
     public static class MapMenu
     {
-        private static XUiController profileEntry, viewEntry, planEntry;
+        private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
+        private static int proposalShown; // 0 none, 1 fastest, 2 safest: what the ghost shows for the active plan
         private static NavObject lastPin;
         private static float lastPinAt;
 
@@ -93,6 +94,19 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         PlanPoint(area);
+                    }
+                };
+            }
+
+            proposeEntry = list.GetChildById("optTbmPropose");
+            if (proposeEntry != null)
+            {
+                proposeEntry.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        Propose(area);
                     }
                 };
             }
@@ -181,6 +195,7 @@ namespace TunnelBoringMod
             }
 
             ProjectRecords.RemovePlan(plan);
+            DropProposal();
             RouteMap.Invalidate();
             var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
             if (list != null)
@@ -217,6 +232,51 @@ namespace TunnelBoringMod
                 GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Move the cursor and press to place the END of " + plan.Name + ". Hold Shift (or press the right stick) to snap, Backspace (or X) to cancel.");
             }
 
+            RouteMap.Invalidate();
+        }
+
+        /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
+        private static void DropProposal()
+        {
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            proposalShown = 0;
+        }
+
+        /// <summary>PROPOSE: lay a route for the active plan from its START to its END, fastest first, then safest on the next press, shown as the ghost route.</summary>
+        private static void Propose(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            var player = area.xui.playerUI.entityPlayer;
+            var plan = ProjectRecords.ActivePlan;
+            if (plan == null || !plan.HasEnd)
+            {
+                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            var safest = proposalShown == 1;
+            var height = RoutePreview.Height;
+            var result = RouteSearch.Make(plan, safest, height);
+            if (result.Program != null && RoutePreview.SetProposal(plan.Start, result.Program, height))
+            {
+                RouteSearch.Describe(result, plan, height);
+            }
+
+            if (result.Failure != null)
+            {
+                GameManager.ShowTooltip(player, result.Failure);
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            proposalShown = safest ? 2 : 1;
+            Log.Out($"[{TunnelBoringModApi.ModId}] Proposal for {plan.Name}: {result.Summary}");
+            GameManager.ShowTooltip(player, plan.Name + " - " + result.Summary);
             RouteMap.Invalidate();
         }
 
@@ -260,6 +320,7 @@ namespace TunnelBoringMod
 
             var drafts = ProjectRecords.Plans.FindAll(p => p.Status == "draft").Count;
             ProjectRecords.ClearDraftPlans();
+            DropProposal();
             RouteMap.Invalidate();
             var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
             if (list != null)
@@ -291,6 +352,18 @@ namespace TunnelBoringMod
             {
                 var active = ProjectRecords.ActivePlan;
                 planLabel.Text = active == null || active.HasEnd ? "NEW PLAN" : "PLAN END";
+            }
+
+            var propose = proposeEntry != null ? proposeEntry.GetChildById("Name") : null;
+            var proposeLabel = propose != null ? propose.ViewComponent as XUiV_Label : null;
+            if (proposeLabel != null)
+            {
+                if (!RoutePreview.Proposal)
+                {
+                    proposalShown = 0;
+                }
+
+                proposeLabel.Text = proposalShown == 1 ? "PROPOSE SAFE" : "PROPOSE FAST";
             }
 
             var view = viewEntry != null ? viewEntry.GetChildById("Name") : null;
