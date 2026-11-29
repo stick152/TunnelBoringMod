@@ -29,6 +29,12 @@ namespace TunnelBoringMod
         private static string lastText = "";
         private static readonly Dictionary<int, string> carrierPrograms = new Dictionary<int, string>(); // the queue of each carrier, by entity id
 
+        /// <summary>Put a program on a carrier's queue from outside the window (the map's USE ROUTE); the window shows it the next time it opens at that carrier.</summary>
+        public static void QueueProgram(int carrier, string text)
+        {
+            carrierPrograms[carrier] = text;
+        }
+
         private int sel = -1;
         private Segment draft = NewDraft();
         private bool syncing;

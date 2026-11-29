@@ -123,6 +123,14 @@ namespace TunnelBoringMod
             Save();
         }
 
+        /// <summary>The plan's route went to a carrier: it is no longer a draft.</summary>
+        public static void ChoosePlan(Plan plan)
+        {
+            plan.Status = "chosen";
+            dirty = true;
+            Save();
+        }
+
         /// <summary>Drop the draft plans (the map menu's CLEAR PINS takes their waypoints too).</summary>
         public static void ClearDraftPlans()
         {

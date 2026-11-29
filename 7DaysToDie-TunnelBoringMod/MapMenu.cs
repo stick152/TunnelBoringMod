@@ -1,3 +1,4 @@
+using System;
 using Audio;
 using Platform;
 using HarmonyLib;
@@ -13,6 +14,7 @@ namespace TunnelBoringMod
     public static class MapMenu
     {
         private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
+        private static string proposalText = "";
         private static int proposalShown; // 0 none, 1 fastest, 2 safest: what the ghost shows for the active plan
         private static NavObject lastPin;
         private static float lastPinAt;
@@ -107,6 +109,19 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         Propose(area);
+                    }
+                };
+            }
+
+            var use = list.GetChildById("optTbmUse");
+            if (use != null)
+            {
+                use.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        UseRoute(area);
                     }
                 };
             }
@@ -235,6 +250,59 @@ namespace TunnelBoringMod
             RouteMap.Invalidate();
         }
 
+        /// <summary>USE ROUTE: the proposal on show becomes the queue of the carrier standing at the plan's START, ready to Start from the TBM window.</summary>
+        private static void UseRoute(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            var player = area.xui.playerUI.entityPlayer;
+            var plan = ProjectRecords.ActivePlan;
+            if (plan == null || !plan.HasEnd || !RoutePreview.Proposal || proposalText.Length == 0)
+            {
+                GameManager.ShowTooltip(player, "Propose a route for a plan first (PROPOSE).");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            // the program is walked from where the carrier stands, so the carrier has to be at the START
+            EntityVehicle best = null;
+            var bestDist = double.MaxValue;
+            foreach (var e in GameManager.Instance.World.Entities.list)
+            {
+                var v = e as EntityVehicle;
+                if (v != null && CarrierInfo.IsCarrier(v))
+                {
+                    var d = Math.Sqrt(Math.Pow(v.position.x - (plan.Start.x + 0.5), 2) + Math.Pow(v.position.z - (plan.Start.z + 0.5), 2));
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = v;
+                    }
+                }
+            }
+
+            if (best == null || bestDist > 6.0)
+            {
+                GameManager.ShowTooltip(player, best == null ? "No TBM carrier found. Park one at the START of " + plan.Name + "." : "The nearest carrier is " + (int)bestDist + " m from the START of " + plan.Name + ". Park it within 6 m.");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            if (BoringJobs.CarrierHasJob(best.entityId))
+            {
+                GameManager.ShowTooltip(player, "That carrier is boring already.");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            XUiC_TbmWindow.QueueProgram(best.entityId, proposalText);
+            ProjectRecords.ChoosePlan(plan);
+            RoutePreview.Set(best.entityId, proposalText);
+            proposalShown = 0;
+            RouteMap.Invalidate();
+            Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} sent to carrier {best.entityId}: {proposalText}");
+            GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
+        }
+
         /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
         private static void DropProposal()
         {
@@ -275,6 +343,7 @@ namespace TunnelBoringMod
             }
 
             proposalShown = safest ? 2 : 1;
+            proposalText = result.Program;
             Log.Out($"[{TunnelBoringModApi.ModId}] Proposal for {plan.Name}: {result.Summary}");
             GameManager.ShowTooltip(player, plan.Name + " - " + result.Summary);
             RouteMap.Invalidate();
