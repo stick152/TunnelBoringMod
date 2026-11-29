@@ -66,9 +66,26 @@ namespace TunnelBoringMod
             return h.Alignment + " " + ProjectRecords.Chain(h.Chain) + "   floor " + h.Cell.y + "  ground " + ground.ToString("0") + "  cover " + (ground - roof).ToString("0") + " m";
         }
 
+        private static readonly string[] Compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        /// <summary>How long the plan is as the crow flies, which way, and the overall rise of the ground between its ends.</summary>
+        private static string PlanText(Plan plan)
+        {
+            if (!plan.HasEnd)
+            {
+                return "start of " + plan.Name + " (the next point from the map menu is its end)";
+            }
+
+            double dx = plan.End.x - plan.Start.x, dz = plan.End.z - plan.Start.z;
+            var dist = Math.Sqrt(dx * dx + dz * dz);
+            var bearing = ((int)Math.Round(Math.Atan2(dx, dz) * 180.0 / Math.PI / 45.0) % 8 + 8) % 8;
+            var grade = dist > 0 ? (plan.End.y - plan.Start.y) / dist * 100.0 : 0.0;
+            return plan.Name + ": " + dist.ToString("0") + " m " + Compass[bearing] + " as the crow flies, ground " + plan.Start.y + " to " + plan.End.y + " (" + (grade >= 0 ? "+" : "") + grade.ToString("0") + "% overall)";
+        }
+
         public static void Tick(XUiC_MapArea area)
         {
-            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || (ProjectRecords.Sections.Count == 0 && !RoutePreview.Has) || !area.bMouseOverMap && area.closestMouseOverNavObject == null)
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || (ProjectRecords.Sections.Count == 0 && ProjectRecords.Plans.Count == 0 && !RoutePreview.Has) || !area.bMouseOverMap && area.closestMouseOverNavObject == null)
             {
                 return;
             }
@@ -77,6 +94,14 @@ namespace TunnelBoringMod
             var at = area.screenPosToWorldPos((Vector3)cursor, false);
 
             var pin = area.closestMouseOverNavObject;
+            var plan = pin != null && pin.name != null ? ProjectRecords.Plans.Find(pl => pin.name == PinPrefix + pl.Name + " START" || pin.name == PinPrefix + pl.Name + " END") : null;
+            if (plan != null)
+            {
+                area.uiLblCursorPos.Text = pin.name + "   " + PlanText(plan);
+                area.uiLblCursorPos.IsVisible = true;
+                return;
+            }
+
             if (pin != null && pin.name != null && pin.name.StartsWith(PinPrefix))
             {
                 var p = pin.GetPosition() + Origin.position; // nav object positions are relative to the floating origin

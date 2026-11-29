@@ -172,7 +172,7 @@ namespace TunnelBoringMod
         private static void Rebuild(XUiC_MapArea area)
         {
             var current = ProjectRecords.Current; // loads the records of this save game
-            if (!RoutePreview.Has && (current == null || ProjectRecords.Sections.Count == 0))
+            if (!RoutePreview.Has && ProjectRecords.Plans.Count == 0 && (current == null || ProjectRecords.Sections.Count == 0))
             {
                 Hide();
                 return;
@@ -188,7 +188,7 @@ namespace TunnelBoringMod
                 voids += s.Void ? 1 : 0;
             }
 
-            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count;
+            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count + "/" + ProjectRecords.Plans.Count + ProjectRecords.Plans.FindAll(x => x.HasEnd).Count;
             if (sig == signature && root != null && texture != null)
             {
                 return;
@@ -295,6 +295,15 @@ namespace TunnelBoringMod
             {
                 see(sh.Tunnel);
                 see(sh.Centre);
+            }
+
+            foreach (var pl in ProjectRecords.Plans)
+            {
+                see(pl.Start);
+                if (pl.HasEnd)
+                {
+                    see(pl.End);
+                }
             }
 
             if (minX > maxX)
@@ -412,6 +421,15 @@ namespace TunnelBoringMod
                 Line(X(sh.Tunnel), Y(sh.Tunnel), X(sh.Centre), Y(sh.Centre), penLevel, teal, false);
                 Pen(X(sh.Centre), Y(sh.Centre), 7, teal);
                 Pen(X(sh.Centre), Y(sh.Centre), 3, new Color32(18, 16, 14, 255));
+            }
+
+            // a plan's guide: a dashed amber line from its START to its END (the route between them is what the proposals will fill in)
+            foreach (var pl in ProjectRecords.Plans)
+            {
+                if (pl.HasEnd)
+                {
+                    Line(X(pl.Start), Y(pl.Start), X(pl.End), Y(pl.End), penLevel, new Color32(255, 190, 40, 255), true);
+                }
             }
 
             // the dry run: the program on the carrier's queue, walked from where it stands, dashed and pale

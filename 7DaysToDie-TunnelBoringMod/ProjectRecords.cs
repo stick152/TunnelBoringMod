@@ -23,6 +23,14 @@ namespace TunnelBoringMod
     }
 
     /// <summary>One program segment as built: a stretch of an alignment between two chainages.</summary>
+    /// <summary>A tunnelling plan: where it starts and where it is to end (the START and END waypoints), and later its nodes and the chosen proposal.</summary>
+    public sealed class Plan
+    {
+        public string Id, Project, Name, Status = "draft"; // draft, chosen, bored
+        public Vector3i Start, End;
+        public bool HasEnd;
+    }
+
     /// <summary>A manhole shaft: where along the route it leaves the tunnel, the shaft's own position beside the tunnel, and how far up and down it runs.</summary>
     public sealed class Shaft
     {
@@ -59,6 +67,49 @@ namespace TunnelBoringMod
         public static readonly List<Alignment> Alignments = new List<Alignment>();
         public static readonly List<Section> Sections = new List<Section>();
         public static readonly List<Shaft> Shafts = new List<Shaft>();
+        public static readonly List<Plan> Plans = new List<Plan>();
+        private static Plan activePlan;
+
+        /// <summary>The plan the map menu is working on: the last one made, still a draft.</summary>
+        public static Plan ActivePlan
+        {
+            get
+            {
+                EnsureLoaded();
+                return activePlan ?? (activePlan = Plans.FindLast(p => p.Status == "draft"));
+            }
+        }
+
+        /// <summary>A new plan in the current project (named Plan 1, Plan 2, ...) starting at a place on the ground.</summary>
+        public static Plan NewPlan(Vector3i start)
+        {
+            var project = Current;
+            var code = project != null ? project.Code : "X";
+            var number = Plans.FindAll(p => p.Project == code).Count + 1;
+            var plan = new Plan { Id = code + "-P" + number.ToString("00"), Project = code, Name = "Plan " + number, Start = start };
+            Plans.Add(plan);
+            activePlan = plan;
+            dirty = true;
+            Save();
+            return plan;
+        }
+
+        public static void SetPlanEnd(Plan plan, Vector3i end)
+        {
+            plan.End = end;
+            plan.HasEnd = true;
+            dirty = true;
+            Save();
+        }
+
+        /// <summary>Drop the draft plans (the map menu's CLEAR PINS takes their waypoints too).</summary>
+        public static void ClearDraftPlans()
+        {
+            Plans.RemoveAll(p => p.Status == "draft");
+            activePlan = null;
+            dirty = true;
+            Save();
+        }
         private static readonly Dictionary<int, Shaft> ShaftOfJob = new Dictionary<int, Shaft>(); // the shaft job drilling it, by job id (this session only)
 
         private static string loadedFor;
@@ -78,6 +129,8 @@ namespace TunnelBoringMod
             Alignments.Clear();
             Sections.Clear();
             Shafts.Clear();
+            Plans.Clear();
+            activePlan = null;
             ShaftOfJob.Clear();
             loadedFor = null;
             dirty = false;
@@ -119,6 +172,15 @@ namespace TunnelBoringMod
                     else if (f[0] == "A" && f.Length >= 8)
                     {
                         Alignments.Add(new Alignment { Id = f[1], Project = f[2], Length = int.Parse(f[3]), NextSection = int.Parse(f[4]), EndCell = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), Carrier = f.Length > 8 ? int.Parse(f[8]) : 0 });
+                    }
+                    else if (f[0] == "P" && f.Length >= 12)
+                    {
+                        Plans.Add(new Plan
+                        {
+                            Id = f[1], Project = f[2], Name = f[3], Status = f[4],
+                            Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), HasEnd = f[8] == "1",
+                            End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11]))
+                        });
                     }
                     else if (f[0] == "H" && f.Length >= 14)
                     {
@@ -260,6 +322,13 @@ namespace TunnelBoringMod
                     sb.Append("S\t").Append(s.Id).Append('\t').Append(s.Alignment).Append('\t').Append(s.From).Append('\t').Append(s.To).Append('\t').Append(s.Kind).Append('\t')
                         .Append(s.Start.x).Append('\t').Append(s.Start.y).Append('\t').Append(s.Start.z).Append('\t')
                         .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\t').Append(EncodePoints(s)).Append('\t').Append(s.Height).Append('\n');
+                }
+
+                foreach (var pl in Plans)
+                {
+                    sb.Append("P\t").Append(pl.Id).Append('\t').Append(pl.Project).Append('\t').Append(pl.Name).Append('\t').Append(pl.Status).Append('\t')
+                        .Append(pl.Start.x).Append('\t').Append(pl.Start.y).Append('\t').Append(pl.Start.z).Append('\t').Append(pl.HasEnd ? 1 : 0).Append('\t')
+                        .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z).Append('\n');
                 }
 
                 foreach (var h in Shafts)

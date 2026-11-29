@@ -12,7 +12,7 @@ namespace TunnelBoringMod
     /// </summary>
     public static class MapMenu
     {
-        private static XUiController profileEntry, viewEntry;
+        private static XUiController profileEntry, viewEntry, planEntry;
         private static NavObject lastPin;
         private static float lastPinAt;
 
@@ -84,6 +84,19 @@ namespace TunnelBoringMod
                 };
             }
 
+            planEntry = list.GetChildById("optTbmPlan");
+            if (planEntry != null)
+            {
+                planEntry.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        PlanPoint(area);
+                    }
+                };
+            }
+
             viewEntry = list.GetChildById("optTbmView");
             if (viewEntry != null)
             {
@@ -118,33 +131,23 @@ namespace TunnelBoringMod
 
         private static bool IsPin(Waypoint w)
         {
+            int k;
+            return w.name.Text != null && w.name.Text.StartsWith(PinPrefix) && int.TryParse(w.name.Text.Substring(PinPrefix.Length), out k);
+        }
+
+        /// <summary>Any waypoint of this mod: a numbered pin, or a plan's START or END.</summary>
+        private static bool IsTbm(Waypoint w)
+        {
             return w.name.Text != null && w.name.Text.StartsWith(PinPrefix);
         }
 
-        /// <summary>A saved waypoint named "TBM n" where the popup was opened. Not in the profile, where the map does not show the world.</summary>
-        private static void PlacePin(XUiC_MapArea area)
+        private static void AddWaypoint(XUiC_MapArea area, Vector3i pos, string name)
         {
-            area.closeAllPopups();
-            if (RouteProfile.Active)
-            {
-                GameManager.ShowTooltip(GameManager.Instance.World.GetPrimaryPlayer(), "Pins go on the plan view: switch with TBM PLAN first.");
-                return;
-            }
-
             var player = area.xui.playerUI.entityPlayer;
-            var number = 1;
-            foreach (var w in player.Waypoints.Collection.list)
-            {
-                if (IsPin(w) && int.TryParse(w.name.Text.Substring(PinPrefix.Length), out var k) && k >= number)
-                {
-                    number = k + 1;
-                }
-            }
-
             var wp = new Waypoint();
-            wp.pos = World.worldToBlockPos(area.screenPosToWorldPos(area.nextMarkerMousePosition, true));
+            wp.pos = pos;
             wp.icon = PinIcon;
-            wp.name.Update(PinPrefix + number, PlatformManager.MultiPlatform.User.PlatformUserId);
+            wp.name.Update(name, PlatformManager.MultiPlatform.User.PlatformUserId);
             player.Waypoints.Collection.Add(wp);
             wp.navObject = NavObjectManager.Instance.RegisterNavObject("waypoint", wp.pos.ToVector3(), wp.icon);
             wp.navObject.IsActive = false;
@@ -152,7 +155,7 @@ namespace TunnelBoringMod
             wp.navObject.hiddenOnMap = false;
             lastPin = wp.navObject;
             lastPinAt = Time.time;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Pin {wp.name.Text} placed at {wp.pos}, nav object {wp.navObject.Key}");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Waypoint {wp.name.Text} placed at {wp.pos}, nav object {wp.navObject.Key}");
             var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
             if (list != null)
             {
@@ -162,11 +165,61 @@ namespace TunnelBoringMod
             Manager.PlayInsidePlayerHead("ui_waypoint_add");
         }
 
+        /// <summary>NEW PLAN: a plan starts where the popup was opened (a START waypoint); PLAN END: the next point is its END; after that the next one starts another plan.</summary>
+        private static void PlanPoint(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            if (RouteProfile.Active)
+            {
+                GameManager.ShowTooltip(GameManager.Instance.World.GetPrimaryPlayer(), "Plans are laid on the top view: switch with TBM TOP VIEW first.");
+                return;
+            }
+
+            var pos = World.worldToBlockPos(area.screenPosToWorldPos(area.nextMarkerMousePosition, true));
+            var plan = ProjectRecords.ActivePlan;
+            if (plan == null || plan.HasEnd)
+            {
+                plan = ProjectRecords.NewPlan(pos);
+                AddWaypoint(area, pos, PinPrefix + plan.Name + " START");
+            }
+            else
+            {
+                ProjectRecords.SetPlanEnd(plan, pos);
+                AddWaypoint(area, pos, PinPrefix + plan.Name + " END");
+            }
+
+            RouteMap.Invalidate();
+        }
+
+        /// <summary>A saved waypoint named "TBM n" where the popup was opened. Not in the profile, where the map does not show the world.</summary>
+        private static void PlacePin(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            if (RouteProfile.Active)
+            {
+                GameManager.ShowTooltip(GameManager.Instance.World.GetPrimaryPlayer(), "Pins go on the top view: switch with TBM TOP VIEW first.");
+                return;
+            }
+
+            var player = area.xui.playerUI.entityPlayer;
+            var number = 1;
+            foreach (var w in player.Waypoints.Collection.list)
+            {
+                int k;
+                if (IsPin(w) && int.TryParse(w.name.Text.Substring(PinPrefix.Length), out k) && k >= number)
+                {
+                    number = k + 1;
+                }
+            }
+
+            AddWaypoint(area, World.worldToBlockPos(area.screenPosToWorldPos(area.nextMarkerMousePosition, true)), PinPrefix + number);
+        }
+
         private static void ClearPins(XUiC_MapArea area)
         {
             area.closeAllPopups();
             var player = area.xui.playerUI.entityPlayer;
-            var gone = player.Waypoints.Collection.list.FindAll(IsPin);
+            var gone = player.Waypoints.Collection.list.FindAll(IsTbm);
             foreach (var w in gone)
             {
                 player.Waypoints.Collection.Remove(w);
@@ -176,13 +229,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            var drafts = ProjectRecords.Plans.FindAll(p => p.Status == "draft").Count;
+            ProjectRecords.ClearDraftPlans();
+            RouteMap.Invalidate();
             var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
             if (list != null)
             {
                 list.UpdateWaypointsList();
             }
 
-            Manager.PlayInsidePlayerHead(gone.Count > 0 ? "ui_waypoint_delete" : "ui_denied");
+            Manager.PlayInsidePlayerHead(gone.Count + drafts > 0 ? "ui_waypoint_delete" : "ui_denied");
         }
 
         /// <summary>The popup opens: the first entry reads PLAN while the profile shows, PROFILE otherwise.</summary>
@@ -197,7 +253,15 @@ namespace TunnelBoringMod
             var label = name != null ? name.ViewComponent as XUiV_Label : null;
             if (label != null)
             {
-                label.Text = RouteProfile.Active ? "TBM PLAN" : "TBM PROFILE";
+                label.Text = RouteProfile.Active ? "TBM TOP VIEW" : "TBM PROFILE";
+            }
+
+            var plan = planEntry != null ? planEntry.GetChildById("Name") : null;
+            var planLabel = plan != null ? plan.ViewComponent as XUiV_Label : null;
+            if (planLabel != null)
+            {
+                var active = ProjectRecords.ActivePlan;
+                planLabel.Text = active == null || active.HasEnd ? "NEW PLAN" : "PLAN END";
             }
 
             var view = viewEntry != null ? viewEntry.GetChildById("Name") : null;
