@@ -126,6 +126,7 @@ namespace TunnelBoringMod
                 if (Time.time >= nextCheck)
                 {
                     nextCheck = Time.time + 1f;
+                    RoutePreview.Refresh();
                     Rebuild(area);
                 }
 
@@ -171,7 +172,7 @@ namespace TunnelBoringMod
         private static void Rebuild(XUiC_MapArea area)
         {
             var current = ProjectRecords.Current; // loads the records of this save game
-            if (current == null || (ProjectRecords.Sections.Count == 0 && !RoutePreview.Has))
+            if (!RoutePreview.Has && (current == null || ProjectRecords.Sections.Count == 0))
             {
                 Hide();
                 return;

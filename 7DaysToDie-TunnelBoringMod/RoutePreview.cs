@@ -20,6 +20,7 @@ namespace TunnelBoringMod
         public static int Version;
         public static bool Capped;
         public static int CarrierId;
+        public static int Height = 3; // tunnel height of the carrier the dry run is for
 
         public static bool Has { get { return Cells.Count > 0; } }
 
@@ -32,8 +33,44 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Walk a program from where the carrier is, facing as it faces (to the nearest eighth of the compass).</summary>
+        private static int queueCarrier;
+        private static string queueText = "";
+        private static Vector3i walkedFrom;
+
+        /// <summary>The queue on a carrier's window changed: keep it, and walk it.</summary>
         public static void Set(int carrierId, string programText)
+        {
+            queueCarrier = carrierId;
+            queueText = programText ?? "";
+            Compute(carrierId, programText);
+        }
+
+        /// <summary>Once a second while the map shows: the carrier has moved or its program has ended since the queue was last walked, so walk it again from where it stands (and drop it while a program is on the carrier).</summary>
+        public static void Refresh()
+        {
+            if (queueCarrier == 0 || queueText.Length == 0 || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return;
+            }
+
+            var world = GameManager.Instance.World;
+            var vehicle = world != null ? world.GetEntity(queueCarrier) as EntityVehicle : null;
+            if (vehicle == null || BoringJobs.CarrierHasJob(queueCarrier))
+            {
+                Clear();
+                return;
+            }
+
+            var p = vehicle.position;
+            var at = new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + 0.2f), Mathf.FloorToInt(p.z));
+            if (!Has || !at.Equals(walkedFrom))
+            {
+                Compute(queueCarrier, queueText);
+            }
+        }
+
+        /// <summary>Walk a program from where the carrier is, facing as it faces (to the nearest eighth of the compass).</summary>
+        private static void Compute(int carrierId, string programText)
         {
             if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || string.IsNullOrEmpty(programText) || carrierId == 0)
             {
@@ -65,7 +102,12 @@ namespace TunnelBoringMod
             Cells.Clear();
             CarrierId = carrierId;
             Start = pos;
+            walkedFrom = pos;
             Capped = false;
+            // the tunnel height of this carrier (3 or 4), for the rock left over the roof
+            var settings = MachineSettings.ForCarrier(carrierId);
+            Height = BoreProfile.ForSize(settings[0]).Height;
+            var prev = pos;
             Cell cell;
             while (walker.TryNext(out cell))
             {
@@ -75,8 +117,26 @@ namespace TunnelBoringMod
                     break;
                 }
 
-                // a slope that meets the bedrock layer ends there and the program goes on level, as the real job does
-                Cells.Add(new Vector3i(cell.X, Math.Max(cell.Y, MinY), cell.Z));
+                // the same endings the real job has: a slope stops at bedrock, at the surface (a layer of rock left over the roof) or where it would come out
+                // into the open, and the program goes on with the next segment at that level; anything else that comes out into the open stops the run
+                var seg = walker.StepSegment;
+                var slope = seg != null && seg.Kind == SegmentKind.Slope;
+                var ground = (int)world.GetHeightAt(cell.X + 0.5f, cell.Z + 0.5f);
+                var ends = (cell.Y > prev.y && ground < cell.Y + Height + 1) || ground < cell.Y - 2 || cell.Y < MinY;
+                if (ends)
+                {
+                    if (slope)
+                    {
+                        walker.EndSlopeAt(new Cell(prev.x, prev.y, prev.z));
+                        continue;
+                    }
+
+                    break;
+                }
+
+                var here = new Vector3i(cell.X, cell.Y, cell.Z);
+                Cells.Add(here);
+                prev = here;
             }
 
             Version++;

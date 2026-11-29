@@ -411,7 +411,7 @@ namespace TunnelBoringMod
             if (a.Id == RoutePreview.Id)
             {
                 // the dry run is one section from the start cell through the cells the walker returned
-                var ghost = new Section { Id = "PREVIEW", Alignment = a.Id, From = 0, To = RoutePreview.Cells.Count, Start = RoutePreview.Start, End = RoutePreview.Cells.Count > 0 ? RoutePreview.Cells[RoutePreview.Cells.Count - 1] : RoutePreview.Start };
+                var ghost = new Section { Id = "PREVIEW", Alignment = a.Id, Height = RoutePreview.Height, From = 0, To = RoutePreview.Cells.Count, Start = RoutePreview.Start, End = RoutePreview.Cells.Count > 0 ? RoutePreview.Cells[RoutePreview.Cells.Count - 1] : RoutePreview.Start };
                 ghost.Points.AddRange(RoutePreview.Cells);
                 secs = new List<Section> { ghost };
             }
