@@ -210,3 +210,33 @@ The first idea (our own map window, then a pane in the Records tab) was dropped:
 
 ### Survey and the three routes (later)
 From two endpoints (pins) the survey proposes up to three routes (fastest, most minerals, safest or cheapest, as in the roadmap), each drawn in its own colour on the map and as its own line in the profile, with the program written for the one chosen. The dry-run preview (walking the program offline with `PathWalker`) draws a ghost line in the plan layer.
+
+## Plans, task nodes and the three proposals (draft, 2026-11-29, nothing built yet)
+
+**Plan.** A plan lives in the project records beside alignments and sections: id, project, name, status (draft, chosen, bored), the carrier's tunnel size, a start and an end, and the chosen proposal. The start and end are real waypoints (`<plan> START`, `<plan> END`, saved waypoints, as the pins are today). Everything between them is drawn by this mod and is not a waypoint.
+
+**Task nodes.** A plan is a program for the carrier, so a plan's nodes are the ends of its program's segments (a go, a slope, a turn, a manhole), found by walking the program with `PathWalker`, the same walk the ghost route does. Each node is a small square on the map layer and on the profile, with the segment it ends and its chainage, shown in the cursor readout when hovered. Nothing is added to the waypoint list. Editing (moving a node, changing a depth) is held back until the rules for it are written (see the Roadmap entry on adjusting a plan within the machine's rules); the first version shows the nodes and lets a proposal be chosen.
+
+**Generating a proposal.** From a start (position, level, heading) and an end (position, optionally a level), search for a program that gets from one to the other:
+- Moves are whole segments the machine can bore: a straight run (level), a slope (1:run, length a multiple of run), a turn (radius, angle), a manhole where the level must change faster than the slopes allow. Headings stay in eighths of the compass.
+- State is position and heading and level on a coarse grid; the search is an A* or a Dijkstra over those moves, bounded to the area around the straight line, with the cost set by the proposal.
+- The result is program text under the 32 segment limit (longer plans split into chained programs), shown as the ghost and as a profile before it is chosen.
+- Terrain comes from the world heightmap (cover over the roof, where a climb must stop, how deep a dive may go). Ore, water, caves and rock type need the voxels: readable only in loaded chunks, so the first version uses the heightmap alone and the voxel survey comes after it (a pre-scan that loads chunks as it goes).
+
+**The three proposals.** The same search with three costs:
+- Fastest: least metres and fewest turns, grades as steep as the machine may climb and dive, keeping the rock cover minimum.
+- Most minerals: as fastest, with a credit for ore along the way (needs the voxel survey, so not in the first version; until then it is offered as a deeper route with more rock cover, which is where ore tends to be).
+- Safest or cheapest: least steep, greatest cover, least water and cave (again needs the survey), fewest manholes and turns, so least supplies.
+Each is shown in the plan and the profile in its own colour, with length, time at the carrier's speed, supplies and the least cover; the player chooses one and it becomes the plan's program.
+
+**Built in slices.**
+1. The plan record, the start and end pins, and the nodes drawn from a program (the program may be one the player wrote).
+2. Generation with the heightmap only: the fastest proposal, then the safest.
+3. The chosen proposal into the carrier's queue.
+4. The voxel survey, the minerals proposal, and the survey strip chart.
+5. Editing within the rules.
+
+**Decisions (2026-11-29).**
+- The first version has no voxel survey: proposals use the heightmap only.
+- **Long plans** are split automatically into legs, never refused and never warned about for length alone. The plan is one object; its program is cut into legs of about 24 segments (under the limit of 32) at natural breaks, the end of a level run or a turn, never inside a slope. Leg ends are drawn as a different square. The carrier carries on from where the last leg ended (the carry-over it already has), so each leg is loaded as the one before finishes. Warnings are kept for real problems: thin cover, a breakout, short supplies.
+- **The survey as a flight (later).** Ordering a survey takes the player along the route on a bird's-eye view that replaces the normal HUD, which also loads the chunks along the way (the game loads chunks around the player, not around a camera, so the player is what moves). Cancelling returns the player to where they were and ends the survey: no results, or the partial results of the strips already read. While it flies the player must be held safe (no damage, no input, nothing attacking), and on a server it moves a real player, so it needs the host's care. This gives the voxel data the minerals and safest proposals need.
