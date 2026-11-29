@@ -23,6 +23,16 @@ namespace TunnelBoringMod
     }
 
     /// <summary>One program segment as built: a stretch of an alignment between two chainages.</summary>
+    /// <summary>A manhole shaft: where along the route it leaves the tunnel, the shaft's own position beside the tunnel, and how far up and down it runs.</summary>
+    public sealed class Shaft
+    {
+        public string Id, Alignment;
+        public int Chain, WorkOrder;
+        public bool Void;
+        public Vector3i Tunnel, Centre;
+        public int MinY, MaxY;
+    }
+
     public sealed class Section
     {
         public string Id, Alignment, Kind;
@@ -48,6 +58,8 @@ namespace TunnelBoringMod
         public static readonly List<Project> Projects = new List<Project>();
         public static readonly List<Alignment> Alignments = new List<Alignment>();
         public static readonly List<Section> Sections = new List<Section>();
+        public static readonly List<Shaft> Shafts = new List<Shaft>();
+        private static readonly Dictionary<int, Shaft> ShaftOfJob = new Dictionary<int, Shaft>(); // the shaft job drilling it, by job id (this session only)
 
         private static string loadedFor;
         private static bool dirty;
@@ -65,6 +77,8 @@ namespace TunnelBoringMod
             Projects.Clear();
             Alignments.Clear();
             Sections.Clear();
+            Shafts.Clear();
+            ShaftOfJob.Clear();
             loadedFor = null;
             dirty = false;
         }
@@ -105,6 +119,15 @@ namespace TunnelBoringMod
                     else if (f[0] == "A" && f.Length >= 8)
                     {
                         Alignments.Add(new Alignment { Id = f[1], Project = f[2], Length = int.Parse(f[3]), NextSection = int.Parse(f[4]), EndCell = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), Carrier = f.Length > 8 ? int.Parse(f[8]) : 0 });
+                    }
+                    else if (f[0] == "H" && f.Length >= 14)
+                    {
+                        Shafts.Add(new Shaft
+                        {
+                            Id = f[1], Alignment = f[2], Chain = int.Parse(f[3]), WorkOrder = int.Parse(f[4]), Void = f[5] == "1",
+                            Tunnel = new Vector3i(int.Parse(f[6]), int.Parse(f[7]), int.Parse(f[8])), Centre = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
+                            MinY = int.Parse(f[12]), MaxY = int.Parse(f[13])
+                        });
                     }
                     else if (f[0] == "S" && f.Length >= 13)
                     {
@@ -237,6 +260,13 @@ namespace TunnelBoringMod
                     sb.Append("S\t").Append(s.Id).Append('\t').Append(s.Alignment).Append('\t').Append(s.From).Append('\t').Append(s.To).Append('\t').Append(s.Kind).Append('\t')
                         .Append(s.Start.x).Append('\t').Append(s.Start.y).Append('\t').Append(s.Start.z).Append('\t')
                         .Append(s.End.x).Append('\t').Append(s.End.y).Append('\t').Append(s.End.z).Append('\t').Append(s.WorkOrder).Append('\t').Append(s.Void ? 1 : 0).Append('\t').Append(EncodePoints(s)).Append('\t').Append(s.Height).Append('\n');
+                }
+
+                foreach (var h in Shafts)
+                {
+                    sb.Append("H\t").Append(h.Id).Append('\t').Append(h.Alignment).Append('\t').Append(h.Chain).Append('\t').Append(h.WorkOrder).Append('\t').Append(h.Void ? 1 : 0).Append('\t')
+                        .Append(h.Tunnel.x).Append('\t').Append(h.Tunnel.y).Append('\t').Append(h.Tunnel.z).Append('\t')
+                        .Append(h.Centre.x).Append('\t').Append(h.Centre.y).Append('\t').Append(h.Centre.z).Append('\t').Append(h.MinY).Append('\t').Append(h.MaxY).Append('\n');
                 }
 
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
@@ -466,6 +496,37 @@ namespace TunnelBoringMod
             dirty = true;
         }
 
+        /// <summary>A shaft job was started from the tunnel at a cell: note it on the route, at the chainage the program has reached.</summary>
+        public static void BeginShaft(UndoHistory.Entry entry, int jobId, Vector3i tunnel, Vector3i centre)
+        {
+            if (entry == null || string.IsNullOrEmpty(entry.Alignment))
+            {
+                return;
+            }
+
+            var shaft = new Shaft
+            {
+                Id = entry.Alignment + "-H" + (Shafts.FindAll(x => x.Alignment == entry.Alignment).Count + 1).ToString("00"),
+                Alignment = entry.Alignment, Chain = entry.StartChain + entry.Trail.Count, WorkOrder = entry.Number,
+                Tunnel = tunnel, Centre = centre, MinY = tunnel.y, MaxY = tunnel.y
+            };
+            Shafts.Add(shaft);
+            ShaftOfJob[jobId] = shaft;
+            dirty = true;
+        }
+
+        /// <summary>The shaft job bored a cell: the shaft reaches that far up or down.</summary>
+        public static void ShaftCell(int jobId, Vector3i cell)
+        {
+            Shaft shaft;
+            if (ShaftOfJob.TryGetValue(jobId, out shaft) && (cell.y < shaft.MinY || cell.y > shaft.MaxY))
+            {
+                shaft.MinY = Math.Min(shaft.MinY, cell.y);
+                shaft.MaxY = Math.Max(shaft.MaxY, cell.y);
+                dirty = true;
+            }
+        }
+
         /// <summary>A program ended (finished, stopped or blocked): write the records.</summary>
         public static void End()
         {
@@ -514,6 +575,14 @@ namespace TunnelBoringMod
                             s.End = s.Points[keep - 1];
                         }
                     }
+                }
+            }
+
+            foreach (var h in Shafts)
+            {
+                if (h.Alignment == al.Id && h.WorkOrder == entry.Number)
+                {
+                    h.Void = entry.Undone || h.Chain > end; // the shaft goes with the stretch of tunnel it leaves from
                 }
             }
 

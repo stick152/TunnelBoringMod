@@ -513,6 +513,14 @@ namespace TunnelBoringMod
                 }
             }
 
+            foreach (var h in ProjectRecords.Shafts)
+            {
+                if (h.Alignment == a.Id && !h.Void)
+                {
+                    maxElev = Math.Max(maxElev, h.MaxY + 3);
+                }
+            }
+
             // where each chainage sits across the page. Length view: along the tunnel, one column per metre of it. Depth view: along the
             // route's main direction on the ground, so that a tunnel which doubles back (a spiral) lies under the ground it passes
             // beneath, one loop below the other.
@@ -725,6 +733,20 @@ namespace TunnelBoringMod
                     lastF = yf;
                     lastR = yr;
                 }
+            }
+
+            // manhole shafts: a bar up and down from where each leaves the tunnel, teal edged, with its chainage
+            foreach (var h in ProjectRecords.Shafts)
+            {
+                if (h.Alignment != a.Id || h.Void || h.Chain < 0 || h.Chain > len)
+                {
+                    continue;
+                }
+
+                var sx = MarginL + colOf[h.Chain];
+                var edgeShaft = new Color32(70, 210, 200, 255);
+                Fill(sx - 2, ColumnY(h.MinY), sx + 2, ColumnY(h.MaxY + Hgt(h.Chain)), edgeShaft);
+                Fill(sx - 1, ColumnY(h.MinY), sx + 1, ColumnY(h.MaxY + Hgt(h.Chain)), new Color32(18, 16, 14, 255));
             }
 
             // grid over everything: elevation every 10 or more metres, distance by spacing on the page

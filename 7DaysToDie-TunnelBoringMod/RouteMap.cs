@@ -187,7 +187,7 @@ namespace TunnelBoringMod
                 voids += s.Void ? 1 : 0;
             }
 
-            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version;
+            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count;
             if (sig == signature && root != null && texture != null)
             {
                 return;
@@ -288,6 +288,12 @@ namespace TunnelBoringMod
             foreach (var c in RoutePreview.Cells)
             {
                 see(c);
+            }
+
+            foreach (var sh in ProjectRecords.Shafts)
+            {
+                see(sh.Tunnel);
+                see(sh.Centre);
             }
 
             if (minX > maxX)
@@ -391,6 +397,20 @@ namespace TunnelBoringMod
                 {
                     Pen(X(s.Start), Y(s.Start), 7, StartColor);
                 }
+            }
+
+            // manhole shafts: a line from the tunnel to the shaft and a teal ring where it is
+            foreach (var sh in ProjectRecords.Shafts)
+            {
+                if (sh.Void)
+                {
+                    continue;
+                }
+
+                var teal = new Color32(70, 210, 200, 255);
+                Line(X(sh.Tunnel), Y(sh.Tunnel), X(sh.Centre), Y(sh.Centre), penLevel, teal, false);
+                Pen(X(sh.Centre), Y(sh.Centre), 7, teal);
+                Pen(X(sh.Centre), Y(sh.Centre), 3, new Color32(18, 16, 14, 255));
             }
 
             // the dry run: the program on the carrier's queue, walked from where it stands, dashed and pale

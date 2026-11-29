@@ -2775,6 +2775,10 @@ namespace TunnelBoringMod
             {
                 UndoHistory.AddTrail(world, job, next);
             }
+            else
+            {
+                ProjectRecords.ShaftCell(job.Id, next);
+            }
 
             if (job.CarrierId != 0 && !manhole)
             {
@@ -3398,6 +3402,7 @@ namespace TunnelBoringMod
                 Door = seg.ManDoor,
             };
             Jobs[child.Id] = child;
+            ProjectRecords.BeginShaft(UndoHistory.Find(RootOf(parent).Id), child.Id, pos, shaftCentre);
             parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
             parent.SupplyQueue.RemoveAll(o => !o.Lining && !o.FloorRamp && NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell, 2 + hw)); // frames still waiting to be placed would block the doorway
             parent.WaitForId = child.Id;
