@@ -244,12 +244,16 @@ namespace TunnelBoringMod
                     {
                         Survey.Charge = arg2 == "on";
                     }
+                    else if (what2 == "flight" && (arg2 == "on" || arg2 == "off"))
+                    {
+                        SurveyFlight.Enabled = arg2 == "on";
+                    }
                     else if (what2 == "tier" && (arg2 == "1" || arg2 == "2"))
                     {
                         Survey.AvailableTier = int.Parse(arg2);
                     }
 
-                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ". Usage: tbm survey cost on|off, tbm survey tier 1|2");
+                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", " + (SurveyFlight.Enabled ? "flown" : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off");
                     return;
 
                 case "map":

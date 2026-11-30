@@ -18,7 +18,6 @@ namespace TunnelBoringMod
     {
         public static int AvailableTier = 2; // the deepest survey on offer: 1 basic (voids, structures), 2 deep (adds water and ore); a progression or cost gate will lower it
         public static bool Charge = true;  // a survey is paid for in items (tbm survey cost off: free, for testing)
-        public const int HalfWidth = 14;   // the strip surveyed either side of the line from START to END
         private const int FloorY = 4;      // the bedrock layers are below this
 
         public sealed class Run
@@ -42,9 +41,13 @@ namespace TunnelBoringMod
         public static void Clear()
         {
             followed = ""; // the next Follow looks for the file again
+            pending = new List<Pending>();
+            scan = 0;
+            missed.Clear();
             if (Has)
             {
                 Hazards.Clear();
+                Covered.Clear();
                 Columns = Unreadable = 0;
                 Tier = 0;
                 PlanName = "";
@@ -54,13 +57,12 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>What a survey of a plan costs: paper for the sheets (one per 50 m of the line, at least one) and, for the deep survey, gunpowder for the charges (one per 100 m, at least one).</summary>
+        /// <summary>What a survey of a plan costs: paper for the sheets (one per 2500 square metres of the region, at least one) and, for the deep survey, gunpowder for the charges (one per 5000, at least one).</summary>
         public static void Cost(Plan plan, int tier, out int paper, out int powder)
         {
-            double dx = plan.End.x - plan.Start.x, dz = plan.End.z - plan.Start.z;
-            var len = Math.Sqrt(dx * dx + dz * dz);
-            paper = Math.Max(1, (int)Math.Ceiling(len / 50.0));
-            powder = tier >= 2 ? Math.Max(1, (int)Math.Ceiling(len / 100.0)) : 0;
+            var area = RegionArea(plan, tier);
+            paper = Math.Max(1, (int)Math.Ceiling(area / 2500.0));
+            powder = tier >= 2 ? Math.Max(1, (int)Math.Ceiling(area / 5000.0)) : 0;
         }
 
         public static string CostText(int paper, int powder)
@@ -84,8 +86,141 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Read the strip around the line from the plan's START to its END. Returns a line for the player.</summary>
+        private sealed class Pending
+        {
+            public int Cx, Cz;     // the chunk (16 x 16 columns)
+            public double Along;   // how far along the lane-by-lane path the chunk is
+        }
+
+        private static List<Pending> pending = new List<Pending>(); // chunks of the region not read yet, in the order the path reaches them
+        private static int scan;                                    // the first one not tried yet
+        private static readonly List<int> missed = new List<int>(); // tried but not loaded then
+        private static int tierNow;
+        private static float nextRetry;
+
+        /// <summary>The chunks (x >> 4, z >> 4) whose every column has been read: kept with the survey, so a later flight only flies what is missing.</summary>
+        public static readonly HashSet<long> Covered = new HashSet<long>();
+
+        private static long Key(int cx, int cz)
+        {
+            return ((long)cx << 32) ^ (uint)cz;
+        }
+
+        public static bool IsCovered(int x, int z)
+        {
+            return Covered.Contains(Key(x >> 4, z >> 4));
+        }
+
+        // the region: the box between START and END with a margin (whole chunks), read in lanes (flown one way, then back the other)
+        public const int Margin = 30, LaneWidth = 48;
+        private static bool alongX;
+        private static int lo0, lo1;                 // box start along the lane axis, across it
+        private static double laneLen, across;       // box extent along the lanes, across them
+        private static bool flipAlong, flipAcross;   // lanes begin at the end of the box nearest START
+        private static int lanes = 1;
+
+        public static double PathLength { get { return lanes * (laneLen + LaneWidth) - LaneWidth; } }
+
+        /// <summary>Where the path is after this much of it: the middle of a lane, or on the way across to the next.</summary>
+        public static void PathPoint(double arc, out double x, out double z)
+        {
+            arc = Math.Max(0, Math.Min(arc, PathLength));
+            var k = (int)Math.Min(lanes - 1, Math.Floor(arc / (laneLen + LaneWidth)));
+            var t = arc - k * (laneLen + LaneWidth);
+            var forward = k % 2 == 0;
+            double p, q = Math.Min(across, (k + 0.5) * LaneWidth);
+            if (t <= laneLen)
+            {
+                p = forward ? t : laneLen - t;
+            }
+            else
+            {
+                p = forward ? laneLen : 0;
+                q = Math.Min(across, (k + 0.5) * LaneWidth + (t - laneLen));
+            }
+
+            p = flipAlong ? laneLen - p : p;
+            q = flipAcross ? across - q : q;
+            if (alongX)
+            {
+                x = lo0 + p;
+                z = lo1 + q;
+            }
+            else
+            {
+                x = lo1 + q;
+                z = lo0 + p;
+            }
+        }
+
+        /// <summary>The box a survey of this plan covers: START to END with the margin all round, out to whole chunks.</summary>
+        public static void Box(Plan plan, out int minX, out int maxX, out int minZ, out int maxZ)
+        {
+            minX = ((Math.Min(plan.Start.x, plan.End.x) - Margin) >> 4) << 4;
+            maxX = (((Math.Max(plan.Start.x, plan.End.x) + Margin) >> 4) << 4) + 15;
+            minZ = ((Math.Min(plan.Start.z, plan.End.z) - Margin) >> 4) << 4;
+            maxZ = (((Math.Max(plan.Start.z, plan.End.z) + Margin) >> 4) << 4) + 15;
+        }
+
+        /// <summary>Chunks of the plan's box, and how many of them are not covered yet by the survey that is loaded for it.</summary>
+        public static void Chunks(Plan plan, out int total, out int missing)
+        {
+            int minX, maxX, minZ, maxZ;
+            Box(plan, out minX, out maxX, out minZ, out maxZ);
+            total = ((maxX - minX + 1) >> 4) * ((maxZ - minZ + 1) >> 4);
+            missing = total;
+            if (Has && PlanId == plan.Id)
+            {
+                missing = 0;
+                for (var cx = minX >> 4; cx <= maxX >> 4; cx++)
+                {
+                    for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
+                    {
+                        if (!Covered.Contains(Key(cx, cz)))
+                        {
+                            missing++;
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>A survey of this plan is loaded, at least as deep, and only part of its region has been read: the flight can carry on from there.</summary>
+        public static bool Resumable(Plan plan, int tier)
+        {
+            if (!Has || PlanId != plan.Id || Tier < tier || Covered.Count == 0)
+            {
+                return false;
+            }
+
+            int total, missing;
+            Chunks(plan, out total, out missing);
+            return missing > 0 && missing < total;
+        }
+
+        /// <summary>The ground a survey of the plan has still to read, in square metres: all of it, or what is missing when it resumes.</summary>
+        public static double RegionArea(Plan plan, int tier)
+        {
+            int total, missing;
+            Chunks(plan, out total, out missing);
+            return (Resumable(plan, tier) ? missing : total) * 256.0;
+        }
+
+        /// <summary>Read the whole region at once, from what is loaded now. Returns a line for the player.</summary>
         public static string Read(Plan plan, int tier)
+        {
+            var failed = Begin(plan, tier);
+            if (failed != null)
+            {
+                return failed;
+            }
+
+            ReadUpTo(double.MaxValue, 1e9);
+            return Finish(plan);
+        }
+
+        /// <summary>Set up a read of the box between the plan's START and END, with a margin all round (null), or say why not. When part of it is already surveyed, only the rest is read.</summary>
+        public static string Begin(Plan plan, int tier)
         {
             var world = GameManager.Instance.World;
             if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
@@ -93,51 +228,140 @@ namespace TunnelBoringMod
                 return "The survey needs the host's world.";
             }
 
-            Hazards.Clear();
-            Array.Clear(Counts, 0, Counts.Length);
-            Columns = Unreadable = 0;
-            PlanName = plan.Name;
-            PlanId = plan.Id;
-            followed = plan.Id;
-            Time = world.worldTime;
-            Tier = tier;
-
-            double ax = plan.Start.x + 0.5, az = plan.Start.z + 0.5, bx = plan.End.x + 0.5, bz = plan.End.z + 0.5;
-            var len = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
-            if (len < 1)
+            if (Math.Abs(plan.End.x - plan.Start.x) + Math.Abs(plan.End.z - plan.Start.z) < 1)
             {
                 return "START and END are on the same spot.";
             }
 
-            var ux = (bx - ax) / len;
-            var uz = (bz - az) / len;
-            var minX = (int)Math.Floor(Math.Min(ax, bx) - HalfWidth);
-            var maxX = (int)Math.Ceiling(Math.Max(ax, bx) + HalfWidth);
-            var minZ = (int)Math.Floor(Math.Min(az, bz) - HalfWidth);
-            var maxZ = (int)Math.Ceiling(Math.Max(az, bz) + HalfWidth);
-            for (var x = minX; x <= maxX; x++)
+            var resume = Resumable(plan, tier);
+            if (!resume)
             {
-                for (var z = minZ; z <= maxZ; z++)
+                Hazards.Clear();
+                Array.Clear(Counts, 0, Counts.Length);
+                Covered.Clear();
+                Time = world.worldTime;
+                Tier = tier;
+            }
+
+            PlanName = plan.Name;
+            PlanId = plan.Id;
+            followed = plan.Id;
+            tierNow = Tier;
+            pending = new List<Pending>();
+            scan = 0;
+            missed.Clear();
+
+            int minX, maxX, minZ, maxZ;
+            Box(plan, out minX, out maxX, out minZ, out maxZ);
+            alongX = maxX - minX >= maxZ - minZ;
+            lo0 = alongX ? minX : minZ;
+            lo1 = alongX ? minZ : minX;
+            laneLen = (alongX ? maxX - minX : maxZ - minZ) + 1;
+            across = (alongX ? maxZ - minZ : maxX - minX) + 1;
+            lanes = Math.Max(1, (int)Math.Ceiling(across / LaneWidth));
+            var startAlong = (alongX ? plan.Start.x : plan.Start.z) - lo0;
+            var startAcross = (alongX ? plan.Start.z : plan.Start.x) - lo1;
+            flipAlong = startAlong > laneLen / 2;
+            flipAcross = startAcross > across / 2;
+
+            for (var cx = minX >> 4; cx <= maxX >> 4; cx++)
+            {
+                for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
                 {
-                    var along = (x + 0.5 - ax) * ux + (z + 0.5 - az) * uz;
-                    var across = -(x + 0.5 - ax) * uz + (z + 0.5 - az) * ux;
-                    if (along < -HalfWidth || along > len + HalfWidth || Math.Abs(across) > HalfWidth)
+                    if (Covered.Contains(Key(cx, cz)))
                     {
                         continue;
                     }
 
-                    Columns++;
-                    if (world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) == null)
-                    {
-                        Unreadable++;
-                        continue;
-                    }
-
-                    ReadColumn(world, x, z, tier);
+                    double p = (alongX ? cx : cz) * 16 + 8 - lo0;
+                    double q = (alongX ? cz : cx) * 16 + 8 - lo1;
+                    p = flipAlong ? laneLen - p : p;
+                    q = flipAcross ? across - q : q;
+                    var k = Math.Min(lanes - 1, (int)(q / LaneWidth));
+                    pending.Add(new Pending { Cx = cx, Cz = cz, Along = k * (laneLen + LaneWidth) + (k % 2 == 0 ? p : laneLen - p) });
                 }
             }
 
+            pending.Sort((m, n) => m.Along.CompareTo(n.Along));
+            Columns = (maxX - minX + 1) * (maxZ - minZ + 1);
+            Unreadable = pending.Count * 256;
+            return null;
+        }
+
+        /// <summary>How far along the path the reading has got (what is behind it is read, or waiting for its chunk to load).</summary>
+        public static double ReadFront { get { return scan < pending.Count ? pending[scan].Along : double.MaxValue; } }
+
+        private static bool ReadChunk(World world, Pending c)
+        {
+            if (world.GetChunkFromWorldPos(new Vector3i(c.Cx * 16 + 8, 64, c.Cz * 16 + 8)) == null)
+            {
+                return false;
+            }
+
+            for (var x = c.Cx * 16; x < c.Cx * 16 + 16; x++)
+            {
+                for (var z = c.Cz * 16; z < c.Cz * 16 + 16; z++)
+                {
+                    ReadColumn(world, x, z, tierNow);
+                }
+            }
+
+            Covered.Add(Key(c.Cx, c.Cz));
+            return true;
+        }
+
+        /// <summary>Read chunks, in the order the path reaches them, up to this far along it and for at most this many milliseconds; a chunk that is not loaded is tried again later.</summary>
+        public static void ReadUpTo(double along, double milliseconds)
+        {
+            var world = GameManager.Instance.World;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            if (missed.Count > 0 && (UnityEngine.Time.time > nextRetry || along == double.MaxValue))
+            {
+                nextRetry = UnityEngine.Time.time + 0.5f;
+                for (var j = missed.Count - 1; j >= 0 && clock.Elapsed.TotalMilliseconds < milliseconds; j--)
+                {
+                    var c = pending[missed[j]];
+                    if (c != null && ReadChunk(world, c))
+                    {
+                        pending[missed[j]] = null;
+                        missed.RemoveAt(j);
+                    }
+                }
+            }
+
+            while (scan < pending.Count && pending[scan].Along <= along && clock.Elapsed.TotalMilliseconds < milliseconds)
+            {
+                var c = pending[scan];
+                if (ReadChunk(world, c))
+                {
+                    pending[scan] = null;
+                }
+                else
+                {
+                    missed.Add(scan);
+                }
+
+                scan++;
+            }
+        }
+
+        /// <summary>Close the read: whatever was not loaded is counted as out of reach, and the survey is kept.</summary>
+        public static string Finish(Plan plan)
+        {
+            Unreadable = 0;
+            foreach (var c in pending)
+            {
+                if (c != null)
+                {
+                    Unreadable += 256;
+                }
+            }
+
+            pending = new List<Pending>();
+            scan = 0;
+            missed.Clear();
             Version++;
+            var tier = tierNow;
             var readable = Columns - Unreadable;
             var text = plan.Name + " surveyed (" + (tier >= 2 ? "deep" : "basic") + "): " + readable + " of " + Columns + " columns read"
                 + (Unreadable > 0 ? " (" + (100 * Unreadable / Math.Max(1, Columns)) + "% out of reach, not loaded)" : "")
@@ -172,6 +396,40 @@ namespace TunnelBoringMod
                     foreach (var r in kv.Value)
                     {
                         sb.Append('\t').Append((int)r.Kind).Append(':').Append(r.Y0).Append('-').Append(r.Y1);
+                    }
+
+                    sb.Append('\n');
+                }
+
+                // the chunks fully read, as runs down each column of chunks: K <cx> <cz0>-<cz1> ...
+                var byX = new SortedDictionary<int, List<int>>();
+                foreach (var key in Covered)
+                {
+                    var kx = (int)(key >> 32);
+                    var kz = (int)(key & 0xFFFFFFFFL);
+                    List<int> zs;
+                    if (!byX.TryGetValue(kx, out zs))
+                    {
+                        byX[kx] = zs = new List<int>();
+                    }
+
+                    zs.Add(kz);
+                }
+
+                foreach (var kv in byX)
+                {
+                    kv.Value.Sort();
+                    sb.Append("K\t").Append(kv.Key);
+                    for (var i = 0; i < kv.Value.Count;)
+                    {
+                        var j = i;
+                        while (j + 1 < kv.Value.Count && kv.Value[j + 1] == kv.Value[j] + 1)
+                        {
+                            j++;
+                        }
+
+                        sb.Append('\t').Append(kv.Value[i]).Append('-').Append(kv.Value[j]);
+                        i = j + 1;
                     }
 
                     sb.Append('\n');
@@ -224,6 +482,20 @@ namespace TunnelBoringMod
                         for (var i = 0; i < 4 && i < counts.Length; i++)
                         {
                             Counts[i + 1] = int.Parse(counts[i]);
+                        }
+                    }
+                    else if (f[0] == "K" && f.Length >= 3)
+                    {
+                        var cx = int.Parse(f[1]);
+                        for (var i = 2; i < f.Length; i++)
+                        {
+                            var span = f[i].Split(new[] { '-' }, 2, StringSplitOptions.None);
+                            var from = int.Parse(span[0]);
+                            var to = int.Parse(span[1]);
+                            for (var cz = from; cz <= to; cz++)
+                            {
+                                Covered.Add(Key(cx, cz));
+                            }
                         }
                     }
                     else if (f[0] == "C" && f.Length >= 4)
@@ -286,6 +558,17 @@ namespace TunnelBoringMod
 
         private static void ReadColumn(World world, int x, int z, int tier)
         {
+            List<Run> old;
+            if (Hazards.TryGetValue(new Vector3i(x, 0, z), out old))
+            {
+                foreach (var r in old)
+                {
+                    Counts[(int)r.Kind] -= r.Y1 - r.Y0 + 1; // read again: what it held before is replaced
+                }
+
+                Hazards.Remove(new Vector3i(x, 0, z));
+            }
+
             var top = (int)world.GetHeightAt(x + 0.5f, z + 0.5f);
             List<Run> runs = null;
             Run open = null;

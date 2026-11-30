@@ -15,7 +15,7 @@ namespace TunnelBoringMod
         {
             get
             {
-                if (Forced)
+                if (Forced || SurveyFlight.Flying)
                 {
                     return true;
                 }

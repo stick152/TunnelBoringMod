@@ -119,7 +119,7 @@ namespace TunnelBoringMod
                 Corners.Tick(area);
 
                 // The game draws its map once when it opens; while a carrier digs, redraw it now and then so the fog lifts as the player moves
-                if (Time.time >= nextRedraw && BoringJobs.AnyRunning)
+                if (Time.time >= nextRedraw && (BoringJobs.AnyRunning || SurveyFlight.Flying))
                 {
                     nextRedraw = Time.time + 2f;
                     area.bShouldRedrawMap = true;
@@ -226,7 +226,7 @@ namespace TunnelBoringMod
                 voids += s.Void ? 1 : 0;
             }
 
-            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + Survey.Version + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count + "/" + ProjectRecords.Plans.Count + ProjectRecords.Plans.FindAll(x => x.HasEnd).Count;
+            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + Survey.Version + "/" + (SurveyFlight.Flying ? (int)(SurveyFlight.Along / 40) : -1) + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count + "/" + ProjectRecords.Plans.Count + ProjectRecords.Plans.FindAll(x => x.HasEnd).Count;
             if (sig == signature && root != null && texture != null)
             {
                 return;
@@ -340,6 +340,15 @@ namespace TunnelBoringMod
             foreach (var key in Survey.Hazards.Keys)
             {
                 see(key);
+            }
+
+            var boxPlan = Survey.Has || SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId && p.HasEnd) : null;
+            int bx0 = 0, bx1 = 0, bz0 = 0, bz1 = 0;
+            if (boxPlan != null)
+            {
+                Survey.Box(boxPlan, out bx0, out bx1, out bz0, out bz1);
+                see(new Vector3i(bx0, 0, bz0));
+                see(new Vector3i(bx1, 0, bz1));
             }
 
             foreach (var sh in ProjectRecords.Shafts)
@@ -466,6 +475,41 @@ namespace TunnelBoringMod
                 var hc = Survey.ColorOf(Survey.Strongest(kv.Value));
                 hc.a = 200;
                 Pen(X(kv.Key), Y(kv.Key), 1, hc);
+            }
+
+            // the survey region: its box, and during a flight the lanes (read so far bright, to come dim) and where the player is
+            if (boxPlan != null)
+            {
+                var edge = new Color32(120, 200, 255, 255);
+                Line(X(new Vector3i(bx0, 0, bz0)), Y(new Vector3i(bx0, 0, bz0)), X(new Vector3i(bx1, 0, bz0)), Y(new Vector3i(bx1, 0, bz0)), penLevel, edge, false);
+                Line(X(new Vector3i(bx1, 0, bz0)), Y(new Vector3i(bx1, 0, bz0)), X(new Vector3i(bx1, 0, bz1)), Y(new Vector3i(bx1, 0, bz1)), penLevel, edge, false);
+                Line(X(new Vector3i(bx1, 0, bz1)), Y(new Vector3i(bx1, 0, bz1)), X(new Vector3i(bx0, 0, bz1)), Y(new Vector3i(bx0, 0, bz1)), penLevel, edge, false);
+                Line(X(new Vector3i(bx0, 0, bz1)), Y(new Vector3i(bx0, 0, bz1)), X(new Vector3i(bx0, 0, bz0)), Y(new Vector3i(bx0, 0, bz0)), penLevel, edge, false);
+                if (SurveyFlight.Flying)
+                {
+                    var length = Survey.PathLength;
+                    var done = new Color32(120, 255, 160, 255);
+                    var todo = new Color32(120, 200, 255, 110);
+                    double px0, pz0;
+                    Survey.PathPoint(0, out px0, out pz0);
+                    for (double a = 16; a < length + 16; a += 16)
+                    {
+                        double px1, pz1;
+                        Survey.PathPoint(a, out px1, out pz1);
+                        var from = new Vector3i((int)px0, 0, (int)pz0);
+                        var to = new Vector3i((int)px1, 0, (int)pz1);
+                        var over = a <= SurveyFlight.Along || Survey.IsCovered(to.x, to.z); // flown, or surveyed before
+                        Line(X(from), Y(from), X(to), Y(to), penLevel, over ? done : todo, !over);
+                        px0 = px1;
+                        pz0 = pz1;
+                    }
+
+                    double fx, fz;
+                    Survey.PathPoint(SurveyFlight.Along, out fx, out fz);
+                    var here = new Vector3i((int)fx, 0, (int)fz);
+                    Pen(X(here), Y(here), 9, new Color32(255, 255, 255, 255));
+                    Pen(X(here), Y(here), 5, new Color32(60, 160, 255, 255));
+                }
             }
 
             // manhole shafts: a line from the tunnel to the shaft and a teal ring where it is
