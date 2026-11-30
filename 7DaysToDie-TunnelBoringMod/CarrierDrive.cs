@@ -20,9 +20,11 @@ namespace TunnelBoringMod
             public float Slope;
             public float OffsetY;
             public float Pace = 1f;   // smoothed glide speed factor (1 = the throttle pace)
+            public float Backed;     // metres driven backwards in a row: a short back-up to the first cell is fine, a long one means the carrier faces the wrong way and must turn round
             public bool Finishing;    // the program is complete: the carrier glides on to the last cell before it parks
         }
 
+        private const float BackLimit = 3f;    // metres a carrier may reverse before it turns round instead
         private const float FollowGap = 1.2f;   // metres the carrier trails the newest dug cell once settled
         private const float CellsPerSecond = 2f; // full throttle: one cell per StepInterval (0.5 s)
         public static float HeightOverride = -1f; // "tbm height <m>": rest height of the vehicle above the floor, -1 = measure
@@ -202,7 +204,8 @@ namespace TunnelBoringMod
             s.Pace = s.Pace < 0f ? want : Mathf.Lerp(s.Pace, want, 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.8f));
             var budget = pace * s.Pace * Time.fixedDeltaTime;
             // A carrier that is not facing the way the trail leads (a program that starts east of a south-facing carrier) turns on the spot first,
-            // instead of crabbing sideways through the terrain. Backing up (heading opposite) keeps its facing and is left alone.
+            // instead of crabbing sideways through the terrain. Backing up a little (heading opposite) keeps its facing, but a carrier that has backed
+            // more than BackLimit metres is facing the wrong way for the whole route, so it turns round.
             if (s.Trail.Count > 0)
             {
                 var toward = s.Trail[0] - Origin.position - rb.position;
@@ -210,7 +213,7 @@ namespace TunnelBoringMod
                 if (toward.sqrMagnitude > 0.25f)
                 {
                     var wanted = toward.normalized;
-                    if (Vector3.Dot(wanted, s.Dir) > -0.3f && Vector3.Angle(s.Dir, wanted) > 25f)
+                    if ((Vector3.Dot(wanted, s.Dir) > -0.3f || s.Backed > BackLimit) && Vector3.Angle(s.Dir, wanted) > 25f)
                     {
                         s.Dir = Vector3.RotateTowards(s.Dir, wanted, 120f * Mathf.Deg2Rad * Time.fixedDeltaTime, 0f).normalized;
                         budget = 0f;
@@ -266,6 +269,11 @@ namespace TunnelBoringMod
                 if (Vector3.Dot(flat.normalized, s.Dir) > -0.3f)
                 {
                     s.Dir = Vector3.Slerp(s.Dir, flat.normalized, 0.08f).normalized;
+                    s.Backed = 0f;
+                }
+                else
+                {
+                    s.Backed += flat.magnitude;
                 }
 
                 var slope = Mathf.Clamp(delta.y / flat.magnitude, -0.6f, 0.6f);

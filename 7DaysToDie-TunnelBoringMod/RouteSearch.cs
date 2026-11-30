@@ -16,7 +16,7 @@ namespace TunnelBoringMod
         {
             public string Name, Program, Failure;
             public bool Level;
-            public int Length, MinCover, Miss;
+            public int Length, MinCover, Miss, Score, Extra; // Score: what the survey finds in the way (0 is clear); Extra: metres deeper than the normal cover, to pass under it
             public string Summary;
         }
 
@@ -234,20 +234,39 @@ namespace TunnelBoringMod
 
             var cover = safest ? 6 : 3;
             string why = null;
+            // with a survey of this plan, each shape is also tried deeper (to pass under what the survey found), and the proposal is the one with least in its way
+            var scored = Survey.Hazards.Count > 0 && Survey.PlanName == plan.Name;
+            var extras = scored && !levelCut ? new[] { 0, 4, 8, 12, 16 } : new[] { 0 };
             foreach (var tier in Shapes(dx, dz, safest))
             {
                 Result best = null;
                 foreach (var shape in tier)
                 {
-                    string failure;
-                    var found = levelCut ? TryLevel(plan, shape, out failure) : TryShape(world, plan, shape, safest, height, cover, out failure);
-                    if (found != null && (best == null || found.Length < best.Length))
+                    foreach (var extra in extras)
                     {
-                        best = found;
-                    }
-                    else if (found == null && why == null)
-                    {
-                        why = failure;
+                        string failure;
+                        var found = levelCut ? TryLevel(plan, shape, out failure) : TryShape(world, plan, shape, safest, height, cover + extra, out failure);
+                        if (found == null)
+                        {
+                            why = why ?? failure;
+                            break; // deeper needs more room still
+                        }
+
+                        found.Extra = extra;
+                        if (scored && RoutePreview.SetProposal(plan.Start, found.Program, height))
+                        {
+                            found.Score = Survey.Score(RoutePreview.Cells, height);
+                        }
+
+                        if (best == null || found.Score < best.Score || (found.Score == best.Score && found.Length < best.Length))
+                        {
+                            best = found;
+                        }
+
+                        if (found.Score == 0)
+                        {
+                            break; // the shallowest clear one is the shortest
+                        }
                     }
                 }
 
@@ -469,7 +488,9 @@ namespace TunnelBoringMod
             var end = cells[cells.Count - 1];
             r.MinCover = least == int.MaxValue ? 0 : Math.Max(0, least);
             r.Miss = (int)Math.Round(Math.Sqrt((double)(end.x - plan.End.x) * (end.x - plan.End.x) + (double)(end.z - plan.End.z) * (end.z - plan.End.z)));
-            r.Summary = r.Name + ": " + cells.Count + " m bored, least cover " + r.MinCover + " m, ends " + r.Miss + " m from the END.  " + r.Program;
+            r.Summary = r.Name + ": " + cells.Count + " m bored, least cover " + r.MinCover + " m, ends " + r.Miss + " m from the END."
+                + (r.Extra > 0 ? " Runs " + r.Extra + " m deeper to pass under what the survey found." : "")
+                + (Survey.Hazards.Count > 0 && Survey.PlanName == plan.Name && r.Score == 0 ? " Clear of everything surveyed." : "") + "  " + r.Program;
         }
     }
 }

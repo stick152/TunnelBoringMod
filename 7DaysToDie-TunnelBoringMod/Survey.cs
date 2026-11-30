@@ -256,6 +256,41 @@ namespace TunnelBoringMod
             return best;
         }
 
+        /// <summary>How bad a route is against the survey: each tunnel cell (three columns wide, the tunnel's height) that lies in a structure counts 100 (the carrier stops at one), in water 10, in a void 3. 0 is clear.</summary>
+        public static int Score(List<Vector3i> cells, int height)
+        {
+            var score = 0;
+            if (Hazards.Count == 0)
+            {
+                return 0;
+            }
+
+            foreach (var c in cells)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    for (var dz = -1; dz <= 1; dz++)
+                    {
+                        List<Run> runs;
+                        if (!Hazards.TryGetValue(new Vector3i(c.x + dx, 0, c.z + dz), out runs))
+                        {
+                            continue;
+                        }
+
+                        foreach (var r in runs)
+                        {
+                            if (r.Y1 >= c.y && r.Y0 < c.y + height)
+                            {
+                                score += r.Kind == HazardKind.Structure ? 100 : r.Kind == HazardKind.Water ? 10 : r.Kind == HazardKind.Void ? 3 : 0;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return score;
+        }
+
         /// <summary>The hazards a route's tunnel crosses: for each, the first chainage (metres along the route) and what it is. Cells are the floor-centres, the tunnel is height cells tall.</summary>
         public static string Crosses(List<Vector3i> cells, int height, int halfWidth)
         {
