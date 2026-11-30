@@ -707,6 +707,34 @@ namespace TunnelBoringMod
                 prevS = ys;
             }
 
+            // the survey, where there is one: what lies in the ground straight under each chainage (ore, then voids, water, structures over it)
+            if (Survey.Hazards.Count > 0)
+            {
+                var order = new[] { HazardKind.Ore, HazardKind.Void, HazardKind.Water, HazardKind.Structure };
+                foreach (var kind in order)
+                {
+                    var hc = Survey.ColorOf(kind);
+                    var tint = new Color32((byte)(hc.r * 0.8f), (byte)(hc.g * 0.8f), (byte)(hc.b * 0.8f), 255);
+                    for (var c = 0; c <= len; c++)
+                    {
+                        List<Survey.Run> runs;
+                        if (!has[c] || !Survey.Hazards.TryGetValue(new Vector3i(cellX[c], 0, cellZ[c]), out runs))
+                        {
+                            continue;
+                        }
+
+                        foreach (var r in runs)
+                        {
+                            if (r.Kind == kind)
+                            {
+                                var px = MarginL + colOf[c];
+                                Fill(px, ColumnY(r.Y0), px, Math.Max(ColumnY(r.Y0), ColumnY(r.Y1 + 1) - 1), tint);
+                            }
+                        }
+                    }
+                }
+            }
+
             // what was undone: faint outline of the floor and roof
             var prevF = -1;
             for (var c = 0; c <= len; c++)
@@ -886,19 +914,19 @@ namespace TunnelBoringMod
         /// <summary>Called every frame while the profile shows: keep the image on the ground it sits on and write the readout.</summary>
         private static string LiveSignature(Alignment a)
         {
-            return ProjectRecords.Sections.Count + "/" + a.Length + "/" + ProjectRecords.Shafts.Count;
+            return ProjectRecords.Sections.Count + "/" + a.Length + "/" + ProjectRecords.Shafts.Count + "/" + Survey.Version;
         }
 
         /// <summary>While a carrier digs the route on show, rebuild the picture as the records grow, and widen the frame when the route has outgrown it.</summary>
         private static void Live(XUiC_MapArea area)
         {
-            if (Time.time < nextLive || alignId == RoutePreview.Id)
+            if (Time.time < nextLive)
             {
                 return;
             }
 
             nextLive = Time.time + 1f;
-            var a = ProjectRecords.Alignments.Find(x => x.Id == alignId);
+            var a = Routes().Find(x => x.Id == alignId);
             var world = GameManager.Instance.World;
             if (a == null || world == null)
             {
