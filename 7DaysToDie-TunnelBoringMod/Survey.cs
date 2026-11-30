@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -26,6 +28,9 @@ namespace TunnelBoringMod
         }
 
         public static string PlanName = "";
+        public static string PlanId = "";
+        public static ulong Time;          // the world time the survey was read
+        private static string followed = ""; // the plan whose file was last looked for
         public static int Tier;
         public static int Version;
         public static int Columns, Unreadable;
@@ -36,12 +41,14 @@ namespace TunnelBoringMod
 
         public static void Clear()
         {
+            followed = ""; // the next Follow looks for the file again
             if (Has)
             {
                 Hazards.Clear();
                 Columns = Unreadable = 0;
                 Tier = 0;
                 PlanName = "";
+                PlanId = "";
                 Array.Clear(Counts, 0, Counts.Length);
                 Version++;
             }
@@ -90,6 +97,9 @@ namespace TunnelBoringMod
             Array.Clear(Counts, 0, Counts.Length);
             Columns = Unreadable = 0;
             PlanName = plan.Name;
+            PlanId = plan.Id;
+            followed = plan.Id;
+            Time = world.worldTime;
             Tier = tier;
 
             double ax = plan.Start.x + 0.5, az = plan.Start.z + 0.5, bx = plan.End.x + 0.5, bz = plan.End.z + 0.5;
@@ -138,7 +148,140 @@ namespace TunnelBoringMod
             }
 
             Log.Out($"[{TunnelBoringModApi.ModId}] Survey: {text}");
+            Save();
             return text + ".";
+        }
+
+        // ---- kept with the save game: one file per plan, next to the project records ----
+
+        private static string FileFor(string planId)
+        {
+            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey." + planId + ".txt");
+        }
+
+        private static void Save()
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append("H\t").Append(PlanId).Append('\t').Append(PlanName).Append('\t').Append(Tier).Append('\t').Append(Columns).Append('\t').Append(Unreadable)
+                    .Append('\t').Append(Time).Append('\t').Append(Counts[1]).Append(',').Append(Counts[2]).Append(',').Append(Counts[3]).Append(',').Append(Counts[4]).Append('\n');
+                foreach (var kv in Hazards)
+                {
+                    sb.Append("C\t").Append(kv.Key.x).Append('\t').Append(kv.Key.z);
+                    foreach (var r in kv.Value)
+                    {
+                        sb.Append('\t').Append((int)r.Kind).Append(':').Append(r.Y0).Append('-').Append(r.Y1);
+                    }
+
+                    sb.Append('\n');
+                }
+
+                File.WriteAllText(FileFor(PlanId), sb.ToString(), Encoding.UTF8);
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Survey not saved: {e.Message}");
+            }
+        }
+
+        /// <summary>Keep the survey in memory the one of the plan on show: load its file when the plan changes, drop the survey of another plan.</summary>
+        public static void Follow(Plan plan)
+        {
+            var id = plan != null ? plan.Id : "";
+            if (id == followed)
+            {
+                return;
+            }
+
+            Clear();
+            followed = id;
+            if (plan == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var path = FileFor(plan.Id);
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+
+                foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
+                {
+                    var f = line.Split('\t');
+                    if (f[0] == "H" && f.Length >= 8)
+                    {
+                        PlanId = f[1];
+                        PlanName = f[2];
+                        Tier = int.Parse(f[3]);
+                        Columns = int.Parse(f[4]);
+                        Unreadable = int.Parse(f[5]);
+                        Time = ulong.Parse(f[6]);
+                        var counts = f[7].Split(',');
+                        for (var i = 0; i < 4 && i < counts.Length; i++)
+                        {
+                            Counts[i + 1] = int.Parse(counts[i]);
+                        }
+                    }
+                    else if (f[0] == "C" && f.Length >= 4)
+                    {
+                        var runs = new List<Run>();
+                        for (var i = 3; i < f.Length; i++)
+                        {
+                            var kind = f[i].Split(':');
+                            var span = kind[1].Split('-');
+                            runs.Add(new Run { Kind = (HazardKind)int.Parse(kind[0]), Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
+                        }
+
+                        Hazards[new Vector3i(int.Parse(f[1]), 0, int.Parse(f[2]))] = runs;
+                    }
+                }
+
+                Version++;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Survey of {plan.Name} loaded: {Hazards.Count} columns with something in them");
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Survey file for {plan.Name} not read: {e.Message}");
+                Clear();
+                followed = id;
+            }
+        }
+
+        /// <summary>A plan is gone: its survey goes with it.</summary>
+        public static void Forget(Plan plan)
+        {
+            try
+            {
+                File.Delete(FileFor(plan.Id));
+            }
+            catch (Exception)
+            {
+            }
+
+            if (PlanId == plan.Id)
+            {
+                Clear();
+            }
+
+            followed = "";
+        }
+
+        /// <summary>How long ago the survey was read, in game days (the ground changes: caves are dug, tunnels bored), for the survey card.</summary>
+        public static string AgeText()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || Time == 0)
+            {
+                return "";
+            }
+
+            var then = GameUtils.WorldTimeToDays(Time);
+            var now = GameUtils.WorldTimeToDays(world.worldTime);
+            return now <= then ? "read today (day " + then + ")" : "read day " + then + ", " + (now - then) + (now - then == 1 ? " day" : " days") + " ago";
         }
 
         private static void ReadColumn(World world, int x, int z, int tier)

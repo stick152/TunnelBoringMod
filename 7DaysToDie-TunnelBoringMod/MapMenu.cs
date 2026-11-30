@@ -151,6 +151,7 @@ namespace TunnelBoringMod
         /// <summary>Cancelling a plan being laid: the plan and its START waypoint go (a START cannot be moved yet, so there is nothing to keep it for).</summary>
         public static void DiscardPlan(XUiC_MapArea area, Plan plan)
         {
+            Survey.Forget(plan);
             ProjectRecords.RemovePlan(plan);
             DropProposal();
             RouteMap.Invalidate();
@@ -361,6 +362,11 @@ namespace TunnelBoringMod
             }
 
             var drafts = ProjectRecords.Plans.FindAll(p => p.Status == "draft").Count;
+            foreach (var draft in ProjectRecords.Plans.FindAll(p => p.Status == "draft"))
+            {
+                Survey.Forget(draft);
+            }
+
             ProjectRecords.ClearDraftPlans();
             DropProposal();
             RouteMap.Invalidate();

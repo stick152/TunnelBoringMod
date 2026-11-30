@@ -115,6 +115,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                Survey.Follow(ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd));
                 Corners.Tick(area);
 
                 // The game draws its map once when it opens; while a carrier digs, redraw it now and then so the fog lifts as the player moves

@@ -111,6 +111,12 @@ namespace TunnelBoringMod
             }
 
             var s = new StringBuilder("[ffc828]Survey[-] " + Survey.PlanName + " (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
+            var age = Survey.AgeText();
+            if (age.Length > 0)
+            {
+                s.Append("\n" + age);
+            }
+
             s.Append("\n" + (Survey.Columns - Survey.Unreadable) + " of " + Survey.Columns + " columns read");
             if (Survey.Unreadable > 0)
             {

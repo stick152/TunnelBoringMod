@@ -238,7 +238,7 @@ namespace TunnelBoringMod
             var cover = safest ? 6 : 3;
             string why = null;
             // with a survey of this plan, each shape is also tried deeper (to pass under what the survey found), and the proposal is the one with least in its way
-            var scored = Survey.Hazards.Count > 0 && Survey.PlanName == plan.Name;
+            var scored = Survey.Hazards.Count > 0 && Survey.PlanId == plan.Id;
             if (richest && (!scored || Survey.Counts[(int)HazardKind.Ore] == 0))
             {
                 r.Failure = "The richest route needs a deep survey of this plan that found ore.";
@@ -504,7 +504,7 @@ namespace TunnelBoringMod
             r.Summary = r.Name + ": " + cells.Count + " m bored, least cover " + r.MinCover + " m, ends " + r.Miss + " m from the END."
                 + (r.Ore > 0 ? " " + r.Ore + " ore blocks in the cut." : "")
                 + (r.Extra > 0 ? " Runs " + r.Extra + " m deeper to pass under what the survey found." : "")
-                + (Survey.Hazards.Count > 0 && Survey.PlanName == plan.Name && r.Score == 0 ? " Clear of everything surveyed." : "") + "  " + r.Program;
+                + (Survey.Hazards.Count > 0 && Survey.PlanId == plan.Id && r.Score == 0 ? " Clear of everything surveyed." : "") + "  " + r.Program;
         }
     }
 }
