@@ -100,12 +100,18 @@ namespace TunnelBoringMod
             var at = area.screenPosToWorldPos((Vector3)cursor, false);
 
             var pin = area.closestMouseOverNavObject;
-            var plan = pin != null && pin.name != null ? ProjectRecords.Plans.Find(pl => pin.name == PinPrefix + pl.Name + " START" || pin.name == PinPrefix + pl.Name + " END") : null;
-            if (plan != null)
+            // a plan point (drawn on the plan layer): within a few pixels of the cursor
+            var pointReach = 9.0 * area.zoomScale / RouteMap.PixelsPerMetre;
+            foreach (var pl in ProjectRecords.Plans)
             {
-                area.uiLblCursorPos.Text = pin.name + "   " + PlanText(plan);
-                area.uiLblCursorPos.IsVisible = true;
-                return;
+                var isStart = Math.Abs(at.x - (pl.Start.x + 0.5)) <= pointReach && Math.Abs(at.z - (pl.Start.z + 0.5)) <= pointReach;
+                var isEnd = pl.HasEnd && Math.Abs(at.x - (pl.End.x + 0.5)) <= pointReach && Math.Abs(at.z - (pl.End.z + 0.5)) <= pointReach;
+                if (isStart || isEnd)
+                {
+                    area.uiLblCursorPos.Text = pl.Name + (isStart ? " START   " : " END   ") + PlanText(pl);
+                    area.uiLblCursorPos.IsVisible = true;
+                    return;
+                }
             }
 
             if (pin != null && pin.name != null && pin.name.StartsWith(PinPrefix))

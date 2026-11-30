@@ -120,7 +120,6 @@ namespace TunnelBoringMod
 
                 RouteInfo.Tick(area);
                 PlacementMode.Tick(area);
-                MapMenu.CheckPin(area);
 
                 if (pending)
                 {
@@ -171,6 +170,13 @@ namespace TunnelBoringMod
         public static void Invalidate()
         {
             signature = "";
+        }
+
+        private static void PlanMarker(int x, int y, Color32 colour)
+        {
+            Pen(x, y, 11, new Color32(18, 16, 14, 255));
+            Pen(x, y, 9, colour);
+            Pen(x, y, 3, new Color32(18, 16, 14, 255));
         }
 
         private static void Hide()
@@ -464,6 +470,16 @@ namespace TunnelBoringMod
                 if (pl.HasEnd)
                 {
                     Line(X(pl.Start), Y(pl.Start), X(pl.End), Y(pl.End), penLevel, new Color32(255, 190, 40, 255), true);
+                }
+            }
+
+            // the plan points: START green, END red, each with a dark centre (hovering one names the plan)
+            foreach (var pl in ProjectRecords.Plans)
+            {
+                PlanMarker(X(pl.Start), Y(pl.Start), new Color32(90, 230, 110, 255));
+                if (pl.HasEnd)
+                {
+                    PlanMarker(X(pl.End), Y(pl.End), new Color32(240, 70, 60, 255));
                 }
             }
 

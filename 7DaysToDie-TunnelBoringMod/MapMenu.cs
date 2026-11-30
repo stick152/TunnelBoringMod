@@ -16,28 +16,6 @@ namespace TunnelBoringMod
         private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
         private static XUiC_MapPopupList popupList;
         private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse" };
-        private static NavObject lastPin;
-        private static float lastPinAt;
-
-        /// <summary>A moment after a pin was placed: is it on the map? If the map has not made its icon, ask it to, and say what was found.</summary>
-        public static void CheckPin(XUiC_MapArea area)
-        {
-            if (lastPin == null || Time.time - lastPinAt < 1.5f)
-            {
-                return;
-            }
-
-            var nav = lastPin;
-            lastPin = null;
-            var onMap = area.keyToNavObject.ContainsKey(nav.Key);
-            Log.Out($"[{TunnelBoringModApi.ModId}] Pin check: nav object {nav.Key} on the map {onMap}, hidden {nav.hiddenOnMap}, active {nav.IsActive}, map settings {(nav.CurrentMapSettings != null)}");
-            if (!onMap)
-            {
-                area.updateNavObjectList();
-                Log.Out($"[{TunnelBoringModApi.ModId}] Pin check: asked the map to refresh, now on the map {area.keyToNavObject.ContainsKey(nav.Key)}");
-            }
-        }
-
         private static XUiC_MapArea AreaOf(XUiController any)
         {
             var window = any.xui.GetWindow("mapArea");
@@ -157,7 +135,6 @@ namespace TunnelBoringMod
         }
 
         private const string PinPrefix = "TBM ";
-        private const string PinIcon = "ui_game_symbol_map_cave";
 
         private static bool IsPin(Waypoint w)
         {
@@ -171,45 +148,9 @@ namespace TunnelBoringMod
             return w.name.Text != null && w.name.Text.StartsWith(PinPrefix);
         }
 
-        public static void AddWaypoint(XUiC_MapArea area, Vector3i pos, string name)
-        {
-            var player = area.xui.playerUI.entityPlayer;
-            var wp = new Waypoint();
-            wp.pos = pos;
-            wp.icon = PinIcon;
-            wp.name.Update(name, PlatformManager.MultiPlatform.User.PlatformUserId);
-            player.Waypoints.Collection.Add(wp);
-            wp.navObject = NavObjectManager.Instance.RegisterNavObject("waypoint", wp.pos.ToVector3(), wp.icon);
-            wp.navObject.IsActive = false;
-            wp.navObject.name = wp.name.Text;
-            wp.navObject.hiddenOnMap = false;
-            lastPin = wp.navObject;
-            lastPinAt = Time.time;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Waypoint {wp.name.Text} placed at {wp.pos}, nav object {wp.navObject.Key}");
-            var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
-            if (list != null)
-            {
-                list.UpdateWaypointsList();
-            }
-
-            Manager.PlayInsidePlayerHead("ui_waypoint_add");
-        }
-
         /// <summary>Cancelling a plan being laid: the plan and its START waypoint go (a START cannot be moved yet, so there is nothing to keep it for).</summary>
         public static void DiscardPlan(XUiC_MapArea area, Plan plan)
         {
-            var player = area.xui.playerUI.entityPlayer;
-            var name = PinPrefix + plan.Name + " START";
-            var gone = player.Waypoints.Collection.list.FindAll(w => w.name.Text == name);
-            foreach (var w in gone)
-            {
-                player.Waypoints.Collection.Remove(w);
-                if (w.navObject != null)
-                {
-                    NavObjectManager.Instance.UnRegisterNavObject(w.navObject);
-                }
-            }
-
             ProjectRecords.RemovePlan(plan);
             DropProposal();
             RouteMap.Invalidate();
@@ -237,7 +178,7 @@ namespace TunnelBoringMod
             if (plan == null || plan.HasEnd)
             {
                 plan = ProjectRecords.NewPlan(pos);
-                AddWaypoint(area, pos, PinPrefix + plan.Name + " START");
+                RouteMap.Invalidate(); // the START marker is drawn on the plan layer
                 PlacementMode.Begin(plan);
                 GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Move the cursor and press to place the END of " + plan.Name + ". Hold Shift (or press the right stick) to snap, Backspace (or X) to cancel.");
             }

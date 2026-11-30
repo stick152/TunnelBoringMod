@@ -169,7 +169,6 @@ namespace TunnelBoringMod
             var at = snapped;
             Cancel();
             ProjectRecords.SetPlanEnd(p, at);
-            MapMenu.AddWaypoint(area, at, "TBM " + p.Name + " END");
             RouteMap.Invalidate();
         }
     }
