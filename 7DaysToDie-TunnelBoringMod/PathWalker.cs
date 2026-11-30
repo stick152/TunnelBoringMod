@@ -50,6 +50,12 @@ namespace TunnelBoringMod
 
         private bool segStarted;
 
+        // A straight diagonal run is walked by whole diagonal cells (both axes change together). Rounding X and Z on their own makes the path
+        // jog sideways and back now and then (a wider bore on one side), so the cells of a diagonal run come from one scalar instead.
+        private bool diagStep;           // the micro-step just taken is part of a straight diagonal run
+        private bool diagOn;
+        private int diagX0, diagZ0, diagSx, diagSz;
+
         /// <summary>Whether the current segment has begun (needed to restore a saved walker mid-segment).</summary>
         public bool SegmentStarted { get { return segStarted; } set { segStarted = value; } }
 
@@ -94,8 +100,11 @@ namespace TunnelBoringMod
                     return false; // not Done: the caller sees a manhole segment waiting
                 }
 
+                diagStep = false;
                 MicroStep();
-                var c = new Cell(Round(X), Round(Y), Round(Z));
+                var c = diagStep
+                    ? new Cell(diagX0 + diagSx * Round(Math.Abs(X - diagX0)), Round(Y), diagZ0 + diagSz * Round(Math.Abs(Z - diagZ0)))
+                    : new Cell(Round(X), Round(Y), Round(Z));
                 if (!c.Equals(Current))
                 {
                     Current = c;
@@ -141,6 +150,7 @@ namespace TunnelBoringMod
                 SegIndex++;
                 SegProgress = 0;
                 segStarted = false;
+                diagOn = false;
                 if (SegIndex >= program.Segments.Count)
                 {
                     Done = true;
@@ -185,6 +195,30 @@ namespace TunnelBoringMod
             }
 
             var amount = seg.Length == 0 ? Micro : Math.Min(Micro, seg.Length - SegProgress);
+            var vertical = seg.Dir == GoDir.Up || seg.Dir == GoDir.Manhole || seg.Dir == GoDir.Down || seg.Dir == GoDir.ManholeDown;
+            if (!vertical && Math.Abs((((Yaw % 90.0) + 90.0) % 90.0) - 45.0) < 0.5)
+            {
+                if (!diagOn)
+                {
+                    // the run starts on the cell the walker stands in (at most half a metre from where it was)
+                    diagX0 = Current.X;
+                    diagZ0 = Current.Z;
+                    X = diagX0;
+                    Z = diagZ0;
+                    var hx = HeadingX(Yaw);
+                    var hz = HeadingZ(Yaw);
+                    diagSx = hx >= 0 ? 1 : -1;
+                    diagSz = hz >= 0 ? 1 : -1;
+                    diagOn = true;
+                }
+
+                diagStep = true;
+            }
+            else
+            {
+                diagOn = false;
+            }
+
             if (seg.Dir == GoDir.Up || seg.Dir == GoDir.Manhole)
             {
                 Y += amount;
@@ -261,6 +295,7 @@ namespace TunnelBoringMod
             SegIndex++;
             SegProgress = 0;
             segStarted = false;
+            diagOn = false;
             if (SegIndex >= program.Segments.Count)
             {
                 Done = true;

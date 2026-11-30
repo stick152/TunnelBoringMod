@@ -24,6 +24,7 @@ namespace TunnelBoringMod
         private static int texW, texH, mpp = 1;
         private static double originX, originZ;
         private static string signature = "";
+        private static float nextRedraw;
         private static int penLevel;
         private static float nextCheck;
 
@@ -97,6 +98,7 @@ namespace TunnelBoringMod
                 {
                     RouteProfile.Close(); // the map closed: it opens on the plan again
                     Corners.Hide();
+                    CarrierMarks.Hide();
                     PlacementMode.Cancel();
                     return;
                 }
@@ -108,13 +110,23 @@ namespace TunnelBoringMod
                     PlacementMode.Cancel();
                     Hide();
                     Corners.Hide();
+                    CarrierMarks.Hide();
                     return;
                 }
 
                 Corners.Tick(area);
+
+                // The game draws its map once when it opens; while a carrier digs, redraw it now and then so the fog lifts as the player moves
+                if (Time.time >= nextRedraw && BoringJobs.AnyRunning)
+                {
+                    nextRedraw = Time.time + 2f;
+                    area.bShouldRedrawMap = true;
+                }
+
                 RouteProfile.Keys(area);
                 if (RouteProfile.Active)
                 {
+                    CarrierMarks.Hide();
                     Hide();
                     PlacementMode.Hide();
                     RouteProfile.Show(area);
@@ -122,6 +134,7 @@ namespace TunnelBoringMod
                 }
 
                 RouteInfo.Tick(area);
+                CarrierMarks.Tick(area);
                 PlacementMode.Tick(area);
 
                 if (pending)

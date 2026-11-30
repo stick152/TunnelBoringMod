@@ -170,6 +170,37 @@ namespace TunnelBoringMod
 
         private static readonly Dictionary<int, BoreJob> Jobs = new Dictionary<int, BoreJob>();
 
+        /// <summary>Is a job on this carrier boring right now?</summary>
+        public static bool CarrierRunning(int carrierId)
+        {
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId == carrierId && j.ParentId == 0 && j.State == JobState.Running)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Is any job boring right now? (The map redraws itself while one is.)</summary>
+        public static bool AnyRunning
+        {
+            get
+            {
+                foreach (var j in Jobs.Values)
+                {
+                    if (j.State == JobState.Running)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
         /// <summary>Whether a carrier has a program on it, running or stopped (the dry run is not drawn then: the queue is the program already being bored).</summary>
         public static bool CarrierHasJob(int carrierId)
         {
@@ -5547,7 +5578,20 @@ namespace TunnelBoringMod
 
                     // A ceiling piece replaces the lining block of its own material in that layer; anything else is left alone. Where there is no
                     // block to replace (open air: an open cut, or ground that is not over the tunnel) there is no ceiling.
-                    if (ceiling ? !(!there.isair && Block.list[there.type].GetBlockName().StartsWith(prefix)) : !there.isair)
+                    // The first piece of a descent lies over the old level's last bore cell: air, with the roof one layer above it. That is a
+                    // real ceiling too (rock or lining right over it); an open cut has nothing over it.
+                    var roofed = false;
+                    if (ceiling && there.isair)
+                    {
+                        var above = new Vector3i(c.x, c.y + 1, c.z);
+                        if (world.GetChunkFromWorldPos(above) != null)
+                        {
+                            var ab = world.GetBlock(above);
+                            roofed = !ab.isair && (IsSolidGround(ab) || IsLiningBlock(ab));
+                        }
+                    }
+
+                    if (ceiling ? !(roofed || (!there.isair && Block.list[there.type].GetBlockName().StartsWith(prefix))) : !there.isair)
                     {
                         Diag.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: cell holds {Block.list[there.type].GetBlockName()}");
                         continue;
@@ -5571,6 +5615,25 @@ namespace TunnelBoringMod
 
                     changes.Add(new BlockChangeInfo(c, piece, MarchingCubes.DensityAir));
                     count++;
+                }
+            }
+
+            // The top of a climb: the new level's floor starts here, but the old level's bore reached these columns, so the floor cells under the
+            // new bore are air, and the lining only turns rock into lining. Without a cube there the ramp ends in a pit (a row per metre of reach).
+            if (!ceiling && order.RampAscend)
+            {
+                var cube = LiningCubeFor(mat);
+                for (var n = 0; n <= hw; n++)
+                {
+                    for (var l = -hw; l <= hw; l++)
+                    {
+                        var f = new Vector3i(order.Cell.x + n * h.x + l * perp.x, order.Cell.y, order.Cell.z + n * h.z + l * perp.z);
+                        if (world.GetChunkFromWorldPos(f) != null && world.GetBlock(f).isair)
+                        {
+                            changes.Add(new BlockChangeInfo(f, cube, MarchingCubes.DensityAir));
+                            count++;
+                        }
+                    }
                 }
             }
 

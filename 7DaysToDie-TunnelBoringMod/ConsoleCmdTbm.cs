@@ -193,6 +193,49 @@ namespace TunnelBoringMod
                     Say("Door rotation offset set to " + drot);
                     return;
 
+                case "key":
+                    KeyCode newKey;
+                    if (_params.Count < 2 || !System.Enum.TryParse(_params[1], true, out newKey))
+                    {
+                        Say("The key that opens the TBM window while riding is " + TbmKey.Key + ". Usage: tbm key <UnityEngine KeyCode name, e.g. P or F6>");
+                        return;
+                    }
+
+                    TbmKey.Key = newKey;
+                    Say("The TBM window key is now " + newKey + ".");
+                    return;
+
+                case "probe":
+                {
+                    var pw = GameManager.Instance.World;
+                    var probePlayer = pw != null ? pw.GetPrimaryPlayer() : null;
+                    if (probePlayer == null)
+                    {
+                        Say("No player.");
+                        return;
+                    }
+
+                    var probeAt = new Vector3i(probePlayer.position);
+                    Say("Blocks around " + probeAt + " (x z: from 2 below your feet to 1 above, bottom first):");
+                    for (var px = -2; px <= 2; px++)
+                    {
+                        for (var pz = -2; pz <= 2; pz++)
+                        {
+                            var row = "";
+                            for (var py = -2; py <= 1; py++)
+                            {
+                                var cell = new Vector3i(probeAt.x + px, probeAt.y + py, probeAt.z + pz);
+                                var bv = pw.GetChunkFromWorldPos(cell) == null ? BlockValue.Air : pw.GetBlock(cell);
+                                row += (py > -2 ? " | " : "") + (bv.isair ? "air" : bv.Block.GetBlockName() + (bv.Block.shape != null && bv.Block.shape.IsTerrain() ? "(t)" : "") + " r" + bv.rotation);
+                            }
+
+                            Say((probeAt.x + px) + " " + (probeAt.z + pz) + ": " + row);
+                        }
+                    }
+
+                    return;
+                }
+
                 case "map":
                     TbmMode.Forced = _params.Count > 1 && _params[1].ToLowerInvariant() == "on";
                     Say("The mod's map layer is " + (TbmMode.Forced ? "forced on" : "on only while you ride a carrier") + ".");
@@ -393,6 +436,7 @@ namespace TunnelBoringMod
         private static void Say(string line)
         {
             SingletonMonoBehaviour<SdtdConsole>.Instance.Output(line);
+            Log.Out($"[{TunnelBoringModApi.ModId}] console: {line}"); // the client log keeps the output too
         }
     }
 }

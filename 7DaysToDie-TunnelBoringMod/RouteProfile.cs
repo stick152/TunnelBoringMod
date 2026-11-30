@@ -22,6 +22,9 @@ namespace TunnelBoringMod
 
         private static bool active;
         private static string alignId = "";
+        private static string builtSig = "";
+        private static int framedLength;
+        private static float nextLive;
         private static Vector2 savedMid;
         private static float savedZoom;
         private static GameObject root;
@@ -315,6 +318,8 @@ namespace TunnelBoringMod
 
             alignId = a.Id;
             Build(world, a);
+            builtSig = LiveSignature(a);
+            framedLength = length;
             active = true;
             var corner = world.ClampToValidWorldPosForMap(new Vector2(-1e7f, -1e7f));
             x0 = corner.x + 100;
@@ -879,8 +884,45 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Called every frame while the profile shows: keep the image on the ground it sits on and write the readout.</summary>
+        private static string LiveSignature(Alignment a)
+        {
+            return ProjectRecords.Sections.Count + "/" + a.Length + "/" + ProjectRecords.Shafts.Count;
+        }
+
+        /// <summary>While a carrier digs the route on show, rebuild the picture as the records grow, and widen the frame when the route has outgrown it.</summary>
+        private static void Live(XUiC_MapArea area)
+        {
+            if (Time.time < nextLive || alignId == RoutePreview.Id)
+            {
+                return;
+            }
+
+            nextLive = Time.time + 1f;
+            var a = ProjectRecords.Alignments.Find(x => x.Id == alignId);
+            var world = GameManager.Instance.World;
+            if (a == null || world == null)
+            {
+                return;
+            }
+
+            var sig = LiveSignature(a);
+            if (sig == builtSig)
+            {
+                return;
+            }
+
+            builtSig = sig;
+            Build(world, a);
+            if (length > framedLength * 5 / 4 + 4)
+            {
+                framedLength = length;
+                Frame(area);
+            }
+        }
+
         public static void Show(XUiC_MapArea area)
         {
+            Live(area);
             if (root == null)
             {
                 root = new GameObject("TunnelBoringModProfile");

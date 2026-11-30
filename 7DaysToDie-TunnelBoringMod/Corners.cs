@@ -141,10 +141,10 @@ namespace TunnelBoringMod
         {
             if (RouteProfile.Active)
             {
-                return "Top View: Home\nLength / Depth: End\nNext / Prev Route: , or .";
+                return "Top View: Home\nLength / Depth: End\nNext / Prev Route: , or .\nProgram Window: " + TbmKey.Key;
             }
 
-            return "Menu: right-click\nSide View: Home" + (RoutePreview.Alts.Count > 1 ? "\nNext / Prev Route: , or ." : "");
+            return "Menu: right-click\nSide View: Home\nProgram Window: " + TbmKey.Key + (RoutePreview.Alts.Count > 1 ? "\nNext / Prev Route: , or ." : "");
         }
 
         private static void Set(XUiC_MapArea area, UILabel source, int index, string text)

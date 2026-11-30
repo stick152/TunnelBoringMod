@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// The carriers on the top view of the map: a red diamond with a white edge at each one (the game only marks the player, who may be sitting on
+    /// one). While a carrier is boring, the map is also kept on it: when it has been off the edge of the view for a moment, the map pans to it.
+    /// </summary>
+    public static class CarrierMarks
+    {
+        private sealed class Mark
+        {
+            public GameObject Root;
+            public UITexture Widget;
+        }
+
+        private static readonly List<Mark> Marks = new List<Mark>();
+        private static Texture2D tex;
+        private static float offSince = -1f;
+        private const int Size = 15, Edge = 40, View = 712;
+
+        public static void Hide()
+        {
+            foreach (var m in Marks)
+            {
+                if (m.Root != null && m.Root.activeSelf)
+                {
+                    m.Root.SetActive(false);
+                }
+            }
+
+            offSince = -1f;
+        }
+
+        public static void Tick(XUiC_MapArea area)
+        {
+            var world = GameManager.Instance.World;
+            if (world == null)
+            {
+                return;
+            }
+
+            var k = RouteMap.PixelsPerMetre / area.zoomScale;
+            var used = 0;
+            EntityVehicle follow = null;
+            var me = world.GetPrimaryPlayer();
+            var ridden = me != null ? me.AttachedToEntity as EntityVehicle : null;
+            foreach (var e in world.Entities.list)
+            {
+                var v = e as EntityVehicle;
+                if (v == null || !CarrierInfo.IsCarrier(v))
+                {
+                    continue;
+                }
+
+                if (follow == null && BoringJobs.CarrierRunning(v.entityId) && (ridden == null || v == ridden || !BoringJobs.CarrierRunning(ridden.entityId)))
+                {
+                    follow = v;
+                }
+
+                var x = (v.position.x - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x;
+                var y = (v.position.z - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y;
+                var m = Get(area, used++);
+                m.Root.SetActive(true);
+                m.Widget.width = m.Widget.height = Size;
+                m.Root.transform.localPosition = new Vector3(x, y, 0f);
+            }
+
+            for (var i = used; i < Marks.Count; i++)
+            {
+                if (Marks[i].Root != null && Marks[i].Root.activeSelf)
+                {
+                    Marks[i].Root.SetActive(false);
+                }
+            }
+
+            // keep a boring carrier in view: a short wait off the edge (so a drag across it is not fought), then pan to it
+            if (follow == null || Input.GetMouseButton(0))
+            {
+                offSince = -1f;
+                return;
+            }
+
+            var fx = (follow.position.x - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x;
+            var fy = (follow.position.z - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y;
+            var outside = fx < Edge || fx > View - Edge || fy > -Edge || fy < -(View - Edge);
+            if (!outside)
+            {
+                offSince = -1f;
+                return;
+            }
+
+            if (offSince < 0f)
+            {
+                offSince = Time.time;
+            }
+            else if (Time.time - offSince > 1f)
+            {
+                area.PositionMapAt(new Vector3(follow.position.x, 0f, follow.position.z));
+                offSince = -1f;
+            }
+        }
+
+        private static Mark Get(XUiC_MapArea area, int index)
+        {
+            while (Marks.Count <= index)
+            {
+                Marks.Add(new Mark());
+            }
+
+            var m = Marks[index];
+            if (m.Root != null)
+            {
+                return m;
+            }
+
+            if (tex == null)
+            {
+                tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.CarrierMark" };
+                var px = new Color32[Size * Size];
+                var mid = Size / 2;
+                for (var y = 0; y < Size; y++)
+                {
+                    for (var x = 0; x < Size; x++)
+                    {
+                        var d = Math.Abs(x - mid) + Math.Abs(y - mid);
+                        px[y * Size + x] = d <= mid - 1 ? (d >= mid - 2 ? new Color32(255, 255, 255, 255) : new Color32(235, 60, 50, 255)) : new Color32(0, 0, 0, 0);
+                    }
+                }
+
+                tex.SetPixels32(px);
+                tex.Apply();
+            }
+
+            m.Root = new GameObject("TunnelBoringModCarrierMark" + index);
+            m.Root.layer = area.transformSpritesParent.gameObject.layer;
+            m.Root.transform.SetParent(area.transformSpritesParent, false);
+            m.Widget = m.Root.AddComponent<UITexture>();
+            m.Widget.depth = 30;
+            m.Widget.mainTexture = tex;
+            return m;
+        }
+    }
+}
