@@ -16,5 +16,20 @@
 				<passive_effect name="DegradationMax" operation="base_set" value="2000"/>
 			</effect_group>
 		</item>
+		<!-- The handheld tablet: held, it puts the map in TBM mode (the use action opens the map). Extends a book for the held model, with the book's
+		     reading action and perk replaced by ours. -->
+		<item name="tbmTablet">
+			<property name="Extends" value="bookFiremansAlmanacHeat"/>
+			<property name="CustomIcon" value="schematicMaster"/>
+			<property name="DescriptionKey" value="tbmTabletDesc"/>
+			<property name="Unlocks" value=""/>
+			<property name="Stacknumber" value="1"/>
+			<property name="Tags" value="tool"/>
+			<property name="Group" value="Tools/Traps"/>
+			<property name="CreativeMode" value="Player"/>
+			<property class="Action0">
+				<property name="Class" value="ItemActionTbmTablet, TunnelBoringMod"/>
+			</property>
+		</item>
 	</append>
 </configs>

@@ -96,6 +96,7 @@ namespace TunnelBoringMod
             {
                 if (area == null || area.windowGroup == null || !area.windowGroup.isShowing || area.transformSpritesParent == null)
                 {
+                    TbmMode.TabletMap = false;
                     RouteProfile.Close(); // the map closed: it opens on the plan again
                     Corners.Hide();
                     CarrierMarks.Hide();

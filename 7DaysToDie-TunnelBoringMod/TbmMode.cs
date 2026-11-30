@@ -7,7 +7,9 @@ namespace TunnelBoringMod
     /// </summary>
     public static class TbmMode
     {
+        public const string TabletName = "tbmTablet";
         public static bool Forced;
+        public static bool TabletMap; // the map was opened with the tablet (the M key never makes the TBM map unless riding a carrier)
 
         public static bool Active
         {
@@ -31,7 +33,7 @@ namespace TunnelBoringMod
 
         private static bool HoldingTablet(EntityPlayerLocal player)
         {
-            return false; // the handheld tablet is a later slice
+            return TabletMap; // the tablet's own map: opened by using it, over when that map closes
         }
     }
 }
