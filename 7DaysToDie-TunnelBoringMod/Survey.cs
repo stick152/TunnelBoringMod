@@ -14,6 +14,7 @@ namespace TunnelBoringMod
     /// </summary>
     public static class Survey
     {
+        public static int AvailableTier = 2; // the deepest survey on offer: 1 basic (voids, structures), 2 deep (adds water and ore); a progression or cost gate will lower it
         public const int HalfWidth = 14;   // the strip surveyed either side of the line from START to END
         private const int FloorY = 4;      // the bedrock layers are below this
 

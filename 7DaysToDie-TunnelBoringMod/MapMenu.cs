@@ -245,7 +245,7 @@ namespace TunnelBoringMod
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
         }
 
-        /// <summary>SURVEY: read the ground along the active plan (basic first; pressing again on the same plan reads it deep).</summary>
+        /// <summary>SURVEY: read the ground along the active plan; every press reads the strip afresh.</summary>
         private static void RunSurvey(XUiC_MapArea area)
         {
             area.closeAllPopups();
@@ -258,8 +258,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var tier = Survey.PlanName == plan.Name && Survey.Tier == 1 ? 2 : 1;
-            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details.");
+            // One press reads everything the player is entitled to (the tier is what a later cost or progression gate will set); pressing again reads the strip afresh
+            var tier = Survey.AvailableTier;
+            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh.");
             RouteMap.Invalidate();
         }
 
