@@ -100,6 +100,15 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                if (!TbmMode.Active)
+                {
+                    // not riding a carrier (or holding the tablet): the map is the game's own
+                    RouteProfile.Close();
+                    PlacementMode.Cancel();
+                    Hide();
+                    return;
+                }
+
                 RouteProfile.Keys(area);
                 if (RouteProfile.Active)
                 {
@@ -169,6 +178,8 @@ namespace TunnelBoringMod
             if (root != null && root.activeSelf)
             {
                 root.SetActive(false);
+                signature = ""; // hidden: the next time it shows it must be repainted and switched on again
+                nextCheck = 0f;
             }
         }
 
@@ -191,7 +202,7 @@ namespace TunnelBoringMod
                 voids += s.Void ? 1 : 0;
             }
 
-            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count + "/" + ProjectRecords.Plans.Count + ProjectRecords.Plans.FindAll(x => x.HasEnd).Count;
+            var sig = ProjectRecords.Sections.Count + "/" + points + "/" + voids + "/" + ProjectRecords.Alignments.Count + "/" + level + "/" + RoutePreview.Version + "/" + Survey.Version + "/" + ProjectRecords.Shafts.Count + ProjectRecords.Shafts.FindAll(x => x.Void).Count + "/" + ProjectRecords.Plans.Count + ProjectRecords.Plans.FindAll(x => x.HasEnd).Count;
             if (sig == signature && root != null && texture != null)
             {
                 return;
@@ -300,6 +311,11 @@ namespace TunnelBoringMod
                 {
                     see(c);
                 }
+            }
+
+            foreach (var key in Survey.Hazards.Keys)
+            {
+                see(key);
             }
 
             foreach (var sh in ProjectRecords.Shafts)
@@ -418,6 +434,14 @@ namespace TunnelBoringMod
                 {
                     Pen(X(s.Start), Y(s.Start), 7, StartColor);
                 }
+            }
+
+            // the survey: a dot on each column that holds something under the ground (structure, water, void, ore)
+            foreach (var kv in Survey.Hazards)
+            {
+                var hc = Survey.ColorOf(Survey.Strongest(kv.Value));
+                hc.a = 200;
+                Pen(X(kv.Key), Y(kv.Key), 1, hc);
             }
 
             // manhole shafts: a line from the tunnel to the shaft and a teal ring where it is

@@ -2905,7 +2905,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A block somebody built or a prefab put there: not natural ground (terrain) and not loose decoration.</summary>
-        private static bool IsStructure(BlockValue bv)
+        internal static bool IsStructure(BlockValue bv)
         {
             if (bv.isair || bv.ischild)
             {
@@ -5096,7 +5096,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Loose decoration the surface leaves around (burnt forest ember piles and burnt wood): safe to replace or clear at a tunnel mouth.</summary>
-        private static bool IsDebris(BlockValue bv)
+        internal static bool IsDebris(BlockValue bv)
         {
             if (bv.isair || IsSolidGround(bv) || IsLiningBlock(bv))
             {

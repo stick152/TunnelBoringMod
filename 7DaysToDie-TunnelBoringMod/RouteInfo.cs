@@ -126,6 +126,14 @@ namespace TunnelBoringMod
                 return;
             }
 
+            var found = Survey.Hazards.Count > 0 ? Survey.Describe((int)Math.Floor(at.x), (int)Math.Floor(at.z)) : null;
+            if (found != null)
+            {
+                area.uiLblCursorPos.Text = found;
+                area.uiLblCursorPos.IsVisible = true;
+                return;
+            }
+
             // ten screen pixels of reach, whatever the zoom
             var reach = 10.0 * area.zoomScale / RouteMap.PixelsPerMetre;
             for (var i = 0; i < RoutePreview.Nodes.Count; i++)

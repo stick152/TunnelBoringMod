@@ -14,6 +14,8 @@ namespace TunnelBoringMod
     public static class MapMenu
     {
         private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
+        private static XUiC_MapPopupList popupList;
+        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse" };
         private static NavObject lastPin;
         private static float lastPinAt;
 
@@ -44,6 +46,7 @@ namespace TunnelBoringMod
 
         public static void Attach(XUiC_MapPopupList list)
         {
+            popupList = list;
             profileEntry = list.GetChildById("optTbmProfile");
             Log.Out($"[{TunnelBoringModApi.ModId}] Map menu: profile entry {(profileEntry != null ? "found" : "NOT found")}, popup has {list.Children.Count} rows");
             if (profileEntry != null)
@@ -107,6 +110,19 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         UseRoute(area);
+                    }
+                };
+            }
+
+            var survey = list.GetChildById("optTbmSurvey");
+            if (survey != null)
+            {
+                survey.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        RunSurvey(area);
                     }
                 };
             }
@@ -288,6 +304,24 @@ namespace TunnelBoringMod
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
         }
 
+        /// <summary>SURVEY: read the ground along the active plan (basic first; pressing again on the same plan reads it deep).</summary>
+        private static void RunSurvey(XUiC_MapArea area)
+        {
+            area.closeAllPopups();
+            var player = area.xui.playerUI.entityPlayer;
+            var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
+            if (plan == null || !plan.HasEnd)
+            {
+                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            var tier = Survey.PlanName == plan.Name && Survey.Tier == 1 ? 2 : 1;
+            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details.");
+            RouteMap.Invalidate();
+        }
+
         /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
         private static void DropProposal()
         {
@@ -295,6 +329,8 @@ namespace TunnelBoringMod
             {
                 RoutePreview.Clear();
             }
+
+            Survey.Clear();
         }
 
         /// <summary>PROPOSE: lay a route for the active plan from its START to its END, fastest first, then safest on the next press, shown as the ghost route.</summary>
@@ -321,6 +357,7 @@ namespace TunnelBoringMod
                 if (result.Program != null && RoutePreview.SetProposal(plan.Start, result.Program, height))
                 {
                     RouteSearch.Describe(result, plan, height);
+                    result.Summary += Survey.Crosses(RoutePreview.Cells, height, 1);
                 }
 
                 if (result.Failure != null)
@@ -374,10 +411,84 @@ namespace TunnelBoringMod
             Manager.PlayInsidePlayerHead(gone.Count + drafts > 0 ? "ui_waypoint_delete" : "ui_denied");
         }
 
+        /// <summary>
+        /// Before the popup opens: our rows are shown only in TBM mode, and the window is the game's own size without them (two rows), so a player who
+        /// is not using the mod sees the game's popup unchanged.
+        /// </summary>
+        private static bool loggedKids;
+
+        private static void Fit(XUiController c, int h)
+        {
+            var v = c.ViewComponent;
+            if (v != null)
+            {
+                if (!loggedKids)
+                {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] popup part {c.GetType().Name} / {v.GetType().Name} {v.Size}");
+                }
+
+                v.Size = new Vector2i(v.Size.x, h);
+            }
+
+            foreach (var k in c.Children)
+            {
+                Fit(k, h);
+            }
+        }
+
+        public static void ApplyMode()
+        {
+            if (popupList == null)
+            {
+                return;
+            }
+
+            var on = TbmMode.Active;
+            foreach (var id in EntryIds)
+            {
+                var entry = popupList.GetChildById(id);
+                if (entry != null && entry.ViewComponent != null)
+                {
+                    entry.ViewComponent.IsVisible = on;
+                }
+            }
+
+            var window = popupList.xui.GetWindow("mapAreaSetWaypoint");
+            if (window != null)
+            {
+                var h = on ? 442 : 98; // the game's window is 98 high with its two rows; ours has ten
+                window.Size = new Vector2i(window.Size.x, h);
+                var content = window.Controller != null ? window.Controller.GetChildById("content") : null;
+                if (content != null && content.ViewComponent != null)
+                {
+                    content.ViewComponent.Size = new Vector2i(content.ViewComponent.Size.x, h);
+                    // the frame and background sprites keep the height the XML gave them unless they are resized too
+                    foreach (var child in content.Children)
+                    {
+                        if (child != popupList)
+                        {
+                            Fit(child, h);
+                        }
+                    }
+                }
+
+                loggedKids = true;
+
+                // hidden rows must not keep their place in the grid
+                var gridView = popupList.ViewComponent;
+                var grid = gridView != null && gridView.UiTransform != null ? gridView.UiTransform.GetComponent<UIGrid>() : null;
+                if (grid != null)
+                {
+                    grid.hideInactive = true;
+                    grid.repositionNow = true;
+                }
+            }
+        }
+
         /// <summary>The popup opens: the first entry reads PLAN while the profile shows, PROFILE otherwise.</summary>
         public static void Refresh()
         {
-            if (profileEntry == null)
+            if (profileEntry == null || !TbmMode.Active)
             {
                 return;
             }
@@ -425,6 +536,11 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(XUiC_MapArea), "OpenWaypointPopup")]
     public static class MapPopupOpenPatch
     {
+        public static void Prefix()
+        {
+            MapMenu.ApplyMode();
+        }
+
         public static void Postfix()
         {
             MapMenu.Refresh();
