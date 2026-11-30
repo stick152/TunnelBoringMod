@@ -97,6 +97,7 @@ namespace TunnelBoringMod
         public readonly HashSet<Vector3i> CutCols = new HashSet<Vector3i>(); // (x, 0, z) columns an open cut took the rock off
         public Segment CutSeg;   // the breaching slope the cut state below belongs to
         public int CutState;     // 0 not yet open, 1 open, 2 closed again (a dive that has gone deep)
+        public readonly HashSet<Vector3i> Own = new HashSet<Vector3i>(); // cells this job placed a block in (its lining and ramps are not "a built structure ahead")
         public readonly HashSet<Vector3i> PortalSkipLogged = new HashSet<Vector3i>();
         public readonly HashSet<Vector3i> PortalCols = new HashSet<Vector3i>(); // (x, 0, z) columns of portal collar lining: no staircase smoothing in or next to them
         public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete: lines and smooths the tunnel behind the machine (carrier only)
@@ -1286,6 +1287,15 @@ namespace TunnelBoringMod
             }
 
             UndoJournal.Record(GameManager.Instance.World, root.Id, changes);
+            foreach (var placed in changes)
+            {
+                if (!placed.blockValue.isair)
+                {
+                    job.Own.Add(placed.blockValueRef.BlockPosition);
+                    root.Own.Add(placed.blockValueRef.BlockPosition);
+                }
+            }
+
             GameManager.Instance.SetBlocksRPC(changes);
             LiftBuriedPlayers(GameManager.Instance.World, changes);
         }
@@ -2554,7 +2564,7 @@ namespace TunnelBoringMod
                 }
 
                 // Another tunnel, a track, a building: not ours to dig up. The cells over the roof of an open cut are left out (trees stand there).
-                if (job.ParentId == 0 && !manhole && job.Steps >= 8 && cell.y < next.y + profile.Height && IsStructure(bv))
+                if (job.ParentId == 0 && !manhole && job.Steps >= 8 && cell.y < next.y + profile.Height && IsStructure(bv) && !job.Own.Contains(cell))
                 {
                     Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: built structure ahead at {cell}: {BlockName(world, cell)}");
                     Finish(job, JobState.Blocked, "a built structure is ahead at " + cell + " (" + BlockName(world, cell) + "): stopped before it");
