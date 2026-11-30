@@ -45,6 +45,7 @@ namespace TunnelBoringMod
                 case "Fastest": return new Color32(255, 150, 40, 255);
                 case "Safest": return new Color32(110, 220, 110, 255);
                 case "Level": return new Color32(190, 140, 255, 255);
+                case "Richest": return new Color32(255, 220, 60, 255);
                 default: return new Color32(120, 230, 255, 255);
             }
         }

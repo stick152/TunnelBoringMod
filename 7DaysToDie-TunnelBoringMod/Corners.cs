@@ -140,6 +140,10 @@ namespace TunnelBoringMod
             if (RoutePreview.Alts.Count > 0 || RoutePreview.Has)
             {
                 s.Append("\n[ff9628]fastest[-]  [6edc6e]safest[-]  [be8cff]level[-]");
+                if (RoutePreview.Alts.Exists(a => a.Name == "Richest"))
+                {
+                    s.Append("  [ffdc3c]richest[-]");
+                }
             }
 
             var world = GameManager.Instance.World;

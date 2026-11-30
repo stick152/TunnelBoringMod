@@ -16,7 +16,7 @@ namespace TunnelBoringMod
         {
             public string Name, Program, Failure;
             public bool Level;
-            public int Length, MinCover, Miss, Score, Extra; // Score: what the survey finds in the way (0 is clear); Extra: metres deeper than the normal cover, to pass under it
+            public int Length, MinCover, Miss, Score, Extra, Ore; // Score: what the survey finds in the way (0 is clear); Extra: metres deeper than the normal cover, to pass under it
             public string Summary;
         }
 
@@ -211,12 +211,15 @@ namespace TunnelBoringMod
             return ground;
         }
 
-        /// <summary>mode 0 fastest, 1 safest, 2 level: a flat cut at the START's level, through whatever hill lies between (it ends where the ground ends).</summary>
+        private const int OreValue = 4; // what an ore voxel in the cut is worth against the survey score of what else is in the way (a void cell 3, water 10, a structure 100)
+
+        /// <summary>mode 0 fastest, 1 safest, 2 level, 3 richest (the most ore in the cut, found by running each shape at many depths; needs a deep survey of the plan): a flat cut at the START's level, through whatever hill lies between (it ends where the ground ends).</summary>
         public static Result Make(Plan plan, int mode, int height)
         {
             var safest = mode == 1;
             var levelCut = mode == 2;
-            var r = new Result { Name = levelCut ? "Level" : safest ? "Safest" : "Fastest", Level = levelCut };
+            var richest = mode == 3;
+            var r = new Result { Name = richest ? "Richest" : levelCut ? "Level" : safest ? "Safest" : "Fastest", Level = levelCut };
             var world = GameManager.Instance.World;
             if (world == null || plan == null || !plan.HasEnd)
             {
@@ -236,7 +239,13 @@ namespace TunnelBoringMod
             string why = null;
             // with a survey of this plan, each shape is also tried deeper (to pass under what the survey found), and the proposal is the one with least in its way
             var scored = Survey.Hazards.Count > 0 && Survey.PlanName == plan.Name;
-            var extras = scored && !levelCut ? new[] { 0, 4, 8, 12, 16 } : new[] { 0 };
+            if (richest && (!scored || Survey.Counts[(int)HazardKind.Ore] == 0))
+            {
+                r.Failure = "The richest route needs a deep survey of this plan that found ore.";
+                return r;
+            }
+
+            var extras = richest ? new[] { 0, 3, 6, 9, 12, 16, 20, 24 } : scored && !levelCut ? new[] { 0, 4, 8, 12, 16 } : new[] { 0 };
             foreach (var tier in Shapes(dx, dz, safest))
             {
                 Result best = null;
@@ -256,14 +265,18 @@ namespace TunnelBoringMod
                         if (scored && RoutePreview.SetProposal(plan.Start, found.Program, height))
                         {
                             found.Score = Survey.Score(RoutePreview.Cells, height);
+                            found.Ore = richest ? Survey.OreIn(RoutePreview.Cells, height) : 0;
                         }
 
-                        if (best == null || found.Score < best.Score || (found.Score == best.Score && found.Length < best.Length))
+                        var worth = found.Ore * OreValue - found.Score; // richest: the most ore, less what else is in the way
+                        var bestWorth = best != null ? best.Ore * OreValue - best.Score : 0;
+                        if (richest ? (best == null || worth > bestWorth || (worth == bestWorth && found.Length < best.Length))
+                            : (best == null || found.Score < best.Score || (found.Score == best.Score && found.Length < best.Length)))
                         {
                             best = found;
                         }
 
-                        if (found.Score == 0)
+                        if (!richest && found.Score == 0)
                         {
                             break; // the shallowest clear one is the shortest
                         }
@@ -489,6 +502,7 @@ namespace TunnelBoringMod
             r.MinCover = least == int.MaxValue ? 0 : Math.Max(0, least);
             r.Miss = (int)Math.Round(Math.Sqrt((double)(end.x - plan.End.x) * (end.x - plan.End.x) + (double)(end.z - plan.End.z) * (end.z - plan.End.z)));
             r.Summary = r.Name + ": " + cells.Count + " m bored, least cover " + r.MinCover + " m, ends " + r.Miss + " m from the END."
+                + (r.Ore > 0 ? " " + r.Ore + " ore blocks in the cut." : "")
                 + (r.Extra > 0 ? " Runs " + r.Extra + " m deeper to pass under what the survey found." : "")
                 + (Survey.Hazards.Count > 0 && Survey.PlanName == plan.Name && r.Score == 0 ? " Clear of everything surveyed." : "") + "  " + r.Program;
         }

@@ -291,6 +291,41 @@ namespace TunnelBoringMod
             return score;
         }
 
+        /// <summary>How many ore voxels the tunnel cuts through (three columns wide, the tunnel's height; each voxel counted once).</summary>
+        public static int OreIn(List<Vector3i> cells, int height)
+        {
+            var seen = new HashSet<Vector3i>();
+            foreach (var c in cells)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    for (var dz = -1; dz <= 1; dz++)
+                    {
+                        List<Run> runs;
+                        if (!Hazards.TryGetValue(new Vector3i(c.x + dx, 0, c.z + dz), out runs))
+                        {
+                            continue;
+                        }
+
+                        foreach (var r in runs)
+                        {
+                            if (r.Kind != HazardKind.Ore)
+                            {
+                                continue;
+                            }
+
+                            for (var y = Math.Max(r.Y0, c.y); y <= Math.Min(r.Y1, c.y + height - 1); y++)
+                            {
+                                seen.Add(new Vector3i(c.x + dx, y, c.z + dz));
+                            }
+                        }
+                    }
+                }
+            }
+
+            return seen.Count;
+        }
+
         /// <summary>The hazards a route's tunnel crosses: for each, the first chainage (metres along the route) and what it is. Cells are the floor-centres, the tunnel is height cells tall.</summary>
         public static string Crosses(List<Vector3i> cells, int height, int halfWidth)
         {

@@ -313,7 +313,7 @@ namespace TunnelBoringMod
             RoutePreview.BeginProposals();
             string why = null;
             var line = "";
-            for (var mode = 0; mode < 3; mode++)
+            for (var mode = 0; mode < 4; mode++)
             {
                 var result = RouteSearch.Make(plan, mode, height);
                 if (result.Program != null && RoutePreview.SetProposal(plan.Start, result.Program, height))
@@ -342,7 +342,7 @@ namespace TunnelBoringMod
             }
 
             RoutePreview.Select(0);
-            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet. Press . or , (or NEXT ROUTE) to choose, then USE ROUTE.");
+            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Press . or , (or NEXT ROUTE) to choose, then USE ROUTE.");
             RouteMap.Invalidate();
         }
 
