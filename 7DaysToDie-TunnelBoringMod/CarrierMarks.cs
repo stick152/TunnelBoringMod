@@ -21,8 +21,31 @@ namespace TunnelBoringMod
         private static float offSince = -1f;
         private const int Size = 15, Edge = 40, View = 712;
 
+        public static EntityVehicle Hovered; // the carrier under the cursor: P or the X button opens its program window from here
+
+        /// <summary>One line of what a carrier is doing: boring (with its progress), stopped or blocked, or idle.</summary>
+        public static string Status(EntityVehicle v, bool full)
+        {
+            float progress;
+            var pos = new Vector3i(v.position);
+            var live = BoringJobs.DescribeLive(v.entityId, pos, out progress);
+            if (live.Length > 0)
+            {
+                return full ? live.Replace("\n", "  ") : live.Substring(0, Math.Max(0, live.IndexOf(' ') < 0 ? live.Length : live.IndexOf(' ')));
+            }
+
+            var halted = BoringJobs.DescribeHalted(v.entityId, pos);
+            if (halted.Length > 0)
+            {
+                return full ? halted : halted.StartsWith("Blocked") ? "BLOCKED" : "STOPPED";
+            }
+
+            return "IDLE";
+        }
+
         public static void Hide()
         {
+            Hovered = null;
             foreach (var m in Marks)
             {
                 if (m.Root != null && m.Root.activeSelf)
@@ -44,6 +67,11 @@ namespace TunnelBoringMod
 
             var k = RouteMap.PixelsPerMetre / area.zoomScale;
             var used = 0;
+            Hovered = null;
+            var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
+            var at = area.screenPosToWorldPos((Vector3)cursor, false);
+            var reach = 12.0 * area.zoomScale / RouteMap.PixelsPerMetre;
+            var best = double.MaxValue;
             EntityVehicle follow = null;
             var me = world.GetPrimaryPlayer();
             var ridden = me != null ? me.AttachedToEntity as EntityVehicle : null;
@@ -60,12 +88,40 @@ namespace TunnelBoringMod
                     follow = v;
                 }
 
+                if (area.bMouseOverMap)
+                {
+                    var dx = at.x - v.position.x;
+                    var dz = at.z - v.position.z;
+                    var d = Math.Sqrt(dx * dx + dz * dz);
+                    if (d <= reach && d < best)
+                    {
+                        best = d;
+                        Hovered = v;
+                    }
+                }
+
                 var x = (v.position.x - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x;
                 var y = (v.position.z - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y;
                 var m = Get(area, used++);
                 m.Root.SetActive(true);
                 m.Widget.width = m.Widget.height = Size;
                 m.Root.transform.localPosition = new Vector3(x, y, 0f);
+            }
+
+            if (Hovered != null && (Input.GetKeyDown(TbmKey.Key) || InControl.InputManager.ActiveDevice.Action3.WasPressed))
+            {
+                var ui = area.xui.playerUI;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Program key on the map: carrier {Hovered.entityId}");
+                var target = Hovered;
+                ui.windowManager.Close("map");
+                XUiC_TbmWindow.OpenCarrier(ui.entityPlayer, target);
+                return;
+            }
+
+            if (Hovered != null && area.uiLblCursorPos != null)
+            {
+                area.uiLblCursorPos.Text = "Carrier " + Hovered.entityId + "   " + Status(Hovered, true) + "   (" + TbmKey.Key + " or X: program window)";
+                area.uiLblCursorPos.IsVisible = true;
             }
 
             for (var i = used; i < Marks.Count; i++)

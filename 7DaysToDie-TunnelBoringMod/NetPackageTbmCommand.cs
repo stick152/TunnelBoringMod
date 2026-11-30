@@ -83,14 +83,25 @@ namespace TunnelBoringMod
             w.Write(jobId);
         }
 
+        private static bool HoldsTablet(EntityPlayer player)
+        {
+            return player != null && player.inventory != null && player.inventory.holdingItem != null && player.inventory.holdingItem.GetItemName() == TbmMode.TabletName;
+        }
+
         public override void ProcessPackage(World _world, GameManager _callbacks)
         {
-            if (_world == null || Sender == null || !Sender.bAttachedToEntity)
+            if (_world == null || Sender == null)
             {
                 return;
             }
 
             var player = _world.GetEntity(Sender.entityId) as EntityPlayer;
+            var tablet = HoldsTablet(player); // the handheld tablet controls a carrier from anywhere
+            if (!Sender.bAttachedToEntity && !tablet)
+            {
+                return;
+            }
+
             var target = pos.ToVector3Center();
             if (carrierId != 0)
             {
@@ -103,7 +114,7 @@ namespace TunnelBoringMod
                 target = vehicle.position;
             }
 
-            if (player == null || (player.position - target).sqrMagnitude > MaxReachSq)
+            if (player == null || (!tablet && (player.position - target).sqrMagnitude > MaxReachSq))
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Rejected command from {Sender} for {pos}: not in reach");
                 return;

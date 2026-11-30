@@ -142,6 +142,19 @@ namespace TunnelBoringMod
                 s.Append("\n[ff9628]fastest[-]  [6edc6e]safest[-]  [be8cff]level[-]");
             }
 
+            var world = GameManager.Instance.World;
+            if (world != null)
+            {
+                foreach (var e in world.Entities.list)
+                {
+                    var v = e as EntityVehicle;
+                    if (v != null && CarrierInfo.IsCarrier(v))
+                    {
+                        s.Append("\nCarrier " + v.entityId + ": " + CarrierMarks.Status(v, false));
+                    }
+                }
+            }
+
             return s.ToString();
         }
 
