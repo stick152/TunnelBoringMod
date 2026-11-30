@@ -21,6 +21,7 @@ namespace TunnelBoringMod
             return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
                    "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining, :dw/:di/:ds door);\n" +
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
+                   "tbm survey cost on|off / tier 1|2 - survey costs paper (and gunpowder for the deep one); free for testing / the deepest survey on offer\n" +
                    "tbm map on|off      - the mod's map layer shows only while you ride a carrier; 'on' forces it (testing), 'off' goes back to the rule\n" +
                    "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
                    "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
@@ -235,6 +236,21 @@ namespace TunnelBoringMod
 
                     return;
                 }
+
+                case "survey":
+                    var what2 = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
+                    var arg2 = _params.Count > 2 ? _params[2].ToLowerInvariant() : "";
+                    if (what2 == "cost" && (arg2 == "on" || arg2 == "off"))
+                    {
+                        Survey.Charge = arg2 == "on";
+                    }
+                    else if (what2 == "tier" && (arg2 == "1" || arg2 == "2"))
+                    {
+                        Survey.AvailableTier = int.Parse(arg2);
+                    }
+
+                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ". Usage: tbm survey cost on|off, tbm survey tier 1|2");
+                    return;
 
                 case "map":
                     TbmMode.Forced = _params.Count > 1 && _params[1].ToLowerInvariant() == "on";

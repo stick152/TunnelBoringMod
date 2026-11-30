@@ -259,8 +259,28 @@ namespace TunnelBoringMod
             }
 
             // One press reads everything the player is entitled to (the tier is what a later cost or progression gate will set); pressing again reads the strip afresh
+            // the deepest survey on offer that the player can pay for: paper for the sheets, and gunpowder for the charges of a deep one
             var tier = Survey.AvailableTier;
-            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh.");
+            int paper, powder;
+            Survey.Cost(plan, tier, out paper, out powder);
+            while (tier > 1 && !Survey.CanAfford(player, paper, powder))
+            {
+                tier--;
+                Survey.Cost(plan, tier, out paper, out powder);
+            }
+
+            if (!Survey.CanAfford(player, paper, powder))
+            {
+                int deepPaper, deepPowder;
+                Survey.Cost(plan, Survey.AvailableTier, out deepPaper, out deepPowder);
+                GameManager.ShowTooltip(player, "A survey of " + plan.Name + " needs " + Survey.CostText(paper, 0) + (deepPowder > 0 ? " (" + Survey.CostText(deepPaper, deepPowder) + " for the deep one, with water and ore)" : "") + ".");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
+            Survey.Pay(player, paper, powder);
+            var cost = Survey.Charge ? " It cost " + Survey.CostText(paper, powder) + "." : "";
+            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + cost + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh (and pays again).");
             RouteMap.Invalidate();
         }
 

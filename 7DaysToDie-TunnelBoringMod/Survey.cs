@@ -15,6 +15,7 @@ namespace TunnelBoringMod
     public static class Survey
     {
         public static int AvailableTier = 2; // the deepest survey on offer: 1 basic (voids, structures), 2 deep (adds water and ore); a progression or cost gate will lower it
+        public static bool Charge = true;  // a survey is paid for in items (tbm survey cost off: free, for testing)
         public const int HalfWidth = 14;   // the strip surveyed either side of the line from START to END
         private const int FloorY = 4;      // the bedrock layers are below this
 
@@ -43,6 +44,36 @@ namespace TunnelBoringMod
                 PlanName = "";
                 Array.Clear(Counts, 0, Counts.Length);
                 Version++;
+            }
+        }
+
+        /// <summary>What a survey of a plan costs: paper for the sheets (one per 50 m of the line, at least one) and, for the deep survey, gunpowder for the charges (one per 100 m, at least one).</summary>
+        public static void Cost(Plan plan, int tier, out int paper, out int powder)
+        {
+            double dx = plan.End.x - plan.Start.x, dz = plan.End.z - plan.Start.z;
+            var len = Math.Sqrt(dx * dx + dz * dz);
+            paper = Math.Max(1, (int)Math.Ceiling(len / 50.0));
+            powder = tier >= 2 ? Math.Max(1, (int)Math.Ceiling(len / 100.0)) : 0;
+        }
+
+        public static string CostText(int paper, int powder)
+        {
+            return paper + " paper" + (powder > 0 ? " and " + powder + " gunpowder" : "");
+        }
+
+        public static bool CanAfford(EntityPlayerLocal player, int paper, int powder)
+        {
+            return !Charge || (BoringJobs.PlayerHolds(player, ItemClass.GetItem("resourcePaper")) >= paper
+                && (powder == 0 || BoringJobs.PlayerHolds(player, ItemClass.GetItem("resourceGunPowder")) >= powder));
+        }
+
+        /// <summary>Take the cost from the toolbelt and the bag (bundles of the item count and are unpacked as needed).</summary>
+        public static void Pay(EntityPlayerLocal player, int paper, int powder)
+        {
+            if (Charge)
+            {
+                BoringJobs.TakeFromPlayer(player, ItemClass.GetItem("resourcePaper"), paper);
+                BoringJobs.TakeFromPlayer(player, ItemClass.GetItem("resourceGunPowder"), powder);
             }
         }
 

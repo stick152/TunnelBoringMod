@@ -6110,6 +6110,76 @@ namespace TunnelBoringMod
             return mode == 2 ? "concrete mix" : mode == 1 ? "cobblestones (or clay and rock)" : "lining";
         }
 
+        /// <summary>What a player holds of an item: loose and in bundles, on the toolbelt and in the bag (a bundle is a pack of the loose item).</summary>
+        public static int PlayerHolds(EntityPlayer player, ItemValue item)
+        {
+            var n = player.inventory.GetItemCount(item) + CountWithBundles(player.bag, item);
+            LoadBundleRecipes();
+            foreach (var r in bundleRecipes)
+            {
+                var ing = r.ingredients[0];
+                if (ing.itemValue.type == item.type)
+                {
+                    n += player.inventory.GetItemCount(new ItemValue(r.itemValueType)) * ing.count;
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>Take items from a player: loose ones on the toolbelt first, then those in the bag; bundles (toolbelt or bag) are unpacked into the bag when the loose stock is short.</summary>
+        public static int TakeFromPlayer(EntityPlayer player, ItemValue item, int count)
+        {
+            if (count <= 0)
+            {
+                return 0;
+            }
+
+            var taken = player.inventory.DecItem(item, count);
+            var rest = count - taken;
+            if (rest <= 0)
+            {
+                return taken;
+            }
+
+            LoadBundleRecipes();
+            foreach (var r in bundleRecipes)
+            {
+                var ing = r.ingredients[0];
+                if (ing.itemValue.type != item.type)
+                {
+                    continue;
+                }
+
+                var bundle = new ItemValue(r.itemValueType);
+                while (player.bag.GetItemCount(item) < rest && player.inventory.GetItemCount(bundle) > 0 && player.inventory.DecItem(bundle, 1) == 1)
+                {
+                    var left = ing.count;
+                    while (left > 0)
+                    {
+                        var part = Math.Min(left, item.ItemClass.Stacknumber.Value);
+                        if (!player.bag.AddItem(new ItemStack(item.Clone(), part)))
+                        {
+                            player.inventory.AddItem(new ItemStack(bundle.Clone(), 1)); // no room to unpack: put the bundle back
+                            left = -1;
+                            break;
+                        }
+
+                        left -= part;
+                    }
+
+                    if (left < 0)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            var changed = false;
+            EnsureLoose(player.bag, item, rest, ref changed);
+            return taken + player.bag.DecItem(item, rest);
+        }
+
         private static int CountWithBundles(Bag bag, ItemValue item)
         {
             if (item == null)
