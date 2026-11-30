@@ -89,8 +89,11 @@ namespace TunnelBoringMod
             return name + ": " + dist.ToString("0") + " m " + Compass[bearing] + " as the crow flies, ground " + a.y + " to " + b.y + " (" + (grade >= 0 ? "+" : "") + grade.ToString("0") + "% overall)";
         }
 
+        public static Plan Hovered; // the plan whose START or END the cursor is on, if any
+
         public static void Tick(XUiC_MapArea area)
         {
+            Hovered = null;
             if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || (ProjectRecords.Sections.Count == 0 && ProjectRecords.Plans.Count == 0 && !RoutePreview.Has) || !area.bMouseOverMap && area.closestMouseOverNavObject == null)
             {
                 return;
@@ -108,6 +111,7 @@ namespace TunnelBoringMod
                 var isEnd = pl.HasEnd && Math.Abs(at.x - (pl.End.x + 0.5)) <= pointReach && Math.Abs(at.z - (pl.End.z + 0.5)) <= pointReach;
                 if (isStart || isEnd)
                 {
+                    Hovered = pl;
                     area.uiLblCursorPos.Text = pl.Name + (isStart ? " START   " : " END   ") + PlanText(pl);
                     area.uiLblCursorPos.IsVisible = true;
                     return;

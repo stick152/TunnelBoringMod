@@ -80,6 +80,33 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Make a plan the one the map works on (its side view, its proposals).</summary>
+        public static void SelectPlan(Plan plan)
+        {
+            activePlan = plan;
+        }
+
+        /// <summary>Does a recorded route belong to a plan: it starts at the plan's START, or ends at its END (the plan carries no link of its own yet).</summary>
+        public static bool RouteOfPlan(Alignment a, Plan plan)
+        {
+            const int reach = 12;
+            Section first = null;
+            foreach (var s in Sections)
+            {
+                if (s.Alignment == a.Id && !s.Void && (first == null || s.From < first.From))
+                {
+                    first = s;
+                }
+            }
+
+            if (first != null && Math.Abs(first.Start.x - plan.Start.x) <= reach && Math.Abs(first.Start.z - plan.Start.z) <= reach)
+            {
+                return true;
+            }
+
+            return plan.HasEnd && Math.Abs(a.EndCell.x - plan.End.x) <= reach && Math.Abs(a.EndCell.z - plan.End.z) <= reach;
+        }
+
         /// <summary>A new plan in the current project (named Plan 1, Plan 2, ...) starting at a place on the ground.</summary>
         public static Plan NewPlan(Vector3i start)
         {

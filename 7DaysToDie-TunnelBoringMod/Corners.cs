@@ -92,6 +92,14 @@ namespace TunnelBoringMod
                 s.Append("\n" + (RoutePreview.Proposal && i == RoutePreview.Active ? "> " : "   ") + tag + a.Name + "[-]  " + a.Cells.Count + " m");
             }
 
+            if (RouteProfile.Active)
+            {
+                foreach (var a in RouteProfile.BuiltRoutes())
+                {
+                    s.Append("\n" + (a.Id == RouteProfile.CurrentId ? "> " : "   ") + a.Id + "  " + a.Length + " m (built)");
+                }
+            }
+
             return s.ToString();
         }
 
@@ -144,7 +152,7 @@ namespace TunnelBoringMod
                 return "Top View: Home\nLength / Depth: End\nNext / Prev Route: , or .\nProgram Window: " + TbmKey.Key;
             }
 
-            return "Menu: right-click\nSide View: Home\nProgram Window: " + TbmKey.Key + (RoutePreview.Alts.Count > 1 ? "\nNext / Prev Route: , or ." : "");
+            return "Menu: right-click\nSide View: Home (on a START\nor END: that plan)\nProgram Window: " + TbmKey.Key + (RoutePreview.Alts.Count > 1 ? "\nNext / Prev Route: , or ." : "");
         }
 
         private static void Set(XUiC_MapArea area, UILabel source, int index, string text)

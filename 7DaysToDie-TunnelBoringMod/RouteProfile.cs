@@ -65,9 +65,10 @@ namespace TunnelBoringMod
         private static List<Alignment> Routes()
         {
             var list = new List<Alignment>();
+            var plan = ProjectRecords.ActivePlan; // the side view is of one plan: only its routes
             foreach (var a in ProjectRecords.Alignments)
             {
-                if (ProjectRecords.Sections.Exists(s => s.Alignment == a.Id))
+                if (ProjectRecords.Sections.Exists(s => s.Alignment == a.Id) && (plan == null || ProjectRecords.RouteOfPlan(a, plan)))
                 {
                     list.Add(a);
                 }
@@ -81,6 +82,14 @@ namespace TunnelBoringMod
             return list;
         }
 
+        public static string CurrentId { get { return active ? alignId : ""; } }
+
+        /// <summary>The built routes of the plan on show, for the plan card.</summary>
+        public static List<Alignment> BuiltRoutes()
+        {
+            return Routes().FindAll(a => a.Id != RoutePreview.Id);
+        }
+
         /// <summary>Key handling while the map shows: Home toggles the profile, Period and Comma step through the routes, End switches the view.</summary>
         public static void Keys(XUiC_MapArea area)
         {
@@ -91,6 +100,14 @@ namespace TunnelBoringMod
 
             if (Input.GetKeyDown(KeyCode.Home))
             {
+                var hovered = RouteInfo.Hovered;
+                if (!active && hovered != null && hovered != ProjectRecords.ActivePlan)
+                {
+                    ProjectRecords.SelectPlan(hovered); // the plan under the cursor is the one to look at
+                    RoutePreview.Clear();               // the proposals on show belonged to the other plan
+                    RouteMap.Invalidate();
+                }
+
                 Toggle(area);
             }
             else if ((active || RoutePreview.Alts.Count > 1) && Input.GetKeyDown(KeyCode.Period))
