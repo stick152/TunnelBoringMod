@@ -122,7 +122,115 @@ namespace TunnelBoringMod
                 me.target.Release();
             }
 
+            if (me.mapTex != null)
+            {
+                Destroy(me.mapTex);
+            }
+
             Destroy(me.gameObject);
+        }
+
+        // ---- the minimap: the map the player has uncovered (the game's own map colours), centred on the drone, north up, with the survey's lanes and the drone and the player on it ----
+        private const int MapSize = 256;   // blocks across, one pixel each
+        public static bool ShowMap = true;
+        private Texture2D mapTex;
+        private Color32[] mapPixels;
+        private float nextMap;
+
+        private void RedrawMap()
+        {
+            var world = GameManager.Instance.World;
+            var me = world.GetPrimaryPlayer();
+            var db = me != null && me.ChunkObserver != null ? me.ChunkObserver.mapDatabase : null;
+            if (mapTex == null)
+            {
+                mapTex = new Texture2D(MapSize, MapSize, TextureFormat.RGBA32, false);
+                mapTex.filterMode = FilterMode.Point;
+                mapPixels = new Color32[MapSize * MapSize];
+            }
+
+            var dark = new Color32(18, 18, 22, 255);
+            for (var i = 0; i < mapPixels.Length; i++)
+            {
+                mapPixels[i] = dark;
+            }
+
+            int ox = (int)drone.position.x - MapSize / 2, oz = (int)drone.position.z - MapSize / 2; // the world block at pixel (0, 0)
+            if (db != null)
+            {
+                for (int cx = ox >> 4; cx <= (ox + MapSize) >> 4; cx++)
+                {
+                    for (int cz = oz >> 4; cz <= (oz + MapSize) >> 4; cz++)
+                    {
+                        var key = WorldChunkCache.MakeChunkKey(cx, cz);
+                        if (!db.Contains(key))
+                        {
+                            continue;
+                        }
+
+                        var colours = db.GetMapColors(key);
+                        if (colours == null)
+                        {
+                            continue;
+                        }
+
+                        var done = Survey.Has && Survey.Covered.Contains(((long)cx << 32) ^ (uint)cz);
+                        for (var k = 0; k < 256; k++)
+                        {
+                            int px = cx * 16 + (k % 16) - ox, pz = cz * 16 + (k / 16) - oz;
+                            if (px < 0 || pz < 0 || px >= MapSize || pz >= MapSize)
+                            {
+                                continue;
+                            }
+
+                            var c = Utils.FromColor5To32(colours[k]);
+                            if (done)
+                            {
+                                c = new Color32((byte)(c.r * 0.6f), (byte)(c.g * 0.6f + 70f), (byte)(c.b * 0.6f), 255); // surveyed ground is tinted green
+                            }
+
+                            mapPixels[pz * MapSize + px] = c;
+                        }
+                    }
+                }
+            }
+
+            // the survey's lane path near the flight (the lanes are what the drone flies; the box is outlined by the covered tint)
+            if (Survey.Has && Survey.PathLength > 0 && SurveyFlight.Flying)
+            {
+                var here = SurveyFlight.Along;
+                for (var a = System.Math.Max(0.0, here - 160); a < System.Math.Min(Survey.PathLength, here + 160); a += 2)
+                {
+                    double x, z;
+                    Survey.PathPoint(a, out x, out z);
+                    Dot((int)x - ox, (int)z - oz, a < here ? new Color32(80, 220, 255, 255) : new Color32(255, 220, 60, 255), 1);
+                }
+            }
+
+            if (me != null)
+            {
+                Dot((int)me.position.x - ox, (int)me.position.z - oz, new Color32(255, 60, 60, 255), 3);
+            }
+
+            Dot(MapSize / 2, MapSize / 2, new Color32(255, 255, 255, 255), 4);
+            Dot(MapSize / 2 + Mathf.RoundToInt(Mathf.Sin(yaw * Mathf.Deg2Rad) * 8f), MapSize / 2 + Mathf.RoundToInt(Mathf.Cos(yaw * Mathf.Deg2Rad) * 8f), new Color32(0, 200, 255, 255), 2);
+            mapTex.SetPixels32(mapPixels);
+            mapTex.Apply(false);
+        }
+
+        private void Dot(int x, int z, Color32 c, int r)
+        {
+            for (var i = -r; i <= r; i++)
+            {
+                for (var j = -r; j <= r; j++)
+                {
+                    int px = x + i, pz = z + j;
+                    if (px >= 0 && pz >= 0 && px < MapSize && pz < MapSize)
+                    {
+                        mapPixels[pz * MapSize + px] = c;
+                    }
+                }
+            }
         }
 
         private Vector3 eye = new Vector3(0f, -0.2f, 0.3f); // the eye, in the drone's own frame (the body's forward is z)
@@ -304,6 +412,12 @@ namespace TunnelBoringMod
                 view.SetPosition(drone.position);
             }
 
+            if (ShowMap && Time.time >= nextMap)
+            {
+                nextMap = Time.time + 0.5f;
+                RedrawMap();
+            }
+
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 3f;
@@ -332,7 +446,7 @@ namespace TunnelBoringMod
             }
 
             where.x = Mathf.Clamp(where.x, 0f, Mathf.Max(0f, Screen.width - w));
-            where.y = Mathf.Clamp(where.y, 0f, Mathf.Max(0f, Screen.height - h - Bar));
+            where.y = Mathf.Clamp(where.y, 0f, Mathf.Max(0f, Screen.height - h - Bar - (ShowMap ? w + 4f : 0f)));
 
             // the title bar is the drag border: drag it to move the window; the place is kept for next time
             var bar = new Rect(where.x, where.y, w, Bar);
@@ -360,6 +474,12 @@ namespace TunnelBoringMod
             GUI.DrawTexture(bar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0.1f, 0.1f, 0.1f, 0.85f), 0f, 0f);
             GUI.Label(new Rect(bar.x + 4f, bar.y + 1f, bar.width, Bar), "DRONE " + drone.entityId + "   (drag here)");
             GUI.DrawTexture(new Rect(where.x, where.y + Bar, w, h), target, ScaleMode.StretchToFill, false);
+            if (ShowMap && mapTex != null)
+            {
+                var m = new Rect(where.x, where.y + Bar + h + 4f, w, w); // square, under the picture, as wide
+                GUI.DrawTexture(m, mapTex, ScaleMode.StretchToFill, false);
+                GUI.Label(new Rect(m.x + 4f, m.y + 2f, 120f, 20f), "N");
+            }
         }
     }
 }

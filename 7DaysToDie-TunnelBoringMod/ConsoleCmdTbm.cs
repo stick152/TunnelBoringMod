@@ -259,6 +259,11 @@ namespace TunnelBoringMod
                     {
                         Say(DroneLane.Home(flyer));
                     }
+                    else if (verb == "map")
+                    {
+                        DroneCam.ShowMap = !(_params.Count > 2 && _params[2].ToLowerInvariant() == "off");
+                        Say("Drone minimap " + (DroneCam.ShowMap ? "on (under the drone cam)." : "off."));
+                    }
                     else if (verb == "cam")
                     {
                         var off = _params.Count > 2 && _params[2].ToLowerInvariant() == "off";
@@ -279,7 +284,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm drone lane [metres] (your nearest drone flies a straight lane the way you face), tbm drone stop (it stays where it is), tbm drone home (it follows you again and comes back), tbm drone cam [off] (its camera in the corner of the screen)");
+                        Say("Usage: tbm drone lane [metres] (your nearest drone flies a straight lane the way you face), tbm drone stop (it stays where it is), tbm drone home (it follows you again and comes back), tbm drone cam [off] (its camera in the corner of the screen), tbm drone map [off] (the minimap under it)");
                     }
 
                     return;
