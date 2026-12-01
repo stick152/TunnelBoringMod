@@ -334,6 +334,15 @@ namespace TunnelBoringMod
                     RouteSearch.Describe(result, plan, height);
                     result.Summary += Survey.Crosses(RoutePreview.Cells, height, 1);
                 }
+                else if (result.Program != null && result.Failure == null)
+                {
+                    // a proposal that cannot be read back must not stand in for the one before it on the map
+                    BoreProgram unread;
+                    string error;
+                    BoreProgram.TryParse(result.Program, out unread, out error);
+                    result.Failure = "The route found could not be read back (" + (error ?? "not the host") + ").";
+                    Log.Warning($"[{TunnelBoringModApi.ModId}] {result.Name} route rejected: {error}; {result.Program.Length} characters: {result.Program}");
+                }
 
                 if (result.Failure != null)
                 {

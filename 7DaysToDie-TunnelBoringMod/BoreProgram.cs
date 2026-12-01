@@ -44,10 +44,10 @@ namespace TunnelBoringMod
     /// </summary>
     public sealed class BoreProgram
     {
-        public const int MaxSegments = 32;
+        public const int MaxSegments = 160;
         public const int MinHallway = 3;
         public const int MaxHallway = 24;
-        public const int MaxTextLength = 400;
+        public const int MaxTextLength = 2000;
         private const int MinRadius = 3;
         private const int MaxRadius = 64;
 

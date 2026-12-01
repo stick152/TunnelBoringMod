@@ -70,7 +70,7 @@ namespace TunnelBoringMod
         {
             if (Flying)
             {
-                Land(why);
+                Land(why, false);
             }
         }
 
@@ -91,7 +91,7 @@ namespace TunnelBoringMod
 
             if (Input.GetKeyDown(KeyCode.Backspace))
             {
-                Land("Survey flight cancelled");
+                Land("Survey flight cancelled", false);
                 return;
             }
 
@@ -146,7 +146,7 @@ namespace TunnelBoringMod
             Aim();
             if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
             {
-                Land("Survey flight complete");
+                Land("Survey flight complete", true);
             }
         }
 
@@ -379,12 +379,21 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Land(string why)
+        private static void Land(string why, bool complete)
         {
             Flying = false;
             UnlimitCamera();
             Survey.ReadUpTo(along + 8, 1e9); // what the reading was behind with, before it is counted
             var text = Survey.Finish(plan);
+            if (complete)
+            {
+                Survey.DropEarlier(plan.Id);
+            }
+            else if (Survey.RestoreEarlier(plan))
+            {
+                text = "The survey on file before this flight is kept.";
+            }
+
             player.IsGodMode.Value = wasGod;
             player.TeleportToPosition(homePos, false, homeRot);
             Forget();

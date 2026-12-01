@@ -129,7 +129,7 @@ namespace TunnelBoringMod
         // the region: the box between START and END with a margin (whole chunks), read in lanes (flown one way, then back the other)
         public const int Margin = 30;
 
-        /// <summary>The width of a lane: what the game keeps loaded, and so what the map reveals, either side of the player (the view distance in chunks), less two chunks so that lanes overlap a little.</summary>
+        /// <summary>The width of a lane: what the map reveals either side of the player, less a little so that lanes overlap.</summary>
         public static int LaneWidth = 48;
 
         private static int LaneWidthNow()
@@ -144,7 +144,9 @@ namespace TunnelBoringMod
                 view = 4;
             }
 
-            return Math.Max(48, Math.Min(256, 2 * (view - 2) * 16));
+            // The map reveals the chunks within 4 of the one the player is in (IMapChunkDatabase.Add: 9 x 9 chunks, 144 m), so at least 64 m either side of the line flown,
+            // wherever the line falls in its chunk. Lanes 112 m apart (7 chunks) therefore leave no strip unrevealed and overlap by a chunk or so. The view distance must load that much.
+            return Math.Max(48, Math.Min(112, 2 * (view - 2) * 16));
         }
         private static bool alongX;
         private static int lo0, lo1;                 // box start along the lane axis, across it
@@ -269,7 +271,9 @@ namespace TunnelBoringMod
             }
 
             ReadUpTo(double.MaxValue, 1e9);
-            return Finish(plan);
+            var text = Finish(plan);
+            DropEarlier(plan.Id);
+            return text;
         }
 
         /// <summary>Set up a read of the box between the plan's START and END, with a margin all round (null), or say why not. When part of it is already surveyed, only the rest is read.</summary>
@@ -288,6 +292,7 @@ namespace TunnelBoringMod
 
             var resume = Resumable(plan, tier);
             var groundPass = resume && GroundMin.Count == 0;
+            KeepEarlier(plan.Id, resume);
             if (!resume)
             {
                 Hazards.Clear();
@@ -445,6 +450,72 @@ namespace TunnelBoringMod
         private static string FileFor(string planId)
         {
             return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey." + planId + ".txt");
+        }
+
+        // A fresh survey of a plan replaces the one on file as it is flown, so the earlier one is put by until the new one is complete (a cancelled flight gives it back).
+        private static string EarlierFor(string planId)
+        {
+            return FileFor(planId) + ".prev";
+        }
+
+        private static void KeepEarlier(string planId, bool resume)
+        {
+            try
+            {
+                var file = FileFor(planId);
+                if (!resume && File.Exists(file))
+                {
+                    File.Copy(file, EarlierFor(planId), true);
+                }
+                else if (File.Exists(EarlierFor(planId)))
+                {
+                    File.Delete(EarlierFor(planId)); // carrying on from what is on file: the one put by is older than that
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not put the earlier survey by: {e.Message}");
+            }
+        }
+
+        /// <summary>The fresh survey is complete: the earlier one is not needed.</summary>
+        public static void DropEarlier(string planId)
+        {
+            try
+            {
+                if (File.Exists(EarlierFor(planId)))
+                {
+                    File.Delete(EarlierFor(planId));
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <summary>The fresh survey was given up part way: put the earlier one back, on file and in memory. Returns whether there was one.</summary>
+        public static bool RestoreEarlier(Plan plan)
+        {
+            try
+            {
+                var prev = EarlierFor(plan.Id);
+                if (!File.Exists(prev))
+                {
+                    return false;
+                }
+
+                File.Copy(prev, FileFor(plan.Id), true);
+                File.Delete(prev);
+                followed = "";
+                Follow(plan);
+                Version++;
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not put the earlier survey back: {e.Message}");
+                return false;
+            }
         }
 
         /// <summary>Keep what has been read so far (a flight does this every minute, so a crash loses little).</summary>

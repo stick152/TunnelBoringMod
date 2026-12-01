@@ -616,7 +616,8 @@ namespace TunnelBoringMod
             var need = endGround + 1 - endY;
             if (need > 0)
             {
-                program.Segments.Add(new Segment { Kind = SegmentKind.Slope, Ascend = true, Rise = 1, Run = 3, Length = 3 * need, Breach = true });
+                // no length: the climb goes on until the floor is out of the ground, however the hill rises (a length worked out from the ground at the END ran out under a rising slope)
+                program.Segments.Add(new Segment { Kind = SegmentKind.Slope, Ascend = true, Rise = 1, Run = 3, Length = 0, Breach = true });
                 length += 3 * need;
             }
 
