@@ -64,7 +64,7 @@ namespace TunnelBoringMod
             return null;
         }
 
-        private static EntityDrone Nearest(EntityPlayerLocal who)
+        internal static EntityDrone Nearest(EntityPlayerLocal who)
         {
             EntityDrone found = null;
             foreach (var e in GameManager.Instance.World.Entities.list)
@@ -199,6 +199,13 @@ namespace TunnelBoringMod
                 nextLog = Time.time + 5f;
                 Log.Out($"[{TunnelBoringModApi.ModId}] Drone lane: {along:0} of {length:0} m, {side:0.0} m {(side < 0 ? "right" : "left")} of the line (aiming {-bias:0.0}), lift {boost:0}, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), {(pos - player.position).magnitude:0} m from the player, state {drone.GetState()}, ground ahead {(loaded ? "loaded" : "NOT loaded")}");
             }
+        }
+
+        /// <summary>The same reveal for another flight: the map shows what is within four chunks of the drone.</summary>
+        internal static void RevealFor(EntityPlayerLocal who, World world, Vector3 pos)
+        {
+            player = who;
+            Reveal(world, pos);
         }
 
         /// <summary>The map reveals the chunks within four of the one the drone is over, as it does for the player.</summary>

@@ -141,7 +141,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var focus = flying ? me.position : follow.position;
+            var focus = flying ? SurveyFlight.Focus(me) : follow.position;
             var edge = flying ? FlightEdge : Edge;
             var fx = (focus.x - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x;
             var fy = (focus.z - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y;

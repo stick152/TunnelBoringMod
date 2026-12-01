@@ -19,6 +19,31 @@ namespace TunnelBoringMod
 
         public static bool Flying;
         public static bool Enabled = true; // tbm survey flight off: read what is loaded, at once
+        public static bool Drone = true;   // the flight is the player's own drone, not the player (tbm survey flight player: the player flies it)
+
+        /// <summary>The flight is being made by the player's drone, and the player stays where they are.</summary>
+        public static bool ByDrone { get; private set; }
+
+        private const float Leash = 30f;   // the path point the drone is steered at is never further than this ahead of it
+        private const float Reach = 3.5f;  // the drone's sentry point is a short step from it: beyond 5 m its own state plans a path instead of flying straight
+        private const float DroneView = 6; // chunks kept loaded round the drone
+        private const float DroneAbove = 12f;
+        private static EntityDrone craft;
+        private static ChunkManager.ChunkObserver observer;
+        private static float boost, checkAt;
+        private static Vector3 checkedFrom;
+
+        /// <summary>What the map follows during a flight: the drone, or the player when the player flies.</summary>
+        public static Vector3 Focus(EntityPlayerLocal me)
+        {
+            return ByDrone && craft != null ? craft.position : me.position;
+        }
+
+        /// <summary>Whether a flight started now would be made by a drone of the player's (and which); null when the player would fly it or there is none.</summary>
+        public static bool DroneAvailable(EntityPlayerLocal who)
+        {
+            return Drone && who != null && DroneLane.Nearest(who) != null;
+        }
 
         private static Plan plan;
         private static EntityPlayerLocal player;
@@ -41,6 +66,12 @@ namespace TunnelBoringMod
                 return "A survey flight is already under way.";
             }
 
+            var useDrone = Drone ? DroneLane.Nearest(who) : null;
+            if (Drone && useDrone == null)
+            {
+                return "A survey is flown by your drone: deploy one near you first (or tbm survey flight player to fly it yourself).";
+            }
+
             var failed = Survey.Begin(p, tier);
             if (failed != null)
             {
@@ -49,6 +80,26 @@ namespace TunnelBoringMod
 
             plan = p;
             player = who;
+            if (useDrone != null)
+            {
+                ByDrone = true;
+                craft = useDrone;
+                craft.SentryMode(); // order Stay: the game does not pull it back to its owner
+                craft.SpeedFlying = Mathf.Min(SurveyDrone.Current.Speed, 14f);
+                observer = GameManager.Instance.AddChunkObserver(craft.position, false, (int)DroneView, -1);
+                along = 0;
+                waiting = 0f;
+                boost = 0f;
+                checkedFrom = craft.position;
+                checkAt = Time.time + 1f;
+                Flying = true;
+                started = Time.time;
+                nextLog = Time.time + LogEvery;
+                waitedTotal = 0f;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight of {p.Name} by drone {craft.entityId} begins from {craft.position}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
+                return null;
+            }
+
             homePos = who.position;
             homeRot = who.rotation;
             along = 0;
@@ -85,6 +136,12 @@ namespace TunnelBoringMod
 
             if (player == null || player.IsDead() || GameManager.Instance.World == null)
             {
+                if (ByDrone)
+                {
+                    Abandon();
+                    return;
+                }
+
                 Flying = false;
                 return;
             }
@@ -96,6 +153,11 @@ namespace TunnelBoringMod
             }
 
             var world = GameManager.Instance.World;
+            if (ByDrone)
+            {
+                DroneTick(world);
+                return;
+            }
 
             // ground already surveyed is not flown again: carry on from the next chunk still to read (or to the end when there is none)
             var front = Survey.ReadFront;
@@ -144,6 +206,88 @@ namespace TunnelBoringMod
 
             Place(false);
             Aim();
+            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
+            {
+                Land("Survey flight complete", true);
+            }
+        }
+
+        /// <summary>The flight by drone: the path point moves on while the drone is near it and the reading keeps up; the drone is steered at it, over the ground there.</summary>
+        private static void DroneTick(World world)
+        {
+            if (craft == null || craft.IsDead() || craft.GetState() == EntityDrone.State.Shutdown)
+            {
+                Land("Survey flight ended: the drone is lost or shut down", false);
+                return;
+            }
+
+            var pos = craft.position;
+            observer.SetPosition(pos);
+            DroneLane.RevealFor(player, world, pos);
+
+            var d = SurveyDrone.Current;
+            var speed = Mathf.Min(d.Speed, 14f);
+            if (Survey.ReadFront == double.MaxValue)
+            {
+                along = Mathf.Max((float)along, (float)Survey.PathLength); // nothing left to read
+            }
+
+            double x, z, tx, tz;
+            Survey.PathPoint(along, out x, out z);
+            var near = new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude < Leash;
+            Survey.PathPoint(along + d.LookAhead, out tx, out tz);
+            var loaded = along + d.LookAhead >= Survey.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
+            var caughtUp = along - Survey.ReadFront < Lag;
+            if (near && (loaded || waiting > PatientFor) && caughtUp)
+            {
+                along += speed * Time.deltaTime;
+                waiting = 0f;
+            }
+            else
+            {
+                waiting += Time.deltaTime;
+                waitedTotal += Time.deltaTime;
+            }
+
+            if (Time.time >= nextLog)
+            {
+                nextLog = Time.time + LogEvery;
+                Survey.Checkpoint();
+                int left, missing;
+                Survey.Progress(out left, out missing);
+                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight (drone): {100 * along / Survey.PathLength:0}% of {Survey.PathLength:0} m flown in {(Time.time - started) / 60f:0.0} min, " +
+                    $"{left} chunks to read ({missing} waiting to load), held up {waitedTotal:0} s, lift {boost:0}, drone {(pos - player.position).magnitude:0} m from the player, {new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude:0} m from the path point, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), near {near}, loaded {loaded}, caught up {caughtUp}");
+            }
+
+            Survey.ReadUpTo(along + 8, Budget);
+
+            // steer at the path ahead, at a height over the ground there; lifted when it has hardly moved in a second (something in the way), eased down when it is moving again
+            Survey.PathPoint(along + 8, out tx, out tz);
+            var y = pos.y;
+            var groundKnown = world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
+            if (groundKnown)
+            {
+                y = world.GetHeightAt((float)tx, (float)tz) + DroneAbove + boost; // a drone flies low, unlike the player-as-camera (SurveyDrone.Above)
+            }
+
+            if (Time.time >= checkAt)
+            {
+                var moved = (pos - checkedFrom).magnitude;
+                var wanted = loaded && caughtUp && along < Survey.PathLength; // not only when near: a drone stuck short of the point must lift too
+                boost = wanted && moved < speed * 0.25f ? Mathf.Min(boost + 6f, 40f) : Mathf.Max(0f, boost - 2f);
+                checkedFrom = pos;
+                checkAt = Time.time + 1f;
+            }
+
+            var step = new Vector3((float)tx, y, (float)tz) - pos;
+            if (step.magnitude > Reach)
+            {
+                step = step.normalized * Reach;
+            }
+
+            craft.SentryPos = pos + step;
+            craft.currentSpeedFlying = speed;
+
             if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
             {
                 Land("Survey flight complete", true);
@@ -311,11 +455,19 @@ namespace TunnelBoringMod
 
             Flying = false;
             limited = false;
+            var byDrone = ByDrone;
+            ByDrone = false;
+            if (observer != null)
+            {
+                GameManager.Instance.RemoveChunkObserver(observer);
+                observer = null;
+            }
+
             try
             {
                 Survey.ReadUpTo(along + 8, 500);
                 Survey.Finish(plan);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight ended with the world; the survey so far is kept and the player will be sent home at the next load");
+                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight ended with the world; the survey so far is kept" + (byDrone ? "; the drone stays where it was and comes back with the game's own recovery or the Follow order" : " and the player will be sent home at the next load"));
             }
             catch (Exception e)
             {
@@ -382,6 +534,34 @@ namespace TunnelBoringMod
         private static void Land(string why, bool complete)
         {
             Flying = false;
+            if (ByDrone)
+            {
+                ByDrone = false;
+                Survey.ReadUpTo(along + 8, 1e9);
+                var summary = Survey.Finish(plan);
+                if (complete)
+                {
+                    Survey.DropEarlier(plan.Id);
+                }
+                else if (Survey.RestoreEarlier(plan))
+                {
+                    summary = "The survey on file before this flight is kept.";
+                }
+
+                // home while its chunks are still loaded: the game brings a following drone to its owner from beyond 32 m (and recovers one that was left unloaded)
+                var home = DroneLane.Home(player);
+                if (observer != null)
+                {
+                    GameManager.Instance.RemoveChunkObserver(observer);
+                    observer = null;
+                }
+
+                GameManager.ShowTooltip(player, why + ". " + summary + " " + home);
+                Log.Out($"[{TunnelBoringModApi.ModId}] {why}");
+                RouteMap.Invalidate();
+                return;
+            }
+
             UnlimitCamera();
             Survey.ReadUpTo(along + 8, 1e9); // what the reading was behind with, before it is counted
             var text = Survey.Finish(plan);

@@ -284,7 +284,11 @@ namespace TunnelBoringMod
             if (SurveyFlight.Enabled)
             {
                 var local = player as EntityPlayerLocal;
-                area.xui.playerUI.windowManager.Close("map");
+                if (!SurveyFlight.DroneAvailable(local))
+                {
+                    area.xui.playerUI.windowManager.Close("map"); // the player flies it: the map is put away so the view is free (a drone's flight is watched on the map)
+                }
+
                 int chunks, missing;
                 Survey.Chunks(plan, out chunks, out missing);
                 var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";

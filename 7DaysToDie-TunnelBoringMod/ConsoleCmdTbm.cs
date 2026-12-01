@@ -283,6 +283,11 @@ namespace TunnelBoringMod
                     {
                         SurveyFlight.Enabled = arg2 == "on";
                     }
+                    else if (what2 == "flight" && (arg2 == "drone" || arg2 == "player"))
+                    {
+                        SurveyFlight.Enabled = true;
+                        SurveyFlight.Drone = arg2 == "drone";
+                    }
                     else if (what2 == "drone" && (arg2 == "lidar" || arg2 == "survey"))
                     {
                         SurveyDrone.Current = arg2 == "lidar" ? SurveyDrone.Lidar : SurveyDrone.Survey;
@@ -293,7 +298,7 @@ namespace TunnelBoringMod
                         Survey.AvailableTier = int.Parse(arg2);
                     }
 
-                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? "flown" : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off, tbm survey drone lidar|survey");
+                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? (SurveyFlight.Drone ? "flown by your drone" : "flown by you") : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off|drone|player, tbm survey drone lidar|survey");
                     return;
 
                 case "map":
