@@ -17,7 +17,7 @@ namespace TunnelBoringMod
     public static class Survey
     {
         public static int AvailableTier = 2; // the deepest survey on offer: 1 basic (voids, structures), 2 deep (adds water and ore); a progression or cost gate will lower it
-        public static bool Charge = true;  // a survey is paid for in items (tbm survey cost off: free, for testing)
+        public static bool Charge = false; // a survey is paid for in items when on (tbm survey cost on); off until the cost is scaled to a flown survey
         private const int FloorY = 4;      // the bedrock layers are below this
 
         public sealed class Run
@@ -36,6 +36,19 @@ namespace TunnelBoringMod
         public static readonly Dictionary<Vector3i, List<Run>> Hazards = new Dictionary<Vector3i, List<Run>>(); // (x, 0, z) -> what lies in that column
         public static readonly int[] Counts = new int[5];
 
+        // the lowest ground surface in each 8 x 8 cell of what was read: the route search needs it for the rock cover over the roof
+        private static readonly Dictionary<long, int> GroundMin = new Dictionary<long, int>();
+
+        private static long GroundKey(int gx, int gz)
+        {
+            return ((long)gx << 32) ^ (uint)gz;
+        }
+
+        public static bool GroundAt(int x, int z, out int height)
+        {
+            return GroundMin.TryGetValue(GroundKey(x >> 3, z >> 3), out height);
+        }
+
         public static bool Has { get { return Hazards.Count > 0 || Columns > 0; } }
 
         public static void Clear()
@@ -48,6 +61,7 @@ namespace TunnelBoringMod
             {
                 Hazards.Clear();
                 Covered.Clear();
+                GroundMin.Clear();
                 Columns = Unreadable = 0;
                 Tier = 0;
                 PlanName = "";
@@ -89,6 +103,7 @@ namespace TunnelBoringMod
         private sealed class Pending
         {
             public int Cx, Cz;     // the chunk (16 x 16 columns)
+            public bool GroundOnly; // read before, without the ground heights: only those are taken now
             public double Along;   // how far along the lane-by-lane path the chunk is
         }
 
@@ -112,12 +127,45 @@ namespace TunnelBoringMod
         }
 
         // the region: the box between START and END with a margin (whole chunks), read in lanes (flown one way, then back the other)
-        public const int Margin = 30, LaneWidth = 48;
+        public const int Margin = 30;
+
+        /// <summary>The width of a lane: what the game keeps loaded, and so what the map reveals, either side of the player (the view distance in chunks), less two chunks so that lanes overlap a little.</summary>
+        public static int LaneWidth = 48;
+
+        private static int LaneWidthNow()
+        {
+            int view;
+            try
+            {
+                view = GameUtils.GetViewDistance();
+            }
+            catch (Exception)
+            {
+                view = 4;
+            }
+
+            return Math.Max(48, Math.Min(256, 2 * (view - 2) * 16));
+        }
         private static bool alongX;
         private static int lo0, lo1;                 // box start along the lane axis, across it
         private static double laneLen, across;       // box extent along the lanes, across them
         private static bool flipAlong, flipAcross;   // lanes begin at the end of the box nearest START
         private static int lanes = 1;
+
+        /// <summary>For the flight's log line: chunks still to read, chunks tried and waiting for the game to load them.</summary>
+        public static void Progress(out int left, out int waiting)
+        {
+            left = 0;
+            foreach (var c in pending)
+            {
+                if (c != null)
+                {
+                    left++;
+                }
+            }
+
+            waiting = missed.Count;
+        }
 
         public static double PathLength { get { return lanes * (laneLen + LaneWidth) - LaneWidth; } }
 
@@ -193,6 +241,11 @@ namespace TunnelBoringMod
                 return false;
             }
 
+            if (GroundMin.Count == 0)
+            {
+                return true; // surveyed before the ground heights were kept: fly it again for those, keeping what it found
+            }
+
             int total, missing;
             Chunks(plan, out total, out missing);
             return missing > 0 && missing < total;
@@ -234,11 +287,13 @@ namespace TunnelBoringMod
             }
 
             var resume = Resumable(plan, tier);
+            var groundPass = resume && GroundMin.Count == 0;
             if (!resume)
             {
                 Hazards.Clear();
                 Array.Clear(Counts, 0, Counts.Length);
                 Covered.Clear();
+                GroundMin.Clear();
                 Time = world.worldTime;
                 Tier = tier;
             }
@@ -258,6 +313,7 @@ namespace TunnelBoringMod
             lo1 = alongX ? minZ : minX;
             laneLen = (alongX ? maxX - minX : maxZ - minZ) + 1;
             across = (alongX ? maxZ - minZ : maxX - minX) + 1;
+            LaneWidth = LaneWidthNow();
             lanes = Math.Max(1, (int)Math.Ceiling(across / LaneWidth));
             var startAlong = (alongX ? plan.Start.x : plan.Start.z) - lo0;
             var startAcross = (alongX ? plan.Start.z : plan.Start.x) - lo1;
@@ -268,7 +324,8 @@ namespace TunnelBoringMod
             {
                 for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
                 {
-                    if (Covered.Contains(Key(cx, cz)))
+                    var done = Covered.Contains(Key(cx, cz));
+                    if (done && !groundPass)
                     {
                         continue;
                     }
@@ -278,7 +335,7 @@ namespace TunnelBoringMod
                     p = flipAlong ? laneLen - p : p;
                     q = flipAcross ? across - q : q;
                     var k = Math.Min(lanes - 1, (int)(q / LaneWidth));
-                    pending.Add(new Pending { Cx = cx, Cz = cz, Along = k * (laneLen + LaneWidth) + (k % 2 == 0 ? p : laneLen - p) });
+                    pending.Add(new Pending { Cx = cx, Cz = cz, GroundOnly = done, Along = k * (laneLen + LaneWidth) + (k % 2 == 0 ? p : laneLen - p) });
                 }
             }
 
@@ -302,7 +359,14 @@ namespace TunnelBoringMod
             {
                 for (var z = c.Cz * 16; z < c.Cz * 16 + 16; z++)
                 {
-                    ReadColumn(world, x, z, tierNow);
+                    if (c.GroundOnly)
+                    {
+                        NoteGround(world, x, z);
+                    }
+                    else
+                    {
+                        ReadColumn(world, x, z, tierNow);
+                    }
                 }
             }
 
@@ -351,7 +415,7 @@ namespace TunnelBoringMod
             Unreadable = 0;
             foreach (var c in pending)
             {
-                if (c != null)
+                if (c != null && !c.GroundOnly)
                 {
                     Unreadable += 256;
                 }
@@ -381,6 +445,12 @@ namespace TunnelBoringMod
         private static string FileFor(string planId)
         {
             return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey." + planId + ".txt");
+        }
+
+        /// <summary>Keep what has been read so far (a flight does this every minute, so a crash loses little).</summary>
+        public static void Checkpoint()
+        {
+            Save();
         }
 
         private static void Save()
@@ -435,6 +505,54 @@ namespace TunnelBoringMod
                     sb.Append('\n');
                 }
 
+                // the ground: G <gx> <gz0> h,h,h ... for each run of cells down a column of cells
+                var rows = new SortedDictionary<int, SortedDictionary<int, int>>();
+                foreach (var kv in GroundMin)
+                {
+                    var gx = (int)(kv.Key >> 32);
+                    var gz = (int)(kv.Key & 0xFFFFFFFFL);
+                    SortedDictionary<int, int> col;
+                    if (!rows.TryGetValue(gx, out col))
+                    {
+                        rows[gx] = col = new SortedDictionary<int, int>();
+                    }
+
+                    col[gz] = kv.Value;
+                }
+
+                foreach (var row in rows)
+                {
+                    var start = int.MinValue;
+                    var last = int.MinValue;
+                    var run = new StringBuilder();
+                    foreach (var cell in row.Value)
+                    {
+                        if (start == int.MinValue || cell.Key != last + 1)
+                        {
+                            if (run.Length > 0)
+                            {
+                                sb.Append("G\t").Append(row.Key).Append('\t').Append(start).Append('\t').Append(run).Append('\n');
+                            }
+
+                            run.Length = 0;
+                            start = cell.Key;
+                        }
+
+                        if (run.Length > 0)
+                        {
+                            run.Append(',');
+                        }
+
+                        run.Append(cell.Value);
+                        last = cell.Key;
+                    }
+
+                    if (run.Length > 0)
+                    {
+                        sb.Append("G\t").Append(row.Key).Append('\t').Append(start).Append('\t').Append(run).Append('\n');
+                    }
+                }
+
                 File.WriteAllText(FileFor(PlanId), sb.ToString(), Encoding.UTF8);
             }
             catch (Exception e)
@@ -482,6 +600,15 @@ namespace TunnelBoringMod
                         for (var i = 0; i < 4 && i < counts.Length; i++)
                         {
                             Counts[i + 1] = int.Parse(counts[i]);
+                        }
+                    }
+                    else if (f[0] == "G" && f.Length >= 4)
+                    {
+                        var gx = int.Parse(f[1]);
+                        var gz = int.Parse(f[2]);
+                        foreach (var h in f[3].Split(','))
+                        {
+                            GroundMin[GroundKey(gx, gz++)] = int.Parse(h);
                         }
                     }
                     else if (f[0] == "K" && f.Length >= 3)
@@ -556,6 +683,17 @@ namespace TunnelBoringMod
             return now <= then ? "read today (day " + then + ")" : "read day " + then + ", " + (now - then) + (now - then == 1 ? " day" : " days") + " ago";
         }
 
+        private static void NoteGround(World world, int x, int z)
+        {
+            var top = (int)world.GetHeightAt(x + 0.5f, z + 0.5f);
+            var gk = GroundKey(x >> 3, z >> 3);
+            int lowest;
+            if (!GroundMin.TryGetValue(gk, out lowest) || top < lowest)
+            {
+                GroundMin[gk] = top;
+            }
+        }
+
         private static void ReadColumn(World world, int x, int z, int tier)
         {
             List<Run> old;
@@ -570,6 +708,13 @@ namespace TunnelBoringMod
             }
 
             var top = (int)world.GetHeightAt(x + 0.5f, z + 0.5f);
+            var gk = GroundKey(x >> 3, z >> 3);
+            int lowest;
+            if (!GroundMin.TryGetValue(gk, out lowest) || top < lowest)
+            {
+                GroundMin[gk] = top;
+            }
+
             List<Run> runs = null;
             Run open = null;
             for (var y = FloorY; y <= top; y++)

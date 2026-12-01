@@ -19,7 +19,7 @@ namespace TunnelBoringMod
         private static readonly List<Mark> Marks = new List<Mark>();
         private static Texture2D tex;
         private static float offSince = -1f;
-        private const int Size = 15, Edge = 40, View = 712;
+        private const int Size = 15, Edge = 40, FlightEdge = 140, View = 712;
 
         public static EntityVehicle Hovered; // the carrier under the cursor: P or the X button opens its program window from here
 
@@ -132,16 +132,20 @@ namespace TunnelBoringMod
                 }
             }
 
-            // keep a boring carrier in view: a short wait off the edge (so a drag across it is not fought), then pan to it
-            if (follow == null || Input.GetMouseButton(0))
+            // keep what is being followed in view: a boring carrier, or the player on a survey flight. A short wait off the edge for a carrier (so a drag across
+            // it is not fought), none for the flight, which keeps a wider margin; then the map pans to it
+            var flying = SurveyFlight.Flying && me != null;
+            if ((follow == null && !flying) || Input.GetMouseButton(0))
             {
                 offSince = -1f;
                 return;
             }
 
-            var fx = (follow.position.x - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x;
-            var fy = (follow.position.z - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y;
-            var outside = fx < Edge || fx > View - Edge || fy > -Edge || fy < -(View - Edge);
+            var focus = flying ? me.position : follow.position;
+            var edge = flying ? FlightEdge : Edge;
+            var fx = (focus.x - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x;
+            var fy = (focus.z - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y;
+            var outside = fx < edge || fx > View - edge || fy > -edge || fy < -(View - edge);
             if (!outside)
             {
                 offSince = -1f;
@@ -152,9 +156,9 @@ namespace TunnelBoringMod
             {
                 offSince = Time.time;
             }
-            else if (Time.time - offSince > 1f)
+            else if (flying || Time.time - offSince > 1f)
             {
-                area.PositionMapAt(new Vector3(follow.position.x, 0f, follow.position.z));
+                area.PositionMapAt(new Vector3(focus.x, 0f, focus.z));
                 offSince = -1f;
             }
         }

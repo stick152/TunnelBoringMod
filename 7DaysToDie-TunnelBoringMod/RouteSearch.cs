@@ -211,6 +211,7 @@ namespace TunnelBoringMod
             return ground;
         }
 
+        public const int LevelLimit = 400; // a level cut is only proposed for routes shorter than this (metres between START and END)
         private const int OreValue = 4; // what an ore voxel in the cut is worth against the survey score of what else is in the way (a void cell 3, water 10, a structure 100)
 
         /// <summary>mode 0 fastest, 1 safest, 2 level, 3 richest (the most ore in the cut, found by running each shape at many depths; needs a deep survey of the plan): a flat cut at the START's level, through whatever hill lies between (it ends where the ground ends).</summary>
@@ -235,6 +236,12 @@ namespace TunnelBoringMod
                 return r;
             }
 
+            if (levelCut && Math.Sqrt((double)dx * dx + (double)dz * dz) > LevelLimit)
+            {
+                r.Failure = "A level cut is only proposed for short routes (under " + LevelLimit + " m): over a long way the ground changes too much for one level.";
+                return r;
+            }
+
             var cover = safest ? 6 : 3;
             string why = null;
             // with a survey of this plan, each shape is also tried deeper (to pass under what the survey found), and the proposal is the one with least in its way
@@ -243,6 +250,26 @@ namespace TunnelBoringMod
             {
                 r.Failure = "The richest route needs a deep survey of this plan that found ore.";
                 return r;
+            }
+
+            // the search proper: a path over the ground and the survey that can rise and fall and bend; the shapes below are what is left when there is none
+            if (!levelCut)
+            {
+                string gridFailure;
+                var grid = RouteGrid.Find(plan, mode, height, out gridFailure);
+                if (grid != null)
+                {
+                    grid.Name = r.Name;
+                    if (scored && RoutePreview.SetProposal(plan.Start, grid.Program, height))
+                    {
+                        grid.Score = Survey.Score(RoutePreview.Cells, height);
+                        grid.Ore = richest ? Survey.OreIn(RoutePreview.Cells, height) : 0;
+                    }
+
+                    return grid;
+                }
+
+                why = gridFailure;
             }
 
             var extras = richest ? new[] { 0, 3, 6, 9, 12, 16, 20, 24 } : scored && !levelCut ? new[] { 0, 4, 8, 12, 16 } : new[] { 0 };

@@ -14,7 +14,7 @@ namespace TunnelBoringMod
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
             ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => SurveyFlight.Tick());
-            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Flying = false; Survey.Clear(); RoutePreview.Clear(); RouteMap.Invalidate(); });
+            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); Survey.Clear(); RoutePreview.Clear(); RouteMap.Invalidate(); });
             ModEvents.GameStartDone.RegisterHandler((ref ModEvents.SGameStartDoneData _) => BoringJobs.Load());
 
             Log.Out($"[{ModId}] Loaded. Harmony patches applied.");
