@@ -93,13 +93,23 @@ namespace TunnelBoringMod
                     return "No drone of yours was found, loaded or not.";
                 }
 
+                Release(d);
                 d.FollowMode();
                 return "Your drone was out of the loaded world and has been recovered beside you.";
             }
 
             var far = (d.position - who.position).magnitude;
+            Release(d);
             d.FollowMode();
             return "Your drone, " + far.ToString("0") + " m away, is told to follow.";
+        }
+
+        /// <summary>Puts back what a flight changed before the drone follows again: its flying speed (the game's own is 3, and its follow state's steering and path planning are tuned to it; ours was 12 to 14) and the path left from the sentry steering.</summary>
+        internal static void Release(EntityDrone d)
+        {
+            d.SpeedFlying = 3f;
+            d.currentSpeedFlying = 3f;
+            d.clearCurrentPath();
         }
 
         public static void Stop(string why)

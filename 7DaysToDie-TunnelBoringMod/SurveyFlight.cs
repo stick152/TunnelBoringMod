@@ -267,7 +267,19 @@ namespace TunnelBoringMod
             var groundKnown = world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
             if (groundKnown)
             {
-                y = world.GetHeightAt((float)tx, (float)tz) + DroneAbove + boost; // a drone flies low, unlike the player-as-camera (SurveyDrone.Above)
+                // the highest ground under the drone and along the way ahead (a ridge between the drone and the point would put it through the hill, which it did when only the point was read)
+                var ground = world.GetHeightAt(pos.x, pos.z);
+                for (var k = 0; k <= 5; k++)
+                {
+                    double sx, sz;
+                    Survey.PathPoint(along + 4 * k, out sx, out sz);
+                    if (world.GetChunkFromWorldPos(new Vector3i((int)sx, 64, (int)sz)) != null)
+                    {
+                        ground = Mathf.Max(ground, world.GetHeightAt((float)sx, (float)sz));
+                    }
+                }
+
+                y = Mathf.Max(ground, world.GetHeightAt((float)tx, (float)tz)) + DroneAbove + boost; // a drone flies low, unlike the player-as-camera (SurveyDrone.Above)
             }
 
             if (Time.time >= checkAt)
