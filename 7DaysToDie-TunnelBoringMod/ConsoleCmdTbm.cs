@@ -237,6 +237,41 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                case "drone":
+                {
+                    var flyer = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+                    var verb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
+                    if (flyer == null)
+                    {
+                        Say("No player.");
+                    }
+                    else if (verb == "lane")
+                    {
+                        float metres;
+                        if (_params.Count < 3 || !float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out metres))
+                        {
+                            metres = 400f;
+                        }
+
+                        Say(DroneLane.Start(flyer, metres) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
+                    }
+                    else if (verb == "home")
+                    {
+                        Say(DroneLane.Home(flyer));
+                    }
+                    else if (verb == "stop")
+                    {
+                        DroneLane.Stop("stopped");
+                        Say("Stopped.");
+                    }
+                    else
+                    {
+                        Say("Usage: tbm drone lane [metres] (your nearest drone flies a straight lane the way you face), tbm drone stop (it stays where it is), tbm drone home (it follows you again and comes back)");
+                    }
+
+                    return;
+                }
+
                 case "survey":
                     var what2 = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
                     var arg2 = _params.Count > 2 ? _params[2].ToLowerInvariant() : "";
