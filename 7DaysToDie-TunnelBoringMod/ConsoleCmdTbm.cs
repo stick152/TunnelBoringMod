@@ -195,15 +195,15 @@ namespace TunnelBoringMod
                     return;
 
                 case "key":
-                    KeyCode newKey;
-                    if (_params.Count < 2 || !System.Enum.TryParse(_params[1], true, out newKey))
+                    KeyCode droneKey;
+                    if (_params.Count < 2 || !System.Enum.TryParse(_params[1], true, out droneKey))
                     {
                         Say("The key that opens the TBM window while riding is " + TbmKey.Key + ". Usage: tbm key <UnityEngine KeyCode name, e.g. P or F6>");
                         return;
                     }
 
-                    TbmKey.Key = newKey;
-                    Say("The TBM window key is now " + newKey + ".");
+                    TbmKey.Key = droneKey;
+                    Say("The TBM window key is now " + droneKey + ".");
                     return;
 
                 case "probe":
@@ -258,6 +258,16 @@ namespace TunnelBoringMod
                     else if (verb == "home")
                     {
                         Say(DroneLane.Home(flyer));
+                    }
+                    else if (verb == "key")
+                    {
+                        KeyCode newKey;
+                        if (_params.Count > 2 && System.Enum.TryParse(_params[2], true, out newKey))
+                        {
+                            DroneCam.Key = newKey;
+                        }
+
+                        Say("The key that opens and closes the drone view is " + DroneCam.Key + ". Usage: tbm drone key <KeyCode name, e.g. F7>");
                     }
                     else if (verb == "map")
                     {

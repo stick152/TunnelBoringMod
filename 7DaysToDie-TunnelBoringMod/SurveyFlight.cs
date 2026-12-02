@@ -543,6 +543,15 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The map menu's CANCEL SURVEY: the same as Backspace.</summary>
+        public static void Cancel()
+        {
+            if (Flying)
+            {
+                Land("Survey flight cancelled", false);
+            }
+        }
+
         private static void Land(string why, bool complete)
         {
             Flying = false;

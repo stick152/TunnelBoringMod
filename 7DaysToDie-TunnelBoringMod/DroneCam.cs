@@ -15,11 +15,48 @@ namespace TunnelBoringMod
         private RenderTexture target;
         private EntityDrone drone;
         private float nextLog;
+        public static bool ThirdPerson;                 // the view is from behind the drone, not from its eye
+        public static KeyCode Key = KeyCode.F7;         // opens and closes the drone view (tbm drone key <name>)
+        private bool closeRequested;
         private ChunkManager.ChunkObserver view;
         private bool occlusionWas, occlusionSet;
         private const int ViewChunks = 5; // chunks either way of the drone that are drawn (meshes cost: raise to see further)
 
         public static bool Active { get { return instance != null; } }
+
+        /// <summary>The key (or the map menu): opens the drone view when it is closed, closes it when open.</summary>
+        public static string Toggle(EntityPlayerLocal who)
+        {
+            if (Active)
+            {
+                Hide();
+                return null;
+            }
+
+            return Show(who);
+        }
+
+        /// <summary>Every frame: the key that opens and closes the drone view (not while typing).</summary>
+        public static void KeyTick()
+        {
+            if (!Input.GetKeyDown(Key) || GameManager.Instance == null || GameManager.Instance.World == null)
+            {
+                return;
+            }
+
+            var me = GameManager.Instance.World.GetPrimaryPlayer();
+            var ui = me != null ? LocalPlayerUI.GetUIForPlayer(me) : null;
+            if (ui == null || ui.windowManager.IsInputActive())
+            {
+                return;
+            }
+
+            var said = Toggle(me);
+            if (said != null)
+            {
+                GameManager.ShowTooltip(me, said);
+            }
+        }
 
         public static string Show(EntityPlayerLocal who)
         {
@@ -137,6 +174,9 @@ namespace TunnelBoringMod
         private Color32[] mapPixels;
         private float nextMap;
 
+        public static int MapBlocks = 256;     // blocks across the minimap: 64 to 1024 (zoom), always MapSize pixels
+        private const int MinBlocks = 64, MaxBlocks = 1024;
+
         private void RedrawMap()
         {
             var world = GameManager.Instance.World;
@@ -149,71 +189,64 @@ namespace TunnelBoringMod
                 mapPixels = new Color32[MapSize * MapSize];
             }
 
+            var scale = MapBlocks / (float)MapSize;          // blocks per pixel
             var dark = new Color32(18, 18, 22, 255);
-            for (var i = 0; i < mapPixels.Length; i++)
+            var ox = drone.position.x - MapBlocks / 2f;      // the world block at pixel (0, 0)
+            var oz = drone.position.z - MapBlocks / 2f;
+            var cacheKey = long.MinValue;
+            ushort[] colours = null;
+            var done = false;
+            for (var pz = 0; pz < MapSize; pz++)
             {
-                mapPixels[i] = dark;
-            }
-
-            int ox = (int)drone.position.x - MapSize / 2, oz = (int)drone.position.z - MapSize / 2; // the world block at pixel (0, 0)
-            if (db != null)
-            {
-                for (int cx = ox >> 4; cx <= (ox + MapSize) >> 4; cx++)
+                for (var px = 0; px < MapSize; px++)
                 {
-                    for (int cz = oz >> 4; cz <= (oz + MapSize) >> 4; cz++)
+                    int wx = Mathf.FloorToInt(ox + px * scale), wz = Mathf.FloorToInt(oz + pz * scale);
+                    int cx = wx >> 4, cz = wz >> 4;
+                    var key = WorldChunkCache.MakeChunkKey(cx, cz);
+                    if (key != cacheKey)
                     {
-                        var key = WorldChunkCache.MakeChunkKey(cx, cz);
-                        if (!db.Contains(key))
-                        {
-                            continue;
-                        }
-
-                        var colours = db.GetMapColors(key);
-                        if (colours == null)
-                        {
-                            continue;
-                        }
-
-                        var done = Survey.Has && Survey.Covered.Contains(((long)cx << 32) ^ (uint)cz);
-                        for (var k = 0; k < 256; k++)
-                        {
-                            int px = cx * 16 + (k % 16) - ox, pz = cz * 16 + (k / 16) - oz;
-                            if (px < 0 || pz < 0 || px >= MapSize || pz >= MapSize)
-                            {
-                                continue;
-                            }
-
-                            var c = Utils.FromColor5To32(colours[k]);
-                            if (done)
-                            {
-                                c = new Color32((byte)(c.r * 0.6f), (byte)(c.g * 0.6f + 70f), (byte)(c.b * 0.6f), 255); // surveyed ground is tinted green
-                            }
-
-                            mapPixels[pz * MapSize + px] = c;
-                        }
+                        cacheKey = key;
+                        colours = db != null && db.Contains(key) ? db.GetMapColors(key) : null;
+                        done = colours != null && Survey.Has && Survey.Covered.Contains(((long)cx << 32) ^ (uint)cz);
                     }
+
+                    if (colours == null)
+                    {
+                        mapPixels[pz * MapSize + px] = dark;
+                        continue;
+                    }
+
+                    var c = Utils.FromColor5To32(colours[(wz & 15) * 16 + (wx & 15)]);
+                    if (done)
+                    {
+                        c = new Color32((byte)(c.r * 0.6f), (byte)(c.g * 0.6f + 70f), (byte)(c.b * 0.6f), 255); // surveyed ground is tinted green
+                    }
+
+                    mapPixels[pz * MapSize + px] = c;
                 }
             }
 
-            // the survey's lane path near the flight (the lanes are what the drone flies; the box is outlined by the covered tint)
+            // the survey's lane path near the flight
             if (Survey.Has && Survey.PathLength > 0 && SurveyFlight.Flying)
             {
                 var here = SurveyFlight.Along;
-                for (var a = System.Math.Max(0.0, here - 160); a < System.Math.Min(Survey.PathLength, here + 160); a += 2)
+                var reach = MapBlocks * 0.6;
+                var step = System.Math.Max(2.0, scale * 1.5);
+                for (var a = System.Math.Max(0.0, here - reach); a < System.Math.Min(Survey.PathLength, here + reach); a += step)
                 {
                     double x, z;
                     Survey.PathPoint(a, out x, out z);
-                    Dot((int)x - ox, (int)z - oz, a < here ? new Color32(80, 220, 255, 255) : new Color32(255, 220, 60, 255), 1);
+                    Dot(Mathf.RoundToInt((float)(x - ox) / scale), Mathf.RoundToInt((float)(z - oz) / scale), a < here ? new Color32(80, 220, 255, 255) : new Color32(255, 220, 60, 255), 1);
                 }
             }
 
             if (me != null)
             {
-                Dot((int)me.position.x - ox, (int)me.position.z - oz, new Color32(255, 60, 60, 255), 3);
+                Dot(Mathf.RoundToInt((me.position.x - ox) / scale), Mathf.RoundToInt((me.position.z - oz) / scale), new Color32(255, 60, 60, 255), 3);
             }
 
             Dot(MapSize / 2, MapSize / 2, new Color32(255, 255, 255, 255), 4);
-            Dot(MapSize / 2 + Mathf.RoundToInt(Mathf.Sin(yaw * Mathf.Deg2Rad) * 8f), MapSize / 2 + Mathf.RoundToInt(Mathf.Cos(yaw * Mathf.Deg2Rad) * 8f), new Color32(0, 200, 255, 255), 2);
+            Dot(MapSize / 2 + Mathf.RoundToInt(Mathf.Sin(yaw * Mathf.Deg2Rad) * 10f), MapSize / 2 + Mathf.RoundToInt(Mathf.Cos(yaw * Mathf.Deg2Rad) * 10f), new Color32(0, 200, 255, 255), 2);
             mapTex.SetPixels32(mapPixels);
             mapTex.Apply(false);
         }
@@ -291,7 +324,7 @@ namespace TunnelBoringMod
         /// <summary>The drone's own meshes are switched off for the length of this camera's render only (the camera is at the eye, and the mesh bobs about it as the drone hovers).</summary>
         private void HideDrone(Camera c)
         {
-            if (c != cam || drone == null)
+            if (c != cam || drone == null || ThirdPerson)
             {
                 return;
             }
@@ -366,6 +399,9 @@ namespace TunnelBoringMod
         private Vector3 flat;               // the horizontal speed, smoothed
         private float yaw = float.NaN;
         private float yawSpeed;
+        private Vector3 followPos;
+        private Vector3 followVel;
+        private bool followSet;
 
         /// <summary>
         /// The camera looks the way the drone is going, not the way its body points: the game turns the body slowly (not at all when the target is straight behind it), so on a lane turn the
@@ -395,12 +431,38 @@ namespace TunnelBoringMod
                 yaw = Mathf.SmoothDampAngle(yaw, want, ref yawSpeed, 0.35f);
             }
 
-            var look = Quaternion.Euler(Pitch, yaw, 0f);
-            cam.transform.SetPositionAndRotation(pos - Origin.position + Quaternion.Euler(0f, yaw, 0f) * eye, look);
+            if (ThirdPerson)
+            {
+                // behind and above the drone: follows what is drawn (its transform) when that agrees with its position, eased so its bobbing does not shake the view
+                var real = pos - Origin.position;
+                var drawn = drone.transform.position;
+                var target = (drawn - real).magnitude < 3f ? drawn : real;
+                var behind = Quaternion.Euler(0f, yaw, 0f);
+                var want3 = target - behind * Vector3.forward * 1.8f + Vector3.up * 0.8f;
+                if (!followSet || (want3 - followPos).magnitude > 20f)
+                {
+                    followPos = want3;
+                    followSet = true;
+                }
+
+                followPos = Vector3.SmoothDamp(followPos, want3, ref followVel, 0.2f);
+                cam.transform.SetPositionAndRotation(followPos, Quaternion.LookRotation(target + Vector3.up * 0.3f - followPos));
+            }
+            else
+            {
+                var look = Quaternion.Euler(Pitch, yaw, 0f);
+                cam.transform.SetPositionAndRotation(pos - Origin.position + Quaternion.Euler(0f, yaw, 0f) * eye, look);
+            }
         }
 
         private void Update()
         {
+            if (closeRequested)
+            {
+                Hide();
+                return;
+            }
+
             if (drone == null || drone.IsDead() || GameManager.Instance.World == null)
             {
                 Hide();
@@ -450,8 +512,9 @@ namespace TunnelBoringMod
 
             // the title bar is the drag border: drag it to move the window; the place is kept for next time
             var bar = new Rect(where.x, where.y, w, Bar);
+            var icons = new Rect(bar.xMax - 5 * 30f, bar.y, 5 * 30f, Bar);
             var e = Event.current;
-            if (e.type == EventType.MouseDown && e.button == 0 && bar.Contains(e.mousePosition))
+            if (e.type == EventType.MouseDown && e.button == 0 && bar.Contains(e.mousePosition) && !icons.Contains(e.mousePosition))
             {
                 dragging = true;
                 grab = e.mousePosition - where;
@@ -472,13 +535,41 @@ namespace TunnelBoringMod
             }
 
             GUI.DrawTexture(bar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0.1f, 0.1f, 0.1f, 0.85f), 0f, 0f);
-            GUI.Label(new Rect(bar.x + 4f, bar.y + 1f, bar.width, Bar), "DRONE " + drone.entityId + "   (drag here)");
+            GUI.Label(new Rect(bar.x + 4f, bar.y + 1f, bar.width - icons.width, Bar), "DRONE " + drone.entityId + "   (drag here)");
+            var small = new GUIStyle(GUI.skin.button) { fontSize = 11, padding = new RectOffset(0, 0, 0, 0) };
+            if (GUI.Button(new Rect(icons.x + 2f, icons.y + 1f, 28f, Bar - 2f), ThirdPerson ? "3rd" : "1st", small))
+            {
+                ThirdPerson = !ThirdPerson; // first person: from the drone's eye; third: from behind it
+            }
+
+            if (GUI.Button(new Rect(icons.x + 32f, icons.y + 1f, 28f, Bar - 2f), ShowMap ? "map" : "Map", small))
+            {
+                ShowMap = !ShowMap;
+            }
+
+            if (GUI.Button(new Rect(icons.x + 62f, icons.y + 1f, 28f, Bar - 2f), "+", small))
+            {
+                MapBlocks = Mathf.Max(MinBlocks, MapBlocks / 2); // zoom in: fewer blocks across
+                nextMap = 0f;
+            }
+
+            if (GUI.Button(new Rect(icons.x + 92f, icons.y + 1f, 28f, Bar - 2f), "-", small))
+            {
+                MapBlocks = Mathf.Min(MaxBlocks, MapBlocks * 2);
+                nextMap = 0f;
+            }
+
+            if (GUI.Button(new Rect(icons.x + 122f, icons.y + 1f, 28f, Bar - 2f), "X", small))
+            {
+                closeRequested = true;
+            }
+
             GUI.DrawTexture(new Rect(where.x, where.y + Bar, w, h), target, ScaleMode.StretchToFill, false);
             if (ShowMap && mapTex != null)
             {
                 var m = new Rect(where.x, where.y + Bar + h + 4f, w, w); // square, under the picture, as wide
                 GUI.DrawTexture(m, mapTex, ScaleMode.StretchToFill, false);
-                GUI.Label(new Rect(m.x + 4f, m.y + 2f, 120f, 20f), "N");
+                GUI.Label(new Rect(m.x + 4f, m.y + 2f, 220f, 20f), "N   " + MapBlocks + " m across");
             }
         }
     }

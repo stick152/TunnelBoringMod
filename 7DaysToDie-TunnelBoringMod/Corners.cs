@@ -128,7 +128,14 @@ namespace TunnelBoringMod
             if (Survey.Tier >= 2)
             {
                 Line(s, HazardKind.Water);
-                Line(s, HazardKind.Ore);
+                for (var i = 0; i < Survey.OreNames.Length; i++)
+                {
+                    if (Survey.OreCounts[i] > 0)
+                    {
+                        var oc = Survey.OreColors[i];
+                        s.Append("\n[" + oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") + "]" + Survey.OreNames[i] + "[-]  " + Survey.OreCounts[i]);
+                    }
+                }
             }
 
             return s.ToString();
@@ -249,7 +256,7 @@ namespace TunnelBoringMod
             p.Label.overflowMethod = UILabel.Overflow.ResizeFreely;
             p.Label.alignment = NGUIText.Alignment.Left;
             p.Label.bitmapFont = source.bitmapFont;
-            p.Label.fontSize = 26;
+            p.Label.fontSize = 18; // small: four cards share a map 712 wide
             p.Label.color = new Color32(230, 226, 214, 255);
             p.Label.supportEncoding = true;
             return p;

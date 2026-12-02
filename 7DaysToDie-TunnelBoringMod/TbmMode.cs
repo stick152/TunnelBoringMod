@@ -31,6 +31,48 @@ namespace TunnelBoringMod
             }
         }
 
+        private static bool mapSeen;
+        private static float setAt = -1f;
+
+        /// <summary>
+        /// Every frame (game update): the tablet's map mode ends when its map closes. It used to end in the map area's own update, which does not run once the map is closed, so a map opened with
+        /// the tablet once left the mode on and the M key then showed the TBM map.
+        /// </summary>
+        public static void Watch()
+        {
+            if (!TabletMap)
+            {
+                mapSeen = false;
+                setAt = -1f;
+                return;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var player = world != null ? world.GetPrimaryPlayer() : null;
+            var ui = player != null ? LocalPlayerUI.GetUIForPlayer(player) : null;
+            if (ui == null)
+            {
+                TabletMap = false;
+                return;
+            }
+
+            if (setAt < 0f)
+            {
+                setAt = UnityEngine.Time.time;
+            }
+
+            if (ui.windowManager.IsWindowOpen("map"))
+            {
+                mapSeen = true;
+            }
+            else if (mapSeen || UnityEngine.Time.time - setAt > 3f)
+            {
+                TabletMap = false; // the map has closed (or never opened)
+                mapSeen = false;
+                setAt = -1f;
+            }
+        }
+
         private static bool HoldingTablet(EntityPlayerLocal player)
         {
             return TabletMap; // the tablet's own map: opened by using it, over when that map closes

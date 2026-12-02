@@ -240,3 +240,16 @@ Each is shown in the plan and the profile in its own colour, with length, time a
 - The first version has no voxel survey: proposals use the heightmap only.
 - **Long plans** are split automatically into legs, never refused and never warned about for length alone. The plan is one object; its program is cut into legs of about 24 segments (under the limit of 32) at natural breaks, the end of a level run or a turn, never inside a slope. Leg ends are drawn as a different square. The carrier carries on from where the last leg ended (the carry-over it already has), so each leg is loaded as the one before finishes. Warnings are kept for real problems: thin cover, a breakout, short supplies.
 - **The survey as a flight (later).** Ordering a survey takes the player along the route on a bird's-eye view that replaces the normal HUD, which also loads the chunks along the way (the game loads chunks around the player, not around a camera, so the player is what moves). Cancelling returns the player to where they were and ends the survey: no results, or the partial results of the strips already read. While it flies the player must be held safe (no damage, no input, nothing attacking), and on a server it moves a real player, so it needs the host's care. This gives the voxel data the minerals and safest proposals need.
+
+## UI arrangement (sketch, 2026-12-01)
+
+Three places, each with one job, so nothing is hunted for in the console or in the wrong menu.
+
+- **The tablet** (held item; raises into view like the map) is home for everything the player has deployed or planned. Tabs: **Plans** (list, new, route, survey, use), **Carriers** (every carrier: status, start, stop, resume, queue; the carrier's own panel opens from here), **Drones** (every drone: follow, stay, survey, **view** with its minimap and a first/third person switch), **Surveys** (cards with ore counts by kind, a legend, age), **Settings** (the toggles now in the console: survey by drone or by player, cost on or off, drone view size). A search box and a list of every deployed object sit at the top of the tab bar; selecting one jumps to its tab.
+- **The carrier panel** (P or X on a carrier, or its map button) is for that one machine: route, machine, supplies, presets, history, records. It does not hold plans or drones.
+- **The map menu** (right click or A) is for map actions only, and only the ones that apply now: top or side view; new plan or plan end; plan route; survey or cancel survey; use route; next route; clear pins. Side view rows are not offered in the top view; survey becomes cancel while one flies.
+- **The M key** is the game's own map. The mod's map layer shows only from the tablet or a carrier's panel.
+- **Corner text** is small and in fixed corners (plan label top left, survey card top right, hover readout bottom), one card per corner, with padding, never overlapping.
+- **Drone view** is a window (draggable, remembers its place) with a title bar holding icons: first/third person, minimap on/off, zoom, close. Opened from the Drones tab, a key, or an icon on the map.
+
+Build order: map menu (dynamic rows), corner text and ore kinds, drone view icons and openers, then the tablet tabs and settings.

@@ -745,7 +745,14 @@ namespace TunnelBoringMod
                             if (r.Kind == kind)
                             {
                                 var px = MarginL + colOf[c];
-                                Fill(px, ColumnY(r.Y0), px, Math.Max(ColumnY(r.Y0), ColumnY(r.Y1 + 1) - 1), tint);
+                                var band = tint;
+                                if (kind == HazardKind.Ore)
+                                {
+                                    var oc = Survey.OreColors[Math.Min((int)r.Ore, Survey.OreColors.Length - 1)]; // each ore in its own colour
+                                    band = new Color32((byte)(oc.r * 0.8f), (byte)(oc.g * 0.8f), (byte)(oc.b * 0.8f), 255);
+                                }
+
+                                Fill(px, ColumnY(r.Y0), px, Math.Max(ColumnY(r.Y0), ColumnY(r.Y1 + 1) - 1), band);
                             }
                         }
                     }

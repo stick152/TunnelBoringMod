@@ -15,7 +15,7 @@ namespace TunnelBoringMod
     {
         private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
         private static XUiC_MapPopupList popupList;
-        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse" };
+        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone" };
         private static XUiC_MapArea AreaOf(XUiController any)
         {
             var window = any.xui.GetWindow("mapArea");
@@ -75,6 +75,24 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         Propose(area);
+                    }
+                };
+            }
+
+            var droneRow = list.GetChildById("optTbmDrone");
+            if (droneRow != null)
+            {
+                droneRow.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        area.closeAllPopups();
+                        var said = DroneCam.Toggle(area.xui.playerUI.entityPlayer as EntityPlayerLocal);
+                        if (said != null)
+                        {
+                            GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, said);
+                        }
                     }
                 };
             }
@@ -250,6 +268,12 @@ namespace TunnelBoringMod
         private static void RunSurvey(XUiC_MapArea area)
         {
             area.closeAllPopups();
+            if (SurveyFlight.Flying)
+            {
+                SurveyFlight.Cancel();
+                return;
+            }
+
             var player = area.xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
             if (plan == null || !plan.HasEnd)
@@ -429,6 +453,33 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Which entries make sense now: the menu shows only those (a side view row is not offered in the top view, and so on).</summary>
+        private static bool Applies(string id)
+        {
+            var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
+            var hasPlan = plan != null && plan.HasEnd;
+            var flying = SurveyFlight.Flying;
+            switch (id)
+            {
+                case "optTbmNext": return (RoutePreview.Proposal && RoutePreview.Alts.Count > 1) || RouteProfile.Active;
+                case "optTbmClear": return AnyPins();
+                case "optTbmView": return RouteProfile.Active;
+                case "optTbmPlan": return !RouteProfile.Active && !flying;
+                case "optTbmPropose": return hasPlan && !flying;
+                case "optTbmSurvey": return hasPlan;
+                case "optTbmDrone": return DroneCam.Active || DroneLane.Nearest(GameManager.Instance.World.GetPrimaryPlayer()) != null;
+                case "optTbmUse": return RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
+                default: return true; // the side/top view switch
+            }
+        }
+
+        private static bool AnyPins()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var player = world != null ? world.GetPrimaryPlayer() : null;
+            return (player != null && player.Waypoints.Collection.list.Exists(IsTbm)) || ProjectRecords.Plans.Exists(p => p.Status == "draft");
+        }
+
         public static void ApplyMode()
         {
             if (popupList == null)
@@ -437,19 +488,22 @@ namespace TunnelBoringMod
             }
 
             var on = TbmMode.Active;
+            var shown = 0;
             foreach (var id in EntryIds)
             {
                 var entry = popupList.GetChildById(id);
                 if (entry != null && entry.ViewComponent != null)
                 {
-                    entry.ViewComponent.IsVisible = on;
+                    var visible = on && Applies(id);
+                    entry.ViewComponent.IsVisible = visible;
+                    shown += visible ? 1 : 0;
                 }
             }
 
             var window = popupList.xui.GetWindow("mapAreaSetWaypoint");
             if (window != null)
             {
-                var h = on ? 442 : 98; // the game's window is 98 high with its two rows; ours has ten
+                var h = 98 + 43 * shown; // the game's window is 98 high with its two rows; each of ours that applies adds 43
                 window.Size = new Vector2i(window.Size.x, h);
                 var content = window.Controller != null ? window.Controller.GetChildById("content") : null;
                 if (content != null && content.ViewComponent != null)
@@ -506,6 +560,22 @@ namespace TunnelBoringMod
             if (proposeLabel != null)
             {
                 proposeLabel.Text = "PLAN ROUTE";
+            }
+
+            var surveyName = popupList != null ? popupList.GetChildById("optTbmSurvey") : null;
+            var surveyLabelOwner = surveyName != null ? surveyName.GetChildById("Name") : null;
+            var surveyLabel = surveyLabelOwner != null ? surveyLabelOwner.ViewComponent as XUiV_Label : null;
+            if (surveyLabel != null)
+            {
+                surveyLabel.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
+            }
+
+            var droneEntry = popupList != null ? popupList.GetChildById("optTbmDrone") : null;
+            var droneNameOwner = droneEntry != null ? droneEntry.GetChildById("Name") : null;
+            var droneLabel = droneNameOwner != null ? droneNameOwner.ViewComponent as XUiV_Label : null;
+            if (droneLabel != null)
+            {
+                droneLabel.Text = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
             }
 
             var view = viewEntry != null ? viewEntry.GetChildById("Name") : null;

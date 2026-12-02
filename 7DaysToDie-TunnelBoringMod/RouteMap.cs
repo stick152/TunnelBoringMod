@@ -472,7 +472,7 @@ namespace TunnelBoringMod
             // the survey: a dot on each column that holds something under the ground (structure, water, void, ore)
             foreach (var kv in Survey.Hazards)
             {
-                var hc = Survey.ColorOf(Survey.Strongest(kv.Value));
+                var hc = Survey.ColorOfColumn(kv.Value);
                 hc.a = 200;
                 Pen(X(kv.Key), Y(kv.Key), 1, hc);
             }

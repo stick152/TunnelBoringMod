@@ -24,6 +24,60 @@ namespace TunnelBoringMod
         {
             public int Y0, Y1;
             public HazardKind Kind;
+            public byte Ore;       // for ore: which (see OreNames); 0 is other or not recorded (a survey from before the kinds were kept)
+        }
+
+        public static readonly string[] OreNames = { "other ore", "coal", "iron", "lead", "oil", "potassium nitrate" };
+        public static readonly Color32[] OreColors =
+        {
+            new Color32(255, 230, 60, 255), new Color32(160, 160, 170, 255), new Color32(235, 120, 80, 255),
+            new Color32(130, 170, 240, 255), new Color32(190, 110, 255, 255), new Color32(120, 240, 150, 255),
+        };
+
+        public static readonly int[] OreCounts = new int[6]; // voxels of each kind of ore
+
+        /// <summary>Which ore a terrain block is, from its name (terrOreIron, terrOreStoneIronRandom, ...).</summary>
+        public static byte OreOf(string blockName)
+        {
+            if (blockName.IndexOf("Coal", StringComparison.Ordinal) >= 0) return 1;
+            if (blockName.IndexOf("Iron", StringComparison.Ordinal) >= 0) return 2;
+            if (blockName.IndexOf("Lead", StringComparison.Ordinal) >= 0) return 3;
+            if (blockName.IndexOf("Oil", StringComparison.Ordinal) >= 0) return 4;
+            if (blockName.IndexOf("Potassium", StringComparison.Ordinal) >= 0) return 5;
+            return 0;
+        }
+
+        /// <summary>The map colour of a column: its strongest hazard, and for ore the colour of that ore.</summary>
+        public static Color32 ColorOfColumn(List<Run> runs)
+        {
+            var k = Strongest(runs);
+            if (k == HazardKind.Ore)
+            {
+                foreach (var r in runs)
+                {
+                    if (r.Kind == HazardKind.Ore)
+                    {
+                        return OreColors[Math.Min((int)r.Ore, OreColors.Length - 1)];
+                    }
+                }
+            }
+
+            return ColorOf(k);
+        }
+
+        private static void CountOre()
+        {
+            Array.Clear(OreCounts, 0, OreCounts.Length);
+            foreach (var kv in Hazards)
+            {
+                foreach (var r in kv.Value)
+                {
+                    if (r.Kind == HazardKind.Ore)
+                    {
+                        OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] += r.Y1 - r.Y0 + 1;
+                    }
+                }
+            }
         }
 
         public static string PlanName = "";
@@ -67,6 +121,7 @@ namespace TunnelBoringMod
                 PlanName = "";
                 PlanId = "";
                 Array.Clear(Counts, 0, Counts.Length);
+                Array.Clear(OreCounts, 0, OreCounts.Length);
                 Version++;
             }
         }
@@ -297,6 +352,7 @@ namespace TunnelBoringMod
             {
                 Hazards.Clear();
                 Array.Clear(Counts, 0, Counts.Length);
+                Array.Clear(OreCounts, 0, OreCounts.Length);
                 Covered.Clear();
                 GroundMin.Clear();
                 Time = world.worldTime;
@@ -536,7 +592,7 @@ namespace TunnelBoringMod
                     sb.Append("C\t").Append(kv.Key.x).Append('\t').Append(kv.Key.z);
                     foreach (var r in kv.Value)
                     {
-                        sb.Append('\t').Append((int)r.Kind).Append(':').Append(r.Y0).Append('-').Append(r.Y1);
+                        sb.Append('\t').Append((int)r.Kind).Append(r.Kind == HazardKind.Ore && r.Ore > 0 ? "." + r.Ore : "").Append(':').Append(r.Y0).Append('-').Append(r.Y1);
                     }
 
                     sb.Append('\n');
@@ -703,13 +759,15 @@ namespace TunnelBoringMod
                         {
                             var kind = f[i].Split(':');
                             var span = kind[1].Split('-');
-                            runs.Add(new Run { Kind = (HazardKind)int.Parse(kind[0]), Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
+                            var kindParts = kind[0].Split('.');
+                            runs.Add(new Run { Kind = (HazardKind)int.Parse(kindParts[0]), Ore = kindParts.Length > 1 ? byte.Parse(kindParts[1]) : (byte)0, Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
                         }
 
                         Hazards[new Vector3i(int.Parse(f[1]), 0, int.Parse(f[2]))] = runs;
                     }
                 }
 
+                CountOre();
                 Version++;
                 Log.Out($"[{TunnelBoringModApi.ModId}] Survey of {plan.Name} loaded: {Hazards.Count} columns with something in them");
             }
@@ -773,6 +831,10 @@ namespace TunnelBoringMod
                 foreach (var r in old)
                 {
                     Counts[(int)r.Kind] -= r.Y1 - r.Y0 + 1; // read again: what it held before is replaced
+                    if (r.Kind == HazardKind.Ore)
+                    {
+                        OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] -= r.Y1 - r.Y0 + 1;
+                    }
                 }
 
                 Hazards.Remove(new Vector3i(x, 0, z));
@@ -793,6 +855,7 @@ namespace TunnelBoringMod
                 var p = new Vector3i(x, y, z);
                 var bv = world.GetBlock(p);
                 HazardKind kind = 0;
+                byte ore = 0;
                 if (bv.isair)
                 {
                     kind = world.IsWater(p) && tier >= 2 ? HazardKind.Water : HazardKind.Void; // air under the ground surface is a void: a cave, or a tunnel
@@ -804,6 +867,7 @@ namespace TunnelBoringMod
                 else if (tier >= 2 && bv.Block.shape != null && bv.Block.shape.IsTerrain() && bv.Block.GetBlockName().StartsWith("terrOre"))
                 {
                     kind = HazardKind.Ore;
+                    ore = OreOf(bv.Block.GetBlockName());
                 }
                 else if (tier >= 2 && world.IsWater(p))
                 {
@@ -816,13 +880,13 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                if (open != null && open.Kind == kind && open.Y1 == y - 1)
+                if (open != null && open.Kind == kind && open.Ore == ore && open.Y1 == y - 1)
                 {
                     open.Y1 = y;
                 }
                 else
                 {
-                    open = new Run { Y0 = y, Y1 = y, Kind = kind };
+                    open = new Run { Y0 = y, Y1 = y, Kind = kind, Ore = ore };
                     if (runs == null)
                     {
                         runs = new List<Run>();
@@ -832,6 +896,10 @@ namespace TunnelBoringMod
                 }
 
                 Counts[(int)kind]++;
+                if (kind == HazardKind.Ore)
+                {
+                    OreCounts[ore]++;
+                }
             }
 
             if (runs != null)
@@ -852,7 +920,7 @@ namespace TunnelBoringMod
             var text = "";
             foreach (var r in runs)
             {
-                text += (text.Length > 0 ? ", " : "") + Name(r.Kind) + " y " + r.Y0 + (r.Y1 > r.Y0 ? "-" + r.Y1 : "");
+                text += (text.Length > 0 ? ", " : "") + (r.Kind == HazardKind.Ore ? OreNames[Math.Min((int)r.Ore, OreNames.Length - 1)] : Name(r.Kind)) + " y " + r.Y0 + (r.Y1 > r.Y0 ? "-" + r.Y1 : "");
             }
 
             return "Survey: " + text;
