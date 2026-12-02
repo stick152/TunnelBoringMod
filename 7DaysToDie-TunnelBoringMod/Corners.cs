@@ -133,7 +133,9 @@ namespace TunnelBoringMod
                     if (Survey.OreCounts[i] > 0)
                     {
                         var oc = Survey.OreColors[i];
-                        s.Append("\n[" + oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") + "]" + Survey.OreNames[i] + "[-]  " + Survey.OreCounts[i]);
+                        var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
+                        var hex = on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060"; // an ore the filter leaves out is greyed
+                        s.Append("\n[" + hex + "]" + (Survey.OreFilter == i ? "> " : "") + Survey.OreNames[i] + "[-]  " + Survey.OreCounts[i]);
                     }
                 }
             }

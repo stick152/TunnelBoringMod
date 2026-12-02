@@ -47,22 +47,66 @@ namespace TunnelBoringMod
             return 0;
         }
 
-        /// <summary>The map colour of a column: its strongest hazard, and for ore the colour of that ore.</summary>
-        public static Color32 ColorOfColumn(List<Run> runs)
+        /// <summary>Which ore the map and the side view show: -1 is all of them, otherwise an index into OreNames (the other ores are left out; the rest of the survey stays).</summary>
+        public static int OreFilter = -1;
+
+        public static bool OreShown(Run r)
         {
-            var k = Strongest(runs);
-            if (k == HazardKind.Ore)
+            return OreFilter < 0 || r.Kind != HazardKind.Ore || Math.Min((int)r.Ore, OreNames.Length - 1) == OreFilter;
+        }
+
+        /// <summary>The ore filter's next setting: all, then each ore the survey found, then all again.</summary>
+        public static void NextOre()
+        {
+            var i = OreFilter;
+            do
             {
-                foreach (var r in runs)
+                i++;
+            }
+            while (i < OreNames.Length && OreCounts[i] <= 0);
+            OreFilter = i >= OreNames.Length ? -1 : i;
+            Version++; // the plan and the side view repaint
+        }
+
+        public static string OreFilterName()
+        {
+            return OreFilter < 0 ? "ALL" : OreNames[OreFilter].ToUpperInvariant();
+        }
+
+        /// <summary>The map colour of a column: its strongest hazard, and for ore the colour of that ore. False when the filter leaves nothing to show in the column.</summary>
+        public static bool ColumnColor(List<Run> runs, out Color32 colour)
+        {
+            var best = HazardKind.Ore;
+            var rank = 0;
+            Run ore = null;
+            foreach (var r in runs)
+            {
+                if (!OreShown(r))
                 {
-                    if (r.Kind == HazardKind.Ore)
-                    {
-                        return OreColors[Math.Min((int)r.Ore, OreColors.Length - 1)];
-                    }
+                    continue;
+                }
+
+                var k = r.Kind == HazardKind.Structure ? 4 : r.Kind == HazardKind.Water ? 3 : r.Kind == HazardKind.Void ? 2 : 1;
+                if (r.Kind == HazardKind.Ore && ore == null)
+                {
+                    ore = r;
+                }
+
+                if (k > rank)
+                {
+                    rank = k;
+                    best = r.Kind;
                 }
             }
 
-            return ColorOf(k);
+            if (rank == 0)
+            {
+                colour = default(Color32);
+                return false;
+            }
+
+            colour = best == HazardKind.Ore ? OreColors[Math.Min((int)ore.Ore, OreColors.Length - 1)] : ColorOf(best);
+            return true;
         }
 
         private static void CountOre()

@@ -15,7 +15,7 @@ namespace TunnelBoringMod
     {
         private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
         private static XUiC_MapPopupList popupList;
-        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone" };
+        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre" };
         private static XUiC_MapArea AreaOf(XUiController any)
         {
             var window = any.xui.GetWindow("mapArea");
@@ -93,6 +93,21 @@ namespace TunnelBoringMod
                         {
                             GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, said);
                         }
+                    }
+                };
+            }
+
+            var oreRow = list.GetChildById("optTbmOre");
+            if (oreRow != null)
+            {
+                oreRow.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    if (area != null)
+                    {
+                        area.closeAllPopups();
+                        Survey.NextOre();
+                        GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Showing ore: " + Survey.OreFilterName().ToLowerInvariant());
                     }
                 };
             }
@@ -467,6 +482,7 @@ namespace TunnelBoringMod
                 case "optTbmPlan": return !RouteProfile.Active && !flying;
                 case "optTbmPropose": return hasPlan && !flying;
                 case "optTbmSurvey": return hasPlan;
+                case "optTbmOre": return Survey.Has && Survey.Tier >= 2 && System.Array.Exists(Survey.OreCounts, n => n > 0);
                 case "optTbmDrone": return DroneCam.Active || DroneLane.Nearest(GameManager.Instance.World.GetPrimaryPlayer()) != null;
                 case "optTbmUse": return RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
                 default: return true; // the side/top view switch
@@ -576,6 +592,14 @@ namespace TunnelBoringMod
             if (droneLabel != null)
             {
                 droneLabel.Text = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
+            }
+
+            var oreEntry = popupList != null ? popupList.GetChildById("optTbmOre") : null;
+            var oreNameOwner = oreEntry != null ? oreEntry.GetChildById("Name") : null;
+            var oreLabel = oreNameOwner != null ? oreNameOwner.ViewComponent as XUiV_Label : null;
+            if (oreLabel != null)
+            {
+                oreLabel.Text = "ORE: " + Survey.OreFilterName();
             }
 
             var view = viewEntry != null ? viewEntry.GetChildById("Name") : null;

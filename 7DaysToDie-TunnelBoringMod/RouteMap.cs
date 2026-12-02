@@ -472,9 +472,12 @@ namespace TunnelBoringMod
             // the survey: a dot on each column that holds something under the ground (structure, water, void, ore)
             foreach (var kv in Survey.Hazards)
             {
-                var hc = Survey.ColorOfColumn(kv.Value);
-                hc.a = 200;
-                Pen(X(kv.Key), Y(kv.Key), 1, hc);
+                Color32 hc;
+                if (Survey.ColumnColor(kv.Value, out hc))
+                {
+                    hc.a = 200;
+                    Pen(X(kv.Key), Y(kv.Key), 1, hc);
+                }
             }
 
             // the survey region: its box, and during a flight the lanes (read so far bright, to come dim) and where the player is

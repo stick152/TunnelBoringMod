@@ -321,6 +321,12 @@ namespace TunnelBoringMod
                         SurveyDrone.Current = arg2 == "lidar" ? SurveyDrone.Lidar : SurveyDrone.Survey;
                         Survey.AvailableTier = SurveyDrone.Current.MaxTier;
                     }
+                    else if (what2 == "ore")
+                    {
+                        var which = System.Array.FindIndex(Survey.OreNames, n => n.StartsWith(arg2, System.StringComparison.Ordinal));
+                        Survey.OreFilter = arg2.Length == 0 || arg2 == "all" ? -1 : which;
+                        Survey.Version++;
+                    }
                     else if (what2 == "tier" && (arg2 == "1" || arg2 == "2"))
                     {
                         Survey.AvailableTier = int.Parse(arg2);

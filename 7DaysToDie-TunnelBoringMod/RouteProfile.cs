@@ -742,7 +742,7 @@ namespace TunnelBoringMod
 
                         foreach (var r in runs)
                         {
-                            if (r.Kind == kind)
+                            if (r.Kind == kind && Survey.OreShown(r))
                             {
                                 var px = MarginL + colOf[c];
                                 var band = tint;
