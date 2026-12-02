@@ -8,7 +8,10 @@ namespace TunnelBoringMod
     /// </summary>
     public class DroneCam : MonoBehaviour
     {
-        private const int Width = 512, Height = 288;
+        /// <summary>The picture's width in pixels (the Picture size setting; the height is 9/16 of it). Changed while the view is open, the render texture is made again.</summary>
+        public static int PictureWidth = 512;
+        private static int Width { get { return PictureWidth; } }
+        private static int Height { get { return PictureWidth * 9 / 16; } }
 
         private static DroneCam instance;
         private Camera cam;
@@ -470,6 +473,15 @@ namespace TunnelBoringMod
             {
                 Hide();
                 return;
+            }
+
+            if (target != null && (target.width != Width || target.height != Height))
+            {
+                var old = target;
+                target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
+                target.name = "TbmDroneCam";
+                cam.targetTexture = target;
+                old.Release();
             }
 
             if (view != null && viewDim != ViewChunks)

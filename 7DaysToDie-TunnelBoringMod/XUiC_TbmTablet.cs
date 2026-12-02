@@ -18,6 +18,7 @@ namespace TunnelBoringMod
         public const string Group = "tbmTablet";
         private const int Tabs = 5;
         private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS" };
+        private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private static int tab = 2;
         private static int carrierSel;
@@ -258,6 +259,7 @@ namespace TunnelBoringMod
             Setting("cbxMiniOn", OnOff, () => DroneCam.ShowMap ? 1 : 0, v => DroneCam.ShowMap = v != 0);
             Setting("cbxAlt", v => v + " m above the ground", () => Mathf.RoundToInt(DroneLane.Clearance), v => DroneLane.Clearance = v);
             Setting("cbxView", v => v + " chunks (" + v * 16 + " m) each way", () => DroneCam.ViewChunks, v => DroneCam.ViewChunks = v);
+            Setting("cbxPic", v => Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] + " x " + Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] * 9 / 16, () => Mathf.Max(0, Array.IndexOf(Pics, DroneCam.PictureWidth)), v => DroneCam.PictureWidth = Pics[Mathf.Clamp(v, 0, Pics.Length - 1)]);
             Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
         }
 

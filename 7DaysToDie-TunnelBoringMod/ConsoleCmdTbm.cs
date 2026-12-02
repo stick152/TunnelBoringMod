@@ -265,6 +265,16 @@ namespace TunnelBoringMod
 
                         Say("The drone view draws " + DroneCam.ViewChunks + " chunks each way. Usage: tbm drone view <2 to 8>");
                     }
+                    else if (verb == "size")
+                    {
+                        int px;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out px))
+                        {
+                            DroneCam.PictureWidth = Mathf.Clamp(px, 256, 1024);
+                        }
+
+                        Say("The drone view is " + DroneCam.PictureWidth + " pixels wide. Usage: tbm drone size <256 to 1024>");
+                    }
                     else if (verb == "altitude")
                     {
                         float metres;

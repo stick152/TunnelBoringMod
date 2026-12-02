@@ -352,7 +352,9 @@
 					<combobox depth="4" name="cbxAlt" pos="176,-243" width="300" height="28" type="ComboBoxInt" value_min="10" value_max="150" value_increment="5" value_wrap="false" />
 					<label depth="4" pos="0,-274" width="170" height="28" font_size="19" text="View distance" />
 					<combobox depth="4" name="cbxView" pos="176,-273" width="300" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-312" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
+					<label depth="4" pos="0,-304" width="170" height="28" font_size="19" text="Picture size" />
+					<combobox depth="4" name="cbxPic" pos="176,-303" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-342" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
 				</rect>
 				<simplebutton name="btnMap" depth="3" pos="180,-460" width="258" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnClose" depth="3" pos="450,-460" width="258" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
