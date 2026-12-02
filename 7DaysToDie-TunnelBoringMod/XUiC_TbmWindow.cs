@@ -1655,7 +1655,7 @@ namespace TunnelBoringMod
             switch (bindingName)
             {
                 case "tbmtitle":
-                    value = "TUNNEL BORING MACHINE";
+                    value = carrierId != 0 ? "TUNNEL BORING MACHINE   CARRIER " + carrierId : "TUNNEL BORING MACHINE";
                     return true;
                 case "tbmcheck":
                     value = check;

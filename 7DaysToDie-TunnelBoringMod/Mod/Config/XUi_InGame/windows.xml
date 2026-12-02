@@ -295,19 +295,32 @@
 			<rect name="content" pos="0,-46" height="560" depth="1">
 				<sprite depth="0" pos="0,0" width="720" height="560" sprite="menu_empty" color="37,34,30,255" type="sliced" />
 				<sprite depth="9" pos="0,0" width="720" height="560" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-				<sprite depth="4" pos="8,-12" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon0}" />
-				<simplebutton name="btnTab0" depth="3" pos="16,-12" width="150" height="42" caption="PLANS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite depth="4" pos="8,-62" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon1}" />
-				<simplebutton name="btnTab1" depth="3" pos="16,-62" width="150" height="42" caption="CARRIERS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite depth="4" pos="8,-112" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon2}" />
-				<simplebutton name="btnTab2" depth="3" pos="16,-112" width="150" height="42" caption="DRONES" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite depth="4" pos="8,-162" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon3}" />
-				<simplebutton name="btnTab3" depth="3" pos="16,-162" width="150" height="42" caption="SURVEYS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite depth="4" pos="8,-212" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon4}" />
-				<simplebutton name="btnTab4" depth="3" pos="16,-212" width="150" height="42" caption="SETTINGS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-12" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon5}" />
+				<simplebutton name="btnTab5" depth="3" pos="16,-12" width="150" height="42" caption="ALL" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-62" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon0}" />
+				<simplebutton name="btnTab0" depth="3" pos="16,-62" width="150" height="42" caption="PLANS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-112" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon1}" />
+				<simplebutton name="btnTab1" depth="3" pos="16,-112" width="150" height="42" caption="CARRIERS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-162" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon2}" />
+				<simplebutton name="btnTab2" depth="3" pos="16,-162" width="150" height="42" caption="DRONES" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-212" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon3}" />
+				<simplebutton name="btnTab3" depth="3" pos="16,-212" width="150" height="42" caption="SURVEYS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-262" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon4}" />
+				<simplebutton name="btnTab4" depth="3" pos="16,-262" width="150" height="42" caption="SETTINGS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="2" pos="180,-12" width="528" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 				<label depth="3" pos="192,-18" width="500" height="32" font_size="26" color="214,160,40,255" text="{tbmtabtitle}" />
 				<label depth="3" name="lblTabText" pos="192,-56" width="504" height="230" font_size="19" text="{tbmtabtext}" visible="{tbmtabtxt}" />
+				<rect name="grpAllFind" depth="3" pos="192,-52" width="504" height="36" visible="{tbmtaball}">
+					<sprite depth="3" pos="0,0" width="504" height="34" sprite="menu_empty" color="56,51,45,255" type="sliced" />
+					<sprite depth="4" name="searchIcon" style="icon30px" pos="18,-17" sprite="ui_game_symbol_search" pivot="center" />
+					<textfield depth="5" name="searchInput" pos="40,-3" width="450" height="28" search_field="true" clear_button="true" />
+				</rect>
+				<label depth="3" name="lblAllText" pos="192,-96" width="504" height="200" font_size="19" text="{tbmtabtext}" visible="{tbmtaball}" />
+				<rect name="grpAll" depth="3" pos="192,-310" width="504" height="100" visible="{tbmtaball}">
+					<simplebutton name="btnAllPrev" depth="4" pos="0,0" width="230" height="40" caption="PREVIOUS" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnAllNext" depth="4" pos="240,0" width="230" height="40" caption="NEXT" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnAllGo" depth="4" pos="0,-46" width="230" height="40" caption="GO TO IT" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				</rect>
 				<rect name="grpPlans" depth="3" pos="192,-300" width="504" height="140" visible="{tbmtabplans}">
 					<simplebutton name="btnPlanPrev" depth="4" pos="0,0" width="230" height="40" caption="PREVIOUS PLAN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnPlanNext" depth="4" pos="240,0" width="230" height="40" caption="NEXT PLAN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />

@@ -16,16 +16,17 @@ namespace TunnelBoringMod
     public class XUiC_TbmTablet : XUiController
     {
         public const string Group = "tbmTablet";
-        private const int Tabs = 5;
-        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS" };
+        private const int Tabs = 6;
+        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING DEPLOYED" };
         private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
-        private static int tab = 2;
-        private static int carrierSel;
+        private static int tab = 5;
+        private static int carrierSel, allSel;
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
         private float refreshAt;
+        private XUiC_TextInput txtSearch;
         private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey;
 
         /// <summary>Set when the carrier panel was opened from here: closing it opens the tablet again (on the Carriers tab, with that carrier chosen).</summary>
@@ -159,6 +160,142 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>One thing the player has deployed or planned, for the Everything tab: where it lives (the tab) and what to select there.</summary>
+        private sealed class Item
+        {
+            public int Tab;
+            public string Text, Find;
+            public Plan Plan;
+            public int CarrierId;
+        }
+
+        private const int PerPage = 7;
+
+        /// <summary>Every plan, carrier (loaded or not), drone and survey, narrowed by the words in the search box (each word has to be somewhere in the line).</summary>
+        private List<Item> Items()
+        {
+            var all = new List<Item>();
+            var me = Player;
+            foreach (var p in ProjectRecords.Plans)
+            {
+                var name = string.IsNullOrEmpty(p.Name) ? p.Id : p.Name;
+                var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
+                var info = p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
+                all.Add(new Item { Tab = 0, Plan = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
+            }
+
+            foreach (var v in Carriers())
+            {
+                float progress;
+                var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
+                var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
+                var state = live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle";
+                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, " : "";
+                all.Add(new Item { Tab = 1, CarrierId = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
+            }
+
+            var vm = VehicleManager.Instance;
+            if (vm != null)
+            {
+                foreach (var e in vm.vehiclesUnloaded)
+                {
+                    EntityClass ec;
+                    if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
+                    {
+                        all.Add(new Item { Tab = 1, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
+                    }
+                }
+            }
+
+            var d = me != null ? DroneLane.Nearest(me) : null;
+            if (d != null)
+            {
+                var state = d.GetState().ToString() + (SurveyFlight.Flying ? ", surveying" : "") + (DroneCam.Active ? ", view open" : "");
+                all.Add(new Item { Tab = 2, Text = "[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, " + state, Find = "drone " + d.entityId + " " + state });
+            }
+
+            if (Survey.Has)
+            {
+                var plan = ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId);
+                var name = plan != null ? plan.Name : "a plan";
+                var depth = Survey.Tier >= 2 ? "deep" : "basic";
+                all.Add(new Item { Tab = 3, Plan = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
+            }
+
+            var words = (txtSearch != null ? txtSearch.Text : "").ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return words.Length == 0 ? all : all.FindAll(it =>
+            {
+                var hay = it.Find.ToLowerInvariant();
+                foreach (var w in words)
+                {
+                    if (!hay.Contains(w))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+        }
+
+        private void PickItem(int step)
+        {
+            var n = Items().Count;
+            if (n > 0)
+            {
+                allSel = ((Mathf.Clamp(allSel, 0, n - 1) + step) % n + n) % n;
+            }
+        }
+
+        /// <summary>GO TO: jump to the tab the chosen item belongs to, with it selected there.</summary>
+        private void GoToItem()
+        {
+            var list = Items();
+            if (list.Count == 0)
+            {
+                return;
+            }
+
+            var it = list[Mathf.Clamp(allSel, 0, list.Count - 1)];
+            if (it.Plan != null && it.Plan != ProjectRecords.ActivePlan)
+            {
+                ProjectRecords.SelectPlan(it.Plan);
+                RoutePreview.Clear(); // the proposals on show belonged to the plan before
+                RouteMap.Invalidate();
+            }
+
+            if (it.Tab == 1)
+            {
+                var at = Carriers().FindIndex(v => v.entityId == it.CarrierId);
+                if (at >= 0)
+                {
+                    carrierSel = at;
+                }
+            }
+
+            tab = it.Tab;
+        }
+
+        private string AllText()
+        {
+            var list = Items();
+            if (list.Count == 0)
+            {
+                return (txtSearch != null && txtSearch.Text.Length > 0 ? "Nothing matches that." : "Nothing planned or deployed yet.") + "\n";
+            }
+
+            allSel = Mathf.Clamp(allSel, 0, list.Count - 1);
+            var first = allSel / PerPage * PerPage;
+            var s = new StringBuilder();
+            for (var i = first; i < Mathf.Min(list.Count, first + PerPage); i++)
+            {
+                s.Append((i == allSel ? "[ffffff]> [-]" : "   ") + list[i].Text + "\n");
+            }
+
+            s.Append("\n" + (allSel + 1) + " of " + list.Count + (list.Count > PerPage ? "   (page " + (first / PerPage + 1) + " of " + ((list.Count + PerPage - 1) / PerPage) + ")" : ""));
+            return s.ToString();
+        }
+
         private void Captions()
         {
             btnPlanSurvey.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
@@ -184,6 +321,20 @@ namespace TunnelBoringMod
                 var chosen = i;
                 Press("btnTab" + i, () => tab = chosen);
             }
+
+            txtSearch = (XUiC_TextInput)GetChildById("searchInput");
+            if (txtSearch != null)
+            {
+                txtSearch.OnChangeHandler += (_, text, fromCode) =>
+                {
+                    allSel = 0;
+                    RefreshBindings();
+                };
+            }
+
+            Press("btnAllPrev", () => PickItem(-1));
+            Press("btnAllNext", () => PickItem(1));
+            Press("btnAllGo", GoToItem);
 
             btnDroneView = (XUiC_SimpleButton)GetChildById("btnDroneView");
             btnDroneMap = (XUiC_SimpleButton)GetChildById("btnDroneMap");
@@ -394,12 +545,16 @@ namespace TunnelBoringMod
                         case 1: value = CarriersText(); break;
                         case 2: value = DronesText(); break;
                         case 3: value = SurveysText(); break;
+                        case 5: value = AllText(); break;
                         default: value = ""; break;
                     }
 
                     return true;
                 case "tbmtabtxt":
-                    value = tab != 4 ? "true" : "false";
+                    value = tab < 4 ? "true" : "false";
+                    return true;
+                case "tbmtaball":
+                    value = tab == 5 ? "true" : "false";
                     return true;
                 case "tbmtabset":
                     value = tab == 4 ? "true" : "false";
