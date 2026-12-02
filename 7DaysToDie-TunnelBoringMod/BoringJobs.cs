@@ -6978,7 +6978,17 @@ namespace TunnelBoringMod
             }
 
             job.Pending = null;
-            job.Walker.EndSlopeAt(new Cell(standing.x, standing.y, standing.z));
+            var here = new Cell(standing.x, standing.y, standing.z);
+            if (job.Walker.Done || job.Program.Segments[job.Walker.SegIndex] != seg)
+            {
+                // the step that was refused was the last of this slope, so the walker is in the next segment already (the breach that is meant to follow a plain climb): do not skip that one too
+                job.Walker.MoveTo(here);
+            }
+            else
+            {
+                job.Walker.EndSlopeAt(here);
+            }
+
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: slope ended after {job.Steps} m, {why}; carrying on at y {standing.y}");
             NotifyInfo(job.OwnerEntityId, "The slope ended at " + why + ", " + job.Steps + " m in. Carrying on with the next segment at this level.");
             return true;

@@ -142,6 +142,15 @@ namespace TunnelBoringMod
             SkipSegment();
         }
 
+        /// <summary>Put the walker back at a cell it stood at, keeping the segment it is in (a step was refused after the walker had moved on into the next segment).</summary>
+        public void MoveTo(Cell standing)
+        {
+            X = standing.X;
+            Y = standing.Y;
+            Z = standing.Z;
+            Current = standing;
+        }
+
         /// <summary>Drop the current segment without walking it (a manhole handed to a separate shaft job).</summary>
         public void SkipSegment()
         {
