@@ -13,9 +13,11 @@ namespace TunnelBoringMod
     /// </summary>
     public static class MapMenu
     {
-        private static XUiController profileEntry, viewEntry, planEntry, proposeEntry;
+        private static XUiController profileEntry, viewEntry, planEntry, proposeEntry, carStopEntry;
+        private static Plan menuPlan;            // what the popup was opened on: a plan's START or END,
+        private static EntityVehicle menuCarrier; // or a carrier's mark (both when a carrier stands on the START); neither on bare ground
         private static XUiC_MapPopupList popupList;
-        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre" };
+        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre", "optTbmCarOpen", "optTbmCarStop", "optTbmPlanDel" };
         private static XUiC_MapArea AreaOf(XUiController any)
         {
             var window = any.xui.GetWindow("mapArea");
@@ -80,6 +82,66 @@ namespace TunnelBoringMod
                 };
             }
 
+            var planDel = list.GetChildById("optTbmPlanDel");
+            if (planDel != null)
+            {
+                planDel.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    var plan = menuPlan;
+                    if (area != null && plan != null)
+                    {
+                        area.closeAllPopups();
+                        var name = plan.Name;
+                        DiscardPlan(area, plan);
+                        menuPlan = null;
+                        GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, name + " deleted.");
+                    }
+                };
+            }
+
+            var carOpen = list.GetChildById("optTbmCarOpen");
+            if (carOpen != null)
+            {
+                carOpen.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    var car = menuCarrier;
+                    if (area != null && car != null)
+                    {
+                        var ui = area.xui.playerUI;
+                        area.closeAllPopups();
+                        ui.windowManager.Close("map");
+                        XUiC_TbmWindow.OpenCarrier(ui.entityPlayer, car);
+                    }
+                };
+            }
+
+            carStopEntry = list.GetChildById("optTbmCarStop");
+            if (carStopEntry != null)
+            {
+                carStopEntry.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    var car = menuCarrier;
+                    if (area != null && car != null)
+                    {
+                        area.closeAllPopups();
+                        var at = new Vector3i(car.position);
+                        if (BoringJobs.CarrierRunning(car.entityId))
+                        {
+                            BoringService.RequestStop(at, car.entityId);
+                            GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Stop sent to carrier " + car.entityId + ".");
+                        }
+                        else
+                        {
+                            BoringService.RequestHalted(at, area.xui.playerUI.entityPlayer as EntityPlayerLocal, car.entityId, 2);
+                            GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Resume sent to carrier " + car.entityId + ".");
+                        }
+                    }
+                };
+            }
+
             var droneRow = list.GetChildById("optTbmDrone");
             if (droneRow != null)
             {
@@ -122,7 +184,7 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         area.closeAllPopups();
-                        UseRoute(area.xui);
+                        UseRoute(area.xui, menuCarrier);
                     }
                 };
             }
@@ -230,7 +292,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>USE ROUTE: the proposal on show becomes the queue of the carrier standing at the plan's START, ready to Start from the TBM window.</summary>
-        internal static void UseRoute(XUi xui)
+        internal static void UseRoute(XUi xui, EntityVehicle prefer = null)
         {
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
@@ -248,7 +310,7 @@ namespace TunnelBoringMod
             foreach (var e in GameManager.Instance.World.Entities.list)
             {
                 var v = e as EntityVehicle;
-                if (v != null && CarrierInfo.IsCarrier(v))
+                if (v != null && (prefer == null || v == prefer) && CarrierInfo.IsCarrier(v)) // the carrier clicked on, if one was
                 {
                     var d = Math.Sqrt(Math.Pow(v.position.x - (plan.Start.x + 0.5), 2) + Math.Pow(v.position.z - (plan.Start.z + 0.5), 2));
                     if (d < bestDist)
@@ -471,20 +533,24 @@ namespace TunnelBoringMod
         /// <summary>Which entries make sense now: the menu shows only those (a side view row is not offered in the top view, and so on).</summary>
         private static bool Applies(string id)
         {
-            var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
+            // plan actions need a plan under the click (the side view works on the plan on show)
+            var plan = menuPlan ?? (RouteProfile.Active ? ProjectRecords.ActivePlan : null);
             var hasPlan = plan != null && plan.HasEnd;
             var flying = SurveyFlight.Flying;
             switch (id)
             {
-                case "optTbmNext": return (RoutePreview.Proposal && RoutePreview.Alts.Count > 1) || RouteProfile.Active;
+                case "optTbmPlanDel": return menuPlan != null && !flying && !RouteProfile.Active;
+                case "optTbmCarOpen": return menuCarrier != null;
+                case "optTbmCarStop": return menuCarrier != null && (BoringJobs.CarrierRunning(menuCarrier.entityId) || BoringJobs.DescribeHalted(menuCarrier.entityId, new Vector3i(menuCarrier.position)).Length > 0);
+                case "optTbmNext": return (RoutePreview.Proposal && RoutePreview.Alts.Count > 1 && hasPlan) || RouteProfile.Active;
                 case "optTbmClear": return AnyPins();
                 case "optTbmView": return RouteProfile.Active;
                 case "optTbmPlan": return !RouteProfile.Active && !flying;
                 case "optTbmPropose": return hasPlan && !flying;
-                case "optTbmSurvey": return hasPlan;
+                case "optTbmSurvey": return hasPlan || flying;
                 case "optTbmOre": return Survey.Has && Survey.Tier >= 2 && System.Array.Exists(Survey.OreCounts, n => n > 0);
                 case "optTbmDrone": return DroneCam.Active || DroneLane.Nearest(GameManager.Instance.World.GetPrimaryPlayer()) != null;
-                case "optTbmUse": return RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
+                case "optTbmUse": return hasPlan && RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
                 default: return true; // the side/top view switch
             }
         }
@@ -494,6 +560,19 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             var player = world != null ? world.GetPrimaryPlayer() : null;
             return (player != null && player.Waypoints.Collection.list.Exists(IsTbm)) || ProjectRecords.Plans.Exists(p => p.Status == "draft");
+        }
+
+        /// <summary>The popup is opening: what is under the cursor decides the rows. A plan clicked becomes the plan on show (the proposals on the map belonged to the one before, so they go).</summary>
+        public static void Pick()
+        {
+            menuPlan = RouteInfo.Hovered;
+            menuCarrier = CarrierMarks.Hovered;
+            if (menuPlan != null && menuPlan != ProjectRecords.ActivePlan)
+            {
+                ProjectRecords.SelectPlan(menuPlan);
+                RoutePreview.Clear();
+                RouteMap.Invalidate();
+            }
         }
 
         public static void ApplyMode()
@@ -578,6 +657,13 @@ namespace TunnelBoringMod
                 proposeLabel.Text = "PLAN ROUTE";
             }
 
+            var stopName = carStopEntry != null ? carStopEntry.GetChildById("Name") : null;
+            var stopLabel = stopName != null ? stopName.ViewComponent as XUiV_Label : null;
+            if (stopLabel != null)
+            {
+                stopLabel.Text = menuCarrier != null && BoringJobs.CarrierRunning(menuCarrier.entityId) ? "STOP CARRIER" : "RESUME CARRIER";
+            }
+
             var surveyName = popupList != null ? popupList.GetChildById("optTbmSurvey") : null;
             var surveyLabelOwner = surveyName != null ? surveyName.GetChildById("Name") : null;
             var surveyLabel = surveyLabelOwner != null ? surveyLabelOwner.ViewComponent as XUiV_Label : null;
@@ -625,6 +711,7 @@ namespace TunnelBoringMod
     {
         public static void Prefix()
         {
+            MapMenu.Pick();
             MapMenu.ApplyMode();
         }
 

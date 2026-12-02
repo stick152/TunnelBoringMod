@@ -338,7 +338,20 @@ namespace TunnelBoringMod
                 s.Append("      " + (live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle") + "\n");
             }
 
-            return s.Length == 0 ? "No carrier in the loaded world." : s.ToString() + "\nCarriers outside the loaded area are not listed. Open a carrier's own panel (P or X on it) to run a program.";
+            var vm = VehicleManager.Instance;
+            if (vm != null)
+            {
+                foreach (var e in vm.vehiclesUnloaded)
+                {
+                    EntityClass ec;
+                    if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
+                    {
+                        s.Append("   [ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos) + " (comes back when the ground round it is loaded)\n");
+                    }
+                }
+            }
+
+            return s.Length == 0 ? "No carrier in the world." : s.ToString() + "\nOpen a carrier's own panel (P or X on it) to run a program.";
         }
 
         private string DronesText()

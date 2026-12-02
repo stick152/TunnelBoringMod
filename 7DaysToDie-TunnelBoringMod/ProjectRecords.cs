@@ -221,7 +221,7 @@ namespace TunnelBoringMod
                 foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
                 {
                     var f = line.Split('\t');
-                    if (f[0] == "P" && f.Length >= 4)
+                    if (f[0] == "P" && f.Length >= 4 && f.Length < 12) // a project line; the plan lines (also P) have 12 or more fields
                     {
                         Projects.Add(new Project { Code = f[1], Name = f[2], Created = ulong.Parse(f[3]) });
                     }

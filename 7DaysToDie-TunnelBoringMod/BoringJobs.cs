@@ -2044,6 +2044,20 @@ namespace TunnelBoringMod
                 Save();
             }
 
+            // the game builds collision meshes in chunks only round entities, and an unloaded carrier is none: while a job waits for its carrier to come back, build them everywhere
+            var waitingNow = Time.time - lastWaitAt < 3f;
+            if (waitingNow && ChunkManager.GenerateCollidersOnlyAroundEntites)
+            {
+                ChunkManager.GenerateCollidersOnlyAroundEntites = false;
+                collidersFlagChanged = true;
+                Log.Out($"[{TunnelBoringModApi.ModId}] A carrier is to be made again: collision meshes are built in all observed chunks until it is back");
+            }
+            else if (!waitingNow && collidersFlagChanged)
+            {
+                ChunkManager.GenerateCollidersOnlyAroundEntites = true;
+                collidersFlagChanged = false;
+            }
+
             var world = GameManager.Instance?.World;
             if (world == null)
             {
@@ -2312,6 +2326,16 @@ namespace TunnelBoringMod
                 carrier = world.GetEntity(job.CarrierId) as EntityVehicle;
                 if (carrier == null)
                 {
+                    // Saved as unloaded by the game's VehicleManager: it makes the vehicle again once the chunk area round it has its collision meshes, which takes a while after a load. Wait for it.
+                    var vm = VehicleManager.Instance;
+                    var waiting = vm != null ? vm.vehiclesUnloaded.Find(e => e.id == job.CarrierId) : null;
+                    if (waiting != null)
+                    {
+                        job.MissingTicks = 0;
+                        LogWaiting(world, job, waiting.pos);
+                        return;
+                    }
+
                     // Unloaded with its chunk, or picked up. Give it a few seconds, then give up.
                     job.MissingTicks++;
                     if (job.MissingTicks > 20)
@@ -6858,6 +6882,38 @@ namespace TunnelBoringMod
             }
 
             return kinds;
+        }
+
+        private static float nextWaitLog, lastWaitAt = -100f;
+        private static bool collidersFlagChanged;
+
+        /// <summary>While a job waits for the game to make its carrier again: every 10 s, how far the chunk area round the carrier has got (the game needs the 3x3 chunks round it to have their collision meshes).</summary>
+        private static void LogWaiting(World world, BoreJob job, Vector3 pos)
+        {
+            lastWaitAt = Time.time;
+            if (Time.time < nextWaitLog)
+            {
+                return;
+            }
+
+            nextWaitLog = Time.time + 10f;
+            int loaded = 0, meshes = 0;
+            var cx = World.toChunkXZ(Mathf.FloorToInt(pos.x));
+            var cz = World.toChunkXZ(Mathf.FloorToInt(pos.z));
+            for (var x = cx - 1; x <= cx + 1; x++)
+            {
+                for (var z = cz - 1; z <= cz + 1; z++)
+                {
+                    var chunk = world.GetChunkSync(x, z) as Chunk;
+                    if (chunk != null)
+                    {
+                        loaded++;
+                        meshes += chunk.IsCollisionMeshGenerated ? 1 : 0;
+                    }
+                }
+            }
+
+            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: waiting for carrier {job.CarrierId} to come back at {pos}: {loaded} of 9 chunks round it loaded, {meshes} with collision");
         }
 
         /// <summary>A hatch item, else 5 forged iron. False, with nothing taken, if neither is there.</summary>
