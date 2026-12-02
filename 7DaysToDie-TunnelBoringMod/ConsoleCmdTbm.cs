@@ -78,6 +78,13 @@ namespace TunnelBoringMod
                         return;
                     }
 
+                    if (_params.Count > 1 && _params[1].ToLowerInvariant() == "away")
+                    {
+                        BoringJobs.KeepRunningAway = !(_params.Count > 2 && _params[2].ToLowerInvariant() == "off");
+                        Say("Carrier jobs " + (BoringJobs.KeepRunningAway ? "keep running with no player near (their chunks stay loaded)." : "pause when no player is near."));
+                        return;
+                    }
+
                     if (_params.Count > 1 && _params[1].ToLowerInvariant() == "follow")
                     {
                         Say(CarrierSpike.StartFollow(GameManager.Instance?.World?.GetPrimaryPlayer()));

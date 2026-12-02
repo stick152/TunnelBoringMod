@@ -287,14 +287,14 @@
 				<simplebutton name="btnClose" depth="3" pos="224,-460" width="424" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
-		<window name="windowTbmTablet" width="720" height="560" pos="-360, 300" controller="TunnelBoringMod.TbmTablet, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+		<window name="windowTbmTablet" width="720" height="606" pos="-360, 300" controller="TunnelBoringMod.TbmTablet, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
 			<rect name="header" height="43" depth="1">
 				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="690" height="32" font_size="30" color="30,27,22,255" text="TBM TABLET" />
 			</rect>
-			<rect name="content" pos="0,-46" height="514" depth="1">
-				<sprite depth="0" pos="0,0" width="720" height="514" sprite="menu_empty" color="37,34,30,255" type="sliced" />
-				<sprite depth="9" pos="0,0" width="720" height="514" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+			<rect name="content" pos="0,-46" height="560" depth="1">
+				<sprite depth="0" pos="0,0" width="720" height="560" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+				<sprite depth="9" pos="0,0" width="720" height="560" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
 				<sprite depth="4" pos="8,-12" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon0}" />
 				<simplebutton name="btnTab0" depth="3" pos="16,-12" width="150" height="42" caption="PLANS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-62" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon1}" />
@@ -305,7 +305,7 @@
 				<simplebutton name="btnTab3" depth="3" pos="16,-162" width="150" height="42" caption="SURVEYS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-212" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon4}" />
 				<simplebutton name="btnTab4" depth="3" pos="16,-212" width="150" height="42" caption="SETTINGS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite depth="2" pos="180,-12" width="528" height="440" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+				<sprite depth="2" pos="180,-12" width="528" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 				<label depth="3" pos="192,-18" width="500" height="32" font_size="26" color="214,160,40,255" text="{tbmtabtitle}" />
 				<label depth="3" name="lblTabText" pos="192,-56" width="504" height="230" font_size="19" text="{tbmtabtext}" visible="{tbmtabtxt}" />
 				<rect name="grpPlans" depth="3" pos="192,-300" width="504" height="140" visible="{tbmtabplans}">
@@ -354,10 +354,12 @@
 					<combobox depth="4" name="cbxView" pos="176,-273" width="300" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-304" width="170" height="28" font_size="19" text="Picture size" />
 					<combobox depth="4" name="cbxPic" pos="176,-303" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-342" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
+					<label depth="4" pos="0,-334" width="170" height="28" font_size="19" text="Work while away" />
+					<combobox depth="4" name="cbxAway" pos="176,-333" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-372" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
 				</rect>
-				<simplebutton name="btnMap" depth="3" pos="180,-460" width="258" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnClose" depth="3" pos="450,-460" width="258" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnMap" depth="3" pos="180,-504" width="258" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnClose" depth="3" pos="450,-504" width="258" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
 	</append>

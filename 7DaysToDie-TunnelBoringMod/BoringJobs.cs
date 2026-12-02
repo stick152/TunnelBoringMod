@@ -163,6 +163,10 @@ namespace TunnelBoringMod
             return StepInterval * 100f / (CarrierSpeed.TryGetValue(RootOf(job).CarrierId, out percent) ? percent : 100);
         }
         private const int MinY = 3;                  // stay clear of the bedrock layer
+        /// <summary>Jobs keep running with no player near (the "Carriers work while you are away" setting): each running job holds a chunk observer at its machine, which keeps the chunks round it loaded, and counts as near.</summary>
+        public static bool KeepRunningAway = true;
+        private const int AnchorView = 3;            // chunks either way of the machine kept loaded
+        private static readonly Dictionary<int, ChunkManager.ChunkObserver> Anchors = new Dictionary<int, ChunkManager.ChunkObserver>();
         private const float PauseRange = 48f;        // a player must be this close to keep the machine running
         private const int MaxSteps = 4000;           // hard cap per job, for unlimited segments
         private const int NearestStopRange = 24;
@@ -262,8 +266,86 @@ namespace TunnelBoringMod
             dirty = true;
         }
 
+        /// <summary>Keeps one chunk observer on each running job's machine (moved as it moves) and gives back those of jobs that ended, halted, or when the setting is off.</summary>
+        private static void SyncAnchors()
+        {
+            if (Anchors.Count > 0)
+            {
+                var drop = new List<int>();
+                foreach (var id in Anchors.Keys)
+                {
+                    BoreJob j;
+                    if (!KeepRunningAway || !Jobs.TryGetValue(id, out j) || Halted(j))
+                    {
+                        drop.Add(id);
+                    }
+                }
+
+                foreach (var id in drop)
+                {
+                    ReleaseAnchor(id, true);
+                }
+            }
+
+            if (!KeepRunningAway)
+            {
+                return;
+            }
+
+            foreach (var job in Jobs.Values)
+            {
+                if (Halted(job))
+                {
+                    continue;
+                }
+
+                var at = job.ConsolePos.ToVector3Center();
+                ChunkManager.ChunkObserver ob;
+                if (Anchors.TryGetValue(job.Id, out ob))
+                {
+                    ob.SetPosition(at);
+                }
+                else
+                {
+                    Anchors[job.Id] = GameManager.Instance.AddChunkObserver(at, false, AnchorView, -1);
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: chunks kept loaded round the machine at {job.ConsolePos}");
+                }
+            }
+        }
+
+        private static void ReleaseAnchor(int id, bool give)
+        {
+            ChunkManager.ChunkObserver ob;
+            if (!Anchors.TryGetValue(id, out ob))
+            {
+                return;
+            }
+
+            Anchors.Remove(id);
+            try
+            {
+                if (give && GameManager.Instance != null && GameManager.Instance.World != null)
+                {
+                    GameManager.Instance.RemoveChunkObserver(ob);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Job {id}: the chunk observer was not given back ({e.GetType().Name})");
+            }
+        }
+
+        private static void ReleaseAnchors()
+        {
+            foreach (var id in new List<int>(Anchors.Keys))
+            {
+                ReleaseAnchor(id, true);
+            }
+        }
+
         public static void Clear()
         {
+            ReleaseAnchors();
             Jobs.Clear();
             UndoJournal.Clear();
             UndoHistory.Clear();
@@ -1962,13 +2044,18 @@ namespace TunnelBoringMod
                 Save();
             }
 
-            if (Jobs.Count == 0)
+            var world = GameManager.Instance?.World;
+            if (world == null)
             {
                 return;
             }
 
-            var world = GameManager.Instance?.World;
-            if (world == null)
+            if (Jobs.Count > 0 || Anchors.Count > 0)
+            {
+                SyncAnchors();
+            }
+
+            if (Jobs.Count == 0)
             {
                 return;
             }
@@ -2010,7 +2097,7 @@ namespace TunnelBoringMod
 
         private static void Tick(World world, BoreJob job)
         {
-            var near = AnyPlayerNear(world, job.ConsolePos);
+            var near = AnyPlayerNear(world, job.ConsolePos) || Anchors.ContainsKey(job.Id);
             if (!near && job.State == JobState.Running)
             {
                 job.State = JobState.Paused;
