@@ -255,6 +255,16 @@ namespace TunnelBoringMod
 
                         Say(DroneLane.Start(flyer, metres) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
                     }
+                    else if (verb == "altitude")
+                    {
+                        float metres;
+                        if (_params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out metres))
+                        {
+                            DroneLane.Clearance = Mathf.Clamp(metres, 10f, 150f);
+                        }
+
+                        Say("The drones cruise " + DroneLane.Clearance.ToString("0") + " m above the highest ground and building ahead. Usage: tbm drone altitude <10 to 150>");
+                    }
                     else if (verb == "home")
                     {
                         Say(DroneLane.Home(flyer));

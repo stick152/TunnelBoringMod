@@ -27,10 +27,11 @@ namespace TunnelBoringMod
         private const float Leash = 30f;   // the path point the drone is steered at is never further than this ahead of it
         private const float Reach = 3.5f;  // the drone's sentry point is a short step from it: beyond 5 m its own state plans a path instead of flying straight
         private const float DroneView = 6; // chunks kept loaded round the drone
-        private const float DroneAbove = 12f;
         private static EntityDrone craft;
         private static ChunkManager.ChunkObserver observer;
         private static float boost, checkAt;
+        private static DroneAvoid avoid = new DroneAvoid();
+        private static Cruise cruise = new Cruise();
         private static Vector3 checkedFrom;
 
         /// <summary>What the map follows during a flight: the drone, or the player when the player flies.</summary>
@@ -90,6 +91,8 @@ namespace TunnelBoringMod
                 along = 0;
                 waiting = 0f;
                 boost = 0f;
+                avoid = new DroneAvoid();
+                cruise = new Cruise();
                 checkedFrom = craft.position;
                 checkAt = Time.time + 1f;
                 Flying = true;
@@ -267,19 +270,22 @@ namespace TunnelBoringMod
             var groundKnown = world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
             if (groundKnown)
             {
-                // the highest ground under the drone and along the way ahead (a ridge between the drone and the point would put it through the hill, which it did when only the point was read)
-                var ground = world.GetHeightAt(pos.x, pos.z);
-                for (var k = 0; k <= 5; k++)
+                // a steady altitude that clears everything in the stretch from just behind to well ahead of the drone (trees, buildings, ridges), climbing early and descending only slowly
+                var required = -1f;
+                if (cruise.Due())
                 {
-                    double sx, sz;
-                    Survey.PathPoint(along + 4 * k, out sx, out sz);
-                    if (world.GetChunkFromWorldPos(new Vector3i((int)sx, 64, (int)sz)) != null)
+                    var top = DroneAvoid.Top(world, pos.x, pos.z);
+                    for (var k = -Cruise.Behind; k <= Cruise.Ahead; k += Cruise.Step)
                     {
-                        ground = Mathf.Max(ground, world.GetHeightAt((float)sx, (float)sz));
+                        double sx, sz;
+                        Survey.PathPoint(Math.Max(0.0, along + k), out sx, out sz);
+                        top = Mathf.Max(top, DroneAvoid.Top(world, (float)sx, (float)sz));
                     }
+
+                    required = top;
                 }
 
-                y = Mathf.Max(ground, world.GetHeightAt((float)tx, (float)tz)) + DroneAbove + boost; // a drone flies low, unlike the player-as-camera (SurveyDrone.Above)
+                y = cruise.Update(required, DroneLane.Clearance) + boost;
             }
 
             if (Time.time >= checkAt)
@@ -297,7 +303,7 @@ namespace TunnelBoringMod
                 step = step.normalized * Reach;
             }
 
-            craft.SentryPos = pos + step;
+            craft.SentryPos = avoid.Steer(craft, pos + step, near && loaded && caughtUp && along < Survey.PathLength);
             craft.currentSpeedFlying = speed;
 
             if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)

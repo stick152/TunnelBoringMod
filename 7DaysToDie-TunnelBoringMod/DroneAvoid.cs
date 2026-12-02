@@ -1,0 +1,230 @@
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// Obstacle avoidance for a drone we steer by its sentry point (the survey flight and the lane). Why it is needed: the game's EntityDrone.move does nothing at all when a short ray along
+    /// the heading hits something (the mask below, as the drone's own code uses), so a drone beside a wall or a water tower, steered at a point that is ahead and a little higher, never moves,
+    /// and lifting the point diagonally does not help because that heading is blocked too.
+    /// What this does each frame: it looks along the heading (five rays, to give the drone some width). When blocked it climbs straight up (the one heading that is clear beside a wall)
+    /// until the way ahead is clear, goes forward at that height, and keeps the height while there is something under it (a roof), letting it go again when the ground is clear.
+    /// If it cannot climb (an overhang) it steps sideways, else back. A stuck detector (no progress for several seconds while it should be moving) lifts it more, and as a last resort moves it up.
+    /// One instance per flight.
+    /// </summary>
+    internal sealed class DroneAvoid
+    {
+        private const int Mask = 1073807360;    // the layers the drone's own movement test uses
+        private const float Probe = 8f;         // metres looked ahead
+        private const float Wide = 0.7f;        // rays are offset this far each side and above and below the drone
+
+        private bool climbing;
+        private float clearFor, floor, stuckFor, checkAt, nextProbe;
+        private float sideSign = 1f;
+        private Vector3 checkedFrom;
+        private string mode = "";
+
+        /// <summary>Seconds with no progress while it should have been moving.</summary>
+        public float StuckFor { get { return stuckFor; } }
+
+        public string Mode { get { return mode; } }
+
+        /// <summary>The height to fly over at a spot: the highest block there and a few metres to each side (trees, buildings, water towers, water), not the bare terrain height the game's GetHeightAt gives. Unloaded chunks read as 0, so the terrain height is the floor.</summary>
+        public static float Top(World world, float x, float z)
+        {
+            float top = 0f;
+            for (var i = -1; i <= 1; i++)
+            {
+                for (var j = -1; j <= 1; j++)
+                {
+                    top = Mathf.Max(top, world.GetHeight((int)x + i * 4, (int)z + j * 4));
+                }
+            }
+
+            return top > 0f ? top : world.GetHeightAt(x, z); // not loaded: the terrain generator's height
+        }
+
+        private static bool Hit(Vector3 from, Vector3 dir, float len)
+        {
+            return Physics.Raycast(from - Origin.position, dir, len, Mask);
+        }
+
+        private static bool Clear(Vector3 pos, Vector3 dir, float len)
+        {
+            dir.Normalize();
+            var side = Vector3.Cross(dir, Vector3.up);
+            side = side.sqrMagnitude < 0.01f ? Vector3.right * Wide : side.normalized * Wide;
+            var up = Vector3.up * Wide;
+            return !Hit(pos, dir, len) && !Hit(pos + side, dir, len) && !Hit(pos - side, dir, len) && !Hit(pos + up, dir, len) && !Hit(pos - up, dir, len);
+        }
+
+        /// <summary>The sentry point to give the drone: the wanted one, or one that gets round what is in the way. expectMove: the drone should be making progress now (not waiting for chunks or the survey).</summary>
+        public Vector3 Steer(EntityDrone d, Vector3 want, bool expectMove)
+        {
+            var pos = d.position;
+            var dt = Time.deltaTime;
+
+            // the rays cost frame time: at cruise height nothing is near, so when not already avoiding something they are cast four times a second, not every frame
+            if (!climbing && Time.time < nextProbe)
+            {
+                want.y = Mathf.Max(want.y, floor);
+                return want;
+            }
+
+            nextProbe = Time.time + 0.25f;
+
+            // a roof or the like under the drone holds its height; with the ground clear again the held height eases away
+            if (Hit(pos, Vector3.down, 8f))
+            {
+                floor = Mathf.Max(floor, pos.y);
+            }
+            else
+            {
+                floor = Mathf.Max(0f, floor - 6f * dt);
+            }
+
+            want.y = Mathf.Max(want.y, floor);
+
+            if (Time.time >= checkAt)
+            {
+                var moved = (pos - checkedFrom).magnitude;
+                stuckFor = expectMove && moved < 0.5f ? stuckFor + 1f : 0f;
+                checkedFrom = pos;
+                checkAt = Time.time + 1f;
+                if (stuckFor >= 6f)
+                {
+                    floor = Mathf.Max(floor, pos.y) + 6f; // lift the held height whatever the probes say
+                    if (stuckFor >= 12f)
+                    {
+                        Log.Out($"[{TunnelBoringModApi.ModId}] Drone avoidance: drone {d.entityId} held {stuckFor:0} s at {pos} ({mode}), moved up 10 m");
+                        d.TeleportToPosition(pos + Vector3.up * 10f);
+                        stuckFor = 4f;
+                    }
+                }
+            }
+
+            var dir = want - pos;
+            if (dir.sqrMagnitude < 0.01f)
+            {
+                return want;
+            }
+
+            if (!climbing && !Clear(pos, dir, Probe))
+            {
+                climbing = true;
+                clearFor = 0f;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Drone avoidance: drone {d.entityId} blocked at {pos} heading {dir.normalized}, climbing");
+            }
+
+            if (!climbing)
+            {
+                mode = "";
+                return want;
+            }
+
+            var flat = new Vector3(dir.x, 0f, dir.z);
+            var forward = flat.sqrMagnitude > 0.01f ? flat.normalized : dir.normalized;
+            if (Clear(pos, forward, Probe))
+            {
+                // clear ahead at this height: go forward at it, and after a second of that the ordinary steering is back
+                clearFor += dt;
+                mode = "forward";
+                if (clearFor > 1f)
+                {
+                    climbing = false;
+                    mode = "";
+                    return want;
+                }
+
+                return pos + forward * 3.5f;
+            }
+
+            clearFor = 0f;
+            if (Clear(pos, Vector3.up, 3f))
+            {
+                mode = "up";
+                floor = Mathf.Max(floor, pos.y);
+                return pos + Vector3.up * 3.5f;
+            }
+
+            // under an overhang: sideways one way or the other, else back
+            var across = new Vector3(-forward.z, 0f, forward.x) * sideSign;
+            if (!Clear(pos, across, 4f))
+            {
+                across = -across;
+                if (Clear(pos, across, 4f))
+                {
+                    sideSign = -sideSign;
+                }
+                else
+                {
+                    across = -forward;
+                }
+            }
+
+            mode = "aside";
+            return pos + across.normalized * 3.5f;
+        }
+    }
+
+    /// <summary>
+    /// A steady cruise altitude, as a survey aircraft holds one: it is not the ground height plus a gap, it is the height that clears everything in a stretch ahead (and a little behind),
+    /// reached early and smoothly. It climbs at a limited rate as soon as the stretch ahead needs more, and comes down only when the need is well below it, slowly.
+    /// </summary>
+    internal sealed class Cruise
+    {
+        public const float Behind = 8f, Ahead = 80f, Step = 16f;   // the stretch looked at, in metres along the way
+        private const float ClimbRate = 5f, DescendRate = 1.2f, Deadband = 10f;
+
+        private float alt, top, nextSample, lastClearance = -1f;
+        private bool retarget;
+        private bool set;
+
+        public float Altitude { get { return alt; } }
+
+        public bool Due()
+        {
+            return Time.time >= nextSample;
+        }
+
+        /// <summary>Call with the highest top in the stretch when Due (negative otherwise: keep the last), and the clearance setting, read every frame so a change of it is followed at once.</summary>
+        public float Update(float highestTop, float clearance)
+        {
+            if (highestTop >= 0f)
+            {
+                top = highestTop;
+                nextSample = Time.time + 1f;
+            }
+
+            var need = top + clearance;
+            if (lastClearance >= 0f && Mathf.Abs(clearance - lastClearance) > 0.01f)
+            {
+                retarget = true; // the setting was changed: go to the new height at the climb rate, either way
+            }
+
+            lastClearance = clearance;
+            if (retarget)
+            {
+                alt = Mathf.MoveTowards(alt, need, ClimbRate * Time.deltaTime);
+                retarget = Mathf.Abs(alt - need) > 0.5f;
+                set = true;
+                return alt;
+            }
+
+            if (!set)
+            {
+                alt = need;
+                set = true;
+            }
+            else if (need > alt)
+            {
+                alt = Mathf.Min(need, alt + ClimbRate * Time.deltaTime);
+            }
+            else if (need < alt - Deadband)
+            {
+                alt = Mathf.Max(need + Deadband * 0.5f, alt - DescendRate * Time.deltaTime);
+            }
+
+            return alt;
+        }
+    }
+}

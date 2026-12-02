@@ -16,7 +16,8 @@ namespace TunnelBoringMod
 
         private const float Lead = 14f;         // the drone is steered at the line this far ahead of it
         private const float Reach = 3.5f;       // but the sentry point is never more than this from the drone: beyond 5 m its own state plans a path instead of flying straight at it
-        private const float Above = 12f;        // metres over the ground
+        /// <summary>Metres the drones cruise above the highest ground and building they find ahead (the Drone altitude setting). Trees are not in the heightmap, so this has to clear them.</summary>
+        public static float Clearance = 40f;
         private const float Speed = 12f;        // flying speed (the drone's limit is 15)
         private const int ViewDim = 6;          // chunks kept loaded round the drone
 
@@ -26,6 +27,8 @@ namespace TunnelBoringMod
         private static Vector3 origin, dir;
         private static float length, startedAt, nextLog, maxSide, maxPlayer, stalled, boost, checkAt;
         private static Vector3 checkedFrom;
+        private static DroneAvoid avoid;
+        private static Cruise cruise;
         private static float bias;              // the sideways offset the drone has settled at, taken out of the line it is steered at
         private static int lastCx = int.MinValue, lastCz = int.MinValue;
 
@@ -55,6 +58,8 @@ namespace TunnelBoringMod
             observer = GameManager.Instance.AddChunkObserver(drone.position, false, ViewDim, -1);
             startedAt = Time.time;
             nextLog = Time.time + 5f;
+            avoid = new DroneAvoid();
+            cruise = new Cruise();
             maxSide = maxPlayer = stalled = boost = bias = 0f;
             checkedFrom = drone.position;
             checkAt = Time.time + 1f;
@@ -180,7 +185,20 @@ namespace TunnelBoringMod
             var loaded = world.GetChunkFromWorldPos(new Vector3i((int)ahead.x, 64, (int)ahead.z)) != null;
             if (loaded)
             {
-                y = world.GetHeightAt(ahead.x, ahead.z) + Above + boost;
+                var required = -1f;
+                if (cruise.Due())
+                {
+                    var top = DroneAvoid.Top(world, pos.x, pos.z);
+                    for (var k = -Cruise.Behind; k <= Cruise.Ahead; k += Cruise.Step)
+                    {
+                        var at = origin + dir * (along + k) - across * bias;
+                        top = Mathf.Max(top, DroneAvoid.Top(world, at.x, at.z));
+                    }
+
+                    required = top;
+                }
+
+                y = cruise.Update(required, Clearance) + boost;
             }
             else
             {
@@ -202,7 +220,7 @@ namespace TunnelBoringMod
                 step = step.normalized * Reach;
             }
 
-            drone.SentryPos = pos + step;
+            drone.SentryPos = avoid.Steer(drone, pos + step, loaded);
             drone.currentSpeedFlying = Speed;
             if (Time.time >= nextLog)
             {
