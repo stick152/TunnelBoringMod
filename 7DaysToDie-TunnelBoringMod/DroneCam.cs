@@ -20,7 +20,9 @@ namespace TunnelBoringMod
         private bool closeRequested;
         private ChunkManager.ChunkObserver view;
         private bool occlusionWas, occlusionSet;
-        private const int ViewChunks = 5; // chunks either way of the drone that are drawn (meshes cost: raise to see further)
+        /// <summary>Chunks either way of the drone that are drawn (the View distance setting, 2 to 8; meshes cost: raise to see further). Changed while the view is open, the observer is made again at the new size.</summary>
+        public static int ViewChunks = 5;
+        private int viewDim;
 
         public static bool Active { get { return instance != null; } }
 
@@ -109,7 +111,8 @@ namespace TunnelBoringMod
 
             c.FindEye(d);
             // chunks get their meshes (what a camera draws) only round an observer that builds them: the survey's observer loads the voxels and builds no mesh, which left holes in the picture
-            c.view = GameManager.Instance.AddChunkObserver(d.position, true, ViewChunks, -1);
+            c.viewDim = ViewChunks;
+            c.view = GameManager.Instance.AddChunkObserver(d.position, true, c.viewDim, -1);
             instance = c;
             Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam on drone {d.entityId}: {Width}x{Height}, culling mask {c.cam.cullingMask}, fov {c.cam.fieldOfView}, clear {c.cam.clearFlags}, far {c.cam.farClipPlane}");
             return null;
@@ -467,6 +470,14 @@ namespace TunnelBoringMod
             {
                 Hide();
                 return;
+            }
+
+            if (view != null && viewDim != ViewChunks)
+            {
+                // the setting was changed: the observer's size is fixed when it is made, so it is given back and made again
+                GameManager.Instance.RemoveChunkObserver(view);
+                viewDim = ViewChunks;
+                view = GameManager.Instance.AddChunkObserver(drone.position, true, viewDim, -1);
             }
 
             if (view != null)

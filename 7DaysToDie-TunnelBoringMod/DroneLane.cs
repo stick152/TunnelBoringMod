@@ -17,7 +17,7 @@ namespace TunnelBoringMod
         private const float Lead = 14f;         // the drone is steered at the line this far ahead of it
         private const float Reach = 3.5f;       // but the sentry point is never more than this from the drone: beyond 5 m its own state plans a path instead of flying straight at it
         /// <summary>Metres the drones cruise above the highest ground and building they find ahead (the Drone altitude setting). Trees are not in the heightmap, so this has to clear them.</summary>
-        public static float Clearance = 40f;
+        public static float Clearance = 50f;
         private const float Speed = 12f;        // flying speed (the drone's limit is 15)
         private const int ViewDim = 6;          // chunks kept loaded round the drone
 

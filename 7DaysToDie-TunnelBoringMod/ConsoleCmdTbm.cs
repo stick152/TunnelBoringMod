@@ -255,6 +255,16 @@ namespace TunnelBoringMod
 
                         Say(DroneLane.Start(flyer, metres) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
                     }
+                    else if (verb == "view")
+                    {
+                        int chunks;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out chunks))
+                        {
+                            DroneCam.ViewChunks = Mathf.Clamp(chunks, 2, 8);
+                        }
+
+                        Say("The drone view draws " + DroneCam.ViewChunks + " chunks each way. Usage: tbm drone view <2 to 8>");
+                    }
                     else if (verb == "altitude")
                     {
                         float metres;

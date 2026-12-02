@@ -13,7 +13,7 @@ namespace TunnelBoringMod
     public static class SurveyFlight
     {
         private const float PatientFor = 4f;  // seconds the ground ahead may take before the flight goes on regardless
-        private const double Budget = 6;      // milliseconds a frame spent reading columns
+        private const double Budget = 6;      // milliseconds a frame spent reading columns (tried at 1 to 8: no difference to the frame rate)
         private const float LogEvery = 60f;  // seconds between progress lines in the log
         private const double Lag = 24;        // the flight waits when the reading is further behind than this
 
