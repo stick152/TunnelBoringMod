@@ -13,7 +13,7 @@ namespace TunnelBoringMod
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
-            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); DroneLane.Tick(); TbmMode.Watch(); DroneCam.KeyTick(); });
+            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); DroneLane.Tick(); TbmMode.Watch(); DroneCam.KeyTick(); XUiC_TbmTablet.Tick(); });
             ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); DroneLane.Stop("the world is closing"); DroneCam.Hide(); Survey.Clear(); RoutePreview.Clear(); RouteMap.Invalidate(); });
             ModEvents.GameStartDone.RegisterHandler((ref ModEvents.SGameStartDoneData _) => BoringJobs.Load());
 

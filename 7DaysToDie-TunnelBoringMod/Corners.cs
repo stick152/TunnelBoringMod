@@ -103,6 +103,11 @@ namespace TunnelBoringMod
             return s.ToString();
         }
 
+        public static string SurveyCardText()
+        {
+            return SurveyCard();
+        }
+
         private static string SurveyCard()
         {
             if (!Survey.Has)

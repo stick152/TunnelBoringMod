@@ -366,6 +366,12 @@ namespace TunnelBoringMod
             Hook("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
         }
 
+        public override void OnClose()
+        {
+            base.OnClose();
+            XUiC_TbmTablet.PanelClosed();
+        }
+
         public override void OnOpen()
         {
             base.OnOpen();

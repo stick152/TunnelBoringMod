@@ -1,0 +1,424 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Scripting;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// The handheld tablet's window: the home of everything the player has planned or deployed, in tabs (Plans, Carriers, Drones, Surveys, Settings).
+    /// Opened by the tablet item; its OPEN MAP button opens the game's map in TBM mode, as the item did before. First slice: lists as text, the drone
+    /// and survey actions as buttons, and the settings that were only in the console. XML: Config/XUi_InGame (window group "tbmTablet").
+    /// Layout and the plan for the rest: Design.md, "UI arrangement".
+    /// </summary>
+    [Preserve]
+    public class XUiC_TbmTablet : XUiController
+    {
+        public const string Group = "tbmTablet";
+        private const int Tabs = 5;
+        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS" };
+        private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
+        private static int tab = 2;
+        private static int carrierSel;
+
+        private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
+        private bool loadingSettings;
+        private float refreshAt;
+        private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey;
+
+        /// <summary>Set when the carrier panel was opened from here: closing it opens the tablet again (on the Carriers tab, with that carrier chosen).</summary>
+        public static bool ReturnHere;
+        private static int reopenAt = -1;
+
+        /// <summary>Called by the carrier panel as it closes. The tablet opens a frame later: a window is not opened from inside another one's close.</summary>
+        public static void PanelClosed()
+        {
+            if (ReturnHere)
+            {
+                ReturnHere = false;
+                reopenAt = Time.frameCount + 1;
+            }
+        }
+
+        public static void Tick()
+        {
+            if (reopenAt < 0 || Time.frameCount < reopenAt)
+            {
+                return;
+            }
+
+            reopenAt = -1;
+            var player = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+            if (player != null && !player.IsDead())
+            {
+                tab = 1;
+                player.PlayerUI.windowManager.Open(Group, true);
+            }
+        }
+
+        private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
+
+        private void Setting(string name, Func<long, string> text, Func<int> get, Action<int> set)
+        {
+            var box = (XUiC_ComboBoxInt)GetChildById(name);
+            box.CustomValueFormatter = v => text(v);
+            box.Value = get();
+            box.OnValueChanged += (_, o, n) =>
+            {
+                if (!loadingSettings)
+                {
+                    set((int)box.Value);
+                }
+            };
+            settingBoxes.Add(new KeyValuePair<XUiC_ComboBoxInt, Func<int>>(box, get));
+        }
+
+        private static string OnOff(long v)
+        {
+            return v == 0 ? "off" : "on";
+        }
+
+        private void Press(string name, Action action)
+        {
+            ((XUiC_SimpleButton)GetChildById(name)).OnPressed += (_, _2) =>
+            {
+                action();
+                Captions();
+                RefreshBindings();
+            };
+        }
+
+        /// <summary>The plan the buttons work on: the one picked here, which is also the one the map works on.</summary>
+        private static Plan Selected()
+        {
+            var active = ProjectRecords.ActivePlan;
+            return active != null && active.HasEnd ? active : ProjectRecords.Plans.FindLast(p => p.HasEnd);
+        }
+
+        private static void PickPlan(int step)
+        {
+            var n = ProjectRecords.Plans.Count;
+            if (n == 0)
+            {
+                return;
+            }
+
+            var current = ProjectRecords.ActivePlan;
+            var at = current != null ? ProjectRecords.Plans.IndexOf(current) : n - 1;
+            ProjectRecords.SelectPlan(ProjectRecords.Plans[((at + step) % n + n) % n]);
+            RouteMap.Invalidate();
+        }
+
+        private void NextRoute()
+        {
+            var count = RoutePreview.Alts.Count;
+            if (count == 0)
+            {
+                Say("Work out the routes first: PLAN ROUTE.");
+                return;
+            }
+
+            RoutePreview.Select((RoutePreview.Active + 1) % count);
+            Say(RoutePreview.Alts[RoutePreview.Active].Summary);
+            RouteMap.Invalidate();
+        }
+
+        private static List<EntityVehicle> Carriers()
+        {
+            var list = new List<EntityVehicle>();
+            var world = GameManager.Instance.World;
+            if (world != null)
+            {
+                foreach (var e in world.Entities.list)
+                {
+                    var v = e as EntityVehicle;
+                    if (v != null && CarrierInfo.IsCarrier(v))
+                    {
+                        list.Add(v);
+                    }
+                }
+            }
+
+            return list;
+        }
+
+        private static EntityVehicle SelectedCarrier()
+        {
+            var list = Carriers();
+            return list.Count == 0 ? null : list[Mathf.Clamp(carrierSel, 0, list.Count - 1)];
+        }
+
+        private static void PickCarrier(int step)
+        {
+            var n = Carriers().Count;
+            if (n > 0)
+            {
+                carrierSel = ((Mathf.Clamp(carrierSel, 0, n - 1) + step) % n + n) % n;
+            }
+        }
+
+        private void Captions()
+        {
+            btnPlanSurvey.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
+            btnDroneView.Text = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
+            btnDroneMap.Text = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
+            btnDronePerson.Text = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
+            btnOre.Text = "ORE: " + Survey.OreFilterName();
+        }
+
+        private void Say(string text)
+        {
+            if (!string.IsNullOrEmpty(text) && Player != null)
+            {
+                GameManager.ShowTooltip(Player, text);
+            }
+        }
+
+        public override void Init()
+        {
+            base.Init();
+            for (var i = 0; i < Tabs; i++)
+            {
+                var chosen = i;
+                Press("btnTab" + i, () => tab = chosen);
+            }
+
+            btnDroneView = (XUiC_SimpleButton)GetChildById("btnDroneView");
+            btnDroneMap = (XUiC_SimpleButton)GetChildById("btnDroneMap");
+            btnDronePerson = (XUiC_SimpleButton)GetChildById("btnDronePerson");
+            btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
+            btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
+
+            Press("btnPlanPrev", () => PickPlan(-1));
+            Press("btnPlanNext", () => PickPlan(1));
+            Press("btnPlanRoute", () => { if (Selected() != null) { MapMenu.Propose(xui); } });
+            Press("btnPlanAlt", NextRoute);
+            Press("btnPlanSurvey", () => { if (Selected() != null || SurveyFlight.Flying) { MapMenu.RunSurvey(xui); } });
+            Press("btnPlanUse", () => { if (Selected() != null) { MapMenu.UseRoute(xui); } });
+            Press("btnCarPrev", () => PickCarrier(-1));
+            Press("btnCarNext", () => PickCarrier(1));
+            Press("btnCarStop", () =>
+            {
+                var c = SelectedCarrier();
+                if (c != null)
+                {
+                    BoringService.RequestStop(new Vector3i(c.position), c.entityId);
+                    Say("Stop sent to carrier " + c.entityId + ".");
+                }
+            });
+            Press("btnCarResume", () =>
+            {
+                var c = SelectedCarrier();
+                if (c != null)
+                {
+                    BoringService.RequestHalted(new Vector3i(c.position), Player, c.entityId, 2);
+                    Say("Resume sent to carrier " + c.entityId + ".");
+                }
+            });
+            Press("btnCarOpen", () =>
+            {
+                var c = SelectedCarrier();
+                if (c != null)
+                {
+                    xui.playerUI.windowManager.Close(WindowGroup);
+                    XUiC_TbmWindow.OpenCarrier(Player, c);
+                    ReturnHere = true; // closing the carrier's panel brings the tablet back
+                }
+            });
+
+            Press("btnDroneView", () => Say(DroneCam.Toggle(Player)));
+            Press("btnDroneMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
+            Press("btnDronePerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
+            Press("btnDroneHome", () => Say(DroneLane.Home(Player)));
+            Press("btnCancelSurvey", () =>
+            {
+                if (SurveyFlight.Flying)
+                {
+                    SurveyFlight.Cancel();
+                }
+            });
+            Press("btnOre", Survey.NextOre);
+            Press("btnMap", () =>
+            {
+                TbmMode.TabletMap = true;
+                xui.playerUI.windowManager.Close(WindowGroup);
+                XUiC_WindowSelector.OpenSelectorAndWindow(xui.playerUI.entityPlayer, "map");
+            });
+            Press("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
+
+            Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : "flown by your drone", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Drone ? 2 : 1, v =>
+            {
+                SurveyFlight.Enabled = v != 0;
+                SurveyFlight.Drone = v == 2;
+            });
+            Setting("cbxCost", v => v == 0 ? "free" : "paper and gunpowder", () => Survey.Charge ? 1 : 0, v => Survey.Charge = v != 0);
+            Setting("cbxTier", v => v == 1 ? "basic (voids, structures)" : "deep (adds water and ore)", () => Survey.AvailableTier, v => Survey.AvailableTier = v);
+            Setting("cbxPerson", v => v == 0 ? "first person (the eye)" : "third person (behind)", () => DroneCam.ThirdPerson ? 1 : 0, v => DroneCam.ThirdPerson = v != 0);
+            Setting("cbxMiniOn", OnOff, () => DroneCam.ShowMap ? 1 : 0, v => DroneCam.ShowMap = v != 0);
+            Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
+        }
+
+        public override void OnOpen()
+        {
+            base.OnOpen();
+            loadingSettings = true;
+            foreach (var kv in settingBoxes)
+            {
+                kv.Key.Value = kv.Value();
+            }
+
+            loadingSettings = false;
+            Captions();
+            RefreshBindings();
+        }
+
+        public override void Update(float _dt)
+        {
+            base.Update(_dt);
+            if (Time.time - refreshAt > 0.5f)
+            {
+                refreshAt = Time.time;
+                Captions();
+                RefreshBindings(); // distances and states follow the world
+            }
+        }
+
+        private static string Pos(Vector3 p)
+        {
+            return Mathf.RoundToInt(p.x) + ", " + Mathf.RoundToInt(p.z);
+        }
+
+        private string PlansText()
+        {
+            if (ProjectRecords.Plans.Count == 0)
+            {
+                return "No plans yet.\n\nOpen the map, right click and choose NEW PLAN to set the start, then PLAN END.";
+            }
+
+            var s = new StringBuilder();
+            var chosen = ProjectRecords.ActivePlan;
+            foreach (var p in ProjectRecords.Plans)
+            {
+                var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
+                s.Append((p == chosen ? "[ffffff]> [-]" : "   ") + "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]  " + p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + "\n");
+                s.Append("   from " + p.Start.x + ", " + p.Start.z + (p.HasEnd ? " to " + p.End.x + ", " + p.End.z : "") + (p.Id == Survey.PlanId && Survey.Has ? "   (surveyed)" : "") + "\n");
+            }
+
+            if (chosen != null && chosen.HasEnd)
+            {
+                s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes for " + chosen.Name + ": " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : "No routes worked out for " + chosen.Name + " yet: PLAN ROUTE."));
+            }
+
+            return s.ToString();
+        }
+
+        private string CarriersText()
+        {
+            var world = GameManager.Instance.World;
+            var me = Player;
+            if (world == null || me == null)
+            {
+                return "";
+            }
+
+            var s = new StringBuilder();
+            var sel = SelectedCarrier();
+            foreach (var v in Carriers())
+            {
+                float progress;
+                var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
+                var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
+                s.Append((v == sel ? "[ffffff]> [-]" : "   ") + "[ffc828]Carrier " + v.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, at " + Pos(v.position) + ", height " + Mathf.RoundToInt(v.position.y) + "\n");
+                s.Append("      " + (live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle") + "\n");
+            }
+
+            return s.Length == 0 ? "No carrier in the loaded world." : s.ToString() + "\nCarriers outside the loaded area are not listed. Open a carrier's own panel (P or X on it) to run a program.";
+        }
+
+        private string DronesText()
+        {
+            var me = Player;
+            var d = me != null ? DroneLane.Nearest(me) : null;
+            var s = new StringBuilder();
+            if (d == null)
+            {
+                s.Append("No drone of yours in the loaded world.\n\nPlace your junk drone near you. A drone left far away can be recovered beside you at a trader.\n");
+            }
+            else
+            {
+                s.Append("[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, state " + d.GetState() + ", height " + Mathf.RoundToInt(d.position.y) + "\n");
+            }
+
+            s.Append("\nDrone view: " + (DroneCam.Active ? "open" : "closed") + ", " + (DroneCam.ThirdPerson ? "third" : "first") + " person, minimap " + (DroneCam.ShowMap ? "on, " + DroneCam.MapBlocks + " blocks across" : "off") + "\n");
+            s.Append("Key " + DroneCam.Key + " opens and closes the view; drag its title bar to move it.\n");
+            s.Append("\nSurvey flight: " + (SurveyFlight.Flying ? "[ffc828]flying[-]" : "none") + "\n");
+            return s.ToString();
+        }
+
+        private static string SurveysText()
+        {
+            var card = Corners.SurveyCardText();
+            return card.Length == 0 ? "No survey yet.\n\nPlan a route on the map and choose SURVEY." : card + "\n\nOre shown on the map: " + Survey.OreFilterName().ToLowerInvariant();
+        }
+
+        public override bool GetBindingValueInternal(ref string value, string bindingName)
+        {
+            switch (bindingName)
+            {
+                case "tbmtabtitle":
+                    value = TabNames[tab];
+                    return true;
+                case "tbmtabtext":
+                    switch (tab)
+                    {
+                        case 0: value = PlansText(); break;
+                        case 1: value = CarriersText(); break;
+                        case 2: value = DronesText(); break;
+                        case 3: value = SurveysText(); break;
+                        default: value = ""; break;
+                    }
+
+                    return true;
+                case "tbmtabtxt":
+                    value = tab != 4 ? "true" : "false";
+                    return true;
+                case "tbmtabset":
+                    value = tab == 4 ? "true" : "false";
+                    return true;
+                case "tbmtabplans":
+                    value = tab == 0 ? "true" : "false";
+                    return true;
+                case "tbmtabcars":
+                    value = tab == 1 ? "true" : "false";
+                    return true;
+                case "tbmtabdrone":
+                    value = tab == 2 ? "true" : "false";
+                    return true;
+                case "tbmtabsurvey":
+                    value = tab == 3 ? "true" : "false";
+                    return true;
+                case "tbmdroneview":
+                    value = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
+                    return true;
+                case "tbmdronemap":
+                    value = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
+                    return true;
+                case "tbmdroneperson":
+                    value = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
+                    return true;
+                case "tbmore":
+                    value = "ORE: " + Survey.OreFilterName();
+                    return true;
+            }
+
+            if (bindingName.StartsWith("tbmtabon") && bindingName.Length == "tbmtabon".Length + 1)
+            {
+                value = tab == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
+                return true;
+            }
+
+            return base.GetBindingValueInternal(ref value, bindingName);
+        }
+    }
+}

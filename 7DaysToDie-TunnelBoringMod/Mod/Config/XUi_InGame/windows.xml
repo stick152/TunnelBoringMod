@@ -287,6 +287,73 @@
 				<simplebutton name="btnClose" depth="3" pos="224,-460" width="424" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
+		<window name="windowTbmTablet" width="720" height="560" pos="-360, 300" controller="TunnelBoringMod.TbmTablet, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+			<rect name="header" height="43" depth="1">
+				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<label depth="3" pos="14,-6" width="690" height="32" font_size="30" color="30,27,22,255" text="TBM TABLET" />
+			</rect>
+			<rect name="content" pos="0,-46" height="514" depth="1">
+				<sprite depth="0" pos="0,0" width="720" height="514" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+				<sprite depth="9" pos="0,0" width="720" height="514" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+				<sprite depth="4" pos="8,-12" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon0}" />
+				<simplebutton name="btnTab0" depth="3" pos="16,-12" width="150" height="42" caption="PLANS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-62" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon1}" />
+				<simplebutton name="btnTab1" depth="3" pos="16,-62" width="150" height="42" caption="CARRIERS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-112" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon2}" />
+				<simplebutton name="btnTab2" depth="3" pos="16,-112" width="150" height="42" caption="DRONES" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-162" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon3}" />
+				<simplebutton name="btnTab3" depth="3" pos="16,-162" width="150" height="42" caption="SURVEYS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-212" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon4}" />
+				<simplebutton name="btnTab4" depth="3" pos="16,-212" width="150" height="42" caption="SETTINGS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="2" pos="180,-12" width="528" height="440" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+				<label depth="3" pos="192,-18" width="500" height="32" font_size="26" color="214,160,40,255" text="{tbmtabtitle}" />
+				<label depth="3" name="lblTabText" pos="192,-56" width="504" height="230" font_size="19" text="{tbmtabtext}" visible="{tbmtabtxt}" />
+				<rect name="grpPlans" depth="3" pos="192,-300" width="504" height="140" visible="{tbmtabplans}">
+					<simplebutton name="btnPlanPrev" depth="4" pos="0,0" width="230" height="40" caption="PREVIOUS PLAN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPlanNext" depth="4" pos="240,0" width="230" height="40" caption="NEXT PLAN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPlanRoute" depth="4" pos="0,-46" width="230" height="40" caption="PLAN ROUTE" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPlanAlt" depth="4" pos="240,-46" width="230" height="40" caption="NEXT ROUTE" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPlanSurvey" depth="4" pos="0,-92" width="230" height="40" caption="SURVEY" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPlanUse" depth="4" pos="240,-92" width="230" height="40" caption="USE ROUTE" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				</rect>
+				<rect name="grpCars" depth="3" pos="192,-300" width="504" height="140" visible="{tbmtabcars}">
+					<simplebutton name="btnCarPrev" depth="4" pos="0,0" width="230" height="40" caption="PREVIOUS CARRIER" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCarNext" depth="4" pos="240,0" width="230" height="40" caption="NEXT CARRIER" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCarStop" depth="4" pos="0,-46" width="230" height="40" caption="STOP" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCarResume" depth="4" pos="240,-46" width="230" height="40" caption="RESUME" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCarOpen" depth="4" pos="0,-92" width="230" height="40" caption="OPEN CARRIER PANEL" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				</rect>
+				<rect name="grpDrone" depth="3" pos="192,-290" width="504" height="150" visible="{tbmtabdrone}">
+					<simplebutton name="btnDroneView" depth="4" pos="0,0" width="230" height="40" caption="DRONE VIEW" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDroneMap" depth="4" pos="240,0" width="230" height="40" caption="MINIMAP OFF" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDronePerson" depth="4" pos="0,-46" width="230" height="40" caption="THIRD PERSON" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDroneHome" depth="4" pos="240,-46" width="230" height="40" caption="BRING HOME" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCancelSurvey" depth="4" pos="0,-92" width="230" height="40" caption="CANCEL SURVEY" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				</rect>
+				<rect name="grpSurvey" depth="3" pos="192,-330" width="504" height="60" visible="{tbmtabsurvey}">
+					<simplebutton name="btnOre" depth="4" pos="0,0" width="230" height="40" caption="ORE: ALL" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				</rect>
+				<rect name="grpSettings" depth="3" pos="192,-56" width="504" height="380" visible="{tbmtabset}">
+					<label depth="4" pos="0,0" width="476" height="26" font_size="21" color="214,160,40,255" text="Survey" />
+					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Survey flight" />
+					<combobox depth="4" name="cbxFlight" pos="176,-27" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-58" width="170" height="28" font_size="19" text="Cost" />
+					<combobox depth="4" name="cbxCost" pos="176,-57" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-88" width="170" height="28" font_size="19" text="Deepest survey" />
+					<combobox depth="4" name="cbxTier" pos="176,-87" width="300" height="28" type="ComboBoxInt" value_min="1" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-126" width="476" height="26" font_size="21" color="214,160,40,255" text="Drone view" />
+					<label depth="4" pos="0,-154" width="170" height="28" font_size="19" text="Starts in" />
+					<combobox depth="4" name="cbxPerson" pos="176,-153" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-184" width="170" height="28" font_size="19" text="Minimap" />
+					<combobox depth="4" name="cbxMiniOn" pos="176,-183" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-214" width="170" height="28" font_size="19" text="Minimap zoom" />
+					<combobox depth="4" name="cbxZoom" pos="176,-213" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-262" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
+				</rect>
+				<simplebutton name="btnMap" depth="3" pos="180,-460" width="258" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnClose" depth="3" pos="450,-460" width="258" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+			</rect>
+		</window>
 	</append>
 	<insertAfter xpath="/windows/window[@name='ingameMenu']/grid[@name='buttons']/simplebutton[@name='btnHelp']">
 		<simplebutton name="btnTbm" depth="3" width="250" height="46" caption="TBM Help" font_size="34" />

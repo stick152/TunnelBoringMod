@@ -74,7 +74,8 @@ namespace TunnelBoringMod
                     var area = AreaOf(list);
                     if (area != null)
                     {
-                        Propose(area);
+                        area.closeAllPopups();
+                        Propose(area.xui);
                     }
                 };
             }
@@ -120,7 +121,8 @@ namespace TunnelBoringMod
                     var area = AreaOf(list);
                     if (area != null)
                     {
-                        UseRoute(area);
+                        area.closeAllPopups();
+                        UseRoute(area.xui);
                     }
                 };
             }
@@ -133,7 +135,8 @@ namespace TunnelBoringMod
                     var area = AreaOf(list);
                     if (area != null)
                     {
-                        RunSurvey(area);
+                        area.closeAllPopups();
+                        RunSurvey(area.xui);
                     }
                 };
             }
@@ -227,10 +230,9 @@ namespace TunnelBoringMod
         }
 
         /// <summary>USE ROUTE: the proposal on show becomes the queue of the carrier standing at the plan's START, ready to Start from the TBM window.</summary>
-        private static void UseRoute(XUiC_MapArea area)
+        internal static void UseRoute(XUi xui)
         {
-            area.closeAllPopups();
-            var player = area.xui.playerUI.entityPlayer;
+            var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
             var chosen = RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count ? RoutePreview.Alts[RoutePreview.Active] : null;
             if (plan == null || !plan.HasEnd || chosen == null)
@@ -280,16 +282,15 @@ namespace TunnelBoringMod
         }
 
         /// <summary>SURVEY: read the ground along the active plan; every press reads the strip afresh.</summary>
-        private static void RunSurvey(XUiC_MapArea area)
+        internal static void RunSurvey(XUi xui)
         {
-            area.closeAllPopups();
             if (SurveyFlight.Flying)
             {
                 SurveyFlight.Cancel();
                 return;
             }
 
-            var player = area.xui.playerUI.entityPlayer;
+            var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
             if (plan == null || !plan.HasEnd)
             {
@@ -325,7 +326,7 @@ namespace TunnelBoringMod
                 var local = player as EntityPlayerLocal;
                 if (!SurveyFlight.DroneAvailable(local))
                 {
-                    area.xui.playerUI.windowManager.Close("map"); // the player flies it: the map is put away so the view is free (a drone's flight is watched on the map)
+                    xui.playerUI.windowManager.Close("map"); // the player flies it: the map is put away so the view is free (a drone's flight is watched on the map)
                 }
 
                 int chunks, missing;
@@ -352,10 +353,9 @@ namespace TunnelBoringMod
         }
 
         /// <summary>PROPOSE: lay a route for the active plan from its START to its END, fastest first, then safest on the next press, shown as the ghost route.</summary>
-        private static void Propose(XUiC_MapArea area)
+        internal static void Propose(XUi xui)
         {
-            area.closeAllPopups();
-            var player = area.xui.playerUI.entityPlayer;
+            var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
             if (plan == null || !plan.HasEnd)
             {
