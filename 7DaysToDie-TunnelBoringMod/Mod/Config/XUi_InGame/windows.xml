@@ -288,96 +288,96 @@
 			</rect>
 		</window>
 		<window name="windowTbmLaptop" width="720" height="606" pos="-360, 300" controller="TunnelBoringMod.TbmLaptop, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
-			<sprite name="fitRef" depth="0" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,1" type="sliced" />
+			<sprite globalopacitymod="0" name="fitRef" depth="0" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,1" type="sliced" />
 				<rect name="grpDesktop" depth="2" pos="0,0" width="720" height="606">
-					<sprite name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<sprite globalopacitymod="0" name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 					<rect name="grpIc0" depth="3" pos="14,-42" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_quest" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_quest" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="PLANS" />
-						<sprite name="hitIc0" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc0" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc1" depth="3" pos="14,-114" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_minibike" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_minibike" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="CARRIERS" />
-						<sprite name="hitIc1" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc1" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc2" depth="3" pos="14,-186" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_drone" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_drone" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="DRONES" />
-						<sprite name="hitIc2" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc2" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc3" depth="3" pos="14,-258" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_search" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_search" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="SURVEYS" />
-						<sprite name="hitIc3" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc3" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc4" depth="3" pos="106,-42" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_computer" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_computer" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="SETTINGS" />
-						<sprite name="hitIc4" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc4" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc5" depth="3" pos="106,-114" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_bundle" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_bundle" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="EVERYTHING" />
-						<sprite name="hitIc5" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc5" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc6" depth="3" pos="106,-186" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_map" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_map" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="MAP" />
-						<sprite name="hitIc6" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc6" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
 					<rect name="grpIc7" depth="3" pos="106,-258" width="84" height="64">
-						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_compass" color="255,255,255,255" />
+						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_compass" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="GAME MAP" />
-						<sprite name="hitIc7" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+						<sprite globalopacitymod="0" name="hitIc7" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
 					</rect>
-					<sprite depth="5" pos="-26,20" width="774" height="46" sprite="menu_empty" color="10,35,80,245" type="sliced" />
-					<simplebutton name="btnOs" depth="9" pos="-22,5" width="48" height="28" caption=" " font_size="18" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="6" pos="-10,3" width="24" height="24" sprite="ui_game_symbol_computer" color="255,255,255,255" />
-					<rect name="grpStart" depth="400" pos="-22,-26" width="240" height="324" visible="{tbmmenu}">
-						<sprite depth="11" pos="0,0" width="240" height="324" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
+					<rect name="grpStart" depth="400" pos="-26,-295" width="240" height="324" visible="{tbmmenu}">
+						<sprite globalopacitymod="0" depth="11" pos="0,0" width="240" height="324" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
 						<label name="lblSm0" depth="12" pos="14,-8" width="216" height="26" font_size="20" color="255,255,255,255" text="PLANS" />
-						<sprite name="hitSm0" depth="13" pos="4,-6" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm0" depth="13" pos="4,-6" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm1" depth="12" pos="14,-38" width="216" height="26" font_size="20" color="255,255,255,255" text="CARRIERS" />
-						<sprite name="hitSm1" depth="13" pos="4,-36" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm1" depth="13" pos="4,-36" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm2" depth="12" pos="14,-68" width="216" height="26" font_size="20" color="255,255,255,255" text="DRONES" />
-						<sprite name="hitSm2" depth="13" pos="4,-66" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm2" depth="13" pos="4,-66" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm3" depth="12" pos="14,-98" width="216" height="26" font_size="20" color="255,255,255,255" text="SURVEYS" />
-						<sprite name="hitSm3" depth="13" pos="4,-96" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm3" depth="13" pos="4,-96" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm4" depth="12" pos="14,-128" width="216" height="26" font_size="20" color="255,255,255,255" text="SETTINGS" />
-						<sprite name="hitSm4" depth="13" pos="4,-126" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm4" depth="13" pos="4,-126" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm5" depth="12" pos="14,-158" width="216" height="26" font_size="20" color="255,255,255,255" text="EVERYTHING" />
-						<sprite name="hitSm5" depth="13" pos="4,-156" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm5" depth="13" pos="4,-156" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm6" depth="12" pos="14,-188" width="216" height="26" font_size="20" color="255,255,255,255" text="MAP" />
-						<sprite name="hitSm6" depth="13" pos="4,-186" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm6" depth="13" pos="4,-186" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm7" depth="12" pos="14,-218" width="216" height="26" font_size="20" color="255,255,255,255" text="GAME MAP" />
-						<sprite name="hitSm7" depth="13" pos="4,-216" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm7" depth="13" pos="4,-216" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm8" depth="12" pos="14,-258" width="216" height="26" font_size="20" color="255,255,255,255" text="Snap icons to grid" />
-						<sprite name="hitSm8" depth="13" pos="4,-256" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitSm8" depth="13" pos="4,-256" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblSm9" depth="12" pos="14,-288" width="216" height="26" font_size="20" color="255,255,255,255" text="SHUT DOWN" />
-						<sprite name="hitSm9" depth="13" pos="4,-286" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-						<sprite depth="12" pos="8,-250" width="224" height="2" sprite="menu_empty" color="255,255,255,70" type="sliced" />
+						<sprite globalopacitymod="0" name="hitSm9" depth="13" pos="4,-286" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" depth="12" pos="8,-250" width="224" height="2" sprite="menu_empty" color="255,255,255,70" type="sliced" />
 					</rect>
 					<rect name="grpCtx" depth="400" pos="0,0" width="190" height="100" visible="{tbmctx}">
-						<sprite name="ctxBg" depth="15" pos="0,0" width="190" height="100" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
+						<sprite globalopacitymod="0" name="ctxBg" depth="15" pos="0,0" width="190" height="100" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
 						<label name="lblCtx0" depth="16" pos="12,-6" width="170" height="26" font_size="19" color="255,255,255,255" text="-" />
-						<sprite name="hitCtx0" depth="17" pos="3,-4" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitCtx0" depth="17" pos="3,-4" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblCtx1" depth="16" pos="12,-36" width="170" height="26" font_size="19" color="255,255,255,255" text="-" />
-						<sprite name="hitCtx1" depth="17" pos="3,-34" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitCtx1" depth="17" pos="3,-34" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 						<label name="lblCtx2" depth="16" pos="12,-66" width="170" height="26" font_size="19" color="255,255,255,255" text="-" />
-						<sprite name="hitCtx2" depth="17" pos="3,-64" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite globalopacitymod="0" name="hitCtx2" depth="17" pos="3,-64" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 					</rect>
 				</rect>
 			<rect name="win0" depth="60" pos="0,0" width="720" height="544" visible="{tbmwin0}">
-				<sprite name="bgWin0" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
-				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite globalopacitymod="0" name="bgWin0" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle0}" />
-				<sprite name="hitWin0" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppMax0" depth="4" pos="576,-5" width="90" height="32" caption="MAX" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="hitWin0" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppMin0" depth="4" pos="582,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="591,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax0" depth="4" pos="626,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="636,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose0" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body0" pos="0,-46" height="498" depth="1">
-					<sprite depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-					<sprite name="panWin0" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin0" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<label depth="3" name="lblText0" pos="24,-56" width="672" height="230" font_size="19" text="{tbmtext0}" visible="{tbmpage0}" />
 					<rect name="grpPlans" depth="3" pos="24,-300" width="672" height="140" visible="{tbmpage0}">
 						<simplebutton name="btnPlanPrev" depth="4" pos="0,0" width="330" height="40" caption="PREVIOUS PLAN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -390,16 +390,20 @@
 				</rect>
 			</rect>
 			<rect name="win1" depth="90" pos="0,0" width="720" height="544" visible="{tbmwin1}">
-				<sprite name="bgWin1" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
-				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite globalopacitymod="0" name="bgWin1" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle1}" />
-				<sprite name="hitWin1" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppSet1" depth="4" pos="470,-5" width="100" height="32" caption="SETTINGS" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnAppMax1" depth="4" pos="576,-5" width="90" height="32" caption="MAX" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="hitWin1" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppSet1" depth="4" pos="538,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<texture name="icoSet1" depth="6" pos="544,-9" width="24" height="24" />
+				<simplebutton name="btnAppMin1" depth="4" pos="582,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="591,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax1" depth="4" pos="626,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="636,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose1" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body1" pos="0,-46" height="498" depth="1">
-					<sprite depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-					<sprite name="panWin1" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin1" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<label depth="3" name="lblText1" pos="24,-56" width="672" height="230" font_size="19" text="{tbmtext1}" visible="{tbmpage1}" />
 					<rect name="grpCars" depth="3" pos="24,-300" width="672" height="140" visible="{tbmpage1}">
 						<simplebutton name="btnCarPrev" depth="4" pos="0,0" width="330" height="40" caption="PREVIOUS CARRIER" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -417,21 +421,25 @@
 				</rect>
 			</rect>
 			<rect name="win2" depth="120" pos="0,0" width="720" height="544" visible="{tbmwin2}">
-				<sprite name="bgWin2" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
-				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite globalopacitymod="0" name="bgWin2" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle2}" />
-				<sprite name="hitWin2" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppSet2" depth="4" pos="470,-5" width="100" height="32" caption="SETTINGS" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnAppMax2" depth="4" pos="576,-5" width="90" height="32" caption="MAX" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="hitWin2" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppSet2" depth="4" pos="538,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<texture name="icoSet2" depth="6" pos="544,-9" width="24" height="24" />
+				<simplebutton name="btnAppMin2" depth="4" pos="582,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="591,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax2" depth="4" pos="626,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="636,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose2" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body2" pos="0,-46" height="498" depth="1">
-					<sprite depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-					<sprite name="panWin2" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin2" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<rect name="grpDrone" depth="3" pos="24,-24" width="672" height="448" visible="{tbmpage2}">
-						<sprite depth="3" pos="0,0" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+						<sprite globalopacitymod="0" depth="3" pos="0,0" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 						<texture name="droneWinView" depth="4" pos="0,0" width="480" height="270" visible="{tbmhaspic}" />
 						<label depth="5" pos="10,-115" width="460" height="40" font_size="20" color="150,144,132,255" justify="center" text="No drone view. Press OPEN VIEW." visible="{tbmnopic}" />
-						<sprite depth="3" pos="496,-270" width="176" height="176" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+						<sprite globalopacitymod="0" depth="3" pos="496,-270" width="176" height="176" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 						<texture name="droneWinMap" depth="4" pos="496,-270" width="176" height="176" visible="{tbmhasmap}" />
 						<label depth="5" pos="500,-345" width="168" height="30" font_size="17" color="150,144,132,255" justify="center" text="Minimap off" visible="{tbmnomap}" />
 						<label depth="4" pos="0,-282" width="480" height="64" font_size="17" text="{tbmdronestat}" />
@@ -468,16 +476,20 @@
 				</rect>
 			</rect>
 			<rect name="win3" depth="150" pos="0,0" width="720" height="544" visible="{tbmwin3}">
-				<sprite name="bgWin3" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
-				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite globalopacitymod="0" name="bgWin3" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle3}" />
-				<sprite name="hitWin3" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppSet3" depth="4" pos="470,-5" width="100" height="32" caption="SETTINGS" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnAppMax3" depth="4" pos="576,-5" width="90" height="32" caption="MAX" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="hitWin3" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppSet3" depth="4" pos="538,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<texture name="icoSet3" depth="6" pos="544,-9" width="24" height="24" />
+				<simplebutton name="btnAppMin3" depth="4" pos="582,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="591,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax3" depth="4" pos="626,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="636,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose3" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body3" pos="0,-46" height="498" depth="1">
-					<sprite depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-					<sprite name="panWin3" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin3" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<label depth="3" name="lblText3" pos="24,-56" width="672" height="230" font_size="19" text="{tbmtext3}" visible="{tbmpage3}" />
 					<rect name="grpSurvey" depth="3" pos="24,-330" width="672" height="60" visible="{tbmpage3}">
 						<simplebutton name="btnOre" depth="4" pos="0,0" width="330" height="40" caption="ORE: ALL" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -494,15 +506,18 @@
 				</rect>
 			</rect>
 			<rect name="win4" depth="180" pos="0,0" width="720" height="544" visible="{tbmwin4}">
-				<sprite name="bgWin4" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
-				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite globalopacitymod="0" name="bgWin4" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle4}" />
-				<sprite name="hitWin4" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppMax4" depth="4" pos="576,-5" width="90" height="32" caption="MAX" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="hitWin4" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppMin4" depth="4" pos="582,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="591,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax4" depth="4" pos="626,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="636,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose4" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body4" pos="0,-46" height="498" depth="1">
-					<sprite depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-					<sprite name="panWin4" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin4" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<rect name="grpSetSys" depth="3" pos="24,-56" width="672" height="380" visible="{tbmset4}">
 						<label depth="4" pos="0,0" width="644" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
 						<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Snap icons to grid" />
@@ -514,18 +529,21 @@
 				</rect>
 			</rect>
 			<rect name="win5" depth="210" pos="0,0" width="720" height="544" visible="{tbmwin5}">
-				<sprite name="bgWin5" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
-				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<sprite globalopacitymod="0" name="bgWin5" depth="0" pos="0,0" width="720" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle5}" />
-				<sprite name="hitWin5" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppMax5" depth="4" pos="576,-5" width="90" height="32" caption="MAX" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="hitWin5" depth="6" pos="0,0" width="466" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppMin5" depth="4" pos="582,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="591,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax5" depth="4" pos="626,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="636,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose5" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body5" pos="0,-46" height="498" depth="1">
-					<sprite depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-					<sprite name="panWin5" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="720" height="498" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin5" depth="2" pos="12,-12" width="696" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 					<rect name="grpAllFind" depth="3" pos="24,-52" width="672" height="36" visible="{tbmpage5}">
-						<sprite depth="3" pos="0,0" width="672" height="34" sprite="menu_empty" color="56,51,45,255" type="sliced" />
-						<sprite depth="4" name="searchIcon" style="icon30px" pos="18,-17" sprite="ui_game_symbol_search" pivot="center" />
+						<sprite globalopacitymod="0" depth="3" pos="0,0" width="672" height="34" sprite="menu_empty" color="56,51,45,255" type="sliced" />
+						<sprite globalopacitymod="0" depth="4" name="searchIcon" style="icon30px" pos="18,-17" sprite="ui_game_symbol_search" pivot="center" />
 						<textfield depth="5" name="searchInput" pos="40,-3" width="618" height="28" search_field="true" clear_button="true" />
 					</rect>
 					<label depth="3" name="lblAllText" pos="24,-96" width="672" height="200" font_size="19" text="{tbmtext5}" visible="{tbmpage5}" />
@@ -536,14 +554,40 @@
 					</rect>
 				</rect>
 			</rect>
+			<rect name="win6" depth="240" pos="0,0" width="780" height="560" visible="{tbmwin6}">
+				<sprite globalopacitymod="0" name="bgWin6" depth="0" pos="0,0" width="780" height="560" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="780" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
+				<label depth="3" pos="14,-6" width="500" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle6}" />
+				<sprite globalopacitymod="0" name="hitWin6" depth="6" pos="0,0" width="526" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
+				<simplebutton name="btnAppMin6" depth="4" pos="642,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="651,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax6" depth="4" pos="686,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="696,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
+				<simplebutton name="btnAppClose6" depth="4" pos="734,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<rect name="body6" pos="0,-46" height="514" depth="1">
+					<sprite globalopacitymod="0" depth="9" pos="0,0" width="780" height="514" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
+					<sprite globalopacitymod="0" name="panWin6" depth="2" pos="12,-12" width="756" height="490" sprite="menu_empty" color="6,10,8,255" type="sliced" />
+					<texture depth="3" name="mapView" pos="20,-20" width="560" height="400" on_hover="true" on_press="true" on_scroll="true" on_drag="true" />
+					<label depth="3" name="lblRead" pos="594,-20" width="170" height="150" font_size="14" color="60,230,140,255" text="{tbmmapread}" />
+					<simplebutton name="btnMapNew" depth="4" pos="594,-178" width="170" height="32" caption="NEW PLAN" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<simplebutton name="btnMapPropose" depth="4" pos="594,-216" width="170" height="32" caption="PLAN ROUTE" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<simplebutton name="btnMapNext" depth="4" pos="594,-254" width="170" height="32" caption="NEXT ROUTE" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<simplebutton name="btnMapUse" depth="4" pos="594,-292" width="170" height="32" caption="USE ROUTE" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<simplebutton name="btnMapSurvey" depth="4" pos="594,-330" width="170" height="32" caption="SURVEY" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<simplebutton name="btnMapPlanNext" depth="4" pos="594,-368" width="170" height="32" caption="NEXT PLAN" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<simplebutton name="btnMapDelete" depth="4" pos="594,-406" width="170" height="32" caption="DELETE PLAN" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+					<label depth="3" pos="20,-428" width="560" height="30" font_size="22" color="255,200,40,255" text="{tbmmapcursor}" />
+					<label depth="3" pos="20,-460" width="740" height="40" font_size="14" color="40,170,100,255" text="{tbmmapstatus}" />
+				</rect>
+			</rect>
 				<rect name="grpDroneFull" depth="300" pos="0,0" width="720" height="606" visible="{tbmdronefull}">
-					<sprite depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 					<texture name="droneFullView" depth="2" pos="-26,20" width="774" height="435" visible="{tbmhaspic}" />
 					<label depth="3" pos="-26,-190" width="774" height="40" font_size="22" color="150,144,132,255" justify="center" text="No drone view. Press OPEN VIEW." visible="{tbmnopic}" />
-					<sprite depth="3" pos="556,-223" width="184" height="184" sprite="menu_empty" color="0,0,0,255" type="sliced" visible="{tbmhasmap}" />
+					<sprite globalopacitymod="0" depth="3" pos="556,-223" width="184" height="184" sprite="menu_empty" color="0,0,0,255" type="sliced" visible="{tbmhasmap}" />
 					<texture name="droneFullMap" depth="4" pos="558,-225" width="180" height="180" visible="{tbmhasmap}" />
 					<label depth="5" pos="-16,14" width="600" height="26" font_size="17" color="255,255,255,255" text="{tbmdronestat}" />
-					<sprite depth="2" pos="-26,-415" width="774" height="223" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+					<sprite globalopacitymod="0" depth="2" pos="-26,-415" width="774" height="223" sprite="menu_empty" color="37,34,30,255" type="sliced" />
 					<simplebutton name="btnFWin" depth="4" pos="-14,-430" width="142" height="40" caption="WINDOW" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnFView" depth="4" pos="136,-430" width="142" height="40" caption="CLOSE VIEW" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnFPerson" depth="4" pos="286,-430" width="142" height="40" caption="THIRD PERSON" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -556,25 +600,272 @@
 					<simplebutton name="btnFDesk" depth="4" pos="586,-480" width="142" height="40" caption="CLOSE APP" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="-14,-540" width="740" height="60" font_size="16" color="150,144,132,255" text="{tbmfollow}   |   {tbmzoom}" />
 				</rect>
-		</window>
-		<window name="windowTbmMap" width="1240" height="748" pos="-620, 374" controller="TunnelBoringMod.TbmMap, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
-			<sprite depth="0" pos="0,0" width="1240" height="748" sprite="menu_empty" color="6,10,8,255" type="sliced" />
-			<sprite depth="9" pos="0,0" width="1240" height="748" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
-			<label depth="3" pos="16,-10" width="900" height="30" font_size="26" color="60,230,140,255" text="TBM-OS  //  SURVEY AND ROUTE TERMINAL" />
-			<sprite depth="2" pos="16,-52" width="908" height="608" sprite="menu_empty" color="20,60,40,255" type="sliced" />
-			<texture depth="3" name="mapView" pos="20,-56" width="900" height="600" on_hover="true" on_press="true" on_scroll="true" on_drag="true" />
-			<sprite depth="2" pos="16,-664" width="1208" height="44" sprite="menu_empty" color="12,24,18,255" type="sliced" />
-			<label depth="3" pos="24,-670" width="1190" height="34" font_size="30" color="255,200,40,255" text="{tbmmapcursor}" />
-			<label depth="3" pos="24,-714" width="1190" height="26" font_size="18" color="40,170,100,255" text="{tbmmapstatus}" />
-			<label depth="3" name="lblRead" pos="940,-52" width="284" height="220" font_size="17" color="60,230,140,255" text="{tbmmapread}" />
-			<simplebutton name="btnMapNew" depth="4" pos="940,-276" width="284" height="40" caption="NEW PLAN" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnMapPropose" depth="4" pos="940,-323" width="284" height="40" caption="PLAN ROUTE" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnMapNext" depth="4" pos="940,-370" width="284" height="40" caption="NEXT ROUTE" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnMapUse" depth="4" pos="940,-417" width="284" height="40" caption="USE ROUTE" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnMapSurvey" depth="4" pos="940,-464" width="284" height="40" caption="SURVEY" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnMapPlanNext" depth="4" pos="940,-511" width="284" height="40" caption="NEXT PLAN" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnMapDelete" depth="4" pos="940,-558" width="284" height="40" caption="DELETE PLAN" font_size="22" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
-			<simplebutton name="btnClose" depth="4" pos="940,-612" width="284" height="44" caption="CLOSE" font_size="24" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+			<rect name="grpBar" depth="320" pos="-26,-619" width="774" height="29">
+				<sprite depth="0" pos="0,0" width="774" height="29" sprite="menu_empty" color="10,35,80,255" type="sliced" on_press="true" globalopacitymod="0" />
+				<sprite depth="1" pos="0,0" width="774" height="1" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" />
+				<simplebutton name="btnOs" depth="3" pos="3,-7" width="32" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="6" pos="11,-9" width="16" height="16" sprite="ui_game_symbol_computer" color="255,255,255,255" globalopacitymod="0" />
+				<rect name="barItem0" depth="2" pos="44,-7" width="30" height="22" visible="{tbmbar0}">
+					<simplebutton name="btnBar0" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_quest" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim0}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit0}" />
+				</rect>
+				<rect name="barItem1" depth="2" pos="78,-7" width="30" height="22" visible="{tbmbar1}">
+					<simplebutton name="btnBar1" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_minibike" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim1}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit1}" />
+				</rect>
+				<rect name="barItem2" depth="2" pos="112,-7" width="30" height="22" visible="{tbmbar2}">
+					<simplebutton name="btnBar2" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_drone" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim2}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit2}" />
+				</rect>
+				<rect name="barItem3" depth="2" pos="146,-7" width="30" height="22" visible="{tbmbar3}">
+					<simplebutton name="btnBar3" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_search" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim3}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit3}" />
+				</rect>
+				<rect name="barItem4" depth="2" pos="180,-7" width="30" height="22" visible="{tbmbar4}">
+					<simplebutton name="btnBar4" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_computer" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim4}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit4}" />
+				</rect>
+				<rect name="barItem5" depth="2" pos="214,-7" width="30" height="22" visible="{tbmbar5}">
+					<simplebutton name="btnBar5" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_bundle" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim5}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit5}" />
+				</rect>
+				<rect name="barItem6" depth="2" pos="248,-7" width="30" height="22" visible="{tbmbar6}">
+					<simplebutton name="btnBar6" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="ui_game_symbol_map" color="255,255,255,255" globalopacitymod="0" />
+					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim6}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit6}" />
+				</rect>
+				<label depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
+				<sprite globalopacitymod="0" name="btnClockHit" depth="6" pos="630,0" width="140" height="29" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+			</rect>
+			<rect name="grpCal" depth="330" pos="494,-387" width="254" height="232" visible="{tbmcal}">
+				<sprite globalopacitymod="0" depth="0" pos="0,0" width="254" height="232" sprite="menu_empty" color="30,28,24,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="254" height="232" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+				<label depth="2" pos="10,-8" width="234" height="24" font_size="18" color="214,160,40,255" text="{tbmclock}" />
+				<rect depth="2" pos="8,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn0}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh0}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde0}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt0}" />
+				</rect>
+				<rect depth="2" pos="42,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn1}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh1}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde1}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt1}" />
+				</rect>
+				<rect depth="2" pos="76,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn2}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh2}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde2}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt2}" />
+				</rect>
+				<rect depth="2" pos="110,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn3}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh3}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde3}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt3}" />
+				</rect>
+				<rect depth="2" pos="144,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn4}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh4}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde4}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt4}" />
+				</rect>
+				<rect depth="2" pos="178,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn5}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh5}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde5}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt5}" />
+				</rect>
+				<rect depth="2" pos="212,-36" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn6}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh6}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde6}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt6}" />
+				</rect>
+				<rect depth="2" pos="8,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn7}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh7}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde7}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt7}" />
+				</rect>
+				<rect depth="2" pos="42,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn8}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh8}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde8}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt8}" />
+				</rect>
+				<rect depth="2" pos="76,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn9}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh9}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde9}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt9}" />
+				</rect>
+				<rect depth="2" pos="110,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn10}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh10}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde10}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt10}" />
+				</rect>
+				<rect depth="2" pos="144,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn11}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh11}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde11}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt11}" />
+				</rect>
+				<rect depth="2" pos="178,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn12}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh12}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde12}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt12}" />
+				</rect>
+				<rect depth="2" pos="212,-64" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn13}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh13}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde13}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt13}" />
+				</rect>
+				<rect depth="2" pos="8,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn14}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh14}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde14}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt14}" />
+				</rect>
+				<rect depth="2" pos="42,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn15}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh15}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde15}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt15}" />
+				</rect>
+				<rect depth="2" pos="76,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn16}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh16}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde16}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt16}" />
+				</rect>
+				<rect depth="2" pos="110,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn17}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh17}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde17}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt17}" />
+				</rect>
+				<rect depth="2" pos="144,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn18}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh18}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde18}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt18}" />
+				</rect>
+				<rect depth="2" pos="178,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn19}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh19}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde19}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt19}" />
+				</rect>
+				<rect depth="2" pos="212,-92" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn20}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh20}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde20}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt20}" />
+				</rect>
+				<rect depth="2" pos="8,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn21}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh21}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde21}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt21}" />
+				</rect>
+				<rect depth="2" pos="42,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn22}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh22}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde22}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt22}" />
+				</rect>
+				<rect depth="2" pos="76,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn23}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh23}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde23}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt23}" />
+				</rect>
+				<rect depth="2" pos="110,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn24}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh24}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde24}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt24}" />
+				</rect>
+				<rect depth="2" pos="144,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn25}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh25}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde25}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt25}" />
+				</rect>
+				<rect depth="2" pos="178,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn26}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh26}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde26}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt26}" />
+				</rect>
+				<rect depth="2" pos="212,-120" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn27}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh27}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde27}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt27}" />
+				</rect>
+				<rect depth="2" pos="8,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn28}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh28}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde28}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt28}" />
+				</rect>
+				<rect depth="2" pos="42,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn29}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh29}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde29}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt29}" />
+				</rect>
+				<rect depth="2" pos="76,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn30}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh30}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde30}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt30}" />
+				</rect>
+				<rect depth="2" pos="110,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn31}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh31}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde31}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt31}" />
+				</rect>
+				<rect depth="2" pos="144,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn32}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh32}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde32}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt32}" />
+				</rect>
+				<rect depth="2" pos="178,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn33}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh33}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde33}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt33}" />
+				</rect>
+				<rect depth="2" pos="212,-148" width="34" height="28">
+					<sprite globalopacitymod="0" depth="1" pos="0,0" width="32" height="26" sprite="menu_empty" color="214,160,40,110" type="sliced" visible="{tbmcdn34}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,255" visible="{tbmcdh34}" />
+					<sprite globalopacitymod="0" depth="2" pos="7,-3" width="20" height="20" sprite="ui_game_symbol_drop" color="200,20,20,90" visible="{tbmcde34}" />
+					<label depth="3" pos="0,-4" width="34" height="22" font_size="15" color="255,255,255,255" justify="center" text="{tbmcdt34}" />
+				</rect>
+				<label depth="2" pos="10,-182" width="234" height="46" font_size="14" color="232,226,212,255" text="{tbmcaltext}" />
+			</rect>
 		</window>
 	</append>
 	<insertAfter xpath="/windows/window[@name='ingameMenu']/grid[@name='buttons']/simplebutton[@name='btnHelp']">

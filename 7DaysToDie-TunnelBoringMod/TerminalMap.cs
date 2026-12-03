@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Text;
 using UnityEngine;
-using UnityEngine.Scripting;
 
 namespace TunnelBoringMod
 {
@@ -12,14 +11,16 @@ namespace TunnelBoringMod
     /// get hover, drag, wheel and press events, can the cursor be mapped to a world position exactly, and what does a full repaint cost. Opened with
     /// <c>tbm screen</c>. The readout panel shows the event counters and the paint time so they can be checked.
     /// </summary>
-    [Preserve]
-    public class XUiC_TbmMap : XUiController
+    internal sealed class TerminalMap
     {
-        public const string Group = "tbmMap";
-        private const int W = 900, H = 600;     // the picture, in pixels (the element shows it at its own size)
+        private const int W = 560, H = 400;     // the picture, in pixels (the element shows it at its own size)
+        private readonly XUiController root;
+        private readonly XUi xui;
+        private readonly Action closeLaptop;
 
-        /// <summary>The map picture once the window has been opened (the held laptop shows it on its screen).</summary>
-        public static Texture2D Shared;
+        public string CursorText { get { return cursorText; } }
+        public string ReadText { get { return readText; } }
+        public string StatusText { get { return statusText; } }
 
         private XUiV_Texture view;
         private XUiController viewController;
@@ -46,10 +47,12 @@ namespace TunnelBoringMod
         private string note = "";
         private XUiC_SimpleButton newBtn;
 
-        public override void Init()
+        public TerminalMap(XUiController root, XUi xui, Action closeLaptop)
         {
-            base.Init();
-            viewController = GetChildById("mapView");
+            this.root = root;
+            this.xui = xui;
+            this.closeLaptop = closeLaptop;
+            viewController = root.GetChildById("mapView");
             view = viewController != null ? viewController.ViewComponent as XUiV_Texture : null;
             if (viewController == null || view == null)
             {
@@ -71,12 +74,6 @@ namespace TunnelBoringMod
                 }
             };
 
-            var close = GetChildById("btnClose") as XUiC_SimpleButton;
-            if (close != null)
-            {
-                close.OnPressed += (_, _2) => xui.playerUI.windowManager.Close(WindowGroup);
-            }
-
             newBtn = Button("btnMapNew", NewPlanPressed);
             Button("btnMapPropose", () => Run(() => MapMenu.Propose(xui)));
             Button("btnMapNext", NextRoute);
@@ -88,7 +85,7 @@ namespace TunnelBoringMod
 
         private XUiC_SimpleButton Button(string id, Action press)
         {
-            var b = GetChildById(id) as XUiC_SimpleButton;
+            var b = root.GetChildById(id) as XUiC_SimpleButton;
             if (b != null)
             {
                 b.OnPressed += (_, _2) => press();
@@ -147,7 +144,7 @@ namespace TunnelBoringMod
                 var me = xui.playerUI.entityPlayer as EntityPlayerLocal;
                 if (SurveyFlight.Flying && me != null && !SurveyFlight.DroneAvailable(me))
                 {
-                    xui.playerUI.windowManager.Close(WindowGroup); // flown by the player: the view must be free
+                    closeLaptop(); // flown by the player: the view must be free
                 }
             });
             dirty = true;
@@ -225,20 +222,15 @@ namespace TunnelBoringMod
             overlay = true;
         }
 
-        public override void OnClose()
+        /// <summary>The map window was closed: a plan being placed is dropped.</summary>
+        public void Closed()
         {
-            base.OnClose();
             CancelPlacing();
-            if (TbmMode.ReturnToLaptop)
-            {
-                TbmMode.ReturnToLaptop = false;
-                TbmMode.PendingLaptop = true; // opened by TbmMode.Watch on the next frame
-            }
         }
 
-        public override void OnOpen()
+        /// <summary>The map window has just been shown: centre on the player the first time, and paint.</summary>
+        public void Opened()
         {
-            base.OnOpen();
             var me = xui.playerUI.entityPlayer;
             if (!placed && me != null)
             {
@@ -287,9 +279,8 @@ namespace TunnelBoringMod
             dirty = true;
         }
 
-        public override void Update(float _dt)
+        public void Update()
         {
-            base.Update(_dt);
             if (view == null)
             {
                 return;
@@ -350,7 +341,6 @@ namespace TunnelBoringMod
             }
 
             Describe();
-            RefreshBindings();
         }
 
         /// <summary>The world block under the cursor, snapped (Shift) to a 45 degree heading in steps of 10 m from the START.</summary>
@@ -480,7 +470,6 @@ namespace TunnelBoringMod
                 tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.MapSpike" };
                 pixels = new Color32[W * H];
                 view.Texture = tex;
-                Shared = tex;
             }
 
             var dark = new Color32(8, 14, 10, 255);
@@ -755,24 +744,6 @@ namespace TunnelBoringMod
 
             readText = s.ToString();
             statusText = note.Length > 0 ? note : "CLICK: PICK A PLAN    DRAG: PAN    WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
-        }
-
-        public override bool GetBindingValueInternal(ref string value, string bindingName)
-        {
-            switch (bindingName)
-            {
-                case "tbmmapcursor":
-                    value = cursorText;
-                    return true;
-                case "tbmmapread":
-                    value = readText;
-                    return true;
-                case "tbmmapstatus":
-                    value = statusText;
-                    return true;
-            }
-
-            return base.GetBindingValueInternal(ref value, bindingName);
         }
     }
 }

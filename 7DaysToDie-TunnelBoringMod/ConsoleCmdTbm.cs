@@ -385,8 +385,9 @@ namespace TunnelBoringMod
                             return;
                         }
 
-                        screenUser.PlayerUI.windowManager.Open(XUiC_TbmMap.Group, true);
-                        Say("Terminal map spike opened. Close the console (F1) to use it.");
+                        LaptopWindows.Show(6);
+                        screenUser.PlayerUI.windowManager.Open(XUiC_TbmLaptop.Group, true);
+                        Say("Laptop opened on the terminal map. Close the console (F1) to use it.");
                         return;
                     }
 

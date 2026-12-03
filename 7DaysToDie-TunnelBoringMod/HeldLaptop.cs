@@ -85,13 +85,13 @@ namespace TunnelBoringMod
             }
 
             var wm = me.PlayerUI != null ? me.PlayerUI.windowManager : null;
-            viewing = wm != null && (wm.IsWindowOpen(XUiC_TbmLaptop.Group) || wm.IsWindowOpen(XUiC_TbmMap.Group));
+            viewing = wm != null && wm.IsWindowOpen(XUiC_TbmLaptop.Group);
 
             hasFit = false;
             if (viewing)
             {
                 var xui = me.PlayerUI.xui;
-                var win = xui != null ? xui.GetWindow(wm.IsWindowOpen(XUiC_TbmLaptop.Group) ? "windowTbmLaptop" : "windowTbmMap") : null;
+                var win = xui != null ? xui.GetWindow("windowTbmLaptop") : null;
                 if (win != null && win.UiTransform != null)
                 {
                     // the laptop window has a fixed reference sprite (fitRef): the fit follows that, not whatever is showing, so a window dragged or maximized does not rescale the screen

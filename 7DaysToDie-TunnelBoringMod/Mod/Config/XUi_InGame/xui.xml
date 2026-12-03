@@ -9,8 +9,5 @@
 		<window_group name="tbmLaptop" defaultselected="btnOs">
 			<window name="windowTbmLaptop" />
 		</window_group>
-		<window_group name="tbmMap" defaultselected="btnClose">
-			<window name="windowTbmMap" />
-		</window_group>
 	</append>
 </configs>

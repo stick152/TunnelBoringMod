@@ -14,6 +14,8 @@ namespace TunnelBoringMod
         private readonly XUiController[] win = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] bg = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] pan = new XUiController[LaptopWindows.Count];
+        private readonly XUiController[] barItem = new XUiController[LaptopWindows.Count];
+        private readonly int[] barSlot = { -1, -1, -1, -1, -1, -1, -1 };
         private readonly int[] depthNow = new int[LaptopWindows.Count];
         private int dragWin = -1;
         private int logged;
@@ -30,6 +32,7 @@ namespace TunnelBoringMod
                 win[i] = root.GetChildById("win" + i);
                 bg[i] = root.GetChildById("bgWin" + i);
                 pan[i] = root.GetChildById("panWin" + i);
+                barItem[i] = root.GetChildById("barItem" + i);
                 depthNow[i] = LaptopWindows.BaseDepth + LaptopWindows.DepthStep * i;
                 FrontOnPress(win[i], a);
                 var hit = root.GetChildById("hitWin" + i);
@@ -137,6 +140,11 @@ namespace TunnelBoringMod
                 {
                     Rect r;
                     var a = LaptopWindows.Order[n];
+                    if (!LaptopWindows.Open[a] || LaptopWindows.Min[a])
+                    {
+                        continue;
+                    }
+
                     var got = ScreenRect(bg[a], out r);
                     if (logged < 8)
                     {
@@ -170,10 +178,28 @@ namespace TunnelBoringMod
                 }
             }
 
+            // the app section of the taskbar: the apps that are open or pinned, in the apps' own order, packed from the left
+            var slot = 0;
+            for (var i = 0; i < LaptopWindows.Count; i++)
+            {
+                if (!LaptopWindows.Open[i] && !LaptopDesktop.Pinned[i])
+                {
+                    continue;
+                }
+
+                if (barSlot[i] != slot && barItem[i] != null && barItem[i].ViewComponent != null)
+                {
+                    barItem[i].ViewComponent.Position = new Vector2i(LaptopWindows.BarFirst + LaptopWindows.BarStep * slot, -7);
+                    barSlot[i] = slot;
+                }
+
+                slot++;
+            }
+
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
                 var c = win[i];
-                if (c == null || c.ViewComponent == null || !LaptopWindows.Open[i])
+                if (c == null || c.ViewComponent == null || !LaptopWindows.Open[i] || LaptopWindows.Min[i])
                 {
                     continue;
                 }

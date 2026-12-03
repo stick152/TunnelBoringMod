@@ -10,14 +10,16 @@ namespace TunnelBoringMod
     public static class LaptopDesktop
     {
         public const int Count = 8;
-        public const int OriginX = 14, OriginY = -42, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
-        public const int MinX = -20, MaxX = 664, MinY = -566, MaxY = -30;
+        public const int OriginX = 14, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
+        public const int MinX = -20, MaxX = 664, MinY = -555, MaxY = 8;
 
         public static readonly string[] Names = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING", "MAP", "GAME MAP" };
         public static readonly int[] X = new int[Count];
         public static readonly int[] Y = new int[Count];
         public static readonly bool[] Shown = new bool[Count];
         public static bool Snap = true;
+        /// <summary>Apps pinned to the taskbar: shown there even when closed (only the first six apps, the ones that open in a window).</summary>
+        public static readonly bool[] Pinned = new bool[Count];
         /// <summary>How solid the app windows are, in tens of percent (2..10).</summary>
         public static int WinAlpha = 10;
 
@@ -157,6 +159,16 @@ namespace TunnelBoringMod
                 return true;
             }
 
+            if (key.StartsWith("barPin") && key.Length == 7)
+            {
+                var n = key[6] - '0';
+                if (n >= 0 && n < Count)
+                {
+                    Pinned[n] = v != 0;
+                    return true;
+                }
+            }
+
             if (key == "winAlpha")
             {
                 WinAlpha = Math.Max(2, Math.Min(v, 10));
@@ -177,6 +189,10 @@ namespace TunnelBoringMod
         {
             sb.Append("deskSnap\t").Append(Snap ? 1 : 0).Append('\n');
             sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
+            for (var i = 0; i < Count; i++)
+            {
+                sb.Append("barPin").Append(i).Append('\t').Append(Pinned[i] ? 1 : 0).Append('\n');
+            }
             for (var i = 0; i < Count; i++)
             {
                 sb.Append("deskX").Append(i).Append('\t').Append(X[i]).Append('\n');

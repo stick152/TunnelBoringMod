@@ -244,13 +244,13 @@ namespace TunnelBoringMod
             switch (kind)
             {
                 case 1:
-                    ctxText = new[] { "Open", "Hide from desktop" };
+                    ctxText = app < LaptopWindows.Count ? new[] { "Open", "Hide from desktop", PinText(app) } : new[] { "Open", "Hide from desktop" };
                     break;
                 case 2:
                     ctxText = new[] { "Arrange icons", "Sort by name", "Snap to grid: " + (LaptopDesktop.Snap ? "ON" : "OFF") };
                     break;
                 default:
-                    ctxText = new[] { "Open", LaptopDesktop.Shown[app] ? "Hide from desktop" : "Show on desktop" };
+                    ctxText = app < LaptopWindows.Count ? new[] { "Open", LaptopDesktop.Shown[app] ? "Hide from desktop" : "Show on desktop", PinText(app) } : new[] { "Open", LaptopDesktop.Shown[app] ? "Hide from desktop" : "Show on desktop" };
                     break;
             }
 
@@ -282,6 +282,11 @@ namespace TunnelBoringMod
             refresh();
         }
 
+        private static string PinText(int app)
+        {
+            return LaptopDesktop.Pinned[app] ? "Unpin from taskbar" : "Pin to taskbar";
+        }
+
         private void ChooseCtx(int k)
         {
             var kind = LaptopDesktop.CtxKind;
@@ -303,6 +308,10 @@ namespace TunnelBoringMod
             else if (k == 0)
             {
                 open(app);
+            }
+            else if (k == 2 && app < LaptopWindows.Count)
+            {
+                LaptopDesktop.Pinned[app] = !LaptopDesktop.Pinned[app];
             }
             else if (kind == 1 || LaptopDesktop.Shown[app])
             {

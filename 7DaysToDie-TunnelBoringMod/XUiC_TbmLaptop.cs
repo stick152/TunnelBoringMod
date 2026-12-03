@@ -22,6 +22,8 @@ namespace TunnelBoringMod
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
+        private TerminalMap map;                // the terminal map app (window 6)
+        private bool mapWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
         private static int carrierSel, allSel;
@@ -63,7 +65,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
-        private static bool FullOn { get { return LaptopWindows.Open[2] && !LaptopWindows.Settings[2] && LaptopWindows.DroneFull; } }
+        private static bool FullOn { get { return LaptopWindows.Open[2] && !LaptopWindows.Min[2] && !LaptopWindows.Settings[2] && LaptopWindows.DroneFull; } }
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
@@ -98,6 +100,143 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The plan the buttons work on: the one picked here, which is also the one the map works on.</summary>
+        /// <summary>A small cog (eight teeth and a hole), drawn into a texture, for the SETTINGS buttons.</summary>
+        private static Texture2D Cog()
+        {
+            const int n = 48;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.Cog" };
+            var px = new Color32[n * n];
+            var light = new Color32(232, 226, 212, 255);
+            var none = new Color32(0, 0, 0, 0);
+            for (var y = 0; y < n; y++)
+            {
+                for (var x = 0; x < n; x++)
+                {
+                    float dx = x - (n - 1) / 2f, dy = y - (n - 1) / 2f;
+                    var r = Mathf.Sqrt(dx * dx + dy * dy);
+                    var a = Mathf.Atan2(dy, dx);
+                    var tooth = Mathf.Abs(Mathf.Sin(a * 4f)) > 0.6f ? 1f : 0f; // eight teeth
+                    var edge = 15f + 6f * tooth;
+                    px[y * n + x] = r <= edge && r >= 6.5f ? light : none;
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false);
+            return tex;
+        }
+
+        private static bool GameTime(out int day, out int hour, out int minute)
+        {
+            day = hour = minute = 0;
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                return false;
+            }
+
+            day = GameUtils.WorldTimeToDays(world.worldTime);
+            hour = GameUtils.WorldTimeToHours(world.worldTime);
+            minute = GameUtils.WorldTimeToMinutes(world.worldTime);
+            return true;
+        }
+
+        /// <summary>The app bar's clock: the game day and the time of day.</summary>
+        private static string ClockText()
+        {
+            int d, h, m;
+            return GameTime(out d, out h, out m) ? "DAY " + d + "   " + h.ToString("00") + ":" + m.ToString("00") : "";
+        }
+
+        private const int CalCells = 35;   // five weeks of seven days
+
+        /// <summary>The first day on the calendar: the first day of the week (days 1 to 7, 8 to 14, ...) the current day is in.</summary>
+        private static int CalFirst(int today)
+        {
+            return (Mathf.Max(today, 1) - 1) / 7 * 7 + 1;
+        }
+
+        /// <summary>
+        /// Blood moons are a sandbox option: a frequency of 0 turns them off. The game keeps only the next day (BloodMoonDay); the ones after it are the
+        /// frequency apart, and with a range above 0 each is up to that many days later, so they are only estimates then.
+        /// </summary>
+        private static bool BloodMoonsOn()
+        {
+            return AIDirectorBloodMoonComponent.BloodMoonFrequency > 0;
+        }
+
+        private static bool HordeDay(int day, out bool exact)
+        {
+            exact = false;
+            var freq = AIDirectorBloodMoonComponent.BloodMoonFrequency;
+            var next = GameStats.GetInt(EnumGameStats.BloodMoonDay);
+            if (freq <= 0 || next <= 0 || day < next)
+            {
+                return false;
+            }
+
+            if (day == next)
+            {
+                exact = true;
+                return true;
+            }
+
+            if ((day - next) % freq != 0)
+            {
+                return false;
+            }
+
+            exact = AIDirectorBloodMoonComponent.BloodMoonRange <= 0;
+            return true;
+        }
+
+        /// <summary>One cell of the calendar grid: kind t is the day number, n today, h a horde night, e an estimated one.</summary>
+        private static string CalendarCell(char kind, int cell)
+        {
+            int d, h, m;
+            if (!LaptopWindows.CalendarOpen || cell < 0 || cell >= CalCells || !GameTime(out d, out h, out m))
+            {
+                return kind == 't' ? "" : "false";
+            }
+
+            var day = CalFirst(d) + cell;
+            bool exact;
+            var horde = HordeDay(day, out exact);
+            switch (kind)
+            {
+                case 't': return day.ToString();
+                case 'n': return day == d ? "true" : "false";
+                case 'h': return horde && exact ? "true" : "false";
+                default: return horde && !exact ? "true" : "false";
+            }
+        }
+
+        /// <summary>The line under the calendar: when the next horde night is, or that blood moons are off.</summary>
+        private static string CalendarText()
+        {
+            int d, h, m;
+            if (!LaptopWindows.CalendarOpen || !GameTime(out d, out h, out m))
+            {
+                return "";
+            }
+
+            if (!BloodMoonsOn())
+            {
+                return "Blood moons are turned off in this game's settings.";
+            }
+
+            var horde = GameStats.GetInt(EnumGameStats.BloodMoonDay);
+            var range = AIDirectorBloodMoonComponent.BloodMoonRange;
+            if (horde <= 0 || horde < d)
+            {
+                return "Next horde night: not scheduled yet.";
+            }
+
+            var days = horde - d;
+            var line = horde == d ? "HORDE NIGHT IS TODAY (day " + horde + ")." : "Next horde night: day " + horde + ", in " + days + (days == 1 ? " day." : " days.");
+            return line + (range > 0 ? "\nLater ones come every " + AIDirectorBloodMoonComponent.BloodMoonFrequency + " to " + (AIDirectorBloodMoonComponent.BloodMoonFrequency + range) + " days (shown faint)." : "");
+        }
+
         private static Plan Selected()
         {
             var active = ProjectRecords.ActivePlan;
@@ -308,8 +447,6 @@ namespace TunnelBoringMod
             btnPlanSurvey.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
-                SetText("btnAppSet" + i, LaptopWindows.Settings[i] ? "BACK" : "SETTINGS");
-                SetText("btnAppMax" + i, LaptopWindows.Max[i] ? "RESTORE" : "MAX");
             }
 
             var viewText = DroneCam.Active ? "CLOSE VIEW" : "OPEN VIEW";
@@ -446,12 +583,6 @@ namespace TunnelBoringMod
             });
             Press("btnOre", Survey.NextOre);
 
-            Action openMap = () =>
-            {
-                TbmMode.ReturnToLaptop = true;
-                xui.playerUI.windowManager.Close(WindowGroup);
-                xui.playerUI.windowManager.Open(XUiC_TbmMap.Group, true); // our own terminal map
-            };
             Action openGameMap = () =>
             {
                 TbmMode.ReturnToLaptop = true;
@@ -463,6 +594,8 @@ namespace TunnelBoringMod
             {
                 var a = i;
                 Press("btnAppClose" + i, () => LaptopWindows.Close(a));
+                Press("btnAppMin" + i, () => LaptopWindows.Min[a] = true);
+                Press("btnBar" + i, () => LaptopWindows.Taskbar(a));
                 Press("btnAppMax" + i, () =>
                 {
                     LaptopWindows.Max[a] = !LaptopWindows.Max[a];
@@ -474,6 +607,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            var clockHit = GetChildById("btnClockHit"); // a sprite, not a button
+            if (clockHit != null)
+            {
+                clockHit.OnPress += (_, b) =>
+                {
+                    LaptopWindows.CalendarOpen = !LaptopWindows.CalendarOpen;
+                    RefreshBindings();
+                };
+            }
+
             Press("btnOs", () =>
             {
                 var wasOpen = LaptopDesktop.StartOpen;
@@ -482,13 +625,9 @@ namespace TunnelBoringMod
             });
             desk = new LaptopDesktopUi(this, xui, app =>
             {
-                if (app < 6)
+                if (app < LaptopWindows.Count)
                 {
                     LaptopWindows.Show(app);
-                }
-                else if (app == 6)
-                {
-                    openMap();
                 }
                 else
                 {
@@ -500,6 +639,17 @@ namespace TunnelBoringMod
                 RefreshBindings();
             });
             wins = new LaptopWindowsUi(this, xui, desk);
+            map = new TerminalMap(this, xui, () => xui.playerUI.windowManager.Close(WindowGroup));
+            var cog = Cog();
+            for (var n = 1; n <= 3; n++)
+            {
+                var ico = GetChildById("icoSet" + n);
+                var tv = ico != null ? ico.ViewComponent as XUiV_Texture : null;
+                if (tv != null)
+                {
+                    tv.Texture = cog;
+                }
+            }
 
             Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : "flown by your drone", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Drone ? 2 : 1, v =>
             {
@@ -554,6 +704,25 @@ namespace TunnelBoringMod
             if (wins != null)
             {
                 wins.Update();
+            }
+
+            if (map != null)
+            {
+                var shown = LaptopWindows.Open[6] && !LaptopWindows.Min[6];
+                if (shown && !mapWasShown)
+                {
+                    map.Opened();
+                }
+                else if (!LaptopWindows.Open[6] && mapWasShown)
+                {
+                    map.Closed(); // a plan being placed is dropped
+                }
+
+                mapWasShown = shown || (LaptopWindows.Open[6] && mapWasShown);
+                if (shown)
+                {
+                    map.Update();
+                }
             }
 
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
@@ -684,6 +853,24 @@ namespace TunnelBoringMod
         {
             switch (bindingName)
             {
+                case "tbmmapcursor":
+                    value = map != null ? map.CursorText : "";
+                    return true;
+                case "tbmmapread":
+                    value = map != null ? map.ReadText : "";
+                    return true;
+                case "tbmmapstatus":
+                    value = map != null ? map.StatusText : "";
+                    return true;
+                case "tbmclock":
+                    value = ClockText();
+                    return true;
+                case "tbmcal":
+                    value = LaptopWindows.CalendarOpen ? "true" : "false";
+                    return true;
+                case "tbmcaltext":
+                    value = CalendarText();
+                    return true;
                 case "tbmmenu":
                     value = LaptopDesktop.StartOpen ? "true" : "false";
                     return true;
@@ -731,14 +918,30 @@ namespace TunnelBoringMod
                     return true;
             }
 
-            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '5')
+            int cell;
+            if (bindingName.Length > 6 && bindingName.StartsWith("tbmcd") && int.TryParse(bindingName.Substring(6), out cell))
+            {
+                value = CalendarCell(bindingName[5], cell);
+                return true;
+            }
+
+            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '6')
             {
                 var n = bindingName[bindingName.Length - 1] - '0';
                 var kind = bindingName.Substring(0, bindingName.Length - 1);
                 switch (kind)
                 {
                     case "tbmwin":
-                        value = LaptopWindows.Open[n] ? "true" : "false";
+                        value = LaptopWindows.Open[n] && !LaptopWindows.Min[n] ? "true" : "false";
+                        return true;
+                    case "tbmbar":
+                        value = LaptopWindows.Open[n] || LaptopDesktop.Pinned[n] ? "true" : "false";
+                        return true;
+                    case "tbmdim":
+                        value = !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
+                        return true;
+                    case "tbmlit":
+                        value = LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
                         return true;
                     case "tbmpage":
                         value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] && !(n == 2 && LaptopWindows.DroneFull) ? "true" : "false";

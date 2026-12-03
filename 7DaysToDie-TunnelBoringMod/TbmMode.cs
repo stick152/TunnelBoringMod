@@ -54,7 +54,7 @@ namespace TunnelBoringMod
                 var w = GameManager.Instance != null ? GameManager.Instance.World : null;
                 var p = w != null ? w.GetPrimaryPlayer() : null;
                 var u = p != null ? LocalPlayerUI.GetUIForPlayer(p) : null;
-                if (u != null && !u.windowManager.IsWindowOpen("map") && !u.windowManager.IsWindowOpen(XUiC_TbmMap.Group))
+                if (u != null && !u.windowManager.IsWindowOpen("map"))
                 {
                     u.windowManager.Open(XUiC_TbmLaptop.Group, true); // back to the laptop screen we came from
                 }
