@@ -18,6 +18,8 @@ namespace TunnelBoringMod
         private RenderTexture target;
         private EntityDrone drone;
         private float nextLog;
+        /// <summary>Metres behind the drone in third person (the + and - in the view's heading, or Follow distance in Settings).</summary>
+        public static float FollowDistance = 1.8f;
         public static bool ThirdPerson;                 // the view is from behind the drone, not from its eye
         public static KeyCode Key = KeyCode.F7;         // opens and closes the drone view (tbm drone key <name>)
         private bool closeRequested;
@@ -182,6 +184,7 @@ namespace TunnelBoringMod
 
         public static int MapBlocks = 256;     // blocks across the minimap: 64 to 1024 (zoom), always MapSize pixels
         private const int MinBlocks = 64, MaxBlocks = 1024;
+        public const float MinFollow = 0.5f, MaxFollow = 8f;
 
         private void RedrawMap()
         {
@@ -494,7 +497,7 @@ namespace TunnelBoringMod
                 var target = (drawn - real).magnitude < 3f ? drawn : real;
                 KeepBodyOn(real, drawn);
                 var behind = Quaternion.Euler(0f, yaw, 0f);
-                var want3 = target - behind * Vector3.forward * 1.8f + Vector3.up * 0.8f;
+                var want3 = target - behind * Vector3.forward * FollowDistance + Vector3.up * 0.8f;
                 if (!followSet || (want3 - followPos).magnitude > 20f)
                 {
                     followPos = want3;
@@ -581,11 +584,12 @@ namespace TunnelBoringMod
             }
 
             where.x = Mathf.Clamp(where.x, 0f, Mathf.Max(0f, Screen.width - w));
-            where.y = Mathf.Clamp(where.y, 0f, Mathf.Max(0f, Screen.height - h - Bar - (ShowMap ? w + 4f : 0f)));
+            where.y = Mathf.Clamp(where.y, 0f, Mathf.Max(0f, Screen.height - h - Bar - (ShowMap ? w + 4f + Bar : 0f)));
 
             // the title bar is the drag border: drag it to move the window; the place is kept for next time
             var bar = new Rect(where.x, where.y, w, Bar);
             var icons = new Rect(bar.xMax - 5 * 30f, bar.y, 5 * 30f, Bar);
+            var mapBar = new Rect(where.x, where.y + Bar + h + 4f, w, Bar); // the minimap's own header, with its zoom
             var e = Event.current;
             if (e.type == EventType.MouseDown && e.button == 0 && bar.Contains(e.mousePosition) && !icons.Contains(e.mousePosition))
             {
@@ -608,7 +612,7 @@ namespace TunnelBoringMod
             }
 
             GUI.DrawTexture(bar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0.1f, 0.1f, 0.1f, 0.85f), 0f, 0f);
-            GUI.Label(new Rect(bar.x + 4f, bar.y + 1f, bar.width - icons.width, Bar), "DRONE " + drone.entityId + "   (drag here)");
+            GUI.Label(new Rect(bar.x + 4f, bar.y + 1f, bar.width - icons.width, Bar), "DRONE " + drone.entityId + "   (drag here)   follow " + FollowDistance.ToString("0.0") + " m");
             var small = new GUIStyle(GUI.skin.button) { fontSize = 11, padding = new RectOffset(0, 0, 0, 0) };
             if (GUI.Button(new Rect(icons.x + 2f, icons.y + 1f, 28f, Bar - 2f), ThirdPerson ? "3rd" : "1st", small))
             {
@@ -622,14 +626,12 @@ namespace TunnelBoringMod
 
             if (GUI.Button(new Rect(icons.x + 62f, icons.y + 1f, 28f, Bar - 2f), "+", small))
             {
-                MapBlocks = Mathf.Max(MinBlocks, MapBlocks / 2); // zoom in: fewer blocks across
-                nextMap = 0f;
+                FollowDistance = Mathf.Min(MaxFollow, FollowDistance + 0.5f); // + : further behind the drone
             }
 
             if (GUI.Button(new Rect(icons.x + 92f, icons.y + 1f, 28f, Bar - 2f), "-", small))
             {
-                MapBlocks = Mathf.Min(MaxBlocks, MapBlocks * 2);
-                nextMap = 0f;
+                FollowDistance = Mathf.Max(MinFollow, FollowDistance - 0.5f); // - : closer
             }
 
             if (GUI.Button(new Rect(icons.x + 122f, icons.y + 1f, 28f, Bar - 2f), "X", small))
@@ -640,9 +642,23 @@ namespace TunnelBoringMod
             GUI.DrawTexture(new Rect(where.x, where.y + Bar, w, h), target, ScaleMode.StretchToFill, false);
             if (ShowMap && mapTex != null)
             {
-                var m = new Rect(where.x, where.y + Bar + h + 4f, w, w); // square, under the picture, as wide
+                GUI.DrawTexture(mapBar, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0f, new Color(0.1f, 0.1f, 0.1f, 0.85f), 0f, 0f);
+                GUI.Label(new Rect(mapBar.x + 4f, mapBar.y + 1f, mapBar.width - 70f, Bar), "MINIMAP   " + MapBlocks + " m across");
+                if (GUI.Button(new Rect(mapBar.xMax - 62f, mapBar.y + 1f, 28f, Bar - 2f), "+", small))
+                {
+                    MapBlocks = Mathf.Max(MinBlocks, MapBlocks / 2); // zoom in: fewer blocks across
+                    nextMap = 0f;
+                }
+
+                if (GUI.Button(new Rect(mapBar.xMax - 32f, mapBar.y + 1f, 28f, Bar - 2f), "-", small))
+                {
+                    MapBlocks = Mathf.Min(MaxBlocks, MapBlocks * 2);
+                    nextMap = 0f;
+                }
+
+                var m = new Rect(where.x, mapBar.yMax, w, w); // square, under its header, as wide as the picture
                 GUI.DrawTexture(m, mapTex, ScaleMode.StretchToFill, false);
-                GUI.Label(new Rect(m.x + 4f, m.y + 2f, 220f, 20f), "N   " + MapBlocks + " m across");
+                GUI.Label(new Rect(m.x + 4f, m.y + 2f, 40f, 20f), "N");
             }
         }
     }

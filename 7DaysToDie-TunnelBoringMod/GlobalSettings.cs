@@ -76,6 +76,7 @@ namespace TunnelBoringMod
                         case "droneMapBlocks": DroneCam.MapBlocks = Math.Max(64, Math.Min(v, 1024)); break;
                         case "droneAltitude": DroneLane.Clearance = Math.Max(10, Math.Min(v, 150)); break;
                         case "droneView": DroneCam.ViewChunks = Math.Max(2, Math.Min(v, 8)); break;
+                        case "droneFollow": DroneCam.FollowDistance = Math.Max(DroneCam.MinFollow, Math.Min(v / 10f, DroneCam.MaxFollow)); break;
                         case "dronePicture": DroneCam.PictureWidth = Math.Max(256, Math.Min(v, 1024)); break;
                         case "workAway": BoringJobs.KeepRunningAway = v != 0; break;
                     }
@@ -149,6 +150,7 @@ namespace TunnelBoringMod
                 sb.Append("droneMapBlocks\t").Append(DroneCam.MapBlocks).Append('\n');
                 sb.Append("droneAltitude\t").Append(Math.Round(DroneLane.Clearance)).Append('\n');
                 sb.Append("droneView\t").Append(DroneCam.ViewChunks).Append('\n');
+                sb.Append("droneFollow\t").Append(Mathf.RoundToInt(DroneCam.FollowDistance * 10f)).Append('\n');
                 sb.Append("dronePicture\t").Append(DroneCam.PictureWidth).Append('\n');
                 sb.Append("workAway\t").Append(BoringJobs.KeepRunningAway ? 1 : 0).Append('\n');
                 return sb.ToString();

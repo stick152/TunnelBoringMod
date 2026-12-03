@@ -369,9 +369,11 @@
 					<combobox depth="4" name="cbxView" pos="176,-273" width="300" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-304" width="170" height="28" font_size="19" text="Picture size" />
 					<combobox depth="4" name="cbxPic" pos="176,-303" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-334" width="170" height="28" font_size="19" text="Work while away" />
-					<combobox depth="4" name="cbxAway" pos="176,-333" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-372" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
+					<label depth="4" pos="0,-334" width="170" height="28" font_size="19" text="Follow distance" />
+					<combobox depth="4" name="cbxFollow" pos="176,-333" width="300" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-364" width="170" height="28" font_size="19" text="Work while away" />
+					<combobox depth="4" name="cbxAway" pos="176,-363" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-396" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
 				</rect>
 				<rect name="grpLaptop" depth="3" pos="192,-56" width="504" height="430" visible="{tbmtablaptop}">
 					<label depth="4" pos="0,0" width="476" height="24" font_size="21" color="214,160,40,255" text="Carried (closed) laptop" />

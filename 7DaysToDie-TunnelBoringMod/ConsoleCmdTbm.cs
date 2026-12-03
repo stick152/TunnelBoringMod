@@ -272,6 +272,16 @@ namespace TunnelBoringMod
 
                         Say("The drone view draws " + DroneCam.ViewChunks + " chunks each way. Usage: tbm drone view <2 to 8>");
                     }
+                    else if (verb == "follow")
+                    {
+                        float m;
+                        if (_params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out m))
+                        {
+                            DroneCam.FollowDistance = Mathf.Clamp(m, DroneCam.MinFollow, DroneCam.MaxFollow);
+                        }
+
+                        Say("The third-person view follows " + DroneCam.FollowDistance.ToString("0.0") + " m behind. Usage: tbm drone follow <0.5 to 8>");
+                    }
                     else if (verb == "size")
                     {
                         int px;
