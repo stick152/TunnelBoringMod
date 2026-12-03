@@ -306,16 +306,6 @@ namespace TunnelBoringMod
                     {
                         Say(DroneLane.Home(flyer));
                     }
-                    else if (verb == "key")
-                    {
-                        KeyCode newKey;
-                        if (_params.Count > 2 && System.Enum.TryParse(_params[2], true, out newKey))
-                        {
-                            DroneCam.Key = newKey;
-                        }
-
-                        Say("The key that opens and closes the drone view is " + DroneCam.Key + ". Usage: tbm drone key <KeyCode name, e.g. F7>");
-                    }
                     else if (verb == "map")
                     {
                         DroneCam.ShowMap = !(_params.Count > 2 && _params[2].ToLowerInvariant() == "off");

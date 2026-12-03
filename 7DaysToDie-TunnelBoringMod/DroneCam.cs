@@ -21,7 +21,6 @@ namespace TunnelBoringMod
         /// <summary>Metres behind the drone in third person (the + and - in the view's heading, or Follow distance in Settings).</summary>
         public static float FollowDistance = 1.8f;
         public static bool ThirdPerson;                 // the view is from behind the drone, not from its eye
-        public static KeyCode Key = KeyCode.F7;         // opens and closes the drone view (tbm drone key <name>)
         private bool closeRequested;
         private ChunkManager.ChunkObserver view;
         private bool occlusionWas, occlusionSet;
@@ -69,28 +68,6 @@ namespace TunnelBoringMod
             }
 
             return Show(who);
-        }
-
-        /// <summary>Every frame: the key that opens and closes the drone view (not while typing).</summary>
-        public static void KeyTick()
-        {
-            if (!Input.GetKeyDown(Key) || GameManager.Instance == null || GameManager.Instance.World == null)
-            {
-                return;
-            }
-
-            var me = GameManager.Instance.World.GetPrimaryPlayer();
-            var ui = me != null ? LocalPlayerUI.GetUIForPlayer(me) : null;
-            if (ui == null || ui.windowManager.IsInputActive())
-            {
-                return;
-            }
-
-            var said = Toggle(me);
-            if (said != null)
-            {
-                GameManager.ShowTooltip(me, said);
-            }
         }
 
         public static string Show(EntityPlayerLocal who)

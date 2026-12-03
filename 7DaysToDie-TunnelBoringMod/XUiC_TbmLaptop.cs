@@ -670,7 +670,6 @@ namespace TunnelBoringMod
             }
 
             s.Append("\nDrone view: " + (DroneCam.Active ? "open" : "closed") + ", " + (DroneCam.ThirdPerson ? "third" : "first") + " person, minimap " + (DroneCam.ShowMap ? "on, " + DroneCam.MapBlocks + " blocks across" : "off") + "\n");
-            s.Append("Key " + DroneCam.Key + " opens and closes the view; drag its title bar to move it.\n");
             s.Append("\nSurvey flight: " + (SurveyFlight.Flying ? "[ffc828]flying[-]" : "none") + "\n");
             return s.ToString();
         }
