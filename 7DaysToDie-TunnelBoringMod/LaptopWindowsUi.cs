@@ -132,6 +132,15 @@ namespace TunnelBoringMod
         {
             float kx, ky;
             var haveUnits = desk.UnitsPerPixel(out kx, out ky);
+            if (LaptopWindows.LaterApp >= 0 && Time.frameCount >= LaptopWindows.LaterFrame)
+            {
+                if (LaptopWindows.Open[LaptopWindows.LaterApp] && !LaptopWindows.Min[LaptopWindows.LaterApp])
+                {
+                    LaptopWindows.Front(LaptopWindows.LaterApp);
+                }
+
+                LaptopWindows.LaterApp = -1;
+            }
 
             if (Input.GetMouseButtonDown(0))
             {

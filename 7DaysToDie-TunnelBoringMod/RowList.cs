@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// A list of clickable rows for a laptop app, so each app does not hand-copy rows in XML and text blobs with Previous and Next buttons.
+    /// The XML has <c>Rows</c> row elements per list. Row i of list L is a button <c>btnRowLi</c> inside a rect shown by <c>{tbmrsLi}</c>, its text is
+    /// <c>{tbmrtLi}</c>, the outline of the chosen row is shown by <c>{tbmrhLi}</c> and the thin progress bar is filled by <c>{tbmrpLi}</c>
+    /// (L is a one digit list id, i a one digit row). <c>btnRowUpL</c> and <c>btnRowDnL</c> choose the row above and below. The owner supplies the rows, and
+    /// reads and sets the chosen index, so the list holds no choice of its own that could disagree with the rest of the app.
+    /// </summary>
+    internal sealed class RowList
+    {
+        public struct Row
+        {
+            public string Text;
+            /// <summary>0..1 fills the bar under the row; a negative number shows no bar.</summary>
+            public float Progress;
+        }
+
+        private static readonly RowList[] lists = new RowList[10];
+
+        public readonly int Id, Rows;
+        private readonly Func<List<Row>> source;
+        private readonly Func<int> getSel;
+        private readonly Action<int> setSel;
+        private List<Row> data = new List<Row>();
+        private int first, lastSel = -1;
+
+        public int Count { get { return data.Count; } }
+
+        public RowList(int id, int rows, Func<List<Row>> source, Func<int> getSel, Action<int> setSel)
+        {
+            Id = id;
+            Rows = rows;
+            this.source = source;
+            this.getSel = getSel;
+            this.setSel = setSel;
+            lists[id] = this;
+        }
+
+        /// <summary>Hooks the row buttons and the scroll buttons in the controller's tree. <paramref name="changed"/> runs after any click.</summary>
+        public void Wire(XUiController root, Action changed)
+        {
+            for (var i = 0; i < Rows; i++)
+            {
+                var slot = i;
+                var b = root.GetChildById("btnRow" + Id + i) as XUiC_SimpleButton;
+                if (b != null)
+                {
+                    b.OnPressed += (_, _2) =>
+                    {
+                        var at = first + slot;
+                        if (at < data.Count)
+                        {
+                            setSel(at);
+                            lastSel = at;
+                        }
+
+                        changed();
+                    };
+                }
+            }
+
+            var up = root.GetChildById("btnRowUp" + Id) as XUiC_SimpleButton;
+            if (up != null)
+            {
+                up.OnPressed += (_, _2) => { Step(-1); changed(); };
+            }
+
+            var dn = root.GetChildById("btnRowDn" + Id) as XUiC_SimpleButton;
+            if (dn != null)
+            {
+                dn.OnPressed += (_, _2) => { Step(1); changed(); };
+            }
+        }
+
+        /// <summary>The arrow buttons: choose the row above or below the chosen one (the list scrolls to follow it on the next refresh).</summary>
+        private void Step(int by)
+        {
+            if (data.Count == 0)
+            {
+                return;
+            }
+
+            var sel = getSel();
+            var at = sel < 0 ? (by > 0 ? 0 : data.Count - 1) : Math.Max(0, Math.Min(data.Count - 1, sel + by));
+            setSel(at);
+            lastSel = -2; // the list scrolls to the new choice on the next refresh
+        }
+
+        /// <summary>Reads the rows again, and scrolls to the chosen one if the choice moved since last time.</summary>
+        public void Refresh()
+        {
+            data = source() ?? new List<Row>();
+            var sel = getSel();
+            if (sel != lastSel)
+            {
+                lastSel = sel;
+                if (sel < first)
+                {
+                    first = sel;
+                }
+                else if (sel >= first + Rows)
+                {
+                    first = sel - Rows + 1;
+                }
+            }
+
+            first = Math.Max(0, Math.Min(first, Math.Max(0, data.Count - Rows)));
+        }
+
+        /// <summary>The line under the list: which rows are showing.</summary>
+        public string Range
+        {
+            get
+            {
+                if (data.Count <= Rows)
+                {
+                    return data.Count + (data.Count == 1 ? " row" : " rows");
+                }
+
+                return (first + 1) + " to " + Math.Min(data.Count, first + Rows) + " of " + data.Count;
+            }
+        }
+
+        /// <summary>Answers <c>tbmrs</c>, <c>tbmrt</c>, <c>tbmrh</c> and <c>tbmrp</c> bindings (seven characters: kind, list digit, row digit), and <c>tbmrangeL</c>.</summary>
+        public static bool Binding(ref string value, string name)
+        {
+            if (name.Length == 9 && name.StartsWith("tbmrange", StringComparison.Ordinal))
+            {
+                var rid = name[8] - '0';
+                value = rid >= 0 && rid < lists.Length && lists[rid] != null ? lists[rid].Range : "";
+                return true;
+            }
+
+            if (name.Length != 7 || !name.StartsWith("tbmr", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var kind = name[4];
+            var id = name[5] - '0';
+            var i = name[6] - '0';
+            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p') || id < 0 || id >= lists.Length || i < 0 || i > 9)
+            {
+                return false;
+            }
+
+            var l = lists[id];
+            var at = l != null ? l.first + i : -1;
+            var has = l != null && i < l.Rows && at < l.data.Count;
+            switch (kind)
+            {
+                case 's':
+                    value = has ? "true" : "false";
+                    break;
+                case 't':
+                    value = has ? l.data[at].Text : "";
+                    break;
+                case 'h':
+                    value = has && l.getSel() == at ? "true" : "false";
+                    break;
+                default:
+                    value = has && l.data[at].Progress > 0f ? Math.Min(1f, l.data[at].Progress).ToString("0.###", CultureInfo.InvariantCulture) : "0";
+                    break;
+            }
+
+            return true;
+        }
+    }
+}

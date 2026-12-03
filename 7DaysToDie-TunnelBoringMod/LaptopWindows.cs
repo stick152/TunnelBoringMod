@@ -10,8 +10,8 @@ namespace TunnelBoringMod
     public static class LaptopWindows
     {
         public const int Count = 7;
-        public static readonly float[] NativeW = { 720f, 720f, 720f, 720f, 720f, 720f, 780f };     // a window as laid out in windows.xml
-        public static readonly float[] NativeH = { 544f, 544f, 544f, 544f, 544f, 544f, 560f };
+        public static readonly float[] NativeW = { 720f, 880f, 720f, 720f, 720f, 720f, 780f };     // a window as laid out in windows.xml
+        public static readonly float[] NativeH = { 544f, 704f, 544f, 544f, 544f, 544f, 560f };
         public const float WinScale = 0.68f, MapWinScale = 0.8f;       // opened as a smaller window; maximized fills the screen (a little stretched)
         public const float ScreenLeft = -26f, ScreenRight = 748f, BarBottom = 20f, ScreenBottom = -619f;
         public const int BaseDepth = 60, DepthStep = 30;
@@ -43,12 +43,12 @@ namespace TunnelBoringMod
 
         public static float ScaleX(int a)
         {
-            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : a == 6 ? MapWinScale : WinScale;
+            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : a == 6 || a == 1 ? MapWinScale : WinScale;
         }
 
         public static float ScaleY(int a)
         {
-            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : a == 6 ? MapWinScale : WinScale;
+            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : a == 6 || a == 1 ? MapWinScale : WinScale;
         }
 
         /// <summary>Where the window's top left is, with the window kept on the screen and under the top bar (a maximized one sits in the middle).</summary>
@@ -79,7 +79,13 @@ namespace TunnelBoringMod
 
             Min[a] = false;
             Front(a);
+            // A press on a button in another window (GO TO IT in Everything) also fronts that window, after this runs: bring this one forward again a frame later.
+            LaterApp = a;
+            LaterFrame = UnityEngine.Time.frameCount + 1;
         }
+
+        public static int LaterApp = -1;
+        public static int LaterFrame;
 
         public static void Close(int a)
         {

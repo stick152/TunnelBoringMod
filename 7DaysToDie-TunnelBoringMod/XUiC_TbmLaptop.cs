@@ -27,6 +27,8 @@ namespace TunnelBoringMod
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
         private static int carrierSel, allSel;
+        private XUiC_TbmWindow carPanel;          // the carrier panel inside the Carriers app
+        private RowList carRows, planRows, allRows;   // the clickable rows of the Carriers, Plans and Everything apps
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
@@ -243,20 +245,6 @@ namespace TunnelBoringMod
             return active != null && active.HasEnd ? active : ProjectRecords.Plans.FindLast(p => p.HasEnd);
         }
 
-        private static void PickPlan(int step)
-        {
-            var n = ProjectRecords.Plans.Count;
-            if (n == 0)
-            {
-                return;
-            }
-
-            var current = ProjectRecords.ActivePlan;
-            var at = current != null ? ProjectRecords.Plans.IndexOf(current) : n - 1;
-            ProjectRecords.SelectPlan(ProjectRecords.Plans[((at + step) % n + n) % n]);
-            RouteMap.Invalidate();
-        }
-
         private void NextRoute()
         {
             var count = RoutePreview.Alts.Count;
@@ -294,15 +282,6 @@ namespace TunnelBoringMod
         {
             var list = Carriers();
             return list.Count == 0 ? null : list[Mathf.Clamp(carrierSel, 0, list.Count - 1)];
-        }
-
-        private static void PickCarrier(int step)
-        {
-            var n = Carriers().Count;
-            if (n > 0)
-            {
-                carrierSel = ((Mathf.Clamp(carrierSel, 0, n - 1) + step) % n + n) % n;
-            }
         }
 
         /// <summary>One thing the player has deployed or planned, for the Everything tab: where it lives (the tab) and what to select there.</summary>
@@ -383,15 +362,6 @@ namespace TunnelBoringMod
             });
         }
 
-        private void PickItem(int step)
-        {
-            var n = Items().Count;
-            if (n > 0)
-            {
-                allSel = ((Mathf.Clamp(allSel, 0, n - 1) + step) % n + n) % n;
-            }
-        }
-
         /// <summary>GO TO: jump to the tab the chosen item belongs to, with it selected there.</summary>
         private void GoToItem()
         {
@@ -422,24 +392,22 @@ namespace TunnelBoringMod
             LaptopWindows.Settings[it.Tab] = false;
         }
 
-        private string AllText()
+        /// <summary>The rows of the Everything app: every plan, carrier, drone and survey that matches the search.</summary>
+        private List<RowList.Row> AllRows()
         {
             var list = Items();
-            if (list.Count == 0)
+            if (list.Count > 0)
             {
-                return (txtSearch != null && txtSearch.Text.Length > 0 ? "Nothing matches that." : "Nothing planned or deployed yet.") + "\n";
+                allSel = Mathf.Clamp(allSel, 0, list.Count - 1);
             }
 
-            allSel = Mathf.Clamp(allSel, 0, list.Count - 1);
-            var first = allSel / PerPage * PerPage;
-            var s = new StringBuilder();
-            for (var i = first; i < Mathf.Min(list.Count, first + PerPage); i++)
-            {
-                s.Append((i == allSel ? "[ffffff]> [-]" : "   ") + list[i].Text + "\n");
-            }
+            return list.ConvertAll(it => new RowList.Row { Text = it.Text, Progress = -1f });
+        }
 
-            s.Append("\n" + (allSel + 1) + " of " + list.Count + (list.Count > PerPage ? "   (page " + (first / PerPage + 1) + " of " + ((list.Count + PerPage - 1) / PerPage) + ")" : ""));
-            return s.ToString();
+        /// <summary>The line under the Everything list when nothing is in it.</summary>
+        private string AllText()
+        {
+            return Items().Count > 0 ? "" : txtSearch != null && txtSearch.Text.Length > 0 ? "Nothing matches that." : "Nothing planned or deployed yet.";
         }
 
         private void Captions()
@@ -504,8 +472,9 @@ namespace TunnelBoringMod
                 };
             }
 
-            Press("btnAllPrev", () => PickItem(-1));
-            Press("btnAllNext", () => PickItem(1));
+            allRows = new RowList(5, 7, AllRows, () => allSel, n => allSel = n);
+            allRows.Wire(this, () => { allRows.Refresh(); Captions(); RefreshBindings(); });
+            allRows.Refresh();
             Press("btnAllGo", GoToItem);
 
             btnDroneView = (XUiC_SimpleButton)GetChildById("btnDroneView");
@@ -514,42 +483,21 @@ namespace TunnelBoringMod
             btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
             btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
 
-            Press("btnPlanPrev", () => PickPlan(-1));
-            Press("btnPlanNext", () => PickPlan(1));
+            planRows = new RowList(0, 7, PlanRows, () => ProjectRecords.ActivePlan != null ? ProjectRecords.Plans.IndexOf(ProjectRecords.ActivePlan) : -1, n =>
+            {
+                ProjectRecords.SelectPlan(ProjectRecords.Plans[n]);
+                RouteMap.Invalidate();
+            });
+            planRows.Wire(this, () => { planRows.Refresh(); Captions(); RefreshBindings(); });
+            planRows.Refresh();
             Press("btnPlanRoute", () => { if (Selected() != null) { MapMenu.Propose(xui); } });
             Press("btnPlanAlt", NextRoute);
             Press("btnPlanSurvey", () => { if (Selected() != null || SurveyFlight.Flying) { MapMenu.RunSurvey(xui); } });
             Press("btnPlanUse", () => { if (Selected() != null) { MapMenu.UseRoute(xui); } });
-            Press("btnCarPrev", () => PickCarrier(-1));
-            Press("btnCarNext", () => PickCarrier(1));
-            Press("btnCarStop", () =>
-            {
-                var c = SelectedCarrier();
-                if (c != null)
-                {
-                    BoringService.RequestStop(new Vector3i(c.position), c.entityId);
-                    Say("Stop sent to carrier " + c.entityId + ".");
-                }
-            });
-            Press("btnCarResume", () =>
-            {
-                var c = SelectedCarrier();
-                if (c != null)
-                {
-                    BoringService.RequestHalted(new Vector3i(c.position), Player, c.entityId, 2);
-                    Say("Resume sent to carrier " + c.entityId + ".");
-                }
-            });
-            Press("btnCarOpen", () =>
-            {
-                var c = SelectedCarrier();
-                if (c != null)
-                {
-                    xui.playerUI.windowManager.Close(WindowGroup);
-                    XUiC_TbmWindow.OpenCarrier(Player, c);
-                    ReturnHere = true; // closing the carrier's panel brings the laptop back
-                }
-            });
+            carRows = new RowList(1, 8, CarrierRows, () => carrierSel, n => carrierSel = n);
+            carRows.Wire(this, () => { carRows.Refresh(); Captions(); RefreshBindings(); });
+            carRows.Refresh();
+            carPanel = GetChildById("pnlCarrier") as XUiC_TbmWindow;
 
             droneWinView = TextureView(GetChildById("droneWinView"));
             droneWinMap = TextureView(GetChildById("droneWinMap"));
@@ -727,6 +675,15 @@ namespace TunnelBoringMod
 
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
+            if (carPanel != null && LaptopWindows.Open[1] && !LaptopWindows.Min[1])
+            {
+                var chosen = SelectedCarrier();
+                if (chosen != null && XUiC_TbmWindow.CarrierId != chosen.entityId)
+                {
+                    carPanel.Attach(Player, chosen); // also after the carrier's own window was used on another one
+                }
+            }
+
             if (LaptopWindows.Open[2] && !LaptopWindows.Settings[2])
             {
                 // the drone app shows the picture and the minimap here
@@ -743,6 +700,13 @@ namespace TunnelBoringMod
             {
                 refreshAt = Time.time;
                 Captions();
+                if (carRows != null)
+                {
+                    carRows.Refresh();
+                    planRows.Refresh();
+                    allRows.Refresh();
+                }
+
                 RefreshBindings(); // distances and states follow the world
             }
         }
@@ -752,50 +716,70 @@ namespace TunnelBoringMod
             return Mathf.RoundToInt(p.x) + ", " + Mathf.RoundToInt(p.z);
         }
 
+        private static string PlanLine(Plan p)
+        {
+            var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
+            return "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
+        }
+
+        /// <summary>The rows of the Plans app: one per plan.</summary>
+        private static List<RowList.Row> PlanRows()
+        {
+            return ProjectRecords.Plans.ConvertAll(p => new RowList.Row { Text = PlanLine(p), Progress = -1f });
+        }
+
+        /// <summary>The details of the plan chosen in the list: where it runs and what routes are worked out.</summary>
         private string PlansText()
         {
             if (ProjectRecords.Plans.Count == 0)
             {
-                return "No plans yet.\n\nOpen the map, right click and choose NEW PLAN to set the start, then PLAN END.";
+                return "No plans yet.\n\nOpen the Map app, right click and choose NEW PLAN to set the start, then PLAN END.";
+            }
+
+            var chosen = ProjectRecords.ActivePlan;
+            if (chosen == null)
+            {
+                return "Pick a plan from the list.";
             }
 
             var s = new StringBuilder();
-            var chosen = ProjectRecords.ActivePlan;
-            foreach (var p in ProjectRecords.Plans)
+            s.Append(PlanLine(chosen) + "\nfrom " + chosen.Start.x + ", " + chosen.Start.z + (chosen.HasEnd ? " to " + chosen.End.x + ", " + chosen.End.z : ""));
+            if (chosen.HasEnd)
             {
-                var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
-                s.Append((p == chosen ? "[ffffff]> [-]" : "   ") + "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]  " + p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + "\n");
-                s.Append("   from " + p.Start.x + ", " + p.Start.z + (p.HasEnd ? " to " + p.End.x + ", " + p.End.z : "") + (p.Id == Survey.PlanId && Survey.Has ? "   (surveyed)" : "") + "\n");
-            }
-
-            if (chosen != null && chosen.HasEnd)
-            {
-                s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes for " + chosen.Name + ": " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : "No routes worked out for " + chosen.Name + " yet: PLAN ROUTE."));
+                s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes: " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : "No routes worked out yet: PLAN ROUTE."));
             }
 
             return s.ToString();
         }
 
-        private string CarriersText()
+        /// <summary>The rows of the Carriers app: one per carrier in the world, with its distance and a short state, and a bar for the program's progress.</summary>
+        private List<RowList.Row> CarrierRows()
         {
-            var world = GameManager.Instance.World;
+            var rows = new List<RowList.Row>();
             var me = Player;
-            if (world == null || me == null)
-            {
-                return "";
-            }
-
-            var s = new StringBuilder();
-            var sel = SelectedCarrier();
             foreach (var v in Carriers())
             {
                 float progress;
                 var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
                 var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
-                s.Append((v == sel ? "[ffffff]> [-]" : "   ") + "[ffc828]Carrier " + v.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, at " + Pos(v.position) + ", height " + Mathf.RoundToInt(v.position.y) + "\n");
-                s.Append("      " + (live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle") + "\n");
+                var state = live.Length > 0 ? live.Split(' ')[0] + (progress > 0f ? "  " + Mathf.RoundToInt(progress * 100f) + "%" : "") : halted.Length > 0 ? halted.Split(' ')[0].ToUpperInvariant() : "idle";
+                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m" : "";
+                rows.Add(new RowList.Row { Text = "[ffc828]Carrier " + v.entityId + "[-]   " + away + "\n" + state, Progress = live.Length > 0 ? progress : -1f });
             }
 
+            return rows;
+        }
+
+        /// <summary>The note under the carrier list: none in the world, or how many are not loaded.</summary>
+        private string CarriersText()
+        {
+            var s = new StringBuilder();
+            if (Carriers().Count == 0)
+            {
+                s.Append("No carrier in the world.");
+            }
+
+            var unloaded = 0;
             var vm = VehicleManager.Instance;
             if (vm != null)
             {
@@ -804,12 +788,17 @@ namespace TunnelBoringMod
                     EntityClass ec;
                     if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
                     {
-                        s.Append("   [ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos) + " (comes back when the ground round it is loaded)\n");
+                        unloaded++;
                     }
                 }
             }
 
-            return s.Length == 0 ? "No carrier in the world." : s.ToString() + "\nOpen a carrier's own panel (P or X on it) to run a program.";
+            if (unloaded > 0)
+            {
+                s.Append((s.Length > 0 ? " " : "") + unloaded + (unloaded == 1 ? " more is" : " more are") + " not loaded (back when the ground round them is).");
+            }
+
+            return s.ToString();
         }
 
         private string DroneStatus()
@@ -861,6 +850,9 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmmapstatus":
                     value = map != null ? map.StatusText : "";
+                    return true;
+                case "tbmcarhas":
+                    value = SelectedCarrier() != null ? "true" : "false";
                     return true;
                 case "tbmclock":
                     value = ClockText();
@@ -922,6 +914,11 @@ namespace TunnelBoringMod
             if (bindingName.Length > 6 && bindingName.StartsWith("tbmcd") && int.TryParse(bindingName.Substring(6), out cell))
             {
                 value = CalendarCell(bindingName[5], cell);
+                return true;
+            }
+
+            if (RowList.Binding(ref value, bindingName))
+            {
                 return true;
             }
 

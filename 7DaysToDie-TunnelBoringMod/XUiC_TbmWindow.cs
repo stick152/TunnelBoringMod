@@ -33,6 +33,25 @@ namespace TunnelBoringMod
         public static void QueueProgram(int carrier, string text)
         {
             carrierPrograms[carrier] = text;
+            if (hostedPanel != null && carrierId == carrier)
+            {
+                hostedPanel.LoadText(text, true); // the panel in the laptop is already open at that carrier
+            }
+        }
+
+        private bool hosted;                              // this panel is inside the laptop (the Carriers app), not its own window
+        private static XUiC_TbmWindow hostedPanel;
+
+        /// <summary>The entity id of the carrier the panel works on (0 = a console block).</summary>
+        public static int CarrierId { get { return carrierId; } }
+
+        /// <summary>The laptop's Carriers app points the panel it holds at a carrier (the panel is never opened or closed there, so this is its OnOpen).</summary>
+        public void Attach(EntityPlayerLocal player, EntityVehicle vehicle)
+        {
+            carrierId = vehicle.entityId;
+            consolePos = new Vector3i(vehicle.position);
+            opener = player;
+            LoadForCarrier();
         }
 
         private int sel = -1;
@@ -151,6 +170,15 @@ namespace TunnelBoringMod
         public override void Init()
         {
             base.Init();
+            for (var up = Parent; up != null; up = up.Parent)
+            {
+                if (up is XUiC_TbmLaptop)
+                {
+                    hosted = true;
+                    hostedPanel = this;
+                }
+            }
+
             program = (XUiC_TextInput)GetChildById("txtProgram");
             presetName = (XUiC_TextInput)GetChildById("txtPresetName");
             projectName = (XUiC_TextInput)GetChildById("txtProjectName");
@@ -369,12 +397,23 @@ namespace TunnelBoringMod
         public override void OnClose()
         {
             base.OnClose();
-            XUiC_TbmLaptop.PanelClosed();
+            if (!hosted)
+            {
+                XUiC_TbmLaptop.PanelClosed();
+            }
         }
 
         public override void OnOpen()
         {
             base.OnOpen();
+            if (!hosted)
+            {
+                LoadForCarrier();
+            }
+        }
+
+        private void LoadForCarrier()
+        {
             status = "";
             selectedRoot = 0;
             ApplyMachine();
@@ -441,7 +480,7 @@ namespace TunnelBoringMod
 
         // ---- the Records tab: projects, their alignments and chainage ----
 
-        private const int RecRows = 4;
+        private const int RecRows = 3;
         private static string recSel = "";
         private static int recPage;
 
@@ -528,7 +567,7 @@ namespace TunnelBoringMod
                 }
 
                 total++;
-                if (shown >= 4)
+                if (shown >= 2)
                 {
                     continue;
                 }
@@ -545,7 +584,7 @@ namespace TunnelBoringMod
             }
             else if (total > shown)
             {
-                lines.Add("... and " + (total - shown) + " more (F1: tbm records)");
+                lines.Add("... and " + (total - shown) + " more (tbm records)");
             }
 
             return string.Join("\n", lines.ToArray());
@@ -909,6 +948,11 @@ namespace TunnelBoringMod
         public override void Update(float _dt)
         {
             base.Update(_dt);
+            if (hosted && !(LaptopWindows.Open[1] && !LaptopWindows.Min[1] && !LaptopWindows.Settings[1]))
+            {
+                return; // the Carriers app is not on show
+            }
+
             HoldRepeat(_dt);
             if (Time.time - refreshAt > 1f)
             {
@@ -935,7 +979,11 @@ namespace TunnelBoringMod
 
         private void Hook(string name, Action action)
         {
-            ((XUiC_SimpleButton)GetChildById(name)).OnPressed += (_, _2) => action();
+            var b = GetChildById(name) as XUiC_SimpleButton;
+            if (b != null) // the panel inside the laptop has no CLOSE button
+            {
+                b.OnPressed += (_, _2) => action();
+            }
         }
 
         private static string LenText(long v)
