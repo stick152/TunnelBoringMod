@@ -1,0 +1,343 @@
+using System;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// The laptop desktop's behaviour: drag icons, the start menu and the context menus (right-click). The widgets are in windows.xml
+    /// (grpIc0..7 with hitIc0..7, grpStart with hitSm0..9, grpCtx with hitCtx0..2, deskBack behind everything); this moves and shows them.
+    /// </summary>
+    internal sealed class LaptopDesktopUi
+    {
+        private const float DeskW = 774f, DeskH = 658f, DeskLeft = -26f, DeskTop = 20f; // the desktop backdrop in desktop units
+        private static readonly Color32 Clear = new Color32(0, 0, 0, 2), Lit = new Color32(255, 255, 255, 60);
+
+        private readonly XUiController root;
+        private readonly XUi xui;
+        private readonly Action<int> open;
+        private readonly Action shutdown;
+        private readonly Action refresh;
+        private readonly XUiController back;
+        private readonly XUiView[] icon = new XUiView[LaptopDesktop.Count];
+        private readonly XUiV_Label[] ctxLabel = new XUiV_Label[3];
+        private readonly XUiView[] ctxHit = new XUiView[3];
+        private readonly XUiView[] ctxLabelView = new XUiView[3];
+        private XUiView ctxRect, ctxBg;
+        private XUiV_Label snapLabel;
+        private int dragApp = -1;
+        private Vector2 dragMouse;
+        private int dragX, dragY;
+        private float ignoreClicksUntil;
+        private string[] ctxText = new string[0];
+
+        public LaptopDesktopUi(XUiController root, XUi xui, Action<int> open, Action shutdown, Action refresh)
+        {
+            this.root = root;
+            this.xui = xui;
+            this.open = open;
+            this.shutdown = shutdown;
+            this.refresh = refresh;
+
+            back = root.GetChildById("deskBack");
+            if (back != null)
+            {
+                back.OnPress += (_, b) => CloseMenus();
+                back.OnRightPress += (_, b) => ShowCtx(2, -1);
+            }
+
+            for (var i = 0; i < LaptopDesktop.Count; i++)
+            {
+                var app = i;
+                var group = root.GetChildById("grpIc" + i);
+                icon[i] = group != null ? group.ViewComponent : null;
+                var hit = root.GetChildById("hitIc" + i);
+                if (hit == null)
+                {
+                    continue;
+                }
+
+                Highlight(hit);
+                hit.OnPress += (_, b) =>
+                {
+                    if (Time.unscaledTime < ignoreClicksUntil)
+                    {
+                        return; // the button came up after a drag: it was a move, not a click
+                    }
+
+                    CloseMenus();
+                    open(app);
+                };
+                hit.OnRightPress += (_, b) => ShowCtx(1, app);
+                hit.OnDrag += (_, type, delta) =>
+                {
+                    if (type == EDragType.DragStart && Input.GetMouseButton(0))
+                    {
+                        CloseMenus();
+                        dragApp = app;
+                        dragMouse = Input.mousePosition;
+                        dragX = LaptopDesktop.X[app];
+                        dragY = LaptopDesktop.Y[app];
+                    }
+                    else if (type == EDragType.DragEnd)
+                    {
+                        EndDrag();
+                    }
+                };
+            }
+
+            for (var k = 0; k < 10; k++)
+            {
+                var row = k;
+                var hit = root.GetChildById("hitSm" + k);
+                if (hit == null)
+                {
+                    continue;
+                }
+
+                Highlight(hit);
+                hit.OnPress += (_, b) =>
+                {
+                    if (row < LaptopDesktop.Count)
+                    {
+                        CloseMenus();
+                        open(row);
+                    }
+                    else if (row == 8)
+                    {
+                        LaptopDesktop.Snap = !LaptopDesktop.Snap;
+                        if (LaptopDesktop.Snap)
+                        {
+                            LaptopDesktop.SnapAll();
+                        }
+                    }
+                    else
+                    {
+                        CloseMenus();
+                        shutdown();
+                    }
+
+                    refresh();
+                };
+                if (row < LaptopDesktop.Count)
+                {
+                    hit.OnRightPress += (_, b) => ShowCtx(3, row);
+                }
+            }
+
+            var snap = root.GetChildById("lblSm8");
+            snapLabel = snap != null ? snap.ViewComponent as XUiV_Label : null;
+
+            var ctx = root.GetChildById("grpCtx");
+            ctxRect = ctx != null ? ctx.ViewComponent : null;
+            var bg = root.GetChildById("ctxBg");
+            ctxBg = bg != null ? bg.ViewComponent : null;
+            for (var k = 0; k < 3; k++)
+            {
+                var row = k;
+                var lbl = root.GetChildById("lblCtx" + k);
+                ctxLabelView[k] = lbl != null ? lbl.ViewComponent : null;
+                ctxLabel[k] = ctxLabelView[k] as XUiV_Label;
+                var hit = root.GetChildById("hitCtx" + k);
+                ctxHit[k] = hit != null ? hit.ViewComponent : null;
+                if (hit != null)
+                {
+                    Highlight(hit);
+                    hit.OnPress += (_, b) => ChooseCtx(row);
+                }
+            }
+        }
+
+        private static void Highlight(XUiController hit)
+        {
+            hit.OnHover += (_, over) =>
+            {
+                var sprite = hit.ViewComponent as XUiV_Sprite;
+                if (sprite != null)
+                {
+                    sprite.Color = over ? Lit : Clear;
+                }
+            };
+        }
+
+        public void CloseMenus()
+        {
+            LaptopDesktop.StartOpen = false;
+            LaptopDesktop.CtxKind = 0;
+        }
+
+        private void EndDrag()
+        {
+            if (dragApp < 0)
+            {
+                return;
+            }
+
+            if (LaptopDesktop.Snap)
+            {
+                LaptopDesktop.SnapIcon(dragApp);
+            }
+
+            dragApp = -1;
+            ignoreClicksUntil = Time.unscaledTime + 0.3f;
+            refresh();
+        }
+
+        /// <summary>The backdrop's rectangle on the screen, in pixels (min is the bottom left).</summary>
+        private bool BackRect(out Vector2 min, out Vector2 size)
+        {
+            min = size = Vector2.zero;
+            if (back == null || back.ViewComponent == null || back.ViewComponent.UiTransform == null)
+            {
+                return false;
+            }
+
+            var b = xui.GetXUiWindowScreenBounds(back.ViewComponent.UiTransform);
+            min = new Vector2(b.min.x, b.min.y);
+            size = new Vector2(b.max.x - b.min.x, b.max.y - b.min.y);
+            return size.x > 1f && size.y > 1f;
+        }
+
+        /// <summary>The mouse in desktop units (left to right, y going down as negative).</summary>
+        private bool MouseInDesk(out float x, out float y)
+        {
+            x = y = 0f;
+            Vector2 min, size;
+            if (!BackRect(out min, out size))
+            {
+                return false;
+            }
+
+            var m = (Vector2)Input.mousePosition;
+            x = DeskLeft + (m.x - min.x) / size.x * DeskW;
+            y = DeskTop - (1f - (m.y - min.y) / size.y) * DeskH;
+            return true;
+        }
+
+        private void ShowCtx(int kind, int app)
+        {
+            float mx, my;
+            if (!MouseInDesk(out mx, out my))
+            {
+                return;
+            }
+
+            var keepStart = kind == 3;
+            CloseMenus();
+            LaptopDesktop.StartOpen = keepStart;
+            LaptopDesktop.CtxKind = kind;
+            LaptopDesktop.CtxApp = app;
+            switch (kind)
+            {
+                case 1:
+                    ctxText = new[] { "Open", "Hide from desktop" };
+                    break;
+                case 2:
+                    ctxText = new[] { "Arrange icons", "Sort by name", "Snap to grid: " + (LaptopDesktop.Snap ? "ON" : "OFF") };
+                    break;
+                default:
+                    ctxText = new[] { "Open", LaptopDesktop.Shown[app] ? "Hide from desktop" : "Show on desktop" };
+                    break;
+            }
+
+            var h = 8 + 30 * ctxText.Length;
+            var x = Mathf.Clamp(mx, DeskLeft, DeskLeft + DeskW - 190f);
+            var y = Mathf.Clamp(my, DeskTop - DeskH + h, DeskTop);
+            if (ctxRect != null)
+            {
+                ctxRect.Position = new Vector2i(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
+            }
+
+            if (ctxBg != null)
+            {
+                ctxBg.Size = new Vector2i(190, h);
+            }
+
+            for (var k = 0; k < 3; k++)
+            {
+                var on = k < ctxText.Length;
+                if (ctxLabel[k] != null)
+                {
+                    ctxLabel[k].Text = on ? ctxText[k] : "";
+                }
+
+                if (ctxLabelView[k] != null) { ctxLabelView[k].IsVisible = on; }
+                if (ctxHit[k] != null) { ctxHit[k].IsVisible = on; }
+            }
+
+            refresh();
+        }
+
+        private void ChooseCtx(int k)
+        {
+            var kind = LaptopDesktop.CtxKind;
+            var app = LaptopDesktop.CtxApp;
+            CloseMenus();
+            if (kind == 2)
+            {
+                if (k == 0) { LaptopDesktop.Arrange(false); }
+                else if (k == 1) { LaptopDesktop.Arrange(true); }
+                else
+                {
+                    LaptopDesktop.Snap = !LaptopDesktop.Snap;
+                    if (LaptopDesktop.Snap)
+                    {
+                        LaptopDesktop.SnapAll();
+                    }
+                }
+            }
+            else if (k == 0)
+            {
+                open(app);
+            }
+            else if (kind == 1 || LaptopDesktop.Shown[app])
+            {
+                LaptopDesktop.Hide(app);
+            }
+            else
+            {
+                LaptopDesktop.Show(app);
+                if (LaptopDesktop.Snap)
+                {
+                    LaptopDesktop.SnapIcon(app);
+                }
+            }
+
+            refresh();
+        }
+
+        /// <summary>Every frame while the desktop shows: carry a dragged icon, keep the icons where they belong.</summary>
+        public void Update()
+        {
+            if (dragApp >= 0)
+            {
+                Vector2 min, size;
+                if (!Input.GetMouseButton(0))
+                {
+                    EndDrag();
+                }
+                else if (BackRect(out min, out size))
+                {
+                    var m = (Vector2)Input.mousePosition - dragMouse;
+                    LaptopDesktop.X[dragApp] = Mathf.Clamp(dragX + Mathf.RoundToInt(m.x / size.x * DeskW), LaptopDesktop.MinX, LaptopDesktop.MaxX);
+                    LaptopDesktop.Y[dragApp] = Mathf.Clamp(dragY + Mathf.RoundToInt(m.y / size.y * DeskH), LaptopDesktop.MinY, LaptopDesktop.MaxY);
+                }
+            }
+
+            for (var i = 0; i < LaptopDesktop.Count; i++)
+            {
+                if (icon[i] == null)
+                {
+                    continue;
+                }
+
+                icon[i].IsVisible = LaptopDesktop.Shown[i];
+                icon[i].Position = new Vector2i(LaptopDesktop.X[i], LaptopDesktop.Y[i]);
+            }
+
+            if (snapLabel != null)
+            {
+                snapLabel.Text = "Snap icons to grid: " + (LaptopDesktop.Snap ? "ON" : "OFF");
+            }
+        }
+    }
+}

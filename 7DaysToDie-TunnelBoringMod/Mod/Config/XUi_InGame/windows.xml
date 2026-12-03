@@ -292,6 +292,7 @@
 			<rect name="header" height="43" depth="1" visible="{tbmapp}">
 				<sprite depth="1" pos="0,0" width="720" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="690" height="32" font_size="30" color="30,27,22,255" text="{tbmtabtitle}" />
+				<simplebutton name="btnAppSet" depth="4" visible="{tbmhasset}" pos="566,-5" width="100" height="32" caption="SETTINGS" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnAppClose" depth="4" pos="674,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 			<rect name="content" pos="0,-46" height="560" depth="1">
@@ -347,67 +348,124 @@
 				<rect name="grpSurvey" depth="3" pos="192,-330" width="504" height="60" visible="{tbmtabsurvey}">
 					<simplebutton name="btnOre" depth="4" pos="0,0" width="230" height="40" caption="ORE: ALL" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
-				<rect name="grpSettings" depth="3" pos="192,-56" width="504" height="380" visible="{tbmtabset}">
-					<label depth="4" pos="0,0" width="476" height="26" font_size="21" color="214,160,40,255" text="Survey" />
+				<rect name="grpSetSurvey" depth="3" pos="192,-56" width="504" height="380" visible="{tbmsetsurvey}">
+					<label depth="4" pos="0,0" width="476" height="26" font_size="21" color="214,160,40,255" text="Survey settings" />
 					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Survey flight" />
 					<combobox depth="4" name="cbxFlight" pos="176,-27" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-58" width="170" height="28" font_size="19" text="Cost" />
 					<combobox depth="4" name="cbxCost" pos="176,-57" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-88" width="170" height="28" font_size="19" text="Deepest survey" />
 					<combobox depth="4" name="cbxTier" pos="176,-87" width="300" height="28" type="ComboBoxInt" value_min="1" value_max="2" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-126" width="476" height="26" font_size="21" color="214,160,40,255" text="Drone view" />
-					<label depth="4" pos="0,-154" width="170" height="28" font_size="19" text="Starts in" />
-					<combobox depth="4" name="cbxPerson" pos="176,-153" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-184" width="170" height="28" font_size="19" text="Minimap" />
-					<combobox depth="4" name="cbxMiniOn" pos="176,-183" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-214" width="170" height="28" font_size="19" text="Minimap zoom" />
-					<combobox depth="4" name="cbxZoom" pos="176,-213" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-244" width="170" height="28" font_size="19" text="Drone altitude" />
-					<combobox depth="4" name="cbxAlt" pos="176,-243" width="300" height="28" type="ComboBoxInt" value_min="10" value_max="150" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-274" width="170" height="28" font_size="19" text="View distance" />
-					<combobox depth="4" name="cbxView" pos="176,-273" width="300" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-304" width="170" height="28" font_size="19" text="Picture size" />
-					<combobox depth="4" name="cbxPic" pos="176,-303" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-334" width="170" height="28" font_size="19" text="Follow distance" />
-					<combobox depth="4" name="cbxFollow" pos="176,-333" width="300" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-364" width="170" height="28" font_size="19" text="Work while away" />
-					<combobox depth="4" name="cbxAway" pos="176,-363" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-396" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
+				</rect>
+				<rect name="grpSetDrone" depth="3" pos="192,-56" width="504" height="380" visible="{tbmsetdrone}">
+					<label depth="4" pos="0,0" width="476" height="26" font_size="21" color="214,160,40,255" text="Drone view settings" />
+					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Starts in" />
+					<combobox depth="4" name="cbxPerson" pos="176,-27" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-58" width="170" height="28" font_size="19" text="Minimap" />
+					<combobox depth="4" name="cbxMiniOn" pos="176,-57" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-88" width="170" height="28" font_size="19" text="Minimap zoom" />
+					<combobox depth="4" name="cbxZoom" pos="176,-87" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-118" width="170" height="28" font_size="19" text="Drone altitude" />
+					<combobox depth="4" name="cbxAlt" pos="176,-117" width="300" height="28" type="ComboBoxInt" value_min="10" value_max="150" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-148" width="170" height="28" font_size="19" text="View distance" />
+					<combobox depth="4" name="cbxView" pos="176,-147" width="300" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-178" width="170" height="28" font_size="19" text="Picture size" />
+					<combobox depth="4" name="cbxPic" pos="176,-177" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-208" width="170" height="28" font_size="19" text="Follow distance" />
+					<combobox depth="4" name="cbxFollow" pos="176,-207" width="300" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
+				</rect>
+				<rect name="grpSetCars" depth="3" pos="192,-56" width="504" height="380" visible="{tbmsetcars}">
+					<label depth="4" pos="0,0" width="476" height="26" font_size="21" color="214,160,40,255" text="Carrier settings" />
+					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Work while away" />
+					<combobox depth="4" name="cbxAway" pos="176,-27" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-68" width="476" height="60" font_size="17" color="150,144,132,255" text="The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
+				</rect>
+				<rect name="grpSetSys" depth="3" pos="192,-56" width="504" height="380" visible="{tbmsetsys}">
+					<label depth="4" pos="0,0" width="476" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
+					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Snap icons to grid" />
+					<combobox depth="4" name="cbxSnap" pos="176,-27" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-68" width="476" height="60" font_size="17" color="150,144,132,255" text="More system settings will go here. Each app has its own SETTINGS page in its title bar." />
 				</rect>
 				<simplebutton name="btnMap" depth="3" visible="{tbmapp}" pos="180,-504" width="170" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnGameMap" depth="3" visible="{tbmapp}" pos="358,-504" width="170" height="40" caption="GAME MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnDesk" depth="3" visible="{tbmapp}" pos="16,-322" width="150" height="42" caption="DESKTOP" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="grpDesktop" depth="2" pos="0,46" width="720" height="606" visible="{tbmdesk}">
-					<simplebutton name="btnIc0" depth="9" pos="14,-42" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="40,-46" width="32" height="32" sprite="ui_game_symbol_quest" color="255,255,255,255" />
-					<label depth="4" pos="14,-82" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="PLANS" />
-					<simplebutton name="btnIc1" depth="9" pos="14,-114" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="40,-118" width="32" height="32" sprite="ui_game_symbol_minibike" color="255,255,255,255" />
-					<label depth="4" pos="14,-154" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="CARRIERS" />
-					<simplebutton name="btnIc2" depth="9" pos="14,-186" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="40,-190" width="32" height="32" sprite="ui_game_symbol_drone" color="255,255,255,255" />
-					<label depth="4" pos="14,-226" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="DRONES" />
-					<simplebutton name="btnIc3" depth="9" pos="14,-258" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="40,-262" width="32" height="32" sprite="ui_game_symbol_search" color="255,255,255,255" />
-					<label depth="4" pos="14,-298" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="SURVEYS" />
-					<simplebutton name="btnIc4" depth="9" pos="106,-42" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="132,-46" width="32" height="32" sprite="ui_game_symbol_computer" color="255,255,255,255" />
-					<label depth="4" pos="106,-82" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="SETTINGS" />
-					<simplebutton name="btnIc5" depth="9" pos="106,-114" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="132,-118" width="32" height="32" sprite="ui_game_symbol_bundle" color="255,255,255,255" />
-					<label depth="4" pos="106,-154" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="EVERYTHING" />
-					<simplebutton name="btnIcMap" depth="9" pos="106,-186" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="132,-190" width="32" height="32" sprite="ui_game_symbol_map" color="255,255,255,255" />
-					<label depth="4" pos="106,-226" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="MAP" />
-					<simplebutton name="btnIcGame" depth="9" pos="106,-258" width="84" height="64" caption=" " font_size="20" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
-					<sprite depth="4" pos="132,-262" width="32" height="32" sprite="ui_game_symbol_compass" color="255,255,255,255" />
-					<label depth="4" pos="106,-298" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="GAME MAP" />
+					<sprite name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<rect name="grpIc0" depth="3" pos="14,-42" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_quest" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="PLANS" />
+						<sprite name="hitIc0" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc1" depth="3" pos="14,-114" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_minibike" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="CARRIERS" />
+						<sprite name="hitIc1" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc2" depth="3" pos="14,-186" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_drone" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="DRONES" />
+						<sprite name="hitIc2" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc3" depth="3" pos="14,-258" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_search" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="SURVEYS" />
+						<sprite name="hitIc3" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc4" depth="3" pos="106,-42" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_computer" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="SETTINGS" />
+						<sprite name="hitIc4" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc5" depth="3" pos="106,-114" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_bundle" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="EVERYTHING" />
+						<sprite name="hitIc5" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc6" depth="3" pos="106,-186" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_map" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="MAP" />
+						<sprite name="hitIc6" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
+					<rect name="grpIc7" depth="3" pos="106,-258" width="84" height="64">
+						<sprite depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_compass" color="255,255,255,255" />
+						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="GAME MAP" />
+						<sprite name="hitIc7" depth="9" pos="0,0" width="84" height="64" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" on_drag="true" />
+					</rect>
 					<sprite depth="5" pos="-26,20" width="774" height="46" sprite="menu_empty" color="10,35,80,245" type="sliced" />
 					<simplebutton name="btnOs" depth="9" pos="-22,5" width="48" height="28" caption=" " font_size="18" defaultcolor="0,0,0,2" hovercolor="255,255,255,60" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
 					<sprite depth="6" pos="-10,3" width="24" height="24" sprite="ui_game_symbol_computer" color="255,255,255,255" />
-					<rect name="grpOsMenu" depth="11" pos="-22,-26" width="190" height="44" visible="{tbmmenu}">
-						<sprite depth="11" pos="0,0" width="190" height="44" sprite="menu_empty" color="10,35,80,250" type="sliced" />
-						<simplebutton name="btnShutdown" depth="12" pos="4,-4" width="182" height="36" caption="SHUT DOWN" font_size="20" defaultcolor="10,35,80,2" hovercolor="70,110,190,255" enabled_font_color="255,255,255,255" hovered_font_color="255,255,255,255" bordercolor="0,0,0,2" />
+					<rect name="grpStart" depth="11" pos="-22,-26" width="240" height="324" visible="{tbmmenu}">
+						<sprite depth="11" pos="0,0" width="240" height="324" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
+						<label name="lblSm0" depth="12" pos="14,-8" width="216" height="26" font_size="20" color="255,255,255,255" text="PLANS" />
+						<sprite name="hitSm0" depth="13" pos="4,-6" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm1" depth="12" pos="14,-38" width="216" height="26" font_size="20" color="255,255,255,255" text="CARRIERS" />
+						<sprite name="hitSm1" depth="13" pos="4,-36" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm2" depth="12" pos="14,-68" width="216" height="26" font_size="20" color="255,255,255,255" text="DRONES" />
+						<sprite name="hitSm2" depth="13" pos="4,-66" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm3" depth="12" pos="14,-98" width="216" height="26" font_size="20" color="255,255,255,255" text="SURVEYS" />
+						<sprite name="hitSm3" depth="13" pos="4,-96" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm4" depth="12" pos="14,-128" width="216" height="26" font_size="20" color="255,255,255,255" text="SETTINGS" />
+						<sprite name="hitSm4" depth="13" pos="4,-126" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm5" depth="12" pos="14,-158" width="216" height="26" font_size="20" color="255,255,255,255" text="EVERYTHING" />
+						<sprite name="hitSm5" depth="13" pos="4,-156" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm6" depth="12" pos="14,-188" width="216" height="26" font_size="20" color="255,255,255,255" text="MAP" />
+						<sprite name="hitSm6" depth="13" pos="4,-186" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm7" depth="12" pos="14,-218" width="216" height="26" font_size="20" color="255,255,255,255" text="GAME MAP" />
+						<sprite name="hitSm7" depth="13" pos="4,-216" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm8" depth="12" pos="14,-258" width="216" height="26" font_size="20" color="255,255,255,255" text="Snap icons to grid" />
+						<sprite name="hitSm8" depth="13" pos="4,-256" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblSm9" depth="12" pos="14,-288" width="216" height="26" font_size="20" color="255,255,255,255" text="SHUT DOWN" />
+						<sprite name="hitSm9" depth="13" pos="4,-286" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<sprite depth="12" pos="8,-250" width="224" height="2" sprite="menu_empty" color="255,255,255,70" type="sliced" />
+					</rect>
+					<rect name="grpCtx" depth="15" pos="0,0" width="190" height="100" visible="{tbmctx}">
+						<sprite name="ctxBg" depth="15" pos="0,0" width="190" height="100" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
+						<label name="lblCtx0" depth="16" pos="12,-6" width="170" height="26" font_size="19" color="255,255,255,255" text="-" />
+						<sprite name="hitCtx0" depth="17" pos="3,-4" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblCtx1" depth="16" pos="12,-36" width="170" height="26" font_size="19" color="255,255,255,255" text="-" />
+						<sprite name="hitCtx1" depth="17" pos="3,-34" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblCtx2" depth="16" pos="12,-66" width="170" height="26" font_size="19" color="255,255,255,255" text="-" />
+						<sprite name="hitCtx2" depth="17" pos="3,-64" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 					</rect>
 				</rect>
 			</rect>

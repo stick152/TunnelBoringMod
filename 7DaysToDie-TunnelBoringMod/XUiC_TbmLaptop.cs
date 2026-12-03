@@ -17,11 +17,12 @@ namespace TunnelBoringMod
     {
         public const string Group = "tbmLaptop";
         private const int Tabs = 6;
-        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING DEPLOYED" };
+        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED" };
         private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private static int tab = 5;
-        private static bool menuOpen;         // the OS menu (top left of the desktop) is dropped down
+        private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
+        private static bool appSettings;     // the open app shows its own settings page
         private static bool desktop = true;     // the desktop is showing (icons); otherwise the app of that tab is open in the window
 
         private static int carrierSel, allSel;
@@ -58,7 +59,7 @@ namespace TunnelBoringMod
             if (player != null && !player.IsDead())
             {
                 tab = 1;
-                desktop = false;
+                desktop = false; appSettings = false;
                 player.PlayerUI.windowManager.Open(Group, true);
             }
         }
@@ -278,7 +279,7 @@ namespace TunnelBoringMod
             }
 
             tab = it.Tab;
-            desktop = false;
+            desktop = false; appSettings = false;
         }
 
         private string AllText()
@@ -304,6 +305,12 @@ namespace TunnelBoringMod
         private void Captions()
         {
             btnPlanSurvey.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
+            var setBtn = GetChildById("btnAppSet") as XUiC_SimpleButton;
+            if (setBtn != null)
+            {
+                setBtn.Text = appSettings ? "BACK" : "SETTINGS";
+            }
+
             btnDroneView.Text = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
             btnDroneMap.Text = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
             btnDronePerson.Text = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
@@ -324,8 +331,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < Tabs; i++)
             {
                 var chosen = i;
-                Press("btnTab" + i, () => { tab = chosen; desktop = false; });
-                Press("btnIc" + i, () => { tab = chosen; desktop = false; menuOpen = false; });
+                Press("btnTab" + i, () => { tab = chosen; desktop = false; appSettings = false; });
             }
 
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
@@ -412,17 +418,36 @@ namespace TunnelBoringMod
                 XUiC_WindowSelector.OpenSelectorAndWindow(xui.playerUI.entityPlayer, "map");
             };
             Press("btnMap", openMap);
-            Press("btnIcMap", () => { menuOpen = false; openMap(); });
             Press("btnGameMap", openGameMap);
-            Press("btnIcGame", () => { menuOpen = false; openGameMap(); });
             Press("btnDesk", () => desktop = true);
+            Press("btnAppSet", () => appSettings = !appSettings);
             Press("btnAppClose", () => desktop = true);
-            Press("btnShutdown", () =>
+            Press("btnOs", () =>
             {
-                menuOpen = false;
-                xui.playerUI.windowManager.Close(WindowGroup);
+                var wasOpen = LaptopDesktop.StartOpen;
+                desk.CloseMenus();
+                LaptopDesktop.StartOpen = !wasOpen;
             });
-            Press("btnOs", () => menuOpen = !menuOpen);
+            desk = new LaptopDesktopUi(this, xui, app =>
+            {
+                if (app < 6)
+                {
+                    tab = app;
+                    desktop = false; appSettings = false;
+                }
+                else if (app == 6)
+                {
+                    openMap();
+                }
+                else
+                {
+                    openGameMap();
+                }
+            }, () => xui.playerUI.windowManager.Close(WindowGroup), () =>
+            {
+                Captions();
+                RefreshBindings();
+            });
 
             Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : "flown by your drone", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Drone ? 2 : 1, v =>
             {
@@ -436,6 +461,14 @@ namespace TunnelBoringMod
             Setting("cbxAlt", v => v + " m above the ground", () => Mathf.RoundToInt(DroneLane.Clearance), v => DroneLane.Clearance = v);
             Setting("cbxView", v => v + " chunks (" + v * 16 + " m) each way", () => DroneCam.ViewChunks, v => DroneCam.ViewChunks = v);
             Setting("cbxPic", v => Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] + " x " + Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] * 9 / 16, () => Mathf.Max(0, Array.IndexOf(Pics, DroneCam.PictureWidth)), v => DroneCam.PictureWidth = Pics[Mathf.Clamp(v, 0, Pics.Length - 1)]);
+            Setting("cbxSnap", OnOff, () => LaptopDesktop.Snap ? 1 : 0, v =>
+            {
+                LaptopDesktop.Snap = v != 0;
+                if (LaptopDesktop.Snap)
+                {
+                    LaptopDesktop.SnapAll();
+                }
+            });
             Setting("cbxAway", OnOff, () => BoringJobs.KeepRunningAway ? 1 : 0, v => BoringJobs.KeepRunningAway = v != 0);
             Setting("cbxFollow", v => (v / 10f).ToString("0.0") + " m", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = v / 10f);
             Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
@@ -444,7 +477,8 @@ namespace TunnelBoringMod
         public override void OnOpen()
         {
             base.OnOpen();
-            menuOpen = false;
+            LaptopDesktop.StartOpen = false;
+            LaptopDesktop.CtxKind = 0;
             loadingSettings = true;
             foreach (var kv in settingBoxes)
             {
@@ -459,6 +493,11 @@ namespace TunnelBoringMod
         public override void Update(float _dt)
         {
             base.Update(_dt);
+            if (desktop && desk != null)
+            {
+                desk.Update();
+            }
+
             if (Time.time - refreshAt > 0.5f)
             {
                 refreshAt = Time.time;
@@ -563,7 +602,10 @@ namespace TunnelBoringMod
             switch (bindingName)
             {
                 case "tbmmenu":
-                    value = desktop && menuOpen ? "true" : "false";
+                    value = desktop && LaptopDesktop.StartOpen ? "true" : "false";
+                    return true;
+                case "tbmctx":
+                    value = desktop && LaptopDesktop.CtxKind != 0 ? "true" : "false";
                     return true;
                 case "tbmdesk":
                     value = desktop ? "true" : "false";
@@ -572,7 +614,7 @@ namespace TunnelBoringMod
                     value = desktop ? "false" : "true";
                     return true;
                 case "tbmtabtitle":
-                    value = TabNames[tab];
+                    value = TabNames[tab] + (appSettings ? " SETTINGS" : "");
                     return true;
                 case "tbmtabtext":
                     switch (tab)
@@ -587,25 +629,37 @@ namespace TunnelBoringMod
 
                     return true;
                 case "tbmtabtxt":
-                    value = !desktop && tab < 4 ? "true" : "false";
+                    value = !desktop && !appSettings && tab < 4 ? "true" : "false";
                     return true;
                 case "tbmtaball":
-                    value = !desktop && tab == 5 ? "true" : "false";
+                    value = !desktop && !appSettings && tab == 5 ? "true" : "false";
                     return true;
-                case "tbmtabset":
+                case "tbmsetsys":
                     value = !desktop && tab == 4 ? "true" : "false";
                     return true;
+                case "tbmsetsurvey":
+                    value = !desktop && appSettings && tab == 3 ? "true" : "false";
+                    return true;
+                case "tbmsetdrone":
+                    value = !desktop && appSettings && tab == 2 ? "true" : "false";
+                    return true;
+                case "tbmsetcars":
+                    value = !desktop && appSettings && tab == 1 ? "true" : "false";
+                    return true;
+                case "tbmhasset":
+                    value = !desktop && tab >= 1 && tab <= 3 ? "true" : "false";
+                    return true;
                 case "tbmtabplans":
-                    value = !desktop && tab == 0 ? "true" : "false";
+                    value = !desktop && !appSettings && tab == 0 ? "true" : "false";
                     return true;
                 case "tbmtabcars":
-                    value = !desktop && tab == 1 ? "true" : "false";
+                    value = !desktop && !appSettings && tab == 1 ? "true" : "false";
                     return true;
                 case "tbmtabdrone":
-                    value = !desktop && tab == 2 ? "true" : "false";
+                    value = !desktop && !appSettings && tab == 2 ? "true" : "false";
                     return true;
                 case "tbmtabsurvey":
-                    value = !desktop && tab == 3 ? "true" : "false";
+                    value = !desktop && !appSettings && tab == 3 ? "true" : "false";
                     return true;
                 case "tbmdroneview":
                     value = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";

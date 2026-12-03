@@ -54,6 +54,11 @@ namespace TunnelBoringMod
                         continue;
                     }
 
+                    if (LaptopDesktop.Load(f[0], v))
+                    {
+                        continue;
+                    }
+
                     switch (f[0])
                     {
                         case "problemsOnly": ProblemsOnly = v != 0; break;
@@ -153,6 +158,7 @@ namespace TunnelBoringMod
                 sb.Append("droneFollow\t").Append(Mathf.RoundToInt(DroneCam.FollowDistance * 10f)).Append('\n');
                 sb.Append("dronePicture\t").Append(DroneCam.PictureWidth).Append('\n');
                 sb.Append("workAway\t").Append(BoringJobs.KeepRunningAway ? 1 : 0).Append('\n');
+                LaptopDesktop.Write(sb);
                 return sb.ToString();
             }
         }
