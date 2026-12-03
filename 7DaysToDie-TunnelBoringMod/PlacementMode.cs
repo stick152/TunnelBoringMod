@@ -82,7 +82,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Backspace) || InputManager.ActiveDevice.Action3.WasPressed)
+            if (TbmKey.BackspacePressed() || InputManager.ActiveDevice.Action3.WasPressed)
             {
                 var cancelled = plan;
                 Cancel();

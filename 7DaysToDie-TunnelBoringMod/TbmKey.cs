@@ -10,6 +10,19 @@ namespace TunnelBoringMod
     public static class TbmKey
     {
         public static KeyCode Key = KeyCode.P;
+
+        /// <summary>Backspace as a cancel key (survey flight, drone lane, plan placement): not while a text field has the keyboard, where it only deletes a letter (the tablet's search box).</summary>
+        public static bool BackspacePressed()
+        {
+            if (!Input.GetKeyDown(KeyCode.Backspace))
+            {
+                return false;
+            }
+
+            var me = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
+            var ui = me != null ? LocalPlayerUI.GetUIForPlayer(me) : null;
+            return ui == null || !ui.windowManager.IsInputActive();
+        }
     }
 
     [HarmonyPatch(typeof(EntityPlayerLocal), "Update")]

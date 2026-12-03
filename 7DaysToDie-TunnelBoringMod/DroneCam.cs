@@ -313,6 +313,42 @@ namespace TunnelBoringMod
 
         private readonly System.Collections.Generic.List<Renderer> hidden = new System.Collections.Generic.List<Renderer>();
         private float nextList;
+        private readonly System.Collections.Generic.List<Renderer> body = new System.Collections.Generic.List<Renderer>();
+        private float nextBody;
+        private string bodyState = "";
+
+        /// <summary>Third person: the drone's meshes have been seen to vanish once it is out of the player's sight. Keep them on, and log what they were (once per change) to find who turns them off.</summary>
+        private void KeepBodyOn(Vector3 real, Vector3 drawn)
+        {
+            if (Time.time >= nextBody)
+            {
+                nextBody = Time.time + 1f;
+                body.Clear();
+                body.AddRange(drone.transform.GetComponentsInChildren<Renderer>(true));
+            }
+
+            int disabled = 0, forced = 0, hiddenByLod = 0;
+            foreach (var r in body)
+            {
+                if (r == null)
+                {
+                    continue;
+                }
+
+                if (!r.enabled) { disabled++; r.enabled = true; }
+                if (r.forceRenderingOff) { forced++; r.forceRenderingOff = false; }
+                if (!r.isVisible) { hiddenByLod++; }
+            }
+
+            var model = drone.emodel != null ? drone.emodel.GetModelTransform() : null;
+            var lod = model != null ? model.GetComponentInChildren<LODGroup>(true) : null;
+            var state = $"{body.Count} renderers, {disabled} were disabled, {forced} forced off, {hiddenByLod} not drawn by any camera; model visible {(drone.emodel != null && drone.emodel.visible)}; object active {drone.gameObject.activeInHierarchy}; drawn {((drawn - real).magnitude < 3f ? "at" : "away from")} its position; LOD group {(lod == null ? "none" : "enabled " + lod.enabled + ", fade " + lod.fadeMode)}";
+            if (state != bodyState)
+            {
+                bodyState = state;
+                Log.Out($"[{TunnelBoringModApi.ModId}] Drone third person: {state}");
+            }
+        }
 
         private void OnEnable()
         {
@@ -443,6 +479,7 @@ namespace TunnelBoringMod
                 var real = pos - Origin.position;
                 var drawn = drone.transform.position;
                 var target = (drawn - real).magnitude < 3f ? drawn : real;
+                KeepBodyOn(real, drawn);
                 var behind = Quaternion.Euler(0f, yaw, 0f);
                 var want3 = target - behind * Vector3.forward * 1.8f + Vector3.up * 0.8f;
                 if (!followSet || (want3 - followPos).magnitude > 20f)

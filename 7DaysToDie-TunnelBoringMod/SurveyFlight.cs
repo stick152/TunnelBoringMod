@@ -149,7 +149,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Backspace))
+            if (TbmKey.BackspacePressed())
             {
                 Land("Survey flight cancelled", false);
                 return;

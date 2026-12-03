@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using UnityEngine;
 
 namespace TunnelBoringMod
 {
@@ -20,6 +21,8 @@ namespace TunnelBoringMod
         public static readonly int[] Defaults = { 0, 0, 0, 1, 6, 12, 100 };
 
         private static bool loaded;
+        private static string written = "";
+        private static float nextCheck;
 
         private static string FilePath => Path.Combine(GameIO.GetUserGameDataDir(), FileName);
 
@@ -64,6 +67,17 @@ namespace TunnelBoringMod
                         case "defSupport": Defaults[4] = v; break;
                         case "defTorch": Defaults[5] = v; break;
                         case "defSpeed": Defaults[6] = v; break;
+                        case "flight": SurveyFlight.Enabled = v != 0; break;
+                        case "flightDrone": SurveyFlight.Drone = v != 0; break;
+                        case "surveyCost": Survey.Charge = v != 0; break;
+                        case "oreFilter": Survey.OreFilter = Math.Max(-1, Math.Min(v, Survey.OreNames.Length - 1)); break;
+                        case "droneThird": DroneCam.ThirdPerson = v != 0; break;
+                        case "droneMap": DroneCam.ShowMap = v != 0; break;
+                        case "droneMapBlocks": DroneCam.MapBlocks = Math.Max(64, Math.Min(v, 1024)); break;
+                        case "droneAltitude": DroneLane.Clearance = Math.Max(10, Math.Min(v, 150)); break;
+                        case "droneView": DroneCam.ViewChunks = Math.Max(2, Math.Min(v, 8)); break;
+                        case "dronePicture": DroneCam.PictureWidth = Math.Max(256, Math.Min(v, 1024)); break;
+                        case "workAway": BoringJobs.KeepRunningAway = v != 0; break;
                     }
                 }
             }
@@ -71,11 +85,49 @@ namespace TunnelBoringMod
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the settings: {e.Message}");
             }
+            finally
+            {
+                written = Text();
+            }
+        }
+
+        /// <summary>Every second or two, from the game update: load the file the first time, and write it when a setting (tablet, console or key) has changed.</summary>
+        public static void Tick()
+        {
+            if (Time.time < nextCheck || GameManager.Instance == null || GameManager.Instance.World == null)
+            {
+                return;
+            }
+
+            nextCheck = Time.time + 2f;
+            if (!loaded)
+            {
+                EnsureLoaded();
+                return;
+            }
+
+            if (Text() != written)
+            {
+                Save();
+            }
         }
 
         public static void Save()
         {
             try
+            {
+                var text = Text();
+                File.WriteAllText(FilePath, text, new UTF8Encoding(false));
+                written = text;
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the settings: {e.Message}");
+            }
+        }
+
+        private static string Text()
+        {
             {
                 var sb = new StringBuilder();
                 sb.Append("problemsOnly\t").Append(ProblemsOnly ? 1 : 0).Append('\n');
@@ -88,11 +140,18 @@ namespace TunnelBoringMod
                     sb.Append(names[i]).Append('\t').Append(Defaults[i]).Append('\n');
                 }
 
-                File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
-            }
-            catch (Exception e)
-            {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the settings: {e.Message}");
+                sb.Append("flight\t").Append(SurveyFlight.Enabled ? 1 : 0).Append('\n');
+                sb.Append("flightDrone\t").Append(SurveyFlight.Drone ? 1 : 0).Append('\n');
+                sb.Append("surveyCost\t").Append(Survey.Charge ? 1 : 0).Append('\n');
+                sb.Append("oreFilter\t").Append(Survey.OreFilter).Append('\n');
+                sb.Append("droneThird\t").Append(DroneCam.ThirdPerson ? 1 : 0).Append('\n');
+                sb.Append("droneMap\t").Append(DroneCam.ShowMap ? 1 : 0).Append('\n');
+                sb.Append("droneMapBlocks\t").Append(DroneCam.MapBlocks).Append('\n');
+                sb.Append("droneAltitude\t").Append(Math.Round(DroneLane.Clearance)).Append('\n');
+                sb.Append("droneView\t").Append(DroneCam.ViewChunks).Append('\n');
+                sb.Append("dronePicture\t").Append(DroneCam.PictureWidth).Append('\n');
+                sb.Append("workAway\t").Append(BoringJobs.KeepRunningAway ? 1 : 0).Append('\n');
+                return sb.ToString();
             }
         }
     }

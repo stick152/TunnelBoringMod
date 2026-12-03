@@ -154,7 +154,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Backspace))
+            if (TbmKey.BackspacePressed())
             {
                 Stop("stopped");
                 return;
