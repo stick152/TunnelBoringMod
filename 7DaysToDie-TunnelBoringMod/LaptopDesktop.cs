@@ -18,6 +18,8 @@ namespace TunnelBoringMod
         public static readonly int[] Y = new int[Count];
         public static readonly bool[] Shown = new bool[Count];
         public static bool Snap = true;
+        /// <summary>How solid the app windows are, in tens of percent (2..10).</summary>
+        public static int WinAlpha = 10;
 
         /// <summary>The start menu is dropped down.</summary>
         public static bool StartOpen;
@@ -155,6 +157,12 @@ namespace TunnelBoringMod
                 return true;
             }
 
+            if (key == "winAlpha")
+            {
+                WinAlpha = Math.Max(2, Math.Min(v, 10));
+                return true;
+            }
+
             for (var i = 0; i < Count; i++)
             {
                 if (key == "deskX" + i) { X[i] = Math.Max(MinX, Math.Min(v, MaxX)); return true; }
@@ -168,6 +176,7 @@ namespace TunnelBoringMod
         public static void Write(StringBuilder sb)
         {
             sb.Append("deskSnap\t").Append(Snap ? 1 : 0).Append('\n');
+            sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
             for (var i = 0; i < Count; i++)
             {
                 sb.Append("deskX").Append(i).Append('\t').Append(X[i]).Append('\n');

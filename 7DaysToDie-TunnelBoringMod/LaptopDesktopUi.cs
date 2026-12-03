@@ -197,6 +197,21 @@ namespace TunnelBoringMod
             return size.x > 1f && size.y > 1f;
         }
 
+        /// <summary>How many desktop units one screen pixel is, across and up.</summary>
+        public bool UnitsPerPixel(out float kx, out float ky)
+        {
+            kx = ky = 0f;
+            Vector2 min, size;
+            if (!BackRect(out min, out size))
+            {
+                return false;
+            }
+
+            kx = DeskW / size.x;
+            ky = DeskH / size.y;
+            return true;
+        }
+
         /// <summary>The mouse in desktop units (left to right, y going down as negative).</summary>
         private bool MouseInDesk(out float x, out float y)
         {

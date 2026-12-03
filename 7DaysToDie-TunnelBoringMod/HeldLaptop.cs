@@ -94,7 +94,9 @@ namespace TunnelBoringMod
                 var win = xui != null ? xui.GetWindow(wm.IsWindowOpen(XUiC_TbmLaptop.Group) ? "windowTbmLaptop" : "windowTbmMap") : null;
                 if (win != null && win.UiTransform != null)
                 {
-                    var b = xui.GetXUiWindowScreenBounds(win.UiTransform);
+                    // the laptop window has a fixed reference sprite (fitRef): the fit follows that, not whatever is showing, so a window dragged or maximized does not rescale the screen
+                    var refT = FindByName(win.UiTransform, "fitRef");
+                    var b = xui.GetXUiWindowScreenBounds(refT != null ? refT : win.UiTransform);
                     fit = new Vector4(b.min.x, b.min.y, b.max.x, b.max.y);
                     hasFit = b.size.x > 20f && b.size.y > 20f;
                 }
@@ -132,6 +134,19 @@ namespace TunnelBoringMod
                     m.SetTexture("_Albedo", tex);
                 }
             }
+        }
+
+        private static Transform FindByName(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(false))
+            {
+                if (t.name == name)
+                {
+                    return t;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>While the open laptop is shown, the first-person arm is hidden (the laptop is not in a hand then).</summary>

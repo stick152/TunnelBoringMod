@@ -36,6 +36,8 @@ namespace TunnelBoringMod
         public static Texture MapTexture { get { return instance != null && ShowMap ? instance.mapTex : null; } }
         public static int DroneId { get { return instance != null && instance.drone != null ? instance.drone.entityId : 0; } }
 
+        /// <summary>The old floating drone window (drawn with IMGUI over the game). Off: the view is a laptop app now, and the window kept coming back when a map closed the laptop. Set true to bring it back.</summary>
+        public const bool FloatingWindow = false;
         private static int laptopFrame = -10;
         /// <summary>The laptop calls this every frame while its drone app shows the picture; the floating window then keeps out of the way.</summary>
         public static void LaptopShows()
@@ -597,7 +599,7 @@ namespace TunnelBoringMod
 
         private void OnGUI()
         {
-            if (target == null || Time.frameCount - laptopFrame <= 2)
+            if (!FloatingWindow || target == null || Time.frameCount - laptopFrame <= 2)
             {
                 return;
             }

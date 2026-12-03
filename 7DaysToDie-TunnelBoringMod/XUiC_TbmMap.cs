@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Text;
 using UnityEngine;
@@ -35,6 +36,15 @@ namespace TunnelBoringMod
         private Vector2 mouseFraction;          // the cursor in the picture: 0..1 from the left, 0..1 from the bottom
         private Vector2 lastDelta;
         private string cursorText = "", readText = "", statusText = "";
+        private Color32[] basePixels;           // the ground and grid; the plans, routes and placing line are drawn over a copy each time
+        private bool overlay;                   // the marks need redrawing (the ground has not changed)
+        private int placing;                    // 0 not placing, 1 waiting for the START click, 2 waiting for the END click
+        private Plan placePlan;
+        private Vector3i placeAt;
+        private Vector2 downAt;
+        private int downButton = -1;
+        private string note = "";
+        private XUiC_SimpleButton newBtn;
 
         public override void Init()
         {
@@ -66,11 +76,159 @@ namespace TunnelBoringMod
             {
                 close.OnPressed += (_, _2) => xui.playerUI.windowManager.Close(WindowGroup);
             }
+
+            newBtn = Button("btnMapNew", NewPlanPressed);
+            Button("btnMapPropose", () => Run(() => MapMenu.Propose(xui)));
+            Button("btnMapNext", NextRoute);
+            Button("btnMapUse", () => Run(() => MapMenu.UseRoute(xui)));
+            Button("btnMapSurvey", Survey_);
+            Button("btnMapPlanNext", () => PickPlan(1));
+            Button("btnMapDelete", DeletePlan);
+        }
+
+        private XUiC_SimpleButton Button(string id, Action press)
+        {
+            var b = GetChildById(id) as XUiC_SimpleButton;
+            if (b != null)
+            {
+                b.OnPressed += (_, _2) => press();
+            }
+
+            return b;
+        }
+
+        /// <summary>A planning button: the map is redrawn afterwards (the plans, routes and survey are drawn on it).</summary>
+        private void Run(Action what)
+        {
+            CancelPlacing();
+            what();
+            RouteMap.Invalidate();
+            overlay = true;
+        }
+
+        private void NewPlanPressed()
+        {
+            if (placing != 0)
+            {
+                CancelPlacing();
+                note = "Cancelled.";
+                return;
+            }
+
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            placing = 1;
+            note = "Click the map to set the START of the new plan.";
+            overlay = true;
+        }
+
+        private void NextRoute()
+        {
+            CancelPlacing();
+            var count = RoutePreview.Alts.Count;
+            if (count == 0)
+            {
+                note = "No routes yet: press PLAN ROUTE first.";
+                return;
+            }
+
+            RoutePreview.Select((RoutePreview.Active + 1) % count);
+            overlay = true;
+        }
+
+        private void Survey_()
+        {
+            Run(() =>
+            {
+                MapMenu.RunSurvey(xui);
+                var me = xui.playerUI.entityPlayer as EntityPlayerLocal;
+                if (SurveyFlight.Flying && me != null && !SurveyFlight.DroneAvailable(me))
+                {
+                    xui.playerUI.windowManager.Close(WindowGroup); // flown by the player: the view must be free
+                }
+            });
+            dirty = true;
+        }
+
+        private void PickPlan(int step)
+        {
+            CancelPlacing();
+            var n = ProjectRecords.Plans.Count;
+            if (n == 0)
+            {
+                note = "No plans yet.";
+                return;
+            }
+
+            var current = ProjectRecords.ActivePlan;
+            var at = current != null ? ProjectRecords.Plans.IndexOf(current) : n - 1;
+            SelectPlan(ProjectRecords.Plans[((at + step) % n + n) % n]);
+        }
+
+        private void SelectPlan(Plan p)
+        {
+            if (p == ProjectRecords.ActivePlan)
+            {
+                return;
+            }
+
+            ProjectRecords.SelectPlan(p);
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear(); // the routes shown were for the plan before
+            }
+
+            RouteMap.Invalidate();
+            overlay = true;
+        }
+
+        private void DeletePlan()
+        {
+            CancelPlacing();
+            var plan = ProjectRecords.ActivePlan;
+            if (plan == null)
+            {
+                note = "No plan to delete.";
+                return;
+            }
+
+            Discard(plan);
+            note = plan.Name + " deleted.";
+        }
+
+        private void Discard(Plan plan)
+        {
+            Survey.Forget(plan);
+            ProjectRecords.RemovePlan(plan);
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            Survey.Clear();
+            RouteMap.Invalidate();
+            dirty = true;
+        }
+
+        private void CancelPlacing()
+        {
+            if (placing == 2 && placePlan != null)
+            {
+                Discard(placePlan); // a plan without an END is not kept
+            }
+
+            placing = 0;
+            placePlan = null;
+            overlay = true;
         }
 
         public override void OnClose()
         {
             base.OnClose();
+            CancelPlacing();
             if (TbmMode.ReturnToLaptop)
             {
                 TbmMode.ReturnToLaptop = false;
@@ -164,13 +322,149 @@ namespace TunnelBoringMod
             }
 
             mouseFraction = FractionOf(Input.mousePosition);
+            Clicks();
+            if (placing == 2 && placePlan != null)
+            {
+                placeAt = Aim(placePlan.Start);
+                overlay = true; // the line follows the cursor
+            }
+
+            if (placing != 0 && (TbmKey.BackspacePressed() || Input.GetKeyDown(KeyCode.Backspace)))
+            {
+                CancelPlacing();
+                note = "Cancelled.";
+            }
+
             if (dirty || Time.time - repaintAt > 1f)
             {
                 Paint();
             }
+            else if (overlay)
+            {
+                Compose();
+            }
+
+            if (newBtn != null)
+            {
+                newBtn.Text = placing != 0 ? "CANCEL" : "NEW PLAN";
+            }
 
             Describe();
             RefreshBindings();
+        }
+
+        /// <summary>The world block under the cursor, snapped (Shift) to a 45 degree heading in steps of 10 m from the START.</summary>
+        private Vector3i Aim(Vector3i from)
+        {
+            var at = WorldAt(mouseFraction);
+            double x = at.x, z = at.y;
+            if (placing == 2 && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+            {
+                double dx = x - from.x, dz = z - from.z;
+                var dist = Math.Sqrt(dx * dx + dz * dz);
+                var heading = Math.Round(Math.Atan2(dx, dz) * 180.0 / Math.PI / 45.0) * 45.0 * Math.PI / 180.0;
+                dist = Math.Max(10.0, Math.Round(dist / 10.0) * 10.0);
+                x = from.x + Math.Sin(heading) * dist;
+                z = from.z + Math.Cos(heading) * dist;
+            }
+
+            var world = GameManager.Instance.World;
+            var ix = (int)Math.Floor(x);
+            var iz = (int)Math.Floor(z);
+            var chunk = world != null ? world.GetChunkSync(World.toChunkXZ(ix), World.toChunkXZ(iz)) as Chunk : null;
+            var me = world != null ? world.GetPrimaryPlayer() : null;
+            var y = chunk != null ? (int)world.GetHeightAt(ix + 0.5f, iz + 0.5f) : me != null ? (int)me.position.y : 60;
+            return new Vector3i(ix, y, iz);
+        }
+
+        /// <summary>A press and release on the map that did not move is a click: left places or picks, right cancels.</summary>
+        private void Clicks()
+        {
+            for (var b = 0; b < 2; b++)
+            {
+                if (Input.GetMouseButtonDown(b) && hover)
+                {
+                    downButton = b;
+                    downAt = Input.mousePosition;
+                }
+
+                if (Input.GetMouseButtonUp(b) && downButton == b)
+                {
+                    downButton = -1;
+                    if (hover && Vector2.Distance(downAt, Input.mousePosition) < 5f)
+                    {
+                        Click(b);
+                    }
+                }
+            }
+        }
+
+        private void Click(int button)
+        {
+            if (button == 1)
+            {
+                if (placing != 0)
+                {
+                    CancelPlacing();
+                    note = "Cancelled.";
+                }
+
+                return;
+            }
+
+            var at = Aim(placePlan != null ? placePlan.Start : default(Vector3i));
+            if (placing == 1)
+            {
+                placePlan = ProjectRecords.NewPlan(at);
+                placing = 2;
+                RouteMap.Invalidate();
+                note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
+                overlay = true;
+            }
+            else if (placing == 2 && placePlan != null)
+            {
+                ProjectRecords.SetPlanEnd(placePlan, at);
+                note = placePlan.Name + " placed. PLAN ROUTE works out the routes.";
+                placing = 0;
+                placePlan = null;
+                RouteMap.Invalidate();
+                overlay = true;
+            }
+            else
+            {
+                PickAt(WorldAt(mouseFraction));
+            }
+        }
+
+        /// <summary>A click on the map with nothing being placed: the plan nearest the click (its START, END or line, within 10 px) becomes the active one.</summary>
+        private void PickAt(Vector2 world)
+        {
+            Plan best = null;
+            var bestD = 10f * scale;
+            foreach (var p in ProjectRecords.Plans)
+            {
+                var a = new Vector2(p.Start.x + 0.5f, p.Start.z + 0.5f);
+                var d = Vector2.Distance(a, world);
+                if (p.HasEnd)
+                {
+                    var b = new Vector2(p.End.x + 0.5f, p.End.z + 0.5f);
+                    var ab = b - a;
+                    var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(world - a, ab) / ab.sqrMagnitude) : 0f;
+                    d = Vector2.Distance(a + ab * t, world);
+                }
+
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = p;
+                }
+            }
+
+            if (best != null)
+            {
+                SelectPlan(best);
+                note = best.Name + " selected.";
+            }
         }
 
         private void Paint()
@@ -222,10 +516,58 @@ namespace TunnelBoringMod
             }
 
             Grid(ox, oz);
-            Marks(world, me, ox, oz);
+            if (basePixels == null)
+            {
+                basePixels = new Color32[pixels.Length];
+            }
+
+            Array.Copy(pixels, basePixels, pixels.Length);
+            Compose();
+            paintMs = watch.Elapsed.TotalMilliseconds;
+        }
+
+        /// <summary>The ground picture with the plans, routes, carriers and the line being placed drawn over it.</summary>
+        private void Compose()
+        {
+            overlay = false;
+            if (tex == null || basePixels == null)
+            {
+                return;
+            }
+
+            var world = GameManager.Instance.World;
+            var me = world != null ? world.GetPrimaryPlayer() : null;
+            Array.Copy(basePixels, pixels, pixels.Length);
+            Marks(world, me, cx - W * scale / 2f, cz - H * scale / 2f);
             tex.SetPixels32(pixels);
             tex.Apply(false);
-            paintMs = watch.Elapsed.TotalMilliseconds;
+        }
+
+        /// <summary>A line between two world points, drawn a pixel (or r more) thick.</summary>
+        private void Line(float ax, float az, float bx, float bz, float ox, float oz, Color32 c, int r)
+        {
+            float x0 = (ax - ox) / scale, y0 = (az - oz) / scale, x1 = (bx - ox) / scale, y1 = (bz - oz) / scale;
+            var steps = Mathf.Min(4000, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0))));
+            for (var i = 0; i <= steps; i++)
+            {
+                var t = steps == 0 ? 0f : i / (float)steps;
+                Spot(Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)), Mathf.RoundToInt(Mathf.Lerp(y0, y1, t)), c, r);
+            }
+        }
+
+        private void Spot(int x, int z, Color32 c, int r)
+        {
+            for (var i = -r; i <= r; i++)
+            {
+                for (var j = -r; j <= r; j++)
+                {
+                    int px = x + i, pz = z + j;
+                    if (px >= 0 && pz >= 0 && px < W && pz < H)
+                    {
+                        pixels[pz * W + px] = c;
+                    }
+                }
+            }
         }
 
         /// <summary>Faint grid lines at a spacing that suits the zoom (100, 500 or 1000 blocks).</summary>
@@ -264,19 +606,62 @@ namespace TunnelBoringMod
 
         private void Marks(World world, EntityPlayer me, float ox, float oz)
         {
+            var active = ProjectRecords.ActivePlan;
             foreach (var p in ProjectRecords.Plans)
             {
-                Dot(p.Start.x, p.Start.z, ox, oz, new Color32(255, 200, 40, 255), 4);
+                var on = p == active;
+                var line = on ? new Color32(255, 200, 40, 255) : new Color32(150, 120, 40, 255);
                 if (p.HasEnd)
                 {
-                    Dot(p.End.x, p.End.z, ox, oz, new Color32(255, 140, 40, 255), 4);
-                    var n = 80;
-                    for (var i = 1; i < n; i++)
+                    Line(p.Start.x + 0.5f, p.Start.z + 0.5f, p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, line, on ? 1 : 0);
+                    Dot(p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, on ? new Color32(255, 140, 40, 255) : new Color32(150, 90, 40, 255), 4);
+                }
+
+                Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, on ? new Color32(255, 240, 120, 255) : new Color32(180, 160, 70, 255), 4);
+            }
+
+            // the routes worked out for the active plan: the chosen one bright, the others fainter
+            if (RoutePreview.Proposal)
+            {
+                for (var k = 0; k < RoutePreview.Alts.Count; k++)
+                {
+                    var alt = RoutePreview.Alts[k];
+                    var col = RoutePreview.ColorOf(alt.Name);
+                    var chosen = k == RoutePreview.Active;
+                    if (!chosen)
                     {
-                        var t = i / (float)n;
-                        Dot(Mathf.Lerp(p.Start.x, p.End.x, t), Mathf.Lerp(p.Start.z, p.End.z, t), ox, oz, new Color32(255, 200, 40, 255), 0);
+                        col = new Color32((byte)(col.r / 2), (byte)(col.g / 2), (byte)(col.b / 2), 255);
+                    }
+
+                    for (var i = 1; i < alt.Cells.Count; i += 2)
+                    {
+                        Line(alt.Cells[i - 1].x + 0.5f, alt.Cells[i - 1].z + 0.5f, alt.Cells[i].x + 0.5f, alt.Cells[i].z + 0.5f, ox, oz, col, chosen ? 1 : 0);
+                    }
+
+                    if (chosen)
+                    {
+                        foreach (var n in alt.Nodes)
+                        {
+                            Dot(n.Cell.x + 0.5f, n.Cell.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 2);
+                        }
                     }
                 }
+            }
+            else if (RoutePreview.Has)
+            {
+                for (var i = 1; i < RoutePreview.Cells.Count; i += 2)
+                {
+                    var a = RoutePreview.Cells[i - 1];
+                    var b = RoutePreview.Cells[i];
+                    Line(a.x + 0.5f, a.z + 0.5f, b.x + 0.5f, b.z + 0.5f, ox, oz, new Color32(120, 230, 255, 255), 0); // the queue on a carrier
+                }
+            }
+
+            if (placing == 2 && placePlan != null)
+            {
+                Line(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 0);
+                Dot(placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 3);
+                Dot(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, ox, oz, new Color32(255, 240, 120, 255), 4);
             }
 
             foreach (var e in world.Entities.list)
@@ -346,13 +731,30 @@ namespace TunnelBoringMod
             s.Append("ZOOM  1 px = ").Append(scale.ToString("0.00")).Append(" blocks\n");
             s.Append("SPAN  ").Append(Mathf.RoundToInt(W * scale)).Append(" x ").Append(Mathf.RoundToInt(H * scale)).Append(" blocks\n");
             s.Append("PAINT  ").Append(paintMs.ToString("0.0")).Append(" ms\n\n");
-            s.Append("EVENTS (spike check)\n");
-            s.Append("hover ").Append(hoverEvents).Append("  over ").Append(hover).Append('\n');
-            s.Append("wheel ").Append(scrollEvents).Append("  drag ").Append(dragEvents).Append("  press ").Append(pressEvents).Append('\n');
-            s.Append("drag delta ").Append(lastDelta.x.ToString("0.0")).Append(", ").Append(lastDelta.y.ToString("0.0")).Append('\n');
-            s.Append("cursor in picture ").Append(mouseFraction.x.ToString("0.000")).Append(", ").Append(mouseFraction.y.ToString("0.000"));
+            var plan = ProjectRecords.ActivePlan;
+            if (plan != null)
+            {
+                s.Append(plan.Name.ToUpper()).Append("  ").Append(plan.Status.ToUpper()).Append('\n');
+                if (plan.HasEnd)
+                {
+                    s.Append(RouteInfo.Describe("", plan.Start, plan.End)).Append('\n');
+                }
+
+                if (RoutePreview.Proposal)
+                {
+                    for (var i = 0; i < RoutePreview.Alts.Count; i++)
+                    {
+                        s.Append(i == RoutePreview.Active ? "> " : "  ").Append(RoutePreview.Alts[i].Name).Append("  ").Append(RoutePreview.Alts[i].Cells.Count).Append(" m\n");
+                    }
+                }
+            }
+            else
+            {
+                s.Append("NO PLAN YET\n");
+            }
+
             readText = s.ToString();
-            statusText = "DRAG: PAN    WHEEL: ZOOM    ESC: CLOSE    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
+            statusText = note.Length > 0 ? note : "CLICK: PICK A PLAN    DRAG: PAN    WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
         }
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
