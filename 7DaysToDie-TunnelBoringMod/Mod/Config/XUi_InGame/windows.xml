@@ -406,8 +406,9 @@
 					<combobox depth="4" name="cbxOyaw" pos="176,-363" width="300" height="26" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
 					<simplebutton name="btnLapView" depth="4" pos="0,-394" width="476" height="34" caption="SHOWING: OPEN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
-				<simplebutton name="btnMap" depth="3" pos="180,-504" width="258" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnClose" depth="3" pos="450,-504" width="258" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnMap" depth="3" pos="180,-504" width="170" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnGameMap" depth="3" pos="358,-504" width="170" height="40" caption="GAME MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnClose" depth="3" pos="536,-504" width="172" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
 		<window name="windowTbmMap" width="1240" height="748" pos="-620, 374" controller="TunnelBoringMod.TbmMap, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">

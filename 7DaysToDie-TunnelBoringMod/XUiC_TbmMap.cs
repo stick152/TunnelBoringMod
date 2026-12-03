@@ -68,6 +68,16 @@ namespace TunnelBoringMod
             }
         }
 
+        public override void OnClose()
+        {
+            base.OnClose();
+            if (TbmMode.ReturnToTablet)
+            {
+                TbmMode.ReturnToTablet = false;
+                TbmMode.PendingTablet = true; // opened by TbmMode.Watch on the next frame
+            }
+        }
+
         public override void OnOpen()
         {
             base.OnOpen();

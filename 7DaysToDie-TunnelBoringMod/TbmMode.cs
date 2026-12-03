@@ -40,6 +40,35 @@ namespace TunnelBoringMod
         /// </summary>
         public static void Watch()
         {
+            WatchTabletMap();
+            if (tabletMapWas && !TabletMap)
+            {
+                PendingTablet = ReturnToTablet; // the game map the tablet opened has closed
+                ReturnToTablet = false;
+            }
+
+            tabletMapWas = TabletMap;
+            if (PendingTablet)
+            {
+                PendingTablet = false;
+                var w = GameManager.Instance != null ? GameManager.Instance.World : null;
+                var p = w != null ? w.GetPrimaryPlayer() : null;
+                var u = p != null ? LocalPlayerUI.GetUIForPlayer(p) : null;
+                if (u != null && !u.windowManager.IsWindowOpen("map") && !u.windowManager.IsWindowOpen(XUiC_TbmMap.Group))
+                {
+                    u.windowManager.Open(XUiC_TbmTablet.Group, true); // back to the laptop screen we came from
+                }
+            }
+        }
+
+        /// <summary>Set when the tablet opens a map: closing that map brings the tablet back (on the page it was on). A map opened any other way just closes.</summary>
+        public static bool ReturnToTablet;
+        /// <summary>Open the tablet on the next frame (set when the terminal map closes; a window is not opened from inside another's close).</summary>
+        public static bool PendingTablet;
+        private static bool tabletMapWas;
+
+        private static void WatchTabletMap()
+        {
             if (!TabletMap)
             {
                 mapSeen = false;

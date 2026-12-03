@@ -417,6 +417,13 @@ namespace TunnelBoringMod
             Setting("cbxOy", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.OpenShift.y * 100f), v => HeldLaptop.OpenShift.y = v / 100f);
             Press("btnMap", () =>
             {
+                TbmMode.ReturnToTablet = true;
+                xui.playerUI.windowManager.Close(WindowGroup);
+                xui.playerUI.windowManager.Open(XUiC_TbmMap.Group, true); // our own terminal map
+            });
+            Press("btnGameMap", () =>
+            {
+                TbmMode.ReturnToTablet = true;
                 TbmMode.TabletMap = true;
                 xui.playerUI.windowManager.Close(WindowGroup);
                 XUiC_WindowSelector.OpenSelectorAndWindow(xui.playerUI.entityPlayer, "map");
