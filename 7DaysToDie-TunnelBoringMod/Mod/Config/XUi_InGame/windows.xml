@@ -33,18 +33,50 @@
 				<!-- ROUTE: the segment queue and the segment editor -->
 				<rect name="tabRoute" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab0}">
 					<!-- queue -->
-				<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
-					<label depth="3" name="lblQueue" pos="20,-12" width="590" height="182" font_size="22" text="{tbmqueue}" />
+									<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+									<label depth="3" name="lblQueue" pos="20,-10" width="560" height="24" font_size="17" text="{tbmqueue}" />
+									<rect depth="3" pos="20,-36" width="560" height="24" visible="{tbmrs60}">
+										<simplebutton name="btnRow60" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt60}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh60}" />
+									</rect>
+									<rect depth="3" pos="20,-62" width="560" height="24" visible="{tbmrs61}">
+										<simplebutton name="btnRow61" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt61}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh61}" />
+									</rect>
+									<rect depth="3" pos="20,-88" width="560" height="24" visible="{tbmrs62}">
+										<simplebutton name="btnRow62" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt62}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh62}" />
+									</rect>
+									<rect depth="3" pos="20,-114" width="560" height="24" visible="{tbmrs63}">
+										<simplebutton name="btnRow63" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt63}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh63}" />
+									</rect>
+									<rect depth="3" pos="20,-140" width="560" height="24" visible="{tbmrs64}">
+										<simplebutton name="btnRow64" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt64}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh64}" />
+									</rect>
+									<rect depth="3" pos="20,-166" width="560" height="24" visible="{tbmrs65}">
+										<simplebutton name="btnRow65" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt65}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh65}" />
+									</rect>
+									<simplebutton name="btnRowUp6" depth="3" pos="586,-36" width="30" height="74" caption="^" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+									<simplebutton name="btnRowDn6" depth="3" pos="586,-114" width="30" height="74" caption="v" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="grpEdit" depth="3" pos="0,0" width="640" height="420" visible="{tbmedit}">
-				<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="64" height="34" caption="&lt; Seg" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegPrev" />
-				<simplebutton name="btnSegNext" depth="3" pos="81,-204" width="64" height="34" caption="Seg &gt;" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegNext" />
-				<simplebutton name="btnAdd" depth="3" pos="150,-204" width="64" height="34" caption="Add" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAdd" />
-				<simplebutton name="btnUpdate" depth="3" pos="219,-204" width="64" height="34" caption="Update" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUpdate" />
-				<simplebutton name="btnDel" depth="3" pos="288,-204" width="64" height="34" caption="Delete" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
-				<simplebutton name="btnToggle" depth="3" pos="357,-204" width="64" height="34" caption="On/Off" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
-				<simplebutton name="btnUp" depth="3" pos="426,-204" width="64" height="34" caption="Up" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
-				<simplebutton name="btnDown" depth="3" pos="495,-204" width="64" height="34" caption="Down" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
-				<simplebutton name="btnClearRoute" depth="3" pos="564,-204" width="64" height="34" caption="Clear" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClearRoute" />
+									<simplebutton name="btnAddGo" depth="3" pos="12,-204" width="78" height="34" caption="+ GO" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddGo" />
+									<simplebutton name="btnAddTurn" depth="3" pos="94,-204" width="78" height="34" caption="+ TURN" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddTurn" />
+									<simplebutton name="btnAddSlope" depth="3" pos="176,-204" width="78" height="34" caption="+ SLOPE" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddSlope" />
+									<simplebutton name="btnAddMan" depth="3" pos="258,-204" width="78" height="34" caption="+ MANHOLE" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddMan" />
+				<simplebutton name="btnDel" depth="3" pos="340,-204" width="54" height="34" caption="Delete" font_size="15" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
+				<simplebutton name="btnToggle" depth="3" pos="398,-204" width="54" height="34" caption="On/Off" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
+				<simplebutton name="btnUp" depth="3" pos="456,-204" width="54" height="34" caption="Up" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
+				<simplebutton name="btnDown" depth="3" pos="514,-204" width="54" height="34" caption="Down" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
+				<simplebutton name="btnClearRoute" depth="3" pos="572,-204" width="54" height="34" caption="Clear" font_size="15" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClearRoute" />
 
 				<!-- selected segment -->
 				<label depth="3" pos="12,-252" width="150" height="30" font_size="24" color="214,160,40,255" text="Type" />
@@ -525,18 +557,50 @@
 								<!-- ROUTE: the segment queue and the segment editor -->
 								<rect name="tabRoute" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab0}">
 									<!-- queue -->
-								<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
-									<label depth="3" name="lblQueue" pos="20,-12" width="590" height="182" font_size="22" text="{tbmqueue}" />
+									<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+									<label depth="3" name="lblQueue" pos="20,-10" width="560" height="24" font_size="17" text="{tbmqueue}" />
+									<rect depth="3" pos="20,-36" width="560" height="24" visible="{tbmrs70}">
+										<simplebutton name="btnRow70" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt70}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh70}" />
+									</rect>
+									<rect depth="3" pos="20,-62" width="560" height="24" visible="{tbmrs71}">
+										<simplebutton name="btnRow71" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt71}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh71}" />
+									</rect>
+									<rect depth="3" pos="20,-88" width="560" height="24" visible="{tbmrs72}">
+										<simplebutton name="btnRow72" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt72}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh72}" />
+									</rect>
+									<rect depth="3" pos="20,-114" width="560" height="24" visible="{tbmrs73}">
+										<simplebutton name="btnRow73" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt73}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh73}" />
+									</rect>
+									<rect depth="3" pos="20,-140" width="560" height="24" visible="{tbmrs74}">
+										<simplebutton name="btnRow74" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt74}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh74}" />
+									</rect>
+									<rect depth="3" pos="20,-166" width="560" height="24" visible="{tbmrs75}">
+										<simplebutton name="btnRow75" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt75}" />
+										<sprite globalopacitymod="0" depth="5" pos="0,0" width="560" height="24" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh75}" />
+									</rect>
+									<simplebutton name="btnRowUp7" depth="3" pos="586,-36" width="30" height="74" caption="^" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+									<simplebutton name="btnRowDn7" depth="3" pos="586,-114" width="30" height="74" caption="v" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 								<rect name="grpEdit" depth="3" pos="0,0" width="640" height="420" visible="{tbmedit}">
-								<simplebutton name="btnSegPrev" depth="3" pos="12,-204" width="64" height="34" caption="&lt; Seg" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegPrev" />
-								<simplebutton name="btnSegNext" depth="3" pos="81,-204" width="64" height="34" caption="Seg &gt;" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipSegNext" />
-								<simplebutton name="btnAdd" depth="3" pos="150,-204" width="64" height="34" caption="Add" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAdd" />
-								<simplebutton name="btnUpdate" depth="3" pos="219,-204" width="64" height="34" caption="Update" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUpdate" />
-								<simplebutton name="btnDel" depth="3" pos="288,-204" width="64" height="34" caption="Delete" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
-								<simplebutton name="btnToggle" depth="3" pos="357,-204" width="64" height="34" caption="On/Off" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
-								<simplebutton name="btnUp" depth="3" pos="426,-204" width="64" height="34" caption="Up" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
-								<simplebutton name="btnDown" depth="3" pos="495,-204" width="64" height="34" caption="Down" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
-								<simplebutton name="btnClearRoute" depth="3" pos="564,-204" width="64" height="34" caption="Clear" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClearRoute" />
+									<simplebutton name="btnAddGo" depth="3" pos="12,-204" width="78" height="34" caption="+ GO" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddGo" />
+									<simplebutton name="btnAddTurn" depth="3" pos="94,-204" width="78" height="34" caption="+ TURN" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddTurn" />
+									<simplebutton name="btnAddSlope" depth="3" pos="176,-204" width="78" height="34" caption="+ SLOPE" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddSlope" />
+									<simplebutton name="btnAddMan" depth="3" pos="258,-204" width="78" height="34" caption="+ MANHOLE" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddMan" />
+								<simplebutton name="btnDel" depth="3" pos="340,-204" width="54" height="34" caption="Delete" font_size="15" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
+								<simplebutton name="btnToggle" depth="3" pos="398,-204" width="54" height="34" caption="On/Off" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
+								<simplebutton name="btnUp" depth="3" pos="456,-204" width="54" height="34" caption="Up" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
+								<simplebutton name="btnDown" depth="3" pos="514,-204" width="54" height="34" caption="Down" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
+								<simplebutton name="btnClearRoute" depth="3" pos="572,-204" width="54" height="34" caption="Clear" font_size="15" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClearRoute" />
 
 								<!-- selected segment -->
 								<label depth="3" pos="12,-252" width="150" height="30" font_size="24" color="214,160,40,255" text="Type" />

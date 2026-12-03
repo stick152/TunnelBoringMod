@@ -23,6 +23,20 @@ namespace TunnelBoringMod
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
         private TerminalMap map;                // the terminal map app (window 6)
+        private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
+
+        /// <summary>Shows the terminal map app centred on a place, <paramref name="extent"/> metres across.</summary>
+        public static bool ShowMapAt(float x, float z, float extent)
+        {
+            if (current == null || current.map == null)
+            {
+                return false;
+            }
+
+            current.map.CenterOn(x, z, extent);
+            LaptopWindows.Show(6);
+            return true;
+        }
         private bool mapWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
@@ -588,6 +602,7 @@ namespace TunnelBoringMod
             });
             wins = new LaptopWindowsUi(this, xui, desk);
             map = new TerminalMap(this, xui, () => xui.playerUI.windowManager.Close(WindowGroup));
+            current = this;
             var cog = Cog();
             for (var n = 1; n <= 3; n++)
             {

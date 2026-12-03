@@ -228,6 +228,16 @@ namespace TunnelBoringMod
             CancelPlacing();
         }
 
+        /// <summary>Centres the map on a place and zooms so that <paramref name="extent"/> metres fit across the picture.</summary>
+        public void CenterOn(float x, float z, float extent)
+        {
+            cx = x;
+            cz = z;
+            scale = Mathf.Clamp(extent / (H * 0.9f), 0.25f, 24f);
+            placed = true;
+            dirty = true;
+        }
+
         /// <summary>The map window has just been shown: centre on the player the first time, and paint.</summary>
         public void Opened()
         {

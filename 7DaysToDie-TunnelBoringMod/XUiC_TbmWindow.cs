@@ -58,6 +58,7 @@ namespace TunnelBoringMod
         private Segment draft = NewDraft();
         private bool syncing;
         private bool needRefresh;
+        private RowList routeRows;              // the clickable segment rows on the Route tab
 
         private XUiC_TextInput program, presetName, presetFind, projectName;
         private static string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
@@ -179,6 +180,9 @@ namespace TunnelBoringMod
                 }
             }
 
+            routeRows = new RowList(hosted ? 7 : 6, 6, RouteRows, () => sel, n => Select(n));
+            routeRows.Wire(this, () => { routeRows.Refresh(); RefreshBindings(); });
+            routeRows.Refresh();
             program = (XUiC_TextInput)GetChildById("txtProgram");
             presetName = (XUiC_TextInput)GetChildById("txtPresetName");
             projectName = (XUiC_TextInput)GetChildById("txtProjectName");
@@ -307,10 +311,10 @@ namespace TunnelBoringMod
                 Hook("btnTab" + tabNo, () => { tabIndex = chosen; RefreshBindings(); });
             }
 
-            Hook("btnSegPrev", () => Select(sel - 1));
-            Hook("btnSegNext", () => Select(sel + 1));
-            Hook("btnAdd", AddSegment);
-            Hook("btnUpdate", UpdateSegment);
+            Hook("btnAddGo", () => AddNew(0));
+            Hook("btnAddTurn", () => AddNew(1));
+            Hook("btnAddSlope", () => AddNew(2));
+            Hook("btnAddMan", () => AddNew(3));
             Hook("btnDel", DeleteSegment);
             Hook("btnClearRoute", ClearRoute);
             Hook("btnToggle", ToggleSegment);
@@ -340,6 +344,12 @@ namespace TunnelBoringMod
 
             Hook("btnRMap", () =>
             {
+                float mx, mz, extent;
+                if (hosted && RouteMap.ProjectBounds(RecSelected(), out mx, out mz, out extent) && XUiC_TbmLaptop.ShowMapAt(mx, mz, extent))
+                {
+                    return; // in the laptop it is our own map app, not the game's
+                }
+
                 if (!RouteMap.OpenAt(xui, RecSelected()))
                 {
                     status = "Nothing is recorded in that project yet, or the records live on the host.";
@@ -957,6 +967,7 @@ namespace TunnelBoringMod
             if (Time.time - refreshAt > 1f)
             {
                 refreshAt = Time.time;
+                routeRows.Refresh();
                 RefreshBindings(); // the live strip and the supply lights follow the machine
             }
 
@@ -1209,10 +1220,15 @@ namespace TunnelBoringMod
             }
 
             needRefresh = true;
+            if (routeRows != null)
+            {
+                routeRows.Refresh();
+            }
+
             RefreshBindings();
         }
 
-        /// <summary>Edits change the draft only; nothing joins the queue until Add (or Update) is pressed.</summary>
+        /// <summary>Edits change the draft, and the chosen row of the queue follows it at once (unless the program is running, which locks the route).</summary>
         private void Edit(Action<Segment> change)
         {
             if (syncing)
@@ -1222,6 +1238,14 @@ namespace TunnelBoringMod
 
             change(draft);
             BoreProgram.ClampAscent(draft);
+            if (!Locked && sel >= 0 && sel < segs.Count)
+            {
+                segs[sel] = Clone(draft);
+                Revalidate();
+                Sync(true);
+                return;
+            }
+
             needRefresh = true;
             RefreshBindings();
         }
@@ -1361,26 +1385,18 @@ namespace TunnelBoringMod
             Sync(true);
         }
 
-        private void UpdateSegment()
+        /// <summary>One of the + buttons: a new segment of that kind (0 go, 1 turn, 2 slope, 3 manhole) after the chosen row, with the usual starting values.</summary>
+        private void AddNew(int kind)
         {
             if (Locked)
             {
-                status = "The route is read-only while the program runs. Press STOP to edit it.";
-                RefreshBindings();
+                AddSegment(); // says the route is read-only
                 return;
             }
 
-            if (sel < 0 || sel >= segs.Count)
-            {
-                status = "Pick a queue entry (Seg buttons) to update.";
-                RefreshBindings();
-                return;
-            }
-
-            segs[sel] = Clone(draft);
-            status = "";
-            Revalidate();
-            Sync(true);
+            draft = NewDraft();
+            ChangeKind(draft, kind);
+            AddSegment();
         }
 
         /// <summary>Switch the selected segment on or off. Allowed while a program is stopped (Resume takes the change over), not while it runs.</summary>
@@ -1597,58 +1613,48 @@ namespace TunnelBoringMod
             return int.Parse(h.Groups[2].Value) - 1;
         }
 
+        /// <summary>The line over the queue rows: the live state (when a program has run) and how long the route is.</summary>
         private string QueueText()
         {
-            var sb = new StringBuilder();
             if (segs.Count == 0)
             {
-                sb.Append("Queue is empty. Set up a segment below, then press Add.\n");
+                return "Queue is empty. Press + GO, + TURN, + SLOPE or + MANHOLE.";
             }
-            else
+
+            string live, mark, head;
+            var cur = LiveSegment(out live, out mark, out head);
+            double metres = 0;
+            foreach (var s in segs)
             {
-                const int rows = 6;
-                string live, mark, head;
-                var cur = LiveSegment(out live, out mark, out head);
-                var focus = cur >= 0 ? cur : sel;
-                var first = Math.Max(0, Math.Min(focus - 2, segs.Count - rows));
-                var last = Math.Min(segs.Count, first + rows);
-                double metres = 0;
-                foreach (var s in segs)
-                {
-                    metres += s.Kind == SegmentKind.Turn ? Math.PI * s.Radius * s.Angle / 180.0 : s.Length;
-                }
-
-                if (cur >= 0)
-                {
-                    sb.Append(live).Append(head).Append(Off);
-                }
-
-                sb.Append("QUEUE: ").Append(segs.Count).Append(" segment(s), about ").Append((int)metres).Append(" m  (all of these run)\n");
-                for (var i = first; i < last; i++)
-                {
-                    if (segs[i].Disabled)
-                    {
-                        sb.Append(Dim).Append(i == sel ? "> " : "   ").Append(i + 1).Append(".  (off)  ").Append(Describe(segs[i])).Append(Off).Append('\n');
-                    }
-                    else if (cur >= 0)
-                    {
-                        var tint = i < cur ? Dim : i == cur ? live : "";
-                        sb.Append(tint).Append(i == cur ? mark : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append(tint.Length > 0 ? Off : "").Append('\n');
-                    }
-                    else
-                    {
-                        sb.Append(i == sel ? "> " : "   ").Append(i + 1).Append(".  ").Append(Describe(segs[i])).Append('\n');
-                    }
-                }
-
-                if (last < segs.Count)
-                {
-                    sb.Append("   ... ").Append(segs.Count - last).Append(" more\n");
-                }
+                metres += s.Kind == SegmentKind.Turn ? Math.PI * s.Radius * s.Angle / 180.0 : s.Length;
             }
 
-            sb.Append("EDITOR (not in the queue until Add): ").Append(Describe(draft));
-            return sb.ToString();
+            return (cur >= 0 ? live + head + Off : "") + "QUEUE: " + segs.Count + " segment(s), about " + (int)metres + " m (all of these run)";
+        }
+
+        /// <summary>The rows of the Route tab: one per segment, the running one marked, finished ones dim, switched off ones dim.</summary>
+        private List<RowList.Row> RouteRows()
+        {
+            var rows = new List<RowList.Row>();
+            string live, mark, head;
+            var cur = LiveSegment(out live, out mark, out head);
+            for (var i = 0; i < segs.Count; i++)
+            {
+                var text = (i + 1) + ".  " + Describe(segs[i]);
+                if (segs[i].Disabled)
+                {
+                    text = Dim + (i + 1) + ".  (off)  " + Describe(segs[i]) + Off;
+                }
+                else if (cur >= 0)
+                {
+                    var tint = i < cur ? Dim : i == cur ? live : "";
+                    text = tint + (i == cur ? mark : "") + text + (tint.Length > 0 ? Off : "");
+                }
+
+                rows.Add(new RowList.Row { Text = text, Progress = -1f });
+            }
+
+            return rows;
         }
 
         private void OnStart()
@@ -1699,6 +1705,11 @@ namespace TunnelBoringMod
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
+            if (RowList.Binding(ref value, bindingName))
+            {
+                return true;
+            }
+
             var s = Current;
             switch (bindingName)
             {

@@ -44,9 +44,11 @@ namespace TunnelBoringMod
         private static readonly Color32 StartColor = new Color32(80, 200, 80, 255);
 
         /// <summary>Open the game's map centred on a project's works, zoomed to show them all. False when the project has nothing recorded.</summary>
-        public static bool OpenAt(XUi xui, Project project)
+        /// <summary>The middle of a project's recorded work and how many metres across it is (with a margin). False if nothing is recorded.</summary>
+        public static bool ProjectBounds(Project project, out float x, out float z, out float extent)
         {
-            if (project == null || xui == null)
+            x = z = extent = 0f;
+            if (project == null)
             {
                 return false;
             }
@@ -79,9 +81,22 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            pendingX = (float)((minX + maxX) / 2.0 + 0.5);
-            pendingZ = (float)((minZ + maxZ) / 2.0 + 0.5);
-            var extent = Math.Max(maxX - minX, maxZ - minZ) + 40; // metres across, with a margin
+            x = (float)((minX + maxX) / 2.0 + 0.5);
+            z = (float)((minZ + maxZ) / 2.0 + 0.5);
+            extent = (float)(Math.Max(maxX - minX, maxZ - minZ) + 40); // metres across, with a margin
+            return true;
+        }
+
+        public static bool OpenAt(XUi xui, Project project)
+        {
+            float x, z, extent;
+            if (xui == null || !ProjectBounds(project, out x, out z, out extent))
+            {
+                return false;
+            }
+
+            pendingX = x;
+            pendingZ = z;
             pendingZoom = (float)Math.Max(0.7, Math.Min(6.15, extent * PixelsPerMetre / 560.0));
             pending = true;
             xui.playerUI.windowManager.Close("tbmWindow");
