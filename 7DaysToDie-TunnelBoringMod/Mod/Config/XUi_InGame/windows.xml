@@ -307,6 +307,8 @@
 				<simplebutton name="btnTab3" depth="3" pos="16,-212" width="150" height="42" caption="SURVEYS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-262" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon4}" />
 				<simplebutton name="btnTab4" depth="3" pos="16,-262" width="150" height="42" caption="SETTINGS" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite depth="4" pos="8,-312" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtabon6}" />
+				<simplebutton name="btnTab6" depth="3" pos="16,-312" width="150" height="42" caption="LAPTOP" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="2" pos="180,-12" width="528" height="480" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 				<label depth="3" pos="192,-18" width="500" height="32" font_size="26" color="214,160,40,255" text="{tbmtabtitle}" />
 				<label depth="3" name="lblTabText" pos="192,-56" width="504" height="230" font_size="19" text="{tbmtabtext}" visible="{tbmtabtxt}" />
@@ -371,9 +373,52 @@
 					<combobox depth="4" name="cbxAway" pos="176,-333" width="300" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-372" width="476" height="52" font_size="17" color="150,144,132,255" text="These are kept until the game is closed. The carrier defaults and messages are on the Settings page of TBM Help (Esc menu)." />
 				</rect>
+				<rect name="grpLaptop" depth="3" pos="192,-56" width="504" height="430" visible="{tbmtablaptop}">
+					<label depth="4" pos="0,0" width="476" height="24" font_size="21" color="214,160,40,255" text="Carried (closed) laptop" />
+					<label depth="4" pos="0,-26" width="170" height="28" font_size="19" text="Right" />
+					<combobox depth="4" name="cbxCx" pos="176,-25" width="300" height="26" type="ComboBoxInt" value_min="-40" value_max="40" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-52" width="170" height="28" font_size="19" text="Up" />
+					<combobox depth="4" name="cbxCy" pos="176,-51" width="300" height="26" type="ComboBoxInt" value_min="-40" value_max="40" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-78" width="170" height="28" font_size="19" text="Forward" />
+					<combobox depth="4" name="cbxCz" pos="176,-77" width="300" height="26" type="ComboBoxInt" value_min="-20" value_max="50" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-104" width="170" height="28" font_size="19" text="Roll" />
+					<combobox depth="4" name="cbxCroll" pos="176,-103" width="300" height="26" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-130" width="170" height="28" font_size="19" text="Pitch" />
+					<combobox depth="4" name="cbxCpitch" pos="176,-129" width="300" height="26" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-156" width="170" height="28" font_size="19" text="Turn" />
+					<combobox depth="4" name="cbxCyaw" pos="176,-155" width="300" height="26" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-182" width="170" height="28" font_size="19" text="Size" />
+					<combobox depth="4" name="cbxCsize" pos="176,-181" width="300" height="26" type="ComboBoxInt" value_min="10" value_max="150" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-208" width="476" height="24" font_size="21" color="214,160,40,255" text="Open laptop (fitted to this window)" />
+					<label depth="4" pos="0,-234" width="170" height="28" font_size="19" text="Size" />
+					<combobox depth="4" name="cbxOsize" pos="176,-233" width="300" height="26" type="ComboBoxInt" value_min="30" value_max="200" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-260" width="170" height="28" font_size="19" text="Right" />
+					<combobox depth="4" name="cbxOx" pos="176,-259" width="300" height="26" type="ComboBoxInt" value_min="-40" value_max="40" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-286" width="170" height="28" font_size="19" text="Up" />
+					<combobox depth="4" name="cbxOy" pos="176,-285" width="300" height="26" type="ComboBoxInt" value_min="-40" value_max="40" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-312" width="170" height="28" font_size="19" text="Roll" />
+					<combobox depth="4" name="cbxOroll" pos="176,-311" width="300" height="26" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-338" width="170" height="28" font_size="19" text="Pitch" />
+					<combobox depth="4" name="cbxOpitch" pos="176,-337" width="300" height="26" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-364" width="170" height="28" font_size="19" text="Turn" />
+					<combobox depth="4" name="cbxOyaw" pos="176,-363" width="300" height="26" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+					<simplebutton name="btnLapView" depth="4" pos="0,-394" width="476" height="34" caption="SHOWING: OPEN" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				</rect>
 				<simplebutton name="btnMap" depth="3" pos="180,-504" width="258" height="40" caption="OPEN MAP" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnClose" depth="3" pos="450,-504" width="258" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
+		</window>
+		<window name="windowTbmMap" width="1240" height="748" pos="-620, 374" controller="TunnelBoringMod.TbmMap, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+			<sprite depth="0" pos="0,0" width="1240" height="748" sprite="menu_empty" color="6,10,8,255" type="sliced" />
+			<sprite depth="9" pos="0,0" width="1240" height="748" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
+			<label depth="3" pos="16,-10" width="900" height="30" font_size="26" color="60,230,140,255" text="TBM-OS  //  SURVEY AND ROUTE TERMINAL" />
+			<sprite depth="2" pos="16,-52" width="908" height="608" sprite="menu_empty" color="20,60,40,255" type="sliced" />
+			<texture depth="3" name="mapView" pos="20,-56" width="900" height="600" on_hover="true" on_press="true" on_scroll="true" on_drag="true" />
+			<sprite depth="2" pos="16,-664" width="1208" height="44" sprite="menu_empty" color="12,24,18,255" type="sliced" />
+			<label depth="3" pos="24,-670" width="1190" height="34" font_size="30" color="255,200,40,255" text="{tbmmapcursor}" />
+			<label depth="3" pos="24,-714" width="1190" height="26" font_size="18" color="40,170,100,255" text="{tbmmapstatus}" />
+			<label depth="3" name="lblRead" pos="940,-52" width="284" height="440" font_size="18" color="60,230,140,255" text="{tbmmapread}" />
+			<simplebutton name="btnClose" depth="4" pos="940,-612" width="284" height="44" caption="CLOSE" font_size="24" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
 		</window>
 	</append>
 	<insertAfter xpath="/windows/window[@name='ingameMenu']/grid[@name='buttons']/simplebutton[@name='btnHelp']">

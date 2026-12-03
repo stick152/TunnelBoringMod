@@ -372,6 +372,24 @@ namespace TunnelBoringMod
                     Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? (SurveyFlight.Drone ? "flown by your drone" : "flown by you") : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off|drone|player, tbm survey drone lidar|survey");
                     return;
 
+                case "laptop":
+                    Say(HeldLaptop.Set(_params));
+                    return;
+
+                case "screen":
+                    {
+                        var screenUser = GameManager.Instance?.World?.GetPrimaryPlayer();
+                        if (screenUser == null)
+                        {
+                            Say("No player to open the screen for.");
+                            return;
+                        }
+
+                        screenUser.PlayerUI.windowManager.Open(XUiC_TbmMap.Group, true);
+                        Say("Terminal map spike opened. Close the console (F1) to use it.");
+                        return;
+                    }
+
                 case "map":
                     TbmMode.Forced = _params.Count > 1 && _params[1].ToLowerInvariant() == "on";
                     Say("The mod's map layer is " + (TbmMode.Forced ? "forced on" : "on only while you ride a carrier") + ".");

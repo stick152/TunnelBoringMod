@@ -23,6 +23,7 @@
 			<property name="CustomIcon" value="schematicMaster"/>
 			<property name="DescriptionKey" value="tbmTabletDesc"/>
 			<property name="Unlocks" value=""/>
+			<property name="HandMeshfile" value="@:Entities/Commercial/laptopOpenPrefab.prefab"/>
 			<property name="Stacknumber" value="1"/>
 			<property name="Tags" value="tool"/>
 			<property name="Group" value="Tools/Traps"/>

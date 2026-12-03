@@ -16,18 +16,21 @@ namespace TunnelBoringMod
     public class XUiC_TbmTablet : XUiController
     {
         public const string Group = "tbmTablet";
-        private const int Tabs = 6;
-        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING DEPLOYED" };
+        private const int Tabs = 7;
+        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING DEPLOYED", "LAPTOP (TEMPORARY CONTROLS)" };
         private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private static int tab = 5;
+
+        /// <summary>The temporary laptop tuning tab is showing.</summary>
+        public static bool OnLaptopTab { get { return tab == 6; } }
         private static int carrierSel, allSel;
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
         private float refreshAt;
         private XUiC_TextInput txtSearch;
-        private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey;
+        private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey, btnLapView;
 
         /// <summary>Set when the carrier panel was opened from here: closing it opens the tablet again (on the Carriers tab, with that carrier chosen).</summary>
         public static bool ReturnHere;
@@ -303,6 +306,10 @@ namespace TunnelBoringMod
             btnDroneMap.Text = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
             btnDronePerson.Text = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
             btnOre.Text = "ORE: " + Survey.OreFilterName();
+            if (btnLapView != null)
+            {
+                btnLapView.Text = HeldLaptop.PreviewOpen ? "SHOWING: OPEN (press for closed)" : "SHOWING: CLOSED (press for open)";
+            }
         }
 
         private void Say(string text)
@@ -340,6 +347,7 @@ namespace TunnelBoringMod
             btnDroneMap = (XUiC_SimpleButton)GetChildById("btnDroneMap");
             btnDronePerson = (XUiC_SimpleButton)GetChildById("btnDronePerson");
             btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
+            btnLapView = (XUiC_SimpleButton)GetChildById("btnLapView");
             btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
 
             Press("btnPlanPrev", () => PickPlan(-1));
@@ -391,6 +399,22 @@ namespace TunnelBoringMod
                 }
             });
             Press("btnOre", Survey.NextOre);
+            Press("btnLapView", () => HeldLaptop.PreviewOpen = !HeldLaptop.PreviewOpen);
+
+            // temporary: the held laptop's placement, closed (carried) and open (fitted to this window), until the numbers are settled and become defaults
+            Setting("cbxCx", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.Hand.x * 100f), v => HeldLaptop.Hand.x = v / 100f);
+            Setting("cbxCy", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.Hand.y * 100f), v => HeldLaptop.Hand.y = v / 100f);
+            Setting("cbxCz", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.Hand.z * 100f), v => HeldLaptop.Hand.z = v / 100f);
+            Setting("cbxCroll", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.Rot.z), v => HeldLaptop.Rot.z = v);
+            Setting("cbxCpitch", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.Rot.x), v => HeldLaptop.Rot.x = v);
+            Setting("cbxCyaw", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.Rot.y), v => HeldLaptop.Rot.y = v);
+            Setting("cbxCsize", v => v + " %", () => Mathf.RoundToInt(HeldLaptop.Scale * 100f), v => HeldLaptop.Scale = v / 100f);
+            Setting("cbxOsize", v => v + " %", () => Mathf.RoundToInt(HeldLaptop.OpenTrim * 100f), v => HeldLaptop.OpenTrim = v / 100f);
+            Setting("cbxOroll", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.OpenRot.z), v => HeldLaptop.OpenRot.z = v);
+            Setting("cbxOpitch", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.OpenRot.x), v => HeldLaptop.OpenRot.x = v);
+            Setting("cbxOyaw", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.OpenRot.y), v => HeldLaptop.OpenRot.y = v);
+            Setting("cbxOx", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.OpenShift.x * 100f), v => HeldLaptop.OpenShift.x = v / 100f);
+            Setting("cbxOy", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.OpenShift.y * 100f), v => HeldLaptop.OpenShift.y = v / 100f);
             Press("btnMap", () =>
             {
                 TbmMode.TabletMap = true;
@@ -555,6 +579,9 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmtaball":
                     value = tab == 5 ? "true" : "false";
+                    return true;
+                case "tbmtablaptop":
+                    value = tab == 6 ? "true" : "false";
                     return true;
                 case "tbmtabset":
                     value = tab == 4 ? "true" : "false";

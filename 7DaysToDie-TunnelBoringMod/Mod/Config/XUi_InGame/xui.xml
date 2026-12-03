@@ -9,5 +9,8 @@
 		<window_group name="tbmTablet" defaultselected="btnClose">
 			<window name="windowTbmTablet" />
 		</window_group>
+		<window_group name="tbmMap" defaultselected="btnClose">
+			<window name="windowTbmMap" />
+		</window_group>
 	</append>
 </configs>
