@@ -58,7 +58,7 @@ namespace TunnelBoringMod
         private Segment draft = NewDraft();
         private bool syncing;
         private bool needRefresh;
-        private RowList routeRows;              // the clickable segment rows on the Route tab
+        private RowList routeRows, presetRows;  // the clickable rows of the Route tab (segments) and the Presets tab
 
         private XUiC_TextInput program, presetName, presetFind, projectName;
         private static string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
@@ -183,6 +183,16 @@ namespace TunnelBoringMod
             routeRows = new RowList(hosted ? 7 : 6, 6, RouteRows, () => sel, n => Select(n));
             routeRows.Wire(this, () => { routeRows.Refresh(); RefreshBindings(); });
             routeRows.Refresh();
+            presetRows = new RowList(hosted ? 9 : 8, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
+            {
+                var order = PresetOrder();
+                if (n >= 0 && n < order.Count)
+                {
+                    ChoosePreset(order[n]);
+                }
+            });
+            presetRows.Wire(this, () => { presetRows.Refresh(); RefreshBindings(); });
+            presetRows.Refresh();
             program = (XUiC_TextInput)GetChildById("txtProgram");
             presetName = (XUiC_TextInput)GetChildById("txtPresetName");
             projectName = (XUiC_TextInput)GetChildById("txtProjectName");
@@ -193,7 +203,7 @@ namespace TunnelBoringMod
                 presetFind.OnChangeHandler += (_, text, fromCode) =>
                 {
                     presetFilter = text ?? "";
-                    RefreshBindings();
+                    PresetsChanged();
                 };
             }
 
@@ -201,7 +211,7 @@ namespace TunnelBoringMod
             {
                 presetSorted = !presetSorted;
                 status = presetSorted ? "Presets are in alphabetical order." : "Presets are in the usual order.";
-                RefreshBindings();
+                PresetsChanged();
             });
             HookHold();
             program.OnChangeHandler += (_, text, fromCode) =>
@@ -320,8 +330,8 @@ namespace TunnelBoringMod
             Hook("btnToggle", ToggleSegment);
             Hook("btnUp", () => Move(-1));
             Hook("btnDown", () => Move(1));
-            Hook("btnPrev", () => StepPreset(-1));
-            Hook("btnNext", () => StepPreset(1));
+            Hook("btnRenamePreset", RenamePreset);
+            Hook("btnCopyPreset", CopyPreset);
             Hook("btnSavePreset", SavePreset);
             Hook("btnDelPreset", DeletePreset);
             Hook("btnStart", OnStart);
@@ -968,6 +978,7 @@ namespace TunnelBoringMod
             {
                 refreshAt = Time.time;
                 routeRows.Refresh();
+                presetRows.Refresh();
                 RefreshBindings(); // the live strip and the supply lights follow the machine
             }
 
@@ -1046,7 +1057,25 @@ namespace TunnelBoringMod
             return order;
         }
 
-        private void StepPreset(int dir)
+        private void PresetsChanged()
+        {
+            if (presetRows != null)
+            {
+                presetRows.Refresh();
+            }
+
+            RefreshBindings();
+        }
+
+        /// <summary>The rows of the Presets tab: the presets that match the search, in the chosen order.</summary>
+        private static List<RowList.Row> PresetRows()
+        {
+            var builtIn = BorePresets.All.Length;
+            return PresetOrder().ConvertAll(i => new RowList.Row { Text = PresetNameAt(i) + (i < builtIn ? "  [8A8478](built-in)[-]" : "  [8A8478](saved)[-]"), Progress = -1f });
+        }
+
+        /// <summary>A click on a preset row: its program (and, for a saved one, its machine settings) is loaded.</summary>
+        private void ChoosePreset(int index)
         {
             if (Locked)
             {
@@ -1055,17 +1084,12 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var order = PresetOrder();
-            if (order.Count == 0)
+            if (index < 0 || index >= PresetCount)
             {
-                status = PresetCount == 0 ? "There are no presets." : "No preset matches '" + presetFilter.Trim() + "'.";
-                RefreshBindings();
                 return;
             }
 
-            var at = order.IndexOf(presetSel);
-            at = at < 0 ? (dir > 0 ? 0 : order.Count - 1) : (at + dir + order.Count) % order.Count;
-            presetSel = order[at];
+            presetSel = index;
             var builtIn = BorePresets.All.Length;
             if (presetSel < builtIn)
             {
@@ -1086,8 +1110,58 @@ namespace TunnelBoringMod
                 LoadText(p.Text, true);
             }
 
+            if (presetName != null)
+            {
+                presetName.Text = PresetNameAt(presetSel); // ready to rename, or to save over it
+            }
+
             status = "Loaded preset: " + PresetLabel() + (presetSel >= builtIn ? ". Its machine settings are in force: tunnel lining " + (tunnelMode == 0 ? "none" : tunnelMode == 1 ? "cobblestone" : "concrete") + ", frames every " + supportEvery + " m, torches every " + torchEvery + " m." : "");
-            RefreshBindings();
+            PresetsChanged();
+        }
+
+        private void RenamePreset()
+        {
+            var at = presetSel - BorePresets.All.Length;
+            if (at < 0 || at >= UserPresets.All.Count)
+            {
+                status = presetSel >= 0 ? "Built-in presets cannot be renamed. Press Copy to make one of your own." : "Pick one of your saved presets first.";
+            }
+            else if (UserPresets.Rename(at, presetName != null ? presetName.Text : ""))
+            {
+                status = "Renamed preset: " + UserPresets.All[at].Name;
+            }
+            else
+            {
+                status = "Type a new name first (one that no other preset has).";
+            }
+
+            PresetsChanged();
+        }
+
+        /// <summary>Copies the chosen preset, a built-in one too, into the player's own presets so it can be edited.</summary>
+        private void CopyPreset()
+        {
+            if (presetSel < 0 || presetSel >= PresetCount)
+            {
+                status = "Pick a preset to copy first.";
+                PresetsChanged();
+                return;
+            }
+
+            var builtIn = BorePresets.All.Length;
+            var source = presetSel < builtIn ? null : UserPresets.All[presetSel - builtIn];
+            var name = UserPresets.UnusedCopyName(PresetNameAt(presetSel));
+            var copy = source != null
+                ? new UserPreset { Name = name, Text = source.Text, Size = source.Size, Tunnel = source.Tunnel, Frame = source.Frame, Lining = source.Lining, Support = source.Support, Torch = source.Torch }
+                : new UserPreset { Name = name, Text = PresetTextAt(presetSel), Size = sizeMode, Tunnel = tunnelMode, Frame = frameMode, Lining = liningMode, Support = supportEvery, Torch = torchEvery };
+            presetSel = builtIn + UserPresets.Save(copy);
+            if (presetName != null)
+            {
+                presetName.Text = name;
+            }
+
+            status = "Copied to your presets as: " + name;
+            PresetsChanged();
         }
 
         private static string PresetLabel()
@@ -1123,10 +1197,11 @@ namespace TunnelBoringMod
                 name = PresetNames.Unused(ProgramText(), UserPresets.All); // named the way the game names counties, from the program itself
             }
 
+            var existed = UserPresets.All.Exists(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
             var at = UserPresets.Save(new UserPreset { Name = name, Text = ProgramText(), Size = sizeMode, Tunnel = tunnelMode, Frame = frameMode, Lining = liningMode, Support = supportEvery, Torch = torchEvery });
             presetSel = BorePresets.All.Length + at;
-            status = "Saved preset: " + name;
-            RefreshBindings();
+            status = (existed ? "Replaced preset: " : "Saved preset: ") + name;
+            PresetsChanged();
         }
 
         private void DeletePreset()
@@ -1148,7 +1223,7 @@ namespace TunnelBoringMod
                 presetSel = -1;
             }
 
-            RefreshBindings();
+            PresetsChanged();
         }
 
         private void LoadText(string text, bool writeText)

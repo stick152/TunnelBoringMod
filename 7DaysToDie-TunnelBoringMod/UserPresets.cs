@@ -110,6 +110,40 @@ namespace TunnelBoringMod
             return at;
         }
 
+        /// <summary>Gives a saved preset a new name. False if the name is empty or another preset already has it.</summary>
+        public static bool Rename(int index, string name)
+        {
+            name = CleanName(name);
+            var list = All;
+            if (index < 0 || index >= list.Count || name.Length == 0)
+            {
+                return false;
+            }
+
+            if (list.FindIndex(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) >= 0 && !string.Equals(list[index].Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            list[index].Name = name;
+            Persist();
+            return true;
+        }
+
+        /// <summary>A name for a copy of a preset that no saved preset has yet: "Name copy", then "Name copy 2" and so on.</summary>
+        public static string UnusedCopyName(string name)
+        {
+            var baseName = CleanName(name + " copy");
+            var candidate = baseName;
+            for (var n = 2; All.FindIndex(p => string.Equals(p.Name, candidate, StringComparison.OrdinalIgnoreCase)) >= 0; n++)
+            {
+                var tail = " " + n;
+                candidate = (baseName.Length + tail.Length > 40 ? baseName.Substring(0, 40 - tail.Length) : baseName) + tail;
+            }
+
+            return candidate;
+        }
+
         public static void Remove(int index)
         {
             if (index >= 0 && index < All.Count)

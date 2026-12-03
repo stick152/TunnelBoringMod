@@ -39,7 +39,7 @@ namespace TunnelBoringMod
         private string cursorText = "", readText = "", statusText = "";
         private Color32[] basePixels;           // the ground and grid; the plans, routes and placing line are drawn over a copy each time
         private bool overlay;                   // the marks need redrawing (the ground has not changed)
-        private int placing;                    // 0 not placing, 1 waiting for the START click, 2 waiting for the END click
+        private int placing;                    // 0 not placing, 1 waiting for the START click, 2 waiting for the END click, 3 or 4 waiting for the new START or END of an existing plan
         private Plan placePlan;
         private Vector3i placeAt;
         private Vector2 downAt;
@@ -198,6 +198,13 @@ namespace TunnelBoringMod
 
         private void Discard(Plan plan)
         {
+            Remove(plan);
+            dirty = true;
+        }
+
+        /// <summary>Takes a plan away with its survey and any routes shown for it.</summary>
+        public static void Remove(Plan plan)
+        {
             Survey.Forget(plan);
             ProjectRecords.RemovePlan(plan);
             if (RoutePreview.Proposal)
@@ -207,7 +214,28 @@ namespace TunnelBoringMod
 
             Survey.Clear();
             RouteMap.Invalidate();
-            dirty = true;
+        }
+
+        /// <summary>The next click on the map sets a new START (or END) for a plan that is already there. Its routes and survey are for the old place, so they go.</summary>
+        public void MoveEnd(Plan plan, bool start)
+        {
+            if (plan == null)
+            {
+                return;
+            }
+
+            CancelPlacing();
+            if (!start && !plan.HasEnd)
+            {
+                note = "That plan has no END yet. Use NEW PLAN to place one.";
+                return;
+            }
+
+            ProjectRecords.SelectPlan(plan);
+            placePlan = plan;
+            placing = start ? 3 : 4;
+            note = "Click the map to place the new " + (start ? "START" : "END") + " of " + plan.Name + ". Right click or Backspace cancels.";
+            overlay = true;
         }
 
         private void CancelPlacing()
@@ -419,6 +447,30 @@ namespace TunnelBoringMod
                 placing = 2;
                 RouteMap.Invalidate();
                 note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
+                overlay = true;
+            }
+            else if ((placing == 3 || placing == 4) && placePlan != null)
+            {
+                if (placing == 3)
+                {
+                    ProjectRecords.SetPlanStart(placePlan, at);
+                }
+                else
+                {
+                    ProjectRecords.SetPlanEnd(placePlan, at);
+                }
+
+                Survey.Forget(placePlan);
+                if (RoutePreview.Proposal)
+                {
+                    RoutePreview.Clear();
+                }
+
+                Survey.Clear();
+                note = placePlan.Name + " moved. PLAN ROUTE works out the routes again.";
+                placing = 0;
+                placePlan = null;
+                RouteMap.Invalidate();
                 overlay = true;
             }
             else if (placing == 2 && placePlan != null)

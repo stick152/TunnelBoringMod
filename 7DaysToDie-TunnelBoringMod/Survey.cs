@@ -547,6 +547,57 @@ namespace TunnelBoringMod
 
         // ---- kept with the save game: one file per plan, next to the project records ----
 
+        /// <summary>Is there a survey on file for the plan.</summary>
+        public static bool HasFile(Plan plan)
+        {
+            try
+            {
+                return plan != null && File.Exists(FileFor(plan.Id));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static readonly Dictionary<string, string[]> headerCache = new Dictionary<string, string[]>();
+        private static readonly Dictionary<string, long> headerStamp = new Dictionary<string, long>();
+
+        /// <summary>The depth, the number of columns and the world time of a plan's survey on file, read from the first line only (the header), without loading it.</summary>
+        public static bool Peek(Plan plan, out int tier, out int columns, out ulong time)
+        {
+            tier = columns = 0;
+            time = 0;
+            try
+            {
+                var path = FileFor(plan.Id);
+                if (!File.Exists(path))
+                {
+                    return false;
+                }
+
+                var stamp = File.GetLastWriteTimeUtc(path).Ticks;
+                long seen;
+                string[] f;
+                if (!headerStamp.TryGetValue(plan.Id, out seen) || seen != stamp || !headerCache.TryGetValue(plan.Id, out f))
+                {
+                    using (var r = new StreamReader(path, Encoding.UTF8))
+                    {
+                        f = (r.ReadLine() ?? "").Split('\t');
+                    }
+
+                    headerCache[plan.Id] = f;
+                    headerStamp[plan.Id] = stamp;
+                }
+
+                return f.Length >= 7 && f[0] == "H" && int.TryParse(f[3], out tier) && int.TryParse(f[4], out columns) && ulong.TryParse(f[6], out time);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private static string FileFor(string planId)
         {
             return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey." + planId + ".txt");

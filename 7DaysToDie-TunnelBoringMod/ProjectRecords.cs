@@ -142,6 +142,87 @@ namespace TunnelBoringMod
             Save();
         }
 
+        /// <summary>Give a plan a new name (tabs and line breaks are dropped, since the records file is tab separated). False if the name is empty.</summary>
+        public static bool RenamePlan(Plan plan, string name)
+        {
+            name = (name ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();
+            if (plan == null || name.Length == 0)
+            {
+                return false;
+            }
+
+            plan.Name = name;
+            dirty = true;
+            Save();
+            return true;
+        }
+
+        /// <summary>How many routes (alignments) are filed under a project.</summary>
+        public static int AlignmentCount(Project p)
+        {
+            var n = 0;
+            foreach (var a in Alignments)
+            {
+                n += p != null && a.Project == p.Code ? 1 : 0;
+            }
+
+            return n;
+        }
+
+        /// <summary>Files every route of one project under another. The routes keep their ids (MP-A stays MP-A), so records and history that name them still find them.</summary>
+        public static int MoveAlignments(Project from, Project to)
+        {
+            if (from == null || to == null || from == to)
+            {
+                return 0;
+            }
+
+            var n = 0;
+            foreach (var a in Alignments)
+            {
+                if (a.Project == from.Code)
+                {
+                    a.Project = to.Code;
+                    n++;
+                }
+            }
+
+            if (n > 0)
+            {
+                dirty = true;
+                Save();
+            }
+
+            return n;
+        }
+
+        /// <summary>Does the section belong to a route filed under this project (by the route's own record, not by the letters of its id).</summary>
+        public static bool SectionInProject(Section s, Project p)
+        {
+            return Alignments.Exists(a => a.Id == s.Alignment && a.Project == p.Code);
+        }
+
+        /// <summary>Takes away a project that has no routes. False if it still has some (move them first).</summary>
+        public static bool DeleteProject(Project p)
+        {
+            if (p == null || AlignmentCount(p) > 0)
+            {
+                return false;
+            }
+
+            Projects.Remove(p);
+            dirty = true;
+            Save();
+            return true;
+        }
+
+        public static void SetPlanStart(Plan plan, Vector3i start)
+        {
+            plan.Start = start;
+            dirty = true;
+            Save();
+        }
+
         public static void SetPlanEnd(Plan plan, Vector3i end)
         {
             plan.End = end;
@@ -563,7 +644,14 @@ namespace TunnelBoringMod
                     count += a.Project == project.Code ? 1 : 0;
                 }
 
-                al = new Alignment { Id = project.Code + "-" + LetterId(count), Project = project.Code, Carrier = job.CarrierId, EndCell = job.ConsolePos };
+                var newId = project.Code + "-" + LetterId(count);
+                while (Alignments.Exists(x => x.Id == newId))
+                {
+                    count++; // a route moved in from another project may already carry this id
+                    newId = project.Code + "-" + LetterId(count);
+                }
+
+                al = new Alignment { Id = newId, Project = project.Code, Carrier = job.CarrierId, EndCell = job.ConsolePos };
                 Alignments.Add(al);
                 Log.Out($"[{TunnelBoringModApi.ModId}] Records: new alignment {al.Id} in project {project.Name}");
             }

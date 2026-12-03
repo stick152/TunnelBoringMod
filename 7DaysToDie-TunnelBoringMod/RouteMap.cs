@@ -56,7 +56,7 @@ namespace TunnelBoringMod
             double minX = double.MaxValue, maxX = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
             foreach (var s in ProjectRecords.Sections)
             {
-                if (s.Void || !s.Alignment.StartsWith(project.Code + "-"))
+                if (s.Void || !ProjectRecords.SectionInProject(s, project))
                 {
                     continue;
                 }
