@@ -28,6 +28,7 @@ namespace TunnelBoringMod
         private float scale = 2f;               // blocks per picture pixel
         private bool dirty = true, hover, dragging, placed;
         private Vector2 dragFrom;
+        private bool dragFresh;
         private float repaintAt;
         private double paintMs;
         private int hoverEvents, scrollEvents, dragEvents, pressEvents;
@@ -54,7 +55,10 @@ namespace TunnelBoringMod
                 dragEvents++;
                 lastDelta = delta;
                 dragging = type != EDragType.DragEnd;
-                dragFrom = Input.mousePosition;
+                if (type == EDragType.DragStart)
+                {
+                    dragFresh = true; // Update takes the starting point from the cursor itself on its first frame of the drag
+                }
             };
 
             var close = GetChildById("btnClose") as XUiC_SimpleButton;
@@ -132,13 +136,18 @@ namespace TunnelBoringMod
                 else
                 {
                     Vector2 min, size;
-                    if (ScreenRect(out min, out size))
+                    var now = (Vector2)Input.mousePosition;
+                    if (dragFresh)
                     {
-                        var now = (Vector2)Input.mousePosition;
+                        dragFresh = false;
+                        dragFrom = now;
+                    }
+                    else if (ScreenRect(out min, out size))
+                    {
                         var move = now - dragFrom;
                         dragFrom = now;
-                        cx -= move.x / size.x * W * scale;
-                        cz -= move.y / size.y * H * scale;
+                        cx = Mathf.Clamp(cx - move.x / size.x * W * scale, -9000f, 9000f);
+                        cz = Mathf.Clamp(cz - move.y / size.y * H * scale, -9000f, 9000f);
                         dirty = true;
                     }
                 }
