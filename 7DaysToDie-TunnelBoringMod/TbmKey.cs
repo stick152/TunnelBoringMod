@@ -11,7 +11,7 @@ namespace TunnelBoringMod
     {
         public static KeyCode Key = KeyCode.P;
 
-        /// <summary>Backspace as a cancel key (survey flight, drone lane, plan placement): not while a text field has the keyboard, where it only deletes a letter (the tablet's search box).</summary>
+        /// <summary>Backspace as a cancel key (survey flight, drone lane, plan placement): not while a text field has the keyboard, where it only deletes a letter (the laptop's search box).</summary>
         public static bool BackspacePressed()
         {
             if (!Input.GetKeyDown(KeyCode.Backspace))

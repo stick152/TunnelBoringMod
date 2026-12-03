@@ -7,7 +7,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// The dry run: the route the carrier's queued program would bore from where it stands, walked offline with the same <see cref="PathWalker"/>
     /// the real job uses and kept as a list of cells. The map draws it as a ghost on the plan, and the profile shows it as the route "PREVIEW".
-    /// It follows the queue on the tablet, and goes when the program starts or the queue is emptied. Host and single player only.
+    /// It follows the queue on the laptop, and goes when the program starts or the queue is emptied. Host and single player only.
     /// </summary>
     public static class RoutePreview
     {

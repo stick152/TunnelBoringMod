@@ -4,7 +4,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// Prototype: a second camera on the drone renders into a RenderTexture, drawn as a picture-in-picture in the corner of the screen (IMGUI, for the test). The same texture is what a
-    /// tablet screen would show later (an XUi texture or a quad in front of the player). The player's body and camera are untouched.
+    /// laptop screen would show later (an XUi texture or a quad in front of the player). The player's body and camera are untouched.
     /// </summary>
     public class DroneCam : MonoBehaviour
     {

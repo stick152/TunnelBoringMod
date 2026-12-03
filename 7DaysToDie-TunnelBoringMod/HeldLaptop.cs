@@ -7,7 +7,7 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The tablet item is held as the game's open laptop model (item property HandMeshfile). The game has no hold-position properties for a plain item and the
+    /// The laptop item is held as the game's open laptop model (item property HandMeshfile). The game has no hold-position properties for a plain item and the
     /// model is a world prop, so while it is in hand it is placed here, every frame just before the player's camera draws: true size, the screen facing the
     /// eye (turned from the screen mesh's own normal, so it does not depend on how the prefab happens to be rotated), at chest height in front of the player.
     /// The screen's material (shader GameScreenFlicker, picture slot _Albedo) gets our own texture: the terminal map once it has been opened, else a test pattern.
@@ -21,7 +21,6 @@ namespace TunnelBoringMod
         public static float OpenTrim = 1f;                             // the open laptop's size against the fit to the window (1 = as fitted)
         public static Vector3 OpenRot = new Vector3(-7f, 0f, 0f);             // the open laptop's turn in the camera's frame, degrees (x pitch, y turn, z roll)
         public static Vector2 OpenShift = Vector2.zero;             // the open laptop moved right and up from the window's middle, in metres at the fit depth
-        public static bool PreviewOpen = true;                      // on the temporary laptop tab: which laptop is shown behind the window
         public static bool OnHand = true;                           // rest on the hand; off = float at Pos
         public static float Scale = 0.6f;                          // 1 = the model's own size (its screen is 0.54 m wide, a desktop monitor); 0.45 is a 0.24 m screen
 
@@ -33,16 +32,16 @@ namespace TunnelBoringMod
         private static bool hooked;
         private static Transform seen;
         private static readonly List<Light> heldLights = new List<Light>(); // lights in the held model: a glare spot near the crosshair
-        private static GameObject closed;      // the closed laptop, carried in the hand while the tablet is not being used
+        private static GameObject closed;      // the closed laptop, carried in the hand while the laptop is not being used
         private static Vector3 closedBottom;   // middle of its underside, in its own space
         private static Vector3 screenRight;   // the glass's width direction, in the model's space
         private static float glassW, glassH;   // the glass's width and height at scale 1 (model units)
         private static Vector4 fit;            // the open window's rectangle on the screen: left, bottom, right, top, in pixels
         private static bool hasFit;
         private static readonly List<Renderer> hiddenArms = new List<Renderer>();
-        private const float FitCal = 0.70f;     // measured: fitting to the window drew the glass 1.58 times too large, so the size is scaled back by this
+        private const float FitCal = 0.65f;     // measured: fitting to the window drew the glass 1.58 times too large, so the size is scaled back by this
         private const float FitDepth = 0.5f;   // how far ahead the open laptop's screen is drawn when it is fitted to the window, in metres
-        private static bool viewing;           // the tablet or the terminal map is open: show the open laptop
+        private static bool viewing;           // the laptop or the terminal map is open: show the open laptop
         private const string ClosedPath = "@:Entities/Commercial/electronicsLaptopClosedPrefab.prefab";
 
         public static void Tick()
@@ -56,7 +55,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             var me = world != null ? world.GetPrimaryPlayer() : null;
             var item = me != null && me.inventory != null ? me.inventory.holdingItem : null;
-            if (item == null || item.GetItemName() != "tbmTablet")
+            if (item == null || item.GetItemName() != "tbmLaptop")
             {
                 if (closed != null)
                 {
@@ -86,17 +85,13 @@ namespace TunnelBoringMod
             }
 
             var wm = me.PlayerUI != null ? me.PlayerUI.windowManager : null;
-            viewing = wm != null && (wm.IsWindowOpen(XUiC_TbmTablet.Group) || wm.IsWindowOpen(XUiC_TbmMap.Group));
-            if (viewing && !PreviewOpen && XUiC_TbmTablet.OnLaptopTab && wm.IsWindowOpen(XUiC_TbmTablet.Group))
-            {
-                viewing = false; // tuning the carried one: it is shown while the tablet is open
-            }
+            viewing = wm != null && (wm.IsWindowOpen(XUiC_TbmLaptop.Group) || wm.IsWindowOpen(XUiC_TbmMap.Group));
 
             hasFit = false;
             if (viewing)
             {
                 var xui = me.PlayerUI.xui;
-                var win = xui != null ? xui.GetWindow(wm.IsWindowOpen(XUiC_TbmTablet.Group) ? "windowTbmTablet" : "windowTbmMap") : null;
+                var win = xui != null ? xui.GetWindow(wm.IsWindowOpen(XUiC_TbmLaptop.Group) ? "windowTbmLaptop" : "windowTbmMap") : null;
                 if (win != null && win.UiTransform != null)
                 {
                     var b = xui.GetXUiWindowScreenBounds(win.UiTransform);
@@ -129,7 +124,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var tex = TestPattern(); // the desktop backdrop: the windows (tablet, terminal map) are drawn over it, so the map is not repeated behind them
+            var tex = TestPattern(); // the desktop backdrop: the windows (laptop, terminal map) are drawn over it, so the map is not repeated behind them
             foreach (var m in screens)
             {
                 if (m != null && m.GetTexture("_Albedo") != tex)
@@ -261,7 +256,7 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Makes our own copy of the closed laptop in the hand, to carry while the tablet is not in use.</summary>
+        /// <summary>Makes our own copy of the closed laptop in the hand, to carry while the laptop is not in use.</summary>
         private static void MakeClosed(Transform t)
         {
             if (closed != null)
@@ -445,14 +440,9 @@ namespace TunnelBoringMod
                 const int w = 256, h = 160;
                 test = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, name = "TunnelBoringMod.ScreenTest" };
                 var px = new Color32[w * h];
-                for (var y = 0; y < h; y++)
+                for (var i = 0; i < px.Length; i++)
                 {
-                    for (var x = 0; x < w; x++)
-                    {
-                        var edge = x < 3 || y < 3 || x >= w - 3 || y >= h - 3;
-                        var grid = x % 32 == 0 || y % 32 == 0;
-                        px[y * w + x] = edge ? new Color32(60, 230, 140, 255) : grid ? new Color32(20, 70, 45, 255) : new Color32(6, 14, 10, 255);
-                    }
+                    px[i] = new Color32(0, 95, 190, 255); // a plain blue desktop
                 }
 
                 test.SetPixels32(px);

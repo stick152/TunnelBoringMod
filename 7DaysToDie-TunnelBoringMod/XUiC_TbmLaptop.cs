@@ -7,36 +7,36 @@ using UnityEngine.Scripting;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The handheld tablet's window: the home of everything the player has planned or deployed, in tabs (Plans, Carriers, Drones, Surveys, Settings).
-    /// Opened by the tablet item; its OPEN MAP button opens the game's map in TBM mode, as the item did before. First slice: lists as text, the drone
-    /// and survey actions as buttons, and the settings that were only in the console. XML: Config/XUi_InGame (window group "tbmTablet").
+    /// The handheld laptop's window: the home of everything the player has planned or deployed, in tabs (Plans, Carriers, Drones, Surveys, Settings).
+    /// Opened by the laptop item; its OPEN MAP button opens the game's map in TBM mode, as the item did before. First slice: lists as text, the drone
+    /// and survey actions as buttons, and the settings that were only in the console. XML: Config/XUi_InGame (window group "tbmLaptop").
     /// Layout and the plan for the rest: Design.md, "UI arrangement".
     /// </summary>
     [Preserve]
-    public class XUiC_TbmTablet : XUiController
+    public class XUiC_TbmLaptop : XUiController
     {
-        public const string Group = "tbmTablet";
-        private const int Tabs = 7;
-        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING DEPLOYED", "LAPTOP (TEMPORARY CONTROLS)" };
+        public const string Group = "tbmLaptop";
+        private const int Tabs = 6;
+        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING DEPLOYED" };
         private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private static int tab = 5;
+        private static bool menuOpen;         // the OS menu (top left of the desktop) is dropped down
+        private static bool desktop = true;     // the desktop is showing (icons); otherwise the app of that tab is open in the window
 
-        /// <summary>The temporary laptop tuning tab is showing.</summary>
-        public static bool OnLaptopTab { get { return tab == 6; } }
         private static int carrierSel, allSel;
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
         private float refreshAt;
         private XUiC_TextInput txtSearch;
-        private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey, btnLapView;
+        private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey;
 
-        /// <summary>Set when the carrier panel was opened from here: closing it opens the tablet again (on the Carriers tab, with that carrier chosen).</summary>
+        /// <summary>Set when the carrier panel was opened from here: closing it opens the laptop again (on the Carriers tab, with that carrier chosen).</summary>
         public static bool ReturnHere;
         private static int reopenAt = -1;
 
-        /// <summary>Called by the carrier panel as it closes. The tablet opens a frame later: a window is not opened from inside another one's close.</summary>
+        /// <summary>Called by the carrier panel as it closes. The laptop opens a frame later: a window is not opened from inside another one's close.</summary>
         public static void PanelClosed()
         {
             if (ReturnHere)
@@ -58,6 +58,7 @@ namespace TunnelBoringMod
             if (player != null && !player.IsDead())
             {
                 tab = 1;
+                desktop = false;
                 player.PlayerUI.windowManager.Open(Group, true);
             }
         }
@@ -277,6 +278,7 @@ namespace TunnelBoringMod
             }
 
             tab = it.Tab;
+            desktop = false;
         }
 
         private string AllText()
@@ -306,10 +308,6 @@ namespace TunnelBoringMod
             btnDroneMap.Text = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
             btnDronePerson.Text = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
             btnOre.Text = "ORE: " + Survey.OreFilterName();
-            if (btnLapView != null)
-            {
-                btnLapView.Text = HeldLaptop.PreviewOpen ? "SHOWING: OPEN (press for closed)" : "SHOWING: CLOSED (press for open)";
-            }
         }
 
         private void Say(string text)
@@ -326,7 +324,8 @@ namespace TunnelBoringMod
             for (var i = 0; i < Tabs; i++)
             {
                 var chosen = i;
-                Press("btnTab" + i, () => tab = chosen);
+                Press("btnTab" + i, () => { tab = chosen; desktop = false; });
+                Press("btnIc" + i, () => { tab = chosen; desktop = false; menuOpen = false; });
             }
 
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
@@ -347,7 +346,6 @@ namespace TunnelBoringMod
             btnDroneMap = (XUiC_SimpleButton)GetChildById("btnDroneMap");
             btnDronePerson = (XUiC_SimpleButton)GetChildById("btnDronePerson");
             btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
-            btnLapView = (XUiC_SimpleButton)GetChildById("btnLapView");
             btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
 
             Press("btnPlanPrev", () => PickPlan(-1));
@@ -383,7 +381,7 @@ namespace TunnelBoringMod
                 {
                     xui.playerUI.windowManager.Close(WindowGroup);
                     XUiC_TbmWindow.OpenCarrier(Player, c);
-                    ReturnHere = true; // closing the carrier's panel brings the tablet back
+                    ReturnHere = true; // closing the carrier's panel brings the laptop back
                 }
             });
 
@@ -399,36 +397,32 @@ namespace TunnelBoringMod
                 }
             });
             Press("btnOre", Survey.NextOre);
-            Press("btnLapView", () => HeldLaptop.PreviewOpen = !HeldLaptop.PreviewOpen);
 
-            // temporary: the held laptop's placement, closed (carried) and open (fitted to this window), until the numbers are settled and become defaults
-            Setting("cbxCx", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.Hand.x * 100f), v => HeldLaptop.Hand.x = v / 100f);
-            Setting("cbxCy", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.Hand.y * 100f), v => HeldLaptop.Hand.y = v / 100f);
-            Setting("cbxCz", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.Hand.z * 100f), v => HeldLaptop.Hand.z = v / 100f);
-            Setting("cbxCroll", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.Rot.z), v => HeldLaptop.Rot.z = v);
-            Setting("cbxCpitch", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.Rot.x), v => HeldLaptop.Rot.x = v);
-            Setting("cbxCyaw", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.Rot.y), v => HeldLaptop.Rot.y = v);
-            Setting("cbxCsize", v => v + " %", () => Mathf.RoundToInt(HeldLaptop.Scale * 100f), v => HeldLaptop.Scale = v / 100f);
-            Setting("cbxOsize", v => v + " %", () => Mathf.RoundToInt(HeldLaptop.OpenTrim * 100f), v => HeldLaptop.OpenTrim = v / 100f);
-            Setting("cbxOroll", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.OpenRot.z), v => HeldLaptop.OpenRot.z = v);
-            Setting("cbxOpitch", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.OpenRot.x), v => HeldLaptop.OpenRot.x = v);
-            Setting("cbxOyaw", v => v + " degrees", () => Mathf.RoundToInt(HeldLaptop.OpenRot.y), v => HeldLaptop.OpenRot.y = v);
-            Setting("cbxOx", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.OpenShift.x * 100f), v => HeldLaptop.OpenShift.x = v / 100f);
-            Setting("cbxOy", v => v + " cm", () => Mathf.RoundToInt(HeldLaptop.OpenShift.y * 100f), v => HeldLaptop.OpenShift.y = v / 100f);
-            Press("btnMap", () =>
+            Action openMap = () =>
             {
-                TbmMode.ReturnToTablet = true;
+                TbmMode.ReturnToLaptop = true;
                 xui.playerUI.windowManager.Close(WindowGroup);
                 xui.playerUI.windowManager.Open(XUiC_TbmMap.Group, true); // our own terminal map
-            });
-            Press("btnGameMap", () =>
+            };
+            Action openGameMap = () =>
             {
-                TbmMode.ReturnToTablet = true;
-                TbmMode.TabletMap = true;
+                TbmMode.ReturnToLaptop = true;
+                TbmMode.LaptopMap = true;
                 xui.playerUI.windowManager.Close(WindowGroup);
                 XUiC_WindowSelector.OpenSelectorAndWindow(xui.playerUI.entityPlayer, "map");
+            };
+            Press("btnMap", openMap);
+            Press("btnIcMap", () => { menuOpen = false; openMap(); });
+            Press("btnGameMap", openGameMap);
+            Press("btnIcGame", () => { menuOpen = false; openGameMap(); });
+            Press("btnDesk", () => desktop = true);
+            Press("btnAppClose", () => desktop = true);
+            Press("btnShutdown", () =>
+            {
+                menuOpen = false;
+                xui.playerUI.windowManager.Close(WindowGroup);
             });
-            Press("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
+            Press("btnOs", () => menuOpen = !menuOpen);
 
             Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : "flown by your drone", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Drone ? 2 : 1, v =>
             {
@@ -450,6 +444,7 @@ namespace TunnelBoringMod
         public override void OnOpen()
         {
             base.OnOpen();
+            menuOpen = false;
             loadingSettings = true;
             foreach (var kv in settingBoxes)
             {
@@ -567,6 +562,15 @@ namespace TunnelBoringMod
         {
             switch (bindingName)
             {
+                case "tbmmenu":
+                    value = desktop && menuOpen ? "true" : "false";
+                    return true;
+                case "tbmdesk":
+                    value = desktop ? "true" : "false";
+                    return true;
+                case "tbmapp":
+                    value = desktop ? "false" : "true";
+                    return true;
                 case "tbmtabtitle":
                     value = TabNames[tab];
                     return true;
@@ -583,28 +587,25 @@ namespace TunnelBoringMod
 
                     return true;
                 case "tbmtabtxt":
-                    value = tab < 4 ? "true" : "false";
+                    value = !desktop && tab < 4 ? "true" : "false";
                     return true;
                 case "tbmtaball":
-                    value = tab == 5 ? "true" : "false";
-                    return true;
-                case "tbmtablaptop":
-                    value = tab == 6 ? "true" : "false";
+                    value = !desktop && tab == 5 ? "true" : "false";
                     return true;
                 case "tbmtabset":
-                    value = tab == 4 ? "true" : "false";
+                    value = !desktop && tab == 4 ? "true" : "false";
                     return true;
                 case "tbmtabplans":
-                    value = tab == 0 ? "true" : "false";
+                    value = !desktop && tab == 0 ? "true" : "false";
                     return true;
                 case "tbmtabcars":
-                    value = tab == 1 ? "true" : "false";
+                    value = !desktop && tab == 1 ? "true" : "false";
                     return true;
                 case "tbmtabdrone":
-                    value = tab == 2 ? "true" : "false";
+                    value = !desktop && tab == 2 ? "true" : "false";
                     return true;
                 case "tbmtabsurvey":
-                    value = tab == 3 ? "true" : "false";
+                    value = !desktop && tab == 3 ? "true" : "false";
                     return true;
                 case "tbmdroneview":
                     value = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
@@ -622,7 +623,7 @@ namespace TunnelBoringMod
 
             if (bindingName.StartsWith("tbmtabon") && bindingName.Length == "tbmtabon".Length + 1)
             {
-                value = tab == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
+                value = !desktop && tab == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
                 return true;
             }
 

@@ -369,7 +369,7 @@ namespace TunnelBoringMod
         public override void OnClose()
         {
             base.OnClose();
-            XUiC_TbmTablet.PanelClosed();
+            XUiC_TbmLaptop.PanelClosed();
         }
 
         public override void OnOpen()

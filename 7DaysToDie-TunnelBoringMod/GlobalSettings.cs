@@ -92,7 +92,7 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Every second or two, from the game update: load the file the first time, and write it when a setting (tablet, console or key) has changed.</summary>
+        /// <summary>Every second or two, from the game update: load the file the first time, and write it when a setting (laptop, console or key) has changed.</summary>
         public static void Tick()
         {
             if (Time.time < nextCheck || GameManager.Instance == null || GameManager.Instance.World == null)

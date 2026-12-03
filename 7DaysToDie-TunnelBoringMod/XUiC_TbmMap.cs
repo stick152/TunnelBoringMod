@@ -71,10 +71,10 @@ namespace TunnelBoringMod
         public override void OnClose()
         {
             base.OnClose();
-            if (TbmMode.ReturnToTablet)
+            if (TbmMode.ReturnToLaptop)
             {
-                TbmMode.ReturnToTablet = false;
-                TbmMode.PendingTablet = true; // opened by TbmMode.Watch on the next frame
+                TbmMode.ReturnToLaptop = false;
+                TbmMode.PendingLaptop = true; // opened by TbmMode.Watch on the next frame
             }
         }
 

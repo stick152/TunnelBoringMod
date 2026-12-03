@@ -96,7 +96,7 @@ namespace TunnelBoringMod
             {
                 if (area == null || area.windowGroup == null || !area.windowGroup.isShowing || area.transformSpritesParent == null)
                 {
-                    TbmMode.TabletMap = false;
+                    TbmMode.LaptopMap = false;
                     RouteProfile.Close(); // the map closed: it opens on the plan again
                     Corners.Hide();
                     CarrierMarks.Hide();
@@ -106,7 +106,7 @@ namespace TunnelBoringMod
 
                 if (!TbmMode.Active)
                 {
-                    // not riding a carrier (or holding the tablet): the map is the game's own
+                    // not riding a carrier (or holding the laptop): the map is the game's own
                     RouteProfile.Close();
                     PlacementMode.Cancel();
                     Hide();

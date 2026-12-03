@@ -1,6 +1,6 @@
 <configs>
 	<append xpath="/recipes">
-		<recipe name="tbmTablet" count="1" always_unlocked="true">
+		<recipe name="tbmLaptop" count="1" always_unlocked="true">
 			<ingredient name="resourceElectricParts" count="4"/>
 			<ingredient name="resourceMechanicalParts" count="2"/>
 			<ingredient name="resourcePaper" count="5"/>

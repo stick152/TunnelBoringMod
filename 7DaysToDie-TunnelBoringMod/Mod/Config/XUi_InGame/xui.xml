@@ -6,8 +6,8 @@
 		<window_group name="tbmHelp" defaultselected="btnTopic0">
 			<window name="windowTbmHelp" />
 		</window_group>
-		<window_group name="tbmTablet" defaultselected="btnClose">
-			<window name="windowTbmTablet" />
+		<window_group name="tbmLaptop" defaultselected="btnOs">
+			<window name="windowTbmLaptop" />
 		</window_group>
 		<window_group name="tbmMap" defaultselected="btnClose">
 			<window name="windowTbmMap" />
