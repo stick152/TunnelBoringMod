@@ -31,6 +31,32 @@ namespace TunnelBoringMod
 
         public static bool Active { get { return instance != null; } }
 
+        /// <summary>The drone's picture and the minimap, for the laptop's drone app to show (null when the view is closed or the map is off).</summary>
+        public static Texture PictureTexture { get { return instance != null ? instance.target : null; } }
+        public static Texture MapTexture { get { return instance != null && ShowMap ? instance.mapTex : null; } }
+        public static int DroneId { get { return instance != null && instance.drone != null ? instance.drone.entityId : 0; } }
+
+        private static int laptopFrame = -10;
+        /// <summary>The laptop calls this every frame while its drone app shows the picture; the floating window then keeps out of the way.</summary>
+        public static void LaptopShows()
+        {
+            laptopFrame = Time.frameCount;
+        }
+
+        public static void Follow(int direction)
+        {
+            FollowDistance = direction > 0 ? Mathf.Min(MaxFollow, FollowDistance + 0.5f) : Mathf.Max(MinFollow, FollowDistance - 0.5f);
+        }
+
+        public static void Zoom(int direction)
+        {
+            MapBlocks = direction > 0 ? Mathf.Max(MinBlocks, MapBlocks / 2) : Mathf.Min(MaxBlocks, MapBlocks * 2);
+            if (instance != null)
+            {
+                instance.nextMap = 0f;
+            }
+        }
+
         /// <summary>The key (or the map menu): opens the drone view when it is closed, closes it when open.</summary>
         public static string Toggle(EntityPlayerLocal who)
         {
@@ -571,7 +597,7 @@ namespace TunnelBoringMod
 
         private void OnGUI()
         {
-            if (target == null)
+            if (target == null || Time.frameCount - laptopFrame <= 2)
             {
                 return;
             }

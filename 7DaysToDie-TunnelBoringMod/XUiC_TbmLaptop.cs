@@ -23,6 +23,8 @@ namespace TunnelBoringMod
         private static int tab = 5;
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         private static bool appSettings;     // the open app shows its own settings page
+        private static bool droneFull;       // the drone app fills the laptop screen
+        private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
         private static bool desktop = true;     // the desktop is showing (icons); otherwise the app of that tab is open in the window
 
         private static int carrierSel, allSel;
@@ -63,6 +65,9 @@ namespace TunnelBoringMod
                 player.PlayerUI.windowManager.Open(Group, true);
             }
         }
+
+        /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
+        private static bool FullOn { get { return !desktop && tab == 2 && !appSettings && droneFull; } }
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
@@ -311,10 +316,38 @@ namespace TunnelBoringMod
                 setBtn.Text = appSettings ? "BACK" : "SETTINGS";
             }
 
-            btnDroneView.Text = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
-            btnDroneMap.Text = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
-            btnDronePerson.Text = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
+            var viewText = DroneCam.Active ? "CLOSE VIEW" : "OPEN VIEW";
+            var mapText = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
+            var personText = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
+            btnDroneView.Text = viewText;
+            btnDroneMap.Text = mapText;
+            btnDronePerson.Text = personText;
+            SetText("btnFView", viewText);
+            SetText("btnFMap", mapText);
+            SetText("btnFPerson", personText);
             btnOre.Text = "ORE: " + Survey.OreFilterName();
+        }
+
+        private void SetText(string name, string text)
+        {
+            var b = GetChildById(name) as XUiC_SimpleButton;
+            if (b != null)
+            {
+                b.Text = text;
+            }
+        }
+
+        private static XUiV_Texture TextureView(XUiController c)
+        {
+            return c != null ? c.ViewComponent as XUiV_Texture : null;
+        }
+
+        private static void Show(XUiV_Texture view, Texture tex)
+        {
+            if (view != null && view.Texture != tex)
+            {
+                view.Texture = tex;
+            }
         }
 
         private void Say(string text)
@@ -328,12 +361,6 @@ namespace TunnelBoringMod
         public override void Init()
         {
             base.Init();
-            for (var i = 0; i < Tabs; i++)
-            {
-                var chosen = i;
-                Press("btnTab" + i, () => { tab = chosen; desktop = false; appSettings = false; });
-            }
-
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
             if (txtSearch != null)
             {
@@ -391,7 +418,26 @@ namespace TunnelBoringMod
                 }
             });
 
+            droneWinView = TextureView(GetChildById("droneWinView"));
+            droneWinMap = TextureView(GetChildById("droneWinMap"));
+            droneFullView = TextureView(GetChildById("droneFullView"));
+            droneFullMap = TextureView(GetChildById("droneFullMap"));
             Press("btnDroneView", () => Say(DroneCam.Toggle(Player)));
+            Press("btnFView", () => Say(DroneCam.Toggle(Player)));
+            Press("btnFMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
+            Press("btnFPerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
+            Press("btnFHome", () => Say(DroneLane.Home(Player)));
+            Press("btnDroneFull", () => droneFull = true);
+            Press("btnFWin", () => droneFull = false);
+            Press("btnFDesk", () => { desktop = true; droneFull = false; });
+            Press("btnFolMinus", () => DroneCam.Follow(-1));
+            Press("btnFolPlus", () => DroneCam.Follow(1));
+            Press("btnZoomIn", () => DroneCam.Zoom(1));
+            Press("btnZoomOut", () => DroneCam.Zoom(-1));
+            Press("btnFFolMinus", () => DroneCam.Follow(-1));
+            Press("btnFFolPlus", () => DroneCam.Follow(1));
+            Press("btnFZoomIn", () => DroneCam.Zoom(1));
+            Press("btnFZoomOut", () => DroneCam.Zoom(-1));
             Press("btnDroneMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
             Press("btnDronePerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
             Press("btnDroneHome", () => Say(DroneLane.Home(Player)));
@@ -419,7 +465,6 @@ namespace TunnelBoringMod
             };
             Press("btnMap", openMap);
             Press("btnGameMap", openGameMap);
-            Press("btnDesk", () => desktop = true);
             Press("btnAppSet", () => appSettings = !appSettings);
             Press("btnAppClose", () => desktop = true);
             Press("btnOs", () =>
@@ -433,7 +478,7 @@ namespace TunnelBoringMod
                 if (app < 6)
                 {
                     tab = app;
-                    desktop = false; appSettings = false;
+                    desktop = false; appSettings = false; droneFull = false;
                 }
                 else if (app == 6)
                 {
@@ -496,6 +541,20 @@ namespace TunnelBoringMod
             if (desktop && desk != null)
             {
                 desk.Update();
+            }
+
+            DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
+
+            if (!desktop && tab == 2 && !appSettings)
+            {
+                // the drone app shows the picture and the minimap here
+                var pic = DroneCam.PictureTexture;
+                var map = DroneCam.MapTexture;
+                var full = FullOn;
+                Show(droneWinView, full ? null : pic);
+                Show(droneWinMap, full ? null : map);
+                Show(droneFullView, full ? pic : null);
+                Show(droneFullMap, full ? map : null);
             }
 
             if (Time.time - refreshAt > 0.5f)
@@ -571,6 +630,18 @@ namespace TunnelBoringMod
             return s.Length == 0 ? "No carrier in the world." : s.ToString() + "\nOpen a carrier's own panel (P or X on it) to run a program.";
         }
 
+        private string DroneStatus()
+        {
+            var me = Player;
+            var d = me != null ? DroneLane.Nearest(me) : null;
+            if (d == null)
+            {
+                return "No drone of yours in the loaded world.";
+            }
+
+            return "Drone " + d.entityId + ", " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, height " + Mathf.RoundToInt(d.position.y) + "\n" + d.GetState() + ", " + (DroneCam.ThirdPerson ? "third" : "first") + " person" + (SurveyFlight.Flying ? "\nsurvey flight on" : "");
+        }
+
         private string DronesText()
         {
             var me = Player;
@@ -611,7 +682,31 @@ namespace TunnelBoringMod
                     value = desktop ? "true" : "false";
                     return true;
                 case "tbmapp":
-                    value = desktop ? "false" : "true";
+                    value = desktop || FullOn ? "false" : "true";
+                    return true;
+                case "tbmdronefull":
+                    value = FullOn ? "true" : "false";
+                    return true;
+                case "tbmhaspic":
+                    value = DroneCam.PictureTexture != null ? "true" : "false";
+                    return true;
+                case "tbmnopic":
+                    value = DroneCam.PictureTexture == null ? "true" : "false";
+                    return true;
+                case "tbmhasmap":
+                    value = DroneCam.MapTexture != null ? "true" : "false";
+                    return true;
+                case "tbmnomap":
+                    value = DroneCam.MapTexture == null ? "true" : "false";
+                    return true;
+                case "tbmfollow":
+                    value = "Follow distance " + DroneCam.FollowDistance.ToString("0.0") + " m";
+                    return true;
+                case "tbmzoom":
+                    value = "Minimap " + DroneCam.MapBlocks + " blocks across" + (DroneCam.ShowMap ? "" : " (off)");
+                    return true;
+                case "tbmdronestat":
+                    value = DroneStatus();
                     return true;
                 case "tbmtabtitle":
                     value = TabNames[tab] + (appSettings ? " SETTINGS" : "");
@@ -629,7 +724,7 @@ namespace TunnelBoringMod
 
                     return true;
                 case "tbmtabtxt":
-                    value = !desktop && !appSettings && tab < 4 ? "true" : "false";
+                    value = !desktop && !appSettings && tab < 4 && tab != 2 ? "true" : "false";
                     return true;
                 case "tbmtaball":
                     value = !desktop && !appSettings && tab == 5 ? "true" : "false";
@@ -656,7 +751,7 @@ namespace TunnelBoringMod
                     value = !desktop && !appSettings && tab == 1 ? "true" : "false";
                     return true;
                 case "tbmtabdrone":
-                    value = !desktop && !appSettings && tab == 2 ? "true" : "false";
+                    value = !desktop && !appSettings && tab == 2 && !droneFull ? "true" : "false";
                     return true;
                 case "tbmtabsurvey":
                     value = !desktop && !appSettings && tab == 3 ? "true" : "false";

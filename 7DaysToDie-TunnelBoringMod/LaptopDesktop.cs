@@ -10,7 +10,7 @@ namespace TunnelBoringMod
     public static class LaptopDesktop
     {
         public const int Count = 8;
-        public const int OriginX = 14, OriginY = -42, CellW = 92, CellH = 72, Cols = 7, Rows = 7, ColumnRows = 7;
+        public const int OriginX = 14, OriginY = -42, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
         public const int MinX = -20, MaxX = 664, MinY = -566, MaxY = -30;
 
         public static readonly string[] Names = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING", "MAP", "GAME MAP" };
