@@ -327,6 +327,19 @@ namespace TunnelBoringMod
                 body.AddRange(drone.transform.GetComponentsInChildren<Renderer>(true));
             }
 
+            // The game fades a creature's model out when it is more than 90 m from the player (EntityAlive.VisiblityCheck), which is the vanishing drone: hold it fully visible while we look at it.
+            if (drone.renderFadeTarget != drone.renderFadeMax)
+            {
+                drone.renderFadeTarget = drone.renderFadeMax;
+            }
+
+            if (drone.emodel != null && !drone.emodel.visible)
+            {
+                drone.renderFade = drone.renderFadeMax;
+                drone.emodel.SetFade(drone.renderFadeMax);
+                drone.emodel.SetVisible(true);
+            }
+
             int disabled = 0, forced = 0, hiddenByLod = 0;
             foreach (var r in body)
             {

@@ -129,7 +129,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var tex = (Texture)XUiC_TbmMap.Shared ?? TestPattern();
+            var tex = TestPattern(); // the desktop backdrop: the windows (tablet, terminal map) are drawn over it, so the map is not repeated behind them
             foreach (var m in screens)
             {
                 if (m != null && m.GetTexture("_Albedo") != tex)
@@ -452,10 +452,6 @@ namespace TunnelBoringMod
                         var edge = x < 3 || y < 3 || x >= w - 3 || y >= h - 3;
                         var grid = x % 32 == 0 || y % 32 == 0;
                         px[y * w + x] = edge ? new Color32(60, 230, 140, 255) : grid ? new Color32(20, 70, 45, 255) : new Color32(6, 14, 10, 255);
-                        if (x > 8 && x < 40 && y > 8 && y < 24)
-                        {
-                            px[y * w + x] = new Color32(255, 200, 40, 255); // a mark in the bottom left corner: shows which way up and which way round the picture is
-                        }
                     }
                 }
 

@@ -217,6 +217,11 @@ namespace TunnelBoringMod
             for (var gx = Mathf.CeilToInt(ox / step) * step; gx < ox + W * scale; gx += step)
             {
                 var px = Mathf.RoundToInt((gx - ox) / scale);
+                if (px < 0 || px >= W)
+                {
+                    continue; // rounding can land on the picture's edge
+                }
+
                 for (var pz = 0; pz < H; pz++)
                 {
                     pixels[pz * W + px] = line;
@@ -226,6 +231,11 @@ namespace TunnelBoringMod
             for (var gz = Mathf.CeilToInt(oz / step) * step; gz < oz + H * scale; gz += step)
             {
                 var pz = Mathf.RoundToInt((gz - oz) / scale);
+                if (pz < 0 || pz >= H)
+                {
+                    continue;
+                }
+
                 for (var px = 0; px < W; px++)
                 {
                     pixels[pz * W + px] = line;
