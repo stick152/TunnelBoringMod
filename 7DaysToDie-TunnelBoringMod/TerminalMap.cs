@@ -66,7 +66,23 @@ namespace TunnelBoringMod
 
             viewController.OnHover += (_, over) => { hover = over; hoverEvents++; };
             viewController.OnScroll += (_, delta) => { scrollEvents++; Zoom(delta); };
-            viewController.OnPress += (_, button) => { pressEvents++; };
+            viewController.OnPress += (_, button) =>
+            {
+                pressEvents++;
+                if (PadActive)
+                {
+                    mouseFraction = FractionOf(Pointer());
+                    Click(0); // A: the left click (the mouse is read by Clicks, which tells a click from a drag)
+                }
+            };
+            viewController.OnRightPress += (_, button) =>
+            {
+                if (PadActive)
+                {
+                    mouseFraction = FractionOf(Pointer());
+                    Click(1); // X: the right click, which cancels a plan being placed and otherwise opens the menu
+                }
+            };
             viewController.OnDrag += (_, type, delta) =>
             {
                 dragEvents++;
@@ -325,6 +341,27 @@ namespace TunnelBoringMod
             return size.x > 1f && size.y > 1f;
         }
 
+        /// <summary>True while a controller was the last device used (A and X press the map, the left stick moves the cursor).</summary>
+        private bool PadActive
+        {
+            get
+            {
+                var input = xui != null && xui.playerUI != null ? xui.playerUI.playerInput : null;
+                return input != null && input.GUIActions.LastDeviceClass == InControl.InputDeviceClass.Controller;
+            }
+        }
+
+        /// <summary>Where the pointer is on the screen: the controller's soft cursor with a controller, else the mouse.</summary>
+        private Vector2 Pointer()
+        {
+            if (PadActive && xui.playerUI.CursorController != null)
+            {
+                return xui.playerUI.CursorController.GetScreenPosition();
+            }
+
+            return Input.mousePosition;
+        }
+
         private Vector2 FractionOf(Vector2 screen)
         {
             Vector2 min, size;
@@ -341,7 +378,7 @@ namespace TunnelBoringMod
             CloseMenu();
             if (side)
             {
-                var from = FractionOf(Input.mousePosition);
+                var from = FractionOf(Pointer());
                 var was = SideAt(from);
                 sideZoom = Mathf.Clamp(sideZoom * (delta > 0f ? 1.25f : 0.8f), sideFit * 0.5f, 12f);
                 var now = SideAt(from);
@@ -351,7 +388,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var at = FractionOf(Input.mousePosition);
+            var at = FractionOf(Pointer());
             var before = WorldAt(at);
             scale = Mathf.Clamp(scale * (delta > 0f ? 0.8f : 1.25f), 0.25f, 24f);
             var after = WorldAt(at);
@@ -502,7 +539,7 @@ namespace TunnelBoringMod
                 overlay = true; // the flight moves on
             }
 
-            mouseFraction = FractionOf(Input.mousePosition);
+            mouseFraction = FractionOf(Pointer());
             if (side && hover && mouseFraction != sideMouse)
             {
                 sideMouse = mouseFraction;
@@ -770,7 +807,7 @@ namespace TunnelBoringMod
             }
 
             readText = s.ToString();
-            statusText = note.Length > 0 ? note : "SIDE VIEW    DRAG: PAN    WHEEL: ZOOM    RIGHT CLICK: MENU    NEXT ROUTE: STEP THROUGH THE ROUTES    TOP VIEW: BACK TO THE MAP";
+            statusText = note.Length > 0 ? note : PadActive ? "SIDE VIEW    X: MENU    RIGHT STICK: PAN    TRIGGERS: ZOOM    TOP VIEW BUTTON: BACK TO THE MAP" : "SIDE VIEW    DRAG: PAN    WHEEL: ZOOM    RIGHT CLICK: MENU    NEXT ROUTE: STEP THROUGH THE ROUTES    TOP VIEW: BACK TO THE MAP";
         }
 
         // ---- the right-click menu: what is under the cursor decides the rows ----
@@ -1697,7 +1734,7 @@ namespace TunnelBoringMod
             }
 
             readText = s.ToString();
-            statusText = note.Length > 0 ? note : "CLICK: PICK A PLAN    DRAG A START OR END: MOVE IT    DRAG ELSEWHERE: PAN   WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
+            statusText = note.Length > 0 ? note : PadActive ? "A: PICK A PLAN OR PLACE A POINT    X: MENU (OR CANCEL WHILE PLACING)    RIGHT STICK: PAN    TRIGGERS: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)" : "CLICK: PICK A PLAN    DRAG A START OR END: MOVE IT    DRAG ELSEWHERE: PAN   WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
         }
     }
 }
