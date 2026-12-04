@@ -20,6 +20,7 @@ namespace TunnelBoringMod
         public int Length;
         public int NextSection = 1;
         public Vector3i EndCell;
+        public bool Unplanned;      // the plan this route was dug for was deleted: it no longer counts as the route of any plan (until digging continues along it)
     }
 
     /// <summary>One program segment as built: a stretch of an alignment between two chainages.</summary>
@@ -92,6 +93,11 @@ namespace TunnelBoringMod
         public static bool RouteOfPlan(Alignment a, Plan plan)
         {
             const int reach = 12;
+            if (a.Unplanned)
+            {
+                return false;
+            }
+
             Section first = null;
             foreach (var s in Sections)
             {
@@ -135,6 +141,15 @@ namespace TunnelBoringMod
         public static void RemovePlan(Plan plan)
         {
             Plans.Remove(plan);
+            foreach (var a in Alignments)
+            {
+                // a route dug for this plan stays in the records, but a plan made later at the same place is not that route
+                if (!a.Unplanned && RouteOfPlan(a, plan) && !Plans.Exists(p => RouteOfPlan(a, p)))
+                {
+                    a.Unplanned = true;
+                }
+            }
+
             if (activePlan == plan)
             {
                 activePlan = null;
@@ -159,13 +174,19 @@ namespace TunnelBoringMod
             return true;
         }
 
-        /// <summary>How many routes (alignments) are filed under a project.</summary>
+        /// <summary>Does the route still have anything dug: a section that is not voided or undone down to nothing.</summary>
+        public static bool HasLiveSections(Alignment a)
+        {
+            return Sections.Exists(s => s.Alignment == a.Id && !s.Void && s.To > s.From);
+        }
+
+        /// <summary>How many routes (alignments) are filed under a project. A route with nothing left dug (all undone) does not count.</summary>
         public static int AlignmentCount(Project p)
         {
             var n = 0;
             foreach (var a in Alignments)
             {
-                n += p != null && a.Project == p.Code ? 1 : 0;
+                n += p != null && a.Project == p.Code && HasLiveSections(a) ? 1 : 0;
             }
 
             return n;
@@ -212,6 +233,11 @@ namespace TunnelBoringMod
                 return false;
             }
 
+            // the emptied routes (everything undone) go with it, with their dead sections and shafts
+            var gone = Alignments.FindAll(a => a.Project == p.Code).ConvertAll(a => a.Id);
+            Alignments.RemoveAll(a => gone.Contains(a.Id));
+            Sections.RemoveAll(s => gone.Contains(s.Alignment));
+            Shafts.RemoveAll(s => gone.Contains(s.Alignment));
             Projects.Remove(p);
             dirty = true;
             Save();
@@ -324,7 +350,7 @@ namespace TunnelBoringMod
                     }
                     else if (f[0] == "A" && f.Length >= 8)
                     {
-                        Alignments.Add(new Alignment { Id = f[1], Project = f[2], Length = int.Parse(f[3]), NextSection = int.Parse(f[4]), EndCell = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), Carrier = f.Length > 8 ? int.Parse(f[8]) : 0 });
+                        Alignments.Add(new Alignment { Id = f[1], Project = f[2], Length = int.Parse(f[3]), NextSection = int.Parse(f[4]), EndCell = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), Carrier = f.Length > 8 ? int.Parse(f[8]) : 0, Unplanned = f.Length > 9 && f[9] == "1" });
                     }
                     else if (f[0] == "P" && f.Length >= 12)
                     {
@@ -490,7 +516,7 @@ namespace TunnelBoringMod
                 foreach (var a in Alignments)
                 {
                     sb.Append("A\t").Append(a.Id).Append('\t').Append(a.Project).Append('\t').Append(a.Length).Append('\t').Append(a.NextSection).Append('\t')
-                        .Append(a.EndCell.x).Append('\t').Append(a.EndCell.y).Append('\t').Append(a.EndCell.z).Append('\t').Append(a.Carrier).Append('\n');
+                        .Append(a.EndCell.x).Append('\t').Append(a.EndCell.y).Append('\t').Append(a.EndCell.z).Append('\t').Append(a.Carrier).Append('\t').Append(a.Unplanned ? 1 : 0).Append('\n');
                 }
 
                 foreach (var s in Sections)
@@ -700,6 +726,10 @@ namespace TunnelBoringMod
                 al = new Alignment { Id = newId, Project = project.Code, Carrier = job.CarrierId, EndCell = job.ConsolePos };
                 Alignments.Add(al);
                 Log.Out($"[{TunnelBoringModApi.ModId}] Records: new alignment {al.Id} in project {project.Name}");
+            }
+            else
+            {
+                al.Unplanned = false; // digging goes on along this route: it is a plan's route again
             }
 
             entry.Alignment = al.Id;
