@@ -14,6 +14,8 @@ namespace TunnelBoringMod
 
         private const float Step = 1.1f;
         private const float WindowW = 720f, WindowH = 606f; // the window's own size (windows.xml), for scaling it about its middle
+        private static int heldDir;
+        private static float repeatAt;
         private static Transform seen;
         private static Vector3 basePos;
 
@@ -38,6 +40,40 @@ namespace TunnelBoringMod
             if (wheel != 0f && !overMap)
             {
                 Factor *= wheel > 0f ? Step : 1f / Step;
+            }
+
+            // keys and controller: held, they repeat. Up arrow, the right bumper, or the right stick pushed up bring it closer (the stick is the map's own zoom over the map, so not there)
+            var dir = 0;
+            if (!TextActive())
+            {
+                dir += (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
+            }
+
+            var pad = InControl.InputManager.ActiveDevice;
+            if (pad != null)
+            {
+                dir += (pad.RightBumper.IsPressed ? 1 : 0) - (pad.LeftBumper.IsPressed ? 1 : 0);
+                if (!overMap && Mathf.Abs(pad.RightStickY.Value) > 0.6f)
+                {
+                    dir += pad.RightStickY.Value > 0f ? 1 : -1;
+                }
+            }
+
+            dir = Mathf.Clamp(dir, -1, 1);
+            if (dir == 0)
+            {
+                heldDir = 0;
+            }
+            else if (dir != heldDir)
+            {
+                heldDir = dir;
+                Factor *= dir > 0 ? Step : 1f / Step;
+                repeatAt = Time.unscaledTime + 0.35f;
+            }
+            else if (Time.unscaledTime >= repeatAt)
+            {
+                Factor *= dir > 0 ? Step : 1f / Step;
+                repeatAt = Time.unscaledTime + 0.08f;
             }
 
             // the closest: the window (with its frame) still fits the screen
@@ -65,6 +101,14 @@ namespace TunnelBoringMod
             {
                 tr.localPosition = pos;
             }
+        }
+
+        /// <summary>A text field has the keyboard (the laptop's search box): the arrows belong to it.</summary>
+        private static bool TextActive()
+        {
+            var me = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
+            var ui = me != null ? LocalPlayerUI.GetUIForPlayer(me) : null;
+            return ui != null && ui.windowManager.IsInputActive();
         }
 
         private static Transform Find(Transform t, string name)

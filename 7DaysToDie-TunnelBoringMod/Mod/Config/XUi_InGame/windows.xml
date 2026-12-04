@@ -1054,7 +1054,7 @@
 				<rect name="body6" pos="0,-46" height="514" depth="1">
 					<sprite globalopacitymod="0" depth="9" pos="0,0" width="780" height="514" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
 					<sprite globalopacitymod="0" name="panWin6" depth="2" pos="12,-12" width="756" height="490" sprite="menu_empty" color="6,10,8,255" type="sliced" />
-					<texture depth="3" name="mapView" pos="20,-20" width="560" height="400" on_hover="true" on_press="true" on_scroll="true" on_drag="true" />
+					<texture depth="3" name="mapView" pos="20,-20" width="560" height="400" on_hover="true" on_press="true" on_scroll="true" on_drag="true" snap="false" />
 					<rect name="grpMapCtx" depth="300" pos="20,-20" width="210" height="100" visible="{tbmmapctx}">
 						<sprite globalopacitymod="0" name="mapCtxBg" depth="15" pos="0,0" width="210" height="100" sprite="menu_empty" color="6,28,18,250" type="sliced" on_press="true" />
 						<sprite globalopacitymod="0" name="mapCtxEdge" depth="19" pos="0,0" width="210" height="100" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />

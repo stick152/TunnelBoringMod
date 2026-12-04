@@ -360,12 +360,75 @@ namespace TunnelBoringMod
             dirty = true;
         }
 
+        /// <summary>
+        /// The controller's triggers zoom the map the way the game's own map does (the GUI trigger axis: the right trigger zooms in, the left one out), smoothly while held,
+        /// about the middle of the picture (the controller's pointer is not read here).
+        /// </summary>
+        private void TriggerZoom()
+        {
+            var input = xui != null && xui.playerUI != null ? xui.playerUI.playerInput : null;
+            var axis = input != null ? input.GUIActions.TriggerAxis.Value : 0f;
+            if (Mathf.Abs(axis) < 0.05f)
+            {
+                return;
+            }
+
+            CloseMenu();
+            var k = Mathf.Pow(3f, axis * Time.unscaledDeltaTime); // the right trigger is the negative end: a smaller scale is closer
+            if (side)
+            {
+                sideZoom = Mathf.Clamp(sideZoom / k, sideFit * 0.5f, 12f);
+            }
+            else
+            {
+                scale = Mathf.Clamp(scale * k, 0.25f, 24f);
+            }
+
+            dirty = true;
+        }
+
+        /// <summary>
+        /// The right thumbstick pans the map the way it pans the game's map: while a controller was the last thing used and the pointer is over the map, pushing the stick
+        /// moves the view that way (up is north). About 300 picture pixels a second at full push.
+        /// </summary>
+        private void StickPan()
+        {
+            var input = xui != null && xui.playerUI != null ? xui.playerUI.playerInput : null;
+            if (input == null || !hover || input.GUIActions.LastDeviceClass != InControl.InputDeviceClass.Controller || MenuOpen)
+            {
+                return;
+            }
+
+            var stick = input.GUIActions.Camera.Vector;
+            if (stick.sqrMagnitude < 0.01f)
+            {
+                return;
+            }
+
+            var move = stick * (300f * Time.unscaledDeltaTime); // picture pixels
+            if (side)
+            {
+                sideCx += move.x / sideZoom;
+                sideCy += move.y / sideZoom;
+            }
+            else
+            {
+                cx = Mathf.Clamp(cx + move.x * scale, -9000f, 9000f);
+                cz = Mathf.Clamp(cz + move.y * scale, -9000f, 9000f);
+            }
+
+            dirty = true;
+        }
+
         public void Update()
         {
             if (view == null)
             {
                 return;
             }
+
+            TriggerZoom();
+            StickPan();
 
             if (dragging)
             {
