@@ -11,9 +11,66 @@ namespace TunnelBoringMod
     /// <summary>Go directions: absolute compass headings, Forward (keep heading), or vertical.</summary>
     public enum GoDir { Forward, North, NorthEast, East, SouthEast, South, SouthWest, West, NorthWest, Up, Down, Manhole, ManholeDown }
 
+    /// <summary>A doorway and hallway out of a shaft level, on one compass side of the shaft.</summary>
+    public sealed class ShaftExit
+    {
+        public int Side;         // 0 N (+Z), 1 E (+X), 2 S (-Z), 3 W (-X): the same numbering as BoreJob.ManholeFace
+        public int Hall;         // metres of hallway (0 = the minimum, BoreProgram.MinHallway)
+        public int Door;         // 0 none, 1 wood, 2 iron, 3 steel (vault door)
+        public int Lining = -1;  // -1 the shaft's lining, 0 none, 1 cobblestone, 2 concrete
+
+        public ShaftExit Copy()
+        {
+            return new ShaftExit { Side = Side, Hall = Hall, Door = Door, Lining = Lining };
+        }
+    }
+
+    /// <summary>A station in a shaft: a platform at Depth metres from where the shaft starts (below it for a down shaft, above for an up shaft), with exits on chosen sides.</summary>
+    public sealed class ShaftLevel
+    {
+        public int Depth;
+        public readonly List<ShaftExit> Exits = new List<ShaftExit>();
+
+        public ShaftExit ExitOn(int side)
+        {
+            return Exits.Find(e => e.Side == side);
+        }
+
+        public ShaftLevel Copy()
+        {
+            var l = new ShaftLevel { Depth = Depth };
+            foreach (var e in Exits)
+            {
+                l.Exits.Add(e.Copy());
+            }
+
+            return l;
+        }
+    }
+
     /// <summary>One step of a boring program. Length 0 means "until a stop condition ends it".</summary>
     public sealed class Segment
     {
+        /// <summary>Manhole: the levels the shaft serves besides the tunnel it leaves from, shallowest first (empty = none).</summary>
+        public readonly List<ShaftLevel> Levels = new List<ShaftLevel>();
+
+        /// <summary>A copy that shares nothing with this segment.</summary>
+        public Segment Copy()
+        {
+            var s = new Segment
+            {
+                Kind = Kind, Dir = Dir, Left = Left, Angle = Angle, Radius = Radius,
+                Ascend = Ascend, Rise = Rise, Run = Run, Length = Length, Breach = Breach,
+                ManSide = ManSide, ManHall = ManHall, ManDoor = ManDoor, ManLining = ManLining, Disabled = Disabled,
+            };
+            foreach (var l in Levels)
+            {
+                s.Levels.Add(l.Copy());
+            }
+
+            return s;
+        }
+
         public SegmentKind Kind;
         public GoDir Dir;            // Go
         public bool Left;            // Turn
@@ -48,6 +105,10 @@ namespace TunnelBoringMod
         public const int MinHallway = 3;
         public const int MaxHallway = 24;
         public const int MaxTextLength = 2000;
+        public const int MaxLevels = 8;
+        public const int MinLevelGap = 4;      // a station is a 3-high chamber: levels (and the first one from the start) are at least this far apart
+        public const int MaxLevelDepth = 255;
+        public static readonly string SideLetters = "NESW";
         private const int MinRadius = 3;
         private const int MaxRadius = 64;
 
@@ -90,6 +151,9 @@ namespace TunnelBoringMod
         private static readonly Regex SlopeRx = new Regex(@"^([UD])(\d+):(\d+)(?:x(\d+|\*))?(b)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex TurnRx = new Regex(@"^([LR])(\d+)/(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ManRx = new Regex(@"^(MD|MU|M)(\d+|\*)((?::[A-Za-z0-9\-]+)*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        // Shaft levels, as manhole options: ":Y12" opens a level 12 m from the start, ":XN6DWC" adds an exit to it (side N E S W, hallway metres, door DW DI DS, lining S C -; all but the side optional)
+        private static readonly Regex LevelRx = new Regex(@"^Y(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex ExitRx = new Regex(@"^X([NESW])(\d*)(DW|DI|DS)?(S|C|-)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D|MD|MU|M)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public readonly List<Segment> Segments = new List<Segment>();
@@ -261,6 +325,67 @@ namespace TunnelBoringMod
                         seg.ManLining = o == "S" ? 1 : o == "C" ? 2 : 0;
                         liningSet = true;
                     }
+                    else if (LevelRx.IsMatch(o))
+                    {
+                        var depth = int.Parse(LevelRx.Match(o).Groups[1].Value, CultureInfo.InvariantCulture);
+                        var previous = seg.Levels.Count > 0 ? seg.Levels[seg.Levels.Count - 1].Depth : 0;
+                        if (seg.Levels.Count >= MaxLevels)
+                        {
+                            error = "too many levels in '" + token + "' (max " + MaxLevels + ")";
+                            return false;
+                        }
+
+                        if (depth > MaxLevelDepth || depth < previous + MinLevelGap || mlen > 0 && depth > mlen)
+                        {
+                            error = "bad level ':" + opt + "' in '" + token + "': levels go shallowest first, at least " + MinLevelGap + " m apart and from the start, within the shaft's length and " + MaxLevelDepth + " m";
+                            return false;
+                        }
+
+                        seg.Levels.Add(new ShaftLevel { Depth = depth });
+                    }
+                    else if (ExitRx.IsMatch(o))
+                    {
+                        var xm = ExitRx.Match(o);
+                        if (seg.Levels.Count == 0)
+                        {
+                            error = "exit ':" + opt + "' in '" + token + "' needs a level before it (:Y<metres>)";
+                            return false;
+                        }
+
+                        var level = seg.Levels[seg.Levels.Count - 1];
+                        var exit = new ShaftExit { Side = SideLetters.IndexOf(char.ToUpperInvariant(xm.Groups[1].Value[0])) };
+                        if (level.ExitOn(exit.Side) != null)
+                        {
+                            error = "two exits on the same side in '" + token + "'";
+                            return false;
+                        }
+
+                        if (xm.Groups[2].Length > 0)
+                        {
+                            int.TryParse(xm.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out hall);
+                            if (hall != 0 && (hall < MinHallway || hall > MaxHallway))
+                            {
+                                error = "hallway length must be " + MinHallway + "-" + MaxHallway + " in '" + token + "'";
+                                return false;
+                            }
+
+                            exit.Hall = hall;
+                        }
+
+                        if (xm.Groups[3].Success)
+                        {
+                            var d = xm.Groups[3].Value.ToUpperInvariant();
+                            exit.Door = d == "DW" ? 1 : d == "DI" ? 2 : 3;
+                        }
+
+                        if (xm.Groups[4].Success)
+                        {
+                            var l = xm.Groups[4].Value.ToUpperInvariant();
+                            exit.Lining = l == "S" ? 1 : l == "C" ? 2 : 0;
+                        }
+
+                        level.Exits.Add(exit);
+                    }
                     else if (int.TryParse(o, NumberStyles.None, CultureInfo.InvariantCulture, out hall) && !hallSet)
                     {
                         if (hall != 0 && (hall < MinHallway || hall > MaxHallway))
@@ -397,6 +522,29 @@ namespace TunnelBoringMod
                             if (s.ManLining >= 0)
                             {
                                 sb.Append(s.ManLining == 1 ? ":s" : s.ManLining == 2 ? ":c" : ":-");
+                            }
+
+                            foreach (var level in s.Levels)
+                            {
+                                sb.Append(":Y").Append(level.Depth);
+                                foreach (var x in level.Exits)
+                                {
+                                    sb.Append(":X").Append(SideLetters[x.Side & 3]);
+                                    if (x.Hall > 0)
+                                    {
+                                        sb.Append(x.Hall);
+                                    }
+
+                                    if (x.Door != 0)
+                                    {
+                                        sb.Append(x.Door == 1 ? "dw" : x.Door == 2 ? "di" : "ds");
+                                    }
+
+                                    if (x.Lining >= 0)
+                                    {
+                                        sb.Append(x.Lining == 1 ? "s" : x.Lining == 2 ? "c" : "-");
+                                    }
+                                }
                             }
                         }
 

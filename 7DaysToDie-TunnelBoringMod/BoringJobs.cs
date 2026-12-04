@@ -1532,6 +1532,7 @@ namespace TunnelBoringMod
             UndoHistory.SaveIfDirty();
             ProjectRecords.SaveIfDirty();
             BoreStore.Save(Jobs.Values, nextId, Events);
+            ShaftDiggers.SaveIfDirty();
             dirty = false;
             lastSave = Time.time;
         }
@@ -1557,6 +1558,7 @@ namespace TunnelBoringMod
                 Jobs[job.Id] = job;
             }
 
+            ShaftDiggers.Load();
             lastSave = Time.time;
             Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
         }
@@ -1605,6 +1607,7 @@ namespace TunnelBoringMod
                 Profile = BoreProfile.ForSize(size),
             };
             Jobs[job.Id] = job;
+            ShaftDiggers.Register(pos); // a console placed before the registry existed joins when it first runs
             UndoHistory.Begin(world, job);
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
             Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
@@ -3660,6 +3663,7 @@ namespace TunnelBoringMod
                 Door = seg.ManDoor,
             };
             Jobs[child.Id] = child;
+            ShaftDiggers.NoteSpawned(shaftCentre, parent.Id);
             ProjectRecords.BeginShaft(UndoHistory.Find(RootOf(parent).Id), child.Id, pos, shaftCentre);
             parent.ShaftSpots.Add(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre));
             parent.SupplyQueue.RemoveAll(o => !o.Lining && !o.FloorRamp && NearShaft(new KeyValuePair<Vector3i, Vector3i>(pos, shaftCentre), o.Cell, 2 + hw)); // frames still waiting to be placed would block the doorway

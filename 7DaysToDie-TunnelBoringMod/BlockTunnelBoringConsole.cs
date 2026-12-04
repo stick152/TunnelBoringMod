@@ -23,6 +23,34 @@ namespace TunnelBoringMod
             new BlockActivationCommand(CmdTake, "hand", true),
         };
 
+        // The registry of shaft diggers (the laptop lists them): placed or loaded adds, removed removes, unloading a chunk does nothing. Server only.
+        public override void OnBlockAdded(WorldBase _world, Chunk _chunk, Vector3i _blockPos, BlockValue _blockValue, PlatformUserIdentifierAbs _addedByPlayer)
+        {
+            base.OnBlockAdded(_world, _chunk, _blockPos, _blockValue, _addedByPlayer);
+            if (!_blockValue.ischild && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                ShaftDiggers.Register(_blockPos, _addedByPlayer != null ? _addedByPlayer.CombinedString : "");
+            }
+        }
+
+        public override void OnBlockLoaded(WorldBase _world, Vector3i _blockPos, BlockValue _blockValue)
+        {
+            base.OnBlockLoaded(_world, _blockPos, _blockValue);
+            if (!_blockValue.ischild && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                ShaftDiggers.Register(_blockPos);
+            }
+        }
+
+        public override void OnBlockRemoved(WorldBase _world, Chunk _chunk, Vector3i _blockPos, BlockValue _blockValue)
+        {
+            base.OnBlockRemoved(_world, _chunk, _blockPos, _blockValue);
+            if (!_blockValue.ischild && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                ShaftDiggers.Unregister(_blockPos);
+            }
+        }
+
         public override bool HasBlockActivationCommands(WorldBase _world, BlockValue _blockValue, Vector3i _blockPos, EntityAlive _entityFocusing)
         {
             return true;

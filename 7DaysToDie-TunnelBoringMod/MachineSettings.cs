@@ -62,6 +62,11 @@ namespace TunnelBoringMod
 
         private static string CarrierKey(int carrierId)
         {
+            return SaveKey() + "|" + carrierId;
+        }
+
+        private static string SaveKey()
+        {
             string save;
             try
             {
@@ -72,7 +77,7 @@ namespace TunnelBoringMod
                 save = "";
             }
 
-            return save + "|" + carrierId;
+            return save;
         }
 
         private static void EnsureCarriersLoaded()
@@ -197,6 +202,60 @@ namespace TunnelBoringMod
             }
 
             ByCarrier[CarrierKey(carrierId)] = (int[])v.Clone();
+            WriteCarriers();
+        }
+
+        // Shaft diggers keep their own set too, in the same file under a key of their own ("<save>|d<id>", the id from ShaftDiggers).
+        private static string DiggerKey(int diggerId)
+        {
+            return SaveKey() + "|d" + diggerId;
+        }
+
+        public static bool HasDigger(int diggerId)
+        {
+            EnsureCarriersLoaded();
+            return diggerId != 0 && ByCarrier.ContainsKey(DiggerKey(diggerId));
+        }
+
+        /// <summary>The settings of one shaft digger, or the defaults on the Settings page when it has none yet.</summary>
+        public static int[] ForDigger(int diggerId)
+        {
+            EnsureLoaded();
+            EnsureCarriersLoaded();
+            int[] v;
+            if (diggerId != 0 && ByCarrier.TryGetValue(DiggerKey(diggerId), out v))
+            {
+                return (int[])v.Clone();
+            }
+
+            GlobalSettings.EnsureLoaded();
+            return (int[])GlobalSettings.Defaults.Clone();
+        }
+
+        public static void SetForDigger(int diggerId, int[] v)
+        {
+            if (diggerId == 0)
+            {
+                return;
+            }
+
+            EnsureCarriersLoaded();
+            ByCarrier[DiggerKey(diggerId)] = (int[])v.Clone();
+            WriteCarriers();
+        }
+
+        /// <summary>The digger is gone (picked up, destroyed, or a tunnel's shaft drill that finished): its settings go too.</summary>
+        public static void ForgetDigger(int diggerId)
+        {
+            EnsureCarriersLoaded();
+            if (ByCarrier.Remove(DiggerKey(diggerId)))
+            {
+                WriteCarriers();
+            }
+        }
+
+        private static void WriteCarriers()
+        {
             try
             {
                 var sb = new StringBuilder();
@@ -215,7 +274,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the per-carrier machine settings: {e.Message}");
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the machine settings: {e.Message}");
             }
         }
 

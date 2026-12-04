@@ -406,6 +406,21 @@ namespace TunnelBoringMod
 
                     return;
 
+                case "diggers":
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    {
+                        Say("The shaft digger registry lives on the host.");
+                        return;
+                    }
+
+                    Say(ShaftDiggers.List.Count + " shaft digger(s) known:");
+                    foreach (var dg in ShaftDiggers.List)
+                    {
+                        Say("  #" + dg.Id + " at " + dg.Pos + (dg.Spawned ? ", spawned by job " + dg.ParentJob : ", placed by hand") + ", settings " + (MachineSettings.HasDigger(dg.Id) ? "own" : "defaults"));
+                    }
+
+                    return;
+
                 case "records":
                     if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
                     {
