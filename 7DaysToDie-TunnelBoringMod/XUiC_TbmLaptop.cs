@@ -988,6 +988,8 @@ namespace TunnelBoringMod
                 }
             }
 
+            LaptopZoom.Tick(xui, map != null && LaptopWindows.Open[6] && !LaptopWindows.Min[6] && map.Hovered);
+
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
             var carShown = carPanel != null && LaptopWindows.Open[1] && !LaptopWindows.Min[1];

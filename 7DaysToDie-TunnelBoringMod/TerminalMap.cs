@@ -19,6 +19,9 @@ namespace TunnelBoringMod
         private readonly XUi xui;
         private readonly Action closeLaptop;
 
+        /// <summary>The pointer is over the map picture (the wheel zooms the map there, not the laptop).</summary>
+        public bool Hovered { get { return hover || dragging; } }
+
         public string CursorText { get { return cursorText; } }
         public string ReadText { get { return readText; } }
         public string StatusText { get { return statusText; } }
