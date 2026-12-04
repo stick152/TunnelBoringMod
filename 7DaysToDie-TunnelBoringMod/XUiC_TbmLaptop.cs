@@ -37,6 +37,22 @@ namespace TunnelBoringMod
             LaptopWindows.Show(6);
             return true;
         }
+        /// <summary>The Carriers app with this carrier chosen (the terminal map's menu on a carrier).</summary>
+        public static void ShowCarrier(int entityId)
+        {
+            var at = Carriers().FindIndex(v => v.entityId == entityId);
+            if (at >= 0)
+            {
+                carrierSel = at;
+            }
+
+            LaptopWindows.Show(1);
+            if (current != null)
+            {
+                current.RefreshBindings();
+            }
+        }
+
         private bool mapWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
@@ -432,7 +448,8 @@ namespace TunnelBoringMod
 
         private void Captions()
         {
-            btnPlanSurvey.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
+            var flownHere = MapMenu.FlyingFor(ProjectRecords.ActivePlan);
+            btnPlanSurvey.Text = flownHere ? "CANCEL SURVEY" : "SURVEY";
             var thing = projView ? (object)SelProject() : ProjectRecords.ActivePlan;
             if (txtPlanName != null && thing != namedPlan)
             {
@@ -442,7 +459,7 @@ namespace TunnelBoringMod
 
             if (btnSurveyAgain != null)
             {
-                btnSurveyAgain.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY AGAIN";
+                btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : "SURVEY AGAIN";
             }
 
             if (btnPlanView != null)
@@ -1079,7 +1096,7 @@ namespace TunnelBoringMod
             var s = new StringBuilder();
             if (Carriers().Count == 0)
             {
-                s.Append("No carrier in the world.");
+                s.Append("No carrier is loaded near you.");
             }
 
             var unloaded = 0;
@@ -1098,7 +1115,7 @@ namespace TunnelBoringMod
 
             if (unloaded > 0)
             {
-                s.Append((s.Length > 0 ? " " : "") + unloaded + (unloaded == 1 ? " more is" : " more are") + " not loaded (back when the ground round them is).");
+                s.Append((s.Length > 0 ? " " : "") + unloaded + (unloaded == 1 ? " more is" : " more are") + " too far away to be loaded (the dim dots on the map: right-click one and choose Load it).");
             }
 
             return s.ToString();
@@ -1157,14 +1174,47 @@ namespace TunnelBoringMod
 
         private static string SurveysText()
         {
+            if (!SurveyFlight.Flying)
+            {
+                Survey.Follow(ProjectRecords.ActivePlan); // the survey shown is the one of the plan chosen, not the last one read
+            }
+
             var card = Corners.SurveyCardText();
-            return card.Length == 0 ? "No survey yet.\n\nPlan a route on the map and choose SURVEY." : card + "\n\nOre shown on the map: " + Survey.OreFilterName().ToLowerInvariant();
+            if (card.Length == 0)
+            {
+                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY.";
+            }
+
+            // the window is short: the three heading lines stay, the counts go two to a line (the ORE button names the filter)
+            var lines = card.Split('\n');
+            var sb = new StringBuilder();
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i < 3)
+                {
+                    sb.Append(lines[i]).Append('\n');
+                }
+                else if ((i - 3) % 2 == 0)
+                {
+                    sb.Append(lines[i]);
+                    sb.Append(i + 1 < lines.Length ? "      " : "\n");
+                }
+                else
+                {
+                    sb.Append(lines[i]).Append('\n');
+                }
+            }
+
+            return sb.ToString().TrimEnd('\n');
         }
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
             switch (bindingName)
             {
+                case "tbmmapctx":
+                    value = map != null && map.MenuOpen ? "true" : "false";
+                    return true;
                 case "tbmmapcursor":
                     value = map != null ? map.CursorText : "";
                     return true;

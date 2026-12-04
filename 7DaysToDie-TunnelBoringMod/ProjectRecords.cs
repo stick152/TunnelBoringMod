@@ -29,6 +29,7 @@ namespace TunnelBoringMod
         public string Id, Project, Name, Status = "draft"; // draft, chosen, bored
         public Vector3i Start, End;
         public bool HasEnd;
+        public string Program = ""; // the route chosen with USE ROUTE while no carrier stood at the START: it goes onto the first carrier placed there
     }
 
     /// <summary>A manhole shaft: where along the route it leaves the tunnel, the shaft's own position beside the tunnel, and how far up and down it runs.</summary>
@@ -219,6 +220,7 @@ namespace TunnelBoringMod
         public static void SetPlanStart(Plan plan, Vector3i start)
         {
             plan.Start = start;
+            plan.Program = ""; // a route saved for the old START no longer fits
             dirty = true;
             Save();
         }
@@ -227,6 +229,7 @@ namespace TunnelBoringMod
         {
             plan.End = end;
             plan.HasEnd = true;
+            plan.Program = "";
             dirty = true;
             Save();
         }
@@ -267,6 +270,7 @@ namespace TunnelBoringMod
             Sections.Clear();
             Shafts.Clear();
             Plans.Clear();
+            Flags.Clear();
             activePlan = null;
             ShaftOfJob.Clear();
             loadedFor = null;
@@ -316,7 +320,8 @@ namespace TunnelBoringMod
                         {
                             Id = f[1], Project = f[2], Name = f[3], Status = f[4],
                             Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), HasEnd = f[8] == "1",
-                            End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11]))
+                            End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
+                            Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : ""
                         });
                     }
                     else if (f[0] == "H" && f.Length >= 14)
@@ -327,6 +332,10 @@ namespace TunnelBoringMod
                             Tunnel = new Vector3i(int.Parse(f[6]), int.Parse(f[7]), int.Parse(f[8])), Centre = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
                             MinY = int.Parse(f[12]), MaxY = int.Parse(f[13])
                         });
+                    }
+                    else if (f[0] == "K" && f.Length >= 5)
+                    {
+                        Flags[f[1]] = new Vector3i(int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]));
                     }
                     else if (f[0] == "S" && f.Length >= 13)
                     {
@@ -429,6 +438,23 @@ namespace TunnelBoringMod
             return s.Points.Count + " cells, y " + lo + (hi != lo ? " to " + hi : "");
         }
 
+        /// <summary>The trader's flag pole standing at a plan's START while a route waits there: plan id to the base cell of the pole (saved, so it can be taken down after a reload).</summary>
+        public static readonly Dictionary<string, Vector3i> Flags = new Dictionary<string, Vector3i>();
+
+        public static void SetFlag(string planId, Vector3i at)
+        {
+            Flags[planId] = at;
+            dirty = true;
+        }
+
+        public static void DropFlag(string planId)
+        {
+            if (Flags.Remove(planId))
+            {
+                dirty = true;
+            }
+        }
+
         public static void SaveIfDirty()
         {
             if (dirty)
@@ -465,7 +491,8 @@ namespace TunnelBoringMod
                 {
                     sb.Append("P\t").Append(pl.Id).Append('\t').Append(pl.Project).Append('\t').Append(pl.Name).Append('\t').Append(pl.Status).Append('\t')
                         .Append(pl.Start.x).Append('\t').Append(pl.Start.y).Append('\t').Append(pl.Start.z).Append('\t').Append(pl.HasEnd ? 1 : 0).Append('\t')
-                        .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z).Append('\n');
+                        .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z)
+                        .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n")).Append('\n');
                 }
 
                 foreach (var h in Shafts)
@@ -473,6 +500,11 @@ namespace TunnelBoringMod
                     sb.Append("H\t").Append(h.Id).Append('\t').Append(h.Alignment).Append('\t').Append(h.Chain).Append('\t').Append(h.WorkOrder).Append('\t').Append(h.Void ? 1 : 0).Append('\t')
                         .Append(h.Tunnel.x).Append('\t').Append(h.Tunnel.y).Append('\t').Append(h.Tunnel.z).Append('\t')
                         .Append(h.Centre.x).Append('\t').Append(h.Centre.y).Append('\t').Append(h.Centre.z).Append('\t').Append(h.MinY).Append('\t').Append(h.MaxY).Append('\n');
+                }
+
+                foreach (var k in Flags)
+                {
+                    sb.Append("K\t").Append(k.Key).Append('\t').Append(k.Value.x).Append('\t').Append(k.Value.y).Append('\t').Append(k.Value.z).Append('\n');
                 }
 
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));

@@ -275,7 +275,7 @@ namespace TunnelBoringMod
                 foreach (var id in Anchors.Keys)
                 {
                     BoreJob j;
-                    if (!KeepRunningAway || !Jobs.TryGetValue(id, out j) || Halted(j))
+                    if (!KeepRunningAway || !Jobs.TryGetValue(id, out j) || Halted(j) && !WaitsForPlayer(j))
                     {
                         drop.Add(id);
                     }
@@ -294,7 +294,7 @@ namespace TunnelBoringMod
 
             foreach (var job in Jobs.Values)
             {
-                if (Halted(job))
+                if (Halted(job) && !WaitsForPlayer(job))
                 {
                     continue;
                 }
@@ -311,6 +311,38 @@ namespace TunnelBoringMod
                     Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: chunks kept loaded round the machine at {job.ConsolePos}");
                 }
             }
+        }
+
+        private static readonly HashSet<int> Seen = new HashSet<int>();
+
+        /// <summary>A carrier's program that stopped or got blocked keeps its chunks loaded until a player has come within range to look at it (and resume or clear it), so it is still there to find. Not saved: after a reload it waits again.</summary>
+        private static bool WaitsForPlayer(BoreJob job)
+        {
+            if (!Halted(job) || job.ParentId != 0 || job.CarrierId == 0)
+            {
+                return false;
+            }
+
+            if (Seen.Contains(job.Id))
+            {
+                return false;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world != null)
+            {
+                var at = job.ConsolePos.ToVector3Center();
+                foreach (var p in world.Players.list)
+                {
+                    if ((p.position - at).sqrMagnitude <= PauseRange * PauseRange)
+                    {
+                        Seen.Add(job.Id);
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         private static void ReleaseAnchor(int id, bool give)
@@ -1920,6 +1952,7 @@ namespace TunnelBoringMod
                 job.Walker.SkipDisabled();
             }
 
+            Seen.Remove(job.Id);
             job.State = JobState.Running;
             job.Reason = "";
             job.WaitingFor = "";
@@ -2045,7 +2078,7 @@ namespace TunnelBoringMod
             }
 
             // the game builds collision meshes in chunks only round entities, and an unloaded carrier is none: while a job waits for its carrier to come back, build them everywhere
-            var waitingNow = Time.time - lastWaitAt < 3f;
+            var waitingNow = Time.time - lastWaitAt < 3f || FarLook.AnyPending;
             if (waitingNow && ChunkManager.GenerateCollidersOnlyAroundEntites)
             {
                 ChunkManager.GenerateCollidersOnlyAroundEntites = false;

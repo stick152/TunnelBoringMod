@@ -930,8 +930,8 @@
 						<simplebutton name="btnRowDn3" depth="3" pos="664,-108" width="32" height="82" caption="v" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					</rect>
 					<label depth="3" pos="24,-194" width="400" height="24" font_size="16" color="150,144,130,255" text="{tbmrange3}" visible="{tbmpage3}" />
-					<label depth="3" name="lblText3" pos="24,-220" width="672" height="110" font_size="18" text="{tbmtext3}" visible="{tbmpage3}" />
-					<rect name="grpSurvey" depth="3" pos="24,-334" width="672" height="60" visible="{tbmpage3}">
+					<label depth="3" name="lblText3" pos="24,-272" width="672" height="236" font_size="18" text="{tbmtext3}" visible="{tbmpage3}" />
+					<rect name="grpSurvey" depth="3" pos="24,-222" width="672" height="40" visible="{tbmpage3}">
 						<simplebutton name="btnOre" depth="4" pos="0,0" width="216" height="40" caption="ORE: ALL" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 						<simplebutton name="btnSurveyAgain" depth="4" pos="228,0" width="216" height="40" caption="SURVEY AGAIN" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 						<simplebutton name="btnSurveyDelete" depth="4" pos="456,0" width="216" height="40" caption="DELETE SURVEY" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -1055,6 +1055,26 @@
 					<sprite globalopacitymod="0" depth="9" pos="0,0" width="780" height="514" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
 					<sprite globalopacitymod="0" name="panWin6" depth="2" pos="12,-12" width="756" height="490" sprite="menu_empty" color="6,10,8,255" type="sliced" />
 					<texture depth="3" name="mapView" pos="20,-20" width="560" height="400" on_hover="true" on_press="true" on_scroll="true" on_drag="true" />
+					<rect name="grpMapCtx" depth="300" pos="20,-20" width="210" height="100" visible="{tbmmapctx}">
+						<sprite globalopacitymod="0" name="mapCtxBg" depth="15" pos="0,0" width="210" height="100" sprite="menu_empty" color="6,28,18,250" type="sliced" on_press="true" />
+						<sprite globalopacitymod="0" name="mapCtxEdge" depth="19" pos="0,0" width="210" height="100" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
+						<label name="lblMapCtx0" depth="16" pos="12,-6" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx0" depth="17" pos="3,-4" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx1" depth="16" pos="12,-36" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx1" depth="17" pos="3,-34" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx2" depth="16" pos="12,-66" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx2" depth="17" pos="3,-64" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx3" depth="16" pos="12,-96" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx3" depth="17" pos="3,-94" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx4" depth="16" pos="12,-126" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx4" depth="17" pos="3,-124" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx5" depth="16" pos="12,-156" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx5" depth="17" pos="3,-154" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx6" depth="16" pos="12,-186" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx6" depth="17" pos="3,-184" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+						<label name="lblMapCtx7" depth="16" pos="12,-216" width="190" height="26" font_size="19" color="60,230,140,255" text="-" />
+						<sprite globalopacitymod="0" name="hitMapCtx7" depth="17" pos="3,-214" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+					</rect>
 					<label depth="3" name="lblRead" pos="594,-20" width="170" height="150" font_size="14" color="60,230,140,255" text="{tbmmapread}" />
 					<simplebutton name="btnMapNew" depth="4" pos="594,-178" width="170" height="32" caption="NEW PLAN" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
 					<simplebutton name="btnMapPropose" depth="4" pos="594,-216" width="170" height="32" caption="PLAN ROUTE" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using UnityEngine;
@@ -74,6 +75,7 @@ namespace TunnelBoringMod
                 }
             };
 
+            WireMenu();
             newBtn = Button("btnMapNew", NewPlanPressed);
             Button("btnMapPropose", () => Run(() => MapMenu.Propose(xui)));
             Button("btnMapNext", NextRoute);
@@ -253,6 +255,7 @@ namespace TunnelBoringMod
         /// <summary>The map window was closed: a plan being placed is dropped.</summary>
         public void Closed()
         {
+            CloseMenu();
             CancelPlacing();
         }
 
@@ -308,6 +311,7 @@ namespace TunnelBoringMod
 
         private void Zoom(float delta)
         {
+            CloseMenu();
             var at = FractionOf(Input.mousePosition);
             var before = WorldAt(at);
             scale = Mathf.Clamp(scale * (delta > 0f ? 0.8f : 1.25f), 0.25f, 24f);
@@ -338,6 +342,24 @@ namespace TunnelBoringMod
                     {
                         dragFresh = false;
                         dragFrom = now;
+                        mouseFraction = FractionOf(now);
+                        CloseMenu();
+                        BeginPointDrag();
+                    }
+                    else if (dragPlan != null)
+                    {
+                        mouseFraction = FractionOf(now);
+                        var to = Aim(dragStart ? dragPlan.End : dragPlan.Start);
+                        if (dragStart)
+                        {
+                            dragPlan.Start = to;
+                        }
+                        else
+                        {
+                            dragPlan.End = to;
+                        }
+
+                        overlay = true;
                     }
                     else if (ScreenRect(out min, out size))
                     {
@@ -350,12 +372,28 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (!dragging && dragPlan != null)
+            {
+                EndPointDrag();
+            }
+
+            if (SurveyFlight.Flying && Time.time - flightPaintAt > 0.3f)
+            {
+                flightPaintAt = Time.time;
+                overlay = true; // the flight moves on
+            }
+
             mouseFraction = FractionOf(Input.mousePosition);
             Clicks();
             if (placing == 2 && placePlan != null)
             {
                 placeAt = Aim(placePlan.Start);
                 overlay = true; // the line follows the cursor
+            }
+
+            if (MenuOpen && (TbmKey.BackspacePressed() || Input.GetKeyDown(KeyCode.Backspace) || Input.GetKeyDown(KeyCode.Escape)))
+            {
+                CloseMenu();
             }
 
             if (placing != 0 && (TbmKey.BackspacePressed() || Input.GetKeyDown(KeyCode.Backspace)))
@@ -379,6 +417,414 @@ namespace TunnelBoringMod
             }
 
             Describe();
+        }
+
+        // ---- the right-click menu: what is under the cursor decides the rows ----
+
+        private const int MenuRows = 8;
+        private const int MenuW = 210;
+        private readonly List<string> menuText = new List<string>();
+        private readonly List<Action> menuDo = new List<Action>();
+        private readonly XUiV_Label[] menuLabel = new XUiV_Label[MenuRows];
+        private readonly XUiView[] menuLabelView = new XUiView[MenuRows];
+        private readonly XUiView[] menuHit = new XUiView[MenuRows];
+        private XUiView menuRect, menuBg, menuEdge;
+
+        /// <summary>The menu is open (the window XML shows its rows by this).</summary>
+        public bool MenuOpen { get; private set; }
+
+        private void WireMenu()
+        {
+            var rect = root.GetChildById("grpMapCtx");
+            menuRect = rect != null ? rect.ViewComponent : null;
+            var bg = root.GetChildById("mapCtxBg");
+            menuBg = bg != null ? bg.ViewComponent : null;
+            var edge = root.GetChildById("mapCtxEdge");
+            menuEdge = edge != null ? edge.ViewComponent : null;
+            for (var k = 0; k < MenuRows; k++)
+            {
+                var row = k;
+                var lbl = root.GetChildById("lblMapCtx" + k);
+                menuLabelView[k] = lbl != null ? lbl.ViewComponent : null;
+                menuLabel[k] = menuLabelView[k] as XUiV_Label;
+                var hit = root.GetChildById("hitMapCtx" + k);
+                menuHit[k] = hit != null ? hit.ViewComponent : null;
+                if (hit != null)
+                {
+                    var sprite = hit.ViewComponent as XUiV_Sprite;
+                    hit.OnHover += (_, over) =>
+                    {
+                        if (sprite != null)
+                        {
+                            sprite.Color = over ? new Color32(40, 200, 120, 90) : new Color32(0, 0, 0, 2);
+                        }
+                    };
+                    hit.OnPress += (_, b) => ChooseMenu(row);
+                }
+            }
+        }
+
+        private void AddItem(string text, Action act)
+        {
+            if (menuText.Count < MenuRows)
+            {
+                menuText.Add(text);
+                menuDo.Add(act);
+            }
+        }
+
+        private void ChooseMenu(int k)
+        {
+            if (k < 0 || k >= menuDo.Count)
+            {
+                return;
+            }
+
+            var act = menuDo[k];
+            CloseMenu();
+            act();
+            overlay = true;
+        }
+
+        private void CloseMenu()
+        {
+            if (!MenuOpen)
+            {
+                return;
+            }
+
+            MenuOpen = false;
+            root.RefreshBindingsSelfAndChildren();
+        }
+
+        /// <summary>Right click on the map with nothing being placed: open the menu for what is under the cursor, at the cursor.</summary>
+        private void OpenMenu()
+        {
+            var at = WorldAt(mouseFraction);
+            var reach = 10f * scale;
+            var world = GameManager.Instance.World;
+            menuText.Clear();
+            menuDo.Clear();
+
+            // what is under the cursor, nearest kind first: a plan's START or END, a carrier, the drone, a manhole shaft, a plan's line
+            Plan plan = null;
+            var isStart = false;
+            var pointD = reach;
+            foreach (var p in ProjectRecords.Plans)
+            {
+                for (var k = 0; k < 2; k++)
+                {
+                    if (k == 1 && !p.HasEnd)
+                    {
+                        continue;
+                    }
+
+                    var pt = k == 0 ? p.Start : p.End;
+                    var d = Vector2.Distance(new Vector2(pt.x + 0.5f, pt.z + 0.5f), at);
+                    if (d <= pointD)
+                    {
+                        pointD = d;
+                        plan = p;
+                        isStart = k == 0;
+                    }
+                }
+            }
+
+            EntityVehicle carrier = null;
+            var carrierD = reach;
+            foreach (var e in world.Entities.list)
+            {
+                var v = e as EntityVehicle;
+                if (v != null && CarrierInfo.IsCarrier(v))
+                {
+                    var vp = new Vector2(v.position.x, v.position.z);
+                    var d = Vector2.Distance(vp, at);
+                    // a carrier waiting at a plan point (placed within 6 m of it) counts as under the point even when zoomed in
+                    if (plan != null && d > carrierD)
+                    {
+                        var pt = isStart ? plan.Start : plan.End;
+                        if (Vector2.Distance(vp, new Vector2(pt.x + 0.5f, pt.z + 0.5f)) <= 7f)
+                        {
+                            d = carrierD;
+                        }
+                    }
+
+                    if (d <= carrierD)
+                    {
+                        carrierD = d;
+                        carrier = v;
+                    }
+                }
+            }
+
+            // carriers too far away to be loaded: no app or route can reach them, but they can be found
+            EntityCreationData far = null;
+            if (carrier == null)
+            {
+                var fm = VehicleManager.Instance;
+                var farD = reach;
+                if (fm != null)
+                {
+                    foreach (var u in fm.vehiclesUnloaded)
+                    {
+                        EntityClass fc;
+                        if (EntityClass.list.TryGetValue(u.entityClass, out fc) && fc.entityClassName == CarrierInfo.EntityName)
+                        {
+                            var d = Vector2.Distance(new Vector2(u.pos.x, u.pos.z), at);
+                            if (d <= farD)
+                            {
+                                farD = d;
+                                far = u;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Log.Out($"[{TunnelBoringModApi.ModId}] terminal map menu: plan {(plan != null ? plan.Name : "-")}, carrier {(carrier != null ? carrier.entityId.ToString() : "-")}, reach {reach:0.0}");
+
+            var me = world.GetPrimaryPlayer() as EntityPlayerLocal;
+            var drone = me != null ? DroneLane.Nearest(me) : null;
+            if (drone != null && Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) > reach)
+            {
+                drone = null;
+            }
+
+            var shaftHit = false;
+            foreach (var sh in ProjectRecords.Shafts)
+            {
+                if (!sh.Void && Vector2.Distance(new Vector2(sh.Centre.x + 0.5f, sh.Centre.z + 0.5f), at) <= reach)
+                {
+                    shaftHit = true;
+                    break;
+                }
+            }
+
+            Plan line = null;
+            if (plan == null)
+            {
+                var lineD = reach;
+                foreach (var p in ProjectRecords.Plans)
+                {
+                    if (!p.HasEnd)
+                    {
+                        continue;
+                    }
+
+                    var a = new Vector2(p.Start.x + 0.5f, p.Start.z + 0.5f);
+                    var ab = new Vector2(p.End.x + 0.5f, p.End.z + 0.5f) - a;
+                    var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(at - a, ab) / ab.sqrMagnitude) : 0f;
+                    var d = Vector2.Distance(a + ab * t, at);
+                    if (d <= lineD)
+                    {
+                        lineD = d;
+                        line = p;
+                    }
+                }
+            }
+
+            var block = Aim(default(Vector3i));
+            var target = plan ?? line;
+            // a carrier parked on a plan point: both sets of rows are offered (the plan's first), so neither hides the other
+            var planRows = plan != null || line != null && carrier == null && drone == null && !shaftHit;
+            if (planRows)
+            {
+                var name = string.IsNullOrEmpty(target.Name) ? target.Id : target.Name;
+                if (plan != null)
+                {
+                    AddItem("Select " + name, () => { SelectPlan(target); note = name + " selected."; });
+                    var start = isStart;
+                    AddItem("Move this " + (start ? "START" : "END"), () => MoveEnd(target, start));
+                }
+                else
+                {
+                    AddItem("Select " + name, () => { SelectPlan(target); note = name + " selected."; });
+                }
+
+                if (target.HasEnd)
+                {
+                    AddItem("Plan route", () => { SelectPlan(target); Run(() => MapMenu.Propose(xui)); });
+                    // the one flight belongs to one plan; with more drones this becomes a lookup by plan
+                    var flownHere = MapMenu.FlyingFor(target);
+                    if (flownHere || !SurveyFlight.Flying)
+                    {
+                        AddItem(flownHere ? "Cancel survey" : "Survey this plan", () => { SelectPlan(target); Survey_(); });
+                    }
+                }
+
+                AddItem("Delete " + name, () => { SelectPlan(target); DeletePlan(); });
+            }
+
+            if (carrier != null)
+            {
+                var id = carrier.entityId;
+                var v = carrier;
+                AddItem("Carrier " + id + ": open in Carriers", () => XUiC_TbmLaptop.ShowCarrier(id));
+                var active = ProjectRecords.ActivePlan;
+                if (active != null && RoutePreview.Proposal)
+                {
+                    AddItem("Use the route of " + active.Name + " here", () => Run(() => MapMenu.UseRoute(xui, v)));
+                }
+
+                AddItem("Centre the map on it", () => CenterOn(v.position.x, v.position.z, scale * H * 0.9f));
+            }
+            else if (far != null)
+            {
+                var f = far;
+                AddItem(FarLook.Pending(f.id) ? "Carrier " + f.id + ": loading..." : "Carrier " + f.id + ": load it", () => FarLook.Request(f.id, f.pos));
+                AddItem("Centre the map on it", () => CenterOn(f.pos.x, f.pos.z, scale * H * 0.9f));
+            }
+            else if (planRows)
+            {
+                // the plan's rows are all there is
+            }
+            else if (drone != null)
+            {
+                var d = drone;
+                AddItem("Your drone: open Drones", () => LaptopWindows.Show(2));
+                AddItem("Centre the map on it", () => CenterOn(d.position.x, d.position.z, scale * H * 0.9f));
+            }
+            else if (shaftHit)
+            {
+                AddItem("Manhole shaft", () => { });
+                AddItem("Centre the map here", () => CenterOn(at.x, at.y, scale * H * 0.9f));
+            }
+            else
+            {
+                AddItem("New plan: START here", () =>
+                {
+                    CancelPlacing();
+                    if (RoutePreview.Proposal)
+                    {
+                        RoutePreview.Clear();
+                    }
+
+                    placePlan = ProjectRecords.NewPlan(block);
+                    placing = 2;
+                    RouteMap.Invalidate();
+                    note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
+                });
+                AddItem("Centre the map here", () => CenterOn(at.x, at.y, scale * H * 0.9f));
+                if (me != null)
+                {
+                    AddItem("Centre the map on me", () => CenterOn(me.position.x, me.position.z, scale * H * 0.9f));
+                }
+            }
+
+            ShowMenu();
+        }
+
+        private void ShowMenu()
+        {
+            var h = 8 + 30 * menuText.Count;
+            // body coordinates: the picture is 560 x 400 at (20, -20); the fraction is from the left and from the bottom
+            var x = Mathf.Clamp(20f + mouseFraction.x * 560f, 20f, 20f + 560f - MenuW);
+            var y = Mathf.Clamp(-20f - (1f - mouseFraction.y) * 400f, -420f + h, -20f);
+            if (menuRect != null)
+            {
+                menuRect.Position = new Vector2i(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
+            }
+
+            if (menuBg != null)
+            {
+                menuBg.Size = new Vector2i(MenuW, h);
+            }
+
+            if (menuEdge != null)
+            {
+                menuEdge.Size = new Vector2i(MenuW, h);
+            }
+
+            for (var k = 0; k < MenuRows; k++)
+            {
+                var on = k < menuText.Count;
+                if (menuLabel[k] != null)
+                {
+                    menuLabel[k].Text = on ? menuText[k] : "";
+                }
+
+                if (menuLabelView[k] != null) { menuLabelView[k].IsVisible = on; }
+                if (menuHit[k] != null) { menuHit[k].IsVisible = on; }
+            }
+
+            MenuOpen = true;
+            root.RefreshBindingsSelfAndChildren();
+        }
+
+        private Plan dragPlan;                  // the plan whose START or END is being dragged (the pan is off while it is)
+        private bool dragStart;
+        private Vector3i dragWas;
+        private float flightPaintAt;
+
+        /// <summary>A left-button drag that begins on a plan's START or END (within 10 px) takes that point instead of panning the map.</summary>
+        private void BeginPointDrag()
+        {
+            dragPlan = null;
+            if (placing != 0 || !Input.GetMouseButton(0) || !hover)
+            {
+                return;
+            }
+
+            var at = WorldAt(mouseFraction);
+            var best = 10f * scale;
+            foreach (var p in ProjectRecords.Plans)
+            {
+                for (var k = 0; k < 2; k++)
+                {
+                    if (k == 1 && !p.HasEnd)
+                    {
+                        continue;
+                    }
+
+                    var pt = k == 0 ? p.Start : p.End;
+                    var d = Vector2.Distance(new Vector2(pt.x + 0.5f, pt.z + 0.5f), at);
+                    if (d <= best)
+                    {
+                        best = d;
+                        dragPlan = p;
+                        dragStart = k == 0;
+                        dragWas = pt;
+                    }
+                }
+            }
+
+            if (dragPlan != null)
+            {
+                ProjectRecords.SelectPlan(dragPlan);
+                note = "Dragging the " + (dragStart ? "START" : "END") + " of " + dragPlan.Name + ".";
+            }
+        }
+
+        /// <summary>The button came up: the point stays where it was dropped (saved), and what was worked out for the old place is dropped.</summary>
+        private void EndPointDrag()
+        {
+            var plan = dragPlan;
+            dragPlan = null;
+            var now = dragStart ? plan.Start : plan.End;
+            if (now.x == dragWas.x && now.z == dragWas.z)
+            {
+                return;
+            }
+
+            if (dragStart)
+            {
+                ProjectRecords.SetPlanStart(plan, now);
+            }
+            else
+            {
+                ProjectRecords.SetPlanEnd(plan, now);
+            }
+
+            Survey.Forget(plan);
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            Survey.Clear();
+            note = plan.Name + " " + (dragStart ? "START" : "END") + " moved. PLAN ROUTE works out the routes again.";
+            RouteMap.Invalidate();
+            overlay = true;
         }
 
         /// <summary>The world block under the cursor, snapped (Shift) to a 45 degree heading in steps of 10 m from the START.</summary>
@@ -429,12 +875,25 @@ namespace TunnelBoringMod
 
         private void Click(int button)
         {
+            if (MenuOpen)
+            {
+                CloseMenu(); // a click on the map outside the menu closes it; a right click goes on to open the menu again
+                if (button == 0)
+                {
+                    return;
+                }
+            }
+
             if (button == 1)
             {
                 if (placing != 0)
                 {
                     CancelPlacing();
                     note = "Cancelled.";
+                }
+                else
+                {
+                    OpenMenu();
                 }
 
                 return;
@@ -671,6 +1130,41 @@ namespace TunnelBoringMod
                 Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, on ? new Color32(255, 240, 120, 255) : new Color32(180, 160, 70, 255), 4);
             }
 
+            // the survey region (as on the game map): its blue box, and during a flight the lanes, read so far bright and to come dim, with where the survey is now
+            var boxPlan = Survey.Has || SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId && p.HasEnd) : null;
+            if (boxPlan != null)
+            {
+                int bx0, bx1, bz0, bz1;
+                Survey.Box(boxPlan, out bx0, out bx1, out bz0, out bz1);
+                var edge = new Color32(120, 200, 255, 255);
+                Line(bx0, bz0, bx1, bz0, ox, oz, edge, 0);
+                Line(bx1, bz0, bx1, bz1, ox, oz, edge, 0);
+                Line(bx1, bz1, bx0, bz1, ox, oz, edge, 0);
+                Line(bx0, bz1, bx0, bz0, ox, oz, edge, 0);
+                if (SurveyFlight.Flying)
+                {
+                    var length = Survey.PathLength;
+                    var done = new Color32(120, 255, 160, 255);
+                    var todo = new Color32(70, 120, 160, 255);
+                    double px0, pz0;
+                    Survey.PathPoint(0, out px0, out pz0);
+                    for (double a = 16; a < length + 16; a += 16)
+                    {
+                        double px1, pz1;
+                        Survey.PathPoint(a, out px1, out pz1);
+                        var over = a <= SurveyFlight.Along || Survey.IsCovered((int)px1, (int)pz1);
+                        Line((float)px0, (float)pz0, (float)px1, (float)pz1, ox, oz, over ? done : todo, 0);
+                        px0 = px1;
+                        pz0 = pz1;
+                    }
+
+                    double fx, fz;
+                    Survey.PathPoint(SurveyFlight.Along, out fx, out fz);
+                    Dot((float)fx, (float)fz, ox, oz, new Color32(255, 255, 255, 255), 5);
+                    Dot((float)fx, (float)fz, ox, oz, new Color32(60, 160, 255, 255), 3);
+                }
+            }
+
             // the routes worked out for the active plan: the chosen one bright, the others fainter
             if (RoutePreview.Proposal)
             {
@@ -739,6 +1233,18 @@ namespace TunnelBoringMod
 
             if (me != null)
             {
+                var local = me as EntityPlayerLocal;
+                var drone = local != null ? DroneLane.Nearest(local) : null;
+                if (drone != null)
+                {
+                    // the player's drone: a yellow square with a dark centre and a cross through it (the player is the red square)
+                    var yellow = new Color32(255, 220, 40, 255);
+                    Dot(drone.position.x, drone.position.z, ox, oz, yellow, 6);
+                    Dot(drone.position.x, drone.position.z, ox, oz, new Color32(20, 20, 20, 255), 3);
+                    Line(drone.position.x - 9f * scale, drone.position.z, drone.position.x + 9f * scale, drone.position.z, ox, oz, yellow, 0);
+                    Line(drone.position.x, drone.position.z - 9f * scale, drone.position.x, drone.position.z + 9f * scale, ox, oz, yellow, 0);
+                }
+
                 Dot(me.position.x, me.position.z, ox, oz, new Color32(255, 60, 60, 255), 5);
             }
         }
@@ -805,7 +1311,7 @@ namespace TunnelBoringMod
             }
 
             readText = s.ToString();
-            statusText = note.Length > 0 ? note : "CLICK: PICK A PLAN    DRAG: PAN    WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
+            statusText = note.Length > 0 ? note : "CLICK: PICK A PLAN    DRAG A START OR END: MOVE IT    DRAG ELSEWHERE: PAN   WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
         }
     }
 }

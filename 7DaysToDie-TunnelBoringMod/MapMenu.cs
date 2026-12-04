@@ -323,8 +323,12 @@ namespace TunnelBoringMod
 
             if (best == null || bestDist > 6.0)
             {
-                GameManager.ShowTooltip(player, best == null ? "No TBM carrier found. Park one at the START of " + plan.Name + "." : "The nearest carrier is " + (int)bestDist + " m from the START of " + plan.Name + ". Park it within 6 m.");
-                Manager.PlayInsidePlayerHead("ui_denied");
+                // no carrier at the START yet: the route waits on the plan, the START is marked in the world, and the first carrier placed there takes it
+                plan.Program = chosen.Program;
+                ProjectRecords.ChoosePlan(plan);
+                StartMarker.Sync(player);
+                RouteMap.Invalidate();
+                GameManager.ShowTooltip(player, plan.Name + ": no carrier at the START yet. The route is saved and the START is marked on the compass and the map. Place a carrier within 6 m of it.");
                 return;
             }
 
@@ -343,17 +347,32 @@ namespace TunnelBoringMod
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
         }
 
+        /// <summary>A survey flight is on this plan (the one flight belongs to one plan; with more drones this becomes a lookup by plan).</summary>
+        internal static bool FlyingFor(Plan p)
+        {
+            return SurveyFlight.Flying && p != null && Survey.PlanId == p.Id;
+        }
+
         /// <summary>SURVEY: read the ground along the active plan; every press reads the strip afresh.</summary>
         internal static void RunSurvey(XUi xui)
         {
+            var player = xui.playerUI.entityPlayer;
+            var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
             if (SurveyFlight.Flying)
             {
-                SurveyFlight.Cancel();
+                if (FlyingFor(plan))
+                {
+                    SurveyFlight.Cancel();
+                }
+                else
+                {
+                    GameManager.ShowTooltip(player, "The survey drone is busy with another plan.");
+                    Manager.PlayInsidePlayerHead("ui_denied");
+                }
+
                 return;
             }
 
-            var player = xui.playerUI.entityPlayer;
-            var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
             if (plan == null || !plan.HasEnd)
             {
                 GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
@@ -547,7 +566,7 @@ namespace TunnelBoringMod
                 case "optTbmView": return RouteProfile.Active;
                 case "optTbmPlan": return !RouteProfile.Active && !flying;
                 case "optTbmPropose": return hasPlan && !flying;
-                case "optTbmSurvey": return hasPlan || flying;
+                case "optTbmSurvey": return hasPlan && (!flying || FlyingFor(plan));
                 case "optTbmOre": return Survey.Has && Survey.Tier >= 2 && System.Array.Exists(Survey.OreCounts, n => n > 0);
                 case "optTbmDrone": return DroneCam.Active || DroneLane.Nearest(GameManager.Instance.World.GetPrimaryPlayer()) != null;
                 case "optTbmUse": return hasPlan && RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
@@ -669,7 +688,7 @@ namespace TunnelBoringMod
             var surveyLabel = surveyLabelOwner != null ? surveyLabelOwner.ViewComponent as XUiV_Label : null;
             if (surveyLabel != null)
             {
-                surveyLabel.Text = SurveyFlight.Flying ? "CANCEL SURVEY" : "SURVEY";
+                surveyLabel.Text = FlyingFor(menuPlan ?? ProjectRecords.ActivePlan) ? "CANCEL SURVEY" : "SURVEY";
             }
 
             var droneEntry = popupList != null ? popupList.GetChildById("optTbmDrone") : null;
