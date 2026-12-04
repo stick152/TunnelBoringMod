@@ -4,7 +4,7 @@ C# DLL mod (net48, HarmonyX) for **7 Days to Die V3.4 (b10)**, Unity 2022.3.62. 
 Remote: https://github.com/stick152/TunnelBoringMod (private), branch `main`. Code is in the nested folder `7DaysToDie-TunnelBoringMod/`.
 
 ## Read these first
-- `Documentation/Roadmap.md`: what is built, what is next, the backlog (very long lines; each entry is one `- [ ]`/`- [~]`/`- [x]` bullet with its reasoning). Update it whenever a slice finishes or a request comes in.
+- `Documentation/Roadmap.md`: index (phase table, open questions, decisions) plus the area files in `Documentation/Roadmap/` (Carrier, ShaftDigger, Laptop, Helmet, Drones, Route-Survey, Tunnel-Lining-Rails, Misc): what is built, what is next, the backlog (very long lines; each entry is one `- [ ]`/`- [~]`/`- [x]` bullet with its reasoning). Update the area file whenever a slice finishes or a request comes in.
 - `Documentation/Design.md`: engine findings from the game code, design drafts, "Dev workflow", "UI arrangement (sketch)".
 - `Documentation/Modules.md`: the machine family and add-on modules.
 
