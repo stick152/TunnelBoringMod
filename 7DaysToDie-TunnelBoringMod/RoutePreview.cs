@@ -205,6 +205,19 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>The route assigned to a plan, shown on its own: the one ghost, with no other proposals to step to.</summary>
+        public static bool ShowAssigned(Vector3i start, string programText, int height)
+        {
+            if (!SetProposal(start, programText, height))
+            {
+                return false;
+            }
+
+            Alts.Clear();
+            Active = 0;
+            return true;
+        }
+
         private static void Walk(BoreProgram program, Vector3i pos, double yaw, int carrierId, int height, bool proposal)
         {
             var world = GameManager.Instance.World;

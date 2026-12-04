@@ -188,6 +188,20 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>The program of the job on a carrier (running, stopped or blocked), as text; empty if it has none.</summary>
+        public static string ProgramOf(int carrierId)
+        {
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId == carrierId && j.ParentId == 0 && j.Program != null)
+                {
+                    return j.Program.ToString();
+                }
+            }
+
+            return "";
+        }
+
         /// <summary>Is any job boring right now? (The map redraws itself while one is.)</summary>
         public static bool AnyRunning
         {

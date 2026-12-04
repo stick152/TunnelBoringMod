@@ -208,12 +208,12 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>A red diamond at the carrier's place on the route shown (the route's own carrier, or the one whose queue is being previewed).</summary>
-        private static void ShowCarrier(XUiC_MapArea area, float k)
+        /// <summary>The chainage the route's carrier is nearest to (the route's own carrier, or the one whose queue is being previewed); -1 when it is not on the route.</summary>
+        private static int CarrierChain(string id)
         {
             var world = GameManager.Instance.World;
-            var al = ProjectRecords.Alignments.Find(x => x.Id == alignId);
-            var carrierId = alignId == RoutePreview.Id ? RoutePreview.CarrierId : (al != null ? al.Carrier : 0);
+            var al = ProjectRecords.Alignments.Find(x => x.Id == id);
+            var carrierId = id == RoutePreview.Id ? RoutePreview.CarrierId : (al != null ? al.Carrier : 0);
             var entity = carrierId != 0 && world != null ? world.GetEntity(carrierId) : null;
             var best = -1;
             var bestD = 15.0; // further than that from the route: the carrier is not on it
@@ -236,6 +236,14 @@ namespace TunnelBoringMod
                     }
                 }
             }
+
+            return best;
+        }
+
+        /// <summary>A red diamond at the carrier's place on the route shown (the route's own carrier, or the one whose queue is being previewed).</summary>
+        private static void ShowCarrier(XUiC_MapArea area, float k)
+        {
+            var best = CarrierChain(alignId);
 
             if (best < 0)
             {
@@ -972,33 +980,17 @@ namespace TunnelBoringMod
             }
         }
 
-        public static void Show(XUiC_MapArea area)
+        /// <summary>The cursor readout for the picture pixel (u, v): chainage, ground, floor, roof and cover; the task node there, if any.</summary>
+        internal static string ReadAt(double u, double v)
         {
-            Live(area);
-            if (root == null)
-            {
-                root = new GameObject("TunnelBoringModProfile");
-                root.layer = area.transformSpritesParent.gameObject.layer;
-                root.transform.SetParent(area.transformSpritesParent, false);
-                widget = root.AddComponent<UITexture>();
-                widget.depth = 0;
-            }
+            return ReadAtId(termId, u, v);
+        }
 
-            root.SetActive(true);
-            widget.mainTexture = texture;
-            var k = RouteMap.PixelsPerMetre / area.zoomScale;
-            widget.width = Math.Max(1, (int)Math.Round(w * k));
-            widget.height = Math.Max(1, (int)Math.Round(h * k));
-            root.transform.localPosition = new Vector3(
-                (float)((x0 + w / 2.0 - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x),
-                (float)((z0 + h / 2.0 - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
-
-            ShowCarrier(area, k);
-            var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
-            var at = (Vector3)CursorToWorld.Invoke(area, new object[] { (Vector3)cursor, false });
-            var col = (int)Math.Round(at.x - (x0 + MarginL));
-            var elev = (at.z - (z0 + MarginB)) / exag;
-            var text = alignId + "   ";
+        private static string ReadAtId(string id, double u, double v)
+        {
+            var col = (int)Math.Round(u - MarginL);
+            var elev = (v - MarginB) / exag;
+            var text = id + "   ";
             var chain = -1;
             if (depthShown)
             {
@@ -1026,7 +1018,7 @@ namespace TunnelBoringMod
             }
 
             text += chain >= 0 ? ProjectRecords.Chain(chain) : "";
-            if (alignId == RoutePreview.Id && chain >= 0)
+            if (id == RoutePreview.Id && chain >= 0)
             {
                 for (var i = 0; i < RoutePreview.Nodes.Count; i++)
                 {
@@ -1048,6 +1040,179 @@ namespace TunnelBoringMod
                 text += "   elevation " + elev.ToString("0.0") + " m";
             }
 
+            return text;
+        }
+
+        // ---- for the terminal map: the same picture, shown by our own window ----
+
+        private static string termId = "";
+        private static string termSig = "";
+
+        internal static Color32[] Pixels { get { return buf; } }
+        internal static int PixelsW { get { return w; } }
+        internal static int PixelsH { get { return h; } }
+        internal static int Exag { get { return exag; } }
+        internal static string TermId { get { return termId; } }
+        internal static bool TermDepth { get { return depthShown; } }
+        internal static bool TermValid { get { return Routes().Exists(a => a.Id == termId); } }
+
+        /// <summary>The plotted part of the picture (without the dark margin), in picture pixels.</summary>
+        internal static void PlotBox(out int left, out int right, out int bottom, out int top)
+        {
+            left = MarginL - 70;
+            right = w - MarginR + 24;
+            bottom = MarginB - 50;
+            top = h - MarginT + 24;
+        }
+
+        private static string TermSignature(Alignment a)
+        {
+            return LiveSignature(a) + "/" + RoutePreview.Version + "/" + viewChoice;
+        }
+
+        /// <summary>
+        /// Build the picture for the terminal map. step 0 keeps the route on show (the proposal if there is one, else the newest of the project, the first time),
+        /// 1 and -1 step through the proposals and then the routes. Returns the route's id, or null with a message.
+        /// </summary>
+        internal static string TermOpen(int step, out string message)
+        {
+            message = "";
+            var world = GameManager.Instance.World;
+            if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                message = "The side view needs the project records, which live on the host.";
+                return null;
+            }
+
+            var current = ProjectRecords.Current; // loads the records
+            var routes = Routes();
+            if (routes.Count == 0)
+            {
+                message = "No routes yet: PLAN ROUTE first, or run a carrier program.";
+                return null;
+            }
+
+            Alignment a = null;
+            var at = routes.FindIndex(r => r.Id == termId);
+            if (at >= 0 && step != 0)
+            {
+                // one ring: the proposals, then the built routes, and round to the first again
+                var built = routes.FindAll(r => r.Id != RoutePreview.Id);
+                var alts = RoutePreview.Proposal ? RoutePreview.Alts.Count : (RoutePreview.Has ? 1 : 0);
+                var pos = termId == RoutePreview.Id ? (RoutePreview.Proposal ? RoutePreview.Active : 0) : alts + built.FindIndex(r => r.Id == termId);
+                var total = alts + built.Count;
+                var next = ((pos + step) % total + total) % total;
+                if (next < alts)
+                {
+                    if (RoutePreview.Proposal)
+                    {
+                        RoutePreview.Select(next);
+                    }
+
+                    a = routes.Find(r => r.Id == RoutePreview.Id);
+                }
+                else
+                {
+                    a = built[next - alts];
+                }
+            }
+            else if (at >= 0)
+            {
+                a = routes[at];
+            }
+            else
+            {
+                if (RoutePreview.Has)
+                {
+                    a = routes.Find(r => r.Id == RoutePreview.Id);
+                }
+
+                for (var i = routes.Count - 1; i >= 0 && a == null; i--)
+                {
+                    a = current != null && routes[i].Project == current.Code ? routes[i] : null;
+                }
+
+                if (a == null)
+                {
+                    a = routes[routes.Count - 1];
+                }
+            }
+
+            termId = a.Id;
+            Build(world, a);
+            termSig = TermSignature(a);
+            builtSig = ""; // the game map's own picture is made again if it is showing
+            return termId;
+        }
+
+        /// <summary>Make the picture again when the records, the proposal on show or the view changed; true if it was rebuilt.</summary>
+        internal static bool TermRefresh()
+        {
+            var a = Routes().Find(x => x.Id == termId);
+            var world = GameManager.Instance.World;
+            if (a == null || world == null)
+            {
+                return false;
+            }
+
+            var sig = TermSignature(a);
+            if (sig == termSig)
+            {
+                return false;
+            }
+
+            Build(world, a);
+            termSig = sig;
+            builtSig = "";
+            return true;
+        }
+
+        /// <summary>Length view and depth view (the same choice as the game map's TBM DEPTH / TBM LENGTH).</summary>
+        internal static void TermToggleDepth()
+        {
+            viewChoice = depthShown ? 1 : 2;
+        }
+
+        /// <summary>Where the route's carrier is on the picture, if it is on the route shown.</summary>
+        internal static bool CarrierAt(out int u, out int v)
+        {
+            u = v = 0;
+            var best = CarrierChain(termId);
+            if (best < 0)
+            {
+                return false;
+            }
+
+            u = MarginL + colOf[best];
+            v = MarginB + floor[best] * exag + exag;
+            return true;
+        }
+
+        public static void Show(XUiC_MapArea area)
+        {
+            Live(area);
+            if (root == null)
+            {
+                root = new GameObject("TunnelBoringModProfile");
+                root.layer = area.transformSpritesParent.gameObject.layer;
+                root.transform.SetParent(area.transformSpritesParent, false);
+                widget = root.AddComponent<UITexture>();
+                widget.depth = 0;
+            }
+
+            root.SetActive(true);
+            widget.mainTexture = texture;
+            var k = RouteMap.PixelsPerMetre / area.zoomScale;
+            widget.width = Math.Max(1, (int)Math.Round(w * k));
+            widget.height = Math.Max(1, (int)Math.Round(h * k));
+            root.transform.localPosition = new Vector3(
+                (float)((x0 + w / 2.0 - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x),
+                (float)((z0 + h / 2.0 - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
+
+            ShowCarrier(area, k);
+            var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
+            var at = (Vector3)CursorToWorld.Invoke(area, new object[] { (Vector3)cursor, false });
+            var text = ReadAtId(alignId, at.x - x0, at.z - z0);
             area.uiLblCursorPos.Text = text + "   (x" + exag + " vertical, . , routes, End " + (depthShown ? "length" : "depth") + " view, Home plan)";
             area.uiLblCursorPos.IsVisible = true;
         }

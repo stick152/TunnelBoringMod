@@ -457,6 +457,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (carrierId != 0)
+            {
+                // a carrier with a program on it (running, stopped or blocked) shows that program, whatever was queued before or lost with a reload
+                var running = BoringJobs.ProgramOf(carrierId);
+                if (running.Length > 0)
+                {
+                    text = running;
+                }
+            }
+
             LoadText(text, true); // reopen with the queue you left; never an auto-loaded preset
         }
 

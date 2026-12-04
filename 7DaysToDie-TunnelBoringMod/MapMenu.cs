@@ -297,9 +297,11 @@ namespace TunnelBoringMod
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
             var chosen = RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count ? RoutePreview.Alts[RoutePreview.Active] : null;
-            if (plan == null || !plan.HasEnd || chosen == null)
+            var program = chosen != null ? chosen.Program : plan != null && plan.HasEnd && !Started(plan) && !string.IsNullOrEmpty(plan.Route) ? plan.Route : null; // else the route the plan already has
+            var chosenName = chosen != null ? chosen.Name : plan != null ? plan.Name : "";
+            if (plan == null || !plan.HasEnd || program == null)
             {
-                GameManager.ShowTooltip(player, "Work out the routes for a plan first (PLAN ROUTE).");
+                GameManager.ShowTooltip(player, plan != null && Started(plan) ? plan.Name + " is already being dug." : "Work out the routes for a plan first (PLAN ROUTE).");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
@@ -324,8 +326,9 @@ namespace TunnelBoringMod
             if (best == null || bestDist > 6.0)
             {
                 // no carrier at the START yet: the route waits on the plan, the START is marked in the world, and the first carrier placed there takes it
-                plan.Program = chosen.Program;
+                ProjectRecords.SetPlanRoute(plan, program, program);
                 ProjectRecords.ChoosePlan(plan);
+                RoutePreview.ShowAssigned(plan.Start, program, RoutePreview.Height); // the other proposals go: a new PLAN ROUTE is needed to change it
                 StartMarker.Sync(player);
                 RouteMap.Invalidate();
                 GameManager.ShowTooltip(player, plan.Name + ": no carrier at the START yet. The route is saved and the START is marked on the compass and the map. Place a carrier within 6 m of it.");
@@ -339,12 +342,29 @@ namespace TunnelBoringMod
                 return;
             }
 
-            XUiC_TbmWindow.QueueProgram(best.entityId, chosen.Program);
+            XUiC_TbmWindow.QueueProgram(best.entityId, program);
+            ProjectRecords.SetPlanRoute(plan, program, "");
             ProjectRecords.ChoosePlan(plan);
-            RoutePreview.Set(best.entityId, chosen.Program);
+            RoutePreview.Set(best.entityId, program);
             RouteMap.Invalidate();
-            Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} sent to carrier {best.entityId}: {chosen.Name} {chosen.Program}");
+            Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} sent to carrier {best.entityId}: {chosenName} {program}");
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
+        }
+
+        /// <summary>Some of the plan's route has been dug (a carrier has recorded sections for it): it can no longer be re-planned.</summary>
+        internal static bool Started(Plan p)
+        {
+            return p != null && ProjectRecords.Alignments.Exists(a => ProjectRecords.Sections.Exists(s => s.Alignment == a.Id) && ProjectRecords.RouteOfPlan(a, p));
+        }
+
+        /// <summary>Show the route assigned to a plan (not yet dug) as the one ghost, unless something else is already on show.</summary>
+        internal static void ShowAssigned(Plan p)
+        {
+            if (p != null && p.HasEnd && !string.IsNullOrEmpty(p.Route) && !RoutePreview.Has && !Started(p))
+            {
+                RoutePreview.ShowAssigned(p.Start, p.Route, RoutePreview.Height);
+                RouteMap.Invalidate();
+            }
         }
 
         /// <summary>A survey flight is on this plan (the one flight belongs to one plan; with more drones this becomes a lookup by plan).</summary>
@@ -445,6 +465,13 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (Started(plan))
+            {
+                GameManager.ShowTooltip(player, plan.Name + " is already being dug. Changing the part not dug yet is not possible for now.");
+                Manager.PlayInsidePlayerHead("ui_denied");
+                return;
+            }
+
             // all the proposals at once: fastest, safest and a level cut, each walked and kept, the first that works is shown
             var height = RoutePreview.Height;
             RoutePreview.BeginProposals();
@@ -485,6 +512,12 @@ namespace TunnelBoringMod
                 GameManager.ShowTooltip(player, why ?? "No route fits between the START and END.");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
+            }
+
+            if (!string.IsNullOrEmpty(plan.Route) || !string.IsNullOrEmpty(plan.Program))
+            {
+                ProjectRecords.SetPlanRoute(plan, "", ""); // planning again takes the route assigned before away
+                StartMarker.Sync(player);
             }
 
             RoutePreview.Select(0);

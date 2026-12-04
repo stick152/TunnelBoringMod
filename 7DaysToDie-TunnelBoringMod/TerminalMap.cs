@@ -46,7 +46,7 @@ namespace TunnelBoringMod
         private Vector2 downAt;
         private int downButton = -1;
         private string note = "";
-        private XUiC_SimpleButton newBtn;
+        private XUiC_SimpleButton newBtn, sideBtn;
 
         public TerminalMap(XUiController root, XUi xui, Action closeLaptop)
         {
@@ -83,6 +83,17 @@ namespace TunnelBoringMod
             Button("btnMapSurvey", Survey_);
             Button("btnMapPlanNext", () => PickPlan(1));
             Button("btnMapDelete", DeletePlan);
+            sideBtn = Button("btnMapSide", () =>
+            {
+                if (side)
+                {
+                    CloseSide();
+                }
+                else
+                {
+                    OpenSide(0);
+                }
+            });
         }
 
         private XUiC_SimpleButton Button(string id, Action press)
@@ -103,10 +114,12 @@ namespace TunnelBoringMod
             what();
             RouteMap.Invalidate();
             overlay = true;
+            RefreshSide();
         }
 
         private void NewPlanPressed()
         {
+            CloseSide();
             if (placing != 0)
             {
                 CancelPlacing();
@@ -126,11 +139,20 @@ namespace TunnelBoringMod
 
         private void NextRoute()
         {
+            if (side)
+            {
+                OpenSide(1);
+                return;
+            }
+
             CancelPlacing();
             var count = RoutePreview.Alts.Count;
             if (count == 0)
             {
-                note = "No routes yet: press PLAN ROUTE first.";
+                var plan = ProjectRecords.ActivePlan;
+                note = plan != null && MapMenu.Started(plan) ? plan.Name + " is already being dug."
+                    : plan != null && !string.IsNullOrEmpty(plan.Route) ? plan.Name + " has its route. PLAN ROUTE again to choose another."
+                    : "No routes yet: press PLAN ROUTE first.";
                 return;
             }
 
@@ -180,8 +202,10 @@ namespace TunnelBoringMod
                 RoutePreview.Clear(); // the routes shown were for the plan before
             }
 
+            MapMenu.ShowAssigned(p); // a plan with a route chosen shows that route only
             RouteMap.Invalidate();
             overlay = true;
+            RefreshSide();
         }
 
         private void DeletePlan()
@@ -312,6 +336,18 @@ namespace TunnelBoringMod
         private void Zoom(float delta)
         {
             CloseMenu();
+            if (side)
+            {
+                var from = FractionOf(Input.mousePosition);
+                var was = SideAt(from);
+                sideZoom = Mathf.Clamp(sideZoom * (delta > 0f ? 1.25f : 0.8f), sideFit * 0.5f, 12f);
+                var now = SideAt(from);
+                sideCx += was.x - now.x; // the picture pixel under the cursor stays under it
+                sideCy += was.y - now.y;
+                dirty = true;
+                return;
+            }
+
             var at = FractionOf(Input.mousePosition);
             var before = WorldAt(at);
             scale = Mathf.Clamp(scale * (delta > 0f ? 0.8f : 1.25f), 0.25f, 24f);
@@ -344,7 +380,14 @@ namespace TunnelBoringMod
                         dragFrom = now;
                         mouseFraction = FractionOf(now);
                         CloseMenu();
-                        BeginPointDrag();
+                        if (side)
+                        {
+                            dragPlan = null;
+                        }
+                        else
+                        {
+                            BeginPointDrag();
+                        }
                     }
                     else if (dragPlan != null)
                     {
@@ -365,10 +408,20 @@ namespace TunnelBoringMod
                     {
                         var move = now - dragFrom;
                         dragFrom = now;
+                        if (side)
+                        {
+                            sideCx -= move.x / size.x * W / sideZoom;
+                            sideCy -= move.y / size.y * H / sideZoom;
+                            dirty = true;
+                            goto dragged;
+                        }
+
                         cx = Mathf.Clamp(cx - move.x / size.x * W * scale, -9000f, 9000f);
                         cz = Mathf.Clamp(cz - move.y / size.y * H * scale, -9000f, 9000f);
                         dirty = true;
                     }
+
+                dragged:;
                 }
             }
 
@@ -384,6 +437,12 @@ namespace TunnelBoringMod
             }
 
             mouseFraction = FractionOf(Input.mousePosition);
+            if (side && hover && mouseFraction != sideMouse)
+            {
+                sideMouse = mouseFraction;
+                overlay = true;
+            }
+
             Clicks();
             if (placing == 2 && placePlan != null)
             {
@@ -416,7 +475,236 @@ namespace TunnelBoringMod
                 newBtn.Text = placing != 0 ? "CANCEL" : "NEW PLAN";
             }
 
+            if (sideBtn != null)
+            {
+                sideBtn.Text = side ? "TOP VIEW" : "SIDE VIEW";
+            }
+
             Describe();
+        }
+
+        // ---- the side view: the long section of the route on show, drawn by RouteProfile and shown here ----
+
+        private bool side, sideRefit;
+        private float sideCx, sideCy, sideZoom = 1f, sideFit = 1f; // the picture pixel at the middle of the view, and screen pixels per picture pixel
+        private Vector2 sideMouse = new Vector2(-1f, -1f);
+
+        private void FitSide()
+        {
+            int l, r, b, t;
+            RouteProfile.PlotBox(out l, out r, out b, out t);
+            sideCx = (l + r) / 2f;
+            sideCy = (b + t) / 2f;
+            sideFit = Mathf.Min(W / (float)Math.Max(1, r - l), H / (float)Math.Max(1, t - b));
+            sideZoom = sideFit;
+        }
+
+        private Vector2 SideAt(Vector2 fraction)
+        {
+            return new Vector2(sideCx + (fraction.x * W - W * 0.5f) / sideZoom, sideCy + (fraction.y * H - H * 0.5f) / sideZoom);
+        }
+
+        /// <summary>Show the side view of a route of the plan on show (step 1 or -1: the next or the previous one).</summary>
+        private void OpenSide(int step)
+        {
+            CancelPlacing();
+            CloseMenu();
+            MapMenu.ShowAssigned(ProjectRecords.ActivePlan); // the plan's chosen route, if it has one and nothing else is on show
+            string message;
+            var id = RouteProfile.TermOpen(step, out message);
+            if (id == null)
+            {
+                note = message;
+                overlay = true;
+                return;
+            }
+
+            side = true;
+            FitSide();
+            note = "Side view of " + id + ".";
+            dirty = true;
+        }
+
+        private void CloseSide()
+        {
+            if (!side)
+            {
+                return;
+            }
+
+            CloseMenu();
+            side = false;
+            note = "";
+            dirty = true;
+            overlay = true;
+        }
+
+        /// <summary>The records or the plan changed under the side view: draw the routes of the plan now on show, or go back to the map if it has none.</summary>
+        private void RefreshSide()
+        {
+            if (!side)
+            {
+                return;
+            }
+
+            string message;
+            if (RouteProfile.TermOpen(0, out message) == null)
+            {
+                CloseSide();
+                note = message;
+            }
+            else
+            {
+                dirty = true;
+            }
+        }
+
+        private void OpenSideMenu()
+        {
+            menuText.Clear();
+            menuDo.Clear();
+            AddItem("Back to the map", CloseSide);
+            AddItem("Next route", () => OpenSide(1));
+            AddItem("Previous route", () => OpenSide(-1));
+            AddItem(RouteProfile.TermDepth ? "Length view" : "Depth view", () =>
+            {
+                RouteProfile.TermToggleDepth();
+                sideRefit = true;
+                dirty = true;
+            });
+            AddItem("Fit the picture", () => { FitSide(); dirty = true; });
+            ShowMenu();
+        }
+
+        private void PaintSide()
+        {
+            var watch = Stopwatch.StartNew();
+            repaintAt = Time.time;
+            dirty = false;
+            if (RouteProfile.TermRefresh() && sideRefit)
+            {
+                sideRefit = false;
+                FitSide();
+            }
+
+            if (!RouteProfile.TermValid)
+            {
+                CloseSide();
+                note = "That route is gone: back to the map.";
+                return;
+            }
+
+            EnsureTexture();
+            var src = RouteProfile.Pixels;
+            var sw = RouteProfile.PixelsW;
+            var sh = RouteProfile.PixelsH;
+            var back = new Color32(8, 14, 10, 255);
+            var k = Mathf.Clamp(Mathf.CeilToInt(1f / sideZoom), 1, 4); // zoomed out: average the picture pixels under each screen pixel, so thin lines stay
+            for (var pz = 0; pz < H; pz++)
+            {
+                var v0 = Mathf.FloorToInt(sideCy + (pz - H * 0.5f) / sideZoom);
+                for (var px = 0; px < W; px++)
+                {
+                    var u0 = Mathf.FloorToInt(sideCx + (px - W * 0.5f) / sideZoom);
+                    int r = 0, g = 0, b = 0, n = 0;
+                    for (var dv = 0; dv < k; dv++)
+                    {
+                        for (var du = 0; du < k; du++)
+                        {
+                            int u = u0 + du, v = v0 + dv;
+                            if (u >= 0 && v >= 0 && u < sw && v < sh)
+                            {
+                                var c = src[v * sw + u];
+                                r += c.r;
+                                g += c.g;
+                                b += c.b;
+                                n++;
+                            }
+                        }
+                    }
+
+                    pixels[pz * W + px] = n == 0 ? back : new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), 255);
+                }
+            }
+
+            if (basePixels == null)
+            {
+                basePixels = new Color32[pixels.Length];
+            }
+
+            Array.Copy(pixels, basePixels, pixels.Length);
+            ComposeSide();
+            paintMs = watch.Elapsed.TotalMilliseconds;
+        }
+
+        /// <summary>The side picture with the carrier's diamond and a line under the cursor.</summary>
+        private void ComposeSide()
+        {
+            overlay = false;
+            if (tex == null || basePixels == null)
+            {
+                return;
+            }
+
+            Array.Copy(basePixels, pixels, pixels.Length);
+            int cu, cv;
+            if (RouteProfile.CarrierAt(out cu, out cv))
+            {
+                var x = Mathf.RoundToInt((cu - sideCx) * sideZoom + W * 0.5f);
+                var y = Mathf.RoundToInt((cv - sideCy) * sideZoom + H * 0.5f);
+                for (var dy = -7; dy <= 7; dy++)
+                {
+                    for (var dx = -7; dx <= 7; dx++)
+                    {
+                        var d = Mathf.Abs(dx) + Mathf.Abs(dy);
+                        int px = x + dx, pz = y + dy;
+                        if (d <= 7 && px >= 0 && pz >= 0 && px < W && pz < H)
+                        {
+                            pixels[pz * W + px] = d >= 6 ? new Color32(255, 255, 255, 255) : new Color32(235, 60, 50, 255);
+                        }
+                    }
+                }
+            }
+
+            if (hover)
+            {
+                var cx = Mathf.Clamp(Mathf.RoundToInt(mouseFraction.x * W), 0, W - 1);
+                for (var pz = 0; pz < H; pz += 2)
+                {
+                    var c = pixels[pz * W + cx];
+                    pixels[pz * W + cx] = new Color32((byte)(c.r + (255 - c.r) / 2), (byte)(c.g + (255 - c.g) / 2), (byte)(c.b + (255 - c.b) / 2), 255);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false);
+        }
+
+        private void DescribeSide()
+        {
+            var at = SideAt(mouseFraction);
+            cursorText = hover || dragging ? RouteProfile.ReadAt(at.x, at.y).ToUpper() : "CURSOR OFF THE PICTURE";
+            var s = new StringBuilder();
+            s.Append("SIDE VIEW  ").Append(RouteProfile.TermId).Append('\n');
+            s.Append(RouteProfile.TermDepth ? "DEPTH VIEW (along the ground)\n" : "LENGTH VIEW (along the tunnel)\n");
+            s.Append("VERTICAL  x").Append(RouteProfile.Exag).Append('\n');
+            s.Append("ZOOM  ").Append((sideZoom / Mathf.Max(0.001f, sideFit)).ToString("0.0")).Append("x\n");
+            s.Append("PAINT  ").Append(paintMs.ToString("0.0")).Append(" ms\n\n");
+            var plan = ProjectRecords.ActivePlan;
+            if (plan != null)
+            {
+                s.Append(plan.Name.ToUpper()).Append('\n');
+                if (RoutePreview.Proposal)
+                {
+                    for (var i = 0; i < RoutePreview.Alts.Count; i++)
+                    {
+                        s.Append(i == RoutePreview.Active ? "> " : "  ").Append(RoutePreview.Alts[i].Name).Append("  ").Append(RoutePreview.Alts[i].Cells.Count).Append(" m\n");
+                    }
+                }
+            }
+
+            readText = s.ToString();
+            statusText = note.Length > 0 ? note : "SIDE VIEW    DRAG: PAN    WHEEL: ZOOM    RIGHT CLICK: MENU    NEXT ROUTE: STEP THROUGH THE ROUTES    TOP VIEW: BACK TO THE MAP";
         }
 
         // ---- the right-click menu: what is under the cursor decides the rows ----
@@ -661,7 +949,7 @@ namespace TunnelBoringMod
                 var v = carrier;
                 AddItem("Carrier " + id + ": open in Carriers", () => XUiC_TbmLaptop.ShowCarrier(id));
                 var active = ProjectRecords.ActivePlan;
-                if (active != null && RoutePreview.Proposal)
+                if (active != null && (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 || !string.IsNullOrEmpty(active.Route) && !MapMenu.Started(active)))
                 {
                     AddItem("Use the route of " + active.Name + " here", () => Run(() => MapMenu.UseRoute(xui, v)));
                 }
@@ -884,6 +1172,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (side)
+            {
+                if (button == 1)
+                {
+                    OpenSideMenu();
+                }
+
+                return;
+            }
+
             if (button == 1)
             {
                 if (placing != 0)
@@ -978,21 +1276,31 @@ namespace TunnelBoringMod
             }
         }
 
-        private void Paint()
+        private void EnsureTexture()
         {
-            var watch = Stopwatch.StartNew();
-            repaintAt = Time.time;
-            dirty = false;
-            var world = GameManager.Instance.World;
-            var me = world != null ? world.GetPrimaryPlayer() : null;
-            var db = me != null && me.ChunkObserver != null ? me.ChunkObserver.mapDatabase : null;
             if (tex == null)
             {
                 tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.MapSpike" };
                 pixels = new Color32[W * H];
                 view.Texture = tex;
             }
+        }
 
+        private void Paint()
+        {
+            if (side)
+            {
+                PaintSide();
+                return;
+            }
+
+            var watch = Stopwatch.StartNew();
+            repaintAt = Time.time;
+            dirty = false;
+            var world = GameManager.Instance.World;
+            var me = world != null ? world.GetPrimaryPlayer() : null;
+            var db = me != null && me.ChunkObserver != null ? me.ChunkObserver.mapDatabase : null;
+            EnsureTexture();
             var dark = new Color32(8, 14, 10, 255);
             var ox = cx - W * scale / 2f;
             var oz = cz - H * scale / 2f;
@@ -1039,6 +1347,12 @@ namespace TunnelBoringMod
         /// <summary>The ground picture with the plans, routes, carriers and the line being placed drawn over it.</summary>
         private void Compose()
         {
+            if (side)
+            {
+                ComposeSide();
+                return;
+            }
+
             overlay = false;
             if (tex == null || basePixels == null)
             {
@@ -1267,6 +1581,12 @@ namespace TunnelBoringMod
 
         private void Describe()
         {
+            if (side)
+            {
+                DescribeSide();
+                return;
+            }
+
             var world = GameManager.Instance.World;
             var me = world != null ? world.GetPrimaryPlayer() : null;
             var at = WorldAt(mouseFraction);

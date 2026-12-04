@@ -29,6 +29,7 @@ namespace TunnelBoringMod
         public string Id, Project, Name, Status = "draft"; // draft, chosen, bored
         public Vector3i Start, End;
         public bool HasEnd;
+        public string Route = "";   // the program of the route chosen for this plan with USE ROUTE (until it is dug, a new PLAN ROUTE replaces it)
         public string Program = ""; // the route chosen with USE ROUTE while no carrier stood at the START: it goes onto the first carrier placed there
     }
 
@@ -221,6 +222,7 @@ namespace TunnelBoringMod
         {
             plan.Start = start;
             plan.Program = ""; // a route saved for the old START no longer fits
+            plan.Route = "";
             dirty = true;
             Save();
         }
@@ -230,6 +232,16 @@ namespace TunnelBoringMod
             plan.End = end;
             plan.HasEnd = true;
             plan.Program = "";
+            plan.Route = "";
+            dirty = true;
+            Save();
+        }
+
+        /// <summary>The route chosen for the plan (and, when no carrier stands at the START, the program that waits for one); empty strings take them away.</summary>
+        public static void SetPlanRoute(Plan plan, string route, string waiting)
+        {
+            plan.Route = route ?? "";
+            plan.Program = waiting ?? "";
             dirty = true;
             Save();
         }
@@ -321,7 +333,8 @@ namespace TunnelBoringMod
                             Id = f[1], Project = f[2], Name = f[3], Status = f[4],
                             Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), HasEnd = f[8] == "1",
                             End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
-                            Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : ""
+                            Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : "",
+                            Route = f.Length > 13 ? f[13].Replace("\\n", "\n") : ""
                         });
                     }
                     else if (f[0] == "H" && f.Length >= 14)
@@ -492,7 +505,8 @@ namespace TunnelBoringMod
                     sb.Append("P\t").Append(pl.Id).Append('\t').Append(pl.Project).Append('\t').Append(pl.Name).Append('\t').Append(pl.Status).Append('\t')
                         .Append(pl.Start.x).Append('\t').Append(pl.Start.y).Append('\t').Append(pl.Start.z).Append('\t').Append(pl.HasEnd ? 1 : 0).Append('\t')
                         .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z)
-                        .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n")).Append('\n');
+                        .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
+                        .Append('\t').Append((pl.Route ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n")).Append('\n');
                 }
 
                 foreach (var h in Shafts)

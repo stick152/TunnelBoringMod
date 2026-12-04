@@ -54,6 +54,7 @@ namespace TunnelBoringMod
         }
 
         private bool mapWasShown;
+        private bool carPanelWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
         private static int carrierSel, allSel;
@@ -989,14 +990,18 @@ namespace TunnelBoringMod
 
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
-            if (carPanel != null && LaptopWindows.Open[1] && !LaptopWindows.Min[1])
+            var carShown = carPanel != null && LaptopWindows.Open[1] && !LaptopWindows.Min[1];
+            if (carShown)
             {
                 var chosen = SelectedCarrier();
-                if (chosen != null && XUiC_TbmWindow.CarrierId != chosen.entityId)
+                // also when the app has just been shown (the carrier chosen then was not loaded into the panel yet), and after the carrier's own window was used on another one
+                if (chosen != null && (!carPanelWasShown || XUiC_TbmWindow.CarrierId != chosen.entityId))
                 {
-                    carPanel.Attach(Player, chosen); // also after the carrier's own window was used on another one
+                    carPanel.Attach(Player, chosen);
                 }
             }
+
+            carPanelWasShown = carShown;
 
             if (LaptopWindows.Open[2] && !LaptopWindows.Settings[2])
             {
