@@ -29,6 +29,7 @@ namespace TunnelBoringMod
     public sealed class ShaftLevel
     {
         public int Depth;
+        public bool Bottom;      // the last level, at the far end of the shaft (bedrock or the surface, or the set length): written YB, Depth is then 0
         public readonly List<ShaftExit> Exits = new List<ShaftExit>();
 
         public ShaftExit ExitOn(int side)
@@ -38,7 +39,7 @@ namespace TunnelBoringMod
 
         public ShaftLevel Copy()
         {
-            var l = new ShaftLevel { Depth = Depth };
+            var l = new ShaftLevel { Depth = Depth, Bottom = Bottom };
             foreach (var e in Exits)
             {
                 l.Exits.Add(e.Copy());
@@ -152,7 +153,7 @@ namespace TunnelBoringMod
         private static readonly Regex TurnRx = new Regex(@"^([LR])(\d+)/(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ManRx = new Regex(@"^(MD|MU|M)(\d+|\*)((?::[A-Za-z0-9\-]+)*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         // Shaft levels, as manhole options: ":Y12" opens a level 12 m from the start, ":XN6DWC" adds an exit to it (side N E S W, hallway metres, door DW DI DS, lining S C -; all but the side optional)
-        private static readonly Regex LevelRx = new Regex(@"^Y(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex LevelRx = new Regex(@"^Y(\d+|B)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ExitRx = new Regex(@"^X([NESW])(\d*)(DW|DI|DS)?(S|C|-)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex GoRx = new Regex(@"^(NE|NW|SE|SW|N|E|S|W|F|U|D|MD|MU|M)(\d+|\*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -327,12 +328,31 @@ namespace TunnelBoringMod
                     }
                     else if (LevelRx.IsMatch(o))
                     {
-                        var depth = int.Parse(LevelRx.Match(o).Groups[1].Value, CultureInfo.InvariantCulture);
+                        var bottom = LevelRx.Match(o).Groups[1].Value.Equals("B", StringComparison.OrdinalIgnoreCase);
+                        var depth = bottom ? 0 : int.Parse(LevelRx.Match(o).Groups[1].Value, CultureInfo.InvariantCulture);
                         var previous = seg.Levels.Count > 0 ? seg.Levels[seg.Levels.Count - 1].Depth : 0;
+                        if (seg.Levels.Count > 0 && seg.Levels[seg.Levels.Count - 1].Bottom)
+                        {
+                            error = "nothing can follow the bottom level (:YB) in '" + token + "'";
+                            return false;
+                        }
+
                         if (seg.Levels.Count >= MaxLevels)
                         {
                             error = "too many levels in '" + token + "' (max " + MaxLevels + ")";
                             return false;
+                        }
+
+                        if (bottom)
+                        {
+                            if (mlen > 0 && mlen < previous + MinLevelGap)
+                            {
+                                error = "the bottom level (:YB) in '" + token + "' needs the shaft to be at least " + MinLevelGap + " m longer than the level above";
+                                return false;
+                            }
+
+                            seg.Levels.Add(new ShaftLevel { Bottom = true });
+                            continue;
                         }
 
                         if (depth > MaxLevelDepth || depth < previous + MinLevelGap || mlen > 0 && depth > mlen)
@@ -526,7 +546,15 @@ namespace TunnelBoringMod
 
                             foreach (var level in s.Levels)
                             {
-                                sb.Append(":Y").Append(level.Depth);
+                                if (level.Bottom)
+                                {
+                                    sb.Append(":YB");
+                                }
+                                else
+                                {
+                                    sb.Append(":Y").Append(level.Depth);
+                                }
+
                                 foreach (var x in level.Exits)
                                 {
                                     sb.Append(":X").Append(SideLetters[x.Side & 3]);

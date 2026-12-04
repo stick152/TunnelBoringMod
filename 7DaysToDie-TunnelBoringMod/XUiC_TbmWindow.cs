@@ -800,10 +800,6 @@ namespace TunnelBoringMod
             RefreshBindings();
         }
 
-        private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize", "cbxTunnel", "cbxUndo" };
-
-        protected override string[] HoldBoxIds { get { return HoldBoxes; } }
-
         private void HookHold()
         {
             // Polled in Update with the game's own cursor and click state (mouse left button or the controller's submit),

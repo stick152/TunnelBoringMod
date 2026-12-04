@@ -27,11 +27,11 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 |---|---|---|---|---|---|
 | Carrier and machine | `Roadmap/Carrier.md` | 6 | 34 | 9 | Carrier vehicle, panel and program window, job system, History and Records, undo, supplies and storage, speed, settings, multiplayer |
 | Shaft digger | `Roadmap/ShaftDigger.md` | 0 | 15 | 12 | Manholes, ladders, hatches, hallways, doors, stationary rig. **Interface not modified yet** (first entry) |
-| Laptop | `Roadmap/Laptop.md` | 9 | 12 | 4 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
+| Laptop | `Roadmap/Laptop.md` | 10 | 13 | 4 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
 | Helmet mods | `Roadmap/Helmet.md` | 0 | 1 | 0 | FPV helmet (only item so far) |
 | Drones | `Roadmap/Drones.md` | 1 | 7 | 1 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
 | Route planning and survey | `Roadmap/Route-Survey.md` | 3 | 12 | 1 | Plan layer, pins, route search, survey, programmes, projects |
-| Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 2 | 19 | 15 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
+| Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 2 | 20 | 15 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
 | Mod-wide | `Roadmap/Misc.md` | 2 | 5 | 0 | Esc menu help, global settings, key controls, naming, the bigger construction mod |
 
 Overlaps (an entry lives in one file; these touch others): the laptop's DRONES app (Laptop) uses the drone (Drones) and the FPV helmet (Helmet); the terminal map (Laptop) shows plans (Route-Survey); shafts spawned by tunnel programs (ShaftDigger) appear in the route profile (Route-Survey); supplies for frames and lining (Tunnel) are paid from carrier storage (Carrier).

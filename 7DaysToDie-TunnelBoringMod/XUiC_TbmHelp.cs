@@ -102,6 +102,12 @@ namespace TunnelBoringMod
             RefreshBindings();
         }
 
+        public override void Update(float _dt)
+        {
+            base.Update(_dt);
+            HoldRepeater.Tick(xui, _dt); // click-and-hold on the settings steppers
+        }
+
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
             switch (bindingName)

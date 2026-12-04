@@ -975,6 +975,8 @@ namespace TunnelBoringMod
                 wins.Update();
             }
 
+            HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app
+
             if (map != null)
             {
                 var shown = LaptopWindows.Open[6] && !LaptopWindows.Min[6];
