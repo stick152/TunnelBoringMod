@@ -57,9 +57,11 @@ namespace TunnelBoringMod
         private bool carPanelWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private static int carrierSel, allSel;
+        private static int carrierSel, allSel, shaftSel;
+        private XUiC_TbmShaftPanel shaftPanel;      // the shaft digger panel inside the Shafts app
+        private bool shaftPanelWasShown;
         private XUiC_TbmWindow carPanel;          // the carrier panel inside the Carriers app
-        private RowList carRows, planRows, allRows, surveyRows;   // the clickable rows of the Carriers, Plans and Everything apps
+        private RowList carRows, planRows, allRows, surveyRows, shaftRows;   // the clickable rows of the Carriers, Plans and Everything apps
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
@@ -811,7 +813,11 @@ namespace TunnelBoringMod
             carRows = new RowList(1, 8, CarrierRows, () => carrierSel, n => carrierSel = n);
             carRows.Wire(this, () => { carRows.Refresh(); Captions(); RefreshBindings(); });
             carRows.Refresh();
+            shaftRows = new RowList(2, 8, ShaftRows, () => shaftSel, n => shaftSel = n);
+            shaftRows.Wire(this, () => { shaftRows.Refresh(); Captions(); RefreshBindings(); });
+            shaftRows.Refresh();
             carPanel = GetChildById("pnlCarrier") as XUiC_TbmWindow;
+            shaftPanel = GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
 
             droneWinView = TextureView(GetChildById("droneWinView"));
             droneWinMap = TextureView(GetChildById("droneWinMap"));
@@ -1005,6 +1011,18 @@ namespace TunnelBoringMod
 
             carPanelWasShown = carShown;
 
+            var shaftShown = shaftPanel != null && LaptopWindows.Open[7] && !LaptopWindows.Min[7];
+            if (shaftShown)
+            {
+                var chosen = SelectedDigger();
+                if (!shaftPanelWasShown || shaftPanel.Current != chosen)
+                {
+                    shaftPanel.Attach(chosen);
+                }
+            }
+
+            shaftPanelWasShown = shaftShown;
+
             if (LaptopWindows.Open[2] && !LaptopWindows.Settings[2])
             {
                 // the drone app shows the picture and the minimap here
@@ -1027,6 +1045,7 @@ namespace TunnelBoringMod
                     planRows.Refresh();
                     allRows.Refresh();
                     surveyRows.Refresh();
+                    shaftRows.Refresh();
                 }
 
                 RefreshBindings(); // distances and states follow the world
@@ -1126,6 +1145,35 @@ namespace TunnelBoringMod
             }
 
             return s.ToString();
+        }
+
+        /// <summary>The shaft diggers, in the order of their ids.</summary>
+        private static List<Digger> Diggers()
+        {
+            var list = new List<Digger>(ShaftDiggers.List);
+            list.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return list;
+        }
+
+        private static Digger SelectedDigger()
+        {
+            var list = Diggers();
+            return list.Count == 0 ? null : list[Mathf.Clamp(shaftSel, 0, list.Count - 1)];
+        }
+
+        private List<RowList.Row> ShaftRows()
+        {
+            var rows = new List<RowList.Row>();
+            var me = Player;
+            foreach (var d in Diggers())
+            {
+                float progress;
+                var state = BoringJobs.DescribeShaft(d.Pos, out progress);
+                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(d.Pos.x, d.Pos.y, d.Pos.z), me.position)) + " m" : "";
+                rows.Add(new RowList.Row { Text = "[ffc828]Shaft digger " + d.Id + "[-]" + (d.Spawned ? " (tunnel)" : "") + "   " + away + "\n" + state, Progress = progress > 0f ? progress : -1f });
+            }
+
+            return rows;
         }
 
         private string DroneStatus()
@@ -1308,7 +1356,7 @@ namespace TunnelBoringMod
                 return true;
             }
 
-            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '6')
+            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '7')
             {
                 var n = bindingName[bindingName.Length - 1] - '0';
                 var kind = bindingName.Substring(0, bindingName.Length - 1);

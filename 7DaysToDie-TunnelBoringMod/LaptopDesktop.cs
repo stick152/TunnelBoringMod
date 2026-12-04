@@ -9,11 +9,13 @@ namespace TunnelBoringMod
     /// </summary>
     public static class LaptopDesktop
     {
-        public const int Count = 8;
+        public const int Count = 9;
+        /// <summary>The desktop icon that opens the game's own map; the icons below it open a window of the same number (see LaptopWindows).</summary>
+        public const int GameMap = 8;
         public const int OriginX = 14, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
         public const int MinX = -20, MaxX = 664, MinY = -555, MaxY = 8;
 
-        public static readonly string[] Names = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING", "MAP", "GAME MAP" };
+        public static readonly string[] Names = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING", "MAP", "SHAFTS", "GAME MAP" };
         public static readonly int[] X = new int[Count];
         public static readonly int[] Y = new int[Count];
         public static readonly bool[] Shown = new bool[Count];

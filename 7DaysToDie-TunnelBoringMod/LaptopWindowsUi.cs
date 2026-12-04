@@ -15,7 +15,7 @@ namespace TunnelBoringMod
         private readonly XUiController[] bg = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] pan = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] barItem = new XUiController[LaptopWindows.Count];
-        private readonly int[] barSlot = { -1, -1, -1, -1, -1, -1, -1 };
+        private readonly int[] barSlot = { -1, -1, -1, -1, -1, -1, -1, -1 };
         private readonly int[] depthNow = new int[LaptopWindows.Count];
         private int dragWin = -1;
         private int logged;

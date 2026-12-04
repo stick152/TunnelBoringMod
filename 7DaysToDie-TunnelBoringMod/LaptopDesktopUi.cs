@@ -5,7 +5,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// The laptop desktop's behaviour: drag icons, the start menu and the context menus (right-click). The widgets are in windows.xml
-    /// (grpIc0..7 with hitIc0..7, grpStart with hitSm0..9, grpCtx with hitCtx0..2, deskBack behind everything); this moves and shows them.
+    /// (grpIc0..8 with hitIc0..8, grpStart with hitSm0..10, grpCtx with hitCtx0..2, deskBack behind everything); this moves and shows them.
     /// </summary>
     internal sealed class LaptopDesktopUi
     {
@@ -85,7 +85,7 @@ namespace TunnelBoringMod
                 };
             }
 
-            for (var k = 0; k < 10; k++)
+            for (var k = 0; k < LaptopDesktop.Count + 2; k++)
             {
                 var row = k;
                 var hit = root.GetChildById("hitSm" + k);
@@ -102,7 +102,7 @@ namespace TunnelBoringMod
                         CloseMenus();
                         open(row);
                     }
-                    else if (row == 8)
+                    else if (row == LaptopDesktop.Count)
                     {
                         LaptopDesktop.Snap = !LaptopDesktop.Snap;
                         if (LaptopDesktop.Snap)
@@ -124,7 +124,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var snap = root.GetChildById("lblSm8");
+            var snap = root.GetChildById("lblSm" + LaptopDesktop.Count);
             snapLabel = snap != null ? snap.ViewComponent as XUiV_Label : null;
 
             var ctx = root.GetChildById("grpCtx");

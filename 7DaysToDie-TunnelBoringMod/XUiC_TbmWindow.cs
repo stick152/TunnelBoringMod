@@ -12,7 +12,7 @@ namespace TunnelBoringMod
     /// segment, kept in sync with a raw program text field. XML: Config/XUi_InGame (window group "tbmWindow").
     /// </summary>
     [Preserve]
-    public class XUiC_TbmWindow : XUiController
+    public class XUiC_TbmWindow : TbmPanelBase
     {
         private static readonly string[] DirNames = { "Forward", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
         private static readonly GoDir[] DirValues =
@@ -80,37 +80,11 @@ namespace TunnelBoringMod
         private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
         private string check = "";
-        private string status = "";
 
         private static readonly string[] UndoLabels = { "Program", "Last step", "Last 5 m", "Last 10 m", "Last 25 m", "Last 50 m", "Last 100 m" };
         private static readonly int[] UndoAmounts = { 0, -1, 5, 10, 25, 50, 100 };
         private static int undoMode;
         private static bool loadingPreset;
-
-        private string armedKey = "";
-        private float armedUntil;
-
-        /// <summary>With "confirm" on, the first press only arms the action (and says so); a second press within five seconds does it.</summary>
-        private bool Confirmed(string key, string what)
-        {
-            GlobalSettings.EnsureLoaded();
-            if (!GlobalSettings.Confirm)
-            {
-                return true;
-            }
-
-            if (armedKey == key && Time.time < armedUntil)
-            {
-                armedKey = "";
-                return true;
-            }
-
-            armedKey = key;
-            armedUntil = Time.time + 5f;
-            status = "Press again within 5 s to confirm: " + what + ".";
-            RefreshBindings();
-            return false;
-        }
 
         private static void SaveMachine()
         {
@@ -827,152 +801,13 @@ namespace TunnelBoringMod
         }
 
         private static readonly string[] HoldBoxes = { "cbxGoLen", "cbxManLen", "cbxManHall", "cbxAngle", "cbxRadius", "cbxSlopeLen", "cbxSupport", "cbxTorch", "cbxLining", "cbxFrame", "cbxSize", "cbxTunnel", "cbxUndo" };
-        private bool holdLogged;
-        private XUiC_ComboBoxInt heldBox;
-        private bool heldForward;
-        private bool holding;
-        private float heldTime;
-        private float heldNext;
 
-        private static MethodInfo FindMethod(System.Type type, string name)
-        {
-            for (var t = type; t != null; t = t.BaseType)
-            {
-                var m = t.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-                if (m != null)
-                {
-                    return m;
-                }
-            }
-
-            return null;
-        }
+        protected override string[] HoldBoxIds { get { return HoldBoxes; } }
 
         private void HookHold()
         {
             // Polled in Update with the game's own cursor and click state (mouse left button or the controller's submit),
             // because the arrows do not report hold events on their own.
-        }
-
-        /// <summary>The number stepper under the cursor (and which arrow, if the cursor is on one), found by walking up from the hovered view.</summary>
-        private XUiC_ComboBoxInt StepperUnderCursor(out int arrow)
-        {
-            arrow = 0;
-            var target = xui.playerUI.CursorController.CurrentTarget;
-            var c = target != null ? target.Controller : null;
-            for (var depth = 0; c != null && depth < 8; depth++, c = c.Parent)
-            {
-                var id = c.ViewComponent != null ? c.ViewComponent.ID : "";
-                if (id == "forward")
-                {
-                    arrow = 1;
-                }
-                else if (id == "back")
-                {
-                    arrow = -1;
-                }
-
-                var candidate = c as XUiC_ComboBoxInt;
-                if (candidate != null)
-                {
-                    foreach (var name in HoldBoxes)
-                    {
-                        if (GetChildById(name) == candidate)
-                        {
-                            return candidate;
-                        }
-                    }
-
-                    return null;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Hold repeat for the number steppers. Mouse (or controller cursor): hold the left button on an arrow. Controller
-        /// navigation: hold the right stick left/right while the stepper is selected. Faster the longer it is held.
-        /// </summary>
-        private void HoldRepeat(float dt)
-        {
-            var cursor = xui.playerUI.CursorController;
-            int arrow;
-            var box = StepperUnderCursor(out arrow);
-            var dir = 0;
-            if (box != null)
-            {
-                if (arrow != 0 && cursor.GetMouseButton(UICamera.MouseButton.LeftButton))
-                {
-                    dir = arrow;
-                }
-                else
-                {
-                    var gui = xui.playerUI.playerInput.GUIActions;
-                    if (gui.CameraRight.IsPressed && !gui.CameraLeft.IsPressed)
-                    {
-                        dir = 1;
-                    }
-                    else if (gui.CameraLeft.IsPressed && !gui.CameraRight.IsPressed)
-                    {
-                        dir = -1;
-                    }
-                }
-            }
-
-            if (dir == 0)
-            {
-                holding = false;
-                heldBox = null;
-                return;
-            }
-
-            var forward = dir > 0;
-            if (!holding || heldBox != box || heldForward != forward)
-            {
-                holding = true;
-                heldBox = box;
-                heldForward = forward;
-                heldTime = 0f;
-                heldNext = 0f;
-                return;
-            }
-
-            heldTime += dt;
-            if (heldTime < 0.4f)
-            {
-                return;
-            }
-
-            heldNext -= dt;
-            if (heldNext > 0f)
-            {
-                return;
-            }
-
-            heldNext = 0.08f;
-            var calls = heldTime < 1.5f ? 1 : heldTime < 3f ? 3 : 10;
-            var method = FindMethod(box.GetType(), forward ? "TryPageUp" : "TryPageDown");
-            if (!holdLogged)
-            {
-                holdLogged = true;
-                Log.Out("[" + TunnelBoringModApi.ModId + "] Hold-repeat on " + box.GetType().Name + ", method " + (method == null ? "NOT FOUND" : method.DeclaringType.Name + "." + method.Name));
-            }
-
-            try
-            {
-                for (var i = 0; method != null && i < calls; i++)
-                {
-                    method.Invoke(box, null);
-                }
-
-                box.UpdateLabel(); // a held repeat skips the normal press path, so redraw the number ourselves
-                box.IsDirty = true;
-            }
-            catch (System.Exception ex)
-            {
-                Log.Warning("[" + TunnelBoringModApi.ModId + "] Hold-repeat failed: " + ex.Message);
-            }
         }
 
         public override void Update(float _dt)
@@ -996,25 +831,6 @@ namespace TunnelBoringMod
             {
                 needRefresh = false;
                 RefreshEditor();
-            }
-        }
-
-        private XUiC_ComboBoxList<string> List(string name)
-        {
-            return (XUiC_ComboBoxList<string>)GetChildById(name);
-        }
-
-        private XUiC_ComboBoxInt Int(string name)
-        {
-            return (XUiC_ComboBoxInt)GetChildById(name);
-        }
-
-        private void Hook(string name, Action action)
-        {
-            var b = GetChildById(name) as XUiC_SimpleButton;
-            if (b != null) // the panel inside the laptop has no CLOSE button
-            {
-                b.OnPressed += (_, _2) => action();
             }
         }
 

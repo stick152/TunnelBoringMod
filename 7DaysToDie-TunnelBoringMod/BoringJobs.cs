@@ -1912,6 +1912,47 @@ namespace TunnelBoringMod
             return line;
         }
 
+        /// <summary>The job of the console block at exactly this position (a stand-alone digger's or a tunnel's shaft drill's), or null.</summary>
+        public static BoreJob JobAtConsole(Vector3i pos)
+        {
+            return FindJob(pos, 0);
+        }
+
+        /// <summary>One short line on what the shaft digger at this position is doing (child jobs included), and how far along it is (0..1, or 0 when unknown).</summary>
+        public static string DescribeShaft(Vector3i pos, out float progress)
+        {
+            progress = 0f;
+            var job = FindJob(pos, 0);
+            if (job == null)
+            {
+                return "Idle";
+            }
+
+            bool known;
+            var total = EstimateMetres(job.Program, out known);
+            if (known && total > 0)
+            {
+                progress = Math.Max(0f, Math.Min(1f, job.Steps / (float)total));
+            }
+
+            var reach = job.ShaftLo != int.MaxValue ? "  y" + job.ShaftLo + " to y" + job.ShaftHi : "";
+            switch (job.State)
+            {
+                case JobState.Running:
+                    return (string.IsNullOrEmpty(job.WaitingFor) ? "Digging " : "Waiting: " + job.WaitingFor + " ") + job.Steps + (known ? "/" + total : "") + " m" + reach;
+                case JobState.Paused:
+                    return "Paused " + job.Steps + " m" + reach;
+                case JobState.Blocked:
+                    return "Blocked: " + job.Reason;
+                case JobState.Stopped:
+                    return "Stopped after " + job.Steps + " m";
+                case JobState.Done:
+                    return "Done " + job.Steps + " m";
+                default:
+                    return "Ended " + job.Steps + " m";
+            }
+        }
+
         /// <summary>Text for the program window when a stopped or blocked program is waiting for a resume or a clear; empty if none.</summary>
         public static string DescribeHalted(int carrierId, Vector3i pos)
         {

@@ -4,20 +4,20 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// The laptop's app windows: which are open, where, maximized or not, showing the app or its own settings page, and which is in front. The apps are
-    /// the first six of the desktop (Plans, Carriers, Drones, Surveys, System settings, Everything). Positions are the window's top left in laptop-screen
+    /// the first six of the desktop (Plans, Carriers, Drones, Surveys, System settings, Everything), then the map and the shaft diggers. Positions are the window's top left in laptop-screen
     /// units (y going down as a negative number).
     /// </summary>
     public static class LaptopWindows
     {
-        public const int Count = 7;
-        public static readonly float[] NativeW = { 720f, 880f, 720f, 720f, 720f, 720f, 780f };     // a window as laid out in windows.xml
-        public static readonly float[] NativeH = { 544f, 704f, 544f, 544f, 544f, 544f, 560f };
+        public const int Count = 8;
+        public static readonly float[] NativeW = { 720f, 880f, 720f, 720f, 720f, 720f, 780f, 880f };     // a window as laid out in windows.xml
+        public static readonly float[] NativeH = { 544f, 704f, 544f, 544f, 544f, 544f, 560f, 704f };
         public const float WinScale = 0.68f, MapWinScale = 0.8f;       // opened as a smaller window; maximized fills the screen (a little stretched)
         public const float ScreenLeft = -26f, ScreenRight = 748f, BarBottom = 20f, ScreenBottom = -619f;
         public const int BaseDepth = 60, DepthStep = 30;
         public const int BarFirst = 44, BarStep = 34;                  // the app section of the taskbar: where the first icon goes, and the spacing
 
-        public static readonly string[] Titles = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED", "TERMINAL MAP" };
+        public static readonly string[] Titles = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED", "TERMINAL MAP", "SHAFT DIGGERS" };
         public static readonly bool[] Open = new bool[Count];
         public static readonly bool[] Max = new bool[Count];
         public static readonly bool[] Settings = new bool[Count];
@@ -43,12 +43,12 @@ namespace TunnelBoringMod
 
         public static float ScaleX(int a)
         {
-            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : a == 6 || a == 1 ? MapWinScale : WinScale;
+            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : a == 6 || a == 1 || a == 7 ? MapWinScale : WinScale;
         }
 
         public static float ScaleY(int a)
         {
-            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : a == 6 || a == 1 ? MapWinScale : WinScale;
+            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : a == 6 || a == 1 || a == 7 ? MapWinScale : WinScale;
         }
 
         /// <summary>Where the window's top left is, with the window kept on the screen and under the top bar (a maximized one sits in the middle).</summary>
