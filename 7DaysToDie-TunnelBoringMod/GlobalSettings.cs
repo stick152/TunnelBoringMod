@@ -84,6 +84,7 @@ namespace TunnelBoringMod
                         case "droneFollow": DroneCam.FollowDistance = Math.Max(DroneCam.MinFollow, Math.Min(v / 10f, DroneCam.MaxFollow)); break;
                         case "dronePicture": DroneCam.PictureWidth = Math.Max(256, Math.Min(v, 1024)); break;
                         case "workAway": BoringJobs.KeepRunningAway = v != 0; break;
+                        case "laptopZoom": LaptopZoom.Factor = Math.Max(1f, Math.Min(v / 100f, 4f)); break;
                     }
                 }
             }
@@ -158,6 +159,7 @@ namespace TunnelBoringMod
                 sb.Append("droneFollow\t").Append(Mathf.RoundToInt(DroneCam.FollowDistance * 10f)).Append('\n');
                 sb.Append("dronePicture\t").Append(DroneCam.PictureWidth).Append('\n');
                 sb.Append("workAway\t").Append(BoringJobs.KeepRunningAway ? 1 : 0).Append('\n');
+                sb.Append("laptopZoom\t").Append(Mathf.RoundToInt(LaptopZoom.Factor * 100f)).Append('\n');
                 LaptopDesktop.Write(sb);
                 return sb.ToString();
             }
