@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -20,6 +21,11 @@ namespace TunnelBoringMod
         private static Texture2D tex;
         private static float offSince = -1f;
         private const int Size = 15, Edge = 40, FlightEdge = 140, View = 712;
+
+        public static Digger HoveredDigger; // the shaft digger under the cursor (an orange square)
+        private static readonly List<Mark> DigMarks = new List<Mark>();
+        private static Texture2D digTex;
+        private const int DigSize = 13;
 
         public static EntityVehicle Hovered; // the carrier under the cursor: P or the X button opens its program window from here
 
@@ -46,7 +52,8 @@ namespace TunnelBoringMod
         public static void Hide()
         {
             Hovered = null;
-            foreach (var m in Marks)
+            HoveredDigger = null;
+            foreach (var m in Marks.Concat(DigMarks))
             {
                 if (m.Root != null && m.Root.activeSelf)
                 {
@@ -108,6 +115,57 @@ namespace TunnelBoringMod
                 m.Root.transform.localPosition = new Vector3(x, y, 0f);
             }
 
+            // shaft diggers: an orange square each (the registry is on the host, so a client sees none)
+            HoveredDigger = null;
+            var digUsed = 0;
+            var digBest = double.MaxValue;
+            foreach (var dg in ShaftDiggers.List)
+            {
+                if (area.bMouseOverMap && Hovered == null)
+                {
+                    var ddx = at.x - (dg.Pos.x + 0.5f);
+                    var ddz = at.z - (dg.Pos.z + 0.5f);
+                    var dd = Math.Sqrt(ddx * ddx + ddz * ddz);
+                    if (dd <= reach && dd < digBest)
+                    {
+                        digBest = dd;
+                        HoveredDigger = dg;
+                    }
+                }
+
+                var dm = GetDig(area, digUsed++);
+                dm.Root.SetActive(true);
+                dm.Widget.width = dm.Widget.height = DigSize;
+                dm.Root.transform.localPosition = new Vector3((dg.Pos.x + 0.5f - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x, (dg.Pos.z + 0.5f - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y, 0f);
+            }
+
+            for (var i = digUsed; i < DigMarks.Count; i++)
+            {
+                if (DigMarks[i].Root != null && DigMarks[i].Root.activeSelf)
+                {
+                    DigMarks[i].Root.SetActive(false);
+                }
+            }
+
+            if (HoveredDigger != null)
+            {
+                if (Input.GetKeyDown(TbmKey.Key) || InControl.InputManager.ActiveDevice.Action3.WasPressed)
+                {
+                    var ui2 = area.xui.playerUI;
+                    var id = HoveredDigger.Id;
+                    ui2.windowManager.Close("map");
+                    XUiC_TbmLaptop.ShowDigger(id, ui2.entityPlayer as EntityPlayerLocal);
+                    return;
+                }
+
+                if (area.uiLblCursorPos != null)
+                {
+                    float prog;
+                    area.uiLblCursorPos.Text = "Shaft digger " + HoveredDigger.Id + "   " + BoringJobs.DescribeShaft(HoveredDigger.Pos, out prog) + "   (" + TbmKey.Key + " or X: open in Shafts)";
+                    area.uiLblCursorPos.IsVisible = true;
+                }
+            }
+
             if (Hovered != null && (Input.GetKeyDown(TbmKey.Key) || InControl.InputManager.ActiveDevice.Action3.WasPressed))
             {
                 var ui = area.xui.playerUI;
@@ -161,6 +219,46 @@ namespace TunnelBoringMod
                 area.PositionMapAt(new Vector3(focus.x, 0f, focus.z));
                 offSince = -1f;
             }
+        }
+
+        private static Mark GetDig(XUiC_MapArea area, int index)
+        {
+            while (DigMarks.Count <= index)
+            {
+                DigMarks.Add(new Mark());
+            }
+
+            var m = DigMarks[index];
+            if (m.Root != null)
+            {
+                return m;
+            }
+
+            if (digTex == null)
+            {
+                digTex = new Texture2D(DigSize, DigSize, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.DiggerMark" };
+                var px = new Color32[DigSize * DigSize];
+                for (var y = 0; y < DigSize; y++)
+                {
+                    for (var x = 0; x < DigSize; x++)
+                    {
+                        var edge = x == 0 || y == 0 || x == DigSize - 1 || y == DigSize - 1;
+                        var centre = x >= 4 && x <= DigSize - 5 && y >= 4 && y <= DigSize - 5;
+                        px[y * DigSize + x] = edge ? new Color32(255, 255, 255, 255) : centre ? new Color32(40, 25, 10, 255) : new Color32(255, 150, 30, 255);
+                    }
+                }
+
+                digTex.SetPixels32(px);
+                digTex.Apply();
+            }
+
+            m.Root = new GameObject("TunnelBoringModDiggerMark" + index);
+            m.Root.layer = area.transformSpritesParent.gameObject.layer;
+            m.Root.transform.SetParent(area.transformSpritesParent, false);
+            m.Widget = m.Root.AddComponent<UITexture>();
+            m.Widget.depth = 30;
+            m.Widget.mainTexture = digTex;
+            return m;
         }
 
         private static Mark Get(XUiC_MapArea area, int index)

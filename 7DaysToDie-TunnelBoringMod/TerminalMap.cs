@@ -991,6 +991,18 @@ namespace TunnelBoringMod
                 }
             }
 
+            Digger digger = null;
+            var diggerD = reach;
+            foreach (var dg in ShaftDiggers.List)
+            {
+                var dd = Vector2.Distance(new Vector2(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f), at);
+                if (dd <= diggerD)
+                {
+                    diggerD = dd;
+                    digger = dg;
+                }
+            }
+
             Plan line = null;
             if (plan == null)
             {
@@ -1017,7 +1029,7 @@ namespace TunnelBoringMod
             var block = Aim(default(Vector3i));
             var target = plan ?? line;
             // a carrier parked on a plan point: both sets of rows are offered (the plan's first), so neither hides the other
-            var planRows = plan != null || line != null && carrier == null && drone == null && !shaftHit;
+            var planRows = plan != null || line != null && carrier == null && drone == null && !shaftHit && digger == null;
             if (planRows)
             {
                 var name = string.IsNullOrEmpty(target.Name) ? target.Id : target.Name;
@@ -1064,6 +1076,25 @@ namespace TunnelBoringMod
                 var f = far;
                 AddItem(FarLook.Pending(f.id) ? "Carrier " + f.id + ": loading..." : "Carrier " + f.id + ": load it", () => FarLook.Request(f.id, f.pos));
                 AddItem("Centre the map on it", () => CenterOn(f.pos.x, f.pos.z, scale * H * 0.9f));
+            }
+            else if (digger != null && plan == null)
+            {
+                var g = digger;
+                var pos = g.Pos;
+                float prog;
+                var state = BoringJobs.DescribeShaft(pos, out prog);
+                AddItem("Digger " + g.Id + ": " + state, () => { });
+                AddItem("Open in Shafts", () => XUiC_TbmLaptop.ShowDigger(g.Id));
+                if (BoringJobs.DescribeHalted(0, pos).Length > 0)
+                {
+                    AddItem("Resume the digger", () => BoringService.RequestHalted(pos, me as EntityPlayerLocal, 0, 2));
+                }
+                else if (state.StartsWith("Digging") || state.StartsWith("Waiting"))
+                {
+                    AddItem("Stop the digger", () => BoringService.RequestStop(pos));
+                }
+
+                AddItem("Centre the map on it", () => CenterOn(pos.x + 0.5f, pos.z + 0.5f, scale * H * 0.9f));
             }
             else if (planRows)
             {
@@ -1633,6 +1664,13 @@ namespace TunnelBoringMod
                 {
                     Dot(v.position.x, v.position.z, ox, oz, new Color32(80, 220, 255, 255), 4);
                 }
+            }
+
+            foreach (var dg in ShaftDiggers.List)
+            {
+                // a shaft digger: an orange square with a dark centre (the carrier is a cyan square)
+                Dot(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f, ox, oz, new Color32(255, 150, 30, 255), 4);
+                Dot(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f, ox, oz, new Color32(40, 25, 10, 255), 2);
             }
 
             var vm = VehicleManager.Instance;

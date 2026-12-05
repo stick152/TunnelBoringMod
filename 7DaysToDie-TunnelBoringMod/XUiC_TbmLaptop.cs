@@ -53,6 +53,27 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The Shafts app with this digger chosen. From the laptop itself (the terminal map) it just fronts the app; from the game map it opens the laptop first.</summary>
+        public static void ShowDigger(int diggerId, EntityPlayerLocal player = null)
+        {
+            var at = Diggers().FindIndex(d => d.Id == diggerId);
+            if (at >= 0)
+            {
+                shaftSel = at;
+            }
+
+            LaptopWindows.Show(7);
+            if (current != null)
+            {
+                current.RefreshBindings();
+            }
+
+            if (player != null && !player.PlayerUI.windowManager.IsWindowOpen(Group))
+            {
+                player.PlayerUI.windowManager.Open(Group, true);
+            }
+        }
+
         private bool mapWasShown;
         private bool carPanelWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front

@@ -13,11 +13,12 @@ namespace TunnelBoringMod
     /// </summary>
     public static class MapMenu
     {
-        private static XUiController profileEntry, viewEntry, planEntry, proposeEntry, carStopEntry;
+        private static XUiController profileEntry, viewEntry, planEntry, proposeEntry, carStopEntry, digStopEntry;
         private static Plan menuPlan;            // what the popup was opened on: a plan's START or END,
+        private static Digger menuDigger; // a shaft digger's mark
         private static EntityVehicle menuCarrier; // or a carrier's mark (both when a carrier stands on the START); neither on bare ground
         private static XUiC_MapPopupList popupList;
-        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre", "optTbmCarOpen", "optTbmCarStop", "optTbmPlanDel" };
+        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre", "optTbmCarOpen", "optTbmCarStop", "optTbmDigOpen", "optTbmDigStop", "optTbmPlanDel" };
         private static XUiC_MapArea AreaOf(XUiController any)
         {
             var window = any.xui.GetWindow("mapArea");
@@ -137,6 +138,47 @@ namespace TunnelBoringMod
                         {
                             BoringService.RequestHalted(at, area.xui.playerUI.entityPlayer as EntityPlayerLocal, car.entityId, 2);
                             GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Resume sent to carrier " + car.entityId + ".");
+                        }
+                    }
+                };
+            }
+
+            var digOpen = list.GetChildById("optTbmDigOpen");
+            if (digOpen != null)
+            {
+                digOpen.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    var dg = menuDigger;
+                    if (area != null && dg != null)
+                    {
+                        var ui = area.xui.playerUI;
+                        area.closeAllPopups();
+                        ui.windowManager.Close("map");
+                        XUiC_TbmLaptop.ShowDigger(dg.Id, ui.entityPlayer as EntityPlayerLocal);
+                    }
+                };
+            }
+
+            digStopEntry = list.GetChildById("optTbmDigStop");
+            if (digStopEntry != null)
+            {
+                digStopEntry.OnPress += (_, __) =>
+                {
+                    var area = AreaOf(list);
+                    var dg = menuDigger;
+                    if (area != null && dg != null)
+                    {
+                        area.closeAllPopups();
+                        if (DiggerRunning(dg))
+                        {
+                            BoringService.RequestStop(dg.Pos);
+                            GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Stop sent to digger " + dg.Id + ".");
+                        }
+                        else
+                        {
+                            BoringService.RequestHalted(dg.Pos, area.xui.playerUI.entityPlayer as EntityPlayerLocal, 0, 2);
+                            GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Resume sent to digger " + dg.Id + ".");
                         }
                     }
                 };
@@ -594,6 +636,8 @@ namespace TunnelBoringMod
                 case "optTbmPlanDel": return menuPlan != null && !flying && !RouteProfile.Active;
                 case "optTbmCarOpen": return menuCarrier != null;
                 case "optTbmCarStop": return menuCarrier != null && (BoringJobs.CarrierRunning(menuCarrier.entityId) || BoringJobs.DescribeHalted(menuCarrier.entityId, new Vector3i(menuCarrier.position)).Length > 0);
+                case "optTbmDigOpen": return menuDigger != null;
+                case "optTbmDigStop": return menuDigger != null && (DiggerRunning(menuDigger) || BoringJobs.DescribeHalted(0, menuDigger.Pos).Length > 0);
                 case "optTbmNext": return (RoutePreview.Proposal && RoutePreview.Alts.Count > 1 && hasPlan) || RouteProfile.Active;
                 case "optTbmClear": return AnyPins();
                 case "optTbmView": return RouteProfile.Active;
@@ -605,6 +649,13 @@ namespace TunnelBoringMod
                 case "optTbmUse": return hasPlan && RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
                 default: return true; // the side/top view switch
             }
+        }
+
+        private static bool DiggerRunning(Digger d)
+        {
+            float p;
+            var s = BoringJobs.DescribeShaft(d.Pos, out p);
+            return s.StartsWith("Digging") || s.StartsWith("Waiting");
         }
 
         private static bool AnyPins()
@@ -619,6 +670,7 @@ namespace TunnelBoringMod
         {
             menuPlan = RouteInfo.Hovered;
             menuCarrier = CarrierMarks.Hovered;
+            menuDigger = CarrierMarks.HoveredDigger;
             if (menuPlan != null && menuPlan != ProjectRecords.ActivePlan)
             {
                 ProjectRecords.SelectPlan(menuPlan);
@@ -714,6 +766,13 @@ namespace TunnelBoringMod
             if (stopLabel != null)
             {
                 stopLabel.Text = menuCarrier != null && BoringJobs.CarrierRunning(menuCarrier.entityId) ? "STOP CARRIER" : "RESUME CARRIER";
+            }
+
+            var digStopName = digStopEntry != null ? digStopEntry.GetChildById("Name") : null;
+            var digStopLabel = digStopName != null ? digStopName.ViewComponent as XUiV_Label : null;
+            if (digStopLabel != null)
+            {
+                digStopLabel.Text = menuDigger != null && DiggerRunning(menuDigger) ? "STOP DIGGER" : "RESUME DIGGER";
             }
 
             var surveyName = popupList != null ? popupList.GetChildById("optTbmSurvey") : null;

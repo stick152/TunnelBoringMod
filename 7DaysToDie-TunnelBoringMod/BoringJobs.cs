@@ -3180,12 +3180,14 @@ namespace TunnelBoringMod
             var wall = ShaftCell(center, face, 2, 0, y);
             if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair || changes.ContainsKey(cell))
             {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Shaft torch at layer {y} skipped: cell {cell} is {(world.GetChunkFromWorldPos(cell) == null ? "not loaded" : changes.ContainsKey(cell) ? "already being changed" : DescribeBlock(world.GetBlock(cell)))}");
                 return;
             }
 
             var wallBv = world.GetBlock(wall);
             if (!changes.ContainsKey(wall) && !IsSolidGround(wallBv) && !IsLiningBlock(wallBv))
             {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Shaft torch at layer {y} skipped: wall {wall} is {DescribeBlock(wallBv)}");
                 return;
             }
 
@@ -3194,6 +3196,7 @@ namespace TunnelBoringMod
             var changed = false;
             if (bag == null || item == null || !EnsureLoose(bag, item, 1, ref changed))
             {
+                Log.Out($"[{TunnelBoringModApi.ModId}] Shaft torch at layer {y} skipped: no torch in {(bag == null ? "any supply bag" : "the supplies")}");
                 return;
             }
 
@@ -4006,7 +4009,7 @@ namespace TunnelBoringMod
                     }
                 }
 
-                HangShaftTorch(world, job, center, face, y + 1, changes, order);
+                HangShaftTorch(world, job, center, face, y + 2, changes, order); // one per level, just above the doorway
                 foreach (var ex in lv.Exits)
                 {
                     var hall = ex.Hall > 0 ? Math.Max(ex.Hall, BoreProgram.MinHallway) : BoreProgram.MinHallway;
@@ -6929,6 +6932,10 @@ namespace TunnelBoringMod
             sb.Append(known ? "Need is estimated for a shaft " + metres + " m deep.\n\n" : "No depth set (to bedrock or the surface): needs cannot be estimated.\n\n");
             sb.Append(Light(ladders, metres, known)).Append("  Ladders: ").Append(ladders).Append(known ? " of ~" + metres : "").Append("\n");
             sb.Append(Light(hatches, 1, true)).Append("  Hatches: ").Append(hatches).Append(" of 1\n");
+            var torchItem = ItemClass.GetItem("meleeToolTorch");
+            var torches = torchItem != null ? CountWithBundles(bag, torchItem) : 0;
+            var torchNeed = (seg != null ? seg.Levels.Count : 0) + 1; // one per level and one under the hatch
+            sb.Append(Light(torches, torchNeed, true)).Append("  Torches: ").Append(torches).Append(" of ~").Append(torchNeed).Append("\n");
             if (lining > 0)
             {
                 const int ringCellsPerMetre = 16; // the 3x3 shaft's wall ring: 5x5 minus the 3x3 inside

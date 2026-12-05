@@ -1623,6 +1623,16 @@
 				<sprite depth="4" name="Icon" sprite="ui_game_symbol_map_cabin" style="icon32px" pos="8,-3"/>
 				<label depth="4" name="Name" pos="112,-20" width="150" height="28" text="STOP CARRIER" font_size="28" justify="center" pivot="center" />
 			</rect>
+			<rect name="optTbmDigOpen" depth="3" height="43" style="press" on_hover="true" on_scroll="false" disabled_font_color="148,148,148,255" controller="MapPopupEntry" sound="[craft_click]" sound_play_on_hover="[default_hover]">
+				<sprite name="background" color="[darkGrey]" />
+				<sprite depth="4" name="Icon" sprite="ui_game_symbol_map_cabin" style="icon32px" pos="8,-3"/>
+				<label depth="4" name="Name" pos="112,-20" width="150" height="28" text="OPEN DIGGER" font_size="28" justify="center" pivot="center" />
+			</rect>
+			<rect name="optTbmDigStop" depth="3" height="43" style="press" on_hover="true" on_scroll="false" disabled_font_color="148,148,148,255" controller="MapPopupEntry" sound="[craft_click]" sound_play_on_hover="[default_hover]">
+				<sprite name="background" color="[darkGrey]" />
+				<sprite depth="4" name="Icon" sprite="ui_game_symbol_map_cabin" style="icon32px" pos="8,-3"/>
+				<label depth="4" name="Name" pos="112,-20" width="150" height="28" text="STOP DIGGER" font_size="28" justify="center" pivot="center" />
+			</rect>
 			<rect name="optTbmPlanDel" depth="3" height="43" style="press" on_hover="true" on_scroll="false" disabled_font_color="148,148,148,255" controller="MapPopupEntry" sound="[craft_click]" sound_play_on_hover="[default_hover]">
 				<sprite name="background" color="[darkGrey]" />
 				<sprite depth="4" name="Icon" sprite="ui_game_symbol_map_cabin" style="icon32px" pos="8,-3"/>
