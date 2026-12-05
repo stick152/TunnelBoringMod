@@ -163,6 +163,11 @@ namespace TunnelBoringMod
 
             LaptopWindows.Min[app] = false;
             LaptopWindows.Max[app] = true; // the cog's settings page may stay open
+            var uw = xui.GetWindow("windowTbmLaptop");
+            if (uw != null && uw.UiTransform != null && Mathf.Abs(uw.UiTransform.localScale.x - UnitScale) > 0.001f)
+            {
+                FitUnitWindow(true); // something reset the scale: put it back
+            }
             Vector3 at;
             if (LaptopWindows.Unit == 1)
             {
@@ -184,7 +189,7 @@ namespace TunnelBoringMod
         }
 
         private const float UnitReach = 12f;
-        private const float UnitScale = 0.78f;
+        private const float UnitScale = 0.95f;
 
         /// <summary>The panel with its bezel is drawn smaller than the laptop and a little above the middle, so it clears the toolbelt.</summary>
         private void FitUnitWindow(bool on)
@@ -197,8 +202,16 @@ namespace TunnelBoringMod
 
             var k = on ? UnitScale : 1f;
             win.UiTransform.localScale = new Vector3(k, k, 1f);
-            // the bezel spans x -62..784 and y 56..-675 of the window; its middle goes to a point 50 above the screen's middle
-            win.Position = on ? new Vector2i(Mathf.RoundToInt(-361f * k), Mathf.RoundToInt(50f + 309.5f * k)) : new Vector2i(-360, 300);
+            if (on)
+            {
+                var sc = xui.GetXUiWindowScreenBounds(win.UiTransform);
+                Log.Out($"[{TunnelBoringModApi.ModId}] Panel window: scale {win.UiTransform.localScale}, position {win.Position}, screen bounds {sc.min} to {sc.max}, screen {Screen.width}x{Screen.height}");
+            }
+            // the bezel spans x -62..784 and y 56..-675 of the window; its middle goes to a point 8 below the screen's middle (the toolbelt is under it)
+            var at = on ? new Vector2i(Mathf.RoundToInt(-361f * k), Mathf.RoundToInt(-8f + 309.5f * k)) : new Vector2i(-360, 300);
+            win.Position = at;
+            win.UiTransform.localPosition = new Vector3(at.x, at.y, 0f);
+            LaptopZoom.Factor = 1f;
         }
         private bool unitSkinned;
 

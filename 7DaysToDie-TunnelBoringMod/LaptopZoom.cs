@@ -21,6 +21,12 @@ namespace TunnelBoringMod
 
         public static void Tick(XUi xui, bool overMap)
         {
+            if (LaptopWindows.Unit != 0)
+            {
+                seen = null; // a machine's own panel has a fixed size and place; the laptop's zoom starts fresh after it
+                return;
+            }
+
             var win = xui != null ? xui.GetWindow("windowTbmLaptop") : null;
             var tr = win != null ? win.UiTransform : null;
             if (tr == null)
