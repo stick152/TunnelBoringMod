@@ -73,6 +73,16 @@ namespace TunnelBoringMod
             switch (_commandName)
             {
                 case CmdStart:
+                    var digger = ShaftDiggers.At(_blockPos);
+                    if (digger != null && !digger.Spawned)
+                    {
+                        // the digger runs the program set up in the SHAFTS app, so the console and the app never disagree
+                        var lining = System.Math.Max(0, System.Math.Min(MachineSettings.ForDigger(digger.Id)[3], 2));
+                        BoringService.RequestStart(_blockPos, _player, ShaftDiggers.ProgramFor(digger), 0, 0, 0, lining);
+                        GameManager.ShowTooltip(_player, "Digger " + digger.Id + ": " + ShaftDiggers.ProgramFor(digger));
+                        return true;
+                    }
+
                     if (!BoringService.ProgramChosen)
                     {
                         GameManager.ShowTooltip(_player, "Set up a boring program first.");
@@ -86,6 +96,13 @@ namespace TunnelBoringMod
                     BoringService.RequestStop(_blockPos);
                     return true;
                 case CmdProgram:
+                    var known = ShaftDiggers.At(_blockPos);
+                    if (known != null && !known.Spawned)
+                    {
+                        XUiC_TbmLaptop.ShowDigger(known.Id, _player); // the program lives in the SHAFTS app
+                        return true;
+                    }
+
                     XUiC_TbmWindow.Open(_player, _blockPos);
                     return true;
                 case CmdTake:

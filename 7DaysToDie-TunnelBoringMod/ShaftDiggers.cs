@@ -37,6 +37,21 @@ namespace TunnelBoringMod
 
         public static IList<Digger> List { get { return All; } }
 
+        /// <summary>The program a digger runs: what the SHAFTS app set up, or the plain shaft down to bedrock when nothing was set.</summary>
+        public static string ProgramFor(Digger d)
+        {
+            BoreProgram p;
+            string error;
+            if (d != null && d.Program.Length > 0 && BoreProgram.TryParse(d.Program, out p, out error) && p.Segments.Count > 0 && p.Segments[0].IsManhole)
+            {
+                return p.ToString();
+            }
+
+            p = new BoreProgram();
+            p.Segments.Add(new Segment { Kind = SegmentKind.Go, Dir = GoDir.ManholeDown, Length = 0 });
+            return p.ToString();
+        }
+
         public static Digger At(Vector3i pos)
         {
             return All.Find(d => d.Pos == pos);
