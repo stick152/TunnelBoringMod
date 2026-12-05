@@ -491,12 +491,12 @@ namespace TunnelBoringMod
             public int Tab;
             public string Text, Find;
             public Plan Plan;
-            public int CarrierId;
+            public int CarrierId, DiggerId;
         }
 
         private const int PerPage = 7;
 
-        /// <summary>Every plan, carrier (loaded or not), drone and survey, narrowed by the words in the search box (each word has to be somewhere in the line).</summary>
+        /// <summary>Every plan, carrier (loaded or not), shaft digger, drone and survey, narrowed by the words in the search box (each word has to be somewhere in the line).</summary>
         private List<Item> Items()
         {
             var all = new List<Item>();
@@ -530,6 +530,14 @@ namespace TunnelBoringMod
                         all.Add(new Item { Tab = 1, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
                     }
                 }
+            }
+
+            foreach (var g in Diggers())
+            {
+                float gp;
+                var gstate = BoringJobs.DescribeShaft(g.Pos, out gp);
+                var gaway = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(g.Pos.x, g.Pos.y, g.Pos.z), me.position)) + " m away, " : "";
+                all.Add(new Item { Tab = 7, DiggerId = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
             }
 
             var d = me != null ? DroneLane.Nearest(me) : null;
@@ -589,11 +597,20 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (it.Tab == 7)
+            {
+                var at = Diggers().FindIndex(g => g.Id == it.DiggerId);
+                if (at >= 0)
+                {
+                    shaftSel = at;
+                }
+            }
+
             LaptopWindows.Show(it.Tab);
             LaptopWindows.Settings[it.Tab] = false;
         }
 
-        /// <summary>The rows of the Everything app: every plan, carrier, drone and survey that matches the search.</summary>
+        /// <summary>The rows of the Everything app: every plan, carrier, shaft digger, drone and survey that matches the search.</summary>
         private List<RowList.Row> AllRows()
         {
             var list = Items();
