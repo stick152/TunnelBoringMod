@@ -13,10 +13,13 @@ namespace TunnelBoringMod
     public class XUiC_TbmShaftPanel : TbmPanelBase
     {
         private Digger digger;
-        private XUiC_ComboBoxInt cbxDir, cbxLen, cbxLining;
+        private XUiC_ComboBoxInt cbxDir, cbxLining;
         private XUiC_ComboBoxInt cbxLvDepth, cbxLvSide, cbxLvExit, cbxLvHall, cbxLvDoor, cbxLvLining;
-        private RowList levelRows;
-        private int tab;       // 0 the shaft, 1 its levels
+        private RowList levelRows, histRows;
+        private int histSel;      // the chosen work order (index into the shaft's history, newest first)
+        private string suppliesText = "";
+        private float suppliesAt = -10f;
+        private int tab = 1;   // 1 the levels (and the shaft's direction and lining), 2 supplies, 3 history
         private int levelSel;  // the chosen level (index into the segment's levels)
         private bool loading;
         private string check = "";
@@ -33,15 +36,13 @@ namespace TunnelBoringMod
         {
             base.Init();
             cbxDir = Int("cbxShDir");
-            cbxLen = Int("cbxShLen");
             cbxLining = Int("cbxShLining");
             cbxDir.CustomValueFormatter = v => v == 0 ? "down" : "up";
-            cbxLen.CustomValueFormatter = v => v == 0 ? (cbxDir.Value == 0 ? "to bedrock" : "to the surface") : v + " m";
             cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
-            cbxDir.OnValueChanged += (_, o, n) => { cbxLen.UpdateLabel(); Save(); };
-            cbxLen.OnValueChanged += (_, o, n) => Save();
+            cbxDir.OnValueChanged += (_, o, n) => { cbxLvDepth.UpdateLabel(); Save(); };
             cbxLining.OnValueChanged += (_, o, n) => Save();
             InitLevels();
+            InitHistory();
             Hook("btnShStart", OnStart);
             Hook("btnShStop", OnStop);
             Hook("btnShResume", OnResume);
@@ -55,6 +56,8 @@ namespace TunnelBoringMod
             check = "";
             status = "";
             levelSel = 0;
+            histSel = 0;
+            suppliesAt = -10f;
             LoadFields();
             LoadLevel();
             RefreshBindings();
@@ -87,9 +90,7 @@ namespace TunnelBoringMod
             try
             {
                 cbxDir.Value = seg.Dir == GoDir.ManholeDown ? 0 : 1;
-                cbxLen.Value = seg.Length;
                 cbxLining.Value = Math.Max(0, Math.Min(v[3], 2));
-                cbxLen.UpdateLabel();
             }
             finally
             {
@@ -97,24 +98,23 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>The stored program with the direction and depth boxes applied (it keeps the levels). A bounded shaft is never shorter than its deepest level.</summary>
+        /// <summary>
+        /// The shaft goes as far as its levels say: down to its deepest level, or to bedrock (to the surface, up) when the last level is the bottom one.
+        /// A shaft with no levels has no depth of its own and runs to bedrock or the surface.
+        /// </summary>
+        private static void Normalise(Segment seg)
+        {
+            var last = seg.Levels.Count > 0 ? seg.Levels[seg.Levels.Count - 1] : null;
+            seg.Length = last == null || last.Bottom ? 0 : last.Depth;
+        }
+
+        /// <summary>The stored program with the direction box applied (it keeps the levels) and the length its levels give.</summary>
         private BoreProgram Build()
         {
             var p = CurrentProgram();
             var seg = p.Segments[0];
             seg.Dir = cbxDir.Value == 0 ? GoDir.ManholeDown : GoDir.Manhole;
-            seg.Length = (int)cbxLen.Value;
-            var deepest = 0; // the deepest level with a depth of its own (a bottom level follows the end of the shaft)
-            foreach (var l in seg.Levels)
-            {
-                deepest = Math.Max(deepest, l.Depth);
-            }
-
-            if (seg.Length > 0 && seg.Length < deepest + (seg.Levels.Count > 0 && seg.Levels[seg.Levels.Count - 1].Bottom ? BoreProgram.MinLevelGap : 0))
-            {
-                seg.Length = deepest + (seg.Levels.Count > 0 && seg.Levels[seg.Levels.Count - 1].Bottom ? BoreProgram.MinLevelGap : 0);
-            }
-
+            Normalise(seg);
             return p;
         }
 
@@ -132,14 +132,6 @@ namespace TunnelBoringMod
 
             var built = Build();
             ShaftDiggers.SetProgram(digger, built.ToString());
-            if (built.Segments[0].Length != (int)cbxLen.Value) // the depth box was taken below a level: it follows the level
-            {
-                loading = true;
-                cbxLen.Value = built.Segments[0].Length;
-                cbxLen.UpdateLabel();
-                loading = false;
-            }
-
             LoadLevel();
             var v = MachineSettings.ForDigger(digger.Id);
             v[3] = (int)cbxLining.Value;
@@ -161,7 +153,7 @@ namespace TunnelBoringMod
             cbxLvHall = Int("cbxLvHall");
             cbxLvDoor = Int("cbxLvDoor");
             cbxLvLining = Int("cbxLvLining");
-            cbxLvDepth.CustomValueFormatter = v => v > BoreProgram.MaxLevelDepth ? (cbxLen.Value > 0 ? "end of shaft" : cbxDir.Value == 0 ? "bedrock" : "surface") : v + " m";
+            cbxLvDepth.CustomValueFormatter = v => v > BoreProgram.MaxLevelDepth ? (cbxDir.Value == 0 ? "bedrock" : "surface") : v + " m";
             cbxLvSide.CustomValueFormatter = v => v == 0 ? "north" : v == 1 ? "east" : v == 2 ? "south" : "west";
             cbxLvExit.CustomValueFormatter = v => v == 0 ? "none" : "hallway";
             cbxLvHall.CustomValueFormatter = v => v == 0 ? "min (" + BoreProgram.MinHallway + " m)" : v + " m";
@@ -205,18 +197,18 @@ namespace TunnelBoringMod
             cbxLvDoor.OnValueChanged += (_, o, n) => EditExit(x => x.Door = (int)n);
             cbxLvLining.OnValueChanged += (_, o, n) => EditExit(x => x.Lining = (int)n - 1);
 
-            Hook("btnShTab0", () => SetTab(0));
             Hook("btnShTab1", () => SetTab(1));
             Hook("btnLvAdd", OnAddLevel);
             Hook("btnLvDel", OnRemoveLevel);
 
-            levelRows = new RowList(4, 5, LevelRows, () => levelSel, n => { levelSel = n; LoadLevel(); });
+            levelRows = new RowList(4, 4, LevelRows, () => levelSel, n => { levelSel = n; LoadLevel(); });
             levelRows.Wire(this, () => { levelRows.Refresh(); RefreshBindings(); });
         }
 
         private void SetTab(int t)
         {
             tab = t;
+            suppliesAt = -10f;
             if (t == 1)
             {
                 LoadLevel();
@@ -248,7 +240,7 @@ namespace TunnelBoringMod
             {
                 var l = seg.Levels[i];
                 var exits = l.Exits.Count == 0 ? "no exits" : string.Join(" ", l.Exits.ConvertAll(ExitText).ToArray());
-                var where = l.Bottom ? (seg.Length > 0 ? "end" : seg.Dir == GoDir.ManholeDown ? "bedrock" : "surface") : l.Depth + " m";
+                var where = l.Bottom ? (seg.Dir == GoDir.ManholeDown ? "bedrock" : "surface") : l.Depth + " m";
                 rows.Add(new RowList.Row { Text = (i + 1) + ".  " + where + "   " + exits, Progress = -1f });
             }
 
@@ -273,8 +265,8 @@ namespace TunnelBoringMod
                 {
                     var lo = (levelSel > 0 ? seg.Levels[levelSel - 1].Depth : 0) + BoreProgram.MinLevelGap;
                     var last = levelSel + 1 >= seg.Levels.Count;
-                    var reach = (seg.Length > 0 ? seg.Length : BoreProgram.MaxLevelDepth + BoreProgram.MinLevelGap) - BoreProgram.MinLevelGap; // above a bottom level
-                    var hi = last ? BoreProgram.MaxLevelDepth + 1 : (seg.Levels[levelSel + 1].Bottom ? Math.Min(reach, BoreProgram.MaxLevelDepth) : seg.Levels[levelSel + 1].Depth - BoreProgram.MinLevelGap); // the last level may also go to the end (one step past 255)
+                    var reach = BoreProgram.MaxLevelDepth; // above a bottom level
+                    var hi = last ? BoreProgram.MaxLevelDepth + 1 : (seg.Levels[levelSel + 1].Bottom ? Math.Min(reach, BoreProgram.MaxLevelDepth) : seg.Levels[levelSel + 1].Depth - BoreProgram.MinLevelGap); // the last level may also go to the bottom (one step past 255)
                     hi = Math.Max(hi, lo);
                     cbxLvDepth.Min = 0;
                     cbxLvDepth.Max = hi;
@@ -328,6 +320,7 @@ namespace TunnelBoringMod
 
             var p = Build();
             change(p.Segments[0]);
+            Normalise(p.Segments[0]);
             var text = p.ToString();
             BoreProgram parsed;
             string error;
@@ -386,6 +379,88 @@ namespace TunnelBoringMod
             });
         }
 
+        // ---- history tab ----
+
+        private void InitHistory()
+        {
+            Hook("btnShTab2", () => SetTab(2));
+            Hook("btnShTab3", () => SetTab(3));
+            Hook("btnShHUndo", () => HistoryAct(false));
+            Hook("btnShHRedo", () => HistoryAct(true));
+            histRows = new RowList(10, 4, HistoryRows, () => histSel, n => histSel = n);
+            histRows.Wire(this, () => { histRows.Refresh(); RefreshBindings(); });
+        }
+
+        /// <summary>The work orders this digger has run, newest first (the history lives on the host).</summary>
+        private System.Collections.Generic.List<UndoHistory.Entry> HistEntries()
+        {
+            var list = new System.Collections.Generic.List<UndoHistory.Entry>();
+            var player = Player;
+            if (digger == null || digger.Spawned || player == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return list;
+            }
+
+            for (var i = UndoHistory.All.Count - 1; i >= 0; i--)
+            {
+                var e = UndoHistory.All[i];
+                if (e.OwnerId == player.entityId && e.CarrierId == 0 && e.Console == digger.Pos)
+                {
+                    list.Add(e);
+                }
+            }
+
+            return list;
+        }
+
+        private System.Collections.Generic.List<RowList.Row> HistoryRows()
+        {
+            var rows = new System.Collections.Generic.List<RowList.Row>();
+            foreach (var e in HistEntries())
+            {
+                rows.Add(new RowList.Row { Text = XUiC_TbmWindow.HistText(e), Progress = -1f });
+            }
+
+            return rows;
+        }
+
+        private void HistoryAct(bool redo)
+        {
+            var all = HistEntries();
+            if (histSel < 0 || histSel >= all.Count)
+            {
+                status = "Choose a work order first.";
+                RefreshBindings();
+                return;
+            }
+
+            var e = all[histSel];
+            if (!redo && !Confirmed("shundo" + e.RootId, "void work order WO-" + e.Number.ToString("000") + " (the whole shaft job)"))
+            {
+                return;
+            }
+
+            BoringService.RequestJob(digger.Pos, Player, 0, redo ? 8 : 7, e.RootId, 0);
+            status = (redo ? "Redo" : "Undo") + " requested.";
+            suppliesAt = -10f;
+            RefreshBindings();
+        }
+
+        private string Supplies()
+        {
+            if (Time.time - suppliesAt > 1f)
+            {
+                suppliesAt = Time.time;
+                var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+                var player = Player;
+                suppliesText = world == null || player == null || digger == null || digger.Spawned
+                    ? ""
+                    : BoringJobs.ShaftSupplies(player.bag, Build(), (int)cbxLining.Value);
+            }
+
+            return suppliesText;
+        }
+
         private bool HasLevels()
         {
             return digger != null && !digger.Spawned && Build().Segments[0].Levels.Count > 0;
@@ -397,7 +472,7 @@ namespace TunnelBoringMod
             if (Edit(seg =>
             {
                 var hasBottom = seg.Levels.Count > 0 && seg.Levels[seg.Levels.Count - 1].Bottom;
-                var cap = (seg.Length > 0 ? seg.Length : BoreProgram.MaxLevelDepth) - (hasBottom ? BoreProgram.MinLevelGap : 0);
+                var cap = BoreProgram.MaxLevelDepth - (hasBottom ? BoreProgram.MinLevelGap : 0);
                 var above = seg.Levels.Count - (hasBottom ? 1 : 0); // levels with a depth of their own
                 var last = above > 0 ? seg.Levels[above - 1].Depth : 0;
                 var depth = last + 8 <= cap ? last + 8 : last + BoreProgram.MinLevelGap;
@@ -515,6 +590,7 @@ namespace TunnelBoringMod
             {
                 refreshAt = Time.time;
                 levelRows.Refresh();
+                histRows.Refresh();
                 RefreshBindings(); // the live line follows the job
             }
         }
@@ -546,6 +622,19 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmshpage1":
                     value = digger != null && !digger.Spawned && tab == 1 ? "true" : "false";
+                    return true;
+                case "tbmshpage2":
+                    value = digger != null && !digger.Spawned && tab == 2 ? "true" : "false";
+                    return true;
+                case "tbmshpage3":
+                    value = digger != null && !digger.Spawned && tab == 3 ? "true" : "false";
+                    return true;
+                case "tbmshsupplies":
+                    value = tab == 2 ? Supplies() : "";
+                    return true;
+                case "tbmshhistnote":
+                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host."
+                        : histRows != null && histRows.Count == 0 ? "No work orders yet. Each START is one work order; UNDO takes the shaft back out." : "";
                     return true;
                 case "tbmshhas":
                     value = digger != null ? "true" : "false";

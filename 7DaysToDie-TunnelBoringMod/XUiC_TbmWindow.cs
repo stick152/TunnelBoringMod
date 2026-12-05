@@ -747,7 +747,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Two lines like a line on a daily work report: work order, date and time, metres, status; then the work (program) and materials used.</summary>
-        private static string HistText(UndoHistory.Entry e)
+        internal static string HistText(UndoHistory.Entry e)
         {
             var when = Clock(e.Started);
             if (e.Ended != 0UL && e.Ended >= e.Started)

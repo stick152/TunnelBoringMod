@@ -8,7 +8,7 @@ namespace TunnelBoringMod
     /// A list of clickable rows for a laptop app, so each app does not hand-copy rows in XML and text blobs with Previous and Next buttons.
     /// The XML has <c>Rows</c> row elements per list. Row i of list L is a button <c>btnRowLi</c> inside a rect shown by <c>{tbmrsLi}</c>, its text is
     /// <c>{tbmrtLi}</c>, the outline of the chosen row is shown by <c>{tbmrhLi}</c> and the thin progress bar is filled by <c>{tbmrpLi}</c>
-    /// (L is a one digit list id, i a one digit row). <c>btnRowUpL</c> and <c>btnRowDnL</c> choose the row above and below. The owner supplies the rows, and
+    /// (L is a one character list id, 0 to 9 then a to z, i a one digit row). <c>btnRowUpL</c> and <c>btnRowDnL</c> choose the row above and below. The owner supplies the rows, and
     /// reads and sets the chosen index, so the list holds no choice of its own that could disagree with the rest of the app.
     /// </summary>
     internal sealed class RowList
@@ -20,7 +20,7 @@ namespace TunnelBoringMod
             public float Progress;
         }
 
-        private static readonly RowList[] lists = new RowList[10];
+        private static readonly RowList[] lists = new RowList[36];
 
         public readonly int Id, Rows;
         private readonly Func<List<Row>> source;
@@ -28,6 +28,17 @@ namespace TunnelBoringMod
         private readonly Action<int> setSel;
         private List<Row> data = new List<Row>();
         private int first, lastSel = -1;
+
+        /// <summary>The list's id as one character in the names: 0 to 9, then a to z (so there can be 36 lists).</summary>
+        private static char Key(int id)
+        {
+            return (char)(id < 10 ? '0' + id : 'a' + id - 10);
+        }
+
+        private static int FromKey(char c)
+        {
+            return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1;
+        }
 
         public int Count { get { return data.Count; } }
 
@@ -47,7 +58,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < Rows; i++)
             {
                 var slot = i;
-                var b = root.GetChildById("btnRow" + Id + i) as XUiC_SimpleButton;
+                var b = root.GetChildById("btnRow" + Key(Id) + i) as XUiC_SimpleButton;
                 if (b != null)
                 {
                     b.OnPressed += (_, _2) =>
@@ -64,13 +75,13 @@ namespace TunnelBoringMod
                 }
             }
 
-            var up = root.GetChildById("btnRowUp" + Id) as XUiC_SimpleButton;
+            var up = root.GetChildById("btnRowUp" + Key(Id)) as XUiC_SimpleButton;
             if (up != null)
             {
                 up.OnPressed += (_, _2) => { Step(-1); changed(); };
             }
 
-            var dn = root.GetChildById("btnRowDn" + Id) as XUiC_SimpleButton;
+            var dn = root.GetChildById("btnRowDn" + Key(Id)) as XUiC_SimpleButton;
             if (dn != null)
             {
                 dn.OnPressed += (_, _2) => { Step(1); changed(); };
@@ -126,12 +137,12 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Answers <c>tbmrs</c>, <c>tbmrt</c>, <c>tbmrh</c> and <c>tbmrp</c> bindings (seven characters: kind, list digit, row digit), and <c>tbmrangeL</c>.</summary>
+        /// <summary>Answers <c>tbmrs</c>, <c>tbmrt</c>, <c>tbmrh</c> and <c>tbmrp</c> bindings (seven characters: kind, list id, row digit), and <c>tbmrangeL</c>.</summary>
         public static bool Binding(ref string value, string name)
         {
             if (name.Length == 9 && name.StartsWith("tbmrange", StringComparison.Ordinal))
             {
-                var rid = name[8] - '0';
+                var rid = FromKey(name[8]);
                 value = rid >= 0 && rid < lists.Length && lists[rid] != null ? lists[rid].Range : "";
                 return true;
             }
@@ -142,7 +153,7 @@ namespace TunnelBoringMod
             }
 
             var kind = name[4];
-            var id = name[5] - '0';
+            var id = FromKey(name[5]);
             var i = name[6] - '0';
             if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p') || id < 0 || id >= lists.Length || i < 0 || i > 9)
             {
