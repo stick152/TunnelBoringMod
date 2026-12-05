@@ -41,7 +41,7 @@ namespace TunnelBoringMod
         {
             for (var c = box; c != null; c = c.Parent)
             {
-                if (c is XUiC_TbmLaptop || c is XUiC_TbmWindow || c is XUiC_TbmHelp)
+                if (c is XUiC_TbmLaptop || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase)
                 {
                     return true;
                 }
@@ -50,47 +50,77 @@ namespace TunnelBoringMod
             return false;
         }
 
-        /// <summary>The number stepper under the cursor (and which arrow, if the cursor is on one), found by walking up from the hovered view.</summary>
-        private static XUiC_ComboBoxInt StepperUnderCursor(XUi xui, out int arrow)
+        private static bool Under(XUiController part, GameObject hovered)
         {
-            arrow = 0;
-            var target = xui.playerUI.CursorController.CurrentTarget;
-            var c = target != null ? target.Controller : null;
-            var chain = "";
-            for (var depth = 0; c != null && depth < 8; depth++, c = c.Parent)
+            if (part == null || part.ViewComponent == null || part.ViewComponent.UiTransform == null || hovered == null)
             {
-                var id = c.ViewComponent != null ? c.ViewComponent.ID : "";
-                chain += (chain.Length > 0 ? " < " : "") + c.GetType().Name + "(" + id + ")";
-                if (id == "forward")
-                {
-                    arrow = 1;
-                }
-                else if (id == "back")
-                {
-                    arrow = -1;
-                }
+                return false;
+            }
 
-                var candidate = c as XUiC_ComboBoxInt;
-                if (candidate != null)
+            var root = part.ViewComponent.UiTransform;
+            for (var t = hovered.transform; t != null; t = t.parent)
+            {
+                if (t == root)
                 {
-                    if (Ours(candidate))
-                    {
-                        return candidate;
-                    }
-
-                    LogMiss(xui, arrow, "the stepper is not inside one of our windows; " + chain);
-                    return null;
+                    return true;
                 }
             }
 
-            LogMiss(xui, arrow, "no stepper found above the cursor; " + chain);
+            return false;
+        }
+
+        /// <summary>The number stepper under the mouse (and which arrow). The cursor controller's target goes stale while the mouse is used, so this asks NGUI what is hovered.</summary>
+        private static XUiC_ComboBoxInt StepperUnderCursor(XUi xui, out int arrow)
+        {
+            arrow = 0;
+            var hovered = UICamera.hoveredObject;
+            if (hovered != null)
+            {
+                foreach (var box in xui.GetChildrenByType<XUiC_ComboBoxInt>())
+                {
+                    if (!Ours(box))
+                    {
+                        continue;
+                    }
+
+                    if (Under(box.GetChildById("forward"), hovered))
+                    {
+                        arrow = 1;
+                        return box;
+                    }
+
+                    if (Under(box.GetChildById("back"), hovered))
+                    {
+                        arrow = -1;
+                        return box;
+                    }
+
+                    if (Under(box, hovered))
+                    {
+                        return box;
+                    }
+                }
+            }
+
+            var target = xui.playerUI.CursorController.CurrentTarget;
+            var c = target != null ? target.Controller : null;
+            for (var depth = 0; c != null && depth < 8; depth++, c = c.Parent)
+            {
+                var candidate = c as XUiC_ComboBoxInt;
+                if (candidate != null && Ours(candidate) && hovered == null)
+                {
+                    return candidate; // controller cursor
+                }
+            }
+
+            LogMiss(xui, arrow, "no stepper under the mouse; hovered " + (hovered == null ? "none" : hovered.name));
             return null;
         }
 
         /// <summary>While the left button is held on something that looks like an arrow, say why no stepper was found (at most every 3 seconds).</summary>
         private static void LogMiss(XUi xui, int arrow, string why)
         {
-            if (arrow == 0 || Time.time - missLoggedAt < 3f || !xui.playerUI.CursorController.GetMouseButton(UICamera.MouseButton.LeftButton))
+            if (Time.time - missLoggedAt < 3f || !(Input.GetMouseButton(0) || xui.playerUI.CursorController.GetMouseButton(UICamera.MouseButton.LeftButton)))
             {
                 return;
             }
@@ -114,7 +144,7 @@ namespace TunnelBoringMod
             var dir = 0;
             if (box != null)
             {
-                if (arrow != 0 && cursor.GetMouseButton(UICamera.MouseButton.LeftButton))
+                if (arrow != 0 && (Input.GetMouseButton(0) || cursor.GetMouseButton(UICamera.MouseButton.LeftButton)))
                 {
                     dir = arrow;
                 }
