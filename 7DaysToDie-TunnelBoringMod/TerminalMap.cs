@@ -922,7 +922,7 @@ namespace TunnelBoringMod
             }
 
             EntityVehicle carrier = null;
-            var carrierD = reach;
+            var carrierD = AssetPx * scale;
             foreach (var e in world.Entities.list)
             {
                 var v = e as EntityVehicle;
@@ -953,7 +953,7 @@ namespace TunnelBoringMod
             if (carrier == null)
             {
                 var fm = VehicleManager.Instance;
-                var farD = reach;
+                var farD = AssetPx * scale;
                 if (fm != null)
                 {
                     foreach (var u in fm.vehiclesUnloaded)
@@ -976,7 +976,7 @@ namespace TunnelBoringMod
 
             var me = world.GetPrimaryPlayer() as EntityPlayerLocal;
             var drone = me != null ? DroneLane.Nearest(me) : null;
-            if (drone != null && Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) > reach)
+            if (drone != null && Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) > DronePx * scale)
             {
                 drone = null;
             }
@@ -992,7 +992,7 @@ namespace TunnelBoringMod
             }
 
             Digger digger = null;
-            var diggerD = reach;
+            var diggerD = AssetPx * scale;
             foreach (var dg in ShaftDiggers.List)
             {
                 var dd = Vector2.Distance(new Vector2(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f), at);
@@ -1720,6 +1720,73 @@ namespace TunnelBoringMod
             }
         }
 
+        private const float AssetPx = 6f, DronePx = 8f; // how close the cursor has to be to an asset's icon, in map pixels (the icons are 9 and 13 wide, and can sit close together)
+
+        /// <summary>The line for the asset (carrier, carrier not loaded, shaft digger, your drone) nearest the cursor within its icon, or null.</summary>
+        private string AssetHover(Vector2 at, EntityPlayer me)
+        {
+            string text = null;
+            var best = float.MaxValue;
+            Vector2 from = me != null ? new Vector2(me.position.x, me.position.z) : at;
+            Func<float, float, string> metres = (x, z) => me != null ? "   " + Mathf.RoundToInt(Vector2.Distance(new Vector2(x, z), from)) + " m from you" : "";
+            var world = GameManager.Instance.World;
+            foreach (var e in world.Entities.list)
+            {
+                var v = e as EntityVehicle;
+                if (v != null && CarrierInfo.IsCarrier(v))
+                {
+                    var d = Vector2.Distance(new Vector2(v.position.x, v.position.z), at) / scale;
+                    if (d <= AssetPx && d < best)
+                    {
+                        best = d;
+                        text = "CARRIER " + v.entityId + "   " + CarrierMarks.Status(v, true).ToUpper() + metres(v.position.x, v.position.z) + "   (RIGHT CLICK: MENU)";
+                    }
+                }
+            }
+
+            var vm = VehicleManager.Instance;
+            if (vm != null)
+            {
+                foreach (var u in vm.vehiclesUnloaded)
+                {
+                    EntityClass ec;
+                    if (EntityClass.list.TryGetValue(u.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
+                    {
+                        var d = Vector2.Distance(new Vector2(u.pos.x, u.pos.z), at) / scale;
+                        if (d <= AssetPx && d < best)
+                        {
+                            best = d;
+                            text = "CARRIER " + u.id + "   NOT LOADED" + metres(u.pos.x, u.pos.z) + "   (RIGHT CLICK: MENU)";
+                        }
+                    }
+                }
+            }
+
+            foreach (var dg in ShaftDiggers.List)
+            {
+                var d = Vector2.Distance(new Vector2(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f), at) / scale;
+                if (d <= AssetPx && d < best)
+                {
+                    best = d;
+                    float np;
+                    text = "SHAFT DIGGER " + dg.Id + (dg.Spawned ? " (TUNNEL)" : "") + "   " + BoringJobs.DescribeShaft(dg.Pos, out np).ToUpper() + "   Y " + dg.Pos.y + metres(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f) + "   (RIGHT CLICK: MENU)";
+                }
+            }
+
+            var local = me as EntityPlayerLocal;
+            var drone = local != null ? DroneLane.Nearest(local) : null;
+            if (drone != null)
+            {
+                var d = Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) / scale;
+                if (d <= DronePx && d < best)
+                {
+                    text = "YOUR DRONE   " + drone.GetState().ToString().ToUpper() + (SurveyFlight.Flying ? ", SURVEYING" : "") + metres(drone.position.x, drone.position.z) + "   (RIGHT CLICK: MENU)";
+                }
+            }
+
+            return text;
+        }
+
         private void Describe()
         {
             if (side)
@@ -1738,6 +1805,13 @@ namespace TunnelBoringMod
                 var ground = chunk != null ? world.GetHeightAt(at.x, at.y).ToString("0") : "not loaded";
                 var away = me != null ? Mathf.RoundToInt(Vector2.Distance(at, new Vector2(me.position.x, me.position.z))) + " m from you" : "";
                 cursorText = "X " + Mathf.RoundToInt(at.x) + "   Z " + Mathf.RoundToInt(at.y) + "   GROUND " + ground + "   " + away;
+
+                // an asset under the cursor (the nearest, measured in icon sizes): its state replaces the position line
+                var hoverAsset = AssetHover(at, me);
+                if (hoverAsset != null)
+                {
+                    cursorText = hoverAsset;
+                }
             }
             else
             {
