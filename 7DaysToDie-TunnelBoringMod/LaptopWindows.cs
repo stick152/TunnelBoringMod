@@ -18,6 +18,13 @@ namespace TunnelBoringMod
         public const int BarFirst = 44, BarStep = 34;                  // the app section of the taskbar: where the first icon goes, and the spacing
 
         public static readonly string[] Titles = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED", "TERMINAL MAP", "SHAFT DIGGERS" };
+        /// <summary>On-device panel mode: 0 = the laptop, 1 = a carrier's panel, 2 = a shaft digger's panel. The panel is the laptop window showing only that machine, with a bezel
+        /// instead of the desktop and taskbar (the machines have their own digital panels; the laptop is the upgrade).</summary>
+        public static int Unit;
+        public static int UnitId;
+        public static string UnitName = "";
+        public static int UnitApp { get { return Unit == 1 ? 1 : 7; } }
+
         public static readonly bool[] Open = new bool[Count];
         public static readonly bool[] Max = new bool[Count];
         public static readonly bool[] Settings = new bool[Count];

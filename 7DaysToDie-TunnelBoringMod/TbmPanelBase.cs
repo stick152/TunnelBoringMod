@@ -39,12 +39,27 @@ namespace TunnelBoringMod
 
         protected XUiC_ComboBoxList<string> List(string name)
         {
-            return (XUiC_ComboBoxList<string>)GetChildById(name);
+            return (XUiC_ComboBoxList<string>)Find(name);
         }
 
         protected XUiC_ComboBoxInt Int(string name)
         {
-            return (XUiC_ComboBoxInt)GetChildById(name);
+            return (XUiC_ComboBoxInt)Find(name);
+        }
+
+        /// <summary>A control of this panel, or one the panel uses that sits elsewhere in the window it is hosted in (the carrier settings page of the laptop).</summary>
+        private XUiController Find(string name)
+        {
+            for (var c = (XUiController)this; c != null; c = c.Parent)
+            {
+                var found = c.GetChildById(name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         protected void Hook(string name, Action action)

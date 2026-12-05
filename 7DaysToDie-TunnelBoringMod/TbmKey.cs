@@ -55,12 +55,18 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (ui.windowManager.IsWindowOpen(XUiC_TbmLaptop.Group))
+            {
+                ui.windowManager.Close(XUiC_TbmLaptop.Group); // the key toggles the laptop it opened
+                return;
+            }
+
             if (remote == null && ui.windowManager.IsModalWindowOpen())
             {
                 return; // the map is itself a modal window, which must not stop the remote window
             }
 
-            XUiC_TbmWindow.OpenCarrier(__instance, vehicle);
+            XUiC_TbmLaptop.OpenCarrierPanel(__instance, vehicle.entityId);
         }
     }
 }

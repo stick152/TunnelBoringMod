@@ -99,7 +99,7 @@ namespace TunnelBoringMod
                     var known = ShaftDiggers.At(_blockPos);
                     if (known != null && !known.Spawned)
                     {
-                        XUiC_TbmLaptop.ShowDigger(known.Id, _player); // the program lives in the SHAFTS app
+                        XUiC_TbmLaptop.OpenDiggerPanel(_player, known.Id); // the digger's own panel (or the laptop when one is held)
                         return true;
                     }
 

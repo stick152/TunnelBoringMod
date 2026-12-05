@@ -162,7 +162,7 @@ namespace TunnelBoringMod
 
             var l = lists[id];
             var at = l != null ? l.first + i : -1;
-            var has = l != null && i < l.Rows && at < l.data.Count;
+            var has = l != null && i < l.Rows && at < l.data.Count && !(LaptopWindows.Unit != 0 && (id == 1 || id == 2)); // a machine's own panel shows no list of machines
             switch (kind)
             {
                 case 's':

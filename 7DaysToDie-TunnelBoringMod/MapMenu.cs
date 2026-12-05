@@ -113,7 +113,7 @@ namespace TunnelBoringMod
                         var ui = area.xui.playerUI;
                         area.closeAllPopups();
                         ui.windowManager.Close("map");
-                        XUiC_TbmWindow.OpenCarrier(ui.entityPlayer, car);
+                        XUiC_TbmLaptop.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, car.entityId);
                     }
                 };
             }

@@ -172,7 +172,7 @@ namespace TunnelBoringMod
                 Log.Out($"[{TunnelBoringModApi.ModId}] Program key on the map: carrier {Hovered.entityId}");
                 var target = Hovered;
                 ui.windowManager.Close("map");
-                XUiC_TbmWindow.OpenCarrier(ui.entityPlayer, target);
+                XUiC_TbmLaptop.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, target.entityId);
                 return;
             }
 

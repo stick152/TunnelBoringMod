@@ -74,6 +74,134 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The Carriers app with this carrier chosen, opening the laptop first when it is not open (the carrier's radial menu).</summary>
+        public static void OpenCarrier(EntityPlayerLocal player, int entityId)
+        {
+            ShowCarrier(entityId);
+            if (player != null && !player.PlayerUI.windowManager.IsWindowOpen(Group))
+            {
+                player.PlayerUI.windowManager.Open(Group, true);
+            }
+        }
+
+        /// <summary>True when the player is holding the laptop item.</summary>
+        public static bool HoldsLaptop(EntityPlayerLocal player)
+        {
+            var item = player != null && player.inventory != null ? player.inventory.holdingItem : null;
+            return item != null && item.GetItemName() == TbmMode.LaptopName;
+        }
+
+        /// <summary>A carrier's own panel (or the laptop at Carriers when the player holds one).</summary>
+        public static void OpenCarrierPanel(EntityPlayerLocal player, int entityId)
+        {
+            if (HoldsLaptop(player))
+            {
+                OpenCarrier(player, entityId);
+            }
+            else
+            {
+                OpenUnit(player, 1, entityId, "CARRIER " + entityId + "   ON-UNIT PANEL");
+            }
+        }
+
+        /// <summary>A shaft digger's own panel (or the laptop at Shafts when the player holds one).</summary>
+        public static void OpenDiggerPanel(EntityPlayerLocal player, int diggerId)
+        {
+            if (HoldsLaptop(player))
+            {
+                ShowDigger(diggerId, player);
+            }
+            else
+            {
+                OpenUnit(player, 2, diggerId, "SHAFT DIGGER " + diggerId + "   ON-UNIT PANEL");
+            }
+        }
+
+        private static void OpenUnit(EntityPlayerLocal player, int kind, int id, string name)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < LaptopWindows.Count; i++)
+            {
+                LaptopWindows.Open[i] = LaptopWindows.Min[i] = LaptopWindows.Max[i] = LaptopWindows.Settings[i] = false;
+            }
+
+            LaptopWindows.Order.Clear();
+            LaptopWindows.DroneFull = false;
+            LaptopWindows.Unit = kind;
+            LaptopWindows.UnitId = id;
+            LaptopWindows.UnitName = name;
+            carrierSel = 0;
+            shaftSel = 0;
+            LaptopWindows.Show(LaptopWindows.UnitApp);
+            LaptopWindows.Max[LaptopWindows.UnitApp] = true;
+            if (current != null)
+            {
+                current.RefreshBindings();
+            }
+
+            if (!player.PlayerUI.windowManager.IsWindowOpen(Group))
+            {
+                player.PlayerUI.windowManager.Open(Group, true);
+            }
+        }
+
+        /// <summary>Every frame in panel mode: the one app stays maximized and showing, and the panel closes when the player walks away from the unit.</summary>
+        private void UnitTick()
+        {
+            var app = LaptopWindows.UnitApp;
+            var player = Player;
+            if (!LaptopWindows.Open[app])
+            {
+                LaptopWindows.Unit = 0;
+                xui.playerUI.windowManager.Close(Group); // the app's X closes the panel
+                return;
+            }
+
+            LaptopWindows.Min[app] = false;
+            LaptopWindows.Max[app] = true; // the cog's settings page may stay open
+            Vector3 at;
+            if (LaptopWindows.Unit == 1)
+            {
+                var v = SelectedCarrier();
+                at = v != null ? v.position : player.position;
+            }
+            else
+            {
+                var d = SelectedDigger();
+                at = d != null ? new Vector3(d.Pos.x + 0.5f, d.Pos.y, d.Pos.z + 0.5f) : player.position;
+            }
+
+            if (Vector3.Distance(player.position, at) > UnitReach)
+            {
+                GameManager.ShowTooltip(player, "You are too far from the unit's panel.");
+                LaptopWindows.Unit = 0;
+                xui.playerUI.windowManager.Close(Group);
+            }
+        }
+
+        private const float UnitReach = 12f;
+        private const float UnitScale = 0.78f;
+
+        /// <summary>The panel with its bezel is drawn smaller than the laptop and a little above the middle, so it clears the toolbelt.</summary>
+        private void FitUnitWindow(bool on)
+        {
+            var win = xui.GetWindow("windowTbmLaptop");
+            if (win == null || win.UiTransform == null)
+            {
+                return;
+            }
+
+            var k = on ? UnitScale : 1f;
+            win.UiTransform.localScale = new Vector3(k, k, 1f);
+            // the bezel spans x -62..784 and y 56..-675 of the window; its middle goes to a point 50 above the screen's middle
+            win.Position = on ? new Vector2i(Mathf.RoundToInt(-361f * k), Mathf.RoundToInt(50f + 309.5f * k)) : new Vector2i(-360, 300);
+        }
+        private bool unitSkinned;
+
         private bool mapWasShown;
         private bool carPanelWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
@@ -328,7 +456,7 @@ namespace TunnelBoringMod
                 foreach (var e in world.Entities.list)
                 {
                     var v = e as EntityVehicle;
-                    if (v != null && CarrierInfo.IsCarrier(v))
+                    if (v != null && CarrierInfo.IsCarrier(v) && (LaptopWindows.Unit != 1 || v.entityId == LaptopWindows.UnitId))
                     {
                         list.Add(v);
                     }
@@ -967,6 +1095,29 @@ namespace TunnelBoringMod
             Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
         }
 
+        public override void OnClose()
+        {
+            base.OnClose();
+            if (unitSkinned)
+            {
+                unitSkinned = false;
+                UnitSkin.Apply(this, false);
+                FitUnitWindow(false);
+            }
+
+            if (LaptopWindows.Unit != 0)
+            {
+                // leaving the panel: the laptop opens fresh next time, not with the unit's app left on show
+                LaptopWindows.Unit = 0;
+                for (var i = 0; i < LaptopWindows.Count; i++)
+                {
+                    LaptopWindows.Open[i] = LaptopWindows.Min[i] = LaptopWindows.Max[i] = LaptopWindows.Settings[i] = false;
+                }
+
+                LaptopWindows.Order.Clear();
+            }
+        }
+
         public override void OnOpen()
         {
             base.OnOpen();
@@ -997,6 +1148,17 @@ namespace TunnelBoringMod
             }
 
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app
+            if ((LaptopWindows.Unit != 0) != unitSkinned)
+            {
+                unitSkinned = LaptopWindows.Unit != 0;
+                UnitSkin.Apply(this, unitSkinned);
+                FitUnitWindow(unitSkinned);
+            }
+
+            if (LaptopWindows.Unit != 0)
+            {
+                UnitTick();
+            }
 
             if (map != null)
             {
@@ -1174,6 +1336,11 @@ namespace TunnelBoringMod
         private static List<Digger> Diggers()
         {
             var list = new List<Digger>(ShaftDiggers.List);
+            if (LaptopWindows.Unit == 2)
+            {
+                list.RemoveAll(d => d.Id != LaptopWindows.UnitId);
+            }
+
             list.Sort((a, b) => a.Id.CompareTo(b.Id));
             return list;
         }
@@ -1316,6 +1483,15 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmcal":
                     value = LaptopWindows.CalendarOpen ? "true" : "false";
+                    return true;
+                case "tbmunit":
+                    value = LaptopWindows.Unit != 0 ? "true" : "false";
+                    return true;
+                case "tbmnotunit":
+                    value = LaptopWindows.Unit == 0 ? "true" : "false";
+                    return true;
+                case "tbmunitname":
+                    value = LaptopWindows.UnitName;
                     return true;
                 case "tbmcaltext":
                     value = CalendarText();
