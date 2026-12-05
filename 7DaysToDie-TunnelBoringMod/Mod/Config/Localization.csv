@@ -15,6 +15,7 @@ vehicleTbmCarrier,vehicles,Vehicle,,,TBM Carrier
 entitycommand_tbm,vehicles,Vehicle,,,TBM Program
 tbmTipTab0,UI,Tooltip,,,"Route: the list of segments the machine will dig, and the editor for the selected one."
 tbmTipTab1,UI,Tooltip,,,"Machine: tunnel size, lining, frames and torches."
+tbmTipTabLevels,UI,Tooltip,,,"Levels: the stations, exits and hallways of the selected manhole."
 tbmTipTab2,UI,Tooltip,,,"Supplies: what the carrier storage holds."
 tbmTipTab3,UI,Tooltip,,,"Presets: the program as text, and the presets."
 tbmTipTab4,UI,Tooltip,,,"History: the work orders; click one for its details, undo or redo any of them."

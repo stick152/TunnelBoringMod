@@ -56,6 +56,8 @@ namespace TunnelBoringMod
 
         private int sel = -1;
         private Segment draft = NewDraft();
+        private XUiC_TbmShaftPanel levelsPanel;   // the levels page of a manhole segment (the shaft panel, working on the chosen segment)
+        private int levelsSel = -2;
         private bool syncing;
         private bool needRefresh;
         private RowList routeRows, presetRows;  // the clickable rows of the Route tab (segments) and the Presets tab
@@ -289,10 +291,29 @@ namespace TunnelBoringMod
             cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { var was = s.Run; s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; if (s.Length == was) { s.Length = s.Run; } });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
+            levelsPanel = hosted ? GetChildByType<XUiC_TbmShaftPanel>() : null;
+            if (levelsPanel != null)
+            {
+                levelsPanel.GroundSource = GroundInfo;
+            }
+            if (levelsPanel != null)
+            {
+                levelsPanel.AttachSource(LevelsText, SetLevelsText, LevelsHead, ManholeStep);
+            }
+
             for (var tabNo = 0; tabNo < 6; tabNo++)
             {
                 var chosen = tabNo;
-                Hook("btnTab" + tabNo, () => { tabIndex = chosen; RefreshBindings(); });
+                Hook("btnTab" + tabNo, () =>
+                {
+                    tabIndex = chosen;
+                    if (chosen == 1 && levelsPanel != null)
+                    {
+                        levelsPanel.AttachSource(LevelsText, SetLevelsText, LevelsHead, ManholeStep);
+                    }
+
+                    RefreshBindings();
+                });
             }
 
             Hook("btnAddGo", () => AddNew(0));
@@ -815,6 +836,12 @@ namespace TunnelBoringMod
             }
 
             HoldRepeat(_dt);
+            if (levelsPanel != null && sel != levelsSel)
+            {
+                levelsSel = sel; // another segment: its levels, from the first
+                levelsPanel.AttachSource(LevelsText, SetLevelsText, LevelsHead, ManholeStep);
+            }
+
             if (Time.time - refreshAt > 1f)
             {
                 refreshAt = Time.time;
@@ -1237,6 +1264,130 @@ namespace TunnelBoringMod
                     s.Length = 10;
                     break;
             }
+        }
+
+        /// <summary>The chosen segment as program text when it is a manhole (for the levels page), else empty.</summary>
+        private string LevelsText()
+        {
+            if (sel < 0 || sel >= segs.Count || !segs[sel].IsManhole)
+            {
+                return "";
+            }
+
+            var p = new BoreProgram();
+            p.Segments.Add(Clone(segs[sel]));
+            return p.ToString();
+        }
+
+        /// <summary>For the shaft diagram: the tunnel floor under the chosen manhole and the ground over it. It is the carrier's own height, moved by the slopes before the manhole in the route (so a prediction, marked), and the ground at the carrier (the manhole itself may be elsewhere).</summary>
+        private int[] GroundInfo()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var v = carrierId != 0 && world != null ? world.GetEntity(carrierId) as EntityVehicle : null;
+            if (v == null)
+            {
+                return null;
+            }
+
+            var y = (double)Mathf.Floor(v.position.y);
+            var predicted = false;
+            for (var i = 0; i < sel && i < segs.Count; i++)
+            {
+                var s = segs[i];
+                if (s.Disabled)
+                {
+                    continue;
+                }
+
+                predicted = true;
+                if (s.Kind == SegmentKind.Slope && s.Length > 0 && s.Run > 0)
+                {
+                    var dy = s.Length * (double)s.Rise / s.Run;
+                    y += s.Ascend ? dy : -dy;
+                }
+            }
+
+            var x = Mathf.FloorToInt(v.position.x);
+            var z = Mathf.FloorToInt(v.position.z);
+            int ground = world.GetTerrainHeight(x, z);
+            if (ground <= 0)
+            {
+                ground = (int)world.GetHeightAt(x, z);
+            }
+
+            return new[] { (int)Math.Round(y), ground, predicted ? 1 : 0 };
+        }
+
+        private System.Collections.Generic.List<int> ManholeIndices()
+        {
+            var list = new System.Collections.Generic.List<int>();
+            for (var i = 0; i < segs.Count; i++)
+            {
+                if (segs[i].IsManhole)
+                {
+                    list.Add(i);
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>Which manhole the levels page is on, for its heading.</summary>
+        private string LevelsHead()
+        {
+            var all = ManholeIndices();
+            if (all.Count == 0)
+            {
+                return "";
+            }
+
+            var at = all.IndexOf(sel);
+            if (at < 0)
+            {
+                return "The chosen segment is not a manhole. PREV or NEXT goes to one of the " + all.Count + ".";
+            }
+
+            var p = new BoreProgram();
+            p.Segments.Add(Clone(segs[sel]));
+            return "Manhole " + (at + 1) + " of " + all.Count + "   (route step " + (sel + 1) + ": " + p + ")";
+        }
+
+        /// <summary>The previous (-1) or next (1) manhole of the route becomes the chosen segment (the Route tab follows), with its own levels.</summary>
+        private void ManholeStep(int by)
+        {
+            var all = ManholeIndices();
+            if (all.Count == 0)
+            {
+                return;
+            }
+
+            var at = all.IndexOf(sel);
+            var target = at < 0 ? (by > 0 ? all.FindIndex(i => i > sel) : all.FindLastIndex(i => i < sel)) : (at + by + all.Count) % all.Count;
+            if (target < 0)
+            {
+                target = by > 0 ? 0 : all.Count - 1;
+            }
+
+            Select(all[target]);
+        }
+
+        /// <summary>The levels page changed the manhole: its levels and the length they give go into the chosen segment.</summary>
+        private void SetLevelsText(string text)
+        {
+            BoreProgram p;
+            string error;
+            if (!BoreProgram.TryParse(text, out p, out error) || p.Segments.Count == 0)
+            {
+                return;
+            }
+
+            var made = p.Segments[0];
+            Edit(s =>
+            {
+                s.Levels.Clear();
+                s.Levels.AddRange(made.Levels);
+                s.Length = made.Length;
+            });
         }
 
         private void Select(int index)

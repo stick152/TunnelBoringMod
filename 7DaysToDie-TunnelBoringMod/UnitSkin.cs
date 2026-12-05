@@ -29,7 +29,7 @@ namespace TunnelBoringMod
         static UnitSkin()
         {
             // the carrier panel (coordinates inside pnlCarrier; the laptop's list pane is the 232 to its left)
-            var rail = new[] { 0, 2, 3, 4, 5 }; // the tab numbers in rail order (1, the machine tab, moved to the carrier settings page)
+            var rail = new[] { 0, 1, 2, 3, 4, 5 }; // the tab numbers in rail order
             for (var i = 0; i < rail.Length; i++)
             {
                 Spots.Add(new Spot { Id = "btnTab" + rail[i], X = -224, Y = -14 - 64 * i, W = 208, H = 56, Button = true });

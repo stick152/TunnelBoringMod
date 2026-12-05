@@ -13,6 +13,17 @@ namespace TunnelBoringMod
     public class XUiC_TbmShaftPanel : TbmPanelBase
     {
         private Digger digger;
+        private bool carrierMode;                 // inside the carrier panel: edits the selected manhole segment of a carrier's route, not a digger
+        private Func<string> srcGet;              // carrier mode: the manhole segment as program text ("" when the chosen segment is not a manhole)
+        private Action<string> srcSet;            // carrier mode: hand the edited segment back
+        /// <summary>Carrier mode: the tunnel floor the chosen manhole leaves from and the ground over it, as {start Y, surface Y, 1 if predicted}; null = not known.</summary>
+        public Func<int[]> GroundSource;
+        private XUiV_Texture diagView;
+        private Texture2D diagTex;
+        private readonly string[] diagText = new string[ShaftDiagram.MaxMarks];
+        private float diagAt;
+        private Func<string> srcHead;             // carrier mode: which manhole this is
+        private Action<int> srcStep;              // carrier mode: choose the previous (-1) or next (1) manhole of the route
         private XUiC_ComboBoxInt cbxDir, cbxLining;
         private XUiC_ComboBoxInt cbxLvDepth, cbxLvSide, cbxLvExit, cbxLvHall, cbxLvDoor, cbxLvLining;
         private RowList levelRows, histRows;
@@ -21,6 +32,8 @@ namespace TunnelBoringMod
         private float suppliesAt = -10f;
         private int tab = 1;   // 1 the levels (and the shaft's direction and lining), 2 supplies, 3 history
         private int levelSel;  // the chosen level (index into the segment's levels)
+        private bool tunnelSel; // carrier mode: the tunnel chamber is the chosen station
+        private int sideSel = -1; // carrier mode: the compass side chosen on this station (-1 none)
         private bool loading;
         private string check = "";
         private float refreshAt;
@@ -30,23 +43,70 @@ namespace TunnelBoringMod
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
-        private static bool Shown { get { return LaptopWindows.Open[7] && !LaptopWindows.Min[7]; } }
+        private bool Shown { get { return carrierMode ? LaptopWindows.Open[1] && !LaptopWindows.Min[1] : LaptopWindows.Open[7] && !LaptopWindows.Min[7]; } }
+
+        /// <summary>There is a shaft program to edit: a digger placed by hand, or (in a carrier panel) a manhole segment chosen in its route.</summary>
+        private bool Editable { get { return carrierMode ? srcGet != null && srcGet().Length > 0 : digger != null && !digger.Spawned; } }
+
+        /// <summary>The deepest a level may be: the engine's limit, and (when the ground is known) the room between the tunnel and bedrock or the surface, less the 4 m the end chamber needs.</summary>
+        private int DepthCap()
+        {
+            var cap = BoreProgram.MaxLevelDepth;
+            var g = carrierMode && GroundSource != null ? GroundSource() : null;
+            if (g != null && g.Length >= 3)
+            {
+                var room = IsDown() ? g[0] - 3 : g[1] - g[0];
+                cap = Math.Min(cap, Math.Max(room - BoreProgram.MinLevelGap, 0));
+            }
+
+            return cap;
+        }
+
+        private bool IsDown()
+        {
+            return carrierMode ? CurrentProgram().Segments[0].Dir == GoDir.ManholeDown : cbxDir.Value == 0;
+        }
+
+        /// <summary>The carrier panel points this panel at the segment it has chosen (the panel runs inside the carrier's, and is never opened on its own).</summary>
+        public void AttachSource(Func<string> get, Action<string> set, Func<string> head, Action<int> step)
+        {
+            srcGet = get;
+            srcSet = set;
+            srcHead = head;
+            srcStep = step;
+            levelSel = 0;
+            tunnelSel = false;
+            ChooseSide();
+            check = "";
+            LoadLevel();
+            RefreshBindings();
+        }
 
         public override void Init()
         {
             base.Init();
-            cbxDir = Int("cbxShDir");
-            cbxLining = Int("cbxShLining");
-            cbxDir.CustomValueFormatter = v => v == 0 ? "down" : "up";
-            cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
-            cbxDir.OnValueChanged += (_, o, n) => { cbxLvDepth.UpdateLabel(); Save(); };
-            cbxLining.OnValueChanged += (_, o, n) => Save();
+            carrierMode = GetChildById("cbxShDir") == null; // the copy inside the carrier panel has only the levels page
+            if (!carrierMode)
+            {
+                cbxDir = Int("cbxShDir");
+                cbxLining = Int("cbxShLining");
+                cbxDir.CustomValueFormatter = v => v == 0 ? "down" : "up";
+                cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
+                cbxDir.OnValueChanged += (_, o, n) => { cbxLvDepth.UpdateLabel(); Save(); };
+                cbxLining.OnValueChanged += (_, o, n) => Save();
+            }
+
             InitLevels();
-            InitHistory();
-            Hook("btnShStart", OnStart);
-            Hook("btnShStop", OnStop);
-            Hook("btnShResume", OnResume);
-            Hook("btnShClear", OnClear);
+            var dc = GetChildById("shaftDiagram");
+            diagView = dc != null ? dc.ViewComponent as XUiV_Texture : null;
+            if (!carrierMode)
+            {
+                InitHistory();
+                Hook("btnShStart", OnStart);
+                Hook("btnShStop", OnStop);
+                Hook("btnShResume", OnResume);
+                Hook("btnShClear", OnClear);
+            }
         }
 
         /// <summary>The laptop points the panel at a digger (the panel is never opened, so this is its OnOpen).</summary>
@@ -67,7 +127,8 @@ namespace TunnelBoringMod
         {
             BoreProgram p;
             string error;
-            if (digger != null && digger.Program.Length > 0 && BoreProgram.TryParse(digger.Program, out p, out error) && p.Segments.Count > 0 && p.Segments[0].IsManhole)
+            var stored = carrierMode ? (srcGet != null ? srcGet() : "") : (digger != null ? digger.Program : "");
+            if (stored.Length > 0 && BoreProgram.TryParse(stored, out p, out error) && p.Segments.Count > 0 && p.Segments[0].IsManhole)
             {
                 return p;
             }
@@ -79,7 +140,7 @@ namespace TunnelBoringMod
 
         private void LoadFields()
         {
-            if (digger == null || digger.Spawned)
+            if (carrierMode || digger == null || digger.Spawned)
             {
                 return;
             }
@@ -102,8 +163,13 @@ namespace TunnelBoringMod
         /// The shaft goes as far as its levels say: down to its deepest level, or to bedrock (to the surface, up) when the last level is the bottom one.
         /// A shaft with no levels has no depth of its own and runs to bedrock or the surface.
         /// </summary>
-        private static void Normalise(Segment seg)
+        private void Normalise(Segment seg)
         {
+            if (carrierMode && seg.Levels.Count == 0)
+            {
+                return; // a carrier's manhole keeps the length set in its route
+            }
+
             var last = seg.Levels.Count > 0 ? seg.Levels[seg.Levels.Count - 1] : null;
             seg.Length = last == null || last.Bottom ? 0 : last.Depth;
         }
@@ -113,7 +179,11 @@ namespace TunnelBoringMod
         {
             var p = CurrentProgram();
             var seg = p.Segments[0];
-            seg.Dir = cbxDir.Value == 0 ? GoDir.ManholeDown : GoDir.Manhole;
+            if (!carrierMode)
+            {
+                seg.Dir = cbxDir.Value == 0 ? GoDir.ManholeDown : GoDir.Manhole;
+            }
+
             Normalise(seg);
             return p;
         }
@@ -125,7 +195,7 @@ namespace TunnelBoringMod
 
         private void Save()
         {
-            if (loading || digger == null || digger.Spawned)
+            if (loading || carrierMode || digger == null || digger.Spawned)
             {
                 return;
             }
@@ -153,7 +223,7 @@ namespace TunnelBoringMod
             cbxLvHall = Int("cbxLvHall");
             cbxLvDoor = Int("cbxLvDoor");
             cbxLvLining = Int("cbxLvLining");
-            cbxLvDepth.CustomValueFormatter = v => v > BoreProgram.MaxLevelDepth ? (cbxDir.Value == 0 ? "bedrock" : "surface") : v + " m";
+            cbxLvDepth.CustomValueFormatter = v => v > DepthCap() ? (IsDown() ? "bedrock" : "surface") : v + " m";
             cbxLvSide.CustomValueFormatter = v => v == 0 ? "north" : v == 1 ? "east" : v == 2 ? "south" : "west";
             cbxLvExit.CustomValueFormatter = v => v == 0 ? "none" : "hallway";
             cbxLvHall.CustomValueFormatter = v => v == 0 ? "min (" + BoreProgram.MinHallway + " m)" : v + " m";
@@ -162,7 +232,11 @@ namespace TunnelBoringMod
 
             cbxLvDepth.OnValueChanged += (_, o, n) => EditLevel(l =>
             {
-                l.Bottom = n > BoreProgram.MaxLevelDepth;
+                if (!carrierMode)
+                {
+                    l.Bottom = n > DepthCap(); // past the ground (the surface going up, bedrock going down) is the end of the shaft
+                }
+
                 l.Depth = l.Bottom ? 0 : (int)n;
             });
             cbxLvSide.OnValueChanged += (_, o, n) => { if (!loading) { LoadExit(); } };
@@ -198,10 +272,21 @@ namespace TunnelBoringMod
             cbxLvLining.OnValueChanged += (_, o, n) => EditExit(x => x.Lining = (int)n - 1);
 
             Hook("btnShTab1", () => SetTab(1));
+            Hook("btnLvPrev", () => { if (srcStep != null) { srcStep(-1); } });
+            Hook("btnLvNext", () => { if (srcStep != null) { srcStep(1); } });
             Hook("btnLvAdd", OnAddLevel);
+            Hook("btnLvEnd", OnAddEnd);
+            Hook("btnExPrev", () => OnExitStep(-1));
+            Hook("btnExNext", () => OnExitStep(1));
+            for (var side = 0; side < 4; side++)
+            {
+                var s = side;
+                Hook("btnCmp" + side, () => OnCompass(s));
+            }
+
             Hook("btnLvDel", OnRemoveLevel);
 
-            levelRows = new RowList(4, 4, LevelRows, () => levelSel, n => { levelSel = n; LoadLevel(); });
+            levelRows = new RowList(carrierMode ? 11 : 4, carrierMode ? 5 : 4, LevelRows, () => carrierMode ? RowIndex(StationSel) : levelSel, n => { if (carrierMode) { SetStation(RowIndex(n)); } else { levelSel = n; LoadLevel(); } });
             levelRows.Wire(this, () => { levelRows.Refresh(); RefreshBindings(); });
         }
 
@@ -219,7 +304,221 @@ namespace TunnelBoringMod
 
         private ShaftLevel Sel(Segment seg)
         {
-            return levelSel >= 0 && levelSel < seg.Levels.Count ? seg.Levels[levelSel] : null;
+            return !tunnelSel && levelSel >= 0 && levelSel < seg.Levels.Count ? seg.Levels[levelSel] : null;
+        }
+
+        /// <summary>The chosen level; a down shaft with no level yet gets its end chamber made when an edit needs one (an up shaft ends at the surface, too shallow for exits).</summary>
+        private ShaftLevel Target(Segment seg)
+        {
+            var l = Sel(seg);
+            if (l == null && carrierMode && !tunnelSel && seg.Levels.Count == 0 && seg.Dir == GoDir.ManholeDown)
+            {
+                l = new ShaftLevel { Bottom = true };
+                seg.Levels.Add(l);
+            }
+
+            return l;
+        }
+
+        /// <summary>The list shows a shaft as it stands: for one going up the surface chamber is at the top and the tunnel chamber at the bottom, so the rows run in reverse (the mapping is its own inverse).</summary>
+        private int RowIndex(int station)
+        {
+            if (!carrierMode || !Editable)
+            {
+                return station;
+            }
+
+            var seg = Build().Segments[0];
+            if (seg.Dir == GoDir.ManholeDown)
+            {
+                return station;
+            }
+
+            return 1 + seg.Levels.Count + (seg.Levels.Count == 0 ? 1 : 0) - 1 - station;
+        }
+
+        private int StationSel { get { return tunnelSel ? 0 : Math.Max(levelSel, 0) + 1; } }
+
+        private void SetStation(int n)
+        {
+            tunnelSel = n <= 0;
+            if (n > 0)
+            {
+                levelSel = n - 1;
+            }
+
+            check = "";
+            ChooseSide();
+            LoadLevel();
+            RefreshBindings();
+        }
+
+        /// <summary>The compass starts on the first side that has an exit, or on none.</summary>
+        private void ChooseSide()
+        {
+            sideSel = -1;
+            if (!carrierMode || !Editable || cbxLvSide == null)
+            {
+                return;
+            }
+
+            var l = Sel(Build().Segments[0]);
+            if (l != null && l.Exits.Count > 0)
+            {
+                sideSel = l.Exits[0].Side;
+                cbxLvSide.Value = sideSel;
+                cbxLvSide.UpdateLabel();
+            }
+        }
+
+        /// <summary>What the chosen station is, for the bindings: 0 depth box, 1 exits (compass), 2 too shallow for exits, 3 the tunnel chamber, 4 an exit is chosen, 5 the end chamber can be put back.</summary>
+        private bool StationFlag(int which)
+        {
+            if (!carrierMode || !Editable)
+            {
+                return false;
+            }
+
+            var seg = Build().Segments[0];
+            var l = Sel(seg);
+            var down = seg.Dir == GoDir.ManholeDown;
+            var atEnd = !tunnelSel && (l == null ? seg.Levels.Count == 0 : l.Bottom);
+            var canExit = !tunnelSel && (atEnd ? down : l != null);
+            switch (which)
+            {
+                case 0: return !tunnelSel && l != null && !l.Bottom;
+                case 1: return canExit;
+                case 2: return atEnd && !down;
+                case 3: return tunnelSel;
+                case 4: return canExit && l != null && sideSel >= 0 && l.ExitOn(sideSel) != null;
+                case 5: return seg.Levels.Count > 0 && !seg.Levels[seg.Levels.Count - 1].Bottom;
+            }
+
+            return false;
+        }
+
+        private bool Compass(bool on, int side)
+        {
+            if (!carrierMode || !Editable || !StationFlag(1))
+            {
+                return false;
+            }
+
+            if (!on)
+            {
+                return sideSel == side;
+            }
+
+            var l = Sel(Build().Segments[0]);
+            return l != null && l.ExitOn(side) != null;
+        }
+
+        /// <summary>A compass button is a switch: lit means an exit on that side. Switching one on chooses it (its hallway, door and lining show); the arrows beside the exit's name move between the exits there are.</summary>
+        private void OnCompass(int side)
+        {
+            if (!StationFlag(1))
+            {
+                return;
+            }
+
+            var l = Sel(Build().Segments[0]);
+            if (l == null || l.ExitOn(side) == null)
+            {
+                sideSel = side;
+                cbxLvSide.Value = side;
+                cbxLvSide.UpdateLabel();
+                SetExit(side, true);
+            }
+            else
+            {
+                SetExit(side, false);
+                var after = Sel(Build().Segments[0]);
+                sideSel = -1;
+                if (after != null && after.Exits.Count > 0)
+                {
+                    sideSel = after.Exits[0].Side;
+                    cbxLvSide.Value = sideSel;
+                    cbxLvSide.UpdateLabel();
+                }
+            }
+
+            LoadExit();
+            RefreshBindings();
+        }
+
+        private static readonly string[] SideNames = { "North", "East", "South", "West" };
+
+        private void OnExitStep(int by)
+        {
+            if (!StationFlag(1))
+            {
+                return;
+            }
+
+            var l = Sel(Build().Segments[0]);
+            if (l == null || l.Exits.Count == 0)
+            {
+                return;
+            }
+
+            var at = Math.Max(0, l.Exits.FindIndex(x => x.Side == sideSel));
+            sideSel = l.Exits[(at + by + l.Exits.Count) % l.Exits.Count].Side;
+            cbxLvSide.Value = sideSel;
+            cbxLvSide.UpdateLabel();
+            LoadExit();
+            RefreshBindings();
+        }
+
+        private string ExitName()
+        {
+            if (!StationFlag(4))
+            {
+                return "";
+            }
+
+            var l = Sel(Build().Segments[0]);
+            var at = l.Exits.FindIndex(x => x.Side == sideSel);
+            return SideNames[sideSel] + (l.Exits.Count > 1 ? "  " + (at + 1) + "/" + l.Exits.Count : "");
+        }
+
+        private void SetExit(int side, bool on)
+        {
+            EditLevel(l =>
+            {
+                var x = l.ExitOn(side);
+                if (on && x == null)
+                {
+                    l.Exits.Add(new ShaftExit { Side = side });
+                    l.Exits.Sort((a, b) => a.Side - b.Side);
+                }
+                else if (!on && x != null)
+                {
+                    l.Exits.Remove(x);
+                }
+            });
+        }
+
+        private void OnAddEnd()
+        {
+            var seg = Build().Segments[0];
+            if (seg.Levels.Count > 0 && seg.Levels[seg.Levels.Count - 1].Depth > DepthCap())
+            {
+                check = "No room for the end chamber under the deepest level.";
+                RefreshBindings();
+                return;
+            }
+
+            Edit(s =>
+            {
+                if (s.Levels.Count > 0 && !s.Levels[s.Levels.Count - 1].Bottom)
+                {
+                    s.Levels.Add(new ShaftLevel { Bottom = true });
+                }
+            });
+            levelSel = Math.Max(0, Build().Segments[0].Levels.Count - 1);
+            ChooseSide();
+            LoadLevel();
+            RefreshBindings();
         }
 
         private static string ExitText(ShaftExit e)
@@ -230,12 +529,37 @@ namespace TunnelBoringMod
         private System.Collections.Generic.List<RowList.Row> LevelRows()
         {
             var rows = new System.Collections.Generic.List<RowList.Row>();
-            if (digger == null || digger.Spawned)
+            if (!Editable)
             {
                 return rows;
             }
 
             var seg = Build().Segments[0];
+            if (carrierMode)
+            {
+                var down = seg.Dir == GoDir.ManholeDown;
+                var doors = new[] { "no door", "wood door", "iron door", "steel door" };
+                rows.Add(new RowList.Row { Text = "TUNNEL CHAMBER", Progress = -1f });
+                for (var i = 0; i < seg.Levels.Count; i++)
+                {
+                    var l = seg.Levels[i];
+                    var exits = l.Exits.Count == 0 ? "no exits" : string.Join(" ", l.Exits.ConvertAll(ExitText).ToArray());
+                    rows.Add(new RowList.Row { Text = l.Bottom ? (down ? "BEDROCK CHAMBER   " + exits : "SURFACE CHAMBER") : "L" + (i + 1) + "   " + l.Depth + " m   " + exits, Progress = -1f });
+                }
+
+                if (seg.Levels.Count == 0)
+                {
+                    rows.Add(new RowList.Row { Text = down ? "BEDROCK CHAMBER   no exits" : "SURFACE CHAMBER", Progress = -1f });
+                }
+
+                if (!down)
+                {
+                    rows.Reverse();
+                }
+
+                return rows;
+            }
+
             for (var i = 0; i < seg.Levels.Count; i++)
             {
                 var l = seg.Levels[i];
@@ -250,13 +574,13 @@ namespace TunnelBoringMod
         /// <summary>Show the chosen level in the editor boxes (the boxes' limits keep the levels in order and 4 m apart).</summary>
         private void LoadLevel()
         {
-            if (digger == null || digger.Spawned || cbxLvDepth == null)
+            if (!Editable || cbxLvDepth == null)
             {
                 return;
             }
 
             var seg = Build().Segments[0];
-            levelSel = Math.Min(levelSel, seg.Levels.Count - 1);
+            levelSel = Math.Max(0, Math.Min(levelSel, seg.Levels.Count - 1));
             var l = Sel(seg);
             loading = true;
             try
@@ -265,8 +589,8 @@ namespace TunnelBoringMod
                 {
                     var lo = (levelSel > 0 ? seg.Levels[levelSel - 1].Depth : 0) + BoreProgram.MinLevelGap;
                     var last = levelSel + 1 >= seg.Levels.Count;
-                    var reach = BoreProgram.MaxLevelDepth; // above a bottom level
-                    var hi = last ? BoreProgram.MaxLevelDepth + 1 : (seg.Levels[levelSel + 1].Bottom ? Math.Min(reach, BoreProgram.MaxLevelDepth) : seg.Levels[levelSel + 1].Depth - BoreProgram.MinLevelGap); // the last level may also go to the bottom (one step past 255)
+                    var reach = DepthCap(); // above a bottom level
+                    var hi = last ? (carrierMode ? DepthCap() : BoreProgram.MaxLevelDepth + 1) : (seg.Levels[levelSel + 1].Bottom ? Math.Min(reach, BoreProgram.MaxLevelDepth) : seg.Levels[levelSel + 1].Depth - BoreProgram.MinLevelGap); // the last level may also go to the bottom (one step past 255)
                     hi = Math.Max(hi, lo);
                     cbxLvDepth.Min = 0;
                     cbxLvDepth.Max = hi;
@@ -313,13 +637,18 @@ namespace TunnelBoringMod
         /// <summary>Change the stored program through its segment, keeping it valid: a change the parser would refuse is dropped and the boxes show the stored values again.</summary>
         private bool Edit(Action<Segment> change)
         {
-            if (loading || digger == null || digger.Spawned)
+            if (loading || !Editable)
             {
                 return false;
             }
 
             var p = Build();
             change(p.Segments[0]);
+            if (carrierMode && p.Segments[0].Levels.Count == 0)
+            {
+                p.Segments[0].Length = 0; // no level left: to the surface going up, to bedrock going down
+            }
+
             Normalise(p.Segments[0]);
             var text = p.ToString();
             BoreProgram parsed;
@@ -332,7 +661,15 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            ShaftDiggers.SetProgram(digger, text);
+            if (carrierMode)
+            {
+                srcSet(text);
+            }
+            else
+            {
+                ShaftDiggers.SetProgram(digger, text);
+            }
+
             check = "";
             LoadLevel();
             RefreshBindings();
@@ -343,7 +680,7 @@ namespace TunnelBoringMod
         {
             Edit(seg =>
             {
-                var l = Sel(seg);
+                var l = Target(seg);
                 if (l != null)
                 {
                     change(l);
@@ -361,7 +698,7 @@ namespace TunnelBoringMod
             var side = (int)cbxLvSide.Value;
             Edit(seg =>
             {
-                var l = Sel(seg);
+                var l = Target(seg);
                 if (l == null)
                 {
                     return;
@@ -463,7 +800,7 @@ namespace TunnelBoringMod
 
         private bool HasLevels()
         {
-            return digger != null && !digger.Spawned && Build().Segments[0].Levels.Count > 0;
+            return Editable && Build().Segments[0].Levels.Count > 0;
         }
 
         private void OnAddLevel()
@@ -472,7 +809,7 @@ namespace TunnelBoringMod
             if (Edit(seg =>
             {
                 var hasBottom = seg.Levels.Count > 0 && seg.Levels[seg.Levels.Count - 1].Bottom;
-                var cap = BoreProgram.MaxLevelDepth - (hasBottom ? BoreProgram.MinLevelGap : 0);
+                var cap = carrierMode ? DepthCap() : DepthCap() - (hasBottom ? BoreProgram.MinLevelGap : 0);
                 var above = seg.Levels.Count - (hasBottom ? 1 : 0); // levels with a depth of their own
                 var last = above > 0 ? seg.Levels[above - 1].Depth : 0;
                 var depth = last + 8 <= cap ? last + 8 : last + BoreProgram.MinLevelGap;
@@ -482,12 +819,19 @@ namespace TunnelBoringMod
                 }
                 else if (depth > cap)
                 {
-                    problem = "No room for another level: make the shaft deeper first.";
+                    problem = "No room for another level: the shaft ends at " + (IsDown() ? "bedrock" : "the surface") + " (a level needs " + BoreProgram.MinLevelGap + " m of room under it).";
                 }
                 else
                 {
+                    var fresh = carrierMode && seg.Levels.Count == 0;
                     seg.Levels.Insert(above, new ShaftLevel { Depth = depth }); // a bottom level stays last
+                    if (fresh)
+                    {
+                        seg.Levels.Add(new ShaftLevel { Bottom = true }); // the end chamber stays when levels are added
+                    }
+
                     levelSel = above;
+                    tunnelSel = false;
                 }
             }) && problem != null)
             {
@@ -495,6 +839,7 @@ namespace TunnelBoringMod
             }
             else if (problem == null)
             {
+                sideSel = -1;
                 loading = true; // a new level starts with the editor at its defaults: north, no exit
                 cbxLvSide.Value = 0;
                 cbxLvSide.UpdateLabel();
@@ -507,6 +852,18 @@ namespace TunnelBoringMod
 
         private void OnRemoveLevel()
         {
+            if (carrierMode)
+            {
+                var seg0 = Build().Segments[0];
+                var l0 = Sel(seg0);
+                if (tunnelSel || l0 == null || (l0.Bottom && seg0.Levels.Count == 1))
+                {
+                    check = tunnelSel ? "The tunnel chamber stays." : "The end chamber stays until there is a level above it.";
+                    RefreshBindings();
+                    return;
+                }
+            }
+
             Edit(seg =>
             {
                 var l = Sel(seg);
@@ -586,13 +943,77 @@ namespace TunnelBoringMod
             }
 
             HoldRepeat(_dt);
+            if (Time.time - diagAt > 0.15f)
+            {
+                diagAt = Time.time;
+                RedrawDiagram();
+            }
+
             if (Time.time - refreshAt > 0.5f)
             {
                 refreshAt = Time.time;
                 levelRows.Refresh();
-                histRows.Refresh();
+                if (histRows != null)
+                {
+                    histRows.Refresh();
+                }
+
                 RefreshBindings(); // the live line follows the job
             }
+        }
+
+        /// <summary>The side view of the chosen manhole: the column, its levels, the ground when known; the text marks go onto labels at the rows they belong to.</summary>
+        private void RedrawDiagram()
+        {
+            if (diagView == null)
+            {
+                return;
+            }
+
+            if (diagTex == null)
+            {
+                diagTex = new Texture2D(ShaftDiagram.W, ShaftDiagram.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.ShaftDiagram" };
+                diagView.Texture = diagTex;
+            }
+
+            for (var i = 0; i < diagText.Length; i++)
+            {
+                diagText[i] = "";
+            }
+
+            if (!Editable)
+            {
+                return;
+            }
+
+            var seg = Build().Segments[0];
+            var m = new ShaftModel { Down = seg.Dir == GoDir.ManholeDown, Length = seg.Length, Sel = tunnelSel ? -1 : levelSel, TunnelSel = carrierMode && tunnelSel, EndSel = carrierMode && !tunnelSel && seg.Levels.Count == 0 };
+            m.Levels.AddRange(seg.Levels);
+            var doors = new[] { "no door", "wood door", "iron door", "steel door" };
+            m.TunnelNote = "hall " + (seg.ManHall > 0 ? seg.ManHall : BoreProgram.MinHallway) + " m, " + doors[Math.Max(0, Math.Min(3, seg.ManDoor))];
+            var ground = GroundSource != null ? GroundSource() : null;
+            if (ground != null && ground.Length >= 3)
+            {
+                m.HasGround = true;
+                m.StartY = ground[0];
+                m.SurfaceY = ground[1];
+                m.Approx = ground[2] != 0;
+            }
+
+            var marks = new System.Collections.Generic.List<ShaftDiagram.Mark>();
+            ShaftDiagram.Render(diagTex, m, marks);
+            var kept = ShaftDiagram.Declutter(marks, 15);
+            for (var i = 0; i < kept.Count; i++)
+            {
+                diagText[i] = kept[i].Text;
+                var lc = GetChildById("lblDg" + i);
+                if (lc != null && lc.ViewComponent != null)
+                {
+                    lc.ViewComponent.Position = new Vector2i(274, -(52 + kept[i].Py) + (kept[i].Lines > 1 ? 15 : 8));
+                }
+            }
+
+            RefreshBindings();
         }
 
         private string Live(out float progress)
@@ -609,6 +1030,31 @@ namespace TunnelBoringMod
                 return true;
             }
 
+            if (bindingName.StartsWith("tbmcmp") || bindingName.StartsWith("tbmcms"))
+            {
+                value = Compass(bindingName[5] == 'p', bindingName[6] - '0') ? "true" : "false";
+                return true;
+            }
+
+            if (bindingName == "tbmexname")
+            {
+                value = ExitName();
+                return true;
+            }
+
+            if (bindingName.StartsWith("tbmshst") && bindingName.Length == 8)
+            {
+                value = StationFlag(bindingName[7] - '0') ? "true" : "false";
+                return true;
+            }
+
+            if (bindingName.StartsWith("tbmdg"))
+            {
+                int di;
+                value = int.TryParse(bindingName.Substring(5), out di) && di >= 0 && di < diagText.Length ? diagText[di] ?? "" : "";
+                return true;
+            }
+
             switch (bindingName)
             {
                 case "tbmshlvl":
@@ -621,7 +1067,13 @@ namespace TunnelBoringMod
                     value = digger != null && !digger.Spawned && tab == 0 ? "true" : "false";
                     return true;
                 case "tbmshpage1":
-                    value = digger != null && !digger.Spawned && tab == 1 ? "true" : "false";
+                    value = Editable && tab == 1 ? "true" : "false";
+                    return true;
+                case "tbmshcarhead":
+                    value = srcHead != null ? srcHead() : "";
+                    return true;
+                case "tbmshnoseg":
+                    value = carrierMode && !Editable ? "true" : "false";
                     return true;
                 case "tbmshpage2":
                     value = digger != null && !digger.Spawned && tab == 2 ? "true" : "false";
