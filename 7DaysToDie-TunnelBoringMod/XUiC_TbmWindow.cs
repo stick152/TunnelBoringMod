@@ -9,7 +9,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// Boring console window (client only): a numbered segment queue with a stepper editor for the selected
-    /// segment, kept in sync with a raw program text field. XML: Config/XUi_InGame (window group "tbmWindow").
+    /// segment, kept in sync with a raw program text field. XML: the shared template tbmCarrierPanel (Config/XUi_InGame/templates.xml), hosted by the laptop or a machine's terminal.
     /// </summary>
     [Preserve]
     public class XUiC_TbmWindow : TbmPanelBase
@@ -25,18 +25,10 @@ namespace TunnelBoringMod
         private Vector3i consolePos;
         private int carrierId; // 0 = a console block; else the entity id of the TBM carrier
         private EntityPlayerLocal opener;
-        private bool attached; // the panel is showing a machine: always true in the laptop, between OnOpen and OnClose in its own window
+        private bool attached; // the panel is showing a machine (set by Attach)
 
         private readonly List<Segment> segs = new List<Segment>();
         private string lastText = "";
-
-        // The one hand-over from the static Open to the window's OnOpen (the window is opened by name, so it cannot be given arguments).
-        private static bool pendingSet;
-        private static Vector3i pendingPos;
-        private static int pendingCarrier;
-        private static EntityPlayerLocal pendingOpener;
-
-        private bool hosted;                              // this panel is inside the laptop (the Carriers app), not its own window
 
         /// <summary>The entity id of the carrier the panel works on (0 = a console block).</summary>
         public int CarrierId { get { return carrierId; } }
@@ -56,7 +48,7 @@ namespace TunnelBoringMod
             base.Cleanup();
         }
 
-        /// <summary>The laptop's Carriers app points the panel it holds at a carrier (the panel is never opened or closed there, so this is its OnOpen).</summary>
+        /// <summary>A host (the laptop's Carriers app, a machine's terminal) points the panel it holds at a carrier. The panel is never opened or closed itself, so this is its OnOpen.</summary>
         public void Attach(EntityPlayerLocal player, EntityVehicle vehicle)
         {
             carrierId = vehicle.entityId;
@@ -139,35 +131,15 @@ namespace TunnelBoringMod
             }
         }
 
-        public static void OpenCarrier(EntityPlayerLocal player, EntityVehicle vehicle)
-        {
-            Open(player, new Vector3i(vehicle.position), vehicle.entityId);
-        }
-
-        public static void Open(EntityPlayerLocal player, Vector3i pos, int carrier = 0)
-        {
-            pendingSet = true;
-            pendingPos = pos;
-            pendingCarrier = carrier;
-            pendingOpener = player;
-            var ui = LocalPlayerUI.GetUIForPlayer(player);
-            if (ui != null)
-            {
-                ui.windowManager.Open("tbmWindow", true);
-            }
-        }
-
         public override void Init()
         {
             base.Init();
-            hosted = Host.ManagesPanel;
-
             CarrierQueue.Queued += OnQueued;
 
-            routeRows = new RowList(6 + Host.ListIdOffset, 6, RouteRows, () => sel, n => Select(n));
+            routeRows = new RowList(7, 6, RouteRows, () => sel, n => Select(n));
             routeRows.Wire(this, () => { routeRows.Refresh(); RefreshBindings(); });
             routeRows.Refresh();
-            presetRows = new RowList(8 + Host.ListIdOffset, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
+            presetRows = new RowList(9, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
             {
                 var order = PresetOrder();
                 if (n >= 0 && n < order.Count)
@@ -415,34 +387,6 @@ namespace TunnelBoringMod
             Hook("btnHNewer", () => { histPage = Math.Max(0, histPage - 1); RefreshBindings(); });
             Hook("btnHOlder", () => { histPage++; RefreshBindings(); });
             Hook("btnClose", () => Host.RequestClose());
-        }
-
-        public override void OnClose()
-        {
-            base.OnClose();
-            if (!hosted)
-            {
-                attached = false;
-                XUiC_TbmLaptop.PanelClosed();
-            }
-        }
-
-        public override void OnOpen()
-        {
-            base.OnOpen();
-            if (!hosted)
-            {
-                if (pendingSet)
-                {
-                    pendingSet = false;
-                    carrierId = pendingCarrier;
-                    consolePos = pendingPos;
-                    opener = pendingOpener;
-                }
-
-                attached = true;
-                LoadForCarrier();
-            }
         }
 
         private void LoadForCarrier()

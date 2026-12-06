@@ -49,9 +49,9 @@ namespace TunnelBoringMod
                 return; // typing in a text field
             }
 
-            if (ui.windowManager.IsWindowOpen("tbmWindow"))
+            if (ui.windowManager.IsWindowOpen(XUiC_TbmUnit.Group))
             {
-                ui.windowManager.Close("tbmWindow");
+                ui.windowManager.Close(XUiC_TbmUnit.Group);
                 return;
             }
 

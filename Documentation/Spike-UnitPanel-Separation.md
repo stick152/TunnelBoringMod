@@ -129,6 +129,11 @@ A panel is given its host and a machine; it never looks upward and never opens w
 - Removed elsewhere: `UnitSkin.cs`; `LaptopWindows.Unit`, `UnitId`, `UnitName`, `UnitApp`; the unit checks in `LaptopZoom` and `RowList`; the `grpBezel` block and ten `visible="{tbmnotunit}"` attributes in `windows.xml` (the desktop, taskbar and window buttons are simply always shown).
 - Still open: retire `windowTbm` (console blocks open it), remove `ListIdOffset` and `TbmPanelBase.Find` with it, the housing look (soft keys, LEDs), the `XUiC_TbmLaptop.PanelClosed` return flow of the standalone window.
 
+## Step 6 result: `windowTbm` is retired (2026-12-06, built, untested in game)
+- Deleted: the `windowTbm` window and its `tbmWindow` window group; `XUiC_TbmWindow.Open`, `OpenCarrier`, the `pending*` hand-over, `hosted`, and its `OnOpen` and `OnClose`; `WindowHost`, `IPanelHost.ManagesPanel` and `ListIdOffset` (the row ids are the template's 7 and 9); the laptop's `PanelClosed`, `ReturnHere` and `Tick` (nothing ever set `ReturnHere`).
+- Console blocks: every console is a shaft digger (the block registers itself on add and load), so the terminal needs no console mode; I built one by mistake and removed it. On a remote client the digger registry is empty, so PROGRAM says the digger is not known there (the open remote-client item). The P key and the map's project view close the terminal instead of the old window. `XUiC_TbmWindow` still carries the carrier-id-0 and `consolePos` case (dead now), left for a later cleanup.
+- Kept: `TbmPanelBase.Find` still searches ancestors (the carrier settings page sits outside the panel in both hosts).
+
 ## Risks and unknowns
 - **XUi sharing (step 1)** decides how much DRY is possible in XML.
 - **Behaviour regressions** in a 1900-line controller; the user play-tests each slice, so steps 3–5 each ship as a slice, not one big change.

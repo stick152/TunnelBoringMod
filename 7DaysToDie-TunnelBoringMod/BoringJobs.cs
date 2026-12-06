@@ -1566,7 +1566,7 @@ namespace TunnelBoringMod
 
         public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0, int size = 0, int tunnel = 0)
         {
-            if (!(world.GetBlock(pos).Block is BlockTunnelBoringConsole))
+            if (!(world.GetBlock(pos).Block is BlockShaftDigger))
             {
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Start rejected: no console at {pos}");
                 return;
@@ -2446,7 +2446,7 @@ namespace TunnelBoringMod
                 job.MissingTicks = 0;
                 CarrierDrive.Bind(job, carrier);
             }
-            else if (!(consoleBv.Block is BlockTunnelBoringConsole))
+            else if (!(consoleBv.Block is BlockShaftDigger))
             {
                 var belowPos = new Vector3i(pos.x, pos.y - 1, pos.z);
                 Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: console missing at {pos}; block there: {(consoleBv.isair ? "air" : consoleBv.Block.GetBlockName())}; below: {(world.GetChunkFromWorldPos(belowPos) == null ? "unloaded" : world.GetBlock(belowPos).isair ? "air" : world.GetBlock(belowPos).Block.GetBlockName())}; support voxels placed so far: {job.SupportBlocks}");
@@ -2568,7 +2568,7 @@ namespace TunnelBoringMod
                                     }
 
                                     var rbv = world.GetBlock(rc);
-                                    if (IsSolidGround(rbv) && !(rbv.Block is BlockTunnelBoringConsole) && !IsLiningBlock(rbv) && (rbv.Block.blockMaterial == null || rbv.Block.blockMaterial.id != "Mbedrock"))
+                                    if (IsSolidGround(rbv) && !(rbv.Block is BlockShaftDigger) && !IsLiningBlock(rbv) && (rbv.Block.blockMaterial == null || rbv.Block.blockMaterial.id != "Mbedrock"))
                                     {
                                         room.Add(new BlockChangeInfo(rc, BlockValue.Air, MarchingCubes.DensityAir));
                                     }
@@ -3334,7 +3334,7 @@ namespace TunnelBoringMod
                             }
 
                             var bv = world.GetBlock(cell);
-                            if (bv.Block is BlockTunnelBoringConsole || IsLiningBlock(bv) || IsSolidGround(bv))
+                            if (bv.Block is BlockShaftDigger || IsLiningBlock(bv) || IsSolidGround(bv))
                             {
                                 continue;
                             }
@@ -3358,14 +3358,14 @@ namespace TunnelBoringMod
                         if (!(l == job.LadderL && u == 1))
                         {
                             var under = ShaftCell(center, face, l, u, capY - 1); // solid blocks for the plates to lie on
-                            if (world.GetChunkFromWorldPos(under) != null && !(world.GetBlock(under).Block is BlockTunnelBoringConsole))
+                            if (world.GetChunkFromWorldPos(under) != null && !(world.GetBlock(under).Block is BlockShaftDigger))
                             {
                                 changes.Add(new BlockChangeInfo(under, cube, MarchingCubes.DensityAir));
                             }
                         }
 
                         var cell = ShaftCell(center, face, l, u, capY);
-                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockTunnelBoringConsole)
+                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockShaftDigger)
                         {
                             continue;
                         }
@@ -3539,7 +3539,7 @@ namespace TunnelBoringMod
             }
 
             var list = new List<BlockChangeInfo>();
-            if (world.GetChunkFromWorldPos(job.ConsolePos) != null && world.GetBlock(job.ConsolePos).Block is BlockTunnelBoringConsole)
+            if (world.GetChunkFromWorldPos(job.ConsolePos) != null && world.GetBlock(job.ConsolePos).Block is BlockShaftDigger)
             {
                 list.Add(new BlockChangeInfo(job.ConsolePos, BlockValue.Air, MarchingCubes.DensityAir));
             }
@@ -3681,7 +3681,7 @@ namespace TunnelBoringMod
 
             var shaftCentre = ShaftCell(pos, bestSide, 0, dist, pos.y);
             var lining = seg.ManLining >= 0 ? seg.ManLining : parent.BaseLining;
-            var consoleBv = Block.GetBlockValue("tbmConsole"); // the shaft drill is a console block (the tunnel machine may be a carrier)
+            var consoleBv = Block.GetBlockValue("tbmShaftDigger"); // the shaft drill is a shaft digger block (the tunnel machine may be a carrier)
             var changes = new List<BlockChangeInfo>();
             for (var k = 2; k <= dist - 2; k++)
             {
@@ -4029,7 +4029,7 @@ namespace TunnelBoringMod
                         foreach (var c in new[] { lower, upper })
                         {
                             var bv = world.GetBlock(c);
-                            if (IsBedrock(bv) || bv.Block is BlockTunnelBoringConsole)
+                            if (IsBedrock(bv) || bv.Block is BlockShaftDigger)
                             {
                                 stop = true;
                             }
@@ -4181,7 +4181,7 @@ namespace TunnelBoringMod
                         }
 
                         var ibv = world.GetBlock(ic);
-                        if (IsSolidGround(ibv) && !(ibv.Block is BlockTunnelBoringConsole) && !IsLiningBlock(ibv))
+                        if (IsSolidGround(ibv) && !(ibv.Block is BlockShaftDigger) && !IsLiningBlock(ibv))
                         {
                             order.Add(ic);
                             changes[ic] = new BlockChangeInfo(ic, BlockValue.Air, MarchingCubes.DensityAir);
@@ -4250,7 +4250,7 @@ namespace TunnelBoringMod
                         }
 
                         var bv = world.GetBlock(cell);
-                        var skirt = capY != int.MinValue && y > GroundTop(world, cell.x, cell.z) && !(bv.Block is BlockTunnelBoringConsole);
+                        var skirt = capY != int.MinValue && y > GroundTop(world, cell.x, cell.z) && !(bv.Block is BlockShaftDigger);
                         if (y > top && !skirt)
                         {
                             continue; // cover layer: only the downhill side is filled, so the lid has neighbours to hang from
@@ -4319,7 +4319,7 @@ namespace TunnelBoringMod
                             }
 
                             var dbv = world.GetBlock(dc);
-                            if (dbv.isair || (dbv.Block.blockMaterial != null && dbv.Block.blockMaterial.id == "Mbedrock") || dbv.Block is BlockTunnelBoringConsole)
+                            if (dbv.isair || (dbv.Block.blockMaterial != null && dbv.Block.blockMaterial.id == "Mbedrock") || dbv.Block is BlockShaftDigger)
                             {
                                 continue;
                             }
@@ -4436,7 +4436,7 @@ namespace TunnelBoringMod
                         if (!(l == job.LadderL && u == 1))
                         {
                             var under = ShaftCell(center, face, l, u, capY - 1); // solid blocks for the plates to lie on
-                            if (world.GetChunkFromWorldPos(under) != null && !(world.GetBlock(under).Block is BlockTunnelBoringConsole) && (!capBuilt || world.GetBlock(under).isair))
+                            if (world.GetChunkFromWorldPos(under) != null && !(world.GetBlock(under).Block is BlockShaftDigger) && (!capBuilt || world.GetBlock(under).isair))
                             {
                                 if (!changes.ContainsKey(under))
                                 {
@@ -4448,7 +4448,7 @@ namespace TunnelBoringMod
                         }
 
                         var cell = ShaftCell(center, face, l, u, capY);
-                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockTunnelBoringConsole || (capBuilt && !world.GetBlock(cell).isair))
+                        if (world.GetChunkFromWorldPos(cell) == null || world.GetBlock(cell).Block is BlockShaftDigger || (capBuilt && !world.GetBlock(cell).isair))
                         {
                             continue; // when the stage-built cap already stands, only the hole the machine left is filled
                         }

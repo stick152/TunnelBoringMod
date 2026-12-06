@@ -147,7 +147,7 @@ namespace TunnelBoringMod
 
             foreach (var d in All.ToArray())
             {
-                if (world.GetChunkFromWorldPos(d.Pos) != null && !(world.GetBlock(d.Pos).Block is BlockTunnelBoringConsole))
+                if (world.GetChunkFromWorldPos(d.Pos) != null && !(world.GetBlock(d.Pos).Block is BlockShaftDigger))
                 {
                     Unregister(d.Pos);
                 }

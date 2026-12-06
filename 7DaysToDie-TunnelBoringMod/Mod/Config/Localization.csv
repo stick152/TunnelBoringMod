@@ -1,9 +1,9 @@
 Key,File,Type,UsedInMainMenu,NoTranslate,english
-tbmConsole,blocks,Block,,,Tunnel Boring Console
-tbmConsoleDesc,blocks,Block,,,"Prototype boring machine: digs a 3x3 tunnel along a chosen program, carrying the console with it."
+tbmShaftDigger,blocks,Block,,,Shaft Digger
+tbmShaftDiggerDesc,blocks,Block,,,"Prototype shaft digger (a stand-in until its real design): digs shafts down from a program set on its terminal or the laptop."
 blockcommand_tbmStart,UI,Radial blockcommand,,,Start Boring
 blockcommand_tbmStop,UI,Radial blockcommand,,,Stop Boring
-tbmConsolePrompt,UI,HUD,,,Press {0} to operate {1}
+tbmShaftDiggerPrompt,UI,HUD,,,Press {0} to operate {1}
 blockcommand_tbmTake,UI,Radial blockcommand,,,Pick Up
 blockcommand_tbmProgram,UI,Radial blockcommand,,,Program Window
 tbmLining,blocks,Block,,,Boring Machine Lining

@@ -1,10 +1,10 @@
 <configs>
 	<append xpath="/blocks">
-		<!-- Phase 1 stand-in: a vanilla control panel with our block class (see BlockTunnelBoringConsole). -->
-		<block name="tbmConsole">
+		<!-- Stand-in for the stand-alone shaft digger (no real model or recipe yet): a vanilla control panel with our block class (see BlockShaftDigger). -->
+		<block name="tbmShaftDigger">
 			<property name="Extends" value="controlPanelBase01"/>
-			<property name="Class" value="TunnelBoringMod.TunnelBoringConsole, TunnelBoringMod"/>
-			<property name="DescriptionKey" value="tbmConsoleDesc"/>
+			<property name="Class" value="TunnelBoringMod.ShaftDigger, TunnelBoringMod"/>
+			<property name="DescriptionKey" value="tbmShaftDiggerDesc"/>
 			<property name="CustomIcon" value="controlPanelBase01"/>
 			<property name="CanPickup" value="true"/>
 			<property name="CreativeMode" value="Player"/>

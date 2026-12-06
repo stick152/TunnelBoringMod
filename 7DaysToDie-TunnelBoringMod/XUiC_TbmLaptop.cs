@@ -26,9 +26,7 @@ namespace TunnelBoringMod
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
 
         // The laptop as a host of the machine panels (the carrier panel in its Carriers app, the shaft panel in its Shafts app).
-        bool IPanelHost.ManagesPanel { get { return true; } }
 
-        int IPanelHost.ListIdOffset { get { return 1; } }
 
         bool IPanelHost.IsShown(PanelKind kind)
         {
@@ -160,36 +158,6 @@ namespace TunnelBoringMod
         private string armedKey = "";
         private float armedUntil;
         private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey;
-
-        /// <summary>Set when the carrier panel was opened from here: closing it opens the laptop again (on the Carriers tab, with that carrier chosen).</summary>
-        public static bool ReturnHere;
-        private static int reopenAt = -1;
-
-        /// <summary>Called by the carrier panel as it closes. The laptop opens a frame later: a window is not opened from inside another one's close.</summary>
-        public static void PanelClosed()
-        {
-            if (ReturnHere)
-            {
-                ReturnHere = false;
-                reopenAt = Time.frameCount + 1;
-            }
-        }
-
-        public static void Tick()
-        {
-            if (reopenAt < 0 || Time.frameCount < reopenAt)
-            {
-                return;
-            }
-
-            reopenAt = -1;
-            var player = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
-            if (player != null && !player.IsDead())
-            {
-                LaptopWindows.Show(1);
-                player.PlayerUI.windowManager.Open(Group, true);
-            }
-        }
 
         /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
         private static bool FullOn { get { return LaptopWindows.Open[2] && !LaptopWindows.Min[2] && !LaptopWindows.Settings[2] && LaptopWindows.DroneFull; } }

@@ -4,7 +4,7 @@ using UnityEngine.Scripting;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// A machine's on-device terminal: its own window (windowTbmUnit) in a plain industrial housing, showing the machine's panel for that one machine and no other.
+    /// A machine's on-device terminal (a carrier or a shaft digger): its own window (windowTbmUnit) in a plain industrial housing, showing the machine's panel for that one machine and no other.
     /// It is a host for the panel (IPanelHost) and knows nothing of the laptop. It opens only while the player is at the unit, and closes when they walk away.
     /// Hosts the carrier panel or the shaft digger panel (one window; the one not in use is hidden). XML: Config/XUi_InGame (window group "tbmUnit"; the panel is the shared template tbmCarrierPanel).
     /// </summary>
@@ -18,7 +18,6 @@ namespace TunnelBoringMod
         private static bool pendingDigger;
         private static int pendingId;
         private static EntityPlayerLocal pendingPlayer;
-
         private bool digger;             // the terminal of a shaft digger (else of a carrier)
         private int carrierId;           // the carrier's entity id, or the digger's id
         private EntityPlayerLocal player;
@@ -201,10 +200,6 @@ namespace TunnelBoringMod
         }
 
         // The terminal as a host of the machine panel.
-        bool IPanelHost.ManagesPanel { get { return true; } }
-
-        int IPanelHost.ListIdOffset { get { return 1; } }
-
         bool IPanelHost.IsShown(PanelKind kind)
         {
             return kind == (digger ? PanelKind.Digger : PanelKind.Carrier); // the other panel in the window is hidden

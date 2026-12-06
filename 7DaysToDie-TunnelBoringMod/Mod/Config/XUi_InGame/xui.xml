@@ -1,8 +1,5 @@
 <configs>
 	<append xpath="/xui">
-		<window_group name="tbmWindow" defaultselected="txtProgram">
-			<window name="windowTbm" />
-		</window_group>
 		<window_group name="tbmHelp" defaultselected="btnTopic0">
 			<window name="windowTbmHelp" />
 		</window_group>

@@ -99,7 +99,7 @@ namespace TunnelBoringMod
             pendingZ = z;
             pendingZoom = (float)Math.Max(0.7, Math.Min(6.15, extent * PixelsPerMetre / 560.0));
             pending = true;
-            xui.playerUI.windowManager.Close("tbmWindow");
+            xui.playerUI.windowManager.Close(XUiC_TbmUnit.Group);
             XUiC_WindowSelector.OpenSelectorAndWindow(xui.playerUI.entityPlayer, "map"); // the way the game opens it: the paging bar and the map together
             return true;
         }

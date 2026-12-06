@@ -49,7 +49,7 @@ namespace TunnelBoringMod
 
         private IPanelHost host;
 
-        /// <summary>What shows this panel (see <see cref="IPanelHost"/>): the nearest ancestor that is a host, else a window of its own.</summary>
+        /// <summary>What shows this panel (see <see cref="IPanelHost"/>): the nearest ancestor that is a host (the laptop or a machine's terminal).</summary>
         protected IPanelHost Host
         {
             get
@@ -59,11 +59,6 @@ namespace TunnelBoringMod
                     for (var c = Parent; c != null && host == null; c = c.Parent)
                     {
                         host = c as IPanelHost;
-                    }
-
-                    if (host == null)
-                    {
-                        host = new WindowHost(this);
                     }
                 }
 

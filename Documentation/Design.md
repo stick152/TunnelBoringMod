@@ -80,7 +80,7 @@ Window layout is XML (mod `Config/XUi_InGame/windows.xml` + `xui.xml` appends) w
 Decompiled source lives outside the repo: `C:\Users\edwar\repo\_decompiled\Assembly-CSharp\` (ilspycmd; regenerate with `ilspycmd -p -o <dir> Assembly-CSharp.dll`).
 
 - **Block class lookup:** `ReflectionHelpers.GetTypeWithPrefix("Block", name)` tries `Block<name>` then raw `<name>` via `Type.GetType`,
-  so `<property name="Class" value="TunnelBoringMod.TunnelBoringConsole, TunnelBoringMod"/>` -> class `TunnelBoringMod.BlockTunnelBoringConsole` (namespace required). No `[Preserve]` needed for mod types.
+  so `<property name="Class" value="TunnelBoringMod.ShaftDigger, TunnelBoringMod"/>` -> class `TunnelBoringMod.BlockShaftDigger` (namespace required). No `[Preserve]` needed for mod types.
 - **Activation:** `Block.OnBlockActivated(string cmd, World, pos, BlockValue, EntityPlayerLocal)` runs on the *client* that interacted.
   Commands come from `GetBlockActivationCommands`/`HasBlockActivationCommands`. Vanilla switches just call `SetBlockRPC` from there.
 - **Client -> server:** define a `NetPackage` subclass in our assembly (read/write/ProcessPackage, `PackageDirection`).
