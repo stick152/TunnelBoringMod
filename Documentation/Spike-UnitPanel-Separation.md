@@ -117,6 +117,18 @@ A panel is given its host and a machine; it never looks upward and never opens w
 3. Checked by script that every control id the two panel controllers look up now exists in the shared blocks, apart from ones built from a prefix (rows, history buttons, compass) and digger-only ones the segment mode never asks for.
 - Backups before these fixes: `/tmp/windows.pre-machine.xml`, `/tmp/templates.pre-machine.xml` (temporary).
 
+## Step 5a result: digger terminal (2026-12-06, built, not play-tested)
+- `pnlShaft` (97 lines) moved into the template `tbmDiggerPanel` (params `pos`, `depth`); the laptop's Shafts app instantiates it where it was.
+- One terminal window serves both machines: `windowTbmUnit` holds the carrier block and the digger block, each in a wrapper shown by `{tbmunitcar}` / `{tbmunitdig}`; the SET button and gear show only for the carrier. `XUiC_TbmUnit` has `OpenCarrier` and `OpenDigger`, picks the title, attaches the right panel, checks the machine is still there and within 12 m, and answers `IsShown(kind)` for the panel in use only.
+- `XUiC_TbmLaptop.OpenDiggerPanel` without a laptop opens the digger terminal. Nothing opens the laptop's unit mode any more; it is dead code, deleted in the next step.
+- The terminal reaches diggers through `ShaftDiggers.ById` (host and single player, as the laptop does; a remote client has no registry, as before).
+- Backups: `windows.pre-digger.xml`, `templates.pre-digger.xml` in the Windows temp folder.
+
+## Step 5b result: the laptop's unit mode is deleted (2026-12-06, built, play-tested only in that the terminals open)
+- Removed from `XUiC_TbmLaptop`: `OpenUnit`, `UnitTick`, `FitUnitWindow`, the unit constants and `unitSkinned`, the unit blocks in `OnClose` and `Update`, the carrier and digger list filters, and the bindings `tbmunit`, `tbmnotunit`, `tbmunitname`. `OnClose` had nothing else, so its override is gone.
+- Removed elsewhere: `UnitSkin.cs`; `LaptopWindows.Unit`, `UnitId`, `UnitName`, `UnitApp`; the unit checks in `LaptopZoom` and `RowList`; the `grpBezel` block and ten `visible="{tbmnotunit}"` attributes in `windows.xml` (the desktop, taskbar and window buttons are simply always shown).
+- Still open: retire `windowTbm` (console blocks open it), remove `ListIdOffset` and `TbmPanelBase.Find` with it, the housing look (soft keys, LEDs), the `XUiC_TbmLaptop.PanelClosed` return flow of the standalone window.
+
 ## Risks and unknowns
 - **XUi sharing (step 1)** decides how much DRY is possible in XML.
 - **Behaviour regressions** in a 1900-line controller; the user play-tests each slice, so steps 3–5 each ship as a slice, not one big change.

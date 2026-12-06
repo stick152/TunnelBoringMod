@@ -338,7 +338,7 @@
 		</window>
 		<window name="windowTbmLaptop" width="720" height="606" pos="-360, 300" controller="TunnelBoringMod.TbmLaptop, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
 			<sprite globalopacitymod="0" name="fitRef" depth="0" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,1" type="sliced" />
-				<rect name="grpDesktop" depth="2" pos="0,0" width="720" height="606" visible="{tbmnotunit}">
+				<rect name="grpDesktop" depth="2" pos="0,0" width="720" height="606">
 					<sprite globalopacitymod="0" name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 					<rect name="grpIc0" depth="3" pos="14,-42" width="84" height="64">
 						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="ui_game_symbol_quest" color="255,255,255,255" />
@@ -501,10 +501,10 @@
 				<sprite globalopacitymod="0" name="hitWin1" depth="6" pos="0,0" width="626" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
 				<simplebutton name="btnAppSet1" depth="4" pos="698,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<texture name="icoSet1" depth="6" pos="704,-9" width="24" height="24" />
-				<simplebutton name="btnAppMin1" visible="{tbmnotunit}" depth="4" pos="742,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="751,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" visible="{tbmnotunit}" />
-				<simplebutton name="btnAppMax1" visible="{tbmnotunit}" depth="4" pos="786,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="796,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" visible="{tbmnotunit}" />
+				<simplebutton name="btnAppMin1" depth="4" pos="742,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="751,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax1" depth="4" pos="786,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="796,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose1" depth="4" pos="834,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body1" pos="0,-46" height="658" depth="1">
 					<sprite globalopacitymod="0" depth="9" pos="0,0" width="880" height="658" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
@@ -835,10 +835,10 @@
 				<sprite globalopacitymod="0" depth="1" pos="0,0" width="880" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle7}" />
 				<sprite globalopacitymod="0" name="hitWin7" depth="6" pos="0,0" width="626" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
-				<simplebutton name="btnAppMin7" visible="{tbmnotunit}" depth="4" pos="742,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="751,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" visible="{tbmnotunit}" />
-				<simplebutton name="btnAppMax7" visible="{tbmnotunit}" depth="4" pos="786,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="796,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" visible="{tbmnotunit}" />
+				<simplebutton name="btnAppMin7" depth="4" pos="742,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="751,-24" width="18" height="3" sprite="menu_empty" color="232,226,212,255" type="sliced" />
+				<simplebutton name="btnAppMax7" depth="4" pos="786,-5" width="36" height="32" caption="" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="796,-13" width="16" height="14" sprite="menu_empty3px" color="232,226,212,255" type="sliced" fillcenter="false" />
 				<simplebutton name="btnAppClose7" depth="4" pos="834,-5" width="38" height="32" caption="X" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<rect name="body7" pos="0,-46" height="658" depth="1">
 					<sprite globalopacitymod="0" depth="9" pos="0,0" width="880" height="658" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
@@ -895,103 +895,7 @@
 						<simplebutton name="btnRowUp2" depth="3" pos="14,-526" width="100" height="34" caption="^" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 						<simplebutton name="btnRowDn2" depth="3" pos="122,-526" width="100" height="34" caption="v" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 						<label name="lblRange2" depth="4" pos="14,-566" width="208" height="26" font_size="16" color="150,144,132,255" text="{tbmrange2}" />
-						<rect name="pnlShaft" controller="TunnelBoringMod.TbmShaftPanel, TunnelBoringMod" depth="3" pos="240,-12" width="616" height="620">
-							<label depth="4" pos="10,-8" width="596" height="30" font_size="24" color="214,160,40,255" text="{tbmshhead}" />
-							<label depth="4" pos="10,-60" width="596" height="60" font_size="20" visible="{tbmshnone}" text="No shaft digger is known. Place a console block (a shaft digger) in the world and it appears in the list." />
-							<simplebutton name="btnShTab1" depth="3" pos="10,-40" width="140" height="30" caption="LEVELS" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-							<simplebutton name="btnShTab2" depth="3" pos="156,-40" width="140" height="30" caption="SUPPLIES" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-							<simplebutton name="btnShTab3" depth="3" pos="302,-40" width="140" height="30" caption="HISTORY" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-							<rect name="grpShLevels" depth="3" pos="0,-76" width="616" height="270" visible="{tbmshpage1}">
-								<rect depth="3" pos="10,-52" width="290" height="30" visible="{tbmrs40}">
-									<simplebutton name="btnRow40" depth="3" pos="0,0" width="290" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-15" width="276" height="26" pivot="left" font_size="16" text="{tbmrt40}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="290" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh40}" />
-								</rect>
-								<rect depth="3" pos="10,-84" width="290" height="30" visible="{tbmrs41}">
-									<simplebutton name="btnRow41" depth="3" pos="0,0" width="290" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-15" width="276" height="26" pivot="left" font_size="16" text="{tbmrt41}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="290" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh41}" />
-								</rect>
-								<rect depth="3" pos="10,-116" width="290" height="30" visible="{tbmrs42}">
-									<simplebutton name="btnRow42" depth="3" pos="0,0" width="290" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-15" width="276" height="26" pivot="left" font_size="16" text="{tbmrt42}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="290" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh42}" />
-								</rect>
-								<rect depth="3" pos="10,-148" width="290" height="30" visible="{tbmrs43}">
-									<simplebutton name="btnRow43" depth="3" pos="0,0" width="290" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-15" width="276" height="26" pivot="left" font_size="16" text="{tbmrt43}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="290" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh43}" />
-								</rect>
-								<simplebutton name="btnRowUp4" depth="3" pos="10,-184" width="143" height="28" caption="^" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnRowDn4" depth="3" pos="157,-184" width="143" height="28" caption="v" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnLvAdd" depth="3" pos="10,-216" width="143" height="30" caption="ADD LEVEL" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnLvDel" depth="3" pos="157,-216" width="143" height="30" caption="REMOVE" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<label depth="4" pos="10,-250" width="290" height="20" font_size="15" color="150,144,132,255" text="{tbmrange4}" />
-								<label depth="4" pos="320,-52" width="290" height="150" font_size="17" color="176,170,156,255" visible="{tbmshnolvl}" text="No levels: the shaft digs to bedrock (or the surface). ADD LEVEL builds a station with a platform and exits, and the shaft then stops at its deepest level, unless the last level is set to bedrock or surface." />
-								<rect name="grpLvEdit" depth="3" pos="0,0" width="616" height="270" visible="{tbmshlvl}">
-								<label depth="4" pos="320,-54" width="110" height="28" font_size="18" text="Depth" />
-								<combobox depth="4" name="cbxLvDepth" pos="430,-52" width="180" height="32" type="ComboBoxInt" value_min="4" value_max="256" value_increment="1" value_wrap="true" />
-								<label depth="4" pos="320,-88" width="110" height="28" font_size="18" text="Exit(s)" />
-								<combobox depth="4" name="cbxLvSide" pos="430,-86" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
-								<label depth="4" pos="320,-122" width="110" height="28" font_size="18" text="Exit" />
-								<combobox depth="4" name="cbxLvExit" pos="430,-120" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-								<label depth="4" pos="320,-156" width="110" height="28" font_size="18" text="Hallway" />
-								<combobox depth="4" name="cbxLvHall" pos="430,-154" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="24" value_increment="1" value_wrap="false" />
-								<label depth="4" pos="320,-190" width="110" height="28" font_size="18" text="Door" />
-								<combobox depth="4" name="cbxLvDoor" pos="430,-188" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
-								<label depth="4" pos="320,-224" width="110" height="28" font_size="18" text="Lining" />
-								<combobox depth="4" name="cbxLvLining" pos="430,-222" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
-								</rect>
-							</rect>
-							<rect name="grpShWide" depth="3" pos="0,-76" width="616" height="270" visible="{tbmshpage1}">
-								<label depth="4" pos="10,-8" width="90" height="28" font_size="18" text="Direction" />
-								<combobox depth="4" name="cbxShDir" pos="100,-6" width="200" height="32" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-								<label depth="4" pos="320,-8" width="110" height="28" font_size="18" text="Shaft lining" />
-								<combobox depth="4" name="cbxShLining" pos="430,-6" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
-							</rect>
-							<rect name="grpShSupplies" depth="3" pos="0,-76" width="616" height="270" visible="{tbmshpage2}">
-								<label depth="4" pos="10,-8" width="596" height="250" font_size="19" text="{tbmshsupplies}" />
-							</rect>
-							<rect name="grpShHistory" depth="3" pos="0,-76" width="616" height="270" visible="{tbmshpage3}">
-								<rect depth="3" pos="10,-8" width="596" height="44" visible="{tbmrsa0}">
-									<simplebutton name="btnRowa0" depth="3" pos="0,0" width="596" height="44" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-22" width="580" height="40" pivot="left" font_size="15" text="{tbmrta0}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="596" height="44" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrha0}" />
-								</rect>
-								<rect depth="3" pos="10,-56" width="596" height="44" visible="{tbmrsa1}">
-									<simplebutton name="btnRowa1" depth="3" pos="0,0" width="596" height="44" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-22" width="580" height="40" pivot="left" font_size="15" text="{tbmrta1}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="596" height="44" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrha1}" />
-								</rect>
-								<rect depth="3" pos="10,-104" width="596" height="44" visible="{tbmrsa2}">
-									<simplebutton name="btnRowa2" depth="3" pos="0,0" width="596" height="44" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-22" width="580" height="40" pivot="left" font_size="15" text="{tbmrta2}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="596" height="44" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrha2}" />
-								</rect>
-								<rect depth="3" pos="10,-152" width="596" height="44" visible="{tbmrsa3}">
-									<simplebutton name="btnRowa3" depth="3" pos="0,0" width="596" height="44" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-									<label depth="4" pos="8,-22" width="580" height="40" pivot="left" font_size="15" text="{tbmrta3}" />
-									<sprite globalopacitymod="0" depth="5" pos="0,0" width="596" height="44" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrha3}" />
-								</rect>
-								<simplebutton name="btnRowUpa" depth="3" pos="10,-204" width="143" height="30" caption="^" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnRowDna" depth="3" pos="157,-204" width="143" height="30" caption="v" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnShHUndo" depth="3" pos="312,-204" width="143" height="30" caption="UNDO" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnShHRedo" depth="3" pos="463,-204" width="143" height="30" caption="REDO" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<label depth="4" pos="10,-240" width="290" height="22" font_size="15" color="150,144,132,255" text="{tbmrangea}" />
-								<label depth="4" pos="10,-90" width="596" height="60" font_size="18" color="176,170,156,255" text="{tbmshhistnote}" />
-							</rect>
-							<label depth="4" pos="10,-60" width="596" height="120" font_size="19" visible="{tbmshspawned}" text="{tbmshnote}" />
-							<label depth="4" pos="10,-352" width="596" height="58" font_size="19" visible="{tbmshhas}" text="{tbmshlive}" />
-							<sprite depth="3" pos="10,-416" width="596" height="6" sprite="menu_empty" color="25,23,20,255" type="sliced" visible="{tbmshhas}" />
-							<sprite depth="4" pos="10,-416" width="596" height="6" sprite="menu_empty" color="214,160,40,255" type="filled" fill="{tbmshprogress}" filldirection="horizontal" fillspritepad="true" visible="{tbmshhas}" />
-							<label depth="4" pos="10,-430" width="596" height="64" font_size="18" visible="{tbmshhas}" text="{tbmshcheck}" />
-							<rect name="grpShButtons" depth="3" pos="0,0" width="616" height="120" visible="{tbmshhas}">
-								<simplebutton name="btnShStart" depth="3" pos="10,-500" width="190" height="44" caption="START" font_size="28" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnShStop" depth="3" pos="208,-500" width="190" height="44" caption="STOP" font_size="28" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnShResume" depth="3" pos="406,-500" width="190" height="44" caption="RESUME" font_size="28" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
-								<simplebutton name="btnShClear" depth="3" pos="10,-550" width="290" height="38" caption="CLEAR" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-							</rect>
-						</rect>
+						<tbmDiggerPanel pos="240,-12" depth="3" />
 					</rect>
 				</rect>
 			</rect>
@@ -1015,19 +919,7 @@
 					<simplebutton name="btnFDesk" depth="4" pos="586,-480" width="142" height="40" caption="CLOSE APP" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="-14,-540" width="740" height="60" font_size="16" color="150,144,132,255" text="{tbmfollow}   |   {tbmzoom}" />
 				</rect>
-						<rect name="grpBezel" depth="5" pos="0,0" width="720" height="606" visible="{tbmunit}">
-				<sprite globalopacitymod="0" name="bzTop" depth="5" pos="-62,56" width="846" height="36" sprite="menu_empty" color="38,40,44,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzBot" depth="5" pos="-62,-619" width="846" height="56" sprite="menu_empty" color="38,40,44,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzLeft" depth="5" pos="-62,56" width="36" height="731" sprite="menu_empty" color="38,40,44,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzRight" depth="5" pos="748,56" width="36" height="731" sprite="menu_empty" color="38,40,44,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzEdgeT" depth="6" pos="-26,22" width="774" height="2" sprite="menu_empty" color="96,100,108,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzEdgeB" depth="6" pos="-26,-617" width="774" height="2" sprite="menu_empty" color="96,100,108,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzEdgeL" depth="6" pos="-28,22" width="2" height="641" sprite="menu_empty" color="96,100,108,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzEdgeR" depth="6" pos="748,22" width="2" height="641" sprite="menu_empty" color="96,100,108,255" type="sliced" />
-				<sprite globalopacitymod="0" name="bzLed" depth="7" pos="-14,-634" width="10" height="10" sprite="menu_empty" color="60,230,140,255" type="sliced" />
-				<label name="lblUnit" depth="7" pos="8,-630" width="700" height="24" font_size="18" color="190,194,200,255" text="{tbmunitname}" />
-			</rect>
-			<rect name="grpBar" depth="320" pos="-26,-619" width="774" height="29" visible="{tbmnotunit}">
+			<rect name="grpBar" depth="320" pos="-26,-619" width="774" height="29">
 				<sprite depth="0" pos="0,0" width="774" height="29" sprite="menu_empty" color="10,35,80,255" type="sliced" on_press="true" globalopacitymod="0" />
 				<sprite depth="1" pos="0,0" width="774" height="1" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" />
 				<simplebutton name="btnOs" depth="3" pos="3,-7" width="32" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -1307,10 +1199,15 @@
 			<sprite depth="1" pos="0,0" width="720" height="48" sprite="menu_empty" color="28,28,30,255" type="sliced" />
 			<label depth="3" pos="20,-8" width="620" height="32" font_size="22" color="255,176,0,255" text="{tbmunittitle}" />
 			<simplebutton name="btnUnitClose" depth="3" pos="664,-6" width="44" height="36" caption="X" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-			<simplebutton name="btnUnitSet" depth="3" pos="610,-6" width="46" height="36" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-			<texture name="icoUnitSet" depth="6" pos="621,-12" width="24" height="24" />
+			<simplebutton name="btnUnitSet" depth="3" pos="610,-6" width="46" height="36" caption="" visible="{tbmunitcar}" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+			<texture name="icoUnitSet" depth="6" pos="621,-12" width="24" height="24" visible="{tbmunitcar}" />
 			<sprite depth="1" pos="30,-62" width="660" height="672" sprite="menu_empty" color="0,0,0,255" type="sliced" />
-			<tbmCarrierPanel pos="40,-72" depth="3" />
+			<rect name="grpUnitCar" depth="0" pos="0,0" width="720" height="770" visible="{tbmunitcar}">
+				<tbmCarrierPanel pos="40,-72" depth="3" />
+			</rect>
+			<rect name="grpUnitDig" depth="0" pos="0,0" width="720" height="770" visible="{tbmunitdig}">
+				<tbmDiggerPanel pos="52,-72" depth="3" />
+			</rect>
 			<rect name="grpUnitSet" depth="60" pos="0,0" width="720" height="770" visible="{tbmunitset}">
 				<sprite globalopacitymod="0" depth="0" pos="30,-62" width="660" height="672" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
 				<sprite depth="1" pos="30,-62" width="660" height="672" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />

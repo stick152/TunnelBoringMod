@@ -6,7 +6,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// A machine's on-device terminal: its own window (windowTbmUnit) in a plain industrial housing, showing the machine's panel for that one machine and no other.
     /// It is a host for the panel (IPanelHost) and knows nothing of the laptop. It opens only while the player is at the unit, and closes when they walk away.
-    /// First slice: the carrier. XML: Config/XUi_InGame (window group "tbmUnit"; the panel is the shared template tbmCarrierPanel).
+    /// Hosts the carrier panel or the shaft digger panel (one window; the one not in use is hidden). XML: Config/XUi_InGame (window group "tbmUnit"; the panel is the shared template tbmCarrierPanel).
     /// </summary>
     [Preserve]
     public class XUiC_TbmUnit : XUiController, IPanelHost
@@ -15,24 +15,39 @@ namespace TunnelBoringMod
         private const float Reach = 12f;
 
         // The hand-over from OpenCarrier to OnOpen (the window is opened by name, so it cannot be given arguments).
-        private static int pendingCarrier;
+        private static bool pendingDigger;
+        private static int pendingId;
         private static EntityPlayerLocal pendingPlayer;
 
-        private int carrierId;
+        private bool digger;             // the terminal of a shaft digger (else of a carrier)
+        private int carrierId;           // the carrier's entity id, or the digger's id
         private EntityPlayerLocal player;
         private XUiC_TbmWindow panel;
+        private XUiC_TbmShaftPanel diggerPanel;
         private string title = "";
         private bool showSettings; // the machine settings page is over the panel
 
         /// <summary>Open the terminal of a carrier.</summary>
         public static void OpenCarrier(EntityPlayerLocal player, int entityId)
         {
+            Open(player, false, entityId);
+        }
+
+        /// <summary>Open the terminal of a shaft digger.</summary>
+        public static void OpenDigger(EntityPlayerLocal player, int diggerId)
+        {
+            Open(player, true, diggerId);
+        }
+
+        private static void Open(EntityPlayerLocal player, bool forDigger, int id)
+        {
             if (player == null)
             {
                 return;
             }
 
-            pendingCarrier = entityId;
+            pendingDigger = forDigger;
+            pendingId = id;
             pendingPlayer = player;
             if (!player.PlayerUI.windowManager.IsWindowOpen(Group))
             {
@@ -44,6 +59,7 @@ namespace TunnelBoringMod
         {
             base.Init();
             panel = GetChildById("pnlCarrier") as XUiC_TbmWindow;
+            diggerPanel = GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
             var close = GetChildById("btnUnitClose") as XUiC_SimpleButton;
             if (close != null)
             {
@@ -63,42 +79,96 @@ namespace TunnelBoringMod
                 set.OnPressed += (_, _2) => { showSettings = !showSettings; RefreshBindings(); };
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Unit terminal ready: panel {(panel != null ? "found" : "MISSING")}");
+            Log.Out($"[{TunnelBoringModApi.ModId}] Unit terminal ready: carrier panel {(panel != null ? "found" : "MISSING")}, digger panel {(diggerPanel != null ? "found" : "MISSING")}");
         }
 
         public override void OnOpen()
         {
             base.OnOpen();
-            carrierId = pendingCarrier;
+            digger = pendingDigger;
+            carrierId = pendingId;
             player = pendingPlayer;
-            var vehicle = Carrier();
-            if (panel == null || vehicle == null || player == null)
+            showSettings = false;
+            if (player == null || !Present(digger))
             {
                 RequestClose();
                 return;
             }
 
-            showSettings = false;
-            title = "CARRIER " + carrierId + "   ON-UNIT TERMINAL";
-            panel.Attach(player, vehicle);
+            if (digger)
+            {
+                title = "SHAFT DIGGER " + carrierId + "   ON-UNIT TERMINAL";
+                diggerPanel.Attach(ShaftDiggers.ById(carrierId));
+            }
+            else
+            {
+                title = "CARRIER " + carrierId + "   ON-UNIT TERMINAL";
+                panel.Attach(player, Carrier());
+            }
+
+            ShowPanels();
             RefreshBindings();
+        }
+
+        /// <summary>Show the panel in use and hide the other, directly (the bindings say the same; this does not wait for them).</summary>
+        private void ShowPanels()
+        {
+            SetVisible("grpUnitCar", !digger);
+            SetVisible("grpUnitDig", digger);
+        }
+
+        private void SetVisible(string id, bool on)
+        {
+            var c = GetChildById(id);
+            var v = c != null ? c.ViewComponent : null;
+            if (v != null)
+            {
+                v.IsVisible = on;
+            }
+            else
+            {
+                Log.Warning($"[{TunnelBoringModApi.ModId}] Unit terminal: no group '{id}' to show or hide");
+            }
         }
 
         public override void Update(float _dt)
         {
             base.Update(_dt);
-            var vehicle = Carrier();
-            if (vehicle == null || player == null)
+            if (player == null || !Present(digger))
             {
                 RequestClose();
                 return;
             }
 
-            if (Vector3.Distance(player.position, vehicle.position) > Reach)
+            if (Vector3.Distance(player.position, MachinePosition()) > Reach)
             {
                 GameManager.ShowTooltip(player, "You are too far from the unit's terminal.");
                 RequestClose();
             }
+        }
+
+        /// <summary>The machine is still there (and the panel for it is in the window).</summary>
+        private bool Present(bool forDigger)
+        {
+            if (forDigger)
+            {
+                var d = ShaftDiggers.ById(carrierId);
+                return diggerPanel != null && d != null && !d.Spawned;
+            }
+
+            return panel != null && Carrier() != null;
+        }
+
+        private Vector3 MachinePosition()
+        {
+            if (digger)
+            {
+                var d = ShaftDiggers.ById(carrierId);
+                return d != null ? new Vector3(d.Pos.x + 0.5f, d.Pos.y, d.Pos.z + 0.5f) : player.position;
+            }
+
+            var v = Carrier();
+            return v != null ? v.position : player.position;
         }
 
         private EntityVehicle Carrier()
@@ -112,6 +182,12 @@ namespace TunnelBoringMod
             if (bindingName == "tbmunittitle")
             {
                 value = title;
+                return true;
+            }
+
+            if (bindingName == "tbmunitcar" || bindingName == "tbmunitdig")
+            {
+                value = digger == (bindingName == "tbmunitdig") ? "true" : "false";
                 return true;
             }
 
@@ -131,7 +207,7 @@ namespace TunnelBoringMod
 
         bool IPanelHost.IsShown(PanelKind kind)
         {
-            return true;
+            return kind == (digger ? PanelKind.Digger : PanelKind.Carrier); // the other panel in the window is hidden
         }
 
         public void RequestClose()

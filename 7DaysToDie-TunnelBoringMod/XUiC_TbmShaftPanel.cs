@@ -1111,7 +1111,7 @@ namespace TunnelBoringMod
                     value = digger != null ? "true" : "false";
                     return true;
                 case "tbmshnone":
-                    value = digger == null ? "true" : "false";
+                    value = digger == null && Shown ? "true" : "false"; // not while a host shows some other panel
                     return true;
                 case "tbmshedit":
                     value = digger != null && !digger.Spawned ? "true" : "false";
