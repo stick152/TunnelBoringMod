@@ -228,6 +228,12 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>Right-click on an app's taskbar button.</summary>
+        public void ShowBarCtx(int app)
+        {
+            ShowCtx(4, app);
+        }
+
         private void ShowCtx(int kind, int app)
         {
             float mx, my;
@@ -246,6 +252,10 @@ namespace TunnelBoringMod
                 case 1:
                     ctxText = app < LaptopWindows.Count ? new[] { "Open", "Hide from desktop", PinText(app) } : new[] { "Open", "Hide from desktop" };
                     break;
+                case 4: // a taskbar app button
+                    var state = !LaptopWindows.Open[app] ? "Open" : LaptopWindows.Min[app] ? "Restore" : LaptopWindows.TopVisible() == app ? "Minimize" : "Bring to front";
+                    ctxText = LaptopWindows.Open[app] ? new[] { state, PinText(app), "Close window" } : new[] { state, PinText(app) };
+                    break;
                 case 2:
                     ctxText = new[] { "Arrange icons", "Sort by name", "Snap to grid: " + (LaptopDesktop.Snap ? "ON" : "OFF") };
                     break;
@@ -256,7 +266,12 @@ namespace TunnelBoringMod
 
             var h = 8 + 30 * ctxText.Length;
             var x = Mathf.Clamp(mx, DeskLeft, DeskLeft + DeskW - 190f);
-            var y = Mathf.Clamp(my, DeskTop - DeskH + h, DeskTop);
+            var y = kind == 4 ? DeskTop - 639f + h : Mathf.Clamp(my, DeskTop - DeskH + h, DeskTop); // a taskbar menu opens upward from the bar (its top edge is at y = -619)
+            if (kind == 4)
+            {
+                x = Mathf.Clamp(mx - 10f, DeskLeft, DeskLeft + DeskW - 190f);
+            }
+
             if (ctxRect != null)
             {
                 ctxRect.Position = new Vector2i(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
@@ -303,6 +318,21 @@ namespace TunnelBoringMod
                     {
                         LaptopDesktop.SnapAll();
                     }
+                }
+            }
+            else if (kind == 4)
+            {
+                if (k == 0)
+                {
+                    if (LaptopWindows.Open[app]) { LaptopWindows.Taskbar(app); } else { LaptopWindows.Show(app); }
+                }
+                else if (k == 1)
+                {
+                    LaptopDesktop.Pinned[app] = !LaptopDesktop.Pinned[app];
+                }
+                else
+                {
+                    LaptopWindows.Close(app);
                 }
             }
             else if (k == 0)

@@ -20,7 +20,9 @@
 		     reading action and perk replaced by ours. -->
 		<item name="tbmLaptop">
 			<property name="Extends" value="bookFiremansAlmanacHeat"/>
-			<property name="CustomIcon" value="schematicMaster"/>
+			<property name="CustomIcon" value="decoLaptop"/>
+			<property name="ItemTypeIcon" value="computer"/>
+			<property name="AltItemTypeIcon" value="computer"/>
 			<property name="DescriptionKey" value="tbmLaptopDesc"/>
 			<property name="Unlocks" value=""/>
 			<property name="HandMeshfile" value="@:Entities/Commercial/laptopOpenPrefab.prefab"/>

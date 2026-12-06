@@ -184,6 +184,21 @@ namespace TunnelBoringMod
             return v == 0 ? "off" : "on";
         }
 
+        /// <summary>Right-click on a control or anything inside it (a button's click target may be a child).</summary>
+        private static void RightPressAll(XUiController c, Action action)
+        {
+            if (c == null)
+            {
+                return;
+            }
+
+            c.OnRightPress += (_, b) => action();
+            foreach (var child in c.Children)
+            {
+                RightPressAll(child, action);
+            }
+        }
+
         private void Press(string name, Action action)
         {
             ((XUiC_SimpleButton)GetChildById(name)).OnPressed += (_, _2) =>
@@ -910,6 +925,7 @@ namespace TunnelBoringMod
                 Press("btnAppClose" + i, () => LaptopWindows.Close(a));
                 Press("btnAppMin" + i, () => LaptopWindows.Min[a] = true);
                 Press("btnBar" + i, () => LaptopWindows.Taskbar(a));
+                RightPressAll(GetChildById("btnBar" + i), () => { if (desk != null) { desk.ShowBarCtx(a); RefreshBindings(); } });
                 Press("btnAppMax" + i, () =>
                 {
                     LaptopWindows.Max[a] = !LaptopWindows.Max[a];
