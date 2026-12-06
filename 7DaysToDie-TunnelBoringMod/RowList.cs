@@ -20,7 +20,8 @@ namespace TunnelBoringMod
             public float Progress;
         }
 
-        private static readonly RowList[] lists = new RowList[36];
+        // Each owner (a window or panel controller) has its own lists: two windows can hold the same list id at once, and must not read each other's rows or choice.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, RowList[]> registry = new System.Runtime.CompilerServices.ConditionalWeakTable<object, RowList[]>();
 
         public readonly int Id, Rows;
         private readonly Func<List<Row>> source;
@@ -42,14 +43,14 @@ namespace TunnelBoringMod
 
         public int Count { get { return data.Count; } }
 
-        public RowList(int id, int rows, Func<List<Row>> source, Func<int> getSel, Action<int> setSel)
+        public RowList(object owner, int id, int rows, Func<List<Row>> source, Func<int> getSel, Action<int> setSel)
         {
             Id = id;
             Rows = rows;
             this.source = source;
             this.getSel = getSel;
             this.setSel = setSel;
-            lists[id] = this;
+            registry.GetValue(owner, o => new RowList[36])[id] = this;
         }
 
         /// <summary>Hooks the row buttons and the scroll buttons in the controller's tree. <paramref name="changed"/> runs after any click.</summary>
@@ -138,8 +139,14 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Answers <c>tbmrs</c>, <c>tbmrt</c>, <c>tbmrh</c> and <c>tbmrp</c> bindings (seven characters: kind, list id, row digit), and <c>tbmrangeL</c>.</summary>
-        public static bool Binding(ref string value, string name)
+        public static bool Binding(object owner, ref string value, string name)
         {
+            RowList[] lists;
+            if (!registry.TryGetValue(owner, out lists))
+            {
+                lists = new RowList[36];
+            }
+
             if (name.Length == 9 && name.StartsWith("tbmrange", StringComparison.Ordinal))
             {
                 var rid = FromKey(name[8]);

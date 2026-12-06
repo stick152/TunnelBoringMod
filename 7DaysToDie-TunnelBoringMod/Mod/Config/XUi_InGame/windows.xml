@@ -915,14 +915,11 @@
 			</rect>
 		</window>
 		<!-- On-device terminal (spike): a machine's own panel in a plain industrial housing. The panel block is the shared template tbmCarrierPanel. -->
-		<window name="windowTbmUnit" width="720" height="770" pos="-360, 385" controller="TunnelBoringMod.TbmUnit, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
-			<sprite depth="0" pos="0,0" width="720" height="770" sprite="menu_empty" color="62,64,66,255" type="sliced" />
-			<sprite depth="1" pos="0,0" width="720" height="770" sprite="menu_empty3px" color="24,24,26,255" type="sliced" fillcenter="false" />
+		<window name="windowTbmUnit" width="720" height="820" pos="-360, 410" controller="TunnelBoringMod.TbmUnit, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+			<sprite depth="0" pos="0,0" width="720" height="820" sprite="menu_empty" color="62,64,66,255" type="sliced" />
+			<sprite depth="1" pos="0,0" width="720" height="820" sprite="menu_empty3px" color="24,24,26,255" type="sliced" fillcenter="false" />
 			<sprite depth="1" pos="0,0" width="720" height="48" sprite="menu_empty" color="28,28,30,255" type="sliced" />
 			<label depth="3" pos="20,-8" width="620" height="32" font_size="22" color="255,176,0,255" text="{tbmunittitle}" />
-			<simplebutton name="btnUnitClose" depth="3" pos="664,-6" width="44" height="36" caption="X" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-			<simplebutton name="btnUnitSet" depth="3" pos="610,-6" width="46" height="36" caption="" visible="{tbmunitcar}" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-			<texture name="icoUnitSet" depth="6" pos="621,-12" width="24" height="24" visible="{tbmunitcar}" />
 			<sprite depth="1" pos="30,-62" width="660" height="672" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 			<rect name="grpUnitCar" depth="0" pos="0,0" width="720" height="770" visible="{tbmunitcar}">
 				<tbmCarrierPanel pos="40,-72" depth="3" />
@@ -936,8 +933,19 @@
 				<label depth="2" pos="50,-80" width="620" height="30" font_size="22" color="255,176,0,255" text="MACHINE SETTINGS" />
 				<tbmCarrierMachine pos="40,-20" depth="2" />
 			</rect>
-			<sprite depth="3" pos="30,-746" width="12" height="12" sprite="menu_empty" color="60,230,140,255" type="sliced" />
-			<label depth="3" pos="50,-742" width="200" height="22" font_size="14" color="150,144,130,255" text="POWER" />
+			<!-- Bezel: four soft keys (F1 settings on a carrier, F4 exit; F2 and F3 are unused plates) and two LEDs. -->
+			<sprite depth="1" pos="0,-736" width="720" height="84" sprite="menu_empty" color="46,48,50,255" type="sliced" />
+			<sprite depth="2" pos="30,-744" width="150" height="38" sprite="menu_empty" color="24,24,26,255" type="sliced" />
+			<sprite depth="2" pos="200,-744" width="150" height="38" sprite="menu_empty" color="24,24,26,255" type="sliced" />
+			<sprite depth="2" pos="370,-744" width="150" height="38" sprite="menu_empty" color="24,24,26,255" type="sliced" />
+			<sprite depth="2" pos="540,-744" width="150" height="38" sprite="menu_empty" color="24,24,26,255" type="sliced" />
+			<simplebutton name="btnUnitSet" depth="3" pos="32,-746" width="146" height="34" caption="F1 SETTINGS" visible="{tbmunitcar}" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="255,176,0,255" hovered_font_color="255,200,80,255" bordercolor="0,0,0,255" />
+			<simplebutton name="btnUnitClose" depth="3" pos="542,-746" width="146" height="34" caption="F4 EXIT" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="255,176,0,255" hovered_font_color="255,200,80,255" bordercolor="0,0,0,255" />
+			<sprite depth="3" pos="30,-796" width="12" height="12" sprite="menu_empty" color="60,230,140,255" type="sliced" />
+			<label depth="3" pos="50,-792" width="100" height="22" font_size="14" color="150,144,130,255" text="POWER" />
+			<sprite depth="3" pos="170,-796" width="12" height="12" sprite="menu_empty" color="70,48,10,255" type="sliced" />
+			<sprite depth="4" pos="170,-796" width="12" height="12" sprite="menu_empty" color="255,176,0,255" type="sliced" visible="{tbmunitrun}" />
+			<label depth="3" pos="190,-792" width="100" height="22" font_size="14" color="150,144,130,255" text="RUN" />
 		</window>
 	</append>
 	<insertAfter xpath="/windows/window[@name='ingameMenu']/grid[@name='buttons']/simplebutton[@name='btnHelp']">

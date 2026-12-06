@@ -298,7 +298,7 @@ namespace TunnelBoringMod
 
             Hook("btnLvDel", OnRemoveLevel);
 
-            levelRows = new RowList(carrierMode ? 11 : 4, carrierMode ? 5 : 4, LevelRows, () => carrierMode ? RowIndex(StationSel) : levelSel, n => { if (carrierMode) { SetStation(RowIndex(n)); } else { levelSel = n; LoadLevel(); } });
+            levelRows = new RowList(this, carrierMode ? 11 : 4, carrierMode ? 5 : 4, LevelRows, () => carrierMode ? RowIndex(StationSel) : levelSel, n => { if (carrierMode) { SetStation(RowIndex(n)); } else { levelSel = n; LoadLevel(); } });
             levelRows.Wire(this, () => { levelRows.Refresh(); RefreshBindings(); });
         }
 
@@ -743,7 +743,7 @@ namespace TunnelBoringMod
             Hook("btnShTab3", () => SetTab(3));
             Hook("btnShHUndo", () => HistoryAct(false));
             Hook("btnShHRedo", () => HistoryAct(true));
-            histRows = new RowList(10, 4, HistoryRows, () => histSel, n => histSel = n);
+            histRows = new RowList(this, 10, 4, HistoryRows, () => histSel, n => histSel = n);
             histRows.Wire(this, () => { histRows.Refresh(); RefreshBindings(); });
         }
 
@@ -1044,7 +1044,7 @@ namespace TunnelBoringMod
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
             float progress;
-            if (RowList.Binding(ref value, bindingName))
+            if (RowList.Binding(this, ref value, bindingName))
             {
                 return true;
             }

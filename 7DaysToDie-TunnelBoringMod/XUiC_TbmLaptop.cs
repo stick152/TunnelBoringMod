@@ -703,7 +703,7 @@ namespace TunnelBoringMod
                 };
             }
 
-            allRows = new RowList(5, 7, AllRows, () => allSel, n => allSel = n);
+            allRows = new RowList(this, 5, 7, AllRows, () => allSel, n => allSel = n);
             allRows.Wire(this, () => { allRows.Refresh(); Captions(); RefreshBindings(); });
             allRows.Refresh();
             Press("btnAllGo", GoToItem);
@@ -714,7 +714,7 @@ namespace TunnelBoringMod
             btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
             btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
 
-            planRows = new RowList(0, 5, () => projView ? ProjectRows() : PlanRows(), () => projView ? ProjectIndex() : ProjectRecords.ActivePlan != null ? ProjectRecords.Plans.IndexOf(ProjectRecords.ActivePlan) : -1, n =>
+            planRows = new RowList(this, 0, 5, () => projView ? ProjectRows() : PlanRows(), () => projView ? ProjectIndex() : ProjectRecords.ActivePlan != null ? ProjectRecords.Plans.IndexOf(ProjectRecords.ActivePlan) : -1, n =>
             {
                 if (projView)
                 {
@@ -840,7 +840,7 @@ namespace TunnelBoringMod
             Press("btnPlanAlt", NextRoute);
             Press("btnPlanSurvey", () => { if (Selected() != null || SurveyFlight.Flying) { MapMenu.RunSurvey(xui); } });
             Press("btnPlanUse", () => { if (Selected() != null) { MapMenu.UseRoute(xui); } });
-            surveyRows = new RowList(3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
+            surveyRows = new RowList(this, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
             {
                 var list = SurveyedPlans();
                 if (n >= 0 && n < list.Count)
@@ -871,10 +871,10 @@ namespace TunnelBoringMod
                     RefreshBindings();
                 }
             });
-            carRows = new RowList(1, 8, CarrierRows, () => carrierSel, n => carrierSel = n);
+            carRows = new RowList(this, 1, 8, CarrierRows, () => carrierSel, n => carrierSel = n);
             carRows.Wire(this, () => { carRows.Refresh(); Captions(); RefreshBindings(); });
             carRows.Refresh();
-            shaftRows = new RowList(2, 8, ShaftRows, () => shaftSel, n => shaftSel = n);
+            shaftRows = new RowList(this, 2, 8, ShaftRows, () => shaftSel, n => shaftSel = n);
             shaftRows.Wire(this, () => { shaftRows.Refresh(); Captions(); RefreshBindings(); });
             shaftRows.Refresh();
             carPanel = GetChildById("pnlCarrier") as XUiC_TbmWindow;
@@ -1414,7 +1414,7 @@ namespace TunnelBoringMod
                 return true;
             }
 
-            if (RowList.Binding(ref value, bindingName))
+            if (RowList.Binding(this, ref value, bindingName))
             {
                 return true;
             }

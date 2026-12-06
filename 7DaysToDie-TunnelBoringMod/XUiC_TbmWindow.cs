@@ -136,10 +136,10 @@ namespace TunnelBoringMod
             base.Init();
             CarrierQueue.Queued += OnQueued;
 
-            routeRows = new RowList(7, 6, RouteRows, () => sel, n => Select(n));
+            routeRows = new RowList(this, 7, 6, RouteRows, () => sel, n => Select(n));
             routeRows.Wire(this, () => { routeRows.Refresh(); RefreshBindings(); });
             routeRows.Refresh();
-            presetRows = new RowList(9, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
+            presetRows = new RowList(this, 9, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
             {
                 var order = PresetOrder();
                 if (n >= 0 && n < order.Count)
@@ -1700,7 +1700,7 @@ namespace TunnelBoringMod
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
-            if (RowList.Binding(ref value, bindingName))
+            if (RowList.Binding(this, ref value, bindingName))
             {
                 return true;
             }

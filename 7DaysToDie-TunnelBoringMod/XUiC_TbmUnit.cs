@@ -25,6 +25,7 @@ namespace TunnelBoringMod
         private XUiC_TbmShaftPanel diggerPanel;
         private string title = "";
         private bool showSettings; // the machine settings page is over the panel
+        private bool running;      // the RUN lamp as last shown
 
         /// <summary>Open the terminal of a carrier.</summary>
         public static void OpenCarrier(EntityPlayerLocal player, int entityId)
@@ -63,13 +64,6 @@ namespace TunnelBoringMod
             if (close != null)
             {
                 close.OnPressed += (_, _2) => RequestClose();
-            }
-
-            var ico = GetChildById("icoUnitSet");
-            var tv = ico != null ? ico.ViewComponent as XUiV_Texture : null;
-            if (tv != null)
-            {
-                tv.Texture = PanelIcons.Cog();
             }
 
             var set = GetChildById("btnUnitSet") as XUiC_SimpleButton;
@@ -143,7 +137,19 @@ namespace TunnelBoringMod
             {
                 GameManager.ShowTooltip(player, "You are too far from the unit's terminal.");
                 RequestClose();
+                return;
             }
+
+            if (Running() != running)
+            {
+                RefreshBindings(); // the RUN LED
+            }
+        }
+
+        /// <summary>The RUN lamp: a carrier is boring. (A digger has no per-digger job lookup yet, so its lamp stays off.)</summary>
+        private bool Running()
+        {
+            return !digger && BoringJobs.CarrierRunning(carrierId);
         }
 
         /// <summary>The machine is still there (and the panel for it is in the window).</summary>
@@ -187,6 +193,13 @@ namespace TunnelBoringMod
             if (bindingName == "tbmunitcar" || bindingName == "tbmunitdig")
             {
                 value = digger == (bindingName == "tbmunitdig") ? "true" : "false";
+                return true;
+            }
+
+            if (bindingName == "tbmunitrun")
+            {
+                running = Running();
+                value = running ? "true" : "false";
                 return true;
             }
 
