@@ -43,7 +43,7 @@ namespace TunnelBoringMod
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
-        private bool Shown { get { return carrierMode ? LaptopWindows.Open[1] && !LaptopWindows.Min[1] : LaptopWindows.Open[7] && !LaptopWindows.Min[7]; } }
+        private bool Shown { get { return Host.IsShown(carrierMode ? PanelKind.Carrier : PanelKind.Digger); } }
 
         /// <summary>There is a shaft program to edit: a digger placed by hand, or (in a carrier panel) a manhole segment chosen in its route.</summary>
         private bool Editable { get { return carrierMode ? srcGet != null && srcGet().Length > 0 : digger != null && !digger.Spawned; } }
@@ -82,10 +82,22 @@ namespace TunnelBoringMod
             RefreshBindings();
         }
 
+        /// <summary>XML attribute mode="segment": the panel edits a manhole segment of a carrier's route (inside the carrier panel); the default edits a digger.</summary>
+        public override bool ParseAttribute(string _name, string _value)
+        {
+            if (_name == "mode")
+            {
+                carrierMode = _value == "segment";
+                return true;
+            }
+
+            return base.ParseAttribute(_name, _value);
+        }
+
         public override void Init()
         {
             base.Init();
-            carrierMode = GetChildById("cbxShDir") == null; // the copy inside the carrier panel has only the levels page
+            Log.Out($"[{TunnelBoringModApi.ModId}] Shaft panel: mode {(carrierMode ? "segment" : "digger")}, host {Host.GetType().Name}");
             if (!carrierMode)
             {
                 cbxDir = Int("cbxShDir");
@@ -413,7 +425,7 @@ namespace TunnelBoringMod
             return l != null && l.ExitOn(side) != null;
         }
 
-        /// <summary>A compass button is a switch: lit means an exit on that side. Switching one on chooses it (its hallway, door and lining show); the arrows beside the exit's name move between the exits there are.</summary>
+        /// <summary>A compass button is a switch: lit means an exit on that side. Clicking an unlit one adds the exit and chooses it (its hallway, door and lining show); clicking a lit one that is not chosen only chooses it; clicking the chosen one switches it off. The arrows beside the exit's name move between the exits there are.</summary>
         private void OnCompass(int side)
         {
             if (!StationFlag(1))
@@ -428,6 +440,13 @@ namespace TunnelBoringMod
                 cbxLvSide.Value = side;
                 cbxLvSide.UpdateLabel();
                 SetExit(side, true);
+            }
+            else if (sideSel != side)
+            {
+                // an exit that is on but not the chosen one: the first click only chooses it (its hallway, door and lining show); a second click switches it off
+                sideSel = side;
+                cbxLvSide.Value = side;
+                cbxLvSide.UpdateLabel();
             }
             else
             {

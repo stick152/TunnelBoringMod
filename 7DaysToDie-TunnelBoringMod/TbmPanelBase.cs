@@ -47,6 +47,30 @@ namespace TunnelBoringMod
             return (XUiC_ComboBoxInt)Find(name);
         }
 
+        private IPanelHost host;
+
+        /// <summary>What shows this panel (see <see cref="IPanelHost"/>): the nearest ancestor that is a host, else a window of its own.</summary>
+        protected IPanelHost Host
+        {
+            get
+            {
+                if (host == null)
+                {
+                    for (var c = Parent; c != null && host == null; c = c.Parent)
+                    {
+                        host = c as IPanelHost;
+                    }
+
+                    if (host == null)
+                    {
+                        host = new WindowHost(this);
+                    }
+                }
+
+                return host;
+            }
+        }
+
         /// <summary>A control of this panel, or one the panel uses that sits elsewhere in the window it is hosted in (the carrier settings page of the laptop).</summary>
         private XUiController Find(string name)
         {

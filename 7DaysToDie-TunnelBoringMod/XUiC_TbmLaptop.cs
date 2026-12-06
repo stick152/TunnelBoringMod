@@ -13,7 +13,7 @@ namespace TunnelBoringMod
     /// Layout and the plan for the rest: Design.md, "UI arrangement".
     /// </summary>
     [Preserve]
-    public class XUiC_TbmLaptop : XUiController
+    public class XUiC_TbmLaptop : XUiController, IPanelHost
     {
         public const string Group = "tbmLaptop";
         private const int Tabs = 6;
@@ -24,6 +24,27 @@ namespace TunnelBoringMod
         private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
         private TerminalMap map;                // the terminal map app (window 6)
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
+
+        // The laptop as a host of the machine panels (the carrier panel in its Carriers app, the shaft panel in its Shafts app).
+        bool IPanelHost.ManagesPanel { get { return true; } }
+
+        int IPanelHost.ListIdOffset { get { return 1; } }
+
+        bool IPanelHost.IsShown(PanelKind kind)
+        {
+            var app = kind == PanelKind.Carrier ? 1 : 7;
+            return LaptopWindows.Open[app] && !LaptopWindows.Min[app] && (kind != PanelKind.Carrier || !LaptopWindows.Settings[app]);
+        }
+
+        void IPanelHost.RequestClose()
+        {
+            xui.playerUI.windowManager.Close(Group);
+        }
+
+        bool IPanelHost.ShowMap(float x, float z, float extent)
+        {
+            return ShowMapAt(x, z, extent);
+        }
 
         /// <summary>Shows the terminal map app centred on a place, <paramref name="extent"/> metres across.</summary>
         public static bool ShowMapAt(float x, float z, float extent)
@@ -100,7 +121,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                OpenUnit(player, 1, entityId, "CARRIER " + entityId + "   ON-UNIT PANEL");
+                XUiC_TbmUnit.OpenCarrier(player, entityId); // the machine's own terminal (its own window); digger panels still use the laptop's unit mode
             }
         }
 
@@ -304,31 +325,6 @@ namespace TunnelBoringMod
 
         /// <summary>The plan the buttons work on: the one picked here, which is also the one the map works on.</summary>
         /// <summary>A small cog (eight teeth and a hole), drawn into a texture, for the SETTINGS buttons.</summary>
-        private static Texture2D Cog()
-        {
-            const int n = 48;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.Cog" };
-            var px = new Color32[n * n];
-            var light = new Color32(232, 226, 212, 255);
-            var none = new Color32(0, 0, 0, 0);
-            for (var y = 0; y < n; y++)
-            {
-                for (var x = 0; x < n; x++)
-                {
-                    float dx = x - (n - 1) / 2f, dy = y - (n - 1) / 2f;
-                    var r = Mathf.Sqrt(dx * dx + dy * dy);
-                    var a = Mathf.Atan2(dy, dx);
-                    var tooth = Mathf.Abs(Mathf.Sin(a * 4f)) > 0.6f ? 1f : 0f; // eight teeth
-                    var edge = 15f + 6f * tooth;
-                    px[y * n + x] = r <= edge && r >= 6.5f ? light : none;
-                }
-            }
-
-            tex.SetPixels32(px);
-            tex.Apply(false);
-            return tex;
-        }
-
         private static bool GameTime(out int day, out int hour, out int minute)
         {
             day = hour = minute = 0;
@@ -1088,7 +1084,7 @@ namespace TunnelBoringMod
             wins = new LaptopWindowsUi(this, xui, desk);
             map = new TerminalMap(this, xui, () => xui.playerUI.windowManager.Close(WindowGroup));
             current = this;
-            var cog = Cog();
+            var cog = PanelIcons.Cog();
             for (var n = 1; n <= 3; n++)
             {
                 var ico = GetChildById("icoSet" + n);
@@ -1218,7 +1214,7 @@ namespace TunnelBoringMod
             {
                 var chosen = SelectedCarrier();
                 // also when the app has just been shown (the carrier chosen then was not loaded into the panel yet), and after the carrier's own window was used on another one
-                if (chosen != null && (!carPanelWasShown || XUiC_TbmWindow.CarrierId != chosen.entityId))
+                if (chosen != null && (!carPanelWasShown || carPanel.CarrierId != chosen.entityId))
                 {
                     carPanel.Attach(Player, chosen);
                 }

@@ -45,7 +45,7 @@ namespace TunnelBoringMod
                     var program = plan.Program;
                     plan.Program = "";
                     ProjectRecords.ChoosePlan(plan);
-                    XUiC_TbmWindow.QueueProgram(carrier.entityId, program);
+                    CarrierQueue.Queue(carrier.entityId, program);
                     RoutePreview.Set(carrier.entityId, program);
                     RouteMap.Invalidate();
                     Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} waiting at its START went to carrier {carrier.entityId}");

@@ -384,7 +384,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            XUiC_TbmWindow.QueueProgram(best.entityId, program);
+            CarrierQueue.Queue(best.entityId, program);
             ProjectRecords.SetPlanRoute(plan, program, "");
             ProjectRecords.ChoosePlan(plan);
             RoutePreview.Set(best.entityId, program);

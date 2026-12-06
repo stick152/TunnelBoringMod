@@ -21,29 +21,40 @@ namespace TunnelBoringMod
             GoDir.SouthWest, GoDir.West, GoDir.NorthWest,
         };
 
-        private static Vector3i consolePos;
-        private static int carrierId; // 0 = a console block; else the entity id of the TBM carrier
-        private static EntityPlayerLocal opener;
+        // What this panel is working on. Instance state (not static), so a machine's own terminal and the laptop's Carriers app can each have a panel.
+        private Vector3i consolePos;
+        private int carrierId; // 0 = a console block; else the entity id of the TBM carrier
+        private EntityPlayerLocal opener;
+        private bool attached; // the panel is showing a machine: always true in the laptop, between OnOpen and OnClose in its own window
 
         private readonly List<Segment> segs = new List<Segment>();
-        private static string lastText = "";
-        private static readonly Dictionary<int, string> carrierPrograms = new Dictionary<int, string>(); // the queue of each carrier, by entity id
+        private string lastText = "";
 
-        /// <summary>Put a program on a carrier's queue from outside the window (the map's USE ROUTE); the window shows it the next time it opens at that carrier.</summary>
-        public static void QueueProgram(int carrier, string text)
+        // The one hand-over from the static Open to the window's OnOpen (the window is opened by name, so it cannot be given arguments).
+        private static bool pendingSet;
+        private static Vector3i pendingPos;
+        private static int pendingCarrier;
+        private static EntityPlayerLocal pendingOpener;
+
+        private bool hosted;                              // this panel is inside the laptop (the Carriers app), not its own window
+
+        /// <summary>The entity id of the carrier the panel works on (0 = a console block).</summary>
+        public int CarrierId { get { return carrierId; } }
+
+        /// <summary>A program was queued from outside (the map's USE ROUTE, a START marker): a panel showing that carrier loads it.</summary>
+        private void OnQueued(int carrier, string text)
         {
-            carrierPrograms[carrier] = text;
-            if (hostedPanel != null && carrierId == carrier)
+            if (attached && carrierId == carrier)
             {
-                hostedPanel.LoadText(text, true); // the panel in the laptop is already open at that carrier
+                LoadText(text, true);
             }
         }
 
-        private bool hosted;                              // this panel is inside the laptop (the Carriers app), not its own window
-        private static XUiC_TbmWindow hostedPanel;
-
-        /// <summary>The entity id of the carrier the panel works on (0 = a console block).</summary>
-        public static int CarrierId { get { return carrierId; } }
+        public override void Cleanup()
+        {
+            CarrierQueue.Queued -= OnQueued;
+            base.Cleanup();
+        }
 
         /// <summary>The laptop's Carriers app points the panel it holds at a carrier (the panel is never opened or closed there, so this is its OnOpen).</summary>
         public void Attach(EntityPlayerLocal player, EntityVehicle vehicle)
@@ -51,6 +62,7 @@ namespace TunnelBoringMod
             carrierId = vehicle.entityId;
             consolePos = new Vector3i(vehicle.position);
             opener = player;
+            attached = true;
             LoadForCarrier();
         }
 
@@ -63,9 +75,9 @@ namespace TunnelBoringMod
         private RowList routeRows, presetRows;  // the clickable rows of the Route tab (segments) and the Presets tab
 
         private XUiC_TextInput program, presetName, presetFind, projectName;
-        private static string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
-        private static bool presetSorted;
-        private static int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
+        private string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
+        private bool presetSorted;
+        private int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
         private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo, cbxSpeed;
         private float tallyAt = -10f;
@@ -73,22 +85,22 @@ namespace TunnelBoringMod
         private float liveProgress, refreshAt;
         private string haltedText = "";
         private string tallyText = "";
-        private static int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete
-        private static int tabIndex; // 0 Route, 1 Machine, 2 Supplies, 3 Run
-        private static int sizeMode; // tunnel size: 0 3x3, 1 3x4, 2 5x3, 3 5x4
-        private static int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
-        private static int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
-        private static int speedPct = 100; // throttle in percent of full speed
-        private static int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
+        private int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete
+        private int tabIndex; // 0 Route, 1 Machine, 2 Supplies, 3 Run
+        private int sizeMode; // tunnel size: 0 3x3, 1 3x4, 2 5x3, 3 5x4
+        private int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
+        private int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
+        private int speedPct = 100; // throttle in percent of full speed
+        private int supportEvery = 6, torchEvery = 12; // supplies: a timber frame / a torch every N metres (0 = off), remembered between openings
 
         private string check = "";
 
         private static readonly string[] UndoLabels = { "Program", "Last step", "Last 5 m", "Last 10 m", "Last 25 m", "Last 50 m", "Last 100 m" };
         private static readonly int[] UndoAmounts = { 0, -1, 5, 10, 25, 50, 100 };
-        private static int undoMode;
-        private static bool loadingPreset;
+        private int undoMode;
+        private bool loadingPreset;
 
-        private static void SaveMachine()
+        private void SaveMachine()
         {
             if (loadingPreset)
             {
@@ -134,9 +146,10 @@ namespace TunnelBoringMod
 
         public static void Open(EntityPlayerLocal player, Vector3i pos, int carrier = 0)
         {
-            carrierId = carrier;
-            consolePos = pos;
-            opener = player;
+            pendingSet = true;
+            pendingPos = pos;
+            pendingCarrier = carrier;
+            pendingOpener = player;
             var ui = LocalPlayerUI.GetUIForPlayer(player);
             if (ui != null)
             {
@@ -147,19 +160,14 @@ namespace TunnelBoringMod
         public override void Init()
         {
             base.Init();
-            for (var up = Parent; up != null; up = up.Parent)
-            {
-                if (up is XUiC_TbmLaptop)
-                {
-                    hosted = true;
-                    hostedPanel = this;
-                }
-            }
+            hosted = Host.ManagesPanel;
 
-            routeRows = new RowList(hosted ? 7 : 6, 6, RouteRows, () => sel, n => Select(n));
+            CarrierQueue.Queued += OnQueued;
+
+            routeRows = new RowList(6 + Host.ListIdOffset, 6, RouteRows, () => sel, n => Select(n));
             routeRows.Wire(this, () => { routeRows.Refresh(); RefreshBindings(); });
             routeRows.Refresh();
-            presetRows = new RowList(hosted ? 9 : 8, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
+            presetRows = new RowList(8 + Host.ListIdOffset, 4, PresetRows, () => PresetOrder().IndexOf(presetSel), n =>
             {
                 var order = PresetOrder();
                 if (n >= 0 && n < order.Count)
@@ -291,7 +299,7 @@ namespace TunnelBoringMod
             cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { var was = s.Run; s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; if (s.Length == was) { s.Length = s.Run; } });
             cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
-            levelsPanel = hosted ? GetChildByType<XUiC_TbmShaftPanel>() : null;
+            levelsPanel = GetChildByType<XUiC_TbmShaftPanel>(); // null in a layout without the levels page
             if (levelsPanel != null)
             {
                 levelsPanel.GroundSource = GroundInfo;
@@ -350,7 +358,7 @@ namespace TunnelBoringMod
             Hook("btnRMap", () =>
             {
                 float mx, mz, extent;
-                if (hosted && RouteMap.ProjectBounds(RecSelected(), out mx, out mz, out extent) && XUiC_TbmLaptop.ShowMapAt(mx, mz, extent))
+                if (RouteMap.ProjectBounds(RecSelected(), out mx, out mz, out extent) && Host.ShowMap(mx, mz, extent))
                 {
                     return; // in the laptop it is our own map app, not the game's
                 }
@@ -406,7 +414,7 @@ namespace TunnelBoringMod
 
             Hook("btnHNewer", () => { histPage = Math.Max(0, histPage - 1); RefreshBindings(); });
             Hook("btnHOlder", () => { histPage++; RefreshBindings(); });
-            Hook("btnClose", () => xui.playerUI.windowManager.Close(WindowGroup));
+            Hook("btnClose", () => Host.RequestClose());
         }
 
         public override void OnClose()
@@ -414,6 +422,7 @@ namespace TunnelBoringMod
             base.OnClose();
             if (!hosted)
             {
+                attached = false;
                 XUiC_TbmLaptop.PanelClosed();
             }
         }
@@ -423,6 +432,15 @@ namespace TunnelBoringMod
             base.OnOpen();
             if (!hosted)
             {
+                if (pendingSet)
+                {
+                    pendingSet = false;
+                    carrierId = pendingCarrier;
+                    consolePos = pendingPos;
+                    opener = pendingOpener;
+                }
+
+                attached = true;
                 LoadForCarrier();
             }
         }
@@ -436,19 +454,9 @@ namespace TunnelBoringMod
             var text = lastText;
             if (carrierId != 0)
             {
-                if (!carrierPrograms.TryGetValue(carrierId, out text))
+                if (!CarrierQueue.TryGet(carrierId, out text))
                 {
-                    text = "";
-                    var world = GameManager.Instance?.World;
-                    foreach (var kv in carrierPrograms)
-                    {
-                        if (world != null && world.GetEntity(kv.Key) == null)
-                        {
-                            text = kv.Value;
-                            carrierPrograms.Remove(kv.Key);
-                            break;
-                        }
-                    }
+                    text = CarrierQueue.TakeOrphan(GameManager.Instance?.World);
                 }
             }
 
@@ -466,10 +474,10 @@ namespace TunnelBoringMod
         }
 
         private const int HistRowsPerPage = 6;
-        private static int histPage;
+        private int histPage;
 
         /// <summary>This player's history entries, newest first (host / single-player: the history lives on the server).</summary>
-        private static List<UndoHistory.Entry> HistRows()
+        private List<UndoHistory.Entry> HistRows()
         {
             var list = new List<UndoHistory.Entry>();
             if (opener == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
@@ -506,8 +514,8 @@ namespace TunnelBoringMod
         // ---- the Records tab: projects, their alignments and chainage ----
 
         private const int RecRows = 3;
-        private static string recSel = "";
-        private static int recPage;
+        private string recSel = "";
+        private int recPage;
 
         /// <summary>Projects, the one in use first (host / single-player: the records live on the server).</summary>
         private static List<Project> RecList()
@@ -526,7 +534,7 @@ namespace TunnelBoringMod
             return list;
         }
 
-        private static Project RecSelected()
+        private Project RecSelected()
         {
             var list = RecList();
             foreach (var p in list)
@@ -540,7 +548,7 @@ namespace TunnelBoringMod
             return list.Count > 0 ? list[0] : null;
         }
 
-        private static Project RecRow(int slot)
+        private Project RecRow(int slot)
         {
             var list = RecList();
             var pages = Math.Max(1, (list.Count + RecRows - 1) / RecRows);
@@ -549,7 +557,7 @@ namespace TunnelBoringMod
             return at < list.Count ? list[at] : null;
         }
 
-        private static string RecText(Project p)
+        private string RecText(Project p)
         {
             var routes = 0;
             var metres = 0;
@@ -567,7 +575,7 @@ namespace TunnelBoringMod
                 + "\n[B0AA9C]" + routes + (routes == 1 ? " alignment, " : " alignments, ") + metres + " m   started " + Clock(p.Created) + "[-]";
         }
 
-        private static string RecDetail()
+        private string RecDetail()
         {
             var p = RecSelected();
             if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
@@ -615,10 +623,10 @@ namespace TunnelBoringMod
             return string.Join("\n", lines.ToArray());
         }
 
-        private static int selectedRoot;
+        private int selectedRoot;
 
         /// <summary>The work order open in the detail view (null: the list shows).</summary>
-        private static UndoHistory.Entry Selected()
+        private UndoHistory.Entry Selected()
         {
             if (selectedRoot == 0)
             {
@@ -714,7 +722,7 @@ namespace TunnelBoringMod
             return string.Join("\n", lines.ToArray());
         }
 
-        private static UndoHistory.Entry HistRow(int slot)
+        private UndoHistory.Entry HistRow(int slot)
         {
             var rows = HistRows();
             var pages = Math.Max(1, (rows.Count + HistRowsPerPage - 1) / HistRowsPerPage);
@@ -830,7 +838,7 @@ namespace TunnelBoringMod
         public override void Update(float _dt)
         {
             base.Update(_dt);
-            if (hosted && !(LaptopWindows.Open[1] && !LaptopWindows.Min[1] && !LaptopWindows.Settings[1]))
+            if (!Host.IsShown(PanelKind.Carrier))
             {
                 return; // the Carriers app is not on show
             }
@@ -879,7 +887,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The presets Previous and Next walk through: those matching the search words (in the name or the program), in the chosen order.</summary>
-        private static List<int> PresetOrder()
+        private List<int> PresetOrder()
         {
             var words = (presetFilter ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var order = new List<int>();
@@ -917,7 +925,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The rows of the Presets tab: the presets that match the search, in the chosen order.</summary>
-        private static List<RowList.Row> PresetRows()
+        private List<RowList.Row> PresetRows()
         {
             var builtIn = BorePresets.All.Length;
             return PresetOrder().ConvertAll(i => new RowList.Row { Text = PresetNameAt(i) + (i < builtIn ? "  [8A8478](built-in)[-]" : "  [8A8478](saved)[-]"), Progress = -1f });
@@ -1013,7 +1021,7 @@ namespace TunnelBoringMod
             PresetsChanged();
         }
 
-        private static string PresetLabel()
+        private string PresetLabel()
         {
             var builtIn = BorePresets.All.Length;
             if (presetSel < 0 || presetSel >= PresetCount)
@@ -1127,7 +1135,7 @@ namespace TunnelBoringMod
             lastText = ProgramText();
             if (carrierId != 0)
             {
-                carrierPrograms[carrierId] = lastText;
+                CarrierQueue.Store(carrierId, lastText);
             }
 
             PublishQueue();
