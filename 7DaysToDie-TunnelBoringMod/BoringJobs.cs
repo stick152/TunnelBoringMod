@@ -128,6 +128,7 @@ namespace TunnelBoringMod
         public int CapStage;                   // down shafts: cap built in stages (0 none, 1 footings, 2 edges, 3 lid)
         public int ShaftCapY = int.MinValue;   // layer of the lid, once the ground level is known
         public Vector3i? SupportPos; // manhole: the single support voxel under the machine
+        public Vector3i? BridgePos;  // up shaft: a support voxel beside the machine, against the shaft wall, so the machine is held from the side too
         public float NextStep;
         public bool HasPrevStamp;
         public Cell? Pending;      // next path cell, fetched but not yet dug (waiting on chunks etc.)
@@ -2542,6 +2543,21 @@ namespace TunnelBoringMod
                 {
                     // Square to the compass. An existing ladder next to us (a box we are continuing from) decides the side; else the tunnel heading, snapped.
                     job.ManholeFace = DetectFace(world, pos, job.Walker.Yaw);
+                    var around = new Dictionary<string, int>(); // diagnostic: what the shaft cuts through (built blocks fall into it when their support is dug away)
+                    for (var dy = -2; dy <= 8; dy++)
+                    {
+                        for (var dx = -2; dx <= 2; dx++)
+                        {
+                            for (var dz = -2; dz <= 2; dz++)
+                            {
+                                var ac = new Vector3i(pos.x + dx, pos.y + dy, pos.z + dz);
+                                var an = world.GetChunkFromWorldPos(ac) == null ? "(unloaded)" : BlockName(world, ac);
+                                around[an] = around.TryGetValue(an, out var n0) ? n0 + 1 : 1;
+                            }
+                        }
+                    }
+
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: shaft starts at {pos}; blocks within 2 m sideways, 2 below to 8 above: " + string.Join(", ", around.Select(kv => kv.Key + " x" + kv.Value).ToArray()));
                     var manSeg = job.Walker.SegIndex >= 0 && job.Walker.SegIndex < job.Program.Segments.Count ? job.Program.Segments[job.Walker.SegIndex] : null;
                     job.Lining = manSeg != null && manSeg.IsManhole && manSeg.ManLining >= 0 ? manSeg.ManLining : job.BaseLining;
                     job.LadderL = manSeg != null && manSeg.Levels.Exists(lv => lv.ExitOn(job.ManholeFace) != null) ? 1 : 0; // the ladder moves to the corner so it never stands in front of a doorway
@@ -2972,6 +2988,66 @@ namespace TunnelBoringMod
             }
 
             job.SupportPos = newSupport;
+
+            // A climbing machine stands on one terrain voxel with the shaft's air under it. Every up shaft whose ladder stood beside the machine kept it up; the ones with the ladder
+            // in the corner (a doorway on the ladder's wall) lost the machine to the game's falling blocks after two steps. So the machine also gets a voxel against the wall behind it.
+            Vector3i? newBridge = null;
+            if (manhole && vertical && !down && job.ManholeFace >= 0)
+            {
+                // the side whose wall (two cells out) is real ground: next to a tunnel one side of the shaft is open air, which holds nothing
+                Vector3i? found = null;
+                foreach (var side in new[] { new[] { 0, -1 }, new[] { -1, 0 }, new[] { 1, 0 }, new[] { 0, 1 } })
+                {
+                    if (side[0] == job.LadderL && side[1] == 1)
+                    {
+                        continue; // the ladder cell
+                    }
+
+                    var near = ShaftCell(next, job.ManholeFace, side[0], side[1], next.y);
+                    var wall = ShaftCell(next, job.ManholeFace, side[0] * 2, side[1] * 2, next.y);
+                    if (world.GetChunkFromWorldPos(near) != null && world.GetChunkFromWorldPos(wall) != null && !world.GetBlock(wall).isair && IsSolidGround(world.GetBlock(wall))
+                        && !IsSolidGround(changes.ContainsKey(near) ? changes[near].blockValue : world.GetBlock(near)))
+                    {
+                        found = near;
+                        break;
+                    }
+                }
+
+                if (job.Steps <= 3)
+                {
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: step {job.Steps}, side voxel for the machine at {(found.HasValue ? found.Value.ToString() : "none (no solid wall beside it)")}");
+                }
+
+                if (found.HasValue)
+                {
+                    var bridge = found.Value;
+                    if (!changes.ContainsKey(bridge))
+                    {
+                        order.Add(bridge);
+                    }
+
+                    changes[bridge] = new BlockChangeInfo(bridge, Block.GetBlockValue(SupportBlock), MarchingCubes.DensityTerrain);
+                    newBridge = bridge;
+                    if (changes.ContainsKey(next))
+                    {
+                        order.Remove(next); // the machine goes in last, after both of its supports
+                        order.Add(next);
+                    }
+                }
+            }
+
+            if (job.BridgePos.HasValue && (!newBridge.HasValue || job.BridgePos.Value != newBridge.Value))
+            {
+                var oldBridge = job.BridgePos.Value;
+                if (!changes.ContainsKey(oldBridge))
+                {
+                    order.Add(oldBridge);
+                }
+
+                changes[oldBridge] = new BlockChangeInfo(oldBridge, BlockValue.Air, MarchingCubes.DensityAir);
+            }
+
+            job.BridgePos = newBridge;
 
             if (manhole)
             {
@@ -3550,6 +3626,12 @@ namespace TunnelBoringMod
                 job.SupportPos = null;
             }
 
+            if (job.BridgePos.HasValue && world.GetChunkFromWorldPos(job.BridgePos.Value) != null)
+            {
+                list.Add(new BlockChangeInfo(job.BridgePos.Value, BlockValue.Air, MarchingCubes.DensityAir));
+                job.BridgePos = null;
+            }
+
             if (list.Count > 0)
             {
                 Apply(job, list);
@@ -3745,6 +3827,19 @@ namespace TunnelBoringMod
             }
 
             return best;
+        }
+
+        /// <summary>For the shaft panel of a digger at <paramref name="pos"/>: {the digger's layer, the ground layer over its shaft, 0}, or null when the chunks around it are not loaded. The ground is the highest over the shaft's 5x5 footprint, which is what the engine ends an up shaft at.</summary>
+        public static int[] ShaftGround(Vector3i pos)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                return null;
+            }
+
+            var top = FootprintTop(world, pos, 0); // the footprint is a square about the digger, so the face does not matter
+            return top < 0 ? null : new[] { pos.y, top, 0 };
         }
 
         /// <summary>Which wall the ladder is on: continue an existing ladder next to the console, else face the tunnel's heading.</summary>

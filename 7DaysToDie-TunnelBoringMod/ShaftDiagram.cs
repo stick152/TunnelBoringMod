@@ -14,6 +14,7 @@ namespace TunnelBoringMod
         public bool TunnelSel, EndSel;           // the tunnel chamber is chosen / the (implicit) end chamber is chosen
         public bool HasGround;                   // the start height and the surface are known
         public int StartY, SurfaceY;             // the tunnel floor the shaft leaves from, and the ground over it
+        public string TopName = "TUNNEL CHAMBER";   // the top chamber: a carrier tunnel, or a digger
         public string TunnelNote = "";         // the tunnel-level chamber's hall and door, for its label
         public bool Approx;                      // the start is a prediction (earlier segments of the route move the carrier)
     }
@@ -191,7 +192,7 @@ namespace TunnelBoringMod
                 marks.Add(new Mark { Py = py, Text = text, Prio = l.Bottom ? 0 : i == m.Sel ? 1 : 3, Lines = l.Bottom ? 2 : 1 });
             }
 
-            marks.Add(new Mark { Py = a, Text = "TUNNEL CHAMBER\n" + (m.HasGround ? "Y" + Tilde(m) + m.StartY : "0 m"), Prio = 0, Lines = 2 });
+            marks.Add(new Mark { Py = a, Text = m.TopName + "\n" + (m.HasGround ? "Y" + Tilde(m) + m.StartY : "0 m"), Prio = 0, Lines = 2 });
             if (m.HasGround)
             {
                 marks.Add(new Mark { Py = row(m.SurfaceY - m.StartY), Text = "surface Y" + Tilde(m) + m.SurfaceY, Prio = 2 });

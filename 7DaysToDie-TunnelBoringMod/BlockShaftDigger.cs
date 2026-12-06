@@ -47,6 +47,14 @@ namespace TunnelBoringMod
             base.OnBlockRemoved(_world, _chunk, _blockPos, _blockValue);
             if (!_blockValue.ischild && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
+                // Diagnostic: a digger that disappears in the first steps of its job (an up shaft aborted with "the console was removed"): who removed it?
+                var running = BoringJobs.JobAtConsole(_blockPos);
+                if (running != null && running.Steps <= 3)
+                {
+                    var frames = new System.Diagnostics.StackTrace(1, false).ToString().Split('\n');
+                    Log.Out($"[{TunnelBoringModApi.ModId}] Digger block at {_blockPos} removed during step {running.Steps} of job {running.Id}; from: {string.Join(" < ", frames, 0, System.Math.Min(10, frames.Length)).Replace("\r", "").Replace("   at ", "")}");
+                }
+
                 ShaftDiggers.Unregister(_blockPos);
             }
         }
