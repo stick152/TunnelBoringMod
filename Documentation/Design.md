@@ -75,6 +75,14 @@ Window layout is XML (mod `Config/XUi_InGame/windows.xml` + `xui.xml` appends) w
   (`-p:DeployMod=false` to skip, `-p:GamePath=...` to override install path).
 - Launch via `7DaysToDie.exe` (not the EAC launcher). Check the log / F1 console for `[TunnelBoringMod]`.
 - Mod content (ModInfo.xml, Config/*.xml, Resources/) lives in `7DaysToDie-TunnelBoringMod/Mod/`.
+- **Sandbox launch:** `pwsh Scripts\launch-sandbox.ps1` starts the game in an isolated user-data folder (default `%USERPROFILE%\TbmSandbox`)
+  and auto-loads that sandbox's last save. It uses the game's own launch arguments `-UserDataFolder=<dir>/`, `-quick-continue` (loads the
+  last save via `<save>\gameOptions.sdf`; not passed until the sandbox has a save) and `-skipintro`. Mods load from `<dir>\Mods`, so the
+  script junctions the deployed `TunnelBoringMod` and `TbmKernel` folders (from `%APPDATA%\7DaysToDie\Mods`) into it; a normal build is
+  picked up with no copy step. Options: `-Build` (run `dotnet build -c Release` first), `-NoContinue` (stop at the main menu),
+  `-ExtraMods <folder>,...` (junction other mods, each folder holding `ModInfo.xml`), `-Sandbox <dir>`, `-Extra <game args>`.
+  `-RunAutomation` is stubbed out in the retail build ("Disabled for this build type"), so quick-continue is the only auto-load.
+  Play-tested by the user (2026-12-07).
 
 ## Engine findings (from decompiled Assembly-CSharp, V3.4 b10)
 Decompiled source lives outside the repo: `C:\Users\edwar\repo\_decompiled\Assembly-CSharp\` (ilspycmd; regenerate with `ilspycmd -p -o <dir> Assembly-CSharp.dll`).
