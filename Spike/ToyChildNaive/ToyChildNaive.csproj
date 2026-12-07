@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <AssemblyName>ToyChildNaive</AssemblyName>
+        <RootNamespace>ToyChildNaive</RootNamespace>
+        <Version>1.0.0</Version>
+        <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\AC_ToyChildNaive</ModsDeployPath>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\ToyKernel\ToyKernel.csproj"><Private>false</Private></ProjectReference>
+        <None Include="Mod\**\*" CopyToOutputDirectory="Never"/>
+    </ItemGroup>
+    <Target Name="DeployMod" AfterTargets="Build">
+        <ItemGroup><ModContent Include="$(MSBuildProjectDirectory)\Mod\**\*"/></ItemGroup>
+        <Copy SourceFiles="@(ModContent)" DestinationFiles="@(ModContent->'$(ModsDeployPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDeployPath)"/>
+        <Message Importance="high" Text="Deployed ToyChildNaive to $(ModsDeployPath)"/>
+    </Target>
+</Project>

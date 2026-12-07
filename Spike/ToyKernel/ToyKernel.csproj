@@ -3,6 +3,8 @@
         <AssemblyName>ToyKernel</AssemblyName>
         <RootNamespace>ToyKernel</RootNamespace>
         <Version>1.0.0</Version>
+        <!-- -p:ExtraDefine=KERNEL_V2 builds the breaking v2 variant. -->
+        <DefineConstants Condition="'$(ExtraDefine)' != ''">$(DefineConstants);$(ExtraDefine)</DefineConstants>
         <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\ZZ_ToyKernel</ModsDeployPath>
     </PropertyGroup>
     <ItemGroup><None Include="Mod\**\*" CopyToOutputDirectory="Never"/></ItemGroup>
@@ -10,6 +12,6 @@
         <ItemGroup><ModContent Include="$(MSBuildProjectDirectory)\Mod\**\*"/></ItemGroup>
         <Copy SourceFiles="@(ModContent)" DestinationFiles="@(ModContent->'$(ModsDeployPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDeployPath)"/>
-        <Message Importance="high" Text="Deployed ToyKernel to $(ModsDeployPath)"/>
+        <Message Importance="high" Text="Deployed ToyKernel ($(ExtraDefine)) to $(ModsDeployPath)"/>
     </Target>
 </Project>

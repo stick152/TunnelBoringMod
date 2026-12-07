@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <AssemblyName>ToyChildCopy</AssemblyName>
+        <RootNamespace>ToyChildCopy</RootNamespace>
+        <Version>1.0.0</Version>
+        <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\AB_ToyChildCopy</ModsDeployPath>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Private=true on purpose: this child WRONGLY ships its own copy of the kernel DLL. -->
+        <ProjectReference Include="..\ToyKernel\ToyKernel.csproj"><Private>true</Private></ProjectReference>
+        <None Include="Mod\**\*" CopyToOutputDirectory="Never"/>
+    </ItemGroup>
+    <Target Name="DeployMod" AfterTargets="Build">
+        <ItemGroup><ModContent Include="$(MSBuildProjectDirectory)\Mod\**\*"/></ItemGroup>
+        <Copy SourceFiles="@(ModContent)" DestinationFiles="@(ModContent->'$(ModsDeployPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDeployPath)"/>
+        <Copy SourceFiles="$(OutDir)ToyKernel.dll" DestinationFolder="$(ModsDeployPath)"/>
+        <Message Importance="high" Text="Deployed ToyChildCopy (with its own kernel copy) to $(ModsDeployPath)"/>
+    </Target>
+</Project>

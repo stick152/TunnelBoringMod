@@ -1,0 +1,20 @@
+<configs>
+	<conditional>
+		<if cond="mod_loaded('ToyKernel')">
+			<append xpath="/items">
+				<item name="toyChildItem">
+					<property name="Extends" value="resourceScrapIron"/>
+				</item>
+			</append>
+		</if>
+	</conditional>
+	<conditional>
+		<if cond="mod_loaded('NoSuchModAnywhere')">
+			<append xpath="/items">
+				<item name="toyChildItemNeg">
+					<property name="Extends" value="resourceScrapIron"/>
+				</item>
+			</append>
+		</if>
+	</conditional>
+</configs>

@@ -22,15 +22,18 @@ Part of the roadmap; the index is in `../Roadmap.md`. Written 2026-12-07 from a 
 6. A duplicate mod `Name` is rejected (`DuplicateModName`).
 7. Any mod with a DLL needs EAC off: the v2 parser never sets `AntiCheatCompatible`. Say so on every download page.
 
-## Spike result (2026-12-07, verified in the game log)
+## Spike results (2026-12-07, verified in game logs; client and dedicated server)
 
-A toy kernel (`ZZ_ToyKernel`) and a toy child (`AA_ToyChild`) were built, deployed and loaded. The child's folder sorts before the kernel's, so the child loaded and initialised first, the hard order (it matches Vortex-ordered children against a core). Result: the child's reference to the kernel DLL resolved from the other mod's folder, the child called `Kernel.RegisterApp` in its own `InitMod` before the kernel's `InitMod` ran, the call worked, and the kernel's static state still held it when the kernel initialised later. The kernel DLL was loaded from one path only, and the child folder did not contain a copy. The toy projects were in `Spike/` (untracked) and the toy mods were removed from the Mods folder; the source stays in `Spike/` unless deleted.
+Toy projects in `Spike/` (outside the main solution): `ToyKernel`, `ToyChild` (version-guarded, with conditional XML and a Harmony patch applied through the kernel), `ToyChildCopy` (wrongly ships its own kernel DLL), `ToyChildNaive` (no version guard). Deployed with folder names that sort children before the kernel (`AA_`, `AB_`, `AC_`, `ZZ_`), the hard order that Vortex-ordered children have against a core. The dedicated server was run by starting `7DaysToDie.exe -batchmode -nographics -dedicated` with a temp config and a throwaway save (deleted afterwards). All toy mods are removed from the Mods folder; the source stays in `Spike/`.
 
-Not tested, and worth testing before relying on it:
-- A child that ships its own copy of the kernel DLL (rule: nobody does; the bundle script should check).
-- A child built against kernel API v1 running with a v2 kernel: what the game does, and a clear failure message.
-- A child registering Harmony patches or XML through the kernel (only the plain C# call was tested).
-- The dedicated-server load path (`Assembly.Load` of bytes instead of `LoadFrom`), where reference resolution may differ.
+1. **Basic binding (client, first spike).** A child's reference to the kernel DLL in another mod's folder resolves even when the child initialises first; the call works and the kernel's static state still holds the registration when the kernel initialises later. Also holds on the dedicated server.
+2. **Version mismatch (server).** With a breaking v2 kernel (`RegisterApp` gone, `ApiVersion` "2.0"): the guarded child read `Kernel.ApiVersion`, logged a refusal and the game carried on; the unguarded child failed with `Method not found: void ToyKernel.Kernel.RegisterApp(string,string)`, which the game logged as a failed `InitMod`, and went on. Two rules came out of it: (a) the guard has to be in a different method from the kernel calls, because the missing-member error is thrown when the calling method is JIT-compiled, so the unguarded child's own first log line never printed; (b) the version must be a property or static readonly, never a `const`, which is baked into the child at compile time and cannot detect anything.
+3. **Conditional XML and Harmony through the kernel (server and client).** `<conditional><if cond="mod_loaded('ToyKernel')">` appended an item (present) and `mod_loaded('NoSuchModAnywhere')` did not (absent). `Kernel.PatchAssembly` ran `new Harmony(id).PatchAll(childAssembly)`, and the child's postfix fired during game load. Not tested: patches from different children colliding.
+4. **A child that ships its own kernel copy goes wrong silently, differently on each side.** Same assembly identity (name and version) in two folders:
+   - **Client (`LoadFrom`):** the second load returns the first-loaded assembly, so there is one kernel instance, but it is whichever copy loaded first (here the stray one in `AB_`, not the one in `ZZ_`), and the real kernel mod's `InitMod` ran on that copy. The kernel's `InitMod` also ran twice (once per mod folder that contained it). A stray copy that is older or different but has the same assembly version would silently win.
+   - **Server (`Assembly.Load` of bytes):** two separate kernel instances. All children bound to the first (the stray copy), the real kernel in `ZZ_` initialised alone and reported 0 apps while 3 sat in the other copy. No error anywhere.
+   - Not tested: the same DLL name with a different assembly version on the client (probably two instances too).
+5. **Server detail.** `Assembly.Location` is an empty string for assemblies loaded from bytes. Use `Mod.Path` to find files next to a DLL.
 
 ## Reference: how Mazriq's vehicle mods do it (read from folders, ModInfo, readmes, XML and the log; their DLLs were not decompiled)
 
@@ -43,7 +46,9 @@ Not tested, and worth testing before relying on it:
 ## Design rules for the kernel
 
 - **Order independence.** Children register in their `InitMod`; the kernel finishes its own setup later and must accept registrations made before it initialises.
-- **Version check.** The kernel exposes a version and a compatible range; a child checks it in `InitMod` and logs a clear refusal instead of crashing. Stay backward-compatible where we can.
+- **Version check.** The kernel exposes a version (a property, never a `const`) and a compatible range; a child checks it in `InitMod`, in a method separate from any kernel calls, and logs a clear refusal instead of failing. Stay backward-compatible where we can.
+- **Kernel `InitMod` must be idempotent**, since it can run more than once if a copy of the DLL is in another folder. The kernel can also detect a duplicate at runtime (compare the loaded assembly's path with `Mod.Path`, not `Location` on a server) and log a loud warning.
+- **Build-time guard.** The bundle script and the child build fail if a kernel DLL is found anywhere but the core's folder. A stray copy fails silently otherwise (see Spike results, point 4).
 - **Graceful absence.** A child asks the kernel what is installed and degrades (no drone app without the drone mod). No child depends on another child; shared types live in the kernel.
 - **One kernel copy.** The kernel DLL lives only in the core's folder; children reference it with copy-local off (`Private=false`) and never ship it.
 - **Saves.** Each child saves under its own key; removing a child must not corrupt the rest. Nothing may touch character or world data except through the machines' normal jobs.
@@ -62,7 +67,7 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 
 ## Next steps (none started)
 
-- [ ] Test the four untested points above (a second spike, `Spike/` is still there).
+- [x] Test the four points left open by the first spike (done 2026-12-07, see Spike results). Still open: a version mismatch on the client (tested on the server only); a stray kernel copy with a different assembly version; patches from two children colliding.
 - [ ] List what the current code would put in the kernel versus each child (namespaces and project references first, in this one solution; one build, separate DLLs; packaging is a script afterwards).
 - [ ] Decide the placeholder names and the folder-name rule for a manual (non-Vortex) install.
 - [ ] Add the `diag` console command and the version check as the first real kernel pieces.

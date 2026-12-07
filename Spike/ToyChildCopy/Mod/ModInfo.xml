@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<Name value="ToyChildCopy"/>
+	<DisplayName value="ToyChildCopy (spike)"/>
+	<Description value="Kernel spike child that wrongly ships its own kernel DLL."/>
+	<Author value="edwar"/>
+	<Version value="1.0.0"/>
+	<SkipWithAntiCheat value="true"/>
+</xml>
