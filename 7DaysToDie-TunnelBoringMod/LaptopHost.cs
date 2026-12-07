@@ -16,6 +16,8 @@ namespace TunnelBoringMod
 
         TerminalMap Map { get; }
 
+        EntityPlayerLocal Player { get; }
+
         /// <summary>Wires the named button: the action runs on a press, then the captions and bindings refresh.</summary>
         void Press(string name, Action action);
 
@@ -73,6 +75,16 @@ namespace TunnelBoringMod
         public virtual bool Binding(string name, ref string value)
         {
             return false;
+        }
+
+        /// <summary>Every frame while the laptop is open.</summary>
+        public virtual void Update()
+        {
+        }
+
+        /// <summary>GO TO in the Everything list was pressed on one of this app's entries: select it here.</summary>
+        public virtual void GoTo(LaptopItem item)
+        {
         }
 
         /// <summary>Adds what the app has to the Everything list.</summary>

@@ -1,0 +1,197 @@
+using System.Collections.Generic;
+using System.Text;
+using TbmKernel;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>The Carriers app of the laptop: the list of carriers in the world, the carrier panel inside its window, and the note about carriers too far away to be loaded.</summary>
+    internal sealed class CarriersApp : LaptopAppUi
+    {
+        /// <summary>The chosen row (an index into the carriers in the world). Static: the terminal map and the game map choose a carrier before the laptop is open.</summary>
+        public static int Sel;
+
+        private RowList carRows;
+        private XUiC_TbmWindow carPanel;          // the carrier panel inside the Carriers app
+        private bool carPanelWasShown;
+
+        public override LaptopApp App => LaptopApps.Carriers;
+
+        /// <summary>The window has been built (the rows exist).</summary>
+        public bool Ready => carRows != null;
+
+        /// <summary>The Carriers app with this carrier chosen.</summary>
+        public static void Choose(int entityId)
+        {
+            var at = Carriers().FindIndex(v => v.entityId == entityId);
+            if (at >= 0)
+            {
+                Sel = at;
+            }
+        }
+
+        public override void Init(ILaptopHost laptop)
+        {
+            base.Init(laptop);
+            carRows = new RowList(host.Controller, 1, 8, CarrierRows, () => Sel, n => Sel = n);
+            carRows.Wire(host.Controller, () => { carRows.Refresh(); host.Captions(); host.RefreshBindings(); });
+            carRows.Refresh();
+            carPanel = host.Controller.GetChildById("pnlCarrier") as XUiC_TbmWindow;
+        }
+
+        public override void Refresh()
+        {
+            carRows.Refresh();
+        }
+
+        public override string Text()
+        {
+            return CarriersText();
+        }
+
+        public override bool Binding(string name, ref string value)
+        {
+            if (name == "tbmcarhas")
+            {
+                value = SelectedCarrier() != null ? "true" : "false";
+                return true;
+            }
+
+            return false;
+        }
+
+        public override void Update()
+        {
+            var carShown = carPanel != null && LaptopWindows.Open[LaptopApps.Carriers.Index] && !LaptopWindows.Min[LaptopApps.Carriers.Index];
+            if (carShown)
+            {
+                var chosen = SelectedCarrier();
+                // also when the app has just been shown (the carrier chosen then was not loaded into the panel yet), and after the carrier's own window was used on another one
+                if (chosen != null && (!carPanelWasShown || carPanel.CarrierId != chosen.entityId))
+                {
+                    carPanel.Attach(host.Player, chosen);
+                }
+            }
+
+            carPanelWasShown = carShown;
+        }
+
+        public override void GoTo(LaptopItem it)
+        {
+            if (it.Tab == LaptopApps.Carriers.Index)
+            {
+                var at = Carriers().FindIndex(v => v.entityId == it.CarrierId);
+                if (at >= 0)
+                {
+                    Sel = at;
+                }
+            }
+        }
+
+        public override void AddItems(List<LaptopItem> all)
+        {
+            var me = host.Player;
+            foreach (var v in Carriers())
+            {
+                float progress;
+                var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
+                var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
+                var state = live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle";
+                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, " : "";
+                all.Add(new LaptopItem { Tab = LaptopApps.Carriers.Index, CarrierId = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
+            }
+
+            var vm = VehicleManager.Instance;
+            if (vm != null)
+            {
+                foreach (var e in vm.vehiclesUnloaded)
+                {
+                    EntityClass ec;
+                    if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
+                    {
+                        all.Add(new LaptopItem { Tab = LaptopApps.Carriers.Index, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
+                    }
+                }
+            }
+        }
+
+        internal static List<EntityVehicle> Carriers()
+        {
+            var list = new List<EntityVehicle>();
+            var world = GameManager.Instance.World;
+            if (world != null)
+            {
+                foreach (var e in world.Entities.list)
+                {
+                    var v = e as EntityVehicle;
+                    if (v != null && CarrierInfo.IsCarrier(v))
+                    {
+                        list.Add(v);
+                    }
+                }
+            }
+
+            return list;
+        }
+
+        internal static EntityVehicle SelectedCarrier()
+        {
+            var list = Carriers();
+            return list.Count == 0 ? null : list[Mathf.Clamp(Sel, 0, list.Count - 1)];
+        }
+
+        /// <summary>The rows of the Carriers app: one per carrier in the world, with its distance and a short state, and a bar for the program's progress.</summary>
+        private List<RowList.Row> CarrierRows()
+        {
+            var rows = new List<RowList.Row>();
+            var me = host.Player;
+            foreach (var v in Carriers())
+            {
+                float progress;
+                var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
+                var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
+                var state = live.Length > 0 ? live.Split(' ')[0] + (progress > 0f ? "  " + Mathf.RoundToInt(progress * 100f) + "%" : "") : halted.Length > 0 ? halted.Split(' ')[0].ToUpperInvariant() : "idle";
+                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m" : "";
+                rows.Add(new RowList.Row { Text = "[ffc828]Carrier " + v.entityId + "[-]   " + away + "\n" + state, Progress = live.Length > 0 ? progress : -1f });
+            }
+
+            return rows;
+        }
+
+        /// <summary>The note under the carrier list: none in the world, or how many are not loaded.</summary>
+        private string CarriersText()
+        {
+            var s = new StringBuilder();
+            if (Carriers().Count == 0)
+            {
+                s.Append("No carrier is loaded near you.");
+            }
+
+            var unloaded = 0;
+            var vm = VehicleManager.Instance;
+            if (vm != null)
+            {
+                foreach (var e in vm.vehiclesUnloaded)
+                {
+                    EntityClass ec;
+                    if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
+                    {
+                        unloaded++;
+                    }
+                }
+            }
+
+            if (unloaded > 0)
+            {
+                s.Append((s.Length > 0 ? " " : "") + unloaded + (unloaded == 1 ? " more is" : " more are") + " too far away to be loaded (the dim dots on the map: right-click one and choose Load it).");
+            }
+
+            return s.ToString();
+        }
+
+        private static string Pos(Vector3 p)
+        {
+            return Mathf.RoundToInt(p.x) + ", " + Mathf.RoundToInt(p.z);
+        }
+    }
+}

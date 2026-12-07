@@ -45,6 +45,8 @@ namespace TunnelBoringMod
 
         XUi ILaptopHost.Xui => xui;
 
+        EntityPlayerLocal ILaptopHost.Player => Player;
+
         TerminalMap ILaptopHost.Map => map;
 
         void ILaptopHost.Press(string name, Action action)
@@ -97,12 +99,7 @@ namespace TunnelBoringMod
         /// <summary>The Carriers app with this carrier chosen (the terminal map's menu on a carrier).</summary>
         public static void ShowCarrier(int entityId)
         {
-            var at = Carriers().FindIndex(v => v.entityId == entityId);
-            if (at >= 0)
-            {
-                carrierSel = at;
-            }
-
+            CarriersApp.Choose(entityId);
             LaptopWindows.Show(LaptopApps.Carriers.Index);
             if (current != null)
             {
@@ -176,14 +173,13 @@ namespace TunnelBoringMod
 
 
         private bool mapWasShown;
-        private bool carPanelWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private static int carrierSel, allSel, shaftSel;
+        private static int allSel, shaftSel;
         private XUiC_TbmShaftPanel shaftPanel;      // the shaft digger panel inside the Shafts app
         private bool shaftPanelWasShown;
-        private XUiC_TbmWindow carPanel;          // the carrier panel inside the Carriers app
-        private RowList carRows, allRows, surveyRows, shaftRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
+        private readonly CarriersApp carriers = new CarriersApp();
+        private RowList allRows, surveyRows, shaftRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
         private readonly PlansApp plans = new PlansApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
@@ -358,31 +354,6 @@ namespace TunnelBoringMod
             return line + (range > 0 ? "\nLater ones come every " + AIDirectorBloodMoonComponent.BloodMoonFrequency + " to " + (AIDirectorBloodMoonComponent.BloodMoonFrequency + range) + " days (shown faint)." : "");
         }
 
-        private static List<EntityVehicle> Carriers()
-        {
-            var list = new List<EntityVehicle>();
-            var world = GameManager.Instance.World;
-            if (world != null)
-            {
-                foreach (var e in world.Entities.list)
-                {
-                    var v = e as EntityVehicle;
-                    if (v != null && CarrierInfo.IsCarrier(v))
-                    {
-                        list.Add(v);
-                    }
-                }
-            }
-
-            return list;
-        }
-
-        private static EntityVehicle SelectedCarrier()
-        {
-            var list = Carriers();
-            return list.Count == 0 ? null : list[Mathf.Clamp(carrierSel, 0, list.Count - 1)];
-        }
-
         private const int PerPage = 7;
 
         /// <summary>Every plan, carrier (loaded or not), shaft digger, drone and survey, narrowed by the words in the search box (each word has to be somewhere in the line).</summary>
@@ -392,28 +363,7 @@ namespace TunnelBoringMod
             var me = Player;
             plans.AddItems(all);
 
-            foreach (var v in Carriers())
-            {
-                float progress;
-                var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
-                var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
-                var state = live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle";
-                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, " : "";
-                all.Add(new LaptopItem { Tab = LaptopApps.Carriers.Index, CarrierId = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
-            }
-
-            var vm = VehicleManager.Instance;
-            if (vm != null)
-            {
-                foreach (var e in vm.vehiclesUnloaded)
-                {
-                    EntityClass ec;
-                    if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
-                    {
-                        all.Add(new LaptopItem { Tab = LaptopApps.Carriers.Index, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
-                    }
-                }
-            }
+            carriers.AddItems(all);
 
             foreach (var g in Diggers())
             {
@@ -471,14 +421,7 @@ namespace TunnelBoringMod
                 RouteMap.Invalidate();
             }
 
-            if (it.Tab == LaptopApps.Carriers.Index)
-            {
-                var at = Carriers().FindIndex(v => v.entityId == it.CarrierId);
-                if (at >= 0)
-                {
-                    carrierSel = at;
-                }
-            }
+            carriers.GoTo(it);
 
             if (it.Tab == LaptopApps.Shafts.Index)
             {
@@ -591,6 +534,9 @@ namespace TunnelBoringMod
         public override void Init()
         {
             base.Init();
+            // The apps get the laptop first: the Everything list below already asks them for their entries.
+            plans.Init(this);
+            carriers.Init(this);
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
             if (txtSearch != null)
             {
@@ -611,7 +557,6 @@ namespace TunnelBoringMod
             btnDronePerson = (XUiC_SimpleButton)GetChildById("btnDronePerson");
             btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
 
-            plans.Init(this);
             surveyRows = new RowList(this, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
             {
                 var list = SurveyedPlans();
@@ -643,13 +588,9 @@ namespace TunnelBoringMod
                     RefreshBindings();
                 }
             });
-            carRows = new RowList(this, 1, 8, CarrierRows, () => carrierSel, n => carrierSel = n);
-            carRows.Wire(this, () => { carRows.Refresh(); Captions(); RefreshBindings(); });
-            carRows.Refresh();
             shaftRows = new RowList(this, 2, 8, ShaftRows, () => shaftSel, n => shaftSel = n);
             shaftRows.Wire(this, () => { shaftRows.Refresh(); Captions(); RefreshBindings(); });
             shaftRows.Refresh();
-            carPanel = GetChildById("pnlCarrier") as XUiC_TbmWindow;
             shaftPanel = GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
 
             droneWinView = TextureView(GetChildById("droneWinView"));
@@ -833,18 +774,7 @@ namespace TunnelBoringMod
 
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
-            var carShown = carPanel != null && LaptopWindows.Open[LaptopApps.Carriers.Index] && !LaptopWindows.Min[LaptopApps.Carriers.Index];
-            if (carShown)
-            {
-                var chosen = SelectedCarrier();
-                // also when the app has just been shown (the carrier chosen then was not loaded into the panel yet), and after the carrier's own window was used on another one
-                if (chosen != null && (!carPanelWasShown || carPanel.CarrierId != chosen.entityId))
-                {
-                    carPanel.Attach(Player, chosen);
-                }
-            }
-
-            carPanelWasShown = carShown;
+            carriers.Update();
 
             var shaftShown = shaftPanel != null && LaptopWindows.Open[LaptopApps.Shafts.Index] && !LaptopWindows.Min[LaptopApps.Shafts.Index];
             if (shaftShown)
@@ -874,9 +804,9 @@ namespace TunnelBoringMod
             {
                 refreshAt = Time.time;
                 Captions();
-                if (carRows != null)
+                if (carriers.Ready)
                 {
-                    carRows.Refresh();
+                    carriers.Refresh();
                     plans.Refresh();
                     allRows.Refresh();
                     surveyRows.Refresh();
@@ -885,60 +815,6 @@ namespace TunnelBoringMod
 
                 RefreshBindings(); // distances and states follow the world
             }
-        }
-
-        private static string Pos(Vector3 p)
-        {
-            return Mathf.RoundToInt(p.x) + ", " + Mathf.RoundToInt(p.z);
-        }
-
-        /// <summary>The rows of the Carriers app: one per carrier in the world, with its distance and a short state, and a bar for the program's progress.</summary>
-        private List<RowList.Row> CarrierRows()
-        {
-            var rows = new List<RowList.Row>();
-            var me = Player;
-            foreach (var v in Carriers())
-            {
-                float progress;
-                var live = BoringJobs.DescribeLive(v.entityId, new Vector3i(v.position), out progress);
-                var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
-                var state = live.Length > 0 ? live.Split(' ')[0] + (progress > 0f ? "  " + Mathf.RoundToInt(progress * 100f) + "%" : "") : halted.Length > 0 ? halted.Split(' ')[0].ToUpperInvariant() : "idle";
-                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m" : "";
-                rows.Add(new RowList.Row { Text = "[ffc828]Carrier " + v.entityId + "[-]   " + away + "\n" + state, Progress = live.Length > 0 ? progress : -1f });
-            }
-
-            return rows;
-        }
-
-        /// <summary>The note under the carrier list: none in the world, or how many are not loaded.</summary>
-        private string CarriersText()
-        {
-            var s = new StringBuilder();
-            if (Carriers().Count == 0)
-            {
-                s.Append("No carrier is loaded near you.");
-            }
-
-            var unloaded = 0;
-            var vm = VehicleManager.Instance;
-            if (vm != null)
-            {
-                foreach (var e in vm.vehiclesUnloaded)
-                {
-                    EntityClass ec;
-                    if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
-                    {
-                        unloaded++;
-                    }
-                }
-            }
-
-            if (unloaded > 0)
-            {
-                s.Append((s.Length > 0 ? " " : "") + unloaded + (unloaded == 1 ? " more is" : " more are") + " too far away to be loaded (the dim dots on the map: right-click one and choose Load it).");
-            }
-
-            return s.ToString();
         }
 
         /// <summary>The shaft diggers, in the order of their ids.</summary>
@@ -1073,9 +949,6 @@ namespace TunnelBoringMod
                 case "tbmmapstatus":
                     value = map != null ? map.StatusText : "";
                     return true;
-                case "tbmcarhas":
-                    value = SelectedCarrier() != null ? "true" : "false";
-                    return true;
                 case "tbmclock":
                     value = ClockText();
                     return true;
@@ -1172,12 +1045,12 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == 1 ? CarriersText() : n == 3 ? SurveysText() : n == 5 ? AllText() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == LaptopApps.Carriers.Index ? carriers.Text() : n == 3 ? SurveysText() : n == 5 ? AllText() : "";
                         return true;
                 }
             }
 
-            if (plans.Binding(bindingName, ref value))
+            if (carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
             {
                 return true;
             }
