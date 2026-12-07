@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace TbmKernel
 {
     /// <summary>
     /// Click-and-hold on the arrows of the mod's number steppers, for every window and app that has them (the carrier panel, the diggers panel, the laptop's
@@ -36,14 +36,31 @@ namespace TunnelBoringMod
             return null;
         }
 
-        /// <summary>Is the stepper inside one of the mod's own windows (the laptop, the carrier window, the help and settings window).</summary>
+        private static readonly System.Collections.Generic.List<Func<XUiController, bool>> owners = new System.Collections.Generic.List<Func<XUiController, bool>>();
+
+        /// <summary>
+        /// A child mod says which of its controllers are its own windows (the laptop, the carrier window, the help window...). Hold-repeat only acts on
+        /// steppers inside one of these, never on the game's own.
+        /// </summary>
+        public static void RegisterOwner(Func<XUiController, bool> isOurs)
+        {
+            if (isOurs != null && !owners.Contains(isOurs))
+            {
+                owners.Add(isOurs);
+            }
+        }
+
+        /// <summary>Is the stepper inside a window that a child registered as its own.</summary>
         private static bool Ours(XUiController box)
         {
             for (var c = box; c != null; c = c.Parent)
             {
-                if (c is XUiC_TbmLaptop || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase)
+                for (var i = 0; i < owners.Count; i++)
                 {
-                    return true;
+                    if (owners[i](c))
+                    {
+                        return true;
+                    }
                 }
             }
 
@@ -126,7 +143,7 @@ namespace TunnelBoringMod
             }
 
             missLoggedAt = Time.time;
-            Log.Out("[" + TunnelBoringModApi.ModId + "] Hold-repeat: " + why);
+            Log.Out("[" + Kernel.ModId + "] Hold-repeat: " + why);
         }
 
         /// <summary>Call from a window's Update while it is on show.</summary>
@@ -198,7 +215,7 @@ namespace TunnelBoringMod
             if (!holdLogged)
             {
                 holdLogged = true;
-                Log.Out("[" + TunnelBoringModApi.ModId + "] Hold-repeat on " + box.GetType().Name + ", method " + (method == null ? "NOT FOUND" : method.DeclaringType.Name + "." + method.Name));
+                Log.Out("[" + Kernel.ModId + "] Hold-repeat on " + box.GetType().Name + ", method " + (method == null ? "NOT FOUND" : method.DeclaringType.Name + "." + method.Name));
             }
 
             try
@@ -213,7 +230,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning("[" + TunnelBoringModApi.ModId + "] Hold-repeat failed: " + ex.Message);
+                Log.Warning("[" + Kernel.ModId + "] Hold-repeat failed: " + ex.Message);
             }
         }
     }

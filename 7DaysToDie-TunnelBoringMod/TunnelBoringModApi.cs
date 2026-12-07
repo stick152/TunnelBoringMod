@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using HarmonyLib;
+using TbmKernel;
 
 namespace TunnelBoringMod
 {
@@ -9,7 +11,23 @@ namespace TunnelBoringMod
 
         public void InitMod(Mod modInstance)
         {
+            // Version guard first, in a method of its own: a call to a kernel member that is missing throws when the CALLING method is compiled,
+            // so Start (which holds every kernel call) must be a separate method for this check to get the chance to refuse.
+            if (!Kernel.IsCompatible(1))
+            {
+                Log.Error($"[{ModId}] NOT starting: this build needs TbmKernel api 1.x, found {Kernel.ApiVersion}. Update the TbmKernel mod.");
+                return;
+            }
+
+            Start(modInstance);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Start(Mod modInstance)
+        {
             Log.Out($"[{ModId}] Loading v{modInstance.Version} from {modInstance.Path}");
+            Kernel.RegisterChild(ModId, modInstance.Version.ToString());
+            HoldRepeater.RegisterOwner(c => c is XUiC_TbmLaptop || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase);
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);

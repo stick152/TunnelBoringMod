@@ -35,6 +35,21 @@ Toy projects in `Spike/` (outside the main solution): `ToyKernel`, `ToyChild` (v
    - Not tested: the same DLL name with a different assembly version on the client (probably two instances too).
 5. **Server detail.** `Assembly.Location` is an empty string for assemblies loaded from bytes. Use `Mod.Path` to find files next to a DLL.
 
+## Slice 1: the kernel project exists (built 2026-12-07, loads on a dedicated server, waiting for a client play-test)
+
+`TbmKernel/` (assembly and mod name `TbmKernel`, folder in Mods `TbmKernel`, namespace `TbmKernel`) is a real project in the solution; `7DaysToDie-TunnelBoringMod` references it with copy-local off, and a build target fails if a `TbmKernel.dll` ever lands in the TBM mod's folder. The TBM mod is the first child.
+- **Kernel API (`Kernel.cs`):** `Kernel.ApiVersion` (a property), `IsCompatible(major)`, `RegisterChild(name, version)`, `Children`, `IsInstalled(modName)`; the mod entry point (`KernelApi`, idempotent, patches its own assembly with Harmony and reports a stray copy at startup); and the console command `tbmk` (version, which mod folder the loaded kernel came from, how many kernel assemblies are loaded, registered children, a warning on a stray copy).
+- **Moved in (git history kept, namespace changed from `TunnelBoringMod` to `TbmKernel`):** `RowList` (now public), `PanelIcons`, `IPanelHost` with `PanelKind`, `ScaledWindowRectPatch`, `HoldRepeater`. `HoldRepeater` used to name the TBM windows; a child now says which controllers are its own with `HoldRepeater.RegisterOwner(...)`.
+- **Child side:** `TunnelBoringModApi.InitMod` checks `Kernel.IsCompatible(1)` and refuses with a clear log line, then runs `Start` (a separate method so the check can run first), which registers the child and the hold-repeat owner.
+- **Not done:** the TBM mod's XML (windows, items) is not yet wrapped in `mod_loaded('TbmKernel')` conditions, so with the kernel missing the DLL fails to start but the XML still patches in. Wrap it when the XML is next touched.
+
+### What could move next (from a quick dependency scan; type-name matches, so some links are false)
+- Nearly everything references `TunnelBoringModApi.ModId` (159 uses) just for the log tag. A kernel `Log` helper or a per-child tag would remove that coupling first.
+- `GlobalSettings`/`Diag` (settings store, detailed log) and `TbmPanelBase` look like the next kernel candidates, but `GlobalSettings` still points at `BoringJobs`, `DroneCam`, `LaptopDesktop`, `LaptopZoom`, `Survey`, `SurveyFlight` and `MachineSettings`, so it needs the settings split into a kernel store plus per-child registration before it moves.
+- `TbmKey` (key bindings) and `UserPresets`/`PresetNames` are small but tied to carrier code.
+- The laptop shell (`LaptopDesktop`, `LaptopWindows`, `LaptopWindowsUi`, `LaptopDesktopUi`, `LaptopZoom`, `HeldLaptop`) is the biggest kernel piece by design. `XUiC_TbmLaptop` (1458 lines, 29 outgoing links) holds every app's code in one class and has to be split into a shell plus apps that register with the kernel before the shell can move. That is a design task, not a mechanical move.
+- `BoringJobs` (7588 lines, 15 outgoing, 24 incoming) is the machine's heart and stays in the TBM child.
+
 ## Reference: how Mazriq's vehicle mods do it (read from folders, ModInfo, readmes, XML and the log; their DLLs were not decompiled)
 
 - Core `MazriqVehicleCore` (shared code, paint, ammo, UI windows, asset bundles) and many children (`MazriqDefender110` and others). Children loaded before the core under Vortex and still initialised correctly.
@@ -68,7 +83,7 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 ## Next steps (none started)
 
 - [x] Test the four points left open by the first spike (done 2026-12-07, see Spike results). Still open: a version mismatch on the client (tested on the server only); a stray kernel copy with a different assembly version; patches from two children colliding.
-- [ ] List what the current code would put in the kernel versus each child (namespaces and project references first, in this one solution; one build, separate DLLs; packaging is a script afterwards).
+- [~] List what the current code would put in the kernel versus each child (namespaces and project references first, in this one solution; one build, separate DLLs; packaging is a script afterwards). Slice 1 built; see "What could move next".
 - [ ] Decide the placeholder names and the folder-name rule for a manual (non-Vortex) install.
-- [ ] Add the `diag` console command and the version check as the first real kernel pieces.
+- [~] Add the `diag` console command and the version check as the first real kernel pieces. Built in slice 1 (`tbmk`, `Kernel.IsCompatible`), untested in a client.
 - [ ] Look at Gears' `ModSettings.xml` as a possible settings route.

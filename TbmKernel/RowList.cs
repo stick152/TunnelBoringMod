@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace TunnelBoringMod
+namespace TbmKernel
 {
     /// <summary>
     /// A list of clickable rows for a laptop app, so each app does not hand-copy rows in XML and text blobs with Previous and Next buttons.
@@ -11,7 +11,7 @@ namespace TunnelBoringMod
     /// (L is a one character list id, 0 to 9 then a to z, i a one digit row). <c>btnRowUpL</c> and <c>btnRowDnL</c> choose the row above and below. The owner supplies the rows, and
     /// reads and sets the chosen index, so the list holds no choice of its own that could disagree with the rest of the app.
     /// </summary>
-    internal sealed class RowList
+    public sealed class RowList
     {
         public struct Row
         {

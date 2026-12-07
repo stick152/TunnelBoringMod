@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net48</TargetFramework>
+        <AssemblyName>TbmKernel</AssemblyName>
+        <RootNamespace>TbmKernel</RootNamespace>
+        <LangVersion>latest</LangVersion>
+        <Nullable>disable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+        <Version>0.1.0</Version>
+        <DebugType>portable</DebugType>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <GamePath Condition="'$(GamePath)' == ''">D:\SteamLibrary\steamapps\common\7 Days To Die</GamePath>
+        <ManagedPath>$(GamePath)\7DaysToDie_Data\Managed</ManagedPath>
+        <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\TbmKernel</ModsDeployPath>
+        <DeployMod Condition="'$(DeployMod)' == ''">true</DeployMod>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Reference Include="Assembly-CSharp"><HintPath>$(ManagedPath)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(ManagedPath)\Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="LogLibrary"><HintPath>$(ManagedPath)\LogLibrary.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine"><HintPath>$(ManagedPath)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedPath)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(ManagedPath)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedPath)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine.UI"><HintPath>$(ManagedPath)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="NGUI"><HintPath>$(ManagedPath)\NGUI.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="InControl"><HintPath>$(ManagedPath)/InControl.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="0Harmony"><HintPath>$(GamePath)\Mods\0_TFP_Harmony\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="Mod\**\*" CopyToOutputDirectory="Never"/>
+    </ItemGroup>
+
+    <Target Name="DeployMod" AfterTargets="Build" Condition="'$(DeployMod)' == 'true'">
+        <ItemGroup>
+            <ModContent Include="$(MSBuildProjectDirectory)\Mod\**\*"/>
+        </ItemGroup>
+        <Copy SourceFiles="@(ModContent)" DestinationFiles="@(ModContent->'$(ModsDeployPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDeployPath)"/>
+        <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ModsDeployPath)" Condition="Exists('$(TargetDir)$(TargetName).pdb')"/>
+        <Message Importance="high" Text="Deployed TbmKernel to $(ModsDeployPath)"/>
+    </Target>
+
+</Project>
