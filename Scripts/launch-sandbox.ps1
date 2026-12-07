@@ -1,0 +1,94 @@
+<#
+.SYNOPSIS
+  Launch 7 Days to Die into an isolated user-data folder and auto-load its last save.
+
+.DESCRIPTION
+  Uses the game's own launch arguments (read from the decompiled game code):
+    -UserDataFolder=<dir>  saves, logs, prefs and Mods live under <dir> instead of %APPDATA%\7DaysToDie
+    -quick-continue        skip the menu and load the last save (GamePrefs from <save>\gameOptions.sdf)
+    -skipintro             skip the splash screens
+  (-RunAutomation is stubbed out in the retail build; it only logs "Disabled for this build type".)
+
+  Mods are linked into <dir>\Mods as junctions to the deployed copies in
+  %APPDATA%\7DaysToDie\Mods (TunnelBoringMod and TbmKernel), so a normal
+  `dotnet build -c Release` is picked up by the sandbox with no extra step.
+  Harmony comes from <game>\Mods\0_TFP_Harmony, which the game loads on its own.
+
+  First run: the sandbox has no save, so quick-continue is dropped. Start a game by hand,
+  quit, and every later run auto-loads that save.
+
+.PARAMETER Sandbox   Sandbox folder (default: %USERPROFILE%\TbmSandbox).
+.PARAMETER Build     Run `dotnet build -c Release` first.
+.PARAMETER NoContinue  Do not pass -quick-continue (stop at the main menu).
+.PARAMETER ExtraMods Mod folders (each containing ModInfo.xml) to junction into <dir>\Mods, e.g.
+                     -ExtraMods 'D:\Mods\SomeMod','D:\Mods\Other'. Linked by folder name; a junction
+                     with the same name is repointed, a real folder with that name is an error.
+                     Other folders already in <dir>\Mods are left alone.
+.PARAMETER Extra     Extra game arguments, e.g. -Extra '-logfile','D:\x.log'.
+#>
+param(
+    [string]$Sandbox = (Join-Path $env:USERPROFILE 'TbmSandbox'),
+    [switch]$Build,
+    [switch]$NoContinue,
+    [string[]]$Extra = @(),
+    [string[]]$ExtraMods = @()
+)
+
+$ErrorActionPreference = 'Stop'
+$game    = 'D:\SteamLibrary\steamapps\common\7 Days To Die'
+$exe     = Join-Path $game '7DaysToDie.exe'
+$deploy  = Join-Path $env:APPDATA '7DaysToDie\Mods'
+$mods    = 'TunnelBoringMod', 'TbmKernel'
+$repo    = Split-Path -Parent $PSScriptRoot
+
+if (-not (Test-Path $exe)) { throw "Game not found: $exe" }
+
+if ($Build) {
+    Push-Location (Join-Path $repo '7DaysToDie-TunnelBoringMod')
+    try {
+        dotnet build -c Release
+        if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+    } finally { Pop-Location }
+}
+
+$sandboxMods = Join-Path $Sandbox 'Mods'
+New-Item -ItemType Directory -Force $sandboxMods | Out-Null
+
+function Set-ModLink([string]$Src, [string]$Hint) {
+    $link = Join-Path $sandboxMods (Split-Path -Leaf $Src)
+    if (-not (Test-Path $Src)) { Write-Warning "Not found, skipping: $Src $Hint"; return }
+    if (Test-Path $link) {
+        $item = Get-Item $link -Force
+        if ($item.LinkType -ne 'Junction') { throw "$link exists and is not a junction. Remove it and rerun." }
+        if ($item.Target -contains $Src) { return }
+        $item.Delete()   # junction only: removes the link, not the target's contents
+    }
+    New-Item -ItemType Junction -Path $link -Target $Src | Out-Null
+    Write-Host "Linked $link -> $Src"
+}
+
+foreach ($m in $mods) { Set-ModLink (Join-Path $deploy $m) '(run with -Build)' }
+
+foreach ($p in $ExtraMods) {
+    $full = [System.IO.Path]::GetFullPath($p).TrimEnd('\')
+    if ((Test-Path $full) -and -not (Test-Path (Join-Path $full 'ModInfo.xml'))) {
+        Write-Warning "No ModInfo.xml directly in $full; the game will not load it (point at the mod folder itself)."
+    }
+    Set-ModLink $full ''
+}
+
+# Has the sandbox ever saved a game? (Saves\<world>\<name>\gameOptions.sdf, under Roaming or not.)
+$hasSave = [bool](Get-ChildItem $Sandbox -Recurse -Filter gameOptions.sdf -ErrorAction SilentlyContinue | Select-Object -First 1)
+
+# Trailing forward slash: the game builds "<root>Roaming" by plain concatenation, and a trailing
+# backslash would escape the closing quote on the command line.
+$root = ($Sandbox -replace '\\', '/').TrimEnd('/') + '/'
+$gameArgs = @("-UserDataFolder=$root", '-skipintro')
+if (-not $NoContinue) {
+    if ($hasSave) { $gameArgs += '-quick-continue' }
+    else { Write-Host 'No save in the sandbox yet: starting at the menu. Create one, quit, and the next run auto-loads it.' }
+}
+$gameArgs += $Extra
+
+Write-Host "Launching: $exe $($gameArgs -join ' ')"
+Start-Process -FilePath $exe -ArgumentList $gameArgs -WorkingDirectory $game
