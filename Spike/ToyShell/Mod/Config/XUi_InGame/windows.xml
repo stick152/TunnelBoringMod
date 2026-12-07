@@ -1,0 +1,10 @@
+<configs>
+	<append xpath="/windows">
+		<window name="windowToyShell" width="400" height="200" pos="-200, 100" controller="ToyShell.ToyShell, ToyShell" anchor="Center" depth="15" cursor_area="true">
+			<sprite depth="0" pos="0,0" width="400" height="200" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+			<label depth="3" pos="10,-6" width="380" height="32" font_size="24" color="232,226,212,255" text="TOY SHELL" />
+			<rect name="appHost" pos="0,-40" width="400" height="150" depth="2">
+			</rect>
+		</window>
+	</append>
+</configs>

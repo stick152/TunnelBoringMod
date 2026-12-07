@@ -89,3 +89,34 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 - [ ] Decide the placeholder names and the folder-name rule for a manual (non-Vortex) install.
 - [~] Add the `diag` console command and the version check as the first real kernel pieces. Built in slice 1 (`tbmk`, `Kernel.IsCompatible`), untested in a client.
 - [ ] Look at Gears' `ModSettings.xml` as a possible settings route.
+
+
+## Laptop shell split (plan, drafted 2026-12-07, nothing built)
+
+**What is there now.** One XUi window, `windowTbmLaptop` (about 855 lines of `windows.xml`), holds the whole laptop: the desktop, the taskbar, the start menu, and eight app windows. One controller, `XUiC_TbmLaptop` (1458 lines), runs all of it. The apps are fixed array indexes: `LaptopDesktop` has 9 slots, `LaptopWindows` has 8, and the "Everything" search (`Items()`) hard-codes a tab number per app. About 12 outside call sites reach in through statics (`ShowDigger`, `OpenCarrier`, `OpenCarrierPanel`, `ShowMapAt`, `Group`). The laptop's layout (icon positions, open windows) is saved by index in the settings file.
+
+**Two kinds of code in it.** Shell: desktop, windows (drag, depth, maximize), taskbar, start menu, clock and calendar, zoom, the held-laptop model, the search box. Apps: Plans, Carriers, Drones, Surveys, Shafts, Terminal map (each its own row list, captions, buttons and bindings), plus System settings and Everything. Only the shell is generic.
+
+**Recommendation: the shell is its own child mod (`TbmLaptop`), not part of the kernel.** The kernel should stay small (registry, widgets, settings, log). The shell is about 1500 lines plus its XML, and many mods will not want a laptop. So the chain is: kernel, then the laptop (shell plus app registry), then apps. TBM becomes an app provider that depends on the laptop. `TbmPanelBase` stays a kernel candidate, since the unit terminal uses it without the laptop.
+
+**Slices, each built and play-tested before the next:**
+1. **Spike first (small, throwaway, in `Spike/`).** Two things the game's code has not yet proved here: (a) a mod's XML patch can add a window (or a child widget inside another mod's window) in `XUi_InGame/windows.xml`, order-independently, and its controller class is found across assemblies; (b) XUi windows are built after every `InitMod`, so apps that register in `InitMod` are all known when the shell's `Init` runs. Spike an empty "app" child that adds a widget to a shell window.
+2. **Apps become descriptors, inside TBM, no moves.** Replace the parallel index arrays with an ordered list of `LaptopApp` (id string, title, icon, native size, hooks for init, update, bindings, search items, go-to). Settings keep working: old index keys are read once and mapped to ids. Behaviour must not change.
+3. **Split `XUiC_TbmLaptop` into a shell plus one class per app,** still in the TBM assembly. The 130-line binding switch and the `Items()` search are handed to the apps. Statics become `Laptop.Open(appId, payload)`.
+4. **Move the shell into the new `TbmLaptop` mod** (code, desktop and window XML, the laptop item, localization, held model). TBM's app windows go into XML patches guarded by `mod_loaded('TbmLaptop')`. TBM registers its apps at init. Guard the same way as the kernel (API version check, stray-copy check).
+5. **Prove it with a second app** from a different child mod (for example a notes app), and with TBM alone (no laptop: the unit terminals must still work) and the laptop alone (no TBM: an empty desktop).
+6. **`TbmPanelBase` into the kernel** (small, can happen any time after slice 2).
+
+
+**Slice 1 spike results (2026-12-07, client, sandbox; `Spike/ToyShell`, `ToyAppA`, `ToyAppZ`; folders `MM_ToyShell`, `AA_ToyAppA`, `ZZ_ToyAppZ`).**
+1. **Apps registered in `InitMod` are all known when the shell window is built.** The shell's controller `Init` ran after every `InitMod` and saw both apps (`A,Z`). Registering at init is safe.
+2. **Patching a widget into another mod's window depends on folder order.** App Z (folder sorts after the shell) patched into the shell window: its controller was created, sits in the shell's `appHost`, and the shell finds it by id. App A (folder sorts before the shell) logged `XML patch for "XUi_InGame/windows.xml" from mod "ToyAppA" did not apply` and its widget is simply missing. The game warns and carries on. Vortex renames folders, so this cannot be relied on: **apps must not patch into the shell's window.**
+3. **An app's own top-level window works in either order.** Both apps' `windowToyApp*` windows (appended to `/windows`, no target needed) were created, their controllers (which live in the app's own assembly) were initialised, and the groups open from code (`toyshell`). Still open: the shell has to show these inside its own screen (position, depth, scaling with the laptop zoom, drag), which has not been tried.
+4. **Embedding an app's own window in the shell works (two client runs, from the logs).** The shell re-parents each app window's transform under its own and keeps it there from its `Update`. Measured: the app's local position is relative to the shell (move A by +100 moved its world x by the matching amount); scaling the shell to 0.6 scaled the apps to 0.6 (lossyScale 0.00185 to 0.00111) and back to 1; setting the app panel's `depth` reorders apps (Z 17 to 18 put Z over A); the app windows fade in and out with the shell opening and closing. The game re-parents a window back to its anchor when it opens (`XUiV_Window.setRootNode` runs from `InitView` and `updateData`): the count was 2 at open and never grew after, so the shell must re-embed in `Update` (cheap check: `parent != shell`). Clicks reach buttons inside embedded windows at scale 1, at scale 0.6, and after the app was moved inside the shell (the log shows the clicks at each state; the shell opens modal so the mouse is free; the F1 console grabs the mouse, so test with hotkeys, not console commands). Each re-open of the shell re-snaps twice, then it holds. **Gotcha:** closing the shell (Esc) does not close the apps' own windows, which then keep the cursor locked; the shell's `OnClose` must close them (done in the spike, verified). **Not yet checked:** dragging an embedded window by its title bar, clipping to the laptop screen, and the look.
+
+**Risks and open questions.**
+- Vortex renames folders, so app XML must not depend on order. The shell lays windows out from the registry, not from the XML order.
+- The carrier and shaft panels are hosted inside laptop windows (`IPanelHost`). The host contract needs to survive the split.
+- Save compatibility: existing laptop layouts and `TunnelBoringMod-settings.txt` keys must keep reading. Slice 2 owns the mapping.
+- Deep links (map right-click, carrier mark, key) use app ids and need a "no such app" fallback when TBM is installed without the laptop.
+- Decision for the user: shell as its own child mod (recommended) or inside the kernel.

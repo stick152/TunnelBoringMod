@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <AssemblyName>ToyAppA</AssemblyName>
+        <RootNamespace>ToyAppA</RootNamespace>
+        <Version>1.0.0</Version>
+        <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\AA_ToyAppA</ModsDeployPath>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\ToyShell\ToyShell.csproj"><Private>false</Private></ProjectReference>
+        <Reference Include="UnityEngine"><HintPath>$(ManagedPath)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine.UI"><HintPath>$(ManagedPath)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="NGUI"><HintPath>$(ManagedPath)\NGUI.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="InControl"><HintPath>$(ManagedPath)\InControl.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(ManagedPath)\Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
+        <None Include="Mod\**\*" CopyToOutputDirectory="Never"/>
+    </ItemGroup>
+    <Target Name="DeployMod" AfterTargets="Build">
+        <ItemGroup><ModContent Include="$(MSBuildProjectDirectory)\Mod\**\*"/></ItemGroup>
+        <Copy SourceFiles="@(ModContent)" DestinationFiles="@(ModContent->'$(ModsDeployPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDeployPath)"/>
+        <Message Importance="high" Text="Deployed ToyAppA to $(ModsDeployPath)"/>
+    </Target>
+</Project>

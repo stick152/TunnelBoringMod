@@ -69,6 +69,9 @@ function Set-ModLink([string]$Src, [string]$Hint) {
 
 foreach ($m in $mods) { Set-ModLink (Join-Path $deploy $m) '(run with -Build)' }
 
+# `pwsh script.ps1 -ExtraMods a,b` from another shell arrives as ONE string 'a,b': split it here (paths here contain no commas).
+$ExtraMods = @($ExtraMods | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim().Trim('"') })
+
 foreach ($p in $ExtraMods) {
     $full = [System.IO.Path]::GetFullPath($p).TrimEnd('\')
     if ((Test-Path $full) -and -not (Test-Path (Join-Path $full 'ModInfo.xml'))) {
@@ -87,6 +90,12 @@ $gameArgs = @("-UserDataFolder=$root", '-skipintro')
 if (-not $NoContinue) {
     if ($hasSave) { $gameArgs += '-quick-continue' }
     else { Write-Host 'No save in the sandbox yet: starting at the menu. Create one, quit, and the next run auto-loads it.' }
+}
+# Write the log where every other session's log goes (without -logfile the game writes LocalLow\The Fun Pimps\7 Days To Die\Player.log, overwritten each run).
+if (-not ($Extra -contains '-logfile')) {
+    $logDir = Join-Path $env:APPDATA '7DaysToDie\logs'
+    New-Item -ItemType Directory -Force $logDir | Out-Null
+    $gameArgs += '-logfile', (Join-Path $logDir ('output_log_client__' + (Get-Date -Format 'yyyy-MM-dd__HH-mm-ss') + '.txt'))
 }
 $gameArgs += $Extra
 

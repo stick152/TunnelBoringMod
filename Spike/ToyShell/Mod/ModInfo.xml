@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<Name value="ToyShell"/>
+	<DisplayName value="Toy Shell (spike)"/>
+	<Description value="Experiment: a shell window that apps from other mods patch into."/>
+	<Author value="edwar"/>
+	<Version value="1.0.0"/>
+	<SkipWithAntiCheat value="true"/>
+</xml>

@@ -1,0 +1,7 @@
+<configs>
+	<append xpath="/xui">
+		<window_group name="toyShell">
+			<window name="windowToyShell" />
+		</window_group>
+	</append>
+</configs>

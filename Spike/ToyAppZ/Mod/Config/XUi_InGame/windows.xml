@@ -1,0 +1,16 @@
+<configs>
+	<!-- (1) patch a widget INTO the shell window -->
+	<append xpath="/windows/window[@name='windowToyShell']/rect[@name='appHost']">
+		<rect name="toyAppZ" controller="ToyAppZ.ToyAppZ, ToyAppZ" pos="0,0" width="190" height="40" depth="3">
+			<label depth="4" pos="0,0" width="190" height="30" font_size="20" color="120,255,120,255" text="App Z (patched in)" />
+		</rect>
+	</append>
+	<!-- (2) the app own top-level window (needs no target) -->
+	<append xpath="/windows">
+		<window name="windowToyAppZ" width="260" height="60" pos="-130, -220" controller="ToyAppZ.ToyAppZ, ToyAppZ" anchor="Center" depth="16" cursor_area="true">
+			<sprite depth="0" pos="0,0" width="260" height="60" sprite="menu_empty" color="37,60,37,255" type="sliced" />
+			<label depth="3" pos="10,-8" width="120" height="32" font_size="18" color="232,226,212,255" text="App Z (own window)" />
+			<simplebutton name="btnTest" depth="5" pos="130,-8" width="120" height="30" caption="CLICK ME" font_size="18" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+		</window>
+	</append>
+</configs>
