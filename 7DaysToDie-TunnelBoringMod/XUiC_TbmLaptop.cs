@@ -22,7 +22,6 @@ namespace TunnelBoringMod
         private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
-        private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
         private TerminalMap map;                // the terminal map app (window 6)
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
 
@@ -179,6 +178,7 @@ namespace TunnelBoringMod
         private XUiC_TbmShaftPanel shaftPanel;      // the shaft digger panel inside the Shafts app
         private bool shaftPanelWasShown;
         private readonly CarriersApp carriers = new CarriersApp();
+        private readonly DronesApp drones = new DronesApp();
         private RowList allRows, surveyRows, shaftRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
         private readonly PlansApp plans = new PlansApp();
 
@@ -189,10 +189,7 @@ namespace TunnelBoringMod
         private XUiC_SimpleButton btnSurveyAgain;
         private string armedKey = "";
         private float armedUntil;
-        private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre;
-
-        /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
-        private static bool FullOn { get { return LaptopWindows.Open[LaptopApps.Drones.Index] && !LaptopWindows.Min[LaptopApps.Drones.Index] && !LaptopWindows.Settings[LaptopApps.Drones.Index] && LaptopWindows.DroneFull; } }
+        private XUiC_SimpleButton btnOre;
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
@@ -373,12 +370,7 @@ namespace TunnelBoringMod
                 all.Add(new LaptopItem { Tab = LaptopApps.Shafts.Index, DiggerId = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
             }
 
-            var d = me != null ? DroneLane.Nearest(me) : null;
-            if (d != null)
-            {
-                var state = d.GetState().ToString() + (SurveyFlight.Flying ? ", surveying" : "") + (DroneCam.Active ? ", view open" : "");
-                all.Add(new LaptopItem { Tab = LaptopApps.Drones.Index, Text = "[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, " + state, Find = "drone " + d.entityId + " " + state });
-            }
+            drones.AddItems(all);
 
             if (Survey.Has)
             {
@@ -468,15 +460,7 @@ namespace TunnelBoringMod
             {
             }
 
-            var viewText = DroneCam.Active ? "CLOSE VIEW" : "OPEN VIEW";
-            var mapText = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
-            var personText = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
-            btnDroneView.Text = viewText;
-            btnDroneMap.Text = mapText;
-            btnDronePerson.Text = personText;
-            SetText("btnFView", viewText);
-            SetText("btnFMap", mapText);
-            SetText("btnFPerson", personText);
+            drones.Captions();
             btnOre.Text = "ORE: " + Survey.OreFilterName();
         }
 
@@ -486,19 +470,6 @@ namespace TunnelBoringMod
             if (b != null)
             {
                 b.Text = text;
-            }
-        }
-
-        private static XUiV_Texture TextureView(XUiController c)
-        {
-            return c != null ? c.ViewComponent as XUiV_Texture : null;
-        }
-
-        private static void Show(XUiV_Texture view, Texture tex)
-        {
-            if (view != null && view.Texture != tex)
-            {
-                view.Texture = tex;
             }
         }
 
@@ -537,6 +508,7 @@ namespace TunnelBoringMod
             // The apps get the laptop first: the Everything list below already asks them for their entries.
             plans.Init(this);
             carriers.Init(this);
+            drones.Init(this);
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
             if (txtSearch != null)
             {
@@ -552,9 +524,6 @@ namespace TunnelBoringMod
             allRows.Refresh();
             Press("btnAllGo", GoToItem);
 
-            btnDroneView = (XUiC_SimpleButton)GetChildById("btnDroneView");
-            btnDroneMap = (XUiC_SimpleButton)GetChildById("btnDroneMap");
-            btnDronePerson = (XUiC_SimpleButton)GetChildById("btnDronePerson");
             btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
 
             surveyRows = new RowList(this, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
@@ -593,29 +562,6 @@ namespace TunnelBoringMod
             shaftRows.Refresh();
             shaftPanel = GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
 
-            droneWinView = TextureView(GetChildById("droneWinView"));
-            droneWinMap = TextureView(GetChildById("droneWinMap"));
-            droneFullView = TextureView(GetChildById("droneFullView"));
-            droneFullMap = TextureView(GetChildById("droneFullMap"));
-            Press("btnDroneView", () => Say(DroneCam.Toggle(Player)));
-            Press("btnFView", () => Say(DroneCam.Toggle(Player)));
-            Press("btnFMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
-            Press("btnFPerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
-            Press("btnFHome", () => Say(DroneLane.Home(Player)));
-            Press("btnDroneFull", () => LaptopWindows.DroneFull = true);
-            Press("btnFWin", () => LaptopWindows.DroneFull = false);
-            Press("btnFDesk", () => LaptopWindows.Close(LaptopApps.Drones.Index));
-            Press("btnFolMinus", () => DroneCam.Follow(-1));
-            Press("btnFolPlus", () => DroneCam.Follow(1));
-            Press("btnZoomIn", () => DroneCam.Zoom(1));
-            Press("btnZoomOut", () => DroneCam.Zoom(-1));
-            Press("btnFFolMinus", () => DroneCam.Follow(-1));
-            Press("btnFFolPlus", () => DroneCam.Follow(1));
-            Press("btnFZoomIn", () => DroneCam.Zoom(1));
-            Press("btnFZoomOut", () => DroneCam.Zoom(-1));
-            Press("btnDroneMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
-            Press("btnDronePerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
-            Press("btnDroneHome", () => Say(DroneLane.Home(Player)));
             Press("btnCancelSurvey", () =>
             {
                 if (SurveyFlight.Flying)
@@ -772,7 +718,7 @@ namespace TunnelBoringMod
 
             LaptopZoom.Tick(xui, map != null && LaptopWindows.Open[LaptopApps.Map.Index] && !LaptopWindows.Min[LaptopApps.Map.Index] && map.Hovered);
 
-            DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
+            drones.Update();
 
             carriers.Update();
 
@@ -787,18 +733,6 @@ namespace TunnelBoringMod
             }
 
             shaftPanelWasShown = shaftShown;
-
-            if (LaptopWindows.Open[LaptopApps.Drones.Index] && !LaptopWindows.Settings[LaptopApps.Drones.Index])
-            {
-                // the drone app shows the picture and the minimap here
-                var pic = DroneCam.PictureTexture;
-                var map = DroneCam.MapTexture;
-                var full = FullOn;
-                Show(droneWinView, full ? null : pic);
-                Show(droneWinMap, full ? null : map);
-                Show(droneFullView, full ? pic : null);
-                Show(droneFullMap, full ? map : null);
-            }
 
             if (Time.time - refreshAt > 0.5f)
             {
@@ -844,37 +778,6 @@ namespace TunnelBoringMod
             }
 
             return rows;
-        }
-
-        private string DroneStatus()
-        {
-            var me = Player;
-            var d = me != null ? DroneLane.Nearest(me) : null;
-            if (d == null)
-            {
-                return "No drone of yours in the loaded world.";
-            }
-
-            return "Drone " + d.entityId + ", " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, height " + Mathf.RoundToInt(d.position.y) + "\n" + d.GetState() + ", " + (DroneCam.ThirdPerson ? "third" : "first") + " person" + (SurveyFlight.Flying ? "\nsurvey flight on" : "");
-        }
-
-        private string DronesText()
-        {
-            var me = Player;
-            var d = me != null ? DroneLane.Nearest(me) : null;
-            var s = new StringBuilder();
-            if (d == null)
-            {
-                s.Append("No drone of yours in the loaded world.\n\nPlace your junk drone near you. A drone left far away can be recovered beside you at a trader.\n");
-            }
-            else
-            {
-                s.Append("[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, state " + d.GetState() + ", height " + Mathf.RoundToInt(d.position.y) + "\n");
-            }
-
-            s.Append("\nDrone view: " + (DroneCam.Active ? "open" : "closed") + ", " + (DroneCam.ThirdPerson ? "third" : "first") + " person, minimap " + (DroneCam.ShowMap ? "on, " + DroneCam.MapBlocks + " blocks across" : "off") + "\n");
-            s.Append("\nSurvey flight: " + (SurveyFlight.Flying ? "[ffc828]flying[-]" : "none") + "\n");
-            return s.ToString();
         }
 
         /// <summary>The plans that have a survey (on file, or the one in memory).</summary>
@@ -964,41 +867,8 @@ namespace TunnelBoringMod
                 case "tbmctx":
                     value = LaptopDesktop.CtxKind != 0 ? "true" : "false";
                     return true;
-                case "tbmdronefull":
-                    value = FullOn ? "true" : "false";
-                    return true;
-                case "tbmhaspic":
-                    value = DroneCam.PictureTexture != null ? "true" : "false";
-                    return true;
-                case "tbmnopic":
-                    value = DroneCam.PictureTexture == null ? "true" : "false";
-                    return true;
-                case "tbmhasmap":
-                    value = DroneCam.MapTexture != null ? "true" : "false";
-                    return true;
-                case "tbmnomap":
-                    value = DroneCam.MapTexture == null ? "true" : "false";
-                    return true;
-                case "tbmfollow":
-                    value = "Follow distance " + DroneCam.FollowDistance.ToString("0.0") + " m";
-                    return true;
-                case "tbmzoom":
-                    value = "Minimap " + DroneCam.MapBlocks + " blocks across" + (DroneCam.ShowMap ? "" : " (off)");
-                    return true;
-                case "tbmdronestat":
-                    value = DroneStatus();
-                    return true;
                 case "tbmset4":
                     value = "true";
-                    return true;
-                case "tbmdroneview":
-                    value = DroneCam.Active ? "CLOSE DRONE VIEW" : "DRONE VIEW";
-                    return true;
-                case "tbmdronemap":
-                    value = DroneCam.ShowMap ? "MINIMAP OFF" : "MINIMAP ON";
-                    return true;
-                case "tbmdroneperson":
-                    value = DroneCam.ThirdPerson ? "FIRST PERSON" : "THIRD PERSON";
                     return true;
                 case "tbmore":
                     value = "ORE: " + Survey.OreFilterName();
@@ -1036,7 +906,7 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
                         return true;
                     case "tbmpage":
-                        value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] && !(n == 2 && LaptopWindows.DroneFull) ? "true" : "false";
+                        value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] && !(n == LaptopApps.Drones.Index && LaptopWindows.DroneFull) ? "true" : "false";
                         return true;
                     case "tbmset":
                         value = LaptopWindows.Open[n] && LaptopWindows.Settings[n] ? "true" : "false";
@@ -1050,7 +920,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
+            if (drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
             {
                 return true;
             }

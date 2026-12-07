@@ -120,6 +120,8 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 
 **Slice 3, step 2 built (2026-12-07, builds, not yet play-tested): the Carriers app is its own class.** `CarriersApp.cs` holds the carrier list and its selection (`CarriersApp.Sel`, static because the map menu and the game map choose a carrier before the laptop is open; `CarriersApp.Choose(id)`), the carrier panel attach logic (`Update`), the unloaded-carriers note, the carrier entries for the Everything list, GO TO, the `tbmcarhas` binding and `Carriers()`/`SelectedCarrier()`. `LaptopAppUi` gained `Update()` and `GoTo(item)`; `ILaptopHost` gained `Player`.
 
+**Slice 3, step 3 built (2026-12-07, builds, not yet play-tested): the Drones app is its own class.** `DronesApp.cs` holds the camera picture and minimap textures (window and full screen, set each frame), the view, minimap, person, home, follow and zoom buttons, the full-screen toggle, the captions, the `tbmdrone*`, `tbmhaspic`, `tbmfollow` and related bindings, the drone status text and the drone's Everything entry. `DronesApp.FullOn` is the shared test for the full-screen mode. `XUiC_TbmLaptop` is down to about 930 lines.
+
 **Risks and open questions.**
 - Vortex renames folders, so app XML must not depend on order. The shell lays windows out from the registry, not from the XML order.
 - The carrier and shaft panels are hosted inside laptop windows (`IPanelHost`). The host contract needs to survive the split.
