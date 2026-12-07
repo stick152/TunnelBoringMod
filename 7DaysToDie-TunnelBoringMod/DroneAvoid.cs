@@ -95,7 +95,7 @@ namespace TunnelBoringMod
                     floor = Mathf.Max(floor, pos.y) + 6f; // lift the held height whatever the probes say
                     if (stuckFor >= 12f)
                     {
-                        Log.Out($"[{TunnelBoringModApi.ModId}] Drone avoidance: drone {d.entityId} held {stuckFor:0} s at {pos} ({mode}), moved up 10 m");
+                        Tbm.Log.Out($"Drone avoidance: drone {d.entityId} held {stuckFor:0} s at {pos} ({mode}), moved up 10 m");
                         d.TeleportToPosition(pos + Vector3.up * 10f);
                         stuckFor = 4f;
                     }
@@ -112,7 +112,7 @@ namespace TunnelBoringMod
             {
                 climbing = true;
                 clearFor = 0f;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone avoidance: drone {d.entityId} blocked at {pos} heading {dir.normalized}, climbing");
+                Tbm.Log.Out($"Drone avoidance: drone {d.entityId} blocked at {pos} heading {dir.normalized}, climbing");
             }
 
             if (!climbing)

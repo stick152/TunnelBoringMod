@@ -60,7 +60,7 @@ namespace TunnelBoringMod
             view = viewController != null ? viewController.ViewComponent as XUiV_Texture : null;
             if (viewController == null || view == null)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Map spike: the map view is missing from the window XML");
+                Tbm.Log.Warning($"Map spike: the map view is missing from the window XML");
                 return;
             }
 
@@ -972,7 +972,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] terminal map menu: plan {(plan != null ? plan.Name : "-")}, carrier {(carrier != null ? carrier.entityId.ToString() : "-")}, reach {reach:0.0}");
+            Tbm.Log.Out($"terminal map menu: plan {(plan != null ? plan.Name : "-")}, carrier {(carrier != null ? carrier.entityId.ToString() : "-")}, reach {reach:0.0}");
 
             var me = world.GetPrimaryPlayer() as EntityPlayerLocal;
             var drone = me != null ? DroneLane.Nearest(me) : null;

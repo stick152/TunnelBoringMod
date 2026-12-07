@@ -116,7 +116,7 @@ namespace TunnelBoringMod
 
             if (player == null || (!laptop && (player.position - target).sqrMagnitude > MaxReachSq))
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Rejected command from {Sender} for {pos}: not in reach");
+                Tbm.Log.Warning($"Rejected command from {Sender} for {pos}: not in reach");
                 return;
             }
 

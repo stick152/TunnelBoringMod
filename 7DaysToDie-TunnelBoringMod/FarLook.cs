@@ -25,7 +25,7 @@ namespace TunnelBoringMod
             if (!Observers.ContainsKey(carrierId))
             {
                 Observers[carrierId] = GameManager.Instance.AddChunkObserver(pos, false, View, -1);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Loading the ground round carrier {carrierId} at {pos.x:0}, {pos.y:0}, {pos.z:0}");
+                Tbm.Log.Out($"Loading the ground round carrier {carrierId} at {pos.x:0}, {pos.y:0}, {pos.z:0}");
             }
         }
 
@@ -77,7 +77,7 @@ namespace TunnelBoringMod
                 }
                 catch (System.Exception e)
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] The look-at observer for carrier {id} was not given back ({e.GetType().Name})");
+                    Tbm.Log.Out($"The look-at observer for carrier {id} was not given back ({e.GetType().Name})");
                 }
 
                 Observers.Remove(id);

@@ -62,7 +62,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the saved presets: {e.Message}");
+                Tbm.Log.Warning($"Could not read the saved presets: {e.Message}");
             }
         }
 
@@ -81,7 +81,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the presets: {e.Message}");
+                Tbm.Log.Warning($"Could not save the presets: {e.Message}");
             }
         }
 

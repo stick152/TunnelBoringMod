@@ -147,7 +147,7 @@ namespace TunnelBoringMod
             var button = holder != null ? holder.GetChildByType<XUiC_SimpleButton>() : null;
             if (button == null)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] The Esc menu has no TBM Help button (the menu layout changed?).");
+                Tbm.Log.Warning($"The Esc menu has no TBM Help button (the menu layout changed?).");
                 return;
             }
 

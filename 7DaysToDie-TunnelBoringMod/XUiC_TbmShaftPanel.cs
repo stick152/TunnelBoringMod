@@ -105,7 +105,7 @@ namespace TunnelBoringMod
                 GroundSource = DiggerGround;
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Shaft panel: mode {(carrierMode ? "segment" : "digger")}, host {Host.GetType().Name}");
+            Tbm.Log.Out($"Shaft panel: mode {(carrierMode ? "segment" : "digger")}, host {Host.GetType().Name}");
             if (!carrierMode)
             {
                 cbxDir = Int("cbxShDir");
@@ -273,7 +273,7 @@ namespace TunnelBoringMod
             cbxLvExit.OnValueChanged += (_, o, n) => EditLevel(l =>
             {
                 var side = (int)cbxLvSide.Value;
-                Log.Out("[" + TunnelBoringModApi.ModId + "] Shaft level " + (levelSel + 1) + ": exit on side " + side + " set to " + n);
+                Tbm.Log.Out("Shaft level " + (levelSel + 1) + ": exit on side " + side + " set to " + n);
                 var on = l.ExitOn(side);
                 if (n == 1 && on == null)
                 {

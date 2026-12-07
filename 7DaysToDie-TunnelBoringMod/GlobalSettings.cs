@@ -90,7 +90,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the settings: {e.Message}");
+                Tbm.Log.Warning($"Could not read the settings: {e.Message}");
             }
             finally
             {
@@ -129,7 +129,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the settings: {e.Message}");
+                Tbm.Log.Warning($"Could not save the settings: {e.Message}");
             }
         }
 

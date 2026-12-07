@@ -194,7 +194,7 @@ namespace TunnelBoringMod
                 if (nextCheck < Time.time + 5f)
                 {
                     nextCheck = Time.time + 30f;
-                    Log.Warning($"[{TunnelBoringModApi.ModId}] Route map: {ex}");
+                    Tbm.Log.Warning($"Route map: {ex}");
                 }
             }
         }

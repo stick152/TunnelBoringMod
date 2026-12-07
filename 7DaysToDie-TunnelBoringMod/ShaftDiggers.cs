@@ -80,7 +80,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             d = new Digger { Id = loaded ? next++ : 0, Pos = pos, Owner = owner ?? "", ParentJob = parentJob, Placed = world != null ? world.worldTime : 0UL };
             All.Add(d);
-            Log.Out($"[{TunnelBoringModApi.ModId}] Shaft digger {(d.Id == 0 ? "(id after load)" : "#" + d.Id)} registered at {pos}{(parentJob != 0 ? ", spawned by job " + parentJob : "")}");
+            Tbm.Log.Out($"Shaft digger {(d.Id == 0 ? "(id after load)" : "#" + d.Id)} registered at {pos}{(parentJob != 0 ? ", spawned by job " + parentJob : "")}");
             Changed();
             return d;
         }
@@ -115,7 +115,7 @@ namespace TunnelBoringMod
                 MachineSettings.ForgetDigger(d.Id);
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Shaft digger #{d.Id} at {pos} removed from the registry");
+            Tbm.Log.Out($"Shaft digger #{d.Id} at {pos} removed from the registry");
             Changed();
         }
 
@@ -184,7 +184,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the shaft digger registry: {e.Message}");
+                Tbm.Log.Warning($"Could not save the shaft digger registry: {e.Message}");
             }
         }
 
@@ -227,7 +227,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the shaft digger registry: {e.Message}");
+                Tbm.Log.Warning($"Could not read the shaft digger registry: {e.Message}");
             }
 
             foreach (var d in fromFile)
@@ -252,7 +252,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Restored {All.Count} shaft digger(s)");
+            Tbm.Log.Out($"Restored {All.Count} shaft digger(s)");
             if (dirty)
             {
                 SaveIfDirty();

@@ -124,7 +124,7 @@ namespace TunnelBoringMod
             c.viewDim = ViewChunks;
             c.view = GameManager.Instance.AddChunkObserver(d.position, true, c.viewDim, -1);
             instance = c;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam on drone {d.entityId}: {Width}x{Height}, culling mask {c.cam.cullingMask}, fov {c.cam.fieldOfView}, clear {c.cam.clearFlags}, far {c.cam.farClipPlane}");
+            Tbm.Log.Out($"Drone cam on drone {d.entityId}: {Width}x{Height}, culling mask {c.cam.cullingMask}, fov {c.cam.fieldOfView}, clear {c.cam.clearFlags}, far {c.cam.farClipPlane}");
             return null;
         }
 
@@ -146,7 +146,7 @@ namespace TunnelBoringMod
             }
             catch (System.Exception e)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam: the chunk observer was not given back ({e.GetType().Name}); the world is probably closing");
+                Tbm.Log.Out($"Drone cam: the chunk observer was not given back ({e.GetType().Name}); the world is probably closing");
             }
 
             me.view = null;
@@ -291,7 +291,7 @@ namespace TunnelBoringMod
             var head = d.transform.FindInChilds("Head");
             if (head == null)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam: no Head part on the drone; the camera stays at the nose");
+                Tbm.Log.Out($"Drone cam: no Head part on the drone; the camera stays at the nose");
                 return;
             }
 
@@ -311,12 +311,12 @@ namespace TunnelBoringMod
                     if (!any) { box = new Bounds(lc, Vector3.zero); any = true; } else { box.Encapsulate(lc); }
                 }
 
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam: head renderer {r.name}, size {r.bounds.size}, in the drone's frame centre {inv.InverseTransformPoint(r.bounds.center)}");
+                Tbm.Log.Out($"Drone cam: head renderer {r.name}, size {r.bounds.size}, in the drone's frame centre {inv.InverseTransformPoint(r.bounds.center)}");
             }
 
             eye = new Vector3(local.x, local.y, any ? front + 0.03f : local.z + 0.2f);
             eye = Vector3.Scale(eye, d.transform.lossyScale); // local units to metres
-            Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam: Head at {local} in the drone's frame, its meshes span {(any ? box.min.ToString() + " to " + box.max.ToString() : "none")}; the camera is put at {eye}, scale {d.transform.lossyScale}");
+            Tbm.Log.Out($"Drone cam: Head at {local} in the drone's frame, its meshes span {(any ? box.min.ToString() + " to " + box.max.ToString() : "none")}; the camera is put at {eye}, scale {d.transform.lossyScale}");
         }
 
         private readonly System.Collections.Generic.List<Renderer> hidden = new System.Collections.Generic.List<Renderer>();
@@ -367,7 +367,7 @@ namespace TunnelBoringMod
             if (state != bodyState)
             {
                 bodyState = state;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone third person: {state}");
+                Tbm.Log.Out($"Drone third person: {state}");
             }
         }
 
@@ -564,7 +564,7 @@ namespace TunnelBoringMod
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 3f;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone cam: drone at {drone.position}, camera at {cam.transform.position + Origin.position} (world), facing {cam.transform.forward}, FPS {1f / Time.smoothDeltaTime:0}, {Meshes()}");
+                Tbm.Log.Out($"Drone cam: drone at {drone.position}, camera at {cam.transform.position + Origin.position} (world), facing {cam.transform.forward}, FPS {1f / Time.smoothDeltaTime:0}, {Meshes()}");
             }
         }
 

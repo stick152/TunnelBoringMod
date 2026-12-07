@@ -350,7 +350,7 @@ namespace TunnelBoringMod
             x0 = corner.x + 100;
             z0 = corner.y + 100;
             Frame(area);
-            Log.Out($"[{TunnelBoringModApi.ModId}] Route profile: {a.Id}, {length} m, image {w}x{h}, vertical x{exag}");
+            Tbm.Log.Out($"Route profile: {a.Id}, {length} m, image {w}x{h}, vertical x{exag}");
         }
 
         /// <summary>Centre the view on what is drawn (the plot and its labels, not the dark margin) and zoom so that all of it, height as well as width, shows.</summary>

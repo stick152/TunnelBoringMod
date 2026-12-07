@@ -83,7 +83,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not delete undo journal {rootId}: {ex.Message}");
+                Tbm.Log.Warning($"Could not delete undo journal {rootId}: {ex.Message}");
             }
         }
 
@@ -114,7 +114,7 @@ namespace TunnelBoringMod
                 }
                 catch (Exception ex)
                 {
-                    Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save undo journal {id}: {ex.Message}");
+                    Tbm.Log.Warning($"Could not save undo journal {id}: {ex.Message}");
                 }
             }
         }
@@ -143,7 +143,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read undo journal {rootId}: {ex.Message}");
+                Tbm.Log.Warning($"Could not read undo journal {rootId}: {ex.Message}");
             }
 
             return map;

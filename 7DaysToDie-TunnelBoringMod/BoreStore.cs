@@ -95,7 +95,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning("[" + TunnelBoringModApi.ModId + "] Could not save jobs: " + ex.Message);
+                Tbm.Log.Warning("Could not save jobs: " + ex.Message);
             }
         }
 
@@ -138,7 +138,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning("[" + TunnelBoringModApi.ModId + "] Could not load jobs: " + ex.Message);
+                Tbm.Log.Warning("Could not load jobs: " + ex.Message);
             }
         }
 
@@ -237,7 +237,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning("[" + TunnelBoringModApi.ModId + "] Skipping unreadable job record: " + ex.Message);
+                Tbm.Log.Warning("Skipping unreadable job record: " + ex.Message);
                 return null;
             }
         }

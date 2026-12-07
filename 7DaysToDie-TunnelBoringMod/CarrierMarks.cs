@@ -169,7 +169,7 @@ namespace TunnelBoringMod
             if (Hovered != null && (Input.GetKeyDown(TbmKey.Key) || InControl.InputManager.ActiveDevice.Action3.WasPressed))
             {
                 var ui = area.xui.playerUI;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Program key on the map: carrier {Hovered.entityId}");
+                Tbm.Log.Out($"Program key on the map: carrier {Hovered.entityId}");
                 var target = Hovered;
                 ui.windowManager.Close("map");
                 XUiC_TbmLaptop.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, target.entityId);

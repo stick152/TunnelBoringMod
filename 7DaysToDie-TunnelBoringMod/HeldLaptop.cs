@@ -267,7 +267,7 @@ namespace TunnelBoringMod
             catch (Exception e)
             {
                 held = null;
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Held laptop placement stopped: {e.Message}");
+                Tbm.Log.Warning($"Held laptop placement stopped: {e.Message}");
             }
         }
 
@@ -285,14 +285,14 @@ namespace TunnelBoringMod
                 var prefab = DataLoader.LoadAsset<GameObject>(ClosedPath);
                 if (prefab == null || t.parent == null)
                 {
-                    Log.Warning($"[{TunnelBoringModApi.ModId}] Closed laptop not loaded ({ClosedPath})");
+                    Tbm.Log.Warning($"Closed laptop not loaded ({ClosedPath})");
                     return;
                 }
 
                 var go = UnityEngine.Object.Instantiate(prefab, t.parent);
                 foreach (var l in go.GetComponentsInChildren<Light>(true))
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Closed laptop had a light: {l.name} ({l.type}, range {l.range}, intensity {l.intensity}); removed");
+                    Tbm.Log.Out($"Closed laptop had a light: {l.name} ({l.type}, range {l.range}, intensity {l.intensity}); removed");
                     UnityEngine.Object.Destroy(l);
                 }
 
@@ -322,11 +322,11 @@ namespace TunnelBoringMod
 
                 closedBottom = any ? new Vector3(box.center.x, box.min.y, box.center.z) : Vector3.zero;
                 closed = go;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Closed laptop made: size {box.size} (model units), underside {closedBottom}");
+                Tbm.Log.Out($"Closed laptop made: size {box.size} (model units), underside {closedBottom}");
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Closed laptop failed: {e.Message}");
+                Tbm.Log.Warning($"Closed laptop failed: {e.Message}");
             }
         }
 
@@ -417,7 +417,7 @@ namespace TunnelBoringMod
                 s.Append("\nthe screen's geometry could not be worked out (body " + (bodyMesh != null) + ", glass " + (glassMesh != null) + "): the laptop stays where the game puts it");
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] {s}");
+            Tbm.Log.Out($"{s}");
         }
 
         private static Mesh MeshOf(Renderer r)

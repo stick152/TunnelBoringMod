@@ -48,7 +48,7 @@ namespace TunnelBoringMod
                     CarrierQueue.Queue(carrier.entityId, program);
                     RoutePreview.Set(carrier.entityId, program);
                     RouteMap.Invalidate();
-                    Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} waiting at its START went to carrier {carrier.entityId}");
+                    Tbm.Log.Out($"{plan.Name} waiting at its START went to carrier {carrier.entityId}");
                     GameManager.ShowTooltip(me, plan.Name + " is on the queue of the carrier at its START. Open the TBM window at the carrier to check and start it.");
                 }
             }
@@ -121,7 +121,7 @@ namespace TunnelBoringMod
                 w.name.Update(kv.Key, PlatformManager.MultiPlatform.User.PlatformUserId);
                 collection.Add(w);
                 Register(w);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Marked the START of {kv.Value.Name} for its waiting route.");
+                Tbm.Log.Out($"Marked the START of {kv.Value.Name} for its waiting route.");
             }
         }
 
@@ -192,14 +192,14 @@ namespace TunnelBoringMod
                     model.AddFlag(FlagName, false);
                     model.UpdateAllFlags();
                     flagRaised.Add(kv.Key);
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Flag {FlagName} raised on the marker at {kv.Value}.");
+                    Tbm.Log.Out($"Flag {FlagName} raised on the marker at {kv.Value}.");
                 }
                 catch (Exception e)
                 {
                     // the model has not started yet: try again at the next tick
                     if (flagTried.Add("flag@" + kv.Key + e.GetType().Name))
                     {
-                        Log.Out($"[{TunnelBoringModApi.ModId}] The marker at {kv.Value} is not ready for its flag yet ({e.GetType().Name}).");
+                        Tbm.Log.Out($"The marker at {kv.Value} is not ready for its flag yet ({e.GetType().Name}).");
                     }
                 }
             }
@@ -226,7 +226,7 @@ namespace TunnelBoringMod
                 {
                     if (flagTried.Add(plan.Id + "@" + at))
                     {
-                        Log.Out($"[{TunnelBoringModApi.ModId}] No room for the flag pole at the START of {plan.Name} ({at}); the waypoint marks it.");
+                        Tbm.Log.Out($"No room for the flag pole at the START of {plan.Name} ({at}); the waypoint marks it.");
                     }
 
                     continue;
@@ -234,7 +234,7 @@ namespace TunnelBoringMod
 
                 GameManager.Instance.SetBlocksRPC(new List<BlockChangeInfo> { new BlockChangeInfo(at, bv, MarchingCubes.DensityAir) });
                 ProjectRecords.SetFlag(plan.Id, at);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Raised a flag pole at the START of {plan.Name} ({at}).");
+                Tbm.Log.Out($"Raised a flag pole at the START of {plan.Name} ({at}).");
             }
         }
 

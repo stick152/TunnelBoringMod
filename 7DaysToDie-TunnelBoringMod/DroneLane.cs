@@ -65,7 +65,7 @@ namespace TunnelBoringMod
             checkAt = Time.time + 1f;
             lastCx = lastCz = int.MinValue;
             Active = true;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Drone lane: drone {drone.entityId} sets off from {origin} heading {dir}, {length:0} m");
+            Tbm.Log.Out($"Drone lane: drone {drone.entityId} sets off from {origin} heading {dir}, {length:0} m");
             return null;
         }
 
@@ -137,7 +137,7 @@ namespace TunnelBoringMod
             }
 
             var along = drone != null ? Vector3.Dot(drone.position - origin, dir) : 0f;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Drone lane ended ({why}): {along:0} of {length:0} m in {Time.time - startedAt:0} s, furthest off the line {maxSide:0.0} m, held up {stalled:0} s, furthest from the player {maxPlayer:0} m");
+            Tbm.Log.Out($"Drone lane ended ({why}): {along:0} of {length:0} m in {Time.time - startedAt:0} s, furthest off the line {maxSide:0.0} m, held up {stalled:0} s, furthest from the player {maxPlayer:0} m");
         }
 
         public static void Tick()
@@ -225,7 +225,7 @@ namespace TunnelBoringMod
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 5f;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Drone lane: {along:0} of {length:0} m, {side:0.0} m {(side < 0 ? "right" : "left")} of the line (aiming {-bias:0.0}), lift {boost:0}, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), {(pos - player.position).magnitude:0} m from the player, state {drone.GetState()}, ground ahead {(loaded ? "loaded" : "NOT loaded")}");
+                Tbm.Log.Out($"Drone lane: {along:0} of {length:0} m, {side:0.0} m {(side < 0 ? "right" : "left")} of the line (aiming {-bias:0.0}), lift {boost:0}, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), {(pos - player.position).magnitude:0} m from the player, state {drone.GetState()}, ground ahead {(loaded ? "loaded" : "NOT loaded")}");
             }
         }
 

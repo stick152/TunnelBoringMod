@@ -50,7 +50,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the saved machine settings: {e.Message}");
+                Tbm.Log.Warning($"Could not read the saved machine settings: {e.Message}");
             }
         }
 
@@ -113,7 +113,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the per-carrier machine settings: {e.Message}");
+                Tbm.Log.Warning($"Could not read the per-carrier machine settings: {e.Message}");
             }
         }
 
@@ -156,7 +156,7 @@ namespace TunnelBoringMod
                     PickedUp.Remove(kv.Key);
                     ByCarrier.Remove(kv.Key);
                     SetForCarrier(carrierId, v);
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {carrierId} took over the settings of picked-up carrier {kv.Value}");
+                    Tbm.Log.Out($"Carrier {carrierId} took over the settings of picked-up carrier {kv.Value}");
                     return;
                 }
             }
@@ -274,7 +274,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the machine settings: {e.Message}");
+                Tbm.Log.Warning($"Could not save the machine settings: {e.Message}");
             }
         }
 
@@ -286,7 +286,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the machine settings: {e.Message}");
+                Tbm.Log.Warning($"Could not save the machine settings: {e.Message}");
             }
         }
     }

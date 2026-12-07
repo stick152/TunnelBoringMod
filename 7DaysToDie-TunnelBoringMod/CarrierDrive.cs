@@ -74,7 +74,7 @@ namespace TunnelBoringMod
             }
 
             s.OffsetY = rest;
-            Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {vehicle.entityId} bound: rest height {rest:0.00} m above ground, vehicle y {here.y:0.00}, job cell y {job.ConsolePos.y}");
+            Tbm.Log.Out($"Carrier {vehicle.entityId} bound: rest height {rest:0.00} m above ground, vehicle y {here.y:0.00}, job cell y {job.ConsolePos.y}");
             s.Trail.Add(here);
             s.Trail.Add(Point(job.ConsolePos, s.OffsetY));
             States[vehicle.entityId] = s;

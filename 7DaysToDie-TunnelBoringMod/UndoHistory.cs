@@ -420,7 +420,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the work order history: {ex.Message}");
+                Tbm.Log.Warning($"Could not save the work order history: {ex.Message}");
             }
         }
 
@@ -519,7 +519,7 @@ namespace TunnelBoringMod
             }
             catch (Exception ex)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the work order history: {ex.Message}");
+                Tbm.Log.Warning($"Could not read the work order history: {ex.Message}");
                 return;
             }
 
@@ -529,7 +529,7 @@ namespace TunnelBoringMod
                 orderCounter = Math.Max(orderCounter, e.Number);
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Restored {All.Count} work order(s)");
+            Tbm.Log.Out($"Restored {All.Count} work order(s)");
         }
     }
 }

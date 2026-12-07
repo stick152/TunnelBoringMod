@@ -400,7 +400,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the project records: {e.Message}");
+                Tbm.Log.Warning($"Could not read the project records: {e.Message}");
             }
         }
 
@@ -551,7 +551,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the project records: {e.Message}");
+                Tbm.Log.Warning($"Could not save the project records: {e.Message}");
             }
         }
 
@@ -725,7 +725,7 @@ namespace TunnelBoringMod
 
                 al = new Alignment { Id = newId, Project = project.Code, Carrier = job.CarrierId, EndCell = job.ConsolePos };
                 Alignments.Add(al);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Records: new alignment {al.Id} in project {project.Name}");
+                Tbm.Log.Out($"Records: new alignment {al.Id} in project {project.Name}");
             }
             else
             {

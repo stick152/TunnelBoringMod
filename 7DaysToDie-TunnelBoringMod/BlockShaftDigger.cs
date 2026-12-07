@@ -52,7 +52,7 @@ namespace TunnelBoringMod
                 if (running != null && running.Steps <= 3)
                 {
                     var frames = new System.Diagnostics.StackTrace(1, false).ToString().Split('\n');
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Digger block at {_blockPos} removed during step {running.Steps} of job {running.Id}; from: {string.Join(" < ", frames, 0, System.Math.Min(10, frames.Length)).Replace("\r", "").Replace("   at ", "")}");
+                    Tbm.Log.Out($"Digger block at {_blockPos} removed during step {running.Steps} of job {running.Id}; from: {string.Join(" < ", frames, 0, System.Math.Min(10, frames.Length)).Replace("\r", "").Replace("   at ", "")}");
                 }
 
                 ShaftDiggers.Unregister(_blockPos);

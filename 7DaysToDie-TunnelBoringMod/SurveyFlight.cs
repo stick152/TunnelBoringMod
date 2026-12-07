@@ -99,7 +99,7 @@ namespace TunnelBoringMod
                 started = Time.time;
                 nextLog = Time.time + LogEvery;
                 waitedTotal = 0f;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight of {p.Name} by drone {craft.entityId} begins from {craft.position}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
+                Tbm.Log.Out($"Survey flight of {p.Name} by drone {craft.entityId} begins from {craft.position}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
                 return null;
             }
 
@@ -116,7 +116,7 @@ namespace TunnelBoringMod
             waitedTotal = 0f;
             Place(true);
             Remember(wasGod);
-            Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight of {p.Name} begins from {homePos}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
+            Tbm.Log.Out($"Survey flight of {p.Name} begins from {homePos}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
             return null;
         }
 
@@ -196,7 +196,7 @@ namespace TunnelBoringMod
                 Survey.Checkpoint();
                 int left, missing;
                 Survey.Progress(out left, out missing);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight: {100 * along / Survey.PathLength:0}% of {Survey.PathLength:0} m flown in {(Time.time - started) / 60f:0.0} min, " +
+                Tbm.Log.Out($"Survey flight: {100 * along / Survey.PathLength:0}% of {Survey.PathLength:0} m flown in {(Time.time - started) / 60f:0.0} min, " +
                     $"{left} chunks to read ({missing} waiting to load), held up {waitedTotal:0} s, altitude {altitude:0} m");
             }
 
@@ -258,7 +258,7 @@ namespace TunnelBoringMod
                 Survey.Checkpoint();
                 int left, missing;
                 Survey.Progress(out left, out missing);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight (drone): {100 * along / Survey.PathLength:0}% of {Survey.PathLength:0} m flown in {(Time.time - started) / 60f:0.0} min, " +
+                Tbm.Log.Out($"Survey flight (drone): {100 * along / Survey.PathLength:0}% of {Survey.PathLength:0} m flown in {(Time.time - started) / 60f:0.0} min, " +
                     $"{left} chunks to read ({missing} waiting to load), held up {waitedTotal:0} s, lift {boost:0}, drone {(pos - player.position).magnitude:0} m from the player, {new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude:0} m from the path point, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), near {near}, loaded {loaded}, caught up {caughtUp}");
             }
 
@@ -363,7 +363,7 @@ namespace TunnelBoringMod
             }
 
             loggedAt = Time.time;
-            Log.Out($"[{TunnelBoringModApi.ModId}] camera pitch {cam.Pitch:F1}, player rotation.x {rotationPitch:F1}, limit {cam.RotationPitchLimit}");
+            Tbm.Log.Out($"camera pitch {cam.Pitch:F1}, player rotation.x {rotationPitch:F1}, limit {cam.RotationPitchLimit}");
         }
 
         private static void UnlimitCamera()
@@ -448,7 +448,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Survey flight home not written down: {e.Message}");
+                Tbm.Log.Warning($"Survey flight home not written down: {e.Message}");
             }
         }
 
@@ -485,11 +485,11 @@ namespace TunnelBoringMod
             {
                 Survey.ReadUpTo(along + 8, 500);
                 Survey.Finish(plan);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight ended with the world; the survey so far is kept" + (byDrone ? "; the drone stays where it was and comes back with the game's own recovery or the Follow order" : " and the player will be sent home at the next load"));
+                Tbm.Log.Out($"Survey flight ended with the world; the survey so far is kept" + (byDrone ? "; the drone stays where it was and comes back with the game's own recovery or the Follow order" : " and the player will be sent home at the next load"));
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Survey flight not closed: {e.Message}");
+                Tbm.Log.Warning($"Survey flight not closed: {e.Message}");
             }
         }
 
@@ -541,11 +541,11 @@ namespace TunnelBoringMod
                 me.IsGodMode.Value = f[6] == "1";
                 me.TeleportToPosition(new Vector3(float.Parse(f[0], c), float.Parse(f[1], c), float.Parse(f[2], c)), false, new Vector3(float.Parse(f[3], c), float.Parse(f[4], c), float.Parse(f[5], c)));
                 GameManager.ShowTooltip(me, "The survey flight was cut short: you are back where it began.");
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey flight cut short: the player is sent back to where it began");
+                Tbm.Log.Out($"Survey flight cut short: the player is sent back to where it began");
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not send the player home after a survey flight: {e.Message}");
+                Tbm.Log.Warning($"Could not send the player home after a survey flight: {e.Message}");
             }
         }
 
@@ -584,7 +584,7 @@ namespace TunnelBoringMod
                 }
 
                 GameManager.ShowTooltip(player, why + ". " + summary + " " + home);
-                Log.Out($"[{TunnelBoringModApi.ModId}] {why}");
+                Tbm.Log.Out($"{why}");
                 RouteMap.Invalidate();
                 return;
             }
@@ -605,7 +605,7 @@ namespace TunnelBoringMod
             player.TeleportToPosition(homePos, false, homeRot);
             Forget();
             GameManager.ShowTooltip(player, why + ". " + text);
-            Log.Out($"[{TunnelBoringModApi.ModId}] {why}");
+            Tbm.Log.Out($"{why}");
             RouteMap.Invalidate();
         }
     }

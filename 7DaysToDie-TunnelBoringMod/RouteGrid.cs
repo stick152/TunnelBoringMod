@@ -484,7 +484,7 @@ namespace TunnelBoringMod
                 return null;
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Route search ({mode}): {pops} states in {clock.Elapsed.TotalSeconds:0.0} s, lattice {q.Ni} x {q.Nj} x {q.Levels} levels");
+            Tbm.Log.Out($"Route search ({mode}): {pops} states in {clock.Elapsed.TotalSeconds:0.0} s, lattice {q.Ni} x {q.Nj} x {q.Levels} levels");
             return Build(q, found, plan);
         }
 

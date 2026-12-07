@@ -29,7 +29,7 @@ namespace TunnelBoringMod
         {
             popupList = list;
             profileEntry = list.GetChildById("optTbmProfile");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Map menu: profile entry {(profileEntry != null ? "found" : "NOT found")}, popup has {list.Children.Count} rows");
+            Tbm.Log.Out($"Map menu: profile entry {(profileEntry != null ? "found" : "NOT found")}, popup has {list.Children.Count} rows");
             if (profileEntry != null)
             {
                 profileEntry.OnPress += (_, __) =>
@@ -389,7 +389,7 @@ namespace TunnelBoringMod
             ProjectRecords.ChoosePlan(plan);
             RoutePreview.Set(best.entityId, program);
             RouteMap.Invalidate();
-            Log.Out($"[{TunnelBoringModApi.ModId}] {plan.Name} sent to carrier {best.entityId}: {chosenName} {program}");
+            Tbm.Log.Out($"{plan.Name} sent to carrier {best.entityId}: {chosenName} {program}");
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
         }
 
@@ -534,7 +534,7 @@ namespace TunnelBoringMod
                     string error;
                     BoreProgram.TryParse(result.Program, out unread, out error);
                     result.Failure = "The route found could not be read back (" + (error ?? "not the host") + ").";
-                    Log.Warning($"[{TunnelBoringModApi.ModId}] {result.Name} route rejected: {error}; {result.Program.Length} characters: {result.Program}");
+                    Tbm.Log.Warning($"{result.Name} route rejected: {error}; {result.Program.Length} characters: {result.Program}");
                 }
 
                 if (result.Failure != null)
@@ -544,7 +544,7 @@ namespace TunnelBoringMod
                 }
 
                 RoutePreview.KeepProposal(result.Name, result.Program, result.Summary);
-                Log.Out($"[{TunnelBoringModApi.ModId}] Proposal for {plan.Name}: {result.Summary}");
+                Tbm.Log.Out($"Proposal for {plan.Name}: {result.Summary}");
                 line += (line.Length > 0 ? "   " : "") + result.Name + " " + result.Length + " m";
             }
 
@@ -612,7 +612,7 @@ namespace TunnelBoringMod
             {
                 if (!loggedKids)
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] popup part {c.GetType().Name} / {v.GetType().Name} {v.Size}");
+                    Tbm.Log.Out($"popup part {c.GetType().Name} / {v.GetType().Name} {v.Size}");
                 }
 
                 v.Size = new Vector2i(v.Size.x, h);

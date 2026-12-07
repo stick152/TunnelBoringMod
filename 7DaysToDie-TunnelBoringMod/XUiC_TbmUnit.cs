@@ -73,7 +73,7 @@ namespace TunnelBoringMod
                 set.OnPressed += (_, _2) => { showSettings = !showSettings; RefreshBindings(); };
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Unit terminal ready: carrier panel {(panel != null ? "found" : "MISSING")}, digger panel {(diggerPanel != null ? "found" : "MISSING")}");
+            Tbm.Log.Out($"Unit terminal ready: carrier panel {(panel != null ? "found" : "MISSING")}, digger panel {(diggerPanel != null ? "found" : "MISSING")}");
         }
 
         public override void OnOpen()
@@ -121,7 +121,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Unit terminal: no group '{id}' to show or hide");
+                Tbm.Log.Warning($"Unit terminal: no group '{id}' to show or hide");
             }
         }
 

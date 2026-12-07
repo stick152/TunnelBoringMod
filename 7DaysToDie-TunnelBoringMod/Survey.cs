@@ -540,7 +540,7 @@ namespace TunnelBoringMod
                 text += ", water " + Counts[(int)HazardKind.Water] + ", ore " + Counts[(int)HazardKind.Ore];
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Survey: {text}");
+            Tbm.Log.Out($"Survey: {text}");
             Save();
             return text + ".";
         }
@@ -625,7 +625,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not put the earlier survey by: {e.Message}");
+                Tbm.Log.Warning($"Could not put the earlier survey by: {e.Message}");
             }
         }
 
@@ -664,7 +664,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not put the earlier survey back: {e.Message}");
+                Tbm.Log.Warning($"Could not put the earlier survey back: {e.Message}");
                 return false;
             }
         }
@@ -779,7 +779,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Survey not saved: {e.Message}");
+                Tbm.Log.Warning($"Survey not saved: {e.Message}");
             }
         }
 
@@ -864,11 +864,11 @@ namespace TunnelBoringMod
 
                 CountOre();
                 Version++;
-                Log.Out($"[{TunnelBoringModApi.ModId}] Survey of {plan.Name} loaded: {Hazards.Count} columns with something in them");
+                Tbm.Log.Out($"Survey of {plan.Name} loaded: {Hazards.Count} columns with something in them");
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Survey file for {plan.Name} not read: {e.Message}");
+                Tbm.Log.Warning($"Survey file for {plan.Name} not read: {e.Message}");
                 Clear();
                 followed = id;
             }

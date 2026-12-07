@@ -324,7 +324,7 @@ namespace TunnelBoringMod
                 else
                 {
                     Anchors[job.Id] = GameManager.Instance.AddChunkObserver(at, false, AnchorView, -1);
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: chunks kept loaded round the machine at {job.ConsolePos}");
+                    Tbm.Log.Out($"Job {job.Id}: chunks kept loaded round the machine at {job.ConsolePos}");
                 }
             }
         }
@@ -379,7 +379,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Job {id}: the chunk observer was not given back ({e.GetType().Name})");
+                Tbm.Log.Out($"Job {id}: the chunk observer was not given back ({e.GetType().Name})");
             }
         }
 
@@ -573,7 +573,7 @@ namespace TunnelBoringMod
             if (redo && h != null)
             {
                 var touched = ChunksOf(world, map);
-                Log.Out($"[{TunnelBoringModApi.ModId}] redo end spots: carrier {h.HasEndCarrier} {h.EndCarrierPos} (entity {(carrierEnt != null)}), player {h.HasEndPlayer} {h.EndPlayerPos} (entity {(ownerEnt != null)})");
+                Tbm.Log.Out($"redo end spots: carrier {h.HasEndCarrier} {h.EndCarrierPos} (entity {(carrierEnt != null)}), player {h.HasEndPlayer} {h.EndPlayerPos} (entity {(ownerEnt != null)})");
                 if (h.HasEndCarrier && carrierEnt != null)
                 {
                     // Same wait as for the player: a carrier put into a tunnel the physics has not rebuilt yet is "in ground" and takes damage.
@@ -597,7 +597,7 @@ namespace TunnelBoringMod
             dirty = true;
             var text = (money.Length > 0 ? money + ". " : "") + (moved.Length > 0 ? moved + ". " : "") + (redo ? "Redo" : "Undo") + " job " + rootId + ": " + (redo ? "rebuilt " : "restored ") + restored + " cells, " + changedSince + " changed since and left alone, " + unloaded + " in unloaded chunks (stand near them and run it again).";
             AddEvent(text);
-            Log.Out($"[{TunnelBoringModApi.ModId}] {text}");
+            Tbm.Log.Out($"{text}");
             return text;
         }
 
@@ -1253,7 +1253,7 @@ namespace TunnelBoringMod
 
             if (steady < 3)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] chunks did not settle within {ReadyTimeout:0}s, placing anyway; floor under the spot {(float.IsNaN(groundSeen) ? "not accepted" : groundSeen.ToString("0.00"))}, ray found {(float.IsNaN(rawGround) ? "nothing" : rawGround.ToString("0.00"))}, spot y {spot.y:0.00}");
+                Tbm.Log.Out($"chunks did not settle within {ReadyTimeout:0}s, placing anyway; floor under the spot {(float.IsNaN(groundSeen) ? "not accepted" : groundSeen.ToString("0.00"))}, ray found {(float.IsNaN(rawGround) ? "nothing" : rawGround.ToString("0.00"))}, spot y {spot.y:0.00}");
             }
 
             if (vehicle != null && !float.IsNaN(groundSeen) && groundSeen + 0.1f > spot.y)
@@ -1268,7 +1268,7 @@ namespace TunnelBoringMod
 
             if (entity != null && !entity.IsDead())
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] placing {entity.GetType().Name} {entity.entityId} at {spot}");
+                Tbm.Log.Out($"placing {entity.GetType().Name} {entity.entityId} at {spot}");
                 PlaceEntity(entity, spot, rotation);
             }
         }
@@ -1520,7 +1520,7 @@ namespace TunnelBoringMod
 
                     if (world.GetBlock(here).isair && world.GetBlock(above).isair)
                     {
-                        Log.Out($"[{TunnelBoringModApi.ModId}] Player {player.EntityName} was inside new floor at {feet}: lifted to {y}");
+                        Tbm.Log.Out($"Player {player.EntityName} was inside new floor at {feet}: lifted to {y}");
                         PlaceEntity(player, new Vector3(pos.x, y + 0.02f, pos.z), player.rotation);
                         break;
                     }
@@ -1562,14 +1562,14 @@ namespace TunnelBoringMod
 
             ShaftDiggers.Load();
             lastSave = Time.time;
-            Log.Out("[" + TunnelBoringModApi.ModId + "] Restored " + jobs.Count + " boring job(s)");
+            Tbm.Log.Out("Restored " + jobs.Count + " boring job(s)");
         }
 
         public static void Start(World world, Vector3i pos, string programText, int yawIndex, int ownerEntityId, int lining = 0, int frame = 0, int size = 0, int tunnel = 0)
         {
             if (!(world.GetBlock(pos).Block is BlockShaftDigger))
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Start rejected: no console at {pos}");
+                Tbm.Log.Warning($"Start rejected: no console at {pos}");
                 return;
             }
 
@@ -1587,7 +1587,7 @@ namespace TunnelBoringMod
 
             if (!BoreProgram.TryParse(programText, out var program, out var error))
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Start rejected at {pos}: bad program '{programText}': {error}");
+                Tbm.Log.Warning($"Start rejected at {pos}: bad program '{programText}': {error}");
                 Notify(ownerEntityId, "Invalid boring program: " + error);
                 return;
             }
@@ -1611,8 +1611,8 @@ namespace TunnelBoringMod
             Jobs[job.Id] = job;
             ShaftDiggers.Register(pos); // a console placed before the registry existed joins when it first runs
             UndoHistory.Begin(world, job);
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
+            Tbm.Log.Out($"Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
+            Tbm.Log.Out($"Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
             NotifyInfo(ownerEntityId, "Boring started: " + program);
         }
 
@@ -1654,7 +1654,7 @@ namespace TunnelBoringMod
             EnsureCarryLoaded();
             if (CarryOver.TryGetValue(carrierId, out carry) && Math.Abs(carry.End.x - pos.x) <= 3 && Math.Abs(carry.End.z - pos.z) <= 3 && Math.Abs(carry.End.y - pos.y) <= 2)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Carrier {carrierId} at {pos}: starting from the end of the last program at {carry.End}");
+                Tbm.Log.Out($"Carrier {carrierId} at {pos}: starting from the end of the last program at {carry.End}");
                 pos = carry.End;
             }
             else
@@ -1697,13 +1697,13 @@ namespace TunnelBoringMod
 
                 if (carry.Orders.Count > 0)
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} takes over {carry.Orders.Count} unfinished ramp orders from the previous program");
+                    Tbm.Log.Out($"Job {job.Id} takes over {carry.Orders.Count} unfinished ramp orders from the previous program");
                 }
             }
 
             UndoHistory.Begin(world, job);
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
+            Tbm.Log.Out($"Job {job.Id} started with carrier {carrierId} at {pos}, heading {yaw:0}, program '{program}'");
+            Tbm.Log.Out($"Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
             NotifyInfo(ownerEntityId, "Boring started: " + program);
         }
 
@@ -2019,7 +2019,7 @@ namespace TunnelBoringMod
             job.MissingTicks = 0;
             job.NextStep = Time.time;
             AddEvent("Job " + job.Id + " resumed by player at " + job.Steps + " m");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} resumed by player after {job.Steps} steps");
+            Tbm.Log.Out($"Job {job.Id} resumed by player after {job.Steps} steps");
             NotifyInfo(ownerEntityId, "Boring resumed.");
         }
 
@@ -2035,7 +2035,7 @@ namespace TunnelBoringMod
 
             Jobs.Remove(job.Id);
             AddEvent("Job " + job.Id + " cleared by player after " + job.Steps + " m");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} cleared by player");
+            Tbm.Log.Out($"Job {job.Id} cleared by player");
             NotifyInfo(ownerEntityId, "Stopped program cleared.");
         }
 
@@ -2061,7 +2061,7 @@ namespace TunnelBoringMod
             var job = given ?? FindJob(pos, NearestStopRange);
             if (job == null)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Stop requested at {pos}: no running job nearby");
+                Tbm.Log.Out($"Stop requested at {pos}: no running job nearby");
                 return;
             }
 
@@ -2097,7 +2097,7 @@ namespace TunnelBoringMod
             }
 
             AddEvent("Job " + job.Id + " stopped by player after " + job.Steps + " m");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} stopped by player after {job.Steps} steps (requested at {pos})");
+            Tbm.Log.Out($"Job {job.Id} stopped by player after {job.Steps} steps (requested at {pos})");
             NotifyInfo(job.OwnerEntityId, "Boring stopped after " + job.Steps + " m.");
         }
 
@@ -2143,7 +2143,7 @@ namespace TunnelBoringMod
             {
                 ChunkManager.GenerateCollidersOnlyAroundEntites = false;
                 collidersFlagChanged = true;
-                Log.Out($"[{TunnelBoringModApi.ModId}] A carrier is to be made again: collision meshes are built in all observed chunks until it is back");
+                Tbm.Log.Out($"A carrier is to be made again: collision meshes are built in all observed chunks until it is back");
             }
             else if (!waitingNow && collidersFlagChanged)
             {
@@ -2196,7 +2196,7 @@ namespace TunnelBoringMod
                     }
 
                     AddEvent("Job " + job.Id + " " + job.State + " after " + job.Steps + " m: " + job.Reason);
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} {job.State} after {job.Steps} steps: {job.Reason}");
+                    Tbm.Log.Out($"Job {job.Id} {job.State} after {job.Steps} steps: {job.Reason}");
                     (job.State == JobState.Done ? (Action<int, string>)NotifyInfo : Notify)(job.OwnerEntityId, $"Boring {job.State.ToString().ToLowerInvariant()}: {job.Reason} ({job.Steps} m)" + (job.State == JobState.Blocked && job.ParentId == 0 ? ". Resume or clear it in the program window." : ""));
                 }
             }
@@ -2214,7 +2214,7 @@ namespace TunnelBoringMod
             {
                 job.State = JobState.Paused;
                 AddEvent("Job " + job.Id + " paused: no player nearby");
-                Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} paused: no player within {PauseRange:0} m");
+                Tbm.Log.Out($"Job {job.Id} paused: no player within {PauseRange:0} m");
                 return;
             }
 
@@ -2227,7 +2227,7 @@ namespace TunnelBoringMod
             {
                 job.State = JobState.Running;
                 AddEvent("Job " + job.Id + " resumed");
-                Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id} resumed");
+                Tbm.Log.Out($"Job {job.Id} resumed");
             }
 
             Step(world, job);
@@ -2324,7 +2324,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not read the unfinished ramps: {e.Message}");
+                Tbm.Log.Warning($"Could not read the unfinished ramps: {e.Message}");
             }
         }
 
@@ -2351,7 +2351,7 @@ namespace TunnelBoringMod
             }
             catch (Exception e)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Could not save the unfinished ramps: {e.Message}");
+                Tbm.Log.Warning($"Could not save the unfinished ramps: {e.Message}");
             }
         }
 
@@ -2450,7 +2450,7 @@ namespace TunnelBoringMod
             else if (!(consoleBv.Block is BlockShaftDigger))
             {
                 var belowPos = new Vector3i(pos.x, pos.y - 1, pos.z);
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: console missing at {pos}; block there: {(consoleBv.isair ? "air" : consoleBv.Block.GetBlockName())}; below: {(world.GetChunkFromWorldPos(belowPos) == null ? "unloaded" : world.GetBlock(belowPos).isair ? "air" : world.GetBlock(belowPos).Block.GetBlockName())}; support voxels placed so far: {job.SupportBlocks}");
+                Tbm.Log.Warning($"Job {job.Id}: console missing at {pos}; block there: {(consoleBv.isair ? "air" : consoleBv.Block.GetBlockName())}; below: {(world.GetChunkFromWorldPos(belowPos) == null ? "unloaded" : world.GetBlock(belowPos).isair ? "air" : world.GetBlock(belowPos).Block.GetBlockName())}; support voxels placed so far: {job.SupportBlocks}");
                 Finish(job, JobState.Aborted, "the console was removed");
                 return;
             }
@@ -2516,7 +2516,7 @@ namespace TunnelBoringMod
                     // The hallway would break out into the open tunnel (right after a bend): bore one more cell along the heading and look again.
                     cell = job.Walker.Nudge();
                     job.Nudged++;
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: shaft hallway would open into the tunnel, boring on one cell ({job.Nudged}/{MaxNudge})");
+                    Tbm.Log.Out($"Job {job.Id}: shaft hallway would open into the tunnel, boring on one cell ({job.Nudged}/{MaxNudge})");
                 }
 
                 job.Pending = cell;
@@ -2557,7 +2557,7 @@ namespace TunnelBoringMod
                         }
                     }
 
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: shaft starts at {pos}; blocks within 2 m sideways, 2 below to 8 above: " + string.Join(", ", around.Select(kv => kv.Key + " x" + kv.Value).ToArray()));
+                    Tbm.Log.Out($"Job {job.Id}: shaft starts at {pos}; blocks within 2 m sideways, 2 below to 8 above: " + string.Join(", ", around.Select(kv => kv.Key + " x" + kv.Value).ToArray()));
                     var manSeg = job.Walker.SegIndex >= 0 && job.Walker.SegIndex < job.Program.Segments.Count ? job.Program.Segments[job.Walker.SegIndex] : null;
                     job.Lining = manSeg != null && manSeg.IsManhole && manSeg.ManLining >= 0 ? manSeg.ManLining : job.BaseLining;
                     job.LadderL = manSeg != null && manSeg.Levels.Exists(lv => lv.ExitOn(job.ManholeFace) != null) ? 1 : 0; // the ladder moves to the corner so it never stands in front of a doorway
@@ -2822,7 +2822,7 @@ namespace TunnelBoringMod
                 // Another tunnel, a track, a building: not ours to dig up. The cells over the roof of an open cut are left out (trees stand there).
                 if (job.ParentId == 0 && !manhole && job.Steps >= 8 && cell.y < next.y + profile.Height && IsStructure(bv) && !job.Own.Contains(cell))
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: built structure ahead at {cell}: {BlockName(world, cell)}");
+                    Tbm.Log.Out($"Job {job.Id}: built structure ahead at {cell}: {BlockName(world, cell)}");
                     Finish(job, JobState.Blocked, "a built structure is ahead at " + cell + " (" + BlockName(world, cell) + "): stopped before it");
                     return;
                 }
@@ -2896,7 +2896,7 @@ namespace TunnelBoringMod
                     if (world.GetChunkFromWorldPos(ab) != null && !IsSupport(world.GetBlock(ab)) && !(IsDebris(world.GetBlock(ab)) && IsSupport(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z))))
                         && !(job.Steps - job.LastRiseStep <= profile.HalfWidth + 2 && IsSupport(world.GetBlock(new Vector3i(ab.x, ab.y - 1, ab.z)))))
                     {
-                        Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
+                        Tbm.Log.Out($"Job {job.Id}: floor check failed {k} cells ahead at {ab} ({DescribeBlock(world.GetBlock(ab))}), machine at {pos}, next {next}");
                         // Breaking out above the terrain surface (a hillside, a cliff) after a real stretch of tunnel is the end of it, not a fault;
                         // a machine that has not dug anything yet and stands at an edge is simply blocked.
                         if (job.Steps >= 4 && ab.y > GroundTop(world, ab.x, ab.z))
@@ -2921,7 +2921,7 @@ namespace TunnelBoringMod
                 job.AirFloorSteps = centreAir ? job.AirFloorSteps + 1 : 0;
                 if (job.AirFloorSteps > MaxBridgeSteps)
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: no ground under {centreBelow} ({DescribeBlock(world.GetBlock(centreBelow))}), machine at {pos}, next {next}");
+                    Tbm.Log.Out($"Job {job.Id}: no ground under {centreBelow} ({DescribeBlock(world.GetBlock(centreBelow))}), machine at {pos}, next {next}");
                     Finish(job, JobState.Blocked, "no ground under the machine ahead (open air or a drop)");
                     return;
                 }
@@ -3015,7 +3015,7 @@ namespace TunnelBoringMod
 
                 if (job.Steps <= 3)
                 {
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: step {job.Steps}, side voxel for the machine at {(found.HasValue ? found.Value.ToString() : "none (no solid wall beside it)")}");
+                    Tbm.Log.Out($"Job {job.Id}: step {job.Steps}, side voxel for the machine at {(found.HasValue ? found.Value.ToString() : "none (no solid wall beside it)")}");
                 }
 
                 if (found.HasValue)
@@ -3256,14 +3256,14 @@ namespace TunnelBoringMod
             var wall = ShaftCell(center, face, 2, 0, y);
             if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair || changes.ContainsKey(cell))
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Shaft torch at layer {y} skipped: cell {cell} is {(world.GetChunkFromWorldPos(cell) == null ? "not loaded" : changes.ContainsKey(cell) ? "already being changed" : DescribeBlock(world.GetBlock(cell)))}");
+                Tbm.Log.Out($"Shaft torch at layer {y} skipped: cell {cell} is {(world.GetChunkFromWorldPos(cell) == null ? "not loaded" : changes.ContainsKey(cell) ? "already being changed" : DescribeBlock(world.GetBlock(cell)))}");
                 return;
             }
 
             var wallBv = world.GetBlock(wall);
             if (!changes.ContainsKey(wall) && !IsSolidGround(wallBv) && !IsLiningBlock(wallBv))
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Shaft torch at layer {y} skipped: wall {wall} is {DescribeBlock(wallBv)}");
+                Tbm.Log.Out($"Shaft torch at layer {y} skipped: wall {wall} is {DescribeBlock(wallBv)}");
                 return;
             }
 
@@ -3272,7 +3272,7 @@ namespace TunnelBoringMod
             var changed = false;
             if (bag == null || item == null || !EnsureLoose(bag, item, 1, ref changed))
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Shaft torch at layer {y} skipped: no torch in {(bag == null ? "any supply bag" : "the supplies")}");
+                Tbm.Log.Out($"Shaft torch at layer {y} skipped: no torch in {(bag == null ? "any supply bag" : "the supplies")}");
                 return;
             }
 
@@ -3803,7 +3803,7 @@ namespace TunnelBoringMod
             parent.WaitForId = child.Id;
             parent.Nudged = 0;
             AddEvent("Job " + parent.Id + " started shaft job " + child.Id + " " + hall + " m off the tunnel");
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre} (side {bestSide}, hallway {hall}, lining {lining})");
+            Tbm.Log.Out($"Job {parent.Id}: manhole handed to shaft job {child.Id} at {shaftCentre} (side {bestSide}, hallway {hall}, lining {lining})");
             NotifyInfo(parent.OwnerEntityId, "Shaft drill started beside the tunnel.");
             return true;
         }
@@ -4001,7 +4001,7 @@ namespace TunnelBoringMod
                 else if (d.Placed && Time.time >= d.Due)
                 {
                     var bv = world.GetBlock(cell);
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Hallway door at {cell}: {(bv.isair ? "nothing there" : bv.Block.GetBlockName())}");
+                    Tbm.Log.Out($"Hallway door at {cell}: {(bv.isair ? "nothing there" : bv.Block.GetBlockName())}");
                     pendingDoors.RemoveAt(i);
                 }
             }
@@ -4081,7 +4081,7 @@ namespace TunnelBoringMod
 
                 if (y < 2 || y < lo || y + 1 > top)
                 {
-                    Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: level at layer {y} is outside the dug shaft ({lo} to {top}), skipped");
+                    Tbm.Log.Warning($"Job {job.Id}: level at layer {y} is outside the dug shaft ({lo} to {top}), skipped");
                     continue;
                 }
 
@@ -4132,7 +4132,7 @@ namespace TunnelBoringMod
 
                         if (stop)
                         {
-                            Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: the hallway on side {ex.Side} at layer {y} meets bedrock after {k - 2} m");
+                            Tbm.Log.Warning($"Job {job.Id}: the hallway on side {ex.Side} at layer {y} meets bedrock after {k - 2} m");
                             break;
                         }
 
@@ -4224,7 +4224,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: {stations.Count} shaft level(s) built at layers {string.Join(", ", stations.ConvertAll(s => s.ToString()).ToArray())}");
+            Tbm.Log.Out($"Job {job.Id}: {stations.Count} shaft level(s) built at layers {string.Join(", ", stations.ConvertAll(s => s.ToString()).ToArray())}");
             return holes;
         }
 
@@ -4462,7 +4462,7 @@ namespace TunnelBoringMod
 
                     HangShaftTorch(world, job, center, face, lo + 1, changes, order);
 
-                    Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: bottom chamber doorway on side {dir} at layer {yd}");
+                    Tbm.Log.Out($"Job {job.Id}: bottom chamber doorway on side {dir} at layer {yd}");
                 }
             }
 
@@ -4616,7 +4616,7 @@ namespace TunnelBoringMod
 
                 if (liningAllowed < liningCells)
                 {
-                    Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: only {liningAllowed} of {liningCells} lining cells could be paid for ({LiningName(job.Lining)} ran short)");
+                    Tbm.Log.Warning($"Job {job.Id}: only {liningAllowed} of {liningCells} lining cells could be paid for ({LiningName(job.Lining)} ran short)");
                     AddEvent("Job " + job.Id + ": lining ran short, " + (liningCells - liningAllowed) + " cells left unlined");
                 }
             }
@@ -5077,7 +5077,7 @@ namespace TunnelBoringMod
                     }
 
                     changed = true;
-                    Diag.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: placed {(order.Torch ? "a torch" : changes.Count + " frame pieces")} at {order.Cell}, used {need} {(order.Torch ? "torch" : FrameMaterialName(job.FrameMat))}");
+                    Diag.Out($"[{Tbm.Tag}] Job {job.Id}: placed {(order.Torch ? "a torch" : changes.Count + " frame pieces")} at {order.Cell}, used {need} {(order.Torch ? "torch" : FrameMaterialName(job.FrameMat))}");
                     Apply(job, changes);
                     job.TorchCount += order.Torch ? 1 : 0;
                 }
@@ -5188,11 +5188,11 @@ namespace TunnelBoringMod
                     }
                 }
 
-                Diag.Out($"[{TunnelBoringModApi.ModId}] Mesh {blockName}: {points.Count} vertices, bounds {min.x:0.00},{min.y:0.00},{min.z:0.00} .. {max.x:0.00},{max.y:0.00},{max.z:0.00}{(shifted ? " (0..1 model, shifted to centred)" : "")}");
+                Diag.Out($"[{Tbm.Tag}] Mesh {blockName}: {points.Count} vertices, bounds {min.x:0.00},{min.y:0.00},{min.z:0.00} .. {max.x:0.00},{max.y:0.00},{max.z:0.00}{(shifted ? " (0..1 model, shifted to centred)" : "")}");
             }
             else
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Mesh {blockName}: no vertices found");
+                Tbm.Log.Warning($"Mesh {blockName}: no vertices found");
             }
 
             ShapePoints[blockName] = points;
@@ -5286,14 +5286,14 @@ namespace TunnelBoringMod
             if (bestErr > MaxFitError)
             {
                 // A poor fit would put crooked timber in the tunnel: place nothing for this role instead.
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Frame fit for {role} is too poor (error {bestErr:0.000}, best {bestName}); that piece is skipped");
+                Tbm.Log.Warning($"Frame fit for {role} is too poor (error {bestErr:0.000}, best {bestName}); that piece is skipped");
                 best = BlockValue.Air;
             }
 
             FitCache[key] = best;
             var report = role + " (wall " + outward.x.ToString("0") + "," + outward.z.ToString("0") + "): " + (best.isair ? "no usable shape" : bestName + ", error " + bestErr.ToString("0.000"));
             FitReport[key] = report;
-            Diag.Out($"[{TunnelBoringModApi.ModId}] Frame fit: {report}");
+            Diag.Out($"[{Tbm.Tag}] Frame fit: {report}");
             return best;
         }
 
@@ -5633,7 +5633,7 @@ namespace TunnelBoringMod
                         var along = step.x != 0 ? dx : dz;
                         if (!bv.isair && !IsSolidGround(bv) && !IsLiningBlock(bv) && !IsDebris(bv) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step, c, true) && job.PortalSkipLogged.Add(cell))
                         {
-                            Log.Out($"[{TunnelBoringModApi.ModId}] Portal cell {cell} skipped: {BlockName(world, cell)} is not clearable debris");
+                            Tbm.Log.Out($"Portal cell {cell} skipped: {BlockName(world, cell)} is not clearable debris");
                         }
 
                         if ((bv.isair || IsDebris(bv)) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step, c, true))
@@ -5732,7 +5732,7 @@ namespace TunnelBoringMod
 
             if (count > 0)
             {
-                Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: cut walls lined at {c}: {count} cells, step {job.Steps}");
+                Tbm.Log.Out($"Job {job.Id}: cut walls lined at {c}: {count} cells, step {job.Steps}");
             }
 
             return count;
@@ -6122,12 +6122,12 @@ namespace TunnelBoringMod
 
             if (bestErr > MaxFitError)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Ramp fit is too poor (error {bestErr:0.000}, best {bestName}) for smoothing template {index}; skipped");
+                Tbm.Log.Warning($"Ramp fit is too poor (error {bestErr:0.000}, best {bestName}) for smoothing template {index}; skipped");
                 best = BlockValue.Air;
             }
 
             FitCache[key] = best;
-            Diag.Out($"[{TunnelBoringModApi.ModId}] Frame fit: smoothing template {index} (axis {t.Axis.x}{t.Axis.y}{t.Axis.z}, a {t.A.x},{t.A.y},{t.A.z}, b {t.B.x},{t.B.y},{t.B.z}): " + (best.isair ? "no usable shape" : bestName + ", error " + bestErr.ToString("0.000")));
+            Diag.Out($"[{Tbm.Tag}] Frame fit: smoothing template {index} (axis {t.Axis.x}{t.Axis.y}{t.Axis.z}, a {t.A.x},{t.A.y},{t.A.z}, b {t.B.x},{t.B.y},{t.B.z}): " + (best.isair ? "no usable shape" : bestName + ", error " + bestErr.ToString("0.000")));
             return best;
         }
 
@@ -6168,7 +6168,7 @@ namespace TunnelBoringMod
                     var c = new Vector3i(order.Cell.x + along * h.x + l * perp.x, order.Cell.y, order.Cell.z + along * h.z + l * perp.z);
                     if (world.GetChunkFromWorldPos(c) == null)
                     {
-                        Diag.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: chunk not loaded");
+                        Diag.Out($"[{Tbm.Tag}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: chunk not loaded");
                         continue;
                     }
 
@@ -6195,7 +6195,7 @@ namespace TunnelBoringMod
 
                     if (ceiling ? !(roofed || (!there.isair && Block.list[there.type].GetBlockName().StartsWith(prefix))) : !there.isair)
                     {
-                        Diag.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: cell holds {Block.list[there.type].GetBlockName()}");
+                        Diag.Out($"[{Tbm.Tag}] Floor ramp {(ceiling ? "ceiling" : "floor")} piece {k} at {c} skipped: cell holds {Block.list[there.type].GetBlockName()}");
                         continue;
                     }
 
@@ -6239,7 +6239,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Diag.Out($"[{TunnelBoringModApi.ModId}] Floor ramp {(ceiling ? "ceiling" : "floor")} order at {order.Cell}: run {run}, {(order.RampAscend ? "ascending" : "descending")}, heading {h}, {count} pieces placed");
+            Diag.Out($"[{Tbm.Tag}] Floor ramp {(ceiling ? "ceiling" : "floor")} order at {order.Cell}: run {run}, {(order.RampAscend ? "ascending" : "descending")}, heading {h}, {count} pieces placed");
             return count;
         }
 
@@ -6347,12 +6347,12 @@ namespace TunnelBoringMod
             var report = name + (ceiling ? " ceiling" : " floor") + " rising (" + ux + "," + uz + "): " + (best.isair ? "shape not found or has no mesh" : "rotation " + best.rotation + ", error " + bestErr.ToString("0.000"));
             if (!best.isair && bestErr > MaxFitError)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Slope piece fit is too poor, piece skipped: {report}");
+                Tbm.Log.Warning($"Slope piece fit is too poor, piece skipped: {report}");
                 best = BlockValue.Air;
             }
 
             FitCache[key] = best;
-            Diag.Out($"[{TunnelBoringModApi.ModId}] Frame fit: slope piece {report}");
+            Diag.Out($"[{Tbm.Tag}] Frame fit: slope piece {report}");
             return best;
         }
 
@@ -6459,7 +6459,7 @@ namespace TunnelBoringMod
             }
 
             var text = report.ToString();
-            Log.Out($"[{TunnelBoringModApi.ModId}] findslopes: {text}");
+            Tbm.Log.Out($"findslopes: {text}");
             return text;
         }
 
@@ -6490,7 +6490,7 @@ namespace TunnelBoringMod
             }
 
             var text = found.Count + " candidates: " + string.Join("; ", found.ToArray());
-            Log.Out($"[{TunnelBoringModApi.ModId}] findprism: {text}");
+            Tbm.Log.Out($"findprism: {text}");
             return text;
         }
 
@@ -6624,7 +6624,7 @@ namespace TunnelBoringMod
             var hw = job.Profile.HalfWidth;
             if (!HasCover(world, c, job.Profile.Height))
             {
-                Diag.Out($"[{TunnelBoringModApi.ModId}] Torch at {c} skipped: no solid cover above (block {BlockName(world, new Vector3i(c.x, c.y + job.Profile.Height, c.z))})");
+                Diag.Out($"[{Tbm.Tag}] Torch at {c} skipped: no solid cover above (block {BlockName(world, new Vector3i(c.x, c.y + job.Profile.Height, c.z))})");
                 return 0;
             }
 
@@ -6642,14 +6642,14 @@ namespace TunnelBoringMod
                 cell.y = c.y + 1 + Math.Min(rise, Math.Max(0, job.Profile.Height - 2));
                 if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair)
                 {
-                    Diag.Out($"[{TunnelBoringModApi.ModId}] Torch at {c} side {side}: spot {cell} is taken by {BlockName(world, cell)}");
+                    Diag.Out($"[{Tbm.Tag}] Torch at {c} side {side}: spot {cell} is taken by {BlockName(world, cell)}");
                     continue;
                 }
 
                 var wall = new Vector3i(cell.x + (o.AlongX ? 0 : side), cell.y, cell.z + (o.AlongX ? side : 0));
                 if (!SolidWall(world, wall))
                 {
-                    Diag.Out($"[{TunnelBoringModApi.ModId}] Torch at {c} side {side}: wall {wall} is not solid ({BlockName(world, wall)}), rise {rise}");
+                    Diag.Out($"[{Tbm.Tag}] Torch at {c} side {side}: wall {wall} is not solid ({BlockName(world, wall)}), rise {rise}");
                     continue; // nothing solid to hang on (a gap, or a partial block with air in it)
                 }
 
@@ -7183,7 +7183,7 @@ namespace TunnelBoringMod
             var door = Block.GetBlockValue(blockName);
             if (door.isair)
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Door block not found ({blockName})");
+                Tbm.Log.Warning($"Door block not found ({blockName})");
                 return BlockValue.Air;
             }
 
@@ -7484,7 +7484,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: waiting for carrier {job.CarrierId} to come back at {pos}: {loaded} of 9 chunks round it loaded, {meshes} with collision");
+            Tbm.Log.Out($"Job {job.Id}: waiting for carrier {job.CarrierId} to come back at {pos}: {loaded} of 9 chunks round it loaded, {meshes} with collision");
         }
 
         /// <summary>A hatch item, else 5 forged iron. False, with nothing taken, if neither is there.</summary>
@@ -7527,7 +7527,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                Log.Warning($"[{TunnelBoringModApi.ModId}] Job {job.Id}: no hatch or forged iron in storage; placing the hatch anyway so the shaft is not left open");
+                Tbm.Log.Warning($"Job {job.Id}: no hatch or forged iron in storage; placing the hatch anyway so the shaft is not left open");
             }
 
             if (changed && vehicle != null)
@@ -7560,7 +7560,7 @@ namespace TunnelBoringMod
                 job.Walker.EndSlopeAt(here);
             }
 
-            Log.Out($"[{TunnelBoringModApi.ModId}] Job {job.Id}: slope ended after {job.Steps} m, {why}; carrying on at y {standing.y}");
+            Tbm.Log.Out($"Job {job.Id}: slope ended after {job.Steps} m, {why}; carrying on at y {standing.y}");
             NotifyInfo(job.OwnerEntityId, "The slope ended at " + why + ", " + job.Steps + " m in. Carrying on with the next segment at this level.");
             return true;
         }

@@ -606,7 +606,7 @@ namespace TunnelBoringMod
         private static void Say(string line)
         {
             SingletonMonoBehaviour<SdtdConsole>.Instance.Output(line);
-            Log.Out($"[{TunnelBoringModApi.ModId}] console: {line}"); // the client log keeps the output too
+            Tbm.Log.Out($"console: {line}"); // the client log keeps the output too
         }
     }
 }
