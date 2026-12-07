@@ -33,6 +33,7 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 | Route planning and survey | `Roadmap/Route-Survey.md` | 3 | 12 | 1 | Plan layer, pins, route search, survey, programmes, projects |
 | Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 2 | 20 | 15 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
 | Mod-wide | `Roadmap/Misc.md` | 2 | 6 | 0 | Esc menu help, global settings, key controls, naming, the bigger construction mod |
+| Kernel and child mods | `Roadmap/Kernel.md` | 0 | 5 | 0 | Core mod plus children and a bundle; what the game's mod loader allows; the 2026-12-07 spike; thumb-drive and found-laptop ideas (counts are next steps, not yet in the entry-count convention) |
 
 Overlaps (an entry lives in one file; these touch others): the laptop's DRONES app (Laptop) uses the drone (Drones) and the FPV helmet (Helmet); the terminal map (Laptop) shows plans (Route-Survey); shafts spawned by tunnel programs (ShaftDigger) appear in the route profile (Route-Survey); supplies for frames and lining (Tunnel) are paid from carrier storage (Carrier).
 

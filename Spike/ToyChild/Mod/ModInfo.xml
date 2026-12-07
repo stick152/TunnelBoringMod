@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<Name value="ToyChild"/>
+	<DisplayName value="Toy Child (spike)"/>
+	<Description value="Experiment: a child mod that registers an app with the Toy Kernel. Folder sorts BEFORE the kernel's, like Vortex-ordered children."/>
+	<Author value="edwar"/>
+	<Version value="1.0.0"/>
+	<SkipWithAntiCheat value="true"/>
+</xml>
