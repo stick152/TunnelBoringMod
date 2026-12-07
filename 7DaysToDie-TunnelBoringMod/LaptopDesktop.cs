@@ -9,13 +9,13 @@ namespace TunnelBoringMod
     /// </summary>
     public static class LaptopDesktop
     {
-        public const int Count = 9;
+        public static readonly int Count = LaptopApps.Count;
         /// <summary>The desktop icon that opens the game's own map; the icons below it open a window of the same number (see LaptopWindows).</summary>
-        public const int GameMap = 8;
+        public static readonly int GameMap = LaptopApps.GameMap.Index;
         public const int OriginX = 14, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
         public const int MinX = -20, MaxX = 664, MinY = -555, MaxY = 8;
 
-        public static readonly string[] Names = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SETTINGS", "EVERYTHING", "MAP", "SHAFTS", "GAME MAP" };
+        public static readonly string[] Names = CaptionList();
         public static readonly int[] X = new int[Count];
         public static readonly int[] Y = new int[Count];
         public static readonly bool[] Shown = new bool[Count];
@@ -30,6 +30,17 @@ namespace TunnelBoringMod
         /// <summary>A context menu is showing: 0 none, 1 an icon on the desktop, 2 the empty desktop, 3 an app in the start menu.</summary>
         public static int CtxKind;
         public static int CtxApp;
+
+        private static string[] CaptionList()
+        {
+            var r = new string[LaptopApps.Count];
+            for (var i = 0; i < r.Length; i++)
+            {
+                r[i] = LaptopApps.All[i].Caption;
+            }
+
+            return r;
+        }
 
         static LaptopDesktop()
         {
@@ -161,10 +172,10 @@ namespace TunnelBoringMod
                 return true;
             }
 
-            if (key.StartsWith("barPin") && key.Length == 7)
+            if (key.StartsWith("barPin"))
             {
-                var n = key[6] - '0';
-                if (n >= 0 && n < Count)
+                var n = AppOf(key.Substring(6));
+                if (n >= 0)
                 {
                     Pinned[n] = v != 0;
                     return true;
@@ -177,14 +188,25 @@ namespace TunnelBoringMod
                 return true;
             }
 
-            for (var i = 0; i < Count; i++)
-            {
-                if (key == "deskX" + i) { X[i] = Math.Max(MinX, Math.Min(v, MaxX)); return true; }
-                if (key == "deskY" + i) { Y[i] = Math.Max(MinY, Math.Min(v, MaxY)); return true; }
-                if (key == "deskShow" + i) { Shown[i] = v != 0; return true; }
-            }
+            int n2;
+            if (key.StartsWith("deskShow") && (n2 = AppOf(key.Substring(8))) >= 0) { Shown[n2] = v != 0; return true; }
+            if (key.StartsWith("deskX") && (n2 = AppOf(key.Substring(5))) >= 0) { X[n2] = Math.Max(MinX, Math.Min(v, MaxX)); return true; }
+            if (key.StartsWith("deskY") && (n2 = AppOf(key.Substring(5))) >= 0) { Y[n2] = Math.Max(MinY, Math.Min(v, MaxY)); return true; }
 
             return false;
+        }
+
+        /// <summary>The slot a saved key's suffix names: an app id after an underscore ("_plans"), or, in files from before apps had ids, the slot number.</summary>
+        private static int AppOf(string suffix)
+        {
+            if (suffix.StartsWith("_"))
+            {
+                var a = LaptopApps.ById(suffix.Substring(1));
+                return a != null ? a.Index : -1;
+            }
+
+            int n;
+            return int.TryParse(suffix, out n) && n >= 0 && n < Count && suffix == n.ToString() ? n : -1;
         }
 
         public static void Write(StringBuilder sb)
@@ -193,13 +215,14 @@ namespace TunnelBoringMod
             sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
             for (var i = 0; i < Count; i++)
             {
-                sb.Append("barPin").Append(i).Append('\t').Append(Pinned[i] ? 1 : 0).Append('\n');
+                sb.Append("barPin_").Append(LaptopApps.All[i].Id).Append('\t').Append(Pinned[i] ? 1 : 0).Append('\n');
             }
             for (var i = 0; i < Count; i++)
             {
-                sb.Append("deskX").Append(i).Append('\t').Append(X[i]).Append('\n');
-                sb.Append("deskY").Append(i).Append('\t').Append(Y[i]).Append('\n');
-                sb.Append("deskShow").Append(i).Append('\t').Append(Shown[i] ? 1 : 0).Append('\n');
+                var id = LaptopApps.All[i].Id;
+                sb.Append("deskX_").Append(id).Append('\t').Append(X[i]).Append('\n');
+                sb.Append("deskY_").Append(id).Append('\t').Append(Y[i]).Append('\n');
+                sb.Append("deskShow_").Append(id).Append('\t').Append(Shown[i] ? 1 : 0).Append('\n');
             }
         }
     }

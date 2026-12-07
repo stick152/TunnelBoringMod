@@ -31,7 +31,7 @@ namespace TunnelBoringMod
 
         bool IPanelHost.IsShown(PanelKind kind)
         {
-            var app = kind == PanelKind.Carrier ? 1 : 7;
+            var app = kind == PanelKind.Carrier ? LaptopApps.Carriers.Index : LaptopApps.Shafts.Index;
             return LaptopWindows.Open[app] && !LaptopWindows.Min[app] && (kind != PanelKind.Carrier || !LaptopWindows.Settings[app]);
         }
 
@@ -54,7 +54,7 @@ namespace TunnelBoringMod
             }
 
             current.map.CenterOn(x, z, extent);
-            LaptopWindows.Show(6);
+            LaptopWindows.Show(LaptopApps.Map.Index);
             return true;
         }
         /// <summary>The Carriers app with this carrier chosen (the terminal map's menu on a carrier).</summary>
@@ -66,7 +66,7 @@ namespace TunnelBoringMod
                 carrierSel = at;
             }
 
-            LaptopWindows.Show(1);
+            LaptopWindows.Show(LaptopApps.Carriers.Index);
             if (current != null)
             {
                 current.RefreshBindings();
@@ -82,7 +82,7 @@ namespace TunnelBoringMod
                 shaftSel = at;
             }
 
-            LaptopWindows.Show(7);
+            LaptopWindows.Show(LaptopApps.Shafts.Index);
             if (current != null)
             {
                 current.RefreshBindings();
@@ -161,7 +161,7 @@ namespace TunnelBoringMod
         private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson, btnOre, btnPlanSurvey;
 
         /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
-        private static bool FullOn { get { return LaptopWindows.Open[2] && !LaptopWindows.Min[2] && !LaptopWindows.Settings[2] && LaptopWindows.DroneFull; } }
+        private static bool FullOn { get { return LaptopWindows.Open[LaptopApps.Drones.Index] && !LaptopWindows.Min[LaptopApps.Drones.Index] && !LaptopWindows.Settings[LaptopApps.Drones.Index] && LaptopWindows.DroneFull; } }
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
@@ -389,7 +389,7 @@ namespace TunnelBoringMod
                 var name = string.IsNullOrEmpty(p.Name) ? p.Id : p.Name;
                 var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
                 var info = p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
-                all.Add(new Item { Tab = 0, Plan = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
+                all.Add(new Item { Tab = LaptopApps.Plans.Index, Plan = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
             }
 
             foreach (var v in Carriers())
@@ -399,7 +399,7 @@ namespace TunnelBoringMod
                 var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
                 var state = live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle";
                 var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, " : "";
-                all.Add(new Item { Tab = 1, CarrierId = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
+                all.Add(new Item { Tab = LaptopApps.Carriers.Index, CarrierId = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
             }
 
             var vm = VehicleManager.Instance;
@@ -410,7 +410,7 @@ namespace TunnelBoringMod
                     EntityClass ec;
                     if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
                     {
-                        all.Add(new Item { Tab = 1, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
+                        all.Add(new Item { Tab = LaptopApps.Carriers.Index, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
                     }
                 }
             }
@@ -420,14 +420,14 @@ namespace TunnelBoringMod
                 float gp;
                 var gstate = BoringJobs.DescribeShaft(g.Pos, out gp);
                 var gaway = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(g.Pos.x, g.Pos.y, g.Pos.z), me.position)) + " m away, " : "";
-                all.Add(new Item { Tab = 7, DiggerId = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
+                all.Add(new Item { Tab = LaptopApps.Shafts.Index, DiggerId = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
             }
 
             var d = me != null ? DroneLane.Nearest(me) : null;
             if (d != null)
             {
                 var state = d.GetState().ToString() + (SurveyFlight.Flying ? ", surveying" : "") + (DroneCam.Active ? ", view open" : "");
-                all.Add(new Item { Tab = 2, Text = "[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, " + state, Find = "drone " + d.entityId + " " + state });
+                all.Add(new Item { Tab = LaptopApps.Drones.Index, Text = "[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, " + state, Find = "drone " + d.entityId + " " + state });
             }
 
             if (Survey.Has)
@@ -435,7 +435,7 @@ namespace TunnelBoringMod
                 var plan = ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId);
                 var name = plan != null ? plan.Name : "a plan";
                 var depth = Survey.Tier >= 2 ? "deep" : "basic";
-                all.Add(new Item { Tab = 3, Plan = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
+                all.Add(new Item { Tab = LaptopApps.Surveys.Index, Plan = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
             }
 
             var words = (txtSearch != null ? txtSearch.Text : "").ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -471,7 +471,7 @@ namespace TunnelBoringMod
                 RouteMap.Invalidate();
             }
 
-            if (it.Tab == 1)
+            if (it.Tab == LaptopApps.Carriers.Index)
             {
                 var at = Carriers().FindIndex(v => v.entityId == it.CarrierId);
                 if (at >= 0)
@@ -480,7 +480,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (it.Tab == 7)
+            if (it.Tab == LaptopApps.Shafts.Index)
             {
                 var at = Diggers().FindIndex(g => g.Id == it.DiggerId);
                 if (at >= 0)
@@ -688,7 +688,7 @@ namespace TunnelBoringMod
             }
 
             map.MoveEnd(plan, start);
-            LaptopWindows.Show(6);
+            LaptopWindows.Show(LaptopApps.Map.Index);
         }
 
         public override void Init()
@@ -892,7 +892,7 @@ namespace TunnelBoringMod
             Press("btnFHome", () => Say(DroneLane.Home(Player)));
             Press("btnDroneFull", () => LaptopWindows.DroneFull = true);
             Press("btnFWin", () => LaptopWindows.DroneFull = false);
-            Press("btnFDesk", () => LaptopWindows.Close(2));
+            Press("btnFDesk", () => LaptopWindows.Close(LaptopApps.Drones.Index));
             Press("btnFolMinus", () => DroneCam.Follow(-1));
             Press("btnFolPlus", () => DroneCam.Follow(1));
             Press("btnZoomIn", () => DroneCam.Zoom(1));
@@ -1041,28 +1041,28 @@ namespace TunnelBoringMod
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app
             if (map != null)
             {
-                var shown = LaptopWindows.Open[6] && !LaptopWindows.Min[6];
+                var shown = LaptopWindows.Open[LaptopApps.Map.Index] && !LaptopWindows.Min[LaptopApps.Map.Index];
                 if (shown && !mapWasShown)
                 {
                     map.Opened();
                 }
-                else if (!LaptopWindows.Open[6] && mapWasShown)
+                else if (!LaptopWindows.Open[LaptopApps.Map.Index] && mapWasShown)
                 {
                     map.Closed(); // a plan being placed is dropped
                 }
 
-                mapWasShown = shown || (LaptopWindows.Open[6] && mapWasShown);
+                mapWasShown = shown || (LaptopWindows.Open[LaptopApps.Map.Index] && mapWasShown);
                 if (shown)
                 {
                     map.Update();
                 }
             }
 
-            LaptopZoom.Tick(xui, map != null && LaptopWindows.Open[6] && !LaptopWindows.Min[6] && map.Hovered);
+            LaptopZoom.Tick(xui, map != null && LaptopWindows.Open[LaptopApps.Map.Index] && !LaptopWindows.Min[LaptopApps.Map.Index] && map.Hovered);
 
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
-            var carShown = carPanel != null && LaptopWindows.Open[1] && !LaptopWindows.Min[1];
+            var carShown = carPanel != null && LaptopWindows.Open[LaptopApps.Carriers.Index] && !LaptopWindows.Min[LaptopApps.Carriers.Index];
             if (carShown)
             {
                 var chosen = SelectedCarrier();
@@ -1075,7 +1075,7 @@ namespace TunnelBoringMod
 
             carPanelWasShown = carShown;
 
-            var shaftShown = shaftPanel != null && LaptopWindows.Open[7] && !LaptopWindows.Min[7];
+            var shaftShown = shaftPanel != null && LaptopWindows.Open[LaptopApps.Shafts.Index] && !LaptopWindows.Min[LaptopApps.Shafts.Index];
             if (shaftShown)
             {
                 var chosen = SelectedDigger();
@@ -1087,7 +1087,7 @@ namespace TunnelBoringMod
 
             shaftPanelWasShown = shaftShown;
 
-            if (LaptopWindows.Open[2] && !LaptopWindows.Settings[2])
+            if (LaptopWindows.Open[LaptopApps.Drones.Index] && !LaptopWindows.Settings[LaptopApps.Drones.Index])
             {
                 // the drone app shows the picture and the minimap here
                 var pic = DroneCam.PictureTexture;

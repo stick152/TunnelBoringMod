@@ -1103,7 +1103,7 @@ namespace TunnelBoringMod
             else if (drone != null)
             {
                 var d = drone;
-                AddItem("Your drone: open Drones", () => LaptopWindows.Show(2));
+                AddItem("Your drone: open Drones", () => LaptopWindows.Show(LaptopApps.Drones.Index));
                 AddItem("Centre the map on it", () => CenterOn(d.position.x, d.position.z, scale * H * 0.9f));
             }
             else if (shaftHit)
