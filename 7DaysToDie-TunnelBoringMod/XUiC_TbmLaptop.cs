@@ -22,6 +22,9 @@ namespace TunnelBoringMod
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         private readonly MapApp mapApp = new MapApp();   // the terminal map app
         private TerminalMap map { get { return mapApp.Terminal; } }
+        /// <summary>The laptop window as the host of its apps, null until it is built.</summary>
+        internal static ILaptopHost CurrentHost { get { return current; } }
+
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
 
         // The laptop as a host of the machine panels (the carrier panel in its Carriers app, the shaft panel in its Shafts app).
@@ -80,7 +83,15 @@ namespace TunnelBoringMod
             Setting(name, text, get, set);
         }
 
-        IEnumerable<LaptopAppUi> ILaptopHost.Apps => new LaptopAppUi[] { plans, carriers, shafts, drones, surveys };
+        IEnumerable<LaptopAppUi> ILaptopHost.Apps
+        {
+            get
+            {
+                var all = new List<LaptopAppUi>(Laptop.Uis);
+                all.AddRange(new LaptopAppUi[] { carriers, shafts, drones, surveys });
+                return all;
+            }
+        }
 
         bool IPanelHost.ShowMap(float x, float z, float extent)
         {
@@ -105,7 +116,6 @@ namespace TunnelBoringMod
         private readonly SurveysApp surveys = new SurveysApp();
         private readonly ShaftsApp shafts = new ShaftsApp();
         private readonly EverythingApp everything = new EverythingApp();
-        private readonly PlansApp plans = new PlansApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
@@ -162,7 +172,10 @@ namespace TunnelBoringMod
 
         private void Captions()
         {
-            plans.Captions();
+            foreach (var ui in Laptop.Uis)
+            {
+                ui.Captions();
+            }
 
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
@@ -214,7 +227,6 @@ namespace TunnelBoringMod
         {
             base.Init();
             // The apps get the laptop first: the Everything list below already asks them for their entries.
-            plans.Init(this);
             carriers.Init(this);
             shafts.Init(this);
             drones.Init(this);
@@ -234,10 +246,15 @@ namespace TunnelBoringMod
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
                 var a = i;
-                Press("btnAppClose" + i, () => LaptopWindows.Close(a));
-                Press("btnAppMin" + i, () => LaptopWindows.Min[a] = true);
                 Press("btnBar" + i, () => LaptopWindows.Taskbar(a));
                 RightPressAll(GetChildById("btnBar" + i), () => { if (desk != null) { desk.ShowBarCtx(a); RefreshBindings(); } });
+                if (Laptop.All[i].WindowName != null)
+                {
+                    continue; // an app with a window of its own has its own frame and buttons
+                }
+
+                Press("btnAppClose" + i, () => LaptopWindows.Close(a));
+                Press("btnAppMin" + i, () => LaptopWindows.Min[a] = true);
                 Press("btnAppMax" + i, () =>
                 {
                     LaptopWindows.Max[a] = !LaptopWindows.Max[a];
@@ -317,8 +334,30 @@ namespace TunnelBoringMod
             }
 
             loadingSettings = false;
+            var wm = xui.playerUI.windowManager;
+            foreach (var app in Laptop.All)
+            {
+                if (app.GroupName != null && !wm.IsWindowOpen(app.GroupName))
+                {
+                    wm.Open(app.GroupName, false); // the app's own window opens with the laptop
+                }
+            }
+
             Captions();
             RefreshBindings();
+        }
+
+        public override void OnClose()
+        {
+            base.OnClose();
+            var wm = xui.playerUI.windowManager;
+            foreach (var app in Laptop.All)
+            {
+                if (app.GroupName != null && wm.IsWindowOpen(app.GroupName))
+                {
+                    wm.Close(app.GroupName); // and closes with it, or it would keep the mouse locked
+                }
+            }
         }
 
         public override void Update(float _dt)
@@ -350,13 +389,18 @@ namespace TunnelBoringMod
                 if (carriers.Ready)
                 {
                     carriers.Refresh();
-                    plans.Refresh();
+                    foreach (var ui in Laptop.Uis)
+                    {
+                        ui.Refresh();
+                    }
+
                     everything.Refresh();
                     surveys.Refresh();
                     shafts.Refresh();
                 }
 
                 RefreshBindings(); // distances and states follow the world
+                AppWindowHost.RefreshAll();
             }
         }
 
@@ -424,12 +468,12 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == TbmApps.Plans.Index ? plans.Text() : n == TbmApps.Carriers.Index ? carriers.Text() : n == TbmApps.Surveys.Index ? surveys.Text() : n == ShellApps.Everything.Index ? everything.Text() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == TbmApps.Carriers.Index ? carriers.Text() : n == TbmApps.Surveys.Index ? surveys.Text() : n == ShellApps.Everything.Index ? everything.Text() : "";
                         return true;
                 }
             }
 
-            if (mapApp.Binding(bindingName, ref value) || surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
+            if (mapApp.Binding(bindingName, ref value) || surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value))
             {
                 return true;
             }

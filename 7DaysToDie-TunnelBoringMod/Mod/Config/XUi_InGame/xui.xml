@@ -6,6 +6,9 @@
 		<window_group name="tbmLaptop" defaultselected="btnOs">
 			<window name="windowTbmLaptop" />
 		</window_group>
+		<window_group name="tbmPlans">
+			<window name="windowTbmPlans" />
+		</window_group>
 		<window_group name="tbmUnit" defaultselected="btnUnitClose">
 			<window name="windowTbmUnit" />
 		</window_group>

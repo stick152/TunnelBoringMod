@@ -1,3 +1,4 @@
+using FieldbookCore;
 using System;
 using UnityEngine;
 
@@ -17,6 +18,13 @@ namespace TunnelBoringMod
         private readonly XUiController[] barItem = new XUiController[LaptopWindows.Count];
         private readonly int[] barSlot = { -1, -1, -1, -1, -1, -1, -1, -1 };
         private readonly int[] depthNow = new int[LaptopWindows.Count];
+        /// <summary>The laptop's window UI, for the app windows (they ask it to start and end a drag).</summary>
+        internal static LaptopWindowsUi Active;
+
+        private readonly Transform shellTr;
+        private readonly UIPanel shellPanel;
+        private readonly XUiController[] ownBg = new XUiController[LaptopWindows.Count];
+        private readonly XUiController[] ownPan = new XUiController[LaptopWindows.Count];
         private int dragWin = -1;
         private int logged;
         private Vector2 dragMouse;
@@ -26,6 +34,9 @@ namespace TunnelBoringMod
         {
             this.xui = xui;
             this.desk = desk;
+            Active = this;
+            shellTr = root.ViewComponent != null ? root.ViewComponent.UiTransform : null;
+            shellPanel = shellTr != null ? shellTr.GetComponent<UIPanel>() : null;
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
                 var a = i;
@@ -46,19 +57,99 @@ namespace TunnelBoringMod
                 {
                     if (type == EDragType.DragStart && Input.GetMouseButton(0) && !LaptopWindows.Max[a])
                     {
-                        float x, y;
-                        LaptopWindows.Place(a, out x, out y);
-                        LaptopWindows.Front(a);
-                        dragWin = a;
-                        dragMouse = Input.mousePosition;
-                        dragX = x;
-                        dragY = y;
+                        BeginDrag(a);
                     }
                     else if (type == EDragType.DragEnd)
                     {
-                        dragWin = -1;
+                        EndDrag();
                     }
                 };
+            }
+        }
+
+        /// <summary>The app's window is being dragged by its title bar (the position follows the mouse in <see cref="Update"/>).</summary>
+        public void BeginDrag(int a)
+        {
+            float x, y;
+            LaptopWindows.Place(a, out x, out y);
+            LaptopWindows.Front(a);
+            dragWin = a;
+            dragMouse = Input.mousePosition;
+            dragX = x;
+            dragY = y;
+        }
+
+        public void EndDrag()
+        {
+            dragWin = -1;
+        }
+
+        /// <summary>Apps with a window of their own: that window is moved under the laptop's, placed, scaled and layered like a frame would be. The game puts a window back at its anchor whenever it opens, so this runs every frame.</summary>
+        private void PlaceOwnWindows()
+        {
+            if (shellTr == null)
+            {
+                return;
+            }
+
+            for (var a = 0; a < LaptopWindows.Count; a++)
+            {
+                var name = Laptop.All[a].WindowName;
+                if (name == null)
+                {
+                    continue;
+                }
+
+                var w = xui.GetWindow(name);
+                if (w == null || w.UiTransform == null)
+                {
+                    continue;
+                }
+
+                if (ownBg[a] == null && w.Controller != null)
+                {
+                    ownBg[a] = w.Controller.GetChildById("bgWin");
+                    ownPan[a] = w.Controller.GetChildById("panWin");
+                    bg[a] = ownBg[a];
+                }
+
+                if (!LaptopWindows.Open[a] || LaptopWindows.Min[a])
+                {
+                    continue;
+                }
+
+                var tr = w.UiTransform;
+                if (tr.parent != shellTr)
+                {
+                    tr.SetParent(shellTr, false);
+                }
+
+                float x, y;
+                LaptopWindows.Place(a, out x, out y);
+                var want = new Vector3(x, y, 0f);
+                if ((tr.localPosition - want).sqrMagnitude > 0.01f)
+                {
+                    tr.localPosition = want;
+                }
+
+                var sx = LaptopWindows.ScaleX(a);
+                var sy = LaptopWindows.ScaleY(a);
+                if (Mathf.Abs(tr.localScale.x - sx) > 0.001f || Mathf.Abs(tr.localScale.y - sy) > 0.001f)
+                {
+                    tr.localScale = new Vector3(sx, sy, 1f);
+                }
+
+                SetAlpha(ownBg[a]);
+                SetAlpha(ownPan[a]);
+                var panel = tr.GetComponent<UIPanel>();
+                if (panel != null && shellPanel != null)
+                {
+                    var depth = shellPanel.depth + 1 + LaptopWindows.Order.IndexOf(a);
+                    if (panel.depth != depth)
+                    {
+                        panel.depth = depth;
+                    }
+                }
             }
         }
 
@@ -186,6 +277,8 @@ namespace TunnelBoringMod
                     LaptopWindows.Y[dragWin] = y;
                 }
             }
+
+            PlaceOwnWindows();
 
             // the app section of the taskbar: the apps that are open or pinned, in the apps' own order, packed from the left
             var slot = 0;

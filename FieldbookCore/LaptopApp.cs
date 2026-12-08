@@ -39,6 +39,12 @@ namespace FieldbookCore
 
         public bool HasWindow { get; }
 
+        /// <summary>The name of the app's own top-level window (in the XUi windows file), or null when the app is drawn inside the laptop window. An app window holds its own frame and body.</summary>
+        public string WindowName { get; set; }
+
+        /// <summary>The window group that opens <see cref="WindowName"/>; the laptop opens it with the laptop and closes it with it.</summary>
+        public string GroupName { get; set; }
+
         /// <summary>Slot in the laptop's arrays, set once when the registry is closed.</summary>
         public int Index { get; internal set; }
 

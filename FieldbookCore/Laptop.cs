@@ -24,6 +24,20 @@ namespace FieldbookCore
         private static readonly List<LaptopApp> pending = new List<LaptopApp>();
         private static List<LaptopApp> all;
 
+        private static readonly List<LaptopAppUi> uis = new List<LaptopAppUi>();
+
+        /// <summary>The window side of every app that has its own window and has been built, in the order the windows were built. An app window adds its own when it starts.</summary>
+        public static IReadOnlyList<LaptopAppUi> Uis => uis;
+
+        /// <summary>Called by an app window once its controls are wired.</summary>
+        public static void RegisterUi(LaptopAppUi ui)
+        {
+            if (!uis.Contains(ui))
+            {
+                uis.Add(ui);
+            }
+        }
+
         /// <summary>The installed laptop shell, set by the shell mod; null when there is none.</summary>
         public static ILaptopShell Shell { get; set; }
 
