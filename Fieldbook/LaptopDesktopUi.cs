@@ -35,7 +35,7 @@ namespace Fieldbook
         {
             this.root = root;
             this.xui = xui;
-            this.open = open;
+            this.open = a => { if (FbSoftware.Has(Laptop.All[a])) { open(a); } };
             this.shutdown = shutdown;
             this.refresh = refresh;
 
@@ -385,7 +385,7 @@ namespace Fieldbook
                     continue;
                 }
 
-                icon[i].IsVisible = LaptopDesktop.Shown[i];
+                icon[i].IsVisible = LaptopDesktop.Shown[i] && FbSoftware.Has(Laptop.All[i]);
                 icon[i].Position = new Vector2i(LaptopDesktop.X[i], LaptopDesktop.Y[i]);
             }
 

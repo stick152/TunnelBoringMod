@@ -81,3 +81,5 @@ tbmTip_cbxLining,UI,Tooltip,,,"Lining for manhole shafts and hallways: none, cob
 tbmTipUndo,UI,Tooltip,,,"Take back the newest program run on this machine this session. Press twice to confirm. Supplies are not refunded yet."
 tbmTipRedo,UI,Tooltip,,,"Replay the program you last undid on this machine."
 tbmTip_cbxUndo,UI,Tooltip,,,"How much the UNDO button takes back: the whole last program, its last instruction, or its last 5 to 100 metres. What is taken back can be redone."
+tbmSoftware,items,Mod,,,Tunnel Boring Software
+tbmSoftwareDesc,items,Mod,,,"Install it in a laptop to get the tunnel boring apps: plans, carriers, drones, surveys, maps and shafts."

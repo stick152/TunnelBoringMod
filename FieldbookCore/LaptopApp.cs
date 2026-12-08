@@ -43,6 +43,9 @@ namespace FieldbookCore
         /// <summary>The sprite on the desktop icon, the start menu and the taskbar button (a game UI atlas sprite name).</summary>
         public string Icon { get; set; } = "ui_game_symbol_computer";
 
+        /// <summary>The name of the item modifier (software disk) a laptop needs installed to offer this app; null means every laptop has it.</summary>
+        public string Software { get; set; }
+
         public string WindowName { get; set; }
 
         /// <summary>The window group that opens <see cref="WindowName"/>; the laptop opens it with the laptop and closes it with it.</summary>

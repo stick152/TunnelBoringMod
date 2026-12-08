@@ -44,10 +44,10 @@ namespace Fieldbook
                 switch (kind)
                 {
                     case "tbmicon":
-                        value = known ? Laptop.All[n].Icon : "";
+                        value = known && FbSoftware.Has(Laptop.All[n]) ? Laptop.All[n].Icon : "";
                         return true;
                     case "tbmcap":
-                        value = known ? Laptop.All[n].Caption : "";
+                        value = known && FbSoftware.Has(Laptop.All[n]) ? Laptop.All[n].Caption : "";
                         return true;
                     case "tbmbar":
                         value = n < LaptopWindows.Count && (LaptopWindows.Open[n] || LaptopDesktop.Pinned[n]) ? "true" : "false";

@@ -1,0 +1,11 @@
+<configs>
+	<append xpath="/item_modifiers">
+		<!-- The software disk for TBM's laptop apps (plans, carriers, drones, surveys, maps, shafts). A laptop (Fieldbook) offers those apps only with it installed. -->
+		<item_modifier name="tbmSoftware" installable_tags="fbLaptop" modifier_tags="fbSoftware" blocked_tags="noMods" type="attachment">
+			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
+			<property name="CustomIcon" value="decoLaptop"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="tbmSoftwareDesc"/>
+		</item_modifier>
+	</append>
+</configs>
