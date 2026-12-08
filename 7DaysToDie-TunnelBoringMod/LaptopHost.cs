@@ -35,6 +35,9 @@ namespace TunnelBoringMod
         /// <summary>Reload the Plans app's rows, name field and captions (after something changes a plan).</summary>
         void RereadPlans();
 
+        /// <summary>The apps that list what they have in the Everything app, in the order they are listed.</summary>
+        IEnumerable<LaptopAppUi> Apps { get; }
+
         /// <summary>Wires a combo box of the SETTINGS pages: the text for a value, the current value, and what to do when it changes. The box is reloaded each time the laptop opens.</summary>
         void Setting(string name, Func<long, string> text, Func<int> get, Action<int> set);
     }

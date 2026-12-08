@@ -76,6 +76,8 @@ namespace TunnelBoringMod
             Setting(name, text, get, set);
         }
 
+        IEnumerable<LaptopAppUi> ILaptopHost.Apps => new LaptopAppUi[] { plans, carriers, shafts, drones, surveys };
+
         void ILaptopHost.RereadPlans()
         {
             plans.Reread();
@@ -177,18 +179,16 @@ namespace TunnelBoringMod
         private bool mapWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private static int allSel;
         private readonly CarriersApp carriers = new CarriersApp();
         private readonly DronesApp drones = new DronesApp();
         private readonly SurveysApp surveys = new SurveysApp();
         private readonly ShaftsApp shafts = new ShaftsApp();
-        private RowList allRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
+        private readonly EverythingApp everything = new EverythingApp();
         private readonly PlansApp plans = new PlansApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
         private float refreshAt;
-        private XUiC_TextInput txtSearch;
         private string armedKey = "";
         private float armedUntil;
 
@@ -352,82 +352,6 @@ namespace TunnelBoringMod
             return line + (range > 0 ? "\nLater ones come every " + AIDirectorBloodMoonComponent.BloodMoonFrequency + " to " + (AIDirectorBloodMoonComponent.BloodMoonFrequency + range) + " days (shown faint)." : "");
         }
 
-        private const int PerPage = 7;
-
-        /// <summary>Every plan, carrier (loaded or not), shaft digger, drone and survey, narrowed by the words in the search box (each word has to be somewhere in the line).</summary>
-        private List<LaptopItem> Items()
-        {
-            var all = new List<LaptopItem>();
-            var me = Player;
-            plans.AddItems(all);
-
-            carriers.AddItems(all);
-
-            shafts.AddItems(all);
-
-            drones.AddItems(all);
-
-            surveys.AddItems(all);
-
-            var words = (txtSearch != null ? txtSearch.Text : "").ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            return words.Length == 0 ? all : all.FindAll(it =>
-            {
-                var hay = it.Find.ToLowerInvariant();
-                foreach (var w in words)
-                {
-                    if (!hay.Contains(w))
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            });
-        }
-
-        /// <summary>GO TO: jump to the tab the chosen item belongs to, with it selected there.</summary>
-        private void GoToItem()
-        {
-            var list = Items();
-            if (list.Count == 0)
-            {
-                return;
-            }
-
-            var it = list[Mathf.Clamp(allSel, 0, list.Count - 1)];
-            if (it.Plan != null && it.Plan != ProjectRecords.ActivePlan)
-            {
-                ProjectRecords.SelectPlan(it.Plan);
-                RoutePreview.Clear(); // the proposals on show belonged to the plan before
-                RouteMap.Invalidate();
-            }
-
-            carriers.GoTo(it);
-
-            shafts.GoTo(it);
-
-            LaptopWindows.Show(it.Tab);
-            LaptopWindows.Settings[it.Tab] = false;
-        }
-
-        /// <summary>The rows of the Everything app: every plan, carrier, shaft digger, drone and survey that matches the search.</summary>
-        private List<RowList.Row> AllRows()
-        {
-            var list = Items();
-            if (list.Count > 0)
-            {
-                allSel = Mathf.Clamp(allSel, 0, list.Count - 1);
-            }
-
-            return list.ConvertAll(it => new RowList.Row { Text = it.Text, Progress = -1f });
-        }
-
-        /// <summary>The line under the Everything list when nothing is in it.</summary>
-        private string AllText()
-        {
-            return Items().Count > 0 ? "" : txtSearch != null && txtSearch.Text.Length > 0 ? "Nothing matches that." : "Nothing planned or deployed yet.";
-        }
-
         private void Captions()
         {
             plans.Captions();
@@ -487,20 +411,7 @@ namespace TunnelBoringMod
             shafts.Init(this);
             drones.Init(this);
             surveys.Init(this);
-            txtSearch = (XUiC_TextInput)GetChildById("searchInput");
-            if (txtSearch != null)
-            {
-                txtSearch.OnChangeHandler += (_, text, fromCode) =>
-                {
-                    allSel = 0;
-                    RefreshBindings();
-                };
-            }
-
-            allRows = new RowList(this, 5, 7, AllRows, () => allSel, n => allSel = n);
-            allRows.Wire(this, () => { allRows.Refresh(); Captions(); RefreshBindings(); });
-            allRows.Refresh();
-            Press("btnAllGo", GoToItem);
+            everything.Init(this);
 
 
 
@@ -651,7 +562,7 @@ namespace TunnelBoringMod
                 {
                     carriers.Refresh();
                     plans.Refresh();
-                    allRows.Refresh();
+                    everything.Refresh();
                     surveys.Refresh();
                     shafts.Refresh();
                 }
@@ -736,7 +647,7 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == LaptopApps.Carriers.Index ? carriers.Text() : n == LaptopApps.Surveys.Index ? surveys.Text() : n == 5 ? AllText() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == LaptopApps.Carriers.Index ? carriers.Text() : n == LaptopApps.Surveys.Index ? surveys.Text() : n == LaptopApps.Everything.Index ? everything.Text() : "";
                         return true;
                 }
             }
