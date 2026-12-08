@@ -1,0 +1,161 @@
+using System.Collections.Generic;
+using System.Text;
+using TbmKernel;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>The Surveys app of the laptop: the list of surveyed plans, the survey card text, the SURVEY AGAIN, DELETE and ORE buttons.</summary>
+    internal sealed class SurveysApp : LaptopAppUi
+    {
+        private RowList surveyRows;
+        private XUiC_SimpleButton btnSurveyAgain, btnOre;
+
+        public override LaptopApp App => LaptopApps.Surveys;
+
+        public override void Init(ILaptopHost laptop)
+        {
+            base.Init(laptop);
+            btnOre = (XUiC_SimpleButton)host.Controller.GetChildById("btnOre");
+
+            surveyRows = new RowList(host.Controller, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
+            {
+                var list = SurveyedPlans();
+                if (n >= 0 && n < list.Count)
+                {
+                    ProjectRecords.SelectPlan(list[n]);
+                    RouteMap.Invalidate();
+                }
+            });
+            surveyRows.Wire(host.Controller, () => { surveyRows.Refresh(); host.Captions(); host.RefreshBindings(); });
+            surveyRows.Refresh();
+            btnSurveyAgain = host.Controller.GetChildById("btnSurveyAgain") as XUiC_SimpleButton;
+            host.Press("btnSurveyAgain", () => { if (ProjectRecords.ActivePlan != null || SurveyFlight.Flying) { MapMenu.RunSurvey(host.Xui); } });
+            host.Press("btnSurveyDelete", () =>
+            {
+                var plan = ProjectRecords.ActivePlan;
+                if (plan == null || !Survey.HasFile(plan) && !(Survey.Has && Survey.PlanId == plan.Id))
+                {
+                    host.Say("Pick a survey first.");
+                }
+                else if (host.Confirmed("delSurvey" + plan.Id, "delete the survey of " + plan.Name))
+                {
+                    Survey.Forget(plan);
+                    Survey.DropEarlier(plan.Id);
+                    RouteMap.Invalidate();
+                    host.Say("Survey of " + plan.Name + " deleted.");
+                    host.RereadPlans();
+                    surveyRows.Refresh();
+                    host.RefreshBindings();
+                }
+            });
+            host.Press("btnCancelSurvey", () =>
+            {
+                if (SurveyFlight.Flying)
+                {
+                    SurveyFlight.Cancel();
+                }
+            });
+            host.Press("btnOre", Survey.NextOre);
+        }
+
+        public override void Captions()
+        {
+            var flownHere = MapMenu.FlyingFor(ProjectRecords.ActivePlan);
+            if (btnSurveyAgain != null)
+            {
+                btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : "SURVEY AGAIN";
+            }
+
+            btnOre.Text = "ORE: " + Survey.OreFilterName();
+        }
+
+        public override void Refresh()
+        {
+            surveyRows.Refresh();
+        }
+
+        public override string Text()
+        {
+            return SurveysText();
+        }
+
+        public override bool Binding(string name, ref string value)
+        {
+            if (name == "tbmore")
+            {
+                value = "ORE: " + Survey.OreFilterName();
+                return true;
+            }
+
+            return false;
+        }
+
+        public override void AddItems(List<LaptopItem> all)
+        {
+            if (Survey.Has)
+            {
+                var plan = ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId);
+                var name = plan != null ? plan.Name : "a plan";
+                var depth = Survey.Tier >= 2 ? "deep" : "basic";
+                all.Add(new LaptopItem { Tab = LaptopApps.Surveys.Index, Plan = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
+            }
+        }
+
+        /// <summary>The plans that have a survey (on file, or the one in memory).</summary>
+        private static List<Plan> SurveyedPlans()
+        {
+            return ProjectRecords.Plans.FindAll(p => Survey.HasFile(p) || Survey.Has && Survey.PlanId == p.Id);
+        }
+
+        /// <summary>The rows of the Surveys app: one per surveyed plan, with how deep it is, how many columns and how old.</summary>
+        private static List<RowList.Row> SurveyRows()
+        {
+            return SurveyedPlans().ConvertAll(p =>
+            {
+                int tier, columns;
+                ulong time;
+                var info = Survey.Peek(p, out tier, out columns, out time)
+                    ? (tier >= 2 ? "deep" : "basic") + ", " + columns + " columns" + (time > 0 ? ", read day " + GameUtils.WorldTimeToDays(time) : "")
+                    : "being read";
+                return new RowList.Row { Text = "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + info, Progress = -1f };
+            });
+        }
+
+        internal static string SurveysText()
+        {
+            if (!SurveyFlight.Flying)
+            {
+                Survey.Follow(ProjectRecords.ActivePlan); // the survey shown is the one of the plan chosen, not the last one read
+            }
+
+            var card = Corners.SurveyCardText();
+            if (card.Length == 0)
+            {
+                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY.";
+            }
+
+            // the window is short: the three heading lines stay, the counts go two to a line (the ORE button names the filter)
+            var lines = card.Split('\n');
+            var sb = new StringBuilder();
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i < 3)
+                {
+                    sb.Append(lines[i]).Append('\n');
+                }
+                else if ((i - 3) % 2 == 0)
+                {
+                    sb.Append(lines[i]);
+                    sb.Append(i + 1 < lines.Length ? "      " : "\n");
+                }
+                else
+                {
+                    sb.Append(lines[i]).Append('\n');
+                }
+            }
+
+            return sb.ToString().TrimEnd('\n');
+        }
+    }
+}

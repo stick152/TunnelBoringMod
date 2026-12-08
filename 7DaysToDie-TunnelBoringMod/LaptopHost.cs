@@ -31,6 +31,9 @@ namespace TunnelBoringMod
         void RefreshBindings();
 
         bool ShowMapAt(float x, float z, float extent);
+
+        /// <summary>Reload the Plans app's rows, name field and captions (after something changes a plan).</summary>
+        void RereadPlans();
     }
 
     /// <summary>One thing the player has deployed or planned, for the Everything app: where it lives (the app's index) and what to select there.</summary>

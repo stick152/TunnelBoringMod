@@ -122,6 +122,8 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 
 **Slice 3, step 3 built (2026-12-07, builds, not yet play-tested): the Drones app is its own class.** `DronesApp.cs` holds the camera picture and minimap textures (window and full screen, set each frame), the view, minimap, person, home, follow and zoom buttons, the full-screen toggle, the captions, the `tbmdrone*`, `tbmhaspic`, `tbmfollow` and related bindings, the drone status text and the drone's Everything entry. `DronesApp.FullOn` is the shared test for the full-screen mode. `XUiC_TbmLaptop` is down to about 930 lines.
 
+**Slice 3, step 4 built (2026-12-07, builds, not yet play-tested): the Surveys app is its own class.** `SurveysApp.cs` holds the surveyed-plans list, the survey card text, SURVEY AGAIN, DELETE, CANCEL SURVEY, the ORE button and its caption and binding, and the survey's Everything entry. `ILaptopHost` gained `RereadPlans()` (the survey delete reloads the Plans app). **Lesson from step 3:** the game evaluates a window's bindings while it parses the XML, before any controller's `Init` runs, so an app's `Text()` and `Binding()` must not use the host (use static state, or guard `host != null`). `XUiC_TbmLaptop` is down to about 825 lines (from 1458).
+
 **Risks and open questions.**
 - Vortex renames folders, so app XML must not depend on order. The shell lays windows out from the registry, not from the XML order.
 - The carrier and shaft panels are hosted inside laptop windows (`IPanelHost`). The host contract needs to survive the split.

@@ -73,6 +73,11 @@ namespace TunnelBoringMod
             RefreshBindings();
         }
 
+        void ILaptopHost.RereadPlans()
+        {
+            plans.Reread();
+        }
+
         bool ILaptopHost.ShowMapAt(float x, float z, float extent)
         {
             return ShowMapAt(x, z, extent);
@@ -179,17 +184,16 @@ namespace TunnelBoringMod
         private bool shaftPanelWasShown;
         private readonly CarriersApp carriers = new CarriersApp();
         private readonly DronesApp drones = new DronesApp();
-        private RowList allRows, surveyRows, shaftRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
+        private readonly SurveysApp surveys = new SurveysApp();
+        private RowList allRows, shaftRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
         private readonly PlansApp plans = new PlansApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
         private float refreshAt;
         private XUiC_TextInput txtSearch;
-        private XUiC_SimpleButton btnSurveyAgain;
         private string armedKey = "";
         private float armedUntil;
-        private XUiC_SimpleButton btnOre;
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
 
@@ -372,13 +376,7 @@ namespace TunnelBoringMod
 
             drones.AddItems(all);
 
-            if (Survey.Has)
-            {
-                var plan = ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId);
-                var name = plan != null ? plan.Name : "a plan";
-                var depth = Survey.Tier >= 2 ? "deep" : "basic";
-                all.Add(new LaptopItem { Tab = LaptopApps.Surveys.Index, Plan = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
-            }
+            surveys.AddItems(all);
 
             var words = (txtSearch != null ? txtSearch.Text : "").ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             return words.Length == 0 ? all : all.FindAll(it =>
@@ -448,20 +446,14 @@ namespace TunnelBoringMod
 
         private void Captions()
         {
-            var flownHere = MapMenu.FlyingFor(ProjectRecords.ActivePlan);
             plans.Captions();
-
-            if (btnSurveyAgain != null)
-            {
-                btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : "SURVEY AGAIN";
-            }
 
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
             }
 
             drones.Captions();
-            btnOre.Text = "ORE: " + Survey.OreFilterName();
+            surveys.Captions();
         }
 
         private void SetText(string name, string text)
@@ -509,6 +501,7 @@ namespace TunnelBoringMod
             plans.Init(this);
             carriers.Init(this);
             drones.Init(this);
+            surveys.Init(this);
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
             if (txtSearch != null)
             {
@@ -524,52 +517,12 @@ namespace TunnelBoringMod
             allRows.Refresh();
             Press("btnAllGo", GoToItem);
 
-            btnOre = (XUiC_SimpleButton)GetChildById("btnOre");
 
-            surveyRows = new RowList(this, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
-            {
-                var list = SurveyedPlans();
-                if (n >= 0 && n < list.Count)
-                {
-                    ProjectRecords.SelectPlan(list[n]);
-                    RouteMap.Invalidate();
-                }
-            });
-            surveyRows.Wire(this, () => { surveyRows.Refresh(); Captions(); RefreshBindings(); });
-            surveyRows.Refresh();
-            btnSurveyAgain = GetChildById("btnSurveyAgain") as XUiC_SimpleButton;
-            Press("btnSurveyAgain", () => { if (ProjectRecords.ActivePlan != null || SurveyFlight.Flying) { MapMenu.RunSurvey(xui); } });
-            Press("btnSurveyDelete", () =>
-            {
-                var plan = ProjectRecords.ActivePlan;
-                if (plan == null || !Survey.HasFile(plan) && !(Survey.Has && Survey.PlanId == plan.Id))
-                {
-                    Say("Pick a survey first.");
-                }
-                else if (Confirmed("delSurvey" + plan.Id, "delete the survey of " + plan.Name))
-                {
-                    Survey.Forget(plan);
-                    Survey.DropEarlier(plan.Id);
-                    RouteMap.Invalidate();
-                    Say("Survey of " + plan.Name + " deleted.");
-                    plans.Reread();
-                    surveyRows.Refresh();
-                    RefreshBindings();
-                }
-            });
             shaftRows = new RowList(this, 2, 8, ShaftRows, () => shaftSel, n => shaftSel = n);
             shaftRows.Wire(this, () => { shaftRows.Refresh(); Captions(); RefreshBindings(); });
             shaftRows.Refresh();
             shaftPanel = GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
 
-            Press("btnCancelSurvey", () =>
-            {
-                if (SurveyFlight.Flying)
-                {
-                    SurveyFlight.Cancel();
-                }
-            });
-            Press("btnOre", Survey.NextOre);
 
             Action openGameMap = () =>
             {
@@ -743,7 +696,7 @@ namespace TunnelBoringMod
                     carriers.Refresh();
                     plans.Refresh();
                     allRows.Refresh();
-                    surveyRows.Refresh();
+                    surveys.Refresh();
                     shaftRows.Refresh();
                 }
 
@@ -780,62 +733,6 @@ namespace TunnelBoringMod
             return rows;
         }
 
-        /// <summary>The plans that have a survey (on file, or the one in memory).</summary>
-        private static List<Plan> SurveyedPlans()
-        {
-            return ProjectRecords.Plans.FindAll(p => Survey.HasFile(p) || Survey.Has && Survey.PlanId == p.Id);
-        }
-
-        /// <summary>The rows of the Surveys app: one per surveyed plan, with how deep it is, how many columns and how old.</summary>
-        private static List<RowList.Row> SurveyRows()
-        {
-            return SurveyedPlans().ConvertAll(p =>
-            {
-                int tier, columns;
-                ulong time;
-                var info = Survey.Peek(p, out tier, out columns, out time)
-                    ? (tier >= 2 ? "deep" : "basic") + ", " + columns + " columns" + (time > 0 ? ", read day " + GameUtils.WorldTimeToDays(time) : "")
-                    : "being read";
-                return new RowList.Row { Text = "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + info, Progress = -1f };
-            });
-        }
-
-        private static string SurveysText()
-        {
-            if (!SurveyFlight.Flying)
-            {
-                Survey.Follow(ProjectRecords.ActivePlan); // the survey shown is the one of the plan chosen, not the last one read
-            }
-
-            var card = Corners.SurveyCardText();
-            if (card.Length == 0)
-            {
-                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY.";
-            }
-
-            // the window is short: the three heading lines stay, the counts go two to a line (the ORE button names the filter)
-            var lines = card.Split('\n');
-            var sb = new StringBuilder();
-            for (var i = 0; i < lines.Length; i++)
-            {
-                if (i < 3)
-                {
-                    sb.Append(lines[i]).Append('\n');
-                }
-                else if ((i - 3) % 2 == 0)
-                {
-                    sb.Append(lines[i]);
-                    sb.Append(i + 1 < lines.Length ? "      " : "\n");
-                }
-                else
-                {
-                    sb.Append(lines[i]).Append('\n');
-                }
-            }
-
-            return sb.ToString().TrimEnd('\n');
-        }
-
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
             switch (bindingName)
@@ -869,9 +766,6 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmset4":
                     value = "true";
-                    return true;
-                case "tbmore":
-                    value = "ORE: " + Survey.OreFilterName();
                     return true;
             }
 
@@ -915,12 +809,12 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == LaptopApps.Carriers.Index ? carriers.Text() : n == 3 ? SurveysText() : n == 5 ? AllText() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == LaptopApps.Carriers.Index ? carriers.Text() : n == LaptopApps.Surveys.Index ? surveys.Text() : n == 5 ? AllText() : "";
                         return true;
                 }
             }
 
-            if (drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
+            if (surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
             {
                 return true;
             }
