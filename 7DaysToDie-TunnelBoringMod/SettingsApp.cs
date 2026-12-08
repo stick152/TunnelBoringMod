@@ -1,0 +1,24 @@
+using FieldbookCore;
+
+namespace TunnelBoringMod
+{
+    /// <summary>The System settings app of the laptop: the desktop's own settings (icon grid, window solidity).</summary>
+    internal sealed class SettingsApp : LaptopAppUi
+    {
+        public override LaptopApp App => ShellApps.Settings;
+
+        public override void Init(ILaptopHost laptop)
+        {
+            base.Init(laptop);
+            host.Setting("cbxSnap", OnOff, () => LaptopDesktop.Snap ? 1 : 0, v =>
+            {
+                LaptopDesktop.Snap = v != 0;
+                if (LaptopDesktop.Snap)
+                {
+                    LaptopDesktop.SnapAll();
+                }
+            });
+            host.Setting("cbxTrans", v => v >= 10 ? "solid" : (v * 10) + "% solid (" + (100 - v * 10) + "% see-through)", () => LaptopDesktop.WinAlpha, v => LaptopDesktop.WinAlpha = v);
+        }
+    }
+}

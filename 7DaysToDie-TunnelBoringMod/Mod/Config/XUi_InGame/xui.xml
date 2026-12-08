@@ -21,6 +21,12 @@
 		<window_group name="tbmShafts">
 			<window name="windowTbmShafts" />
 		</window_group>
+		<window_group name="tbmSettings">
+			<window name="windowTbmSettings" />
+		</window_group>
+		<window_group name="tbmEverything">
+			<window name="windowTbmEverything" />
+		</window_group>
 		<window_group name="tbmUnit" defaultselected="btnUnitClose">
 			<window name="windowTbmUnit" />
 		</window_group>

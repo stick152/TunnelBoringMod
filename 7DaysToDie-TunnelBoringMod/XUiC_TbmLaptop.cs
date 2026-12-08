@@ -91,7 +91,6 @@ namespace TunnelBoringMod
 
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private readonly EverythingApp everything = new EverythingApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
         private bool loadingSettings;
@@ -201,7 +200,6 @@ namespace TunnelBoringMod
         {
             base.Init();
             // The apps get the laptop first: the Everything list below already asks them for their entries.
-            everything.Init(this);
 
 
 
@@ -280,16 +278,6 @@ namespace TunnelBoringMod
                     tv.Texture = cog;
                 }
             }
-
-            Setting("cbxSnap", OnOff, () => LaptopDesktop.Snap ? 1 : 0, v =>
-            {
-                LaptopDesktop.Snap = v != 0;
-                if (LaptopDesktop.Snap)
-                {
-                    LaptopDesktop.SnapAll();
-                }
-            });
-            Setting("cbxTrans", v => v >= 10 ? "solid" : (v * 10) + "% solid (" + (100 - v * 10) + "% see-through)", () => LaptopDesktop.WinAlpha, v => LaptopDesktop.WinAlpha = v);
         }
 
         public override void OnOpen()
@@ -360,7 +348,6 @@ namespace TunnelBoringMod
                     ui.Refresh();
                 }
 
-                everything.Refresh();
 
                 RefreshBindings(); // distances and states follow the world
                 AppWindowHost.RefreshAll();
@@ -385,9 +372,6 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmctx":
                     value = LaptopDesktop.CtxKind != 0 ? "true" : "false";
-                    return true;
-                case "tbmset4":
-                    value = "true";
                     return true;
             }
 
@@ -431,7 +415,7 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == ShellApps.Everything.Index ? everything.Text() : "";
+                        value = !LaptopWindows.Open[n] ? "" : "";
                         return true;
                 }
             }

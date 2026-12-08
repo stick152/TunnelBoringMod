@@ -35,7 +35,7 @@ namespace TunnelBoringMod
     /// <summary>The two apps the laptop shell itself provides (they move to the shell's mod with it).</summary>
     internal static class ShellApps
     {
-        public static readonly LaptopApp Settings = new LaptopApp("settings", "SETTINGS", "SYSTEM SETTINGS", 720f, 544f, false);
-        public static readonly LaptopApp Everything = new LaptopApp("everything", "EVERYTHING", "EVERYTHING DEPLOYED", 720f, 544f, false);
+        public static readonly LaptopApp Settings = new LaptopApp("settings", "SETTINGS", "SYSTEM SETTINGS", 720f, 544f, false) { WindowName = "windowTbmSettings", GroupName = "tbmSettings" };
+        public static readonly LaptopApp Everything = new LaptopApp("everything", "EVERYTHING", "EVERYTHING DEPLOYED", 720f, 544f, false) { WindowName = "windowTbmEverything", GroupName = "tbmEverything" };
     }
 }
