@@ -1,0 +1,10 @@
+<configs>
+	<append xpath="/item_modifiers">
+		<!-- Test software for the laptop's mod slots (4e experiment): does a custom item take game mod slots and show the Assemble option? -->
+		<item_modifier name="fieldbookTestSoftware" installable_tags="fbLaptop" modifier_tags="fbSoftware" blocked_tags="noMods" type="attachment">
+			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
+			<property name="CustomIcon" value="decoLaptop"/>
+			<property name="DescriptionKey" value="fieldbookTestSoftwareDesc"/>
+		</item_modifier>
+	</append>
+</configs>

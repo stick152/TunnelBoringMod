@@ -11,12 +11,16 @@
 			<property name="Unlocks" value=""/>
 			<property name="HandMeshfile" value="@:Entities/Commercial/laptopOpenPrefab.prefab"/>
 			<property name="Stacknumber" value="1"/>
-			<property name="Tags" value="tool"/>
+			<property name="Tags" value="tool,fbLaptop"/>
 			<property name="Group" value="Tools/Traps"/>
 			<property name="CreativeMode" value="Player"/>
 			<property class="Action0">
 				<property name="Class" value="ItemActionFbLaptop, Fieldbook"/>
 			</property>
+			<!-- Slots for software and upgrade modifiers (see item_modifiers.xml) -->
+			<effect_group>
+				<passive_effect name="ModSlots" operation="base_set" value="3"/>
+			</effect_group>
 		</item>
 	</append>
 </configs>

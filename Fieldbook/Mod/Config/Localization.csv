@@ -1,3 +1,5 @@
 Key,File,Type,UsedInMainMenu,NoTranslate,english
 fieldbookLaptop,items,Tool,,,Fieldbook Laptop
 fieldbookLaptopDesc,items,Tool,,,"Hold it and use it to open the laptop: a desktop of windows for the apps your mods bring."
+fieldbookTestSoftware,items,Mod,,,Test Software
+fieldbookTestSoftwareDesc,items,Mod,,,"A test disk for the laptop mod slots."
