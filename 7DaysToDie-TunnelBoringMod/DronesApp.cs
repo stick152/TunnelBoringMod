@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -7,6 +8,9 @@ namespace TunnelBoringMod
     /// <summary>The Drones app of the laptop: the drone's camera picture and minimap (in the window or filling the screen), the view, minimap and person buttons, and the status text.</summary>
     internal sealed class DronesApp : LaptopAppUi
     {
+        private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
+        private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
+
         private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
         private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson;
 
@@ -18,6 +22,13 @@ namespace TunnelBoringMod
         public override void Init(ILaptopHost laptop)
         {
             base.Init(laptop);
+            host.Setting("cbxPerson", v => v == 0 ? "first person (the eye)" : "third person (behind)", () => DroneCam.ThirdPerson ? 1 : 0, v => DroneCam.ThirdPerson = v != 0);
+            host.Setting("cbxMiniOn", OnOff, () => DroneCam.ShowMap ? 1 : 0, v => DroneCam.ShowMap = v != 0);
+            host.Setting("cbxAlt", v => v + " m above the ground", () => Mathf.RoundToInt(DroneLane.Clearance), v => DroneLane.Clearance = v);
+            host.Setting("cbxView", v => v + " chunks (" + v * 16 + " m) each way", () => DroneCam.ViewChunks, v => DroneCam.ViewChunks = v);
+            host.Setting("cbxPic", v => Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] + " x " + Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] * 9 / 16, () => Mathf.Max(0, Array.IndexOf(Pics, DroneCam.PictureWidth)), v => DroneCam.PictureWidth = Pics[Mathf.Clamp(v, 0, Pics.Length - 1)]);
+            host.Setting("cbxFollow", v => (v / 10f).ToString("0.0") + " m", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = v / 10f);
+            host.Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
             btnDroneView = (XUiC_SimpleButton)host.Controller.GetChildById("btnDroneView");
             btnDroneMap = (XUiC_SimpleButton)host.Controller.GetChildById("btnDroneMap");
             btnDronePerson = (XUiC_SimpleButton)host.Controller.GetChildById("btnDronePerson");

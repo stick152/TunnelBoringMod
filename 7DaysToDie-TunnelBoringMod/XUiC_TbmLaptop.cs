@@ -19,8 +19,6 @@ namespace TunnelBoringMod
         public const string Group = "tbmLaptop";
         private const int Tabs = 6;
         private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED" };
-        private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
-        private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         private TerminalMap map;                // the terminal map app (window 6)
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
@@ -71,6 +69,11 @@ namespace TunnelBoringMod
         void ILaptopHost.RefreshBindings()
         {
             RefreshBindings();
+        }
+
+        void ILaptopHost.Setting(string name, Func<long, string> text, Func<int> get, Action<int> set)
+        {
+            Setting(name, text, get, set);
         }
 
         void ILaptopHost.RereadPlans()
@@ -594,18 +597,6 @@ namespace TunnelBoringMod
                 }
             }
 
-            Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : "flown by your drone", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Drone ? 2 : 1, v =>
-            {
-                SurveyFlight.Enabled = v != 0;
-                SurveyFlight.Drone = v == 2;
-            });
-            Setting("cbxCost", v => v == 0 ? "free" : "paper and gunpowder", () => Survey.Charge ? 1 : 0, v => Survey.Charge = v != 0);
-            Setting("cbxTier", v => v == 1 ? "basic (voids, structures)" : "deep (adds water and ore)", () => Survey.AvailableTier, v => Survey.AvailableTier = v);
-            Setting("cbxPerson", v => v == 0 ? "first person (the eye)" : "third person (behind)", () => DroneCam.ThirdPerson ? 1 : 0, v => DroneCam.ThirdPerson = v != 0);
-            Setting("cbxMiniOn", OnOff, () => DroneCam.ShowMap ? 1 : 0, v => DroneCam.ShowMap = v != 0);
-            Setting("cbxAlt", v => v + " m above the ground", () => Mathf.RoundToInt(DroneLane.Clearance), v => DroneLane.Clearance = v);
-            Setting("cbxView", v => v + " chunks (" + v * 16 + " m) each way", () => DroneCam.ViewChunks, v => DroneCam.ViewChunks = v);
-            Setting("cbxPic", v => Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] + " x " + Pics[Mathf.Clamp((int)v, 0, Pics.Length - 1)] * 9 / 16, () => Mathf.Max(0, Array.IndexOf(Pics, DroneCam.PictureWidth)), v => DroneCam.PictureWidth = Pics[Mathf.Clamp(v, 0, Pics.Length - 1)]);
             Setting("cbxSnap", OnOff, () => LaptopDesktop.Snap ? 1 : 0, v =>
             {
                 LaptopDesktop.Snap = v != 0;
@@ -615,9 +606,6 @@ namespace TunnelBoringMod
                 }
             });
             Setting("cbxTrans", v => v >= 10 ? "solid" : (v * 10) + "% solid (" + (100 - v * 10) + "% see-through)", () => LaptopDesktop.WinAlpha, v => LaptopDesktop.WinAlpha = v);
-            Setting("cbxAway", OnOff, () => BoringJobs.KeepRunningAway ? 1 : 0, v => BoringJobs.KeepRunningAway = v != 0);
-            Setting("cbxFollow", v => (v / 10f).ToString("0.0") + " m", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = v / 10f);
-            Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
         }
 
         public override void OnOpen()

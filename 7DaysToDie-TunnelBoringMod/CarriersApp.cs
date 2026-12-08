@@ -33,6 +33,7 @@ namespace TunnelBoringMod
         public override void Init(ILaptopHost laptop)
         {
             base.Init(laptop);
+            host.Setting("cbxAway", OnOff, () => BoringJobs.KeepRunningAway ? 1 : 0, v => BoringJobs.KeepRunningAway = v != 0);
             carRows = new RowList(host.Controller, 1, 8, CarrierRows, () => Sel, n => Sel = n);
             carRows.Wire(host.Controller, () => { carRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             carRows.Refresh();

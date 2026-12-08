@@ -34,6 +34,9 @@ namespace TunnelBoringMod
 
         /// <summary>Reload the Plans app's rows, name field and captions (after something changes a plan).</summary>
         void RereadPlans();
+
+        /// <summary>Wires a combo box of the SETTINGS pages: the text for a value, the current value, and what to do when it changes. The box is reloaded each time the laptop opens.</summary>
+        void Setting(string name, Func<long, string> text, Func<int> get, Action<int> set);
     }
 
     /// <summary>One thing the player has deployed or planned, for the Everything app: where it lives (the app's index) and what to select there.</summary>
@@ -49,6 +52,11 @@ namespace TunnelBoringMod
     internal abstract class LaptopAppUi
     {
         protected ILaptopHost host;
+
+        protected static string OnOff(long v)
+        {
+            return v == 0 ? "off" : "on";
+        }
 
         public abstract LaptopApp App { get; }
 
