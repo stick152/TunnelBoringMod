@@ -18,7 +18,7 @@ namespace TunnelBoringMod
         public const float ScreenLeft = -26f, ScreenRight = 748f, BarBottom = 20f, ScreenBottom = -619f;
         public const float ScreenHeight = 658f;   // the desktop is 774 x 658 units, its top at BarBottom
         public const float Keep = 160f, TaskbarHeight = 29f, TitleHeight = 46f;   // how much of a window stays on the screen, the taskbar, the title bar (native units)
-        public const int BaseDepth = 60, DepthStep = 30;
+
         public const int BarFirst = 44, BarStep = 34;                  // the app section of the taskbar: where the first icon goes, and the spacing
 
         public static readonly string[] Titles = TitleList();

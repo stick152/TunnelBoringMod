@@ -5,19 +5,16 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The behaviour of the laptop's app windows (win0..5 in windows.xml): placing and scaling them, dragging by the title bar, bringing the one clicked to
+    /// The behaviour of the laptop's app windows (each is a window of its own in windows.xml): placing and scaling them, dragging by the title bar, bringing the one clicked to
     /// the front (the widgets' depth is changed to match), maximize and close. State is in <see cref="LaptopWindows"/>.
     /// </summary>
     internal sealed class LaptopWindowsUi
     {
         private readonly XUi xui;
         private readonly LaptopDesktopUi desk;
-        private readonly XUiController[] win = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] bg = new XUiController[LaptopWindows.Count];
-        private readonly XUiController[] pan = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] barItem = new XUiController[LaptopWindows.Count];
         private readonly int[] barSlot = { -1, -1, -1, -1, -1, -1, -1, -1 };
-        private readonly int[] depthNow = new int[LaptopWindows.Count];
         /// <summary>The laptop's window UI, for the app windows (they ask it to start and end a drag).</summary>
         internal static LaptopWindowsUi Active;
 
@@ -39,31 +36,7 @@ namespace TunnelBoringMod
             shellPanel = shellTr != null ? shellTr.GetComponent<UIPanel>() : null;
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
-                var a = i;
-                win[i] = LaptopFind.Get(root, "win" + i);
-                bg[i] = LaptopFind.Get(root, "bgWin" + i);
-                pan[i] = LaptopFind.Get(root, "panWin" + i);
                 barItem[i] = LaptopFind.Get(root, "barItem" + i);
-                depthNow[i] = LaptopWindows.BaseDepth + LaptopWindows.DepthStep * i;
-                FrontOnPress(win[i], a);
-                var hit = LaptopFind.Get(root, "hitWin" + i);
-                if (hit == null)
-                {
-                    continue;
-                }
-
-                hit.OnPress += (_, b) => LaptopWindows.Front(a);
-                hit.OnDrag += (_, type, delta) =>
-                {
-                    if (type == EDragType.DragStart && Input.GetMouseButton(0) && !LaptopWindows.Max[a])
-                    {
-                        BeginDrag(a);
-                    }
-                    else if (type == EDragType.DragEnd)
-                    {
-                        EndDrag();
-                    }
-                };
             }
         }
 
@@ -216,21 +189,6 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>A press anywhere in the window (its body or any control in it) brings it to the front.</summary>
-        private static void FrontOnPress(XUiController c, int a)
-        {
-            if (c == null)
-            {
-                return;
-            }
-
-            c.OnPress += (_, b) => LaptopWindows.Front(a);
-            foreach (var child in c.Children)
-            {
-                FrontOnPress(child, a);
-            }
-        }
-
         private bool ScreenRect(XUiController c, out Rect r)
         {
             r = new Rect();
@@ -242,26 +200,6 @@ namespace TunnelBoringMod
             var b = xui.GetXUiWindowScreenBounds(c.ViewComponent.UiTransform);
             r = new Rect(b.min.x, b.min.y, b.max.x - b.min.x, b.max.y - b.min.y);
             return r.width > 1f && r.height > 1f;
-        }
-
-        private static void AddDepth(XUiController c, int delta)
-        {
-            if (c.ViewComponent != null)
-            {
-                c.ViewComponent.Depth += delta;
-                // the view only copies its depth to the widget when it is built, so the widget gets it here
-                var tr = c.ViewComponent.UiTransform;
-                var w = tr != null ? tr.GetComponent<UIWidget>() : null;
-                if (w != null)
-                {
-                    w.depth = c.ViewComponent.Depth;
-                }
-            }
-
-            foreach (var child in c.Children)
-            {
-                AddDepth(child, delta);
-            }
         }
 
         /// <summary>Every frame while the laptop is open.</summary>
@@ -345,37 +283,6 @@ namespace TunnelBoringMod
                 slot++;
             }
 
-            for (var i = 0; i < LaptopWindows.Count; i++)
-            {
-                var c = win[i];
-                if (c == null || c.ViewComponent == null || !LaptopWindows.Open[i] || LaptopWindows.Min[i])
-                {
-                    continue;
-                }
-
-                float x, y;
-                LaptopWindows.Place(i, out x, out y);
-                c.ViewComponent.Position = new Vector2i(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
-                var tr = c.ViewComponent.UiTransform;
-                if (tr != null)
-                {
-                    var sx = LaptopWindows.ScaleX(i);
-                    var sy = LaptopWindows.ScaleY(i);
-                    if (Mathf.Abs(tr.localScale.x - sx) > 0.001f || Mathf.Abs(tr.localScale.y - sy) > 0.001f)
-                    {
-                        tr.localScale = new Vector3(sx, sy, 1f);
-                    }
-                }
-
-                SetAlpha(bg[i]);
-                SetAlpha(pan[i]);
-                var want = LaptopWindows.BaseDepth + LaptopWindows.DepthStep * LaptopWindows.Order.IndexOf(i);
-                if (want != depthNow[i])
-                {
-                    AddDepth(c, want - depthNow[i]);
-                    depthNow[i] = want;
-                }
-            }
         }
     }
 }

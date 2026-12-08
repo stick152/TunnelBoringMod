@@ -5,8 +5,8 @@ namespace FieldbookCore
 {
     /// <summary>
     /// The game works out a view's rectangle (<c>XUiView.GetXUiRect</c>) by adding up the local positions of its parents, which is only right while no
-    /// parent is scaled. The laptop's app windows are scaled (68% or maximized), so a combo box inside one read the mouse against a rectangle in the
-    /// wrong place and its value jumped. For views inside one of those windows (win0..win5) the rectangle is worked out from the real transform instead.
+    /// parent is scaled. The laptop's app windows are scaled (fitted to the screen, or maximized), so a combo box inside one read the mouse against a
+    /// rectangle in the wrong place and its value jumped. For views with a scaled parent the rectangle is worked out from the real transform instead.
     /// </summary>
     [HarmonyPatch(typeof(XUiView), nameof(XUiView.GetXUiRect), new[] { typeof(Vector2) })]
     public static class ScaledWindowRectPatch
@@ -15,8 +15,8 @@ namespace FieldbookCore
         {
             for (var c = v.controller; c != null; c = c.Parent)
             {
-                var id = c.ViewComponent != null ? c.ViewComponent.ID : null;
-                if (id != null && id.Length == 4 && id.StartsWith("win") && id[3] >= '0' && id[3] <= '6')
+                var tr = c.ViewComponent != null ? c.ViewComponent.UiTransform : null;
+                if (tr != null && (Mathf.Abs(tr.localScale.x - 1f) > 0.001f || Mathf.Abs(tr.localScale.y - 1f) > 0.001f))
                 {
                     return true;
                 }

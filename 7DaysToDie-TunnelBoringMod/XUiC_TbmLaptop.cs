@@ -17,8 +17,6 @@ namespace TunnelBoringMod
     public class XUiC_TbmLaptop : XUiController, ILaptopHost
     {
         public const string Group = "tbmLaptop";
-        private const int Tabs = 6;
-        private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED" };
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         /// <summary>The laptop window as the host of its apps, null until it is built.</summary>
         internal static ILaptopHost CurrentHost { get { return current; } }
@@ -64,7 +62,7 @@ namespace TunnelBoringMod
 
         void ILaptopHost.Setting(string name, Func<long, string> text, Func<int> get, Action<int> set)
         {
-            Setting(name, text, get, set);
+            throw new NotSupportedException("The shell has no settings boxes; an app's window hosts its own (AppWindowHost).");
         }
 
         IEnumerable<LaptopAppUi> ILaptopHost.Apps
@@ -90,33 +88,11 @@ namespace TunnelBoringMod
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
 
-        private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
-        private bool loadingSettings;
         private float refreshAt;
         private string armedKey = "";
         private float armedUntil;
 
         private EntityPlayerLocal Player { get { return xui.playerUI.entityPlayer as EntityPlayerLocal; } }
-
-        private void Setting(string name, Func<long, string> text, Func<int> get, Action<int> set)
-        {
-            var box = (XUiC_ComboBoxInt)LaptopFind.Get(this, name);
-            box.CustomValueFormatter = v => text(v);
-            box.Value = get();
-            box.OnValueChanged += (_, o, n) =>
-            {
-                if (!loadingSettings)
-                {
-                    set((int)box.Value);
-                }
-            };
-            settingBoxes.Add(new KeyValuePair<XUiC_ComboBoxInt, Func<int>>(box, get));
-        }
-
-        private static string OnOff(long v)
-        {
-            return v == 0 ? "off" : "on";
-        }
 
         /// <summary>Right-click on a control or anything inside it (a button's click target may be a child).</summary>
         private static void RightPressAll(XUiController c, Action action)
@@ -160,20 +136,6 @@ namespace TunnelBoringMod
             {
                 ui.Captions();
             }
-
-            for (var i = 0; i < LaptopWindows.Count; i++)
-            {
-            }
-
-        }
-
-        private void SetText(string name, string text)
-        {
-            var b = LaptopFind.Get(this, name) as XUiC_SimpleButton;
-            if (b != null)
-            {
-                b.Text = text;
-            }
         }
 
         private void Say(string text)
@@ -208,11 +170,6 @@ namespace TunnelBoringMod
         public override void Init()
         {
             base.Init();
-            // The apps get the laptop first: the Everything list below already asks them for their entries.
-
-
-
-
             Action openGameMap = () =>
             {
                 TbmMode.ReturnToLaptop = true;
@@ -225,22 +182,6 @@ namespace TunnelBoringMod
                 var a = i;
                 Press("btnBar" + i, () => LaptopWindows.Taskbar(a));
                 RightPressAll(LaptopFind.Get(this, "btnBar" + i), () => { if (desk != null) { desk.ShowBarCtx(a); RefreshBindings(); } });
-                if (Laptop.All[i].WindowName != null)
-                {
-                    continue; // an app with a window of its own has its own frame and buttons
-                }
-
-                Press("btnAppClose" + i, () => LaptopWindows.Close(a));
-                Press("btnAppMin" + i, () => LaptopWindows.Min[a] = true);
-                Press("btnAppMax" + i, () =>
-                {
-                    LaptopWindows.Max[a] = !LaptopWindows.Max[a];
-                    LaptopWindows.Front(a);
-                });
-                if (i >= 1 && i <= 3)
-                {
-                    Press("btnAppSet" + i, () => LaptopWindows.Settings[a] = !LaptopWindows.Settings[a]);
-                }
             }
 
             var clockHit = LaptopFind.Get(this, "btnClockHit"); // a sprite, not a button
@@ -276,16 +217,6 @@ namespace TunnelBoringMod
             });
             wins = new LaptopWindowsUi(this, xui, desk);
             current = this;
-            var cog = PanelIcons.Cog();
-            for (var n = 1; n <= 3; n++)
-            {
-                var ico = LaptopFind.Get(this, "icoSet" + n);
-                var tv = ico != null ? ico.ViewComponent as XUiV_Texture : null;
-                if (tv != null)
-                {
-                    tv.Texture = cog;
-                }
-            }
         }
 
         public override void OnOpen()
@@ -293,13 +224,6 @@ namespace TunnelBoringMod
             base.OnOpen();
             LaptopDesktop.StartOpen = false;
             LaptopDesktop.CtxKind = 0;
-            loadingSettings = true;
-            foreach (var kv in settingBoxes)
-            {
-                kv.Key.Value = kv.Value();
-            }
-
-            loadingSettings = false;
             var wm = xui.playerUI.windowManager;
             foreach (var app in Laptop.All)
             {

@@ -42,9 +42,6 @@ namespace TunnelBoringMod
                 var kind = bindingName.Substring(0, bindingName.Length - 1);
                 switch (kind)
                 {
-                    case "tbmwin":
-                        value = LaptopWindows.Open[n] && !LaptopWindows.Min[n] ? "true" : "false";
-                        return true;
                     case "tbmbar":
                         value = LaptopWindows.Open[n] || LaptopDesktop.Pinned[n] ? "true" : "false";
                         return true;
@@ -53,18 +50,6 @@ namespace TunnelBoringMod
                         return true;
                     case "tbmlit":
                         value = LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
-                        return true;
-                    case "tbmpage":
-                        value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] ? "true" : "false";
-                        return true;
-                    case "tbmset":
-                        value = LaptopWindows.Open[n] && LaptopWindows.Settings[n] ? "true" : "false";
-                        return true;
-                    case "tbmtitle":
-                        value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
-                        return true;
-                    case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : "";
                         return true;
                 }
             }
