@@ -13,7 +13,7 @@ namespace TunnelBoringMod
     /// segment, kept in sync with a raw program text field. XML: the shared template tbmCarrierPanel (Config/XUi_InGame/templates.xml), hosted by the laptop or a machine's terminal.
     /// </summary>
     [Preserve]
-    public class XUiC_TbmWindow : TbmPanelBase
+    public class XUiC_TbmWindow : PanelBase
     {
         private static readonly string[] DirNames = { "Forward", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
         private static readonly GoDir[] DirValues =

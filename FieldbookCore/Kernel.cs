@@ -17,7 +17,7 @@ namespace FieldbookCore
 
         // A property, never a const: a const is baked into the child at compile time and could not detect a mismatch.
         // Major changes when a child built against the old one would break; minor when members are only added.
-        public static string ApiVersion => "1.2";
+        public static string ApiVersion => "1.3";
 
         /// <summary>The oldest and newest major version a child built against this API can run on, as a check helper for children.</summary>
         public static bool IsCompatible(int wantedMajor)

@@ -11,7 +11,7 @@ namespace TunnelBoringMod
     /// job spawned is shown read-only: its options come from the manhole segment of the tunnel program.
     /// </summary>
     [Preserve]
-    public class XUiC_TbmShaftPanel : TbmPanelBase
+    public class XUiC_TbmShaftPanel : PanelBase
     {
         private Digger digger;
         private bool carrierMode;                 // inside the carrier panel: edits the selected manhole segment of a carrier's route, not a digger

@@ -28,7 +28,8 @@ namespace TunnelBoringMod
             Log.Out($"[{ModId}] Loading v{modInstance.Version} from {modInstance.Path}");
             Kernel.RegisterChild(ModId, modInstance.Version.ToString());
             TbmApps.Register();
-            HoldRepeater.RegisterOwner(c => c is XUiC_AppWindow || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase);
+            PanelBase.ConfirmRule = () => { GlobalSettings.EnsureLoaded(); return GlobalSettings.Confirm; };
+            HoldRepeater.RegisterOwner(c => c is XUiC_AppWindow || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is PanelBase);
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);

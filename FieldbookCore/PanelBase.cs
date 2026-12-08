@@ -1,15 +1,17 @@
 using System;
 using UnityEngine;
-using FieldbookCore;
 
-namespace TunnelBoringMod
+namespace FieldbookCore
 {
     /// <summary>
-    /// What the machine panels share (the carrier panel and the shaft digger panel): finding combo boxes and buttons by id, the press-again-to-confirm
+    /// What the machine panels share (a machine's panels: the carrier panel and the shaft digger panel in TBM): finding combo boxes and buttons by id, the press-again-to-confirm
     /// rule, a status line, and hold-repeat on the number steppers (mouse hold on an arrow, or the controller's right stick).
     /// </summary>
-    public abstract class TbmPanelBase : XUiController
+    public abstract class PanelBase : XUiController
     {
+        /// <summary>Whether a destructive press needs a second press first. The mod that owns the panels sets this from its own setting (default: never).</summary>
+        public static Func<bool> ConfirmRule = () => false;
+
         /// <summary>The line the panel shows under its buttons.</summary>
         protected string status = "";
 
@@ -19,8 +21,7 @@ namespace TunnelBoringMod
         /// <summary>With "confirm" on, the first press only arms the action (and says so); a second press within five seconds does it.</summary>
         protected bool Confirmed(string key, string what)
         {
-            GlobalSettings.EnsureLoaded();
-            if (!GlobalSettings.Confirm)
+            if (!ConfirmRule())
             {
                 return true;
             }

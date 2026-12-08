@@ -14,7 +14,18 @@ namespace Fieldbook
         private readonly LaptopDesktopUi desk;
         private readonly XUiController[] bg = new XUiController[LaptopWindows.Count];
         private readonly XUiController[] barItem = new XUiController[LaptopWindows.Count];
-        private readonly int[] barSlot = { -1, -1, -1, -1, -1, -1, -1, -1 };
+        private readonly int[] barSlot = NewBarSlots();
+
+        private static int[] NewBarSlots()
+        {
+            var s = new int[LaptopWindows.Count];
+            for (var i = 0; i < s.Length; i++)
+            {
+                s[i] = -1;
+            }
+
+            return s;
+        }
         /// <summary>The laptop's window UI, for the app windows (they ask it to start and end a drag).</summary>
         internal static LaptopWindowsUi Active;
 
