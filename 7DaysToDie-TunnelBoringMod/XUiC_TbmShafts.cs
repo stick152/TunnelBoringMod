@@ -5,7 +5,7 @@ namespace TunnelBoringMod
 {
     /// <summary>The Shafts app as a window of its own: the list of shaft diggers and the digger's panel. It is the host of the panel inside it (<see cref="IPanelHost"/>).</summary>
     [Preserve]
-    public class XUiC_TbmShafts : XUiC_TbmAppWindow, IPanelHost
+    public class XUiC_TbmShafts : XUiC_AppWindow, IPanelHost
     {
         private readonly ShaftsApp ui = new ShaftsApp();
 
@@ -20,7 +20,7 @@ namespace TunnelBoringMod
 
         void IPanelHost.RequestClose()
         {
-            xui.playerUI.windowManager.Close(XUiC_TbmLaptop.Group);
+            Laptop.CloseWindow(xui.playerUI);
         }
 
         bool IPanelHost.ShowMap(float x, float z, float extent)

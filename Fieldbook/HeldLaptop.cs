@@ -1,10 +1,11 @@
+using FieldbookCore;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// The laptop item is held as the game's open laptop model (item property HandMeshfile). The game has no hold-position properties for a plain item and the
@@ -55,7 +56,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             var me = world != null ? world.GetPrimaryPlayer() : null;
             var item = me != null && me.inventory != null ? me.inventory.holdingItem : null;
-            if (item == null || item.GetItemName() != "tbmLaptop")
+            if (item == null || item.GetItemName() != FbShell.ItemName)
             {
                 if (closed != null)
                 {
@@ -85,13 +86,13 @@ namespace TunnelBoringMod
             }
 
             var wm = me.PlayerUI != null ? me.PlayerUI.windowManager : null;
-            viewing = wm != null && wm.IsWindowOpen(XUiC_TbmLaptop.Group);
+            viewing = wm != null && wm.IsWindowOpen(XUiC_FbLaptop.Group);
 
             hasFit = false;
             if (viewing)
             {
                 var xui = me.PlayerUI.xui;
-                var win = xui != null ? xui.GetWindow("windowTbmLaptop") : null;
+                var win = xui != null ? xui.GetWindow("windowFbLaptop") : null;
                 if (win != null && win.UiTransform != null)
                 {
                     // the laptop window has a fixed reference sprite (fitRef): the fit follows that, not whatever is showing, so a window dragged or maximized does not rescale the screen
@@ -267,7 +268,7 @@ namespace TunnelBoringMod
             catch (Exception e)
             {
                 held = null;
-                Tbm.Log.Warning($"Held laptop placement stopped: {e.Message}");
+                Fb.Log.Warning($"Held laptop placement stopped: {e.Message}");
             }
         }
 
@@ -285,14 +286,14 @@ namespace TunnelBoringMod
                 var prefab = DataLoader.LoadAsset<GameObject>(ClosedPath);
                 if (prefab == null || t.parent == null)
                 {
-                    Tbm.Log.Warning($"Closed laptop not loaded ({ClosedPath})");
+                    Fb.Log.Warning($"Closed laptop not loaded ({ClosedPath})");
                     return;
                 }
 
                 var go = UnityEngine.Object.Instantiate(prefab, t.parent);
                 foreach (var l in go.GetComponentsInChildren<Light>(true))
                 {
-                    Tbm.Log.Out($"Closed laptop had a light: {l.name} ({l.type}, range {l.range}, intensity {l.intensity}); removed");
+                    Fb.Log.Out($"Closed laptop had a light: {l.name} ({l.type}, range {l.range}, intensity {l.intensity}); removed");
                     UnityEngine.Object.Destroy(l);
                 }
 
@@ -322,11 +323,11 @@ namespace TunnelBoringMod
 
                 closedBottom = any ? new Vector3(box.center.x, box.min.y, box.center.z) : Vector3.zero;
                 closed = go;
-                Tbm.Log.Out($"Closed laptop made: size {box.size} (model units), underside {closedBottom}");
+                Fb.Log.Out($"Closed laptop made: size {box.size} (model units), underside {closedBottom}");
             }
             catch (Exception e)
             {
-                Tbm.Log.Warning($"Closed laptop failed: {e.Message}");
+                Fb.Log.Warning($"Closed laptop failed: {e.Message}");
             }
         }
 
@@ -417,7 +418,7 @@ namespace TunnelBoringMod
                 s.Append("\nthe screen's geometry could not be worked out (body " + (bodyMesh != null) + ", glass " + (glassMesh != null) + "): the laptop stays where the game puts it");
             }
 
-            Tbm.Log.Out($"{s}");
+            Fb.Log.Out($"{s}");
         }
 
         private static Mesh MeshOf(Renderer r)

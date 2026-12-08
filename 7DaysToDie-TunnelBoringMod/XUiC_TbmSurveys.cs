@@ -5,7 +5,7 @@ namespace TunnelBoringMod
 {
     /// <summary>The Surveys app as a window of its own: the list of surveyed plans, the survey card, the ORE, SURVEY AGAIN and DELETE buttons, and the settings page.</summary>
     [Preserve]
-    public class XUiC_TbmSurveys : XUiC_TbmAppWindow
+    public class XUiC_TbmSurveys : XUiC_AppWindow
     {
         private readonly SurveysApp ui = new SurveysApp();
 

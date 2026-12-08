@@ -1,8 +1,9 @@
+using FieldbookCore;
 using System;
 using System.Text;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>The laptop's clock and calendar: the game day and time, the blood moon days, and the text of each calendar cell.</summary>
     internal static class LaptopCalendar

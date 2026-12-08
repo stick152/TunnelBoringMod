@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using FieldbookCore;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>The Everything app of the laptop: one searchable list of what every other app has (plans, carriers, shaft diggers, drones, surveys), and GO TO, which jumps to the app the chosen item belongs to.</summary>
     internal sealed class EverythingApp : LaptopAppUi
@@ -12,7 +12,7 @@ namespace TunnelBoringMod
         private RowList allRows;
         private XUiC_TextInput txtSearch;
 
-        public override LaptopApp App => ShellApps.Everything;
+        public override LaptopApp App => FbApps.Everything;
 
         public override void Init(ILaptopHost laptop)
         {

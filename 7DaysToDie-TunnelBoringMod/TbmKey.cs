@@ -1,3 +1,4 @@
+using FieldbookCore;
 using HarmonyLib;
 using UnityEngine;
 
@@ -55,9 +56,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (ui.windowManager.IsWindowOpen(XUiC_TbmLaptop.Group))
+            if (Laptop.IsOpen(ui))
             {
-                ui.windowManager.Close(XUiC_TbmLaptop.Group); // the key toggles the laptop it opened
+                Laptop.CloseWindow(ui); // the key toggles the laptop it opened
                 return;
             }
 

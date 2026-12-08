@@ -1,0 +1,14 @@
+<configs>
+	<append xpath="/xui">
+		<window_group name="fbLaptop" defaultselected="btnOs">
+			<window name="windowFbLaptop" />
+			<window name="windowFbLaptopTop" />
+		</window_group>
+		<window_group name="fbSettings">
+			<window name="windowFbSettings" />
+		</window_group>
+		<window_group name="fbEverything">
+			<window name="windowFbEverything" />
+		</window_group>
+	</append>
+</configs>

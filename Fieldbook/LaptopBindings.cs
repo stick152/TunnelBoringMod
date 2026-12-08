@@ -1,6 +1,6 @@
 using FieldbookCore;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// The shell's bindings (clock, calendar, start menu, taskbar), all from static state so they can be answered while the window XML is parsed (before any
@@ -36,20 +36,27 @@ namespace TunnelBoringMod
                 return true;
             }
 
-            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '7')
+            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '9')
             {
                 var n = bindingName[bindingName.Length - 1] - '0';
                 var kind = bindingName.Substring(0, bindingName.Length - 1);
+                var known = n < Laptop.Count;
                 switch (kind)
                 {
+                    case "tbmicon":
+                        value = known ? Laptop.All[n].Icon : "";
+                        return true;
+                    case "tbmcap":
+                        value = known ? Laptop.All[n].Caption : "";
+                        return true;
                     case "tbmbar":
-                        value = LaptopWindows.Open[n] || LaptopDesktop.Pinned[n] ? "true" : "false";
+                        value = n < LaptopWindows.Count && (LaptopWindows.Open[n] || LaptopDesktop.Pinned[n]) ? "true" : "false";
                         return true;
                     case "tbmdim":
-                        value = !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
+                        value = n < LaptopWindows.Count && !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
                         return true;
                     case "tbmlit":
-                        value = LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
+                        value = n < LaptopWindows.Count && LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
                         return true;
                 }
             }

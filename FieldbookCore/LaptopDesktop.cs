@@ -1,18 +1,15 @@
-using FieldbookCore;
 using System;
 using System.Text;
 
-namespace TunnelBoringMod
+namespace FieldbookCore
 {
     /// <summary>
     /// The laptop's desktop: which apps have an icon on it, where each icon sits, and whether icons snap to the grid. Kept between sessions
-    /// (GlobalSettings writes it). Positions are in the desktop's own units, the top left of the icon, y going down as a negative number.
+    /// (the shell writes it). Positions are in the desktop's own units, the top left of the icon, y going down as a negative number.
     /// </summary>
     public static class LaptopDesktop
     {
         public static readonly int Count = Laptop.Count;
-        /// <summary>The desktop icon that opens the game's own map; the icons below it open a window of the same number (see LaptopWindows).</summary>
-        public static readonly int GameMap = TbmApps.GameMap.Index;
         public const int OriginX = 14, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
         public const int MinX = -20, MaxX = 664, MinY = -555, MaxY = 8;
 

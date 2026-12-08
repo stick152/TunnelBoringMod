@@ -1,16 +1,14 @@
 using System;
 using System.Collections.Generic;
-using FieldbookCore;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace FieldbookCore
 {
     /// <summary>
     /// The host an app gets when it lives in its own window (slice 4b): widgets are looked up in the app's own window, and what only the shell can do
-    /// (the tooltip, the press-twice confirmation, the list of every app, closing the laptop) is passed on to it. Written to move into FieldbookCore
-    /// once a second app has been through it.
+    /// (the tooltip, the press-twice confirmation, the list of every app, closing the laptop) is passed on to it. 
     /// </summary>
-    internal sealed class AppWindowHost : ILaptopHost
+    public sealed class AppWindowHost : ILaptopHost
     {
         /// <summary>Every app window that has started, so the shell can redraw their bindings with its own.</summary>
         public static readonly List<XUiController> Windows = new List<XUiController>();
@@ -25,7 +23,7 @@ namespace TunnelBoringMod
             Windows.Add(window);
         }
 
-        private static ILaptopHost Shell => XUiC_TbmLaptop.CurrentHost;
+        private static ILaptopHost Shell => Laptop.Shell != null ? Laptop.Shell.Host : null;
 
         public static void RefreshAll()
         {
@@ -135,7 +133,7 @@ namespace TunnelBoringMod
     /// The frame of an app window (the <c>tbmLaptopChrome</c> template): the minimise, maximise and close buttons, the drag area, and the bindings for its
     /// title and visibility. The state it shows is the laptop's own (<see cref="LaptopWindows"/>); the shell places and layers the window.
     /// </summary>
-    internal sealed class LaptopChrome
+    public sealed class LaptopChrome
     {
         private XUiController window;
         private readonly LaptopApp app;
@@ -173,19 +171,19 @@ namespace TunnelBoringMod
                 hit.OnPress += (_, b) => LaptopWindows.Front(app.Index);
                 hit.OnDrag += (_, type, delta) =>
                 {
-                    var ui = LaptopWindowsUi.Active;
-                    if (ui == null)
+                    var shell = Laptop.Shell;
+                    if (shell == null)
                     {
                         return;
                     }
 
                     if (type == EDragType.DragStart && Input.GetMouseButton(0) && !LaptopWindows.Max[app.Index])
                     {
-                        ui.BeginDrag(app.Index);
+                        shell.BeginDrag(app.Index);
                     }
                     else if (type == EDragType.DragEnd)
                     {
-                        ui.EndDrag();
+                        shell.EndDrag();
                     }
                 };
             }
@@ -202,7 +200,10 @@ namespace TunnelBoringMod
                 {
                     action();
                     window.RefreshBindings();
-                    XUiC_TbmLaptop.RefreshAll();
+                    if (Laptop.Shell != null)
+                    {
+                        Laptop.Shell.RefreshAll();
+                    }
                 };
             }
         }

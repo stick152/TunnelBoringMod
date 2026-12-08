@@ -1,0 +1,34 @@
+using System;
+using FieldbookCore;
+using UnityEngine;
+
+namespace Fieldbook
+{
+    /// <summary>The laptop's own settings, kept in <c>Fieldbook-settings.txt</c> in the user data folder: the desktop layout, the press-twice confirmation, the zoom.</summary>
+    public static class ShellSettings
+    {
+        private const string FileName = "Fieldbook-settings.txt";
+
+        /// <summary>Ask for a second press before something the apps think is destructive (clearing a route, discarding a job).</summary>
+        public static bool Confirm;
+
+        private static readonly SettingsFile Store = Build();
+
+        private static SettingsFile Build()
+        {
+            var f = SettingsFile.For(FileName, Fb.Log);
+            f.Unregistered = LaptopDesktop.Load;
+            f.WriteExtra = LaptopDesktop.Write;
+            f.Add("confirm", () => Confirm, v => Confirm = v);
+            f.Add("laptopZoom", () => Mathf.RoundToInt(LaptopZoom.Factor * 100f), v => LaptopZoom.Factor = Math.Max(1f, Math.Min(v / 100f, 4f)));
+            return f;
+        }
+
+        public static void EnsureLoaded() { Store.EnsureLoaded(); }
+
+        /// <summary>Every second or two, from the game update: load the file the first time, and write it when a setting has changed.</summary>
+        public static void Tick() { Store.Tick(); }
+
+        public static void Save() { Store.Save(); }
+    }
+}

@@ -1,7 +1,6 @@
-using FieldbookCore;
 using System.Collections.Generic;
 
-namespace TunnelBoringMod
+namespace FieldbookCore
 {
     /// <summary>
     /// The laptop's app windows: which are open, where, maximized or not, showing the app or its own settings page, and which is in front. The apps are

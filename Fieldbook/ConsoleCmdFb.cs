@@ -1,0 +1,34 @@
+using System.Collections.Generic;
+
+namespace Fieldbook
+{
+    /// <summary>The <c>fb</c> console command: the held laptop's placement while it is being tuned.</summary>
+    public class ConsoleCmdFb : ConsoleCmdAbstract
+    {
+        public override string[] getCommands()
+        {
+            return new[] { "fb" };
+        }
+
+        public override string getDescription()
+        {
+            return "Fieldbook laptop tools.";
+        }
+
+        public override string getHelp()
+        {
+            return "fb laptop ...: the held laptop's placement (see HeldLaptop.Set).";
+        }
+
+        public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
+        {
+            if (_params.Count > 0 && _params[0].ToLowerInvariant() == "laptop")
+            {
+                SdtdConsole.Instance.Output(HeldLaptop.Set(_params));
+                return;
+            }
+
+            SdtdConsole.Instance.Output(getHelp());
+        }
+    }
+}

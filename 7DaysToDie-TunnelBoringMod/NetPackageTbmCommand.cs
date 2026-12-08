@@ -1,3 +1,4 @@
+using FieldbookCore;
 using UnityEngine.Scripting;
 
 namespace TunnelBoringMod
@@ -85,7 +86,7 @@ namespace TunnelBoringMod
 
         private static bool HoldsLaptop(EntityPlayer player)
         {
-            return player != null && player.inventory != null && player.inventory.holdingItem != null && player.inventory.holdingItem.GetItemName() == TbmMode.LaptopName;
+            return Laptop.Holds(player); // the laptop shell says what a laptop is
         }
 
         public override void ProcessPackage(World _world, GameManager _callbacks)

@@ -5,7 +5,7 @@ namespace TunnelBoringMod
 {
     /// <summary>The Map app as a window of its own: the terminal map and its context menu.</summary>
     [Preserve]
-    public class XUiC_TbmMap : XUiC_TbmAppWindow
+    public class XUiC_TbmMap : XUiC_AppWindow
     {
         private readonly MapApp ui = new MapApp();
 

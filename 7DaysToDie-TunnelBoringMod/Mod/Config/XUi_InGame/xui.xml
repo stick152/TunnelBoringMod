@@ -3,10 +3,6 @@
 		<window_group name="tbmHelp" defaultselected="btnTopic0">
 			<window name="windowTbmHelp" />
 		</window_group>
-		<window_group name="tbmLaptop" defaultselected="btnOs">
-			<window name="windowTbmLaptop" />
-			<window name="windowTbmLaptopTop" />
-		</window_group>
 		<window_group name="tbmPlans">
 			<window name="windowTbmPlans" />
 		</window_group>
@@ -21,12 +17,6 @@
 		</window_group>
 		<window_group name="tbmShafts">
 			<window name="windowTbmShafts" />
-		</window_group>
-		<window_group name="tbmSettings">
-			<window name="windowTbmSettings" />
-		</window_group>
-		<window_group name="tbmEverything">
-			<window name="windowTbmEverything" />
 		</window_group>
 		<window_group name="tbmMap">
 			<window name="windowTbmMap" />

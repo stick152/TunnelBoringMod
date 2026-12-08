@@ -8,7 +8,7 @@ namespace TunnelBoringMod
     /// (<see cref="IPanelHost"/>): the panel works while this app is showing its main page.
     /// </summary>
     [Preserve]
-    public class XUiC_TbmCarriers : XUiC_TbmAppWindow, IPanelHost
+    public class XUiC_TbmCarriers : XUiC_AppWindow, IPanelHost
     {
         private readonly CarriersApp ui = new CarriersApp();
 
@@ -23,7 +23,7 @@ namespace TunnelBoringMod
 
         void IPanelHost.RequestClose()
         {
-            xui.playerUI.windowManager.Close(XUiC_TbmLaptop.Group);
+            Laptop.CloseWindow(xui.playerUI);
         }
 
         bool IPanelHost.ShowMap(float x, float z, float extent)

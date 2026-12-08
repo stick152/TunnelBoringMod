@@ -28,12 +28,11 @@ namespace TunnelBoringMod
             Log.Out($"[{ModId}] Loading v{modInstance.Version} from {modInstance.Path}");
             Kernel.RegisterChild(ModId, modInstance.Version.ToString());
             TbmApps.Register();
-            Laptop.Shell = new LaptopShell(); // until the laptop shell is its own mod
-            HoldRepeater.RegisterOwner(c => c is XUiC_TbmLaptop || c is XUiC_TbmAppWindow || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase);
+            HoldRepeater.RegisterOwner(c => c is XUiC_AppWindow || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase);
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
-            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); ShaftDiggers.Tick(); DroneLane.Tick(); TbmMode.Watch(); GlobalSettings.Tick(); HeldLaptop.Tick(); StartMarker.Tick(); FarLook.Tick(); });
+            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); ShaftDiggers.Tick(); DroneLane.Tick(); TbmMode.Watch(); GlobalSettings.Tick(); StartMarker.Tick(); FarLook.Tick(); });
             ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ShaftDiggers.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); DroneLane.Stop("the world is closing"); DroneCam.Hide(); Survey.Clear(); RoutePreview.Clear(); RouteMap.Invalidate(); });
             ModEvents.GameStartDone.RegisterHandler((ref ModEvents.SGameStartDoneData _) => BoringJobs.Load());
 

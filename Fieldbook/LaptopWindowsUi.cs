@@ -2,7 +2,7 @@ using FieldbookCore;
 using System;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// The behaviour of the laptop's app windows (each is a window of its own in windows.xml): placing and scaling them, dragging by the title bar, bringing the one clicked to
@@ -233,7 +233,7 @@ namespace TunnelBoringMod
                     if (logged < 8)
                     {
                         logged++;
-                        Log.Out("[TunnelBoringMod] Laptop click at " + Input.mousePosition + ": window " + a + " rect " + (got ? r.ToString() : "none"));
+                        Log.Out("[Fieldbook] Laptop click at " + Input.mousePosition + ": window " + a + " rect " + (got ? r.ToString() : "none"));
                     }
 
                     if (got && r.Contains(Input.mousePosition))

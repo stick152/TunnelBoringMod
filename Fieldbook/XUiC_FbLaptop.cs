@@ -5,23 +5,23 @@ using UnityEngine;
 using UnityEngine.Scripting;
 using FieldbookCore;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// The handheld laptop's window: the home of everything the player has planned or deployed, in tabs (Plans, Carriers, Drones, Surveys, Settings).
     /// Opened by the laptop item; its OPEN MAP button opens the game's map in TBM mode, as the item did before. First slice: lists as text, the drone
-    /// and survey actions as buttons, and the settings that were only in the console. XML: Config/XUi_InGame (window group "tbmLaptop").
+    /// and survey actions as buttons, and the settings that were only in the console. XML: Config/XUi_InGame (window group "fbLaptop").
     /// Layout and the plan for the rest: Design.md, "UI arrangement".
     /// </summary>
     [Preserve]
-    public class XUiC_TbmLaptop : XUiController, ILaptopHost
+    public class XUiC_FbLaptop : XUiController, ILaptopHost
     {
-        public const string Group = "tbmLaptop";
+        public const string Group = "fbLaptop";
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
         /// <summary>The laptop window as the host of its apps, null until it is built.</summary>
         internal static ILaptopHost CurrentHost { get { return current; } }
 
-        private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
+        private static XUiC_FbLaptop current;  // the laptop window, for the carrier panel's MAP button
 
         // The laptop as the host of its apps (see LaptopAppUi).
         XUiController ILaptopHost.Controller => this;
@@ -149,8 +149,8 @@ namespace TunnelBoringMod
         /// <summary>Press twice within 5 seconds to confirm (unless the player turned confirmations off).</summary>
         private bool Confirmed(string key, string what)
         {
-            GlobalSettings.EnsureLoaded();
-            if (!GlobalSettings.Confirm)
+            ShellSettings.EnsureLoaded();
+            if (!ShellSettings.Confirm)
             {
                 return true;
             }
@@ -170,13 +170,7 @@ namespace TunnelBoringMod
         public override void Init()
         {
             base.Init();
-            Action openGameMap = () =>
-            {
-                TbmMode.ReturnToLaptop = true;
-                TbmMode.LaptopMap = true;
-                xui.playerUI.windowManager.Close(WindowGroup);
-                XUiC_WindowSelector.OpenSelectorAndWindow(xui.playerUI.entityPlayer, "map");
-            };
+            ShellSettings.EnsureLoaded();
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
                 var a = i;
@@ -208,7 +202,7 @@ namespace TunnelBoringMod
                 }
                 else
                 {
-                    openGameMap();
+                    Laptop.All[app].OnOpen?.Invoke(null); // an app with no window does its own thing (TBM's game map icon)
                 }
             }, () => xui.playerUI.windowManager.Close(WindowGroup), () =>
             {
@@ -263,6 +257,8 @@ namespace TunnelBoringMod
                 wins.Update();
             }
 
+            LaptopZoom.Tick(xui, Laptop.ZoomBlocked);
+            Laptop.ZoomBlocked = false;
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app
 
             foreach (var ui in Laptop.Uis)

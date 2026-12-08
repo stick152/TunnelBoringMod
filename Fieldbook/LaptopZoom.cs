@@ -1,6 +1,7 @@
+using FieldbookCore;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// Brings the laptop closer to the player's eye and back: the mouse wheel on the desktop (anywhere but the terminal map, which zooms itself) scales the whole laptop
@@ -21,7 +22,7 @@ namespace TunnelBoringMod
 
         public static void Tick(XUi xui, bool overMap)
         {
-            var win = xui != null ? xui.GetWindow("windowTbmLaptop") : null;
+            var win = xui != null ? xui.GetWindow("windowFbLaptop") : null;
             var tr = win != null ? win.UiTransform : null;
             if (tr == null)
             {

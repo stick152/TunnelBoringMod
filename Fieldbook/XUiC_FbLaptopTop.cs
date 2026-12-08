@@ -1,13 +1,14 @@
+using FieldbookCore;
 using UnityEngine.Scripting;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// The laptop's top panel (slice 4b): the taskbar, start menu, context menus and calendar, in a window of their own so they sit over the app windows.
-    /// The shell (<see cref="XUiC_TbmLaptop"/>) wires its widgets; this controller answers their bindings and is redrawn with the app windows.
+    /// The shell (<see cref="XUiC_FbLaptop"/>) wires its widgets; this controller answers their bindings and is redrawn with the app windows.
     /// </summary>
     [Preserve]
-    public class XUiC_TbmLaptopTop : XUiController
+    public class XUiC_FbLaptopTop : XUiController
     {
         public override void Init()
         {
@@ -24,7 +25,7 @@ namespace TunnelBoringMod
     /// <summary>Finds a widget of the laptop shell, in its desktop panel or in its top panel.</summary>
     internal static class LaptopFind
     {
-        public const string TopWindow = "windowTbmLaptopTop";
+        public const string TopWindow = "windowFbLaptopTop";
 
         public static XUiController Get(XUiController root, string id)
         {

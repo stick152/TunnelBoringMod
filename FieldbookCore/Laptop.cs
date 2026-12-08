@@ -9,8 +9,22 @@ namespace FieldbookCore
         /// <summary>Bring the app's window to the front; when a player is given and the laptop is not open, open it for them.</summary>
         void Show(LaptopApp app, EntityPlayerLocal player);
 
-        /// <summary>True when the player is holding a laptop.</summary>
-        bool Holds(EntityPlayerLocal player);
+        /// <summary>True when the player is holding a laptop (any player, so a server can check a remote player's command).</summary>
+        bool Holds(EntityPlayer player);
+
+        /// <summary>The window group of the laptop, for opening, closing and asking whether it is open.</summary>
+        string Group { get; }
+
+        /// <summary>The shell as the host of its apps (what the apps in their own windows reach it through), null until it is built.</summary>
+        ILaptopHost Host { get; }
+
+        /// <summary>The shell redraws its own bindings (desktop, taskbar) and the apps' windows.</summary>
+        void RefreshAll();
+
+        /// <summary>An app's window is being dragged by its title bar; the shell moves it with the mouse until <see cref="EndDrag"/>.</summary>
+        void BeginDrag(int app);
+
+        void EndDrag();
     }
 
     /// <summary>
@@ -115,9 +129,38 @@ namespace FieldbookCore
         }
 
         /// <summary>True when a laptop shell is installed and the player is holding a laptop.</summary>
-        public static bool Holds(EntityPlayerLocal player)
+        public static bool Holds(EntityPlayer player)
         {
             return Shell != null && Shell.Holds(player);
         }
+
+        /// <summary>The laptop's window is open for this player.</summary>
+        public static bool IsOpen(LocalPlayerUI ui)
+        {
+            return Shell != null && ui != null && ui.windowManager.IsWindowOpen(Shell.Group);
+        }
+
+        /// <summary>Opens the laptop's window (modal, as the item does). False when no shell is installed.</summary>
+        public static bool OpenWindow(LocalPlayerUI ui)
+        {
+            if (Shell == null || ui == null)
+            {
+                return false;
+            }
+
+            ui.windowManager.Open(Shell.Group, true);
+            return true;
+        }
+
+        public static void CloseWindow(LocalPlayerUI ui)
+        {
+            if (Shell != null && ui != null && ui.windowManager.IsWindowOpen(Shell.Group))
+            {
+                ui.windowManager.Close(Shell.Group);
+            }
+        }
+
+        /// <summary>An app sets this while the pointer is over something that zooms itself with the mouse wheel (the terminal map), so the shell leaves the wheel to it.</summary>
+        public static bool ZoomBlocked { get; set; }
     }
 }

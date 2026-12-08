@@ -31,8 +31,6 @@ namespace TunnelBoringMod
                 Defaults[0] = MachineSettings.Size; Defaults[1] = MachineSettings.Tunnel; Defaults[2] = MachineSettings.Frame; Defaults[3] = MachineSettings.Lining;
                 Defaults[4] = MachineSettings.Support; Defaults[5] = MachineSettings.Torch; Defaults[6] = MachineSettings.Speed;
             };
-            f.Unregistered = LaptopDesktop.Load;
-            f.WriteExtra = LaptopDesktop.Write;
             f.Add("problemsOnly", () => ProblemsOnly, v => ProblemsOnly = v);
             f.Add("detailedLog", () => DetailedLog, v => DetailedLog = v);
             f.Add("confirm", () => Confirm, v => Confirm = v);
@@ -56,7 +54,6 @@ namespace TunnelBoringMod
             f.Add("droneFollow", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = Math.Max(DroneCam.MinFollow, Math.Min(v / 10f, DroneCam.MaxFollow)));
             f.Add("dronePicture", () => DroneCam.PictureWidth, v => DroneCam.PictureWidth = Math.Max(256, Math.Min(v, 1024)));
             f.Add("workAway", () => BoringJobs.KeepRunningAway, v => BoringJobs.KeepRunningAway = v);
-            f.Add("laptopZoom", () => Mathf.RoundToInt(LaptopZoom.Factor * 100f), v => LaptopZoom.Factor = Math.Max(1f, Math.Min(v / 100f, 4f)));
             return f;
         }
 

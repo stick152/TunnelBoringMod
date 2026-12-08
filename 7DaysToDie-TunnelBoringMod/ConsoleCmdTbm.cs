@@ -1,3 +1,4 @@
+using FieldbookCore;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -372,10 +373,6 @@ namespace TunnelBoringMod
                     Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? (SurveyFlight.Drone ? "flown by your drone" : "flown by you") : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off|drone|player, tbm survey drone lidar|survey");
                     return;
 
-                case "laptop":
-                    Say(HeldLaptop.Set(_params));
-                    return;
-
                 case "screen":
                     {
                         var screenUser = GameManager.Instance?.World?.GetPrimaryPlayer();
@@ -386,7 +383,7 @@ namespace TunnelBoringMod
                         }
 
                         LaptopWindows.Show(TbmApps.Map.Index);
-                        screenUser.PlayerUI.windowManager.Open(XUiC_TbmLaptop.Group, true);
+                        Laptop.OpenWindow(screenUser.PlayerUI);
                         Say("Laptop opened on the terminal map. Close the console (F1) to use it.");
                         return;
                     }

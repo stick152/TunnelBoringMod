@@ -1,14 +1,12 @@
-using FieldbookCore;
 
-namespace TunnelBoringMod
+namespace FieldbookCore
 {
     /// <summary>
-    /// The controller of a laptop app that is a window of its own (slice 4b): it wires the frame (<c>tbmLaptopChrome</c>), gives the app its host, and answers
+    /// The controller of a laptop app that is a window of its own : it wires the frame (<c>tbmLaptopChrome</c>), gives the app its host, and answers
     /// the frame's bindings, the list bindings and the app's own. A subclass names its app and creates its app UI (both in field initialisers: the game asks
     /// for bindings while it parses the XML, before <c>Init</c>, and a binding nobody answers then stays unanswered).
-    /// Written to move into FieldbookCore once the apps are all through it.
     /// </summary>
-    public abstract class XUiC_TbmAppWindow : XUiController
+    public abstract class XUiC_AppWindow : XUiController
     {
         private LaptopChrome chromeObj;
         private AppWindowHost hostObj;

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<Name value="Fieldbook"/>
+	<DisplayName value="Fieldbook"/>
+	<Description value="The handheld laptop: a desktop of windows for the apps that other mods bring (needs FieldbookCore)."/>
+	<Author value="edwar"/>
+	<Version value="0.1.0" compat="3.4"/>
+	<SkipWithAntiCheat value="true"/>
+</xml>

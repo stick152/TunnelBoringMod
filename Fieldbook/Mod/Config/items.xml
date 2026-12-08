@@ -1,0 +1,22 @@
+<configs>
+	<append xpath="/items">
+		<!-- The handheld laptop: held, its use action opens the laptop window. Extends a book for the held model, with the book's
+		     reading action and perk replaced by ours. -->
+		<item name="fieldbookLaptop">
+			<property name="Extends" value="bookFiremansAlmanacHeat"/>
+			<property name="CustomIcon" value="decoLaptop"/>
+			<property name="ItemTypeIcon" value="computer"/>
+			<property name="AltItemTypeIcon" value="computer"/>
+			<property name="DescriptionKey" value="fieldbookLaptopDesc"/>
+			<property name="Unlocks" value=""/>
+			<property name="HandMeshfile" value="@:Entities/Commercial/laptopOpenPrefab.prefab"/>
+			<property name="Stacknumber" value="1"/>
+			<property name="Tags" value="tool"/>
+			<property name="Group" value="Tools/Traps"/>
+			<property name="CreativeMode" value="Player"/>
+			<property class="Action0">
+				<property name="Class" value="ItemActionFbLaptop, Fieldbook"/>
+			</property>
+		</item>
+	</append>
+</configs>

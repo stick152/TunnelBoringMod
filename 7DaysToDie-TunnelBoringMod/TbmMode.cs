@@ -1,3 +1,4 @@
+using FieldbookCore;
 namespace TunnelBoringMod
 {
     /// <summary>
@@ -7,7 +8,6 @@ namespace TunnelBoringMod
     /// </summary>
     public static class TbmMode
     {
-        public const string LaptopName = "tbmLaptop";
         public static bool Forced;
         public static bool LaptopMap; // the map was opened with the laptop (the M key never makes the TBM map unless riding a carrier)
 
@@ -56,7 +56,7 @@ namespace TunnelBoringMod
                 var u = p != null ? LocalPlayerUI.GetUIForPlayer(p) : null;
                 if (u != null && !u.windowManager.IsWindowOpen("map"))
                 {
-                    u.windowManager.Open(XUiC_TbmLaptop.Group, true); // back to the laptop screen we came from
+                    Laptop.OpenWindow(u); // back to the laptop screen we came from
                 }
             }
         }

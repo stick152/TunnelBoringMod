@@ -75,7 +75,7 @@ namespace TunnelBoringMod
                 map.Update();
             }
 
-            LaptopZoom.Tick(host.Xui, shown && map.Hovered);
+            Laptop.ZoomBlocked = shown && map.Hovered; // the terminal map zooms itself with the wheel
         }
 
         public override bool Binding(string name, ref string value)

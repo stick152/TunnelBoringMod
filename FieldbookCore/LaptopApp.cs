@@ -40,6 +40,9 @@ namespace FieldbookCore
         public bool HasWindow { get; }
 
         /// <summary>The name of the app's own top-level window (in the XUi windows file), or null when the app is drawn inside the laptop window. An app window holds its own frame and body.</summary>
+        /// <summary>The sprite on the desktop icon, the start menu and the taskbar button (a game UI atlas sprite name).</summary>
+        public string Icon { get; set; } = "ui_game_symbol_computer";
+
         public string WindowName { get; set; }
 
         /// <summary>The window group that opens <see cref="WindowName"/>; the laptop opens it with the laptop and closes it with it.</summary>

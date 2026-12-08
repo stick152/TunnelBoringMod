@@ -5,7 +5,7 @@ namespace TunnelBoringMod
 {
     /// <summary>The Plans app as a window of its own: the frame comes from the <c>tbmLaptopChrome</c> template, the body is the plans list and buttons.</summary>
     [Preserve]
-    public class XUiC_TbmPlans : XUiC_TbmAppWindow
+    public class XUiC_TbmPlans : XUiC_AppWindow
     {
         private readonly PlansApp ui = new PlansApp();
 

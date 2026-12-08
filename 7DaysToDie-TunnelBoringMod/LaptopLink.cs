@@ -58,24 +58,4 @@ namespace TunnelBoringMod
             }
         }
     }
-
-    /// <summary>The laptop shell's side of <see cref="Laptop"/> (it moves into the shell's own mod with the shell).</summary>
-    internal sealed class LaptopShell : ILaptopShell
-    {
-        public void Show(LaptopApp app, EntityPlayerLocal player)
-        {
-            LaptopWindows.Show(app.Index);
-            XUiC_TbmLaptop.RefreshAll();
-            if (player != null && !player.PlayerUI.windowManager.IsWindowOpen(XUiC_TbmLaptop.Group))
-            {
-                player.PlayerUI.windowManager.Open(XUiC_TbmLaptop.Group, true);
-            }
-        }
-
-        public bool Holds(EntityPlayerLocal player)
-        {
-            var item = player != null && player.inventory != null ? player.inventory.holdingItem : null;
-            return item != null && item.GetItemName() == TbmMode.LaptopName;
-        }
-    }
 }

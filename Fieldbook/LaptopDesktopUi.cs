@@ -1,7 +1,8 @@
+using FieldbookCore;
 using System;
 using UnityEngine;
 
-namespace TunnelBoringMod
+namespace Fieldbook
 {
     /// <summary>
     /// The laptop desktop's behaviour: drag icons, the start menu and the context menus (right-click). The widgets are in windows.xml
