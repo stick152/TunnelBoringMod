@@ -117,12 +117,7 @@ namespace TunnelBoringMod
         /// <summary>The Shafts app with this digger chosen. From the laptop itself (the terminal map) it just fronts the app; from the game map it opens the laptop first.</summary>
         public static void ShowDigger(int diggerId, EntityPlayerLocal player = null)
         {
-            var at = Diggers().FindIndex(d => d.Id == diggerId);
-            if (at >= 0)
-            {
-                shaftSel = at;
-            }
-
+            ShaftsApp.Choose(diggerId);
             LaptopWindows.Show(LaptopApps.Shafts.Index);
             if (current != null)
             {
@@ -182,13 +177,12 @@ namespace TunnelBoringMod
         private bool mapWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private static int allSel, shaftSel;
-        private XUiC_TbmShaftPanel shaftPanel;      // the shaft digger panel inside the Shafts app
-        private bool shaftPanelWasShown;
+        private static int allSel;
         private readonly CarriersApp carriers = new CarriersApp();
         private readonly DronesApp drones = new DronesApp();
         private readonly SurveysApp surveys = new SurveysApp();
-        private RowList allRows, shaftRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
+        private readonly ShaftsApp shafts = new ShaftsApp();
+        private RowList allRows;   // the clickable rows of the Carriers, Everything and other apps (the Plans app keeps its own)
         private readonly PlansApp plans = new PlansApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
@@ -369,13 +363,7 @@ namespace TunnelBoringMod
 
             carriers.AddItems(all);
 
-            foreach (var g in Diggers())
-            {
-                float gp;
-                var gstate = BoringJobs.DescribeShaft(g.Pos, out gp);
-                var gaway = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(g.Pos.x, g.Pos.y, g.Pos.z), me.position)) + " m away, " : "";
-                all.Add(new LaptopItem { Tab = LaptopApps.Shafts.Index, DiggerId = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
-            }
+            shafts.AddItems(all);
 
             drones.AddItems(all);
 
@@ -416,14 +404,7 @@ namespace TunnelBoringMod
 
             carriers.GoTo(it);
 
-            if (it.Tab == LaptopApps.Shafts.Index)
-            {
-                var at = Diggers().FindIndex(g => g.Id == it.DiggerId);
-                if (at >= 0)
-                {
-                    shaftSel = at;
-                }
-            }
+            shafts.GoTo(it);
 
             LaptopWindows.Show(it.Tab);
             LaptopWindows.Settings[it.Tab] = false;
@@ -503,6 +484,7 @@ namespace TunnelBoringMod
             // The apps get the laptop first: the Everything list below already asks them for their entries.
             plans.Init(this);
             carriers.Init(this);
+            shafts.Init(this);
             drones.Init(this);
             surveys.Init(this);
             txtSearch = (XUiC_TextInput)GetChildById("searchInput");
@@ -521,10 +503,6 @@ namespace TunnelBoringMod
             Press("btnAllGo", GoToItem);
 
 
-            shaftRows = new RowList(this, 2, 8, ShaftRows, () => shaftSel, n => shaftSel = n);
-            shaftRows.Wire(this, () => { shaftRows.Refresh(); Captions(); RefreshBindings(); });
-            shaftRows.Refresh();
-            shaftPanel = GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
 
 
             Action openGameMap = () =>
@@ -663,17 +641,7 @@ namespace TunnelBoringMod
 
             carriers.Update();
 
-            var shaftShown = shaftPanel != null && LaptopWindows.Open[LaptopApps.Shafts.Index] && !LaptopWindows.Min[LaptopApps.Shafts.Index];
-            if (shaftShown)
-            {
-                var chosen = SelectedDigger();
-                if (!shaftPanelWasShown || shaftPanel.Current != chosen)
-                {
-                    shaftPanel.Attach(chosen);
-                }
-            }
-
-            shaftPanelWasShown = shaftShown;
+            shafts.Update();
 
             if (Time.time - refreshAt > 0.5f)
             {
@@ -685,40 +653,11 @@ namespace TunnelBoringMod
                     plans.Refresh();
                     allRows.Refresh();
                     surveys.Refresh();
-                    shaftRows.Refresh();
+                    shafts.Refresh();
                 }
 
                 RefreshBindings(); // distances and states follow the world
             }
-        }
-
-        /// <summary>The shaft diggers, in the order of their ids.</summary>
-        private static List<Digger> Diggers()
-        {
-            var list = new List<Digger>(ShaftDiggers.List);
-            list.Sort((a, b) => a.Id.CompareTo(b.Id));
-            return list;
-        }
-
-        private static Digger SelectedDigger()
-        {
-            var list = Diggers();
-            return list.Count == 0 ? null : list[Mathf.Clamp(shaftSel, 0, list.Count - 1)];
-        }
-
-        private List<RowList.Row> ShaftRows()
-        {
-            var rows = new List<RowList.Row>();
-            var me = Player;
-            foreach (var d in Diggers())
-            {
-                float progress;
-                var state = BoringJobs.DescribeShaft(d.Pos, out progress);
-                var away = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(d.Pos.x, d.Pos.y, d.Pos.z), me.position)) + " m" : "";
-                rows.Add(new RowList.Row { Text = "[ffc828]Shaft digger " + d.Id + "[-]" + (d.Spawned ? " (tunnel)" : "") + "   " + away + "\n" + state, Progress = progress > 0f ? progress : -1f });
-            }
-
-            return rows;
         }
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
