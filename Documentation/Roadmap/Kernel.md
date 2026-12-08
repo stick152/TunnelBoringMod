@@ -130,3 +130,5 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 - Save compatibility: existing laptop layouts and `TunnelBoringMod-settings.txt` keys must keep reading. Slice 2 owns the mapping.
 - Deep links (map right-click, carrier mark, key) use app ids and need a "no such app" fallback when TBM is installed without the laptop.
 - Decision for the user: shell as its own child mod (recommended) or inside the kernel.
+
+Slice 3, steps 5 to 9 (built; steps 5 to 8 play-tested 2026-12-08): apps register their own settings boxes (`ILaptopHost.Setting`), Shafts, Everything (asks `host.Apps` for items and GO TO) and Map (`MapApp`, wraps `TerminalMap`) are classes, and the clock and calendar are `LaptopCalendar`. `XUiC_TbmLaptop` is down to about 517 lines: the desktop/window wiring, the held-laptop statics and the host interface. What is left in it is the shell proper, which moves to TbmLaptop in slice 4.
