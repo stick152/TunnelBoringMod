@@ -38,7 +38,7 @@ namespace TunnelBoringMod
             this.shutdown = shutdown;
             this.refresh = refresh;
 
-            back = root.GetChildById("deskBack");
+            back = LaptopFind.Get(root, "deskBack");
             if (back != null)
             {
                 back.OnPress += (_, b) => CloseMenus();
@@ -48,9 +48,9 @@ namespace TunnelBoringMod
             for (var i = 0; i < LaptopDesktop.Count; i++)
             {
                 var app = i;
-                var group = root.GetChildById("grpIc" + i);
+                var group = LaptopFind.Get(root, "grpIc" + i);
                 icon[i] = group != null ? group.ViewComponent : null;
-                var hit = root.GetChildById("hitIc" + i);
+                var hit = LaptopFind.Get(root, "hitIc" + i);
                 if (hit == null)
                 {
                     continue;
@@ -88,7 +88,7 @@ namespace TunnelBoringMod
             for (var k = 0; k < LaptopDesktop.Count + 2; k++)
             {
                 var row = k;
-                var hit = root.GetChildById("hitSm" + k);
+                var hit = LaptopFind.Get(root, "hitSm" + k);
                 if (hit == null)
                 {
                     continue;
@@ -124,20 +124,20 @@ namespace TunnelBoringMod
                 }
             }
 
-            var snap = root.GetChildById("lblSm" + LaptopDesktop.Count);
+            var snap = LaptopFind.Get(root, "lblSm" + LaptopDesktop.Count);
             snapLabel = snap != null ? snap.ViewComponent as XUiV_Label : null;
 
-            var ctx = root.GetChildById("grpCtx");
+            var ctx = LaptopFind.Get(root, "grpCtx");
             ctxRect = ctx != null ? ctx.ViewComponent : null;
-            var bg = root.GetChildById("ctxBg");
+            var bg = LaptopFind.Get(root, "ctxBg");
             ctxBg = bg != null ? bg.ViewComponent : null;
             for (var k = 0; k < 3; k++)
             {
                 var row = k;
-                var lbl = root.GetChildById("lblCtx" + k);
+                var lbl = LaptopFind.Get(root, "lblCtx" + k);
                 ctxLabelView[k] = lbl != null ? lbl.ViewComponent : null;
                 ctxLabel[k] = ctxLabelView[k] as XUiV_Label;
-                var hit = root.GetChildById("hitCtx" + k);
+                var hit = LaptopFind.Get(root, "hitCtx" + k);
                 ctxHit[k] = hit != null ? hit.ViewComponent : null;
                 if (hit != null)
                 {

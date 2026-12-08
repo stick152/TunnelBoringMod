@@ -5,6 +5,7 @@
 		</window_group>
 		<window_group name="tbmLaptop" defaultselected="btnOs">
 			<window name="windowTbmLaptop" />
+			<window name="windowTbmLaptopTop" />
 		</window_group>
 		<window_group name="tbmPlans">
 			<window name="windowTbmPlans" />

@@ -40,13 +40,13 @@ namespace TunnelBoringMod
             for (var i = 0; i < LaptopWindows.Count; i++)
             {
                 var a = i;
-                win[i] = root.GetChildById("win" + i);
-                bg[i] = root.GetChildById("bgWin" + i);
-                pan[i] = root.GetChildById("panWin" + i);
-                barItem[i] = root.GetChildById("barItem" + i);
+                win[i] = LaptopFind.Get(root, "win" + i);
+                bg[i] = LaptopFind.Get(root, "bgWin" + i);
+                pan[i] = LaptopFind.Get(root, "panWin" + i);
+                barItem[i] = LaptopFind.Get(root, "barItem" + i);
                 depthNow[i] = LaptopWindows.BaseDepth + LaptopWindows.DepthStep * i;
                 FrontOnPress(win[i], a);
-                var hit = root.GetChildById("hitWin" + i);
+                var hit = LaptopFind.Get(root, "hitWin" + i);
                 if (hit == null)
                 {
                     continue;
@@ -142,6 +142,11 @@ namespace TunnelBoringMod
                 SetAlpha(ownBg[a]);
                 SetAlpha(ownPan[a]);
                 var panel = tr.GetComponent<UIPanel>();
+                if (panel != null)
+                {
+                    ClipToScreen(panel, tr, sx, sy);
+                }
+
                 if (panel != null && shellPanel != null)
                 {
                     var depth = shellPanel.depth + 1 + LaptopWindows.Order.IndexOf(a);
@@ -150,6 +155,47 @@ namespace TunnelBoringMod
                         panel.depth = depth;
                     }
                 }
+            }
+        }
+
+        /// <summary>The part of the window that hangs over the laptop's screen is cut off: the panel clips to the screen's rectangle (worked out in the window's own units).</summary>
+        private static void ClipToScreen(UIPanel panel, Transform tr, float sx, float sy)
+        {
+            var left = LaptopWindows.ScreenLeft;
+            var right = LaptopWindows.ScreenRight;
+            var top = LaptopWindows.BarBottom;
+            var bottom = LaptopWindows.BarBottom - LaptopWindows.ScreenHeight;
+            var p = tr.localPosition;
+            var want = new Vector4(((left + right) / 2f - p.x) / sx, ((top + bottom) / 2f - p.y) / sy, (right - left) / sx, (top - bottom) / sy);
+            if (panel.clipping != UIDrawCall.Clipping.SoftClip)
+            {
+                panel.clipping = UIDrawCall.Clipping.SoftClip;
+                panel.clipSoftness = Vector2.zero;
+            }
+
+            var have = panel.baseClipRegion;
+            if (Mathf.Abs(have.x - want.x) > 0.01f || Mathf.Abs(have.y - want.y) > 0.01f || Mathf.Abs(have.z - want.z) > 0.01f || Mathf.Abs(have.w - want.w) > 0.01f)
+            {
+                panel.baseClipRegion = want;
+            }
+        }
+
+        /// <summary>The top panel (taskbar, menus, calendar) is always above every app window.</summary>
+        private void RaiseTop()
+        {
+            var top = xui.GetWindow(LaptopFind.TopWindow);
+            var panel = top != null && top.UiTransform != null ? top.UiTransform.GetComponent<UIPanel>() : null;
+            if (top != null && top.UiTransform != null && top.UiTransform.parent != shellTr)
+            {
+                // under the shell's transform, so the top panel gets the same fit and scale as the desktop panel
+                top.UiTransform.SetParent(shellTr, false);
+                top.UiTransform.localPosition = Vector3.zero;
+                top.UiTransform.localScale = Vector3.one;
+            }
+
+            if (panel != null && shellPanel != null && panel.depth != shellPanel.depth + 30)
+            {
+                panel.depth = shellPanel.depth + 30;
             }
         }
 
@@ -279,6 +325,7 @@ namespace TunnelBoringMod
             }
 
             PlaceOwnWindows();
+            RaiseTop();
 
             // the app section of the taskbar: the apps that are open or pinned, in the apps' own order, packed from the left
             var slot = 0;

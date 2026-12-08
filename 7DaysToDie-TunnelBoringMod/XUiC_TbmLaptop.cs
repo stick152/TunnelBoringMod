@@ -100,7 +100,7 @@ namespace TunnelBoringMod
 
         private void Setting(string name, Func<long, string> text, Func<int> get, Action<int> set)
         {
-            var box = (XUiC_ComboBoxInt)GetChildById(name);
+            var box = (XUiC_ComboBoxInt)LaptopFind.Get(this, name);
             box.CustomValueFormatter = v => text(v);
             box.Value = get();
             box.OnValueChanged += (_, o, n) =>
@@ -133,9 +133,20 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Redraws the shell's bindings: the desktop panel and the top panel.</summary>
+        private new void RefreshBindings()
+        {
+            base.RefreshBindings();
+            var top = LaptopFind.Top(xui);
+            if (top != null)
+            {
+                top.RefreshBindings();
+            }
+        }
+
         private void Press(string name, Action action)
         {
-            ((XUiC_SimpleButton)GetChildById(name)).OnPressed += (_, _2) =>
+            ((XUiC_SimpleButton)LaptopFind.Get(this, name)).OnPressed += (_, _2) =>
             {
                 action();
                 Captions();
@@ -158,7 +169,7 @@ namespace TunnelBoringMod
 
         private void SetText(string name, string text)
         {
-            var b = GetChildById(name) as XUiC_SimpleButton;
+            var b = LaptopFind.Get(this, name) as XUiC_SimpleButton;
             if (b != null)
             {
                 b.Text = text;
@@ -213,7 +224,7 @@ namespace TunnelBoringMod
             {
                 var a = i;
                 Press("btnBar" + i, () => LaptopWindows.Taskbar(a));
-                RightPressAll(GetChildById("btnBar" + i), () => { if (desk != null) { desk.ShowBarCtx(a); RefreshBindings(); } });
+                RightPressAll(LaptopFind.Get(this, "btnBar" + i), () => { if (desk != null) { desk.ShowBarCtx(a); RefreshBindings(); } });
                 if (Laptop.All[i].WindowName != null)
                 {
                     continue; // an app with a window of its own has its own frame and buttons
@@ -232,7 +243,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var clockHit = GetChildById("btnClockHit"); // a sprite, not a button
+            var clockHit = LaptopFind.Get(this, "btnClockHit"); // a sprite, not a button
             if (clockHit != null)
             {
                 clockHit.OnPress += (_, b) =>
@@ -268,7 +279,7 @@ namespace TunnelBoringMod
             var cog = PanelIcons.Cog();
             for (var n = 1; n <= 3; n++)
             {
-                var ico = GetChildById("icoSet" + n);
+                var ico = LaptopFind.Get(this, "icoSet" + n);
                 var tv = ico != null ? ico.ViewComponent as XUiV_Texture : null;
                 if (tv != null)
                 {
@@ -352,72 +363,7 @@ namespace TunnelBoringMod
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)
         {
-            switch (bindingName)
-            {
-                case "tbmclock":
-                    value = LaptopCalendar.ClockText();
-                    return true;
-                case "tbmcal":
-                    value = LaptopWindows.CalendarOpen ? "true" : "false";
-                    return true;
-                case "tbmcaltext":
-                    value = LaptopCalendar.CalendarText();
-                    return true;
-                case "tbmmenu":
-                    value = LaptopDesktop.StartOpen ? "true" : "false";
-                    return true;
-                case "tbmctx":
-                    value = LaptopDesktop.CtxKind != 0 ? "true" : "false";
-                    return true;
-            }
-
-            int cell;
-            if (bindingName.Length > 6 && bindingName.StartsWith("tbmcd") && int.TryParse(bindingName.Substring(6), out cell))
-            {
-                value = LaptopCalendar.CalendarCell(bindingName[5], cell);
-                return true;
-            }
-
-            if (RowList.Binding(this, ref value, bindingName))
-            {
-                return true;
-            }
-
-            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '7')
-            {
-                var n = bindingName[bindingName.Length - 1] - '0';
-                var kind = bindingName.Substring(0, bindingName.Length - 1);
-                switch (kind)
-                {
-                    case "tbmwin":
-                        value = LaptopWindows.Open[n] && !LaptopWindows.Min[n] ? "true" : "false";
-                        return true;
-                    case "tbmbar":
-                        value = LaptopWindows.Open[n] || LaptopDesktop.Pinned[n] ? "true" : "false";
-                        return true;
-                    case "tbmdim":
-                        value = !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
-                        return true;
-                    case "tbmlit":
-                        value = LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
-                        return true;
-                    case "tbmpage":
-                        value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] ? "true" : "false";
-                        return true;
-                    case "tbmset":
-                        value = LaptopWindows.Open[n] && LaptopWindows.Settings[n] ? "true" : "false";
-                        return true;
-                    case "tbmtitle":
-                        value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
-                        return true;
-                    case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : "";
-                        return true;
-                }
-            }
-
-
-            return base.GetBindingValueInternal(ref value, bindingName);
+            return LaptopBindings.Answer(ref value, bindingName) || base.GetBindingValueInternal(ref value, bindingName);
         }
     }
 }

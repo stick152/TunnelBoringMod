@@ -16,6 +16,8 @@ namespace TunnelBoringMod
         public static readonly float[] NativeH = Sizes(false);
         public const float WinScale = 0.68f, MapWinScale = 0.8f;       // opened as a smaller window; maximized fills the screen (a little stretched)
         public const float ScreenLeft = -26f, ScreenRight = 748f, BarBottom = 20f, ScreenBottom = -619f;
+        public const float ScreenHeight = 658f;   // the desktop is 774 x 658 units, its top at BarBottom
+        public const float Keep = 160f, TaskbarHeight = 29f, TitleHeight = 46f;   // how much of a window stays on the screen, the taskbar, the title bar (native units)
         public const int BaseDepth = 60, DepthStep = 30;
         public const int BarFirst = 44, BarStep = 34;                  // the app section of the taskbar: where the first icon goes, and the spacing
 
@@ -75,7 +77,7 @@ namespace TunnelBoringMod
             return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : Laptop.All[a].BigScale ? MapWinScale : WinScale;
         }
 
-        /// <summary>Where the window's top left is, with the window kept on the screen and under the top bar (a maximized one sits in the middle).</summary>
+        /// <summary>Where the window's top left is, with the window kept where it can be reached (it may hang over the edges) (a maximized one sits in the middle).</summary>
         public static void Place(int a, out float x, out float y)
         {
             var w = NativeW[a] * ScaleX(a);
@@ -87,8 +89,10 @@ namespace TunnelBoringMod
                 return;
             }
 
-            x = System.Math.Max(ScreenLeft, System.Math.Min(X[a], ScreenRight - w));
-            y = System.Math.Min(BarBottom, System.Math.Max(Y[a], ScreenBottom + h));
+            // A window may hang over the edges, but never so far that it cannot be reached again: Keep units of the title bar stay on the screen
+            // sideways, the title bar stays under the top edge and above the taskbar.
+            x = System.Math.Max(ScreenLeft + Keep - w, System.Math.Min(X[a], ScreenRight - Keep));
+            y = System.Math.Min(BarBottom, System.Math.Max(Y[a], ScreenBottom + TaskbarHeight + TitleHeight * ScaleY(a)));
         }
 
         /// <summary>Open the app, or bring it to the front when it is open.</summary>
