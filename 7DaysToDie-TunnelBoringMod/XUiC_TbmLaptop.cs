@@ -14,7 +14,7 @@ namespace TunnelBoringMod
     /// Layout and the plan for the rest: Design.md, "UI arrangement".
     /// </summary>
     [Preserve]
-    public class XUiC_TbmLaptop : XUiController, IPanelHost, ILaptopHost
+    public class XUiC_TbmLaptop : XUiController, ILaptopHost
     {
         public const string Group = "tbmLaptop";
         private const int Tabs = 6;
@@ -26,20 +26,6 @@ namespace TunnelBoringMod
         internal static ILaptopHost CurrentHost { get { return current; } }
 
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
-
-        // The laptop as a host of the machine panels (the carrier panel in its Carriers app, the shaft panel in its Shafts app).
-
-
-        bool IPanelHost.IsShown(PanelKind kind)
-        {
-            var app = kind == PanelKind.Carrier ? TbmApps.Carriers.Index : TbmApps.Shafts.Index;
-            return LaptopWindows.Open[app] && !LaptopWindows.Min[app] && (kind != PanelKind.Carrier || !LaptopWindows.Settings[app]);
-        }
-
-        void IPanelHost.RequestClose()
-        {
-            xui.playerUI.windowManager.Close(Group);
-        }
 
         // The laptop as the host of its apps (see LaptopAppUi).
         XUiController ILaptopHost.Controller => this;
@@ -88,14 +74,8 @@ namespace TunnelBoringMod
             get
             {
                 var all = new List<LaptopAppUi>(Laptop.Uis);
-                all.AddRange(new LaptopAppUi[] { shafts });
                 return all;
             }
-        }
-
-        bool IPanelHost.ShowMap(float x, float z, float extent)
-        {
-            return MapApp.ShowAt(x, z, extent);
         }
 
         /// <summary>The laptop window, if built, redraws its bindings.</summary>
@@ -111,7 +91,6 @@ namespace TunnelBoringMod
 
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private readonly ShaftsApp shafts = new ShaftsApp();
         private readonly EverythingApp everything = new EverythingApp();
 
         private readonly List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>> settingBoxes = new List<KeyValuePair<XUiC_ComboBoxInt, Func<int>>>();
@@ -222,7 +201,6 @@ namespace TunnelBoringMod
         {
             base.Init();
             // The apps get the laptop first: the Everything list below already asks them for their entries.
-            shafts.Init(this);
             everything.Init(this);
 
 
@@ -373,8 +351,6 @@ namespace TunnelBoringMod
                 ui.Update();
             }
 
-            shafts.Update();
-
             if (Time.time - refreshAt > 0.5f)
             {
                 refreshAt = Time.time;
@@ -385,7 +361,6 @@ namespace TunnelBoringMod
                 }
 
                 everything.Refresh();
-                shafts.Refresh();
 
                 RefreshBindings(); // distances and states follow the world
                 AppWindowHost.RefreshAll();
