@@ -171,7 +171,12 @@ namespace Fieldbook
         {
             base.Init();
             ShellSettings.EnsureLoaded();
-            for (var i = 0; i < LaptopWindows.Count; i++)
+            if (Laptop.Count > FbSlots.Max)
+            {
+                Fb.Log.Warning("There are " + Laptop.Count + " laptop apps but the shell has places for " + FbSlots.Max + "; the rest cannot be opened from the desktop.");
+            }
+
+            for (var i = 0; i < Math.Min(LaptopWindows.Count, FbSlots.Max); i++)
             {
                 var a = i;
                 Press("btnBar" + i, () => LaptopWindows.Taskbar(a));

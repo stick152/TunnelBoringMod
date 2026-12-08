@@ -36,11 +36,18 @@ namespace Fieldbook
                 return true;
             }
 
-            if (bindingName.Length > 4 && bindingName[bindingName.Length - 1] >= '0' && bindingName[bindingName.Length - 1] <= '9')
+            var cut = bindingName.Length;
+            while (cut > 0 && bindingName[cut - 1] >= '0' && bindingName[cut - 1] <= '9')
             {
-                var n = bindingName[bindingName.Length - 1] - '0';
-                var kind = bindingName.Substring(0, bindingName.Length - 1);
+                cut--;
+            }
+
+            int n;
+            if (cut > 3 && cut < bindingName.Length && int.TryParse(bindingName.Substring(cut), out n))
+            {
+                var kind = bindingName.Substring(0, cut);
                 var known = n < Laptop.Count;
+                var bar = n < LaptopWindows.Count && FbSoftware.Has(Laptop.All[n]); // a taskbar button for an app this laptop lacks stays away
                 switch (kind)
                 {
                     case "tbmicon":
@@ -50,13 +57,13 @@ namespace Fieldbook
                         value = known && FbSoftware.Has(Laptop.All[n]) ? Laptop.All[n].Caption : "";
                         return true;
                     case "tbmbar":
-                        value = n < LaptopWindows.Count && (LaptopWindows.Open[n] || LaptopDesktop.Pinned[n]) ? "true" : "false";
+                        value = bar && (LaptopWindows.Open[n] || LaptopDesktop.Pinned[n]) ? "true" : "false";
                         return true;
                     case "tbmdim":
-                        value = n < LaptopWindows.Count && !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
+                        value = bar && !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
                         return true;
                     case "tbmlit":
-                        value = n < LaptopWindows.Count && LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
+                        value = bar && LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
                         return true;
                 }
             }

@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FieldbookCore", "FieldbookC
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fieldbook", "Fieldbook\Fieldbook.csproj", "{66EB25C1-AE27-4F31-8581-A93FE9D40167}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FieldbookSample", "FieldbookSample\FieldbookSample.csproj", "{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -52,6 +54,18 @@ Global
 		{66EB25C1-AE27-4F31-8581-A93FE9D40167}.Release|x64.Build.0 = Release|Any CPU
 		{66EB25C1-AE27-4F31-8581-A93FE9D40167}.Release|x86.ActiveCfg = Release|Any CPU
 		{66EB25C1-AE27-4F31-8581-A93FE9D40167}.Release|x86.Build.0 = Release|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Debug|x64.Build.0 = Debug|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Debug|x86.Build.0 = Debug|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Release|x64.ActiveCfg = Release|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Release|x64.Build.0 = Release|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Release|x86.ActiveCfg = Release|Any CPU
+		{8BDF9E80-3D41-4CD6-AC91-6A03E7C0B3FF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

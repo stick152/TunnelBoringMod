@@ -6,7 +6,7 @@ namespace Fieldbook
 {
     /// <summary>
     /// The laptop desktop's behaviour: drag icons, the start menu and the context menus (right-click). The widgets are in windows.xml
-    /// (grpIc0..8 with hitIc0..8, grpStart with hitSm0..10, grpCtx with hitCtx0..2, deskBack behind everything); this moves and shows them.
+    /// (grpIc0..11 with hitIc0..11, grpStart with hitSm0..11 plus hitSmSnap and hitSmOff, grpCtx with hitCtx0..2, deskBack behind everything); this moves and shows them.
     /// </summary>
     internal sealed class LaptopDesktopUi
     {
@@ -19,6 +19,7 @@ namespace Fieldbook
         private readonly Action shutdown;
         private readonly Action refresh;
         private readonly XUiController back;
+        private int lastAvail = -1;
         private readonly XUiView[] icon = new XUiView[LaptopDesktop.Count];
         private readonly XUiV_Label[] ctxLabel = new XUiV_Label[3];
         private readonly XUiView[] ctxHit = new XUiView[3];
@@ -35,6 +36,8 @@ namespace Fieldbook
         {
             this.root = root;
             this.xui = xui;
+            // set here, not at mod start: touching LaptopDesktop closes the app registry, and other mods have not registered yet then
+            LaptopDesktop.Available = i => FbSoftware.Has(Laptop.All[i]);
             this.open = a => { if (FbSoftware.Has(Laptop.All[a])) { open(a); } };
             this.shutdown = shutdown;
             this.refresh = refresh;
@@ -46,7 +49,7 @@ namespace Fieldbook
                 back.OnRightPress += (_, b) => ShowCtx(2, -1);
             }
 
-            for (var i = 0; i < LaptopDesktop.Count; i++)
+            for (var i = 0; i < Math.Min(LaptopDesktop.Count, FbSlots.Max); i++)
             {
                 var app = i;
                 var group = LaptopFind.Get(root, "grpIc" + i);
@@ -86,10 +89,20 @@ namespace Fieldbook
                 };
             }
 
-            for (var k = 0; k < LaptopDesktop.Count + 2; k++)
+            for (var i = LaptopDesktop.Count; i < FbSlots.Max; i++)
+            {
+                // a slot with no app behind it draws as a blank square: put it away
+                var spare = LaptopFind.Get(root, "grpIc" + i);
+                if (spare != null && spare.ViewComponent != null)
+                {
+                    spare.ViewComponent.IsVisible = false;
+                }
+            }
+
+            for (var k = 0; k < FbSlots.Max + 2; k++)
             {
                 var row = k;
-                var hit = LaptopFind.Get(root, "hitSm" + k);
+                var hit = LaptopFind.Get(root, k < FbSlots.Max ? "hitSm" + k : k == FbSlots.Max ? "hitSmSnap" : "hitSmOff");
                 if (hit == null)
                 {
                     continue;
@@ -98,12 +111,15 @@ namespace Fieldbook
                 Highlight(hit);
                 hit.OnPress += (_, b) =>
                 {
-                    if (row < LaptopDesktop.Count)
+                    if (row < FbSlots.Max)
                     {
-                        CloseMenus();
-                        open(row);
+                        if (row < LaptopDesktop.Count)
+                        {
+                            CloseMenus();
+                            open(row);
+                        }
                     }
-                    else if (row == LaptopDesktop.Count)
+                    else if (row == FbSlots.Max)
                     {
                         LaptopDesktop.Snap = !LaptopDesktop.Snap;
                         if (LaptopDesktop.Snap)
@@ -119,13 +135,13 @@ namespace Fieldbook
 
                     refresh();
                 };
-                if (row < LaptopDesktop.Count)
+                if (row < Math.Min(LaptopDesktop.Count, FbSlots.Max))
                 {
                     hit.OnRightPress += (_, b) => ShowCtx(3, row);
                 }
             }
 
-            var snap = LaptopFind.Get(root, "lblSm" + LaptopDesktop.Count);
+            var snap = LaptopFind.Get(root, "lblSmSnap");
             snapLabel = snap != null ? snap.ViewComponent as XUiV_Label : null;
 
             var ctx = LaptopFind.Get(root, "grpCtx");
@@ -376,6 +392,18 @@ namespace Fieldbook
                     LaptopDesktop.X[dragApp] = Mathf.Clamp(dragX + Mathf.RoundToInt(m.x / size.x * DeskW), LaptopDesktop.MinX, LaptopDesktop.MaxX);
                     LaptopDesktop.Y[dragApp] = Mathf.Clamp(dragY + Mathf.RoundToInt(m.y / size.y * DeskH), LaptopDesktop.MinY, LaptopDesktop.MaxY);
                 }
+            }
+
+            var avail = 0;
+            for (var i = 0; i < LaptopDesktop.Count; i++)
+            {
+                avail = avail * 31 + (LaptopDesktop.Shown[i] && FbSoftware.Has(Laptop.All[i]) ? 1 : 0) + i;
+            }
+
+            if (avail != lastAvail)
+            {
+                lastAvail = avail;
+                LaptopDesktop.Settle(); // software was installed or removed: icons that appeared must not sit on top of others
             }
 
             for (var i = 0; i < LaptopDesktop.Count; i++)

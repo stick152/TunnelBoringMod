@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+	<Name value="FieldbookSample"/>
+	<DisplayName value="Fieldbook Sample"/>
+	<Description value="A tiny second app for the laptop, from a mod of its own: proof that apps come from any mod, and a template (needs FieldbookCore; shows on the Fieldbook laptop)."/>
+	<Author value="edwar"/>
+	<Version value="0.1.0" compat="3.4"/>
+	<SkipWithAntiCheat value="true"/>
+</xml>

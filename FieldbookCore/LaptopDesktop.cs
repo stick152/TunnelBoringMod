@@ -17,6 +17,14 @@ namespace FieldbookCore
         public static readonly int[] X = new int[Count];
         public static readonly int[] Y = new int[Count];
         public static readonly bool[] Shown = new bool[Count];
+
+        /// <summary>Whether an app is available on this laptop right now (the shell sets it from the installed software); icons of apps that are not do not take part in sorting, snapping or a free cell.</summary>
+        public static Func<int, bool> Available = _ => true;
+
+        private static bool OnDesk(int i)
+        {
+            return Shown[i] && Available(i);
+        }
         public static bool Snap = true;
         /// <summary>Apps pinned to the taskbar: shown there even when closed (only the first six apps, the ones that open in a window).</summary>
         public static readonly bool[] Pinned = new bool[Count];
@@ -60,7 +68,7 @@ namespace FieldbookCore
         {
             for (var b = 0; b < Count; b++)
             {
-                if (b != except && Shown[b])
+                if (b != except && OnDesk(b))
                 {
                     int c, r;
                     CellOf(X[b], Y[b], out c, out r);
@@ -107,7 +115,7 @@ namespace FieldbookCore
         {
             for (var i = 0; i < Count; i++)
             {
-                if (Shown[i])
+                if (OnDesk(i))
                 {
                     SnapIcon(i);
                 }
@@ -133,9 +141,50 @@ namespace FieldbookCore
             {
                 X[i] = OriginX + n / ColumnRows * CellW;
                 Y[i] = OriginY - n % ColumnRows * CellH;
-                if (Shown[i])
+                if (OnDesk(i))
                 {
                     n++;
+                }
+            }
+        }
+
+        /// <summary>Move icons that share a cell with an earlier one to the first free cell (apps that became available, say after software was installed, may sit where others already are).</summary>
+        public static void Settle()
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                if (!OnDesk(i))
+                {
+                    continue;
+                }
+
+                int c, r;
+                CellOf(X[i], Y[i], out c, out r);
+                var taken = false;
+                for (var j = 0; j < i && !taken; j++)
+                {
+                    int c2, r2;
+                    if (OnDesk(j))
+                    {
+                        CellOf(X[j], Y[j], out c2, out r2);
+                        taken = c2 == c && r2 == r;
+                    }
+                }
+
+                if (!taken)
+                {
+                    continue;
+                }
+
+                for (var n = 0; n < Cols * ColumnRows; n++)
+                {
+                    int fc = n / ColumnRows, fr = n % ColumnRows;
+                    if (Free(fc, fr, i))
+                    {
+                        X[i] = OriginX + fc * CellW;
+                        Y[i] = OriginY - fr * CellH;
+                        break;
+                    }
                 }
             }
         }

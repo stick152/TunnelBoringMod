@@ -1,0 +1,7 @@
+<configs>
+	<append xpath="/xui">
+		<window_group name="sampleNotes">
+			<window name="windowSampleNotes" />
+		</window_group>
+	</append>
+</configs>

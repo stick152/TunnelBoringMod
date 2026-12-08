@@ -24,6 +24,9 @@
                      -ExtraMods 'D:\Mods\SomeMod','D:\Mods\Other'. Linked by folder name; a junction
                      with the same name is repointed, a real folder with that name is an error.
                      Other folders already in <dir>\Mods are left alone.
+.PARAMETER Only      Suite mods to load (TunnelBoringMod, Fieldbook, FieldbookCore, FieldbookSample), e.g. -Only TunnelBoringMod,FieldbookCore
+                     for the "TBM without the laptop" check. With -Only, every other junction in <dir>\Mods (the toy mods included) is removed first;
+                     -ExtraMods are still added. Without it all four suite mods load and other junctions are left alone.
 .PARAMETER Extra     Extra game arguments, e.g. -Extra '-logfile','D:\x.log'.
 #>
 param(
@@ -31,14 +34,17 @@ param(
     [switch]$Build,
     [switch]$NoContinue,
     [string[]]$Extra = @(),
-    [string[]]$ExtraMods = @()
+    [string[]]$ExtraMods = @(),
+    [string[]]$Only = @()
 )
 
 $ErrorActionPreference = 'Stop'
 $game    = 'D:\SteamLibrary\steamapps\common\7 Days To Die'
 $exe     = Join-Path $game '7DaysToDie.exe'
 $deploy  = Join-Path $env:APPDATA '7DaysToDie\Mods'
-$mods    = 'TunnelBoringMod', 'Fieldbook', 'FieldbookCore'
+$mods    = 'TunnelBoringMod', 'Fieldbook', 'FieldbookCore', 'FieldbookSample'
+$Only    = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+if ($Only.Count -gt 0) { $mods = $Only }
 $repo    = Split-Path -Parent $PSScriptRoot
 
 if (-not (Test-Path $exe)) { throw "Game not found: $exe" }
@@ -65,6 +71,11 @@ function Set-ModLink([string]$Src, [string]$Hint) {
     }
     New-Item -ItemType Junction -Path $link -Target $Src | Out-Null
     Write-Host "Linked $link -> $Src"
+}
+
+if ($Only.Count -gt 0) {
+    # remove the links of everything not asked for (junctions only: the target's contents are untouched)
+    foreach ($l in Get-ChildItem $sandboxMods -Force | Where-Object { $_.LinkType -eq 'Junction' -and $Only -notcontains $_.Name }) { $l.Delete(); Write-Host "Unlinked $($l.Name)" }
 }
 
 foreach ($m in $mods) { Set-ModLink (Join-Path $deploy $m) '(run with -Build)' }
