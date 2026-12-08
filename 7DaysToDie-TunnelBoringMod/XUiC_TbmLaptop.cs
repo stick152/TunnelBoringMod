@@ -20,7 +20,8 @@ namespace TunnelBoringMod
         private const int Tabs = 6;
         private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED" };
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
-        private TerminalMap map;                // the terminal map app (window 6)
+        private readonly MapApp mapApp = new MapApp();   // the terminal map app
+        private TerminalMap map { get { return mapApp.Terminal; } }
         private static XUiC_TbmLaptop current;  // the laptop window, for the carrier panel's MAP button
 
         // The laptop as a host of the machine panels (the carrier panel in its Carriers app, the shaft panel in its Shafts app).
@@ -44,7 +45,12 @@ namespace TunnelBoringMod
 
         EntityPlayerLocal ILaptopHost.Player => Player;
 
-        TerminalMap ILaptopHost.Map => map;
+        TerminalMap ILaptopHost.Map => mapApp.Terminal;
+
+        void ILaptopHost.CloseLaptop()
+        {
+            xui.playerUI.windowManager.Close(WindowGroup);
+        }
 
         void ILaptopHost.Press(string name, Action action)
         {
@@ -96,14 +102,7 @@ namespace TunnelBoringMod
         /// <summary>Shows the terminal map app centred on a place, <paramref name="extent"/> metres across.</summary>
         public static bool ShowMapAt(float x, float z, float extent)
         {
-            if (current == null || current.map == null)
-            {
-                return false;
-            }
-
-            current.map.CenterOn(x, z, extent);
-            LaptopWindows.Show(LaptopApps.Map.Index);
-            return true;
+            return MapApp.ShowAt(x, z, extent);
         }
         /// <summary>The Carriers app with this carrier chosen (the terminal map's menu on a carrier).</summary>
         public static void ShowCarrier(int entityId)
@@ -176,7 +175,6 @@ namespace TunnelBoringMod
         }
 
 
-        private bool mapWasShown;
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
         private readonly CarriersApp carriers = new CarriersApp();
@@ -473,7 +471,7 @@ namespace TunnelBoringMod
                 RefreshBindings();
             });
             wins = new LaptopWindowsUi(this, xui, desk);
-            map = new TerminalMap(this, xui, () => xui.playerUI.windowManager.Close(WindowGroup));
+            mapApp.Init(this);
             current = this;
             var cog = PanelIcons.Cog();
             for (var n = 1; n <= 3; n++)
@@ -527,26 +525,7 @@ namespace TunnelBoringMod
             }
 
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app
-            if (map != null)
-            {
-                var shown = LaptopWindows.Open[LaptopApps.Map.Index] && !LaptopWindows.Min[LaptopApps.Map.Index];
-                if (shown && !mapWasShown)
-                {
-                    map.Opened();
-                }
-                else if (!LaptopWindows.Open[LaptopApps.Map.Index] && mapWasShown)
-                {
-                    map.Closed(); // a plan being placed is dropped
-                }
-
-                mapWasShown = shown || (LaptopWindows.Open[LaptopApps.Map.Index] && mapWasShown);
-                if (shown)
-                {
-                    map.Update();
-                }
-            }
-
-            LaptopZoom.Tick(xui, map != null && LaptopWindows.Open[LaptopApps.Map.Index] && !LaptopWindows.Min[LaptopApps.Map.Index] && map.Hovered);
+            mapApp.Update();
 
             drones.Update();
 
@@ -575,18 +554,6 @@ namespace TunnelBoringMod
         {
             switch (bindingName)
             {
-                case "tbmmapctx":
-                    value = map != null && map.MenuOpen ? "true" : "false";
-                    return true;
-                case "tbmmapcursor":
-                    value = map != null ? map.CursorText : "";
-                    return true;
-                case "tbmmapread":
-                    value = map != null ? map.ReadText : "";
-                    return true;
-                case "tbmmapstatus":
-                    value = map != null ? map.StatusText : "";
-                    return true;
                 case "tbmclock":
                     value = ClockText();
                     return true;
@@ -652,7 +619,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
+            if (mapApp.Binding(bindingName, ref value) || surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value) || plans.Binding(bindingName, ref value))
             {
                 return true;
             }

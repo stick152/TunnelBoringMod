@@ -35,6 +35,9 @@ namespace TunnelBoringMod
         /// <summary>Reload the Plans app's rows, name field and captions (after something changes a plan).</summary>
         void RereadPlans();
 
+        /// <summary>Closes the laptop window.</summary>
+        void CloseLaptop();
+
         /// <summary>The apps that list what they have in the Everything app, in the order they are listed.</summary>
         IEnumerable<LaptopAppUi> Apps { get; }
 
