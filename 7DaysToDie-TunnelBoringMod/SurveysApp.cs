@@ -56,13 +56,6 @@ namespace TunnelBoringMod
                     host.RefreshBindings();
                 }
             });
-            host.Press("btnCancelSurvey", () =>
-            {
-                if (SurveyFlight.Flying)
-                {
-                    SurveyFlight.Cancel();
-                }
-            });
             host.Press("btnOre", Survey.NextOre);
         }
 

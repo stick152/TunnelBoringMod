@@ -12,16 +12,10 @@ namespace TunnelBoringMod
         private static readonly int[] Pics = { 256, 384, 512, 768, 1024 };
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
 
-        private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
+        private XUiV_Texture droneWinView, droneWinMap;
         private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson;
 
         public override LaptopApp App => TbmApps.Drones;
-
-        /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
-        /// <summary>The drone view fills the laptop screen (a window of its own otherwise).</summary>
-        internal static bool Full;
-
-        internal static bool FullOn { get { return LaptopWindows.Open[TbmApps.Drones.Index] && !LaptopWindows.Min[TbmApps.Drones.Index] && !LaptopWindows.Settings[TbmApps.Drones.Index] && DronesApp.Full; } }
 
         public override void Init(ILaptopHost laptop)
         {
@@ -38,26 +32,20 @@ namespace TunnelBoringMod
             btnDronePerson = (XUiC_SimpleButton)host.Controller.GetChildById("btnDronePerson");
             droneWinView = TextureView(host.Controller.GetChildById("droneWinView"));
             droneWinMap = TextureView(host.Controller.GetChildById("droneWinMap"));
-            droneFullView = TextureView(host.Controller.GetChildById("droneFullView"));
-            droneFullMap = TextureView(host.Controller.GetChildById("droneFullMap"));
             host.Press("btnDroneView", () => host.Say(DroneCam.Toggle(host.Player)));
-            host.Press("btnFView", () => host.Say(DroneCam.Toggle(host.Player)));
-            host.Press("btnFMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
-            host.Press("btnFPerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
-            host.Press("btnFHome", () => host.Say(DroneLane.Home(host.Player)));
-            host.Press("btnDroneFull", () => DronesApp.Full = true);
-            host.Press("btnFWin", () => DronesApp.Full = false);
-            host.Press("btnFDesk", () => LaptopWindows.Close(TbmApps.Drones.Index));
             host.Press("btnFolMinus", () => DroneCam.Follow(-1));
             host.Press("btnFolPlus", () => DroneCam.Follow(1));
             host.Press("btnZoomIn", () => DroneCam.Zoom(1));
             host.Press("btnZoomOut", () => DroneCam.Zoom(-1));
-            host.Press("btnFFolMinus", () => DroneCam.Follow(-1));
-            host.Press("btnFFolPlus", () => DroneCam.Follow(1));
-            host.Press("btnFZoomIn", () => DroneCam.Zoom(1));
-            host.Press("btnFZoomOut", () => DroneCam.Zoom(-1));
             host.Press("btnDroneMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
             host.Press("btnDronePerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
+            host.Press("btnCancelSurvey", () =>
+            {
+                if (SurveyFlight.Flying)
+                {
+                    SurveyFlight.Cancel();
+                }
+            });
             host.Press("btnDroneHome", () => host.Say(DroneLane.Home(host.Player)));
         }
 
@@ -69,9 +57,6 @@ namespace TunnelBoringMod
             btnDroneView.Text = viewText;
             btnDroneMap.Text = mapText;
             btnDronePerson.Text = personText;
-            SetText("btnFView", viewText);
-            SetText("btnFMap", mapText);
-            SetText("btnFPerson", personText);
         }
 
         private void SetText(string name, string text)
@@ -92,11 +77,8 @@ namespace TunnelBoringMod
                 // the drone app shows the picture and the minimap here
                 var pic = DroneCam.PictureTexture;
                 var map = DroneCam.MapTexture;
-                var full = FullOn;
-                Show(droneWinView, full ? null : pic);
-                Show(droneWinMap, full ? null : map);
-                Show(droneFullView, full ? pic : null);
-                Show(droneFullMap, full ? map : null);
+                Show(droneWinView, pic);
+                Show(droneWinMap, map);
             }
         }
 
@@ -104,9 +86,6 @@ namespace TunnelBoringMod
         {
             switch (name)
             {
-                case "tbmdronefull":
-                    value = FullOn ? "true" : "false";
-                    return true;
                 case "tbmhaspic":
                     value = DroneCam.PictureTexture != null ? "true" : "false";
                     return true;

@@ -7,7 +7,7 @@ namespace TunnelBoringMod
     {
         public static readonly LaptopApp Plans = new LaptopApp("plans", "PLANS", "PLANS", 720f, 544f, false) { WindowName = "windowTbmPlans", GroupName = "tbmPlans" };
         public static readonly LaptopApp Carriers = new LaptopApp("carriers", "CARRIERS", "CARRIERS", 880f, 704f, true) { WindowName = "windowTbmCarriers", GroupName = "tbmCarriers" };
-        public static readonly LaptopApp Drones = new LaptopApp("drones", "DRONES", "DRONES", 720f, 544f, false);
+        public static readonly LaptopApp Drones = new LaptopApp("drones", "DRONES", "DRONES", 720f, 544f, false) { WindowName = "windowTbmDrones", GroupName = "tbmDrones" };
         public static readonly LaptopApp Surveys = new LaptopApp("surveys", "SURVEYS", "SURVEYS", 720f, 544f, false);
         public static readonly LaptopApp Map = new LaptopApp("map", "MAP", "TERMINAL MAP", 780f, 560f, true);
         public static readonly LaptopApp Shafts = new LaptopApp("shafts", "SHAFTS", "SHAFT DIGGERS", 880f, 704f, true);
@@ -26,7 +26,6 @@ namespace TunnelBoringMod
             };
             Drones.OnClose = () =>
             {
-                DronesApp.Full = false;
                 DroneCam.Hide(); // the view is part of the Drones window: closing it closes the view
             };
             Laptop.Register(Plans, Carriers, Drones, Surveys, ShellApps.Settings, ShellApps.Everything, Map, Shafts, GameMap);

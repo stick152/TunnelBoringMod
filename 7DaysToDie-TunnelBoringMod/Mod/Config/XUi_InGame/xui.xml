@@ -12,6 +12,9 @@
 		<window_group name="tbmCarriers">
 			<window name="windowTbmCarriers" />
 		</window_group>
+		<window_group name="tbmDrones">
+			<window name="windowTbmDrones" />
+		</window_group>
 		<window_group name="tbmUnit" defaultselected="btnUnitClose">
 			<window name="windowTbmUnit" />
 		</window_group>
