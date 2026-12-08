@@ -117,7 +117,7 @@ namespace FieldbookCore
             new Harmony("com.edwar.fieldbookcore").PatchAll(typeof(Kernel).Assembly);
             if (Kernel.OwnerMod() != Kernel.ModId || Kernel.CountKernelAssemblies() != 1)
             {
-                Log.Error("[" + Kernel.ModId + "] A mod other than FieldbookCore ships a FieldbookCore.dll (" + Kernel.OwnerMod() + "). Children registered with the wrong copy may be lost.");
+                Log.Error("[" + Kernel.ModId + "] More than one FieldbookCore.dll is loaded (" + Kernel.CountKernelAssemblies() + "); the one in use is from mod '" + Kernel.OwnerMod() + "'. Some other mod ships a copy (the warning below names its folder); remove it. Children registered with the wrong copy may be lost.");
             }
 
             Log.Out("[" + Kernel.ModId + "] Loaded. Harmony patches applied.");
