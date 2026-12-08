@@ -15,6 +15,9 @@
 		<window_group name="tbmDrones">
 			<window name="windowTbmDrones" />
 		</window_group>
+		<window_group name="tbmSurveys">
+			<window name="windowTbmSurveys" />
+		</window_group>
 		<window_group name="tbmUnit" defaultselected="btnUnitClose">
 			<window name="windowTbmUnit" />
 		</window_group>

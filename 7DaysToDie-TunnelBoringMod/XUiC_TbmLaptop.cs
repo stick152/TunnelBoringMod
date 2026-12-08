@@ -88,7 +88,7 @@ namespace TunnelBoringMod
             get
             {
                 var all = new List<LaptopAppUi>(Laptop.Uis);
-                all.AddRange(new LaptopAppUi[] { shafts, surveys });
+                all.AddRange(new LaptopAppUi[] { shafts });
                 return all;
             }
         }
@@ -111,7 +111,6 @@ namespace TunnelBoringMod
 
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private readonly SurveysApp surveys = new SurveysApp();
         private readonly ShaftsApp shafts = new ShaftsApp();
         private readonly EverythingApp everything = new EverythingApp();
 
@@ -179,7 +178,6 @@ namespace TunnelBoringMod
             {
             }
 
-            surveys.Captions();
         }
 
         private void SetText(string name, string text)
@@ -225,7 +223,6 @@ namespace TunnelBoringMod
             base.Init();
             // The apps get the laptop first: the Everything list below already asks them for their entries.
             shafts.Init(this);
-            surveys.Init(this);
             everything.Init(this);
 
 
@@ -388,7 +385,6 @@ namespace TunnelBoringMod
                 }
 
                 everything.Refresh();
-                surveys.Refresh();
                 shafts.Refresh();
 
                 RefreshBindings(); // distances and states follow the world
@@ -460,12 +456,12 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == TbmApps.Surveys.Index ? surveys.Text() : n == ShellApps.Everything.Index ? everything.Text() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == ShellApps.Everything.Index ? everything.Text() : "";
                         return true;
                 }
             }
 
-            if (mapApp.Binding(bindingName, ref value) || surveys.Binding(bindingName, ref value))
+            if (mapApp.Binding(bindingName, ref value))
             {
                 return true;
             }
