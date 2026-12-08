@@ -9,6 +9,9 @@
 		<window_group name="tbmPlans">
 			<window name="windowTbmPlans" />
 		</window_group>
+		<window_group name="tbmCarriers">
+			<window name="windowTbmCarriers" />
+		</window_group>
 		<window_group name="tbmUnit" defaultselected="btnUnitClose">
 			<window name="windowTbmUnit" />
 		</window_group>

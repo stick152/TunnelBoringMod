@@ -88,7 +88,7 @@ namespace TunnelBoringMod
             get
             {
                 var all = new List<LaptopAppUi>(Laptop.Uis);
-                all.AddRange(new LaptopAppUi[] { carriers, shafts, drones, surveys });
+                all.AddRange(new LaptopAppUi[] { shafts, drones, surveys });
                 return all;
             }
         }
@@ -111,7 +111,6 @@ namespace TunnelBoringMod
 
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
 
-        private readonly CarriersApp carriers = new CarriersApp();
         private readonly DronesApp drones = new DronesApp();
         private readonly SurveysApp surveys = new SurveysApp();
         private readonly ShaftsApp shafts = new ShaftsApp();
@@ -227,7 +226,6 @@ namespace TunnelBoringMod
         {
             base.Init();
             // The apps get the laptop first: the Everything list below already asks them for their entries.
-            carriers.Init(this);
             shafts.Init(this);
             drones.Init(this);
             surveys.Init(this);
@@ -378,7 +376,10 @@ namespace TunnelBoringMod
 
             drones.Update();
 
-            carriers.Update();
+            foreach (var ui in Laptop.Uis)
+            {
+                ui.Update();
+            }
 
             shafts.Update();
 
@@ -386,18 +387,14 @@ namespace TunnelBoringMod
             {
                 refreshAt = Time.time;
                 Captions();
-                if (carriers.Ready)
+                foreach (var ui in Laptop.Uis)
                 {
-                    carriers.Refresh();
-                    foreach (var ui in Laptop.Uis)
-                    {
-                        ui.Refresh();
-                    }
-
-                    everything.Refresh();
-                    surveys.Refresh();
-                    shafts.Refresh();
+                    ui.Refresh();
                 }
+
+                everything.Refresh();
+                surveys.Refresh();
+                shafts.Refresh();
 
                 RefreshBindings(); // distances and states follow the world
                 AppWindowHost.RefreshAll();
@@ -468,12 +465,12 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == TbmApps.Carriers.Index ? carriers.Text() : n == TbmApps.Surveys.Index ? surveys.Text() : n == ShellApps.Everything.Index ? everything.Text() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == TbmApps.Surveys.Index ? surveys.Text() : n == ShellApps.Everything.Index ? everything.Text() : "";
                         return true;
                 }
             }
 
-            if (mapApp.Binding(bindingName, ref value) || surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value) || carriers.Binding(bindingName, ref value))
+            if (mapApp.Binding(bindingName, ref value) || surveys.Binding(bindingName, ref value) || drones.Binding(bindingName, ref value))
             {
                 return true;
             }

@@ -158,6 +158,14 @@ namespace TunnelBoringMod
                 LaptopWindows.Front(app.Index);
             });
             Wire("btnAppClose", () => LaptopWindows.Close(app.Index));
+            Wire("btnAppSet", () => LaptopWindows.Settings[app.Index] = !LaptopWindows.Settings[app.Index]);
+            var cog = window.GetChildById("icoSet");
+            var cogView = cog != null ? cog.ViewComponent as XUiV_Texture : null;
+            if (cogView != null)
+            {
+                cogView.Texture = PanelIcons.Cog();
+            }
+
             var hit = window.GetChildById("hitWin");
             Log.Out("[TunnelBoringMod] App window " + app.Id + ": frame buttons " + (window.GetChildById("btnAppMin") != null) + "/" + (window.GetChildById("btnAppMax") != null) + "/" + (window.GetChildById("btnAppClose") != null) + ", drag area " + (hit != null));
             if (hit != null)
@@ -221,6 +229,9 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmpage":
                     value = LaptopWindows.Open[app.Index] && !LaptopWindows.Settings[app.Index] ? "true" : "false";
+                    return true;
+                case "tbmset":
+                    value = LaptopWindows.Open[app.Index] && LaptopWindows.Settings[app.Index] ? "true" : "false";
                     return true;
                 case "tbmtitle":
                     value = LaptopWindows.Titles[app.Index] + (LaptopWindows.Settings[app.Index] ? " SETTINGS" : "");
