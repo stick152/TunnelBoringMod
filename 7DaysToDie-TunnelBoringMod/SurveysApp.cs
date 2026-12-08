@@ -11,7 +11,7 @@ namespace TunnelBoringMod
         private RowList surveyRows;
         private XUiC_SimpleButton btnSurveyAgain, btnOre;
 
-        public override LaptopApp App => LaptopApps.Surveys;
+        public override LaptopApp App => TbmApps.Surveys;
 
         public override void Init(ILaptopHost laptop)
         {
@@ -51,7 +51,7 @@ namespace TunnelBoringMod
                     Survey.DropEarlier(plan.Id);
                     RouteMap.Invalidate();
                     host.Say("Survey of " + plan.Name + " deleted.");
-                    host.RereadPlans();
+                    PlansApp.RereadActive();
                     surveyRows.Refresh();
                     host.RefreshBindings();
                 }
@@ -105,7 +105,7 @@ namespace TunnelBoringMod
                 var plan = ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId);
                 var name = plan != null ? plan.Name : "a plan";
                 var depth = Survey.Tier >= 2 ? "deep" : "basic";
-                all.Add(new LaptopItem { Tab = LaptopApps.Surveys.Index, Plan = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
+                all.Add(new LaptopItem { App = TbmApps.Surveys, Data = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
             }
         }
 

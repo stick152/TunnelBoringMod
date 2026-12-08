@@ -1,3 +1,4 @@
+using FieldbookCore;
 using System;
 using System.Text;
 
@@ -9,9 +10,9 @@ namespace TunnelBoringMod
     /// </summary>
     public static class LaptopDesktop
     {
-        public static readonly int Count = LaptopApps.Count;
+        public static readonly int Count = Laptop.Count;
         /// <summary>The desktop icon that opens the game's own map; the icons below it open a window of the same number (see LaptopWindows).</summary>
-        public static readonly int GameMap = LaptopApps.GameMap.Index;
+        public static readonly int GameMap = TbmApps.GameMap.Index;
         public const int OriginX = 14, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
         public const int MinX = -20, MaxX = 664, MinY = -555, MaxY = 8;
 
@@ -33,10 +34,10 @@ namespace TunnelBoringMod
 
         private static string[] CaptionList()
         {
-            var r = new string[LaptopApps.Count];
+            var r = new string[Laptop.Count];
             for (var i = 0; i < r.Length; i++)
             {
-                r[i] = LaptopApps.All[i].Caption;
+                r[i] = Laptop.All[i].Caption;
             }
 
             return r;
@@ -201,7 +202,7 @@ namespace TunnelBoringMod
         {
             if (suffix.StartsWith("_"))
             {
-                var a = LaptopApps.ById(suffix.Substring(1));
+                var a = Laptop.ById(suffix.Substring(1));
                 return a != null ? a.Index : -1;
             }
 
@@ -215,11 +216,11 @@ namespace TunnelBoringMod
             sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
             for (var i = 0; i < Count; i++)
             {
-                sb.Append("barPin_").Append(LaptopApps.All[i].Id).Append('\t').Append(Pinned[i] ? 1 : 0).Append('\n');
+                sb.Append("barPin_").Append(Laptop.All[i].Id).Append('\t').Append(Pinned[i] ? 1 : 0).Append('\n');
             }
             for (var i = 0; i < Count; i++)
             {
-                var id = LaptopApps.All[i].Id;
+                var id = Laptop.All[i].Id;
                 sb.Append("deskX_").Append(id).Append('\t').Append(X[i]).Append('\n');
                 sb.Append("deskY_").Append(id).Append('\t').Append(Y[i]).Append('\n');
                 sb.Append("deskShow_").Append(id).Append('\t').Append(Shown[i] ? 1 : 0).Append('\n');

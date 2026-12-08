@@ -12,7 +12,7 @@ namespace TunnelBoringMod
         private RowList allRows;
         private XUiC_TextInput txtSearch;
 
-        public override LaptopApp App => LaptopApps.Everything;
+        public override LaptopApp App => ShellApps.Everything;
 
         public override void Init(ILaptopHost laptop)
         {
@@ -78,13 +78,6 @@ namespace TunnelBoringMod
             }
 
             var it = list[Mathf.Clamp(allSel, 0, list.Count - 1)];
-            if (it.Plan != null && it.Plan != ProjectRecords.ActivePlan)
-            {
-                ProjectRecords.SelectPlan(it.Plan);
-                RoutePreview.Clear(); // the proposals on show belonged to the plan before
-                RouteMap.Invalidate();
-            }
-
             foreach (var app in host.Apps)
             {
                 app.GoTo(it);

@@ -113,7 +113,7 @@ namespace TunnelBoringMod
                         var ui = area.xui.playerUI;
                         area.closeAllPopups();
                         ui.windowManager.Close("map");
-                        XUiC_TbmLaptop.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, car.entityId);
+                        LaptopLink.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, car.entityId);
                     }
                 };
             }
@@ -155,7 +155,7 @@ namespace TunnelBoringMod
                         var ui = area.xui.playerUI;
                         area.closeAllPopups();
                         ui.windowManager.Close("map");
-                        XUiC_TbmLaptop.ShowDigger(dg.Id, ui.entityPlayer as EntityPlayerLocal);
+                        LaptopLink.ShowDigger(dg.Id, ui.entityPlayer as EntityPlayerLocal);
                     }
                 };
             }

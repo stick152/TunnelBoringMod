@@ -27,6 +27,8 @@ namespace TunnelBoringMod
         {
             Log.Out($"[{ModId}] Loading v{modInstance.Version} from {modInstance.Path}");
             Kernel.RegisterChild(ModId, modInstance.Version.ToString());
+            TbmApps.Register();
+            Laptop.Shell = new LaptopShell(); // until the laptop shell is its own mod
             HoldRepeater.RegisterOwner(c => c is XUiC_TbmLaptop || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is TbmPanelBase);
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 

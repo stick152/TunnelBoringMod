@@ -106,7 +106,7 @@ namespace TunnelBoringMod
                     var known = ShaftDiggers.At(_blockPos);
                     if (known != null && !known.Spawned)
                     {
-                        XUiC_TbmLaptop.OpenDiggerPanel(_player, known.Id); // the digger's own panel (or the laptop when one is held)
+                        LaptopLink.OpenDiggerPanel(_player, known.Id); // the digger's own panel (or the laptop when one is held)
                         return true;
                     }
 

@@ -154,7 +154,7 @@ namespace TunnelBoringMod
                     var ui2 = area.xui.playerUI;
                     var id = HoveredDigger.Id;
                     ui2.windowManager.Close("map");
-                    XUiC_TbmLaptop.ShowDigger(id, ui2.entityPlayer as EntityPlayerLocal);
+                    LaptopLink.ShowDigger(id, ui2.entityPlayer as EntityPlayerLocal);
                     return;
                 }
 
@@ -172,7 +172,7 @@ namespace TunnelBoringMod
                 Tbm.Log.Out($"Program key on the map: carrier {Hovered.entityId}");
                 var target = Hovered;
                 ui.windowManager.Close("map");
-                XUiC_TbmLaptop.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, target.entityId);
+                LaptopLink.OpenCarrier(ui.entityPlayer as EntityPlayerLocal, target.entityId);
                 return;
             }
 

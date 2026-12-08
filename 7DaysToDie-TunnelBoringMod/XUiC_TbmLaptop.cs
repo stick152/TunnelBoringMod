@@ -29,7 +29,7 @@ namespace TunnelBoringMod
 
         bool IPanelHost.IsShown(PanelKind kind)
         {
-            var app = kind == PanelKind.Carrier ? LaptopApps.Carriers.Index : LaptopApps.Shafts.Index;
+            var app = kind == PanelKind.Carrier ? TbmApps.Carriers.Index : TbmApps.Shafts.Index;
             return LaptopWindows.Open[app] && !LaptopWindows.Min[app] && (kind != PanelKind.Carrier || !LaptopWindows.Settings[app]);
         }
 
@@ -44,8 +44,6 @@ namespace TunnelBoringMod
         XUi ILaptopHost.Xui => xui;
 
         EntityPlayerLocal ILaptopHost.Player => Player;
-
-        TerminalMap ILaptopHost.Map => mapApp.Terminal;
 
         void ILaptopHost.CloseLaptop()
         {
@@ -84,95 +82,20 @@ namespace TunnelBoringMod
 
         IEnumerable<LaptopAppUi> ILaptopHost.Apps => new LaptopAppUi[] { plans, carriers, shafts, drones, surveys };
 
-        void ILaptopHost.RereadPlans()
-        {
-            plans.Reread();
-        }
-
-        bool ILaptopHost.ShowMapAt(float x, float z, float extent)
-        {
-            return ShowMapAt(x, z, extent);
-        }
-
         bool IPanelHost.ShowMap(float x, float z, float extent)
-        {
-            return ShowMapAt(x, z, extent);
-        }
-
-        /// <summary>Shows the terminal map app centred on a place, <paramref name="extent"/> metres across.</summary>
-        public static bool ShowMapAt(float x, float z, float extent)
         {
             return MapApp.ShowAt(x, z, extent);
         }
-        /// <summary>The Carriers app with this carrier chosen (the terminal map's menu on a carrier).</summary>
-        public static void ShowCarrier(int entityId)
+
+        /// <summary>The laptop window, if built, redraws its bindings.</summary>
+        internal static void RefreshAll()
         {
-            CarriersApp.Choose(entityId);
-            LaptopWindows.Show(LaptopApps.Carriers.Index);
             if (current != null)
             {
                 current.RefreshBindings();
             }
         }
 
-        /// <summary>The Shafts app with this digger chosen. From the laptop itself (the terminal map) it just fronts the app; from the game map it opens the laptop first.</summary>
-        public static void ShowDigger(int diggerId, EntityPlayerLocal player = null)
-        {
-            ShaftsApp.Choose(diggerId);
-            LaptopWindows.Show(LaptopApps.Shafts.Index);
-            if (current != null)
-            {
-                current.RefreshBindings();
-            }
-
-            if (player != null && !player.PlayerUI.windowManager.IsWindowOpen(Group))
-            {
-                player.PlayerUI.windowManager.Open(Group, true);
-            }
-        }
-
-        /// <summary>The Carriers app with this carrier chosen, opening the laptop first when it is not open (the carrier's radial menu).</summary>
-        public static void OpenCarrier(EntityPlayerLocal player, int entityId)
-        {
-            ShowCarrier(entityId);
-            if (player != null && !player.PlayerUI.windowManager.IsWindowOpen(Group))
-            {
-                player.PlayerUI.windowManager.Open(Group, true);
-            }
-        }
-
-        /// <summary>True when the player is holding the laptop item.</summary>
-        public static bool HoldsLaptop(EntityPlayerLocal player)
-        {
-            var item = player != null && player.inventory != null ? player.inventory.holdingItem : null;
-            return item != null && item.GetItemName() == TbmMode.LaptopName;
-        }
-
-        /// <summary>A carrier's own panel (or the laptop at Carriers when the player holds one).</summary>
-        public static void OpenCarrierPanel(EntityPlayerLocal player, int entityId)
-        {
-            if (HoldsLaptop(player))
-            {
-                OpenCarrier(player, entityId);
-            }
-            else
-            {
-                XUiC_TbmUnit.OpenCarrier(player, entityId); // the machine's own terminal (its own window); digger panels still use the laptop's unit mode
-            }
-        }
-
-        /// <summary>A shaft digger's own panel (or the laptop at Shafts when the player holds one).</summary>
-        public static void OpenDiggerPanel(EntityPlayerLocal player, int diggerId)
-        {
-            if (HoldsLaptop(player))
-            {
-                ShowDigger(diggerId, player);
-            }
-            else
-            {
-                XUiC_TbmUnit.OpenDigger(player, diggerId); // the machine's own terminal; the laptop's unit mode is no longer used
-            }
-        }
 
 
         private LaptopWindowsUi wins;           // the app windows: placing, dragging, front
@@ -492,7 +415,7 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
                         return true;
                     case "tbmpage":
-                        value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] && !(n == LaptopApps.Drones.Index && LaptopWindows.DroneFull) ? "true" : "false";
+                        value = LaptopWindows.Open[n] && !LaptopWindows.Settings[n] && !(n == TbmApps.Drones.Index && DronesApp.Full) ? "true" : "false";
                         return true;
                     case "tbmset":
                         value = LaptopWindows.Open[n] && LaptopWindows.Settings[n] ? "true" : "false";
@@ -501,7 +424,7 @@ namespace TunnelBoringMod
                         value = LaptopWindows.Titles[n] + (LaptopWindows.Settings[n] ? " SETTINGS" : "");
                         return true;
                     case "tbmtext":
-                        value = !LaptopWindows.Open[n] ? "" : n == LaptopApps.Plans.Index ? plans.Text() : n == LaptopApps.Carriers.Index ? carriers.Text() : n == LaptopApps.Surveys.Index ? surveys.Text() : n == LaptopApps.Everything.Index ? everything.Text() : "";
+                        value = !LaptopWindows.Open[n] ? "" : n == TbmApps.Plans.Index ? plans.Text() : n == TbmApps.Carriers.Index ? carriers.Text() : n == TbmApps.Surveys.Index ? surveys.Text() : n == ShellApps.Everything.Index ? everything.Text() : "";
                         return true;
                 }
             }

@@ -1,22 +1,22 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
-namespace TunnelBoringMod
+namespace FieldbookCore
 {
     /// <summary>
     /// What the laptop shell gives an app: its window controller (to find widgets and own row lists), buttons that refresh the screen after a press, a tooltip,
-    /// the press-twice confirmation, and the terminal map. An app uses only this, never the laptop window's own members, so it can move to another mod.
+    /// the press-twice confirmation, and the settings boxes. An app uses only this, never the shell's own members, so it can live in any mod.
     /// </summary>
-    internal interface ILaptopHost
+    public interface ILaptopHost
     {
         XUiController Controller { get; }
 
         XUi Xui { get; }
 
-        TerminalMap Map { get; }
-
         EntityPlayerLocal Player { get; }
+
+        /// <summary>The apps that list what they have in the Everything app, in the order they are listed.</summary>
+        IEnumerable<LaptopAppUi> Apps { get; }
 
         /// <summary>Wires the named button: the action runs on a press, then the captions and bindings refresh.</summary>
         void Press(string name, Action action);
@@ -30,41 +30,36 @@ namespace TunnelBoringMod
 
         void RefreshBindings();
 
-        bool ShowMapAt(float x, float z, float extent);
-
-        /// <summary>Reload the Plans app's rows, name field and captions (after something changes a plan).</summary>
-        void RereadPlans();
-
         /// <summary>Closes the laptop window.</summary>
         void CloseLaptop();
-
-        /// <summary>The apps that list what they have in the Everything app, in the order they are listed.</summary>
-        IEnumerable<LaptopAppUi> Apps { get; }
 
         /// <summary>Wires a combo box of the SETTINGS pages: the text for a value, the current value, and what to do when it changes. The box is reloaded each time the laptop opens.</summary>
         void Setting(string name, Func<long, string> text, Func<int> get, Action<int> set);
     }
 
-    /// <summary>One thing the player has deployed or planned, for the Everything app: where it lives (the app's index) and what to select there.</summary>
-    internal sealed class LaptopItem
+    /// <summary>One thing the player has deployed or planned, for the Everything app: the app it lives in, what to show for it, and whatever the app needs to select it again.</summary>
+    public sealed class LaptopItem
     {
-        public int Tab;
+        public LaptopApp App;
         public string Text, Find;
-        public Plan Plan;
-        public int CarrierId, DiggerId;
+
+        /// <summary>Whatever the owning app needs to find the thing again (a plan, an entity id). Every app is asked to go to the item, so check the app and the type before using it.</summary>
+        public object Data;
+
+        public int Tab => App.Index;
     }
 
     /// <summary>The window side of one laptop app: what it does when the laptop starts, each refresh, and when asked for its text, bindings and Everything entries.</summary>
-    internal abstract class LaptopAppUi
+    public abstract class LaptopAppUi
     {
         protected ILaptopHost host;
+
+        public abstract LaptopApp App { get; }
 
         protected static string OnOff(long v)
         {
             return v == 0 ? "off" : "on";
         }
-
-        public abstract LaptopApp App { get; }
 
         /// <summary>The laptop window has been built: find the widgets, wire the buttons.</summary>
         public virtual void Init(ILaptopHost laptop)
@@ -99,7 +94,7 @@ namespace TunnelBoringMod
         {
         }
 
-        /// <summary>GO TO in the Everything list was pressed on one of this app's entries: select it here.</summary>
+        /// <summary>GO TO in the Everything list was pressed on one item: select it here if it is this app's.</summary>
         public virtual void GoTo(LaptopItem item)
         {
         }

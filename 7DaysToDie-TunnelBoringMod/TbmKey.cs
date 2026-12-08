@@ -66,7 +66,7 @@ namespace TunnelBoringMod
                 return; // the map is itself a modal window, which must not stop the remote window
             }
 
-            XUiC_TbmLaptop.OpenCarrierPanel(__instance, vehicle.entityId);
+            LaptopLink.OpenCarrierPanel(__instance, vehicle.entityId);
         }
     }
 }

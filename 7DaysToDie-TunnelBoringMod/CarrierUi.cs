@@ -50,7 +50,7 @@ namespace TunnelBoringMod
                 return true;
             }
 
-            XUiC_TbmLaptop.OpenCarrierPanel(_playerFocusing, __instance.entityId);
+            LaptopLink.OpenCarrierPanel(_playerFocusing, __instance.entityId);
             return false;
         }
     }

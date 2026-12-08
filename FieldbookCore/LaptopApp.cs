@@ -1,0 +1,51 @@
+using System;
+
+namespace FieldbookCore
+{
+    /// <summary>
+    /// One app on the laptop: its id, the caption under its desktop icon, its window title and native size, and what is special about it. A mod registers its
+    /// apps with <see cref="Laptop.Register"/> from its InitMod; the laptop shell shows them. The saved layout is keyed by <see cref="Id"/>, so apps can be
+    /// added, moved to another mod or reordered without renumbering anything. Apps with no window of their own (a launcher such as the game map) have
+    /// <see cref="HasWindow"/> false; they sort after the windowed ones.
+    /// </summary>
+    public sealed class LaptopApp
+    {
+        public LaptopApp(string id, string caption, string title, float nativeW, float nativeH, bool bigScale, bool hasWindow = true)
+        {
+            Id = id;
+            Caption = caption;
+            Title = title;
+            NativeW = nativeW;
+            NativeH = nativeH;
+            BigScale = bigScale;
+            HasWindow = hasWindow;
+        }
+
+        public string Id { get; }
+
+        /// <summary>The text under the desktop icon and in the start menu.</summary>
+        public string Caption { get; }
+
+        /// <summary>The window's title bar text.</summary>
+        public string Title { get; }
+
+        /// <summary>The window as laid out in its XML.</summary>
+        public float NativeW { get; }
+
+        public float NativeH { get; }
+
+        /// <summary>Opens at the larger window scale (the apps that show a map or a panel).</summary>
+        public bool BigScale { get; }
+
+        public bool HasWindow { get; }
+
+        /// <summary>Slot in the laptop's arrays, set once when the registry is closed.</summary>
+        public int Index { get; internal set; }
+
+        /// <summary>Runs when the app's window is closed.</summary>
+        public Action OnClose { get; set; }
+
+        /// <summary>Runs when something asks the laptop to open this app with a payload (<see cref="Laptop.Open"/>); the app decides what the payload means (a carrier id, a place on the map).</summary>
+        public Action<object> OnOpen { get; set; }
+    }
+}

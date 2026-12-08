@@ -1,4 +1,5 @@
 using System;
+using FieldbookCore;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -14,10 +15,13 @@ namespace TunnelBoringMod
         private XUiV_Texture droneWinView, droneWinMap, droneFullView, droneFullMap;
         private XUiC_SimpleButton btnDroneView, btnDroneMap, btnDronePerson;
 
-        public override LaptopApp App => LaptopApps.Drones;
+        public override LaptopApp App => TbmApps.Drones;
 
         /// <summary>The drone app is open and filling the whole screen (no title bar, no tabs).</summary>
-        internal static bool FullOn { get { return LaptopWindows.Open[LaptopApps.Drones.Index] && !LaptopWindows.Min[LaptopApps.Drones.Index] && !LaptopWindows.Settings[LaptopApps.Drones.Index] && LaptopWindows.DroneFull; } }
+        /// <summary>The drone view fills the laptop screen (a window of its own otherwise).</summary>
+        internal static bool Full;
+
+        internal static bool FullOn { get { return LaptopWindows.Open[TbmApps.Drones.Index] && !LaptopWindows.Min[TbmApps.Drones.Index] && !LaptopWindows.Settings[TbmApps.Drones.Index] && DronesApp.Full; } }
 
         public override void Init(ILaptopHost laptop)
         {
@@ -41,9 +45,9 @@ namespace TunnelBoringMod
             host.Press("btnFMap", () => DroneCam.ShowMap = !DroneCam.ShowMap);
             host.Press("btnFPerson", () => DroneCam.ThirdPerson = !DroneCam.ThirdPerson);
             host.Press("btnFHome", () => host.Say(DroneLane.Home(host.Player)));
-            host.Press("btnDroneFull", () => LaptopWindows.DroneFull = true);
-            host.Press("btnFWin", () => LaptopWindows.DroneFull = false);
-            host.Press("btnFDesk", () => LaptopWindows.Close(LaptopApps.Drones.Index));
+            host.Press("btnDroneFull", () => DronesApp.Full = true);
+            host.Press("btnFWin", () => DronesApp.Full = false);
+            host.Press("btnFDesk", () => LaptopWindows.Close(TbmApps.Drones.Index));
             host.Press("btnFolMinus", () => DroneCam.Follow(-1));
             host.Press("btnFolPlus", () => DroneCam.Follow(1));
             host.Press("btnZoomIn", () => DroneCam.Zoom(1));
@@ -83,7 +87,7 @@ namespace TunnelBoringMod
         {
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
-            if (LaptopWindows.Open[LaptopApps.Drones.Index] && !LaptopWindows.Settings[LaptopApps.Drones.Index])
+            if (LaptopWindows.Open[TbmApps.Drones.Index] && !LaptopWindows.Settings[TbmApps.Drones.Index])
             {
                 // the drone app shows the picture and the minimap here
                 var pic = DroneCam.PictureTexture;
@@ -145,7 +149,7 @@ namespace TunnelBoringMod
             if (d != null)
             {
                 var state = d.GetState().ToString() + (SurveyFlight.Flying ? ", surveying" : "") + (DroneCam.Active ? ", view open" : "");
-                all.Add(new LaptopItem { Tab = LaptopApps.Drones.Index, Text = "[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, " + state, Find = "drone " + d.entityId + " " + state });
+                all.Add(new LaptopItem { App = TbmApps.Drones, Text = "[ffc828]Drone " + d.entityId + "[-]  " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, " + state, Find = "drone " + d.entityId + " " + state });
             }
         }
 

@@ -1,3 +1,4 @@
+using FieldbookCore;
 using System.Collections.Generic;
 
 namespace TunnelBoringMod
@@ -9,8 +10,8 @@ namespace TunnelBoringMod
     /// </summary>
     public static class LaptopWindows
     {
-        /// <summary>How many apps have a window (their slots are the first Count of <see cref="LaptopApps.All"/>).</summary>
-        public static readonly int Count = LaptopApps.WindowCount;
+        /// <summary>How many apps have a window (their slots are the first Count of <see cref="Laptop.All"/>).</summary>
+        public static readonly int Count = Laptop.WindowCount;
         public static readonly float[] NativeW = Sizes(true);     // a window as laid out in windows.xml
         public static readonly float[] NativeH = Sizes(false);
         public const float WinScale = 0.68f, MapWinScale = 0.8f;       // opened as a smaller window; maximized fills the screen (a little stretched)
@@ -32,14 +33,13 @@ namespace TunnelBoringMod
         /// <summary>The open windows, the one at the back first.</summary>
         public static readonly List<int> Order = new List<int>();
         /// <summary>The drone app fills the whole laptop screen.</summary>
-        public static bool DroneFull;
 
         private static float[] Sizes(bool width)
         {
-            var r = new float[LaptopApps.WindowCount];
+            var r = new float[Laptop.WindowCount];
             for (var i = 0; i < r.Length; i++)
             {
-                r[i] = width ? LaptopApps.All[i].NativeW : LaptopApps.All[i].NativeH;
+                r[i] = width ? Laptop.All[i].NativeW : Laptop.All[i].NativeH;
             }
 
             return r;
@@ -47,10 +47,10 @@ namespace TunnelBoringMod
 
         private static string[] TitleList()
         {
-            var r = new string[LaptopApps.WindowCount];
+            var r = new string[Laptop.WindowCount];
             for (var i = 0; i < r.Length; i++)
             {
-                r[i] = LaptopApps.All[i].Title;
+                r[i] = Laptop.All[i].Title;
             }
 
             return r;
@@ -58,11 +58,6 @@ namespace TunnelBoringMod
 
         static LaptopWindows()
         {
-            LaptopApps.Drones.OnClose = () =>
-            {
-                DroneFull = false;
-                DroneCam.Hide(); // the view is part of the Drones window: closing it closes the view
-            };
             for (var i = 0; i < Count; i++)
             {
                 X[i] = 10f + 26f * i;
@@ -72,12 +67,12 @@ namespace TunnelBoringMod
 
         public static float ScaleX(int a)
         {
-            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : LaptopApps.All[a].BigScale ? MapWinScale : WinScale;
+            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : Laptop.All[a].BigScale ? MapWinScale : WinScale;
         }
 
         public static float ScaleY(int a)
         {
-            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : LaptopApps.All[a].BigScale ? MapWinScale : WinScale;
+            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : Laptop.All[a].BigScale ? MapWinScale : WinScale;
         }
 
         /// <summary>Where the window's top left is, with the window kept on the screen and under the top bar (a maximized one sits in the middle).</summary>
@@ -122,7 +117,7 @@ namespace TunnelBoringMod
             Settings[a] = false;
             Min[a] = false;
             Order.Remove(a);
-            LaptopApps.All[a].OnClose?.Invoke();
+            Laptop.All[a].OnClose?.Invoke();
         }
 
         public static void Front(int a)

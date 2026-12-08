@@ -1,5 +1,13 @@
+using FieldbookCore;
+
 namespace TunnelBoringMod
 {
+    /// <summary>The payload of <c>Laptop.Open("map", ...)</c>: where to centre the terminal map and how many metres across to show.</summary>
+    internal sealed class MapTarget
+    {
+        public float X, Z, Extent;
+    }
+
     /// <summary>The Map app of the laptop: the terminal map (its own class) in its window, kept in step with the window being shown, hidden or closed.</summary>
     internal sealed class MapApp : LaptopAppUi
     {
@@ -7,7 +15,10 @@ namespace TunnelBoringMod
         private TerminalMap map;
         private bool mapWasShown;
 
-        public override LaptopApp App => LaptopApps.Map;
+        /// <summary>The terminal map of the laptop that is built (null before that).</summary>
+        public static TerminalMap TerminalNow => active != null ? active.map : null;
+
+        public override LaptopApp App => TbmApps.Map;
 
         /// <summary>The terminal map itself (null until the laptop window is built).</summary>
         public TerminalMap Terminal => map;
@@ -19,6 +30,15 @@ namespace TunnelBoringMod
             active = this;
         }
 
+        /// <summary>Centres the terminal map on a place (it is brought to the front by the laptop).</summary>
+        public static void CenterOn(float x, float z, float extent)
+        {
+            if (active != null && active.map != null)
+            {
+                active.map.CenterOn(x, z, extent);
+            }
+        }
+
         /// <summary>Shows the terminal map app centred on a place, <paramref name="extent"/> metres across.</summary>
         public static bool ShowAt(float x, float z, float extent)
         {
@@ -28,7 +48,7 @@ namespace TunnelBoringMod
             }
 
             active.map.CenterOn(x, z, extent);
-            LaptopWindows.Show(LaptopApps.Map.Index);
+            LaptopWindows.Show(TbmApps.Map.Index);
             return true;
         }
 
@@ -39,17 +59,17 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var shown = LaptopWindows.Open[LaptopApps.Map.Index] && !LaptopWindows.Min[LaptopApps.Map.Index];
+            var shown = LaptopWindows.Open[TbmApps.Map.Index] && !LaptopWindows.Min[TbmApps.Map.Index];
             if (shown && !mapWasShown)
             {
                 map.Opened();
             }
-            else if (!LaptopWindows.Open[LaptopApps.Map.Index] && mapWasShown)
+            else if (!LaptopWindows.Open[TbmApps.Map.Index] && mapWasShown)
             {
                 map.Closed(); // a plan being placed is dropped
             }
 
-            mapWasShown = shown || (LaptopWindows.Open[LaptopApps.Map.Index] && mapWasShown);
+            mapWasShown = shown || (LaptopWindows.Open[TbmApps.Map.Index] && mapWasShown);
             if (shown)
             {
                 map.Update();

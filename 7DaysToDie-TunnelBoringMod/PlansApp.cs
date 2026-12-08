@@ -15,11 +15,11 @@ namespace TunnelBoringMod
         private bool projView;                  // the Plans app shows projects instead of plans
         private string projSel = "";            // the project chosen in the project view (its code)
 
-        public override LaptopApp App => LaptopApps.Plans;
+        public override LaptopApp App => TbmApps.Plans;
 
         private XUi xui => host.Xui;
 
-        private TerminalMap map => host.Map;
+        private static TerminalMap map => MapApp.TerminalNow;
 
         private XUiController GetChildById(string name)
         {
@@ -43,12 +43,36 @@ namespace TunnelBoringMod
 
         private bool ShowMapAt(float x, float z, float extent)
         {
-            return host.ShowMapAt(x, z, extent);
+            return MapApp.ShowAt(x, z, extent);
+        }
+
+        private static PlansApp active;
+
+        /// <summary>Reload the Plans app's rows, name field and captions (after something else changes a plan).</summary>
+        public static void RereadActive()
+        {
+            if (active != null)
+            {
+                active.Reread();
+            }
+        }
+
+        /// <summary>GO TO on an item that belongs to a plan (a plan, or its survey): that plan becomes the chosen one.</summary>
+        public override void GoTo(LaptopItem it)
+        {
+            var plan = it.Data as Plan;
+            if (plan != null && plan != ProjectRecords.ActivePlan)
+            {
+                ProjectRecords.SelectPlan(plan);
+                RoutePreview.Clear(); // the proposals on show belonged to the plan before
+                RouteMap.Invalidate();
+            }
         }
 
         public override void Init(ILaptopHost laptop)
         {
             base.Init(laptop);
+            active = this;
             btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
 
             planRows = new RowList(host.Controller, 0, 5, () => projView ? ProjectRows() : PlanRows(), () => projView ? ProjectIndex() : ProjectRecords.ActivePlan != null ? ProjectRecords.Plans.IndexOf(ProjectRecords.ActivePlan) : -1, n =>
@@ -228,7 +252,7 @@ namespace TunnelBoringMod
                 var name = string.IsNullOrEmpty(p.Name) ? p.Id : p.Name;
                 var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
                 var info = p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
-                all.Add(new LaptopItem { Tab = LaptopApps.Plans.Index, Plan = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
+                all.Add(new LaptopItem { App = TbmApps.Plans, Data = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
             }
         }
 
@@ -341,7 +365,7 @@ namespace TunnelBoringMod
             }
 
             map.MoveEnd(plan, start);
-            LaptopWindows.Show(LaptopApps.Map.Index);
+            LaptopWindows.Show(TbmApps.Map.Index);
         }
 
         private static string PlanLine(Plan p)

@@ -14,7 +14,7 @@ namespace TunnelBoringMod
         private XUiC_TbmShaftPanel shaftPanel;      // the shaft digger panel inside the Shafts app
         private bool shaftPanelWasShown;
 
-        public override LaptopApp App => LaptopApps.Shafts;
+        public override LaptopApp App => TbmApps.Shafts;
 
         /// <summary>The Shafts app with this digger chosen.</summary>
         public static void Choose(int diggerId)
@@ -42,7 +42,7 @@ namespace TunnelBoringMod
 
         public override void Update()
         {
-            var shaftShown = shaftPanel != null && LaptopWindows.Open[LaptopApps.Shafts.Index] && !LaptopWindows.Min[LaptopApps.Shafts.Index];
+            var shaftShown = shaftPanel != null && LaptopWindows.Open[TbmApps.Shafts.Index] && !LaptopWindows.Min[TbmApps.Shafts.Index];
             if (shaftShown)
             {
                 var chosen = SelectedDigger();
@@ -57,9 +57,9 @@ namespace TunnelBoringMod
 
         public override void GoTo(LaptopItem it)
         {
-            if (it.Tab == LaptopApps.Shafts.Index)
+            if (it.App == TbmApps.Shafts)
             {
-                Choose(it.DiggerId);
+                Choose((int)it.Data);
             }
         }
 
@@ -71,7 +71,7 @@ namespace TunnelBoringMod
                 float gp;
                 var gstate = BoringJobs.DescribeShaft(g.Pos, out gp);
                 var gaway = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(g.Pos.x, g.Pos.y, g.Pos.z), me.position)) + " m away, " : "";
-                all.Add(new LaptopItem { Tab = LaptopApps.Shafts.Index, DiggerId = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
+                all.Add(new LaptopItem { App = TbmApps.Shafts, Data = g.Id, Text = "[ffc828]Shaft digger " + g.Id + "[-]" + (g.Spawned ? " (tunnel)" : "") + "  " + gaway + gstate, Find = "shaft digger " + g.Id + " " + gstate });
             }
         }
 

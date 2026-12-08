@@ -15,7 +15,7 @@ namespace TunnelBoringMod
         private XUiC_TbmWindow carPanel;          // the carrier panel inside the Carriers app
         private bool carPanelWasShown;
 
-        public override LaptopApp App => LaptopApps.Carriers;
+        public override LaptopApp App => TbmApps.Carriers;
 
         /// <summary>The window has been built (the rows exist).</summary>
         public bool Ready => carRows != null;
@@ -63,7 +63,7 @@ namespace TunnelBoringMod
 
         public override void Update()
         {
-            var carShown = carPanel != null && LaptopWindows.Open[LaptopApps.Carriers.Index] && !LaptopWindows.Min[LaptopApps.Carriers.Index];
+            var carShown = carPanel != null && LaptopWindows.Open[TbmApps.Carriers.Index] && !LaptopWindows.Min[TbmApps.Carriers.Index];
             if (carShown)
             {
                 var chosen = SelectedCarrier();
@@ -79,9 +79,9 @@ namespace TunnelBoringMod
 
         public override void GoTo(LaptopItem it)
         {
-            if (it.Tab == LaptopApps.Carriers.Index)
+            if (it.App == TbmApps.Carriers)
             {
-                var at = Carriers().FindIndex(v => v.entityId == it.CarrierId);
+                var at = Carriers().FindIndex(v => v.entityId == (int)it.Data);
                 if (at >= 0)
                 {
                     Sel = at;
@@ -99,7 +99,7 @@ namespace TunnelBoringMod
                 var halted = BoringJobs.DescribeHalted(v.entityId, new Vector3i(v.position));
                 var state = live.Length > 0 ? live.Replace("\n", " ") : halted.Length > 0 ? halted : "idle";
                 var away = me != null ? Mathf.RoundToInt(Vector3.Distance(v.position, me.position)) + " m away, " : "";
-                all.Add(new LaptopItem { Tab = LaptopApps.Carriers.Index, CarrierId = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
+                all.Add(new LaptopItem { App = TbmApps.Carriers, Data = v.entityId, Text = "[ffc828]Carrier " + v.entityId + "[-]  " + away + state, Find = "carrier " + v.entityId + " " + state });
             }
 
             var vm = VehicleManager.Instance;
@@ -110,7 +110,7 @@ namespace TunnelBoringMod
                     EntityClass ec;
                     if (EntityClass.list.TryGetValue(e.entityClass, out ec) && ec.entityClassName == CarrierInfo.EntityName)
                     {
-                        all.Add(new LaptopItem { Tab = LaptopApps.Carriers.Index, CarrierId = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
+                        all.Add(new LaptopItem { App = TbmApps.Carriers, Data = e.id, Text = "[ffc828]Carrier " + e.id + "[-]  not loaded, at " + Pos(e.pos), Find = "carrier " + e.id + " not loaded" });
                     }
                 }
             }

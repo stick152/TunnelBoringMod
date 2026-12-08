@@ -1062,7 +1062,7 @@ namespace TunnelBoringMod
             {
                 var id = carrier.entityId;
                 var v = carrier;
-                AddItem("Carrier " + id + ": open in Carriers", () => XUiC_TbmLaptop.ShowCarrier(id));
+                AddItem("Carrier " + id + ": open in Carriers", () => LaptopLink.ShowCarrier(id));
                 var active = ProjectRecords.ActivePlan;
                 if (active != null && (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 || !string.IsNullOrEmpty(active.Route) && !MapMenu.Started(active)))
                 {
@@ -1084,7 +1084,7 @@ namespace TunnelBoringMod
                 float prog;
                 var state = BoringJobs.DescribeShaft(pos, out prog);
                 AddItem("Digger " + g.Id + ": " + state, () => { });
-                AddItem("Open in Shafts", () => XUiC_TbmLaptop.ShowDigger(g.Id));
+                AddItem("Open in Shafts", () => LaptopLink.ShowDigger(g.Id));
                 if (BoringJobs.DescribeHalted(0, pos).Length > 0)
                 {
                     AddItem("Resume the digger", () => BoringService.RequestHalted(pos, me as EntityPlayerLocal, 0, 2));
@@ -1103,7 +1103,7 @@ namespace TunnelBoringMod
             else if (drone != null)
             {
                 var d = drone;
-                AddItem("Your drone: open Drones", () => LaptopWindows.Show(LaptopApps.Drones.Index));
+                AddItem("Your drone: open Drones", () => LaptopWindows.Show(TbmApps.Drones.Index));
                 AddItem("Centre the map on it", () => CenterOn(d.position.x, d.position.z, scale * H * 0.9f));
             }
             else if (shaftHit)

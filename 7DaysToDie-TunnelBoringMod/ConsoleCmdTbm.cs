@@ -385,7 +385,7 @@ namespace TunnelBoringMod
                             return;
                         }
 
-                        LaptopWindows.Show(LaptopApps.Map.Index);
+                        LaptopWindows.Show(TbmApps.Map.Index);
                         screenUser.PlayerUI.windowManager.Open(XUiC_TbmLaptop.Group, true);
                         Say("Laptop opened on the terminal map. Close the console (F1) to use it.");
                         return;
