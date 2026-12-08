@@ -20,8 +20,6 @@ namespace TunnelBoringMod
         private const int Tabs = 6;
         private static readonly string[] TabNames = { "PLANS", "CARRIERS", "DRONES", "SURVEYS", "SYSTEM SETTINGS", "EVERYTHING DEPLOYED" };
         private LaptopDesktopUi desk;           // the desktop: icons, start menu, context menus
-        private readonly MapApp mapApp = new MapApp();   // the terminal map app
-        private TerminalMap map { get { return mapApp.Terminal; } }
         /// <summary>The laptop window as the host of its apps, null until it is built.</summary>
         internal static ILaptopHost CurrentHost { get { return current; } }
 
@@ -266,7 +264,6 @@ namespace TunnelBoringMod
                 RefreshBindings();
             });
             wins = new LaptopWindowsUi(this, xui, desk);
-            mapApp.Init(this);
             current = this;
             var cog = PanelIcons.Cog();
             for (var n = 1; n <= 3; n++)
@@ -332,7 +329,6 @@ namespace TunnelBoringMod
             }
 
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app
-            mapApp.Update();
 
             foreach (var ui in Laptop.Uis)
             {
@@ -420,10 +416,6 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (mapApp.Binding(bindingName, ref value))
-            {
-                return true;
-            }
 
             return base.GetBindingValueInternal(ref value, bindingName);
         }

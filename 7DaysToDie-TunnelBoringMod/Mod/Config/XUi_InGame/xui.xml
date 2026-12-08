@@ -27,6 +27,9 @@
 		<window_group name="tbmEverything">
 			<window name="windowTbmEverything" />
 		</window_group>
+		<window_group name="tbmMap">
+			<window name="windowTbmMap" />
+		</window_group>
 		<window_group name="tbmUnit" defaultselected="btnUnitClose">
 			<window name="windowTbmUnit" />
 		</window_group>

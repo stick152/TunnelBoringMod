@@ -9,7 +9,7 @@ namespace TunnelBoringMod
         public static readonly LaptopApp Carriers = new LaptopApp("carriers", "CARRIERS", "CARRIERS", 880f, 704f, true) { WindowName = "windowTbmCarriers", GroupName = "tbmCarriers" };
         public static readonly LaptopApp Drones = new LaptopApp("drones", "DRONES", "DRONES", 720f, 544f, false) { WindowName = "windowTbmDrones", GroupName = "tbmDrones" };
         public static readonly LaptopApp Surveys = new LaptopApp("surveys", "SURVEYS", "SURVEYS", 720f, 544f, false) { WindowName = "windowTbmSurveys", GroupName = "tbmSurveys" };
-        public static readonly LaptopApp Map = new LaptopApp("map", "MAP", "TERMINAL MAP", 780f, 560f, true);
+        public static readonly LaptopApp Map = new LaptopApp("map", "MAP", "TERMINAL MAP", 780f, 560f, true) { WindowName = "windowTbmMap", GroupName = "tbmMap" };
         public static readonly LaptopApp Shafts = new LaptopApp("shafts", "SHAFTS", "SHAFT DIGGERS", 880f, 704f, true) { WindowName = "windowTbmShafts", GroupName = "tbmShafts" };
         /// <summary>The desktop icon that opens the game's own map: no window of its own.</summary>
         public static readonly LaptopApp GameMap = new LaptopApp("gamemap", "GAME MAP", "GAME MAP", 0f, 0f, false, false);
