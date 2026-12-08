@@ -2,8 +2,8 @@
 
     <PropertyGroup>
         <TargetFramework>net48</TargetFramework>
-        <AssemblyName>TbmKernel</AssemblyName>
-        <RootNamespace>TbmKernel</RootNamespace>
+        <AssemblyName>FieldbookCore</AssemblyName>
+        <RootNamespace>FieldbookCore</RootNamespace>
         <LangVersion>latest</LangVersion>
         <Nullable>disable</Nullable>
         <ImplicitUsings>disable</ImplicitUsings>
@@ -16,7 +16,7 @@
     <PropertyGroup>
         <GamePath Condition="'$(GamePath)' == ''">D:\SteamLibrary\steamapps\common\7 Days To Die</GamePath>
         <ManagedPath>$(GamePath)\7DaysToDie_Data\Managed</ManagedPath>
-        <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\TbmKernel</ModsDeployPath>
+        <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\FieldbookCore</ModsDeployPath>
         <DeployMod Condition="'$(DeployMod)' == ''">true</DeployMod>
     </PropertyGroup>
 
@@ -49,7 +49,7 @@
         <Copy SourceFiles="@(ModContent)" DestinationFiles="@(ModContent->'$(ModsDeployPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDeployPath)"/>
         <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ModsDeployPath)" Condition="Exists('$(TargetDir)$(TargetName).pdb')"/>
-        <Message Importance="high" Text="Deployed TbmKernel to $(ModsDeployPath)"/>
+        <Message Importance="high" Text="Deployed FieldbookCore to $(ModsDeployPath)"/>
     </Target>
 
 </Project>

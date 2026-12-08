@@ -41,9 +41,9 @@
         <Reference Include="0Harmony"><HintPath>$(GamePath)\Mods\0_TFP_Harmony\0Harmony.dll</HintPath><Private>false</Private></Reference>
     </ItemGroup>
 
-    <!-- The kernel is a separate mod; this one binds to it and never ships a copy of TbmKernel.dll (Private=false). -->
+    <!-- The kernel is a separate mod; this one binds to it and never ships a copy of FieldbookCore.dll (Private=false). -->
     <ItemGroup>
-        <ProjectReference Include="..\TbmKernel\TbmKernel.csproj"><Private>false</Private></ProjectReference>
+        <ProjectReference Include="..\FieldbookCore\FieldbookCore.csproj"><Private>false</Private></ProjectReference>
     </ItemGroup>
 
     <!-- Mod content (ModInfo.xml, Config/*.xml, Resources/) is copied next to the DLL on deploy. -->
@@ -63,7 +63,7 @@
 
     <!-- A stray kernel copy in this mod's folder fails silently in the game (see Documentation/Roadmap/Kernel.md), so refuse to leave one. -->
     <Target Name="NoStrayKernel" AfterTargets="DeployMod" Condition="'$(DeployMod)' == 'true'">
-        <Error Condition="Exists('$(ModsDeployPath)\TbmKernel.dll')" Text="TbmKernel.dll is in $(ModsDeployPath). Only the TbmKernel mod folder may hold it; delete it from this folder."/>
+        <Error Condition="Exists('$(ModsDeployPath)\FieldbookCore.dll')" Text="FieldbookCore.dll is in $(ModsDeployPath). Only the FieldbookCore mod folder may hold it; delete it from this folder."/>
     </Target>
 
 </Project>

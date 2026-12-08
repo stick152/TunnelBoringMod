@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>
     /// One mod's settings file in the user data folder: a line per setting, <c>key TAB integer</c>. The mod owns its values and registers each with a

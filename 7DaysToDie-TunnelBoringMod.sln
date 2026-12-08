@@ -2,7 +2,7 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "7DaysToDie-TunnelBoringMod", "7DaysToDie-TunnelBoringMod\7DaysToDie-TunnelBoringMod.csproj", "{C6189A06-2A27-481D-9860-D218FB0BA79A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TbmKernel", "TbmKernel\TbmKernel.csproj", "{FED53D77-DA26-4B84-BB77-D99FD24F60FB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FieldbookCore", "FieldbookCore\FieldbookCore.csproj", "{FED53D77-DA26-4B84-BB77-D99FD24F60FB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

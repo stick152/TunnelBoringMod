@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Text;
 using HarmonyLib;
 
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>
     /// The shared core every child mod binds to. It lives in exactly one DLL, in the kernel mod's own folder; a child references it with copy-local off and
@@ -13,7 +13,7 @@ namespace TbmKernel
     /// </summary>
     public static class Kernel
     {
-        public const string ModId = "TbmKernel";
+        public const string ModId = "FieldbookCore";
 
         // A property, never a const: a const is baked into the child at compile time and could not detect a mismatch.
         // Major changes when a child built against the old one would break; minor when members are only added.
@@ -63,13 +63,13 @@ namespace TbmKernel
             return mod != null ? mod.Name : "(none)";
         }
 
-        /// <summary>How many loaded mod assemblies are called TbmKernel. More than one means a child wrongly ships a copy.</summary>
+        /// <summary>How many loaded mod assemblies are called FieldbookCore. More than one means a child wrongly ships a copy.</summary>
         internal static int CountKernelAssemblies()
         {
             var n = 0;
             foreach (var asm in ModManager.GetLoadedAssemblies())
             {
-                if (asm.GetName().Name == "TbmKernel")
+                if (asm.GetName().Name == "FieldbookCore")
                 {
                     n++;
                 }
@@ -85,7 +85,7 @@ namespace TbmKernel
             sb.Append(", loaded from mod '").Append(OwnerMod()).Append("', kernel assemblies loaded: ").Append(CountKernelAssemblies()).Append('\n');
             if (OwnerMod() != ModId || CountKernelAssemblies() != 1)
             {
-                sb.Append("WARNING: a mod other than TbmKernel ships a TbmKernel.dll. Children must not carry a copy; remove it.\n");
+                sb.Append("WARNING: a mod other than FieldbookCore ships a FieldbookCore.dll. Children must not carry a copy; remove it.\n");
             }
 
             sb.Append("Children registered: ").Append(children.Count).Append('\n');
@@ -108,32 +108,32 @@ namespace TbmKernel
             // Can run twice if a stray copy of this DLL sits in another mod's folder (each folder's InitMod finds it); do the work once.
             if (started)
             {
-                Log.Warning("[" + Kernel.ModId + "] InitMod ran again from " + modInstance.Path + ": a second copy of TbmKernel.dll is installed.");
+                Log.Warning("[" + Kernel.ModId + "] InitMod ran again from " + modInstance.Path + ": a second copy of FieldbookCore.dll is installed.");
                 return;
             }
 
             started = true;
             Log.Out("[" + Kernel.ModId + "] Loading v" + modInstance.Version + " (api " + Kernel.ApiVersion + ") from " + modInstance.Path);
-            new Harmony("com.edwar.tbmkernel").PatchAll(typeof(Kernel).Assembly);
+            new Harmony("com.edwar.fieldbookcore").PatchAll(typeof(Kernel).Assembly);
             if (Kernel.OwnerMod() != Kernel.ModId || Kernel.CountKernelAssemblies() != 1)
             {
-                Log.Error("[" + Kernel.ModId + "] A mod other than TbmKernel ships a TbmKernel.dll (" + Kernel.OwnerMod() + "). Children registered with the wrong copy may be lost.");
+                Log.Error("[" + Kernel.ModId + "] A mod other than FieldbookCore ships a FieldbookCore.dll (" + Kernel.OwnerMod() + "). Children registered with the wrong copy may be lost.");
             }
 
             Log.Out("[" + Kernel.ModId + "] Loaded. Harmony patches applied.");
         }
     }
 
-    /// <summary>F1 console: "tbmk" reports the kernel version, which children registered, and warns about a stray copy of the kernel.</summary>
+    /// <summary>F1 console: "fbc" reports the kernel version, which children registered, and warns about a stray copy of the kernel.</summary>
     public class ConsoleCmdTbmk : ConsoleCmdAbstract
     {
         public override bool IsExecuteOnClient => true;
 
-        public override string[] getCommands() => new[] { "tbmk" };
+        public override string[] getCommands() => new[] { "fbc" };
 
         public override string getDescription() => "The TBM kernel: version, installed child mods, and a check for a stray copy of the kernel.";
 
-        public override string getHelp() => "tbmk  - report the kernel version, the registered child mods, and any stray kernel DLL";
+        public override string getHelp() => "fbc  - report the kernel version, the registered child mods, and any stray kernel DLL";
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
         {

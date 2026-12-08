@@ -10,7 +10,7 @@
   (-RunAutomation is stubbed out in the retail build; it only logs "Disabled for this build type".)
 
   Mods are linked into <dir>\Mods as junctions to the deployed copies in
-  %APPDATA%\7DaysToDie\Mods (TunnelBoringMod and TbmKernel), so a normal
+  %APPDATA%\7DaysToDie\Mods (TunnelBoringMod and FieldbookCore), so a normal
   `dotnet build -c Release` is picked up by the sandbox with no extra step.
   Harmony comes from <game>\Mods\0_TFP_Harmony, which the game loads on its own.
 
@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 $game    = 'D:\SteamLibrary\steamapps\common\7 Days To Die'
 $exe     = Join-Path $game '7DaysToDie.exe'
 $deploy  = Join-Path $env:APPDATA '7DaysToDie\Mods'
-$mods    = 'TunnelBoringMod', 'TbmKernel'
+$mods    = 'TunnelBoringMod', 'FieldbookCore'
 $repo    = Split-Path -Parent $PSScriptRoot
 
 if (-not (Test-Path $exe)) { throw "Game not found: $exe" }

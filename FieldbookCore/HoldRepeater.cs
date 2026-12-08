@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>
     /// Click-and-hold on the arrows of the mod's number steppers, for every window and app that has them (the carrier panel, the diggers panel, the laptop's

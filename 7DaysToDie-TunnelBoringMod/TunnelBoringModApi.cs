@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using HarmonyLib;
-using TbmKernel;
+using FieldbookCore;
 
 namespace TunnelBoringMod
 {
@@ -15,7 +15,7 @@ namespace TunnelBoringMod
             // so Start (which holds every kernel call) must be a separate method for this check to get the chance to refuse.
             if (!Kernel.IsCompatible(1))
             {
-                Log.Error($"[{ModId}] NOT starting: this build needs TbmKernel api 1.x, found {Kernel.ApiVersion}. Update the TbmKernel mod.");
+                Log.Error($"[{ModId}] NOT starting: this build needs FieldbookCore api 1.x, found {Kernel.ApiVersion}. Update the FieldbookCore mod.");
                 return;
             }
 

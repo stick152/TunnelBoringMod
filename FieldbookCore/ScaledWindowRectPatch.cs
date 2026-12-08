@@ -1,7 +1,7 @@
 using HarmonyLib;
 using UnityEngine;
 
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>
     /// The game works out a view's rectangle (<c>XUiView.GetXUiRect</c>) by adding up the local positions of its parents, which is only right while no

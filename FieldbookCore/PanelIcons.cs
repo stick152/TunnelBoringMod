@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>Icons drawn in code for the panels and the laptop (shared, so the on-device terminal does not reach into the laptop).</summary>
     public static class PanelIcons
@@ -9,7 +9,7 @@ namespace TbmKernel
         public static Texture2D Cog()
         {
             const int n = 48;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "TbmKernel.Cog" };
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "FieldbookCore.Cog" };
             var px = new Color32[n * n];
             var light = new Color32(232, 226, 212, 255);
             var none = new Color32(0, 0, 0, 0);

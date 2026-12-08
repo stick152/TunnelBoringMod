@@ -1,4 +1,4 @@
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>
     /// A log writer that puts a mod's tag in front of every line, so code that moves between mods does not name a mod. Each child makes one

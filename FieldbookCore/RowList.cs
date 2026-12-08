@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>
     /// A list of clickable rows for a laptop app, so each app does not hand-copy rows in XML and text blobs with Previous and Next buttons.

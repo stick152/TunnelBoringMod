@@ -78,7 +78,7 @@ Window layout is XML (mod `Config/XUi_InGame/windows.xml` + `xui.xml` appends) w
 - **Sandbox launch:** `pwsh Scripts\launch-sandbox.ps1` starts the game in an isolated user-data folder (default `%USERPROFILE%\TbmSandbox`)
   and auto-loads that sandbox's last save. It uses the game's own launch arguments `-UserDataFolder=<dir>/`, `-quick-continue` (loads the
   last save via `<save>\gameOptions.sdf`; not passed until the sandbox has a save) and `-skipintro`. Mods load from `<dir>\Mods`, so the
-  script junctions the deployed `TunnelBoringMod` and `TbmKernel` folders (from `%APPDATA%\7DaysToDie\Mods`) into it; a normal build is
+  script junctions the deployed `TunnelBoringMod` and `FieldbookCore` folders (from `%APPDATA%\7DaysToDie\Mods`) into it; a normal build is
   picked up with no copy step. Options: `-Build` (run `dotnet build -c Release` first), `-NoContinue` (stop at the main menu),
   `-ExtraMods <folder>,...` (junction other mods, each folder holding `ModInfo.xml`), `-Sandbox <dir>`, `-Extra <game args>`.
   `-RunAutomation` is stubbed out in the retail build ("Disabled for this build type"), so quick-continue is the only auto-load.

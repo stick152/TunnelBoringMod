@@ -1,4 +1,4 @@
-namespace TbmKernel
+namespace FieldbookCore
 {
     /// <summary>Which machine panel is asking its host a question.</summary>
     public enum PanelKind
