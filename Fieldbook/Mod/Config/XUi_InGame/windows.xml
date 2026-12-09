@@ -3,7 +3,7 @@
 		<window name="windowFbLaptop" width="720" height="606" pos="-360, 300" controller="Fieldbook.FbLaptop, Fieldbook" anchor="Center" depth="15" cursor_area="true">
 			<sprite globalopacitymod="0" name="fitRef" depth="0" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,1" type="sliced" />
 				<rect name="grpDesktop" depth="2" pos="0,0" width="720" height="606">
-					<label name="offLabel" depth="4" pos="-26,-300" width="774" height="30" font_size="20" color="150,150,150,255" justify="center" text="Click to turn on" visible="{tbmoff}" />
+					<label name="offLabel" depth="4" pos="-26,-300" width="774" height="30" font_size="20" color="150,150,150,255" justify="center" text="{tbmofftext}" visible="{tbmoff}" />
 					<texture name="gridTex" depth="2" pos="-18,-8" width="644" height="576" visible="{tbmgrid}" />
 					<sprite globalopacitymod="0" name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,160,255,255" type="sliced" on_press="true" />
 					<rect name="grpIc0" depth="3" pos="14,-42" width="84" height="64">
@@ -187,6 +187,7 @@
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim11}" />
 					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit11}" />
 				</rect>
+				<label name="barBat" depth="3" pos="470,-9" width="82" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmbat}" />
 				<label name="barHead" depth="3" pos="556,-9" width="74" height="18" font_size="14" color="214,160,40,255" justify="right" text="{tbmhead}" />
 				<label name="barClock" depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
 				<sprite globalopacitymod="0" name="btnClockHit" depth="6" pos="630,0" width="140" height="29" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />

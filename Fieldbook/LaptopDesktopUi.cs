@@ -52,6 +52,12 @@ namespace Fieldbook
                 {
                     if (LaptopDesktop.Off)
                     {
+                        if (LaptopPower.BootFault() != null)
+                        {
+                            refresh(); // it will not boot: the screen says why
+                            return;
+                        }
+
                         LaptopDesktop.Off = false; // a click on the dark screen switches the laptop on
                         refresh();
                         return;

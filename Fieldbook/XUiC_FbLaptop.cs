@@ -228,7 +228,7 @@ namespace Fieldbook
             LaptopHud.HideBelt(xui, true);
             LaptopDesktop.StartOpen = false;
             LaptopDesktop.CtxKind = 0;
-            LaptopDesktop.Off = false;
+            LaptopDesktop.Off = LaptopPower.BootFault() != null; // no battery (or a flat one): it opens dark, with the reason on the screen
             var wm = xui.playerUI.windowManager;
             foreach (var app in Laptop.All)
             {
@@ -246,6 +246,7 @@ namespace Fieldbook
         {
             base.OnClose();
             LaptopHud.HideBelt(xui, false);
+            LaptopPower.Save();
             var wm = xui.playerUI.windowManager;
             foreach (var app in Laptop.All)
             {
@@ -270,6 +271,7 @@ namespace Fieldbook
             }
 
             LaptopHud.HideBelt(xui, true);
+            LaptopPower.Tick(_dt);
             LaptopZoom.Tick(xui, Laptop.ZoomBlocked);
             Laptop.ZoomBlocked = false;
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app

@@ -33,6 +33,12 @@ namespace Fieldbook
                 case "tbmhead":
                     value = Heading();
                     return true;
+                case "tbmbat":
+                    value = LaptopPower.TrayText();
+                    return true;
+                case "tbmofftext":
+                    value = LaptopPower.OffText();
+                    return true;
                 case "tbmon":
                     value = LaptopDesktop.Off ? "false" : "true";
                     return true;

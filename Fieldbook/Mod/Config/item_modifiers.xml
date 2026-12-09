@@ -1,0 +1,13 @@
+<configs>
+	<append xpath="/item_modifiers">
+		<!-- The laptop's battery. Stands in for the car battery (same icon, same quality tiers); its charge is kept in UseTimes like the game's batteries (see LaptopPower). One per laptop. -->
+		<item_modifier name="modFbBattery" installable_tags="fbLaptop" modifier_tags="fbBattery" type="mod">
+			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
+			<property name="CustomIcon" value="carBattery"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="modFbBatteryDesc"/>
+			<property name="MaxModsAllowed" value="1"/>
+			<property name="Weight" value="40"/>
+		</item_modifier>
+	</append>
+</configs>

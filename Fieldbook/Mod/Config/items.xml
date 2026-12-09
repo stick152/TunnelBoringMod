@@ -19,7 +19,7 @@
 			</property>
 			<!-- Slots for software and upgrade modifiers (see item_modifiers.xml) -->
 			<effect_group>
-				<passive_effect name="ModSlots" operation="base_set" value="3"/>
+				<passive_effect name="ModSlots" operation="base_set" value="4"/>
 			</effect_group>
 		</item>
 	</append>

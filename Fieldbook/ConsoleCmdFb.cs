@@ -17,7 +17,7 @@ namespace Fieldbook
 
         public override string getHelp()
         {
-            return "fb laptop ...: the held laptop's placement (see HeldLaptop.Set).";
+            return "fb laptop ...: the held laptop's placement (see HeldLaptop.Set). fb battery [percent]: the held laptop's battery, or set its charge.";
         }
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
@@ -27,6 +27,12 @@ namespace Fieldbook
                 var text = LaptopLayout.Dump();
                 Fb.Log.Out(text); // the in-game console cannot be copied from: the line is in the log too
                 SdtdConsole.Instance.Output(text);
+                return;
+            }
+
+            if (_params.Count > 0 && _params[0].ToLowerInvariant() == "battery")
+            {
+                SdtdConsole.Instance.Output(LaptopPower.Console(_params.ToArray()));
                 return;
             }
 
