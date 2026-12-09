@@ -65,7 +65,6 @@ namespace TunnelBoringMod
             {
                 ProjectRecords.SelectPlan(plan);
                 RoutePreview.Clear(); // the proposals on show belonged to the plan before
-                RouteMap.Invalidate();
             }
         }
 
@@ -85,7 +84,6 @@ namespace TunnelBoringMod
                 }
 
                 ProjectRecords.SelectPlan(ProjectRecords.Plans[n]);
-                RouteMap.Invalidate();
             });
             planRows.Wire(host.Controller, () => { planRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             planRows.Refresh();
@@ -273,7 +271,6 @@ namespace TunnelBoringMod
 
             RoutePreview.Select((RoutePreview.Active + 1) % count);
             Say(RoutePreview.Alts[RoutePreview.Active].Summary);
-            RouteMap.Invalidate();
         }
 
         /// <summary>After a change in the Plans app: reload the rows, the name field, the captions.</summary>

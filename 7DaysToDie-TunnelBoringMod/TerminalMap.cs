@@ -134,7 +134,6 @@ namespace TunnelBoringMod
         {
             CancelPlacing();
             what();
-            RouteMap.Invalidate();
             overlay = true;
             RefreshSide();
         }
@@ -225,7 +224,6 @@ namespace TunnelBoringMod
             }
 
             PlanActions.ShowAssigned(p); // a plan with a route chosen shows that route only
-            RouteMap.Invalidate();
             overlay = true;
             RefreshSide();
         }
@@ -261,7 +259,6 @@ namespace TunnelBoringMod
             }
 
             Survey.Clear();
-            RouteMap.Invalidate();
         }
 
         /// <summary>The next click on the map sets a new START (or END) for a plan that is already there. Its routes and survey are for the old place, so they go.</summary>
@@ -569,6 +566,8 @@ namespace TunnelBoringMod
 
             if (dirty || Time.time - repaintAt > 1f)
             {
+                Survey.Follow(ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd)); // the survey shown is the one of the plan in view
+                RoutePreview.Refresh(); // the carrier moved or finished since the queue was last walked
                 Paint();
             }
             else if (overlay)
@@ -1126,7 +1125,6 @@ namespace TunnelBoringMod
 
                     placePlan = ProjectRecords.NewPlan(block);
                     placing = 2;
-                    RouteMap.Invalidate();
                     note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
                 });
                 AddItem("Centre the map here", () => CenterOn(at.x, at.y, scale * H * 0.9f));
@@ -1253,7 +1251,6 @@ namespace TunnelBoringMod
 
             Survey.Clear();
             note = plan.Name + " " + (dragStart ? "START" : "END") + " moved. PLAN ROUTE works out the routes again.";
-            RouteMap.Invalidate();
             overlay = true;
         }
 
@@ -1344,7 +1341,6 @@ namespace TunnelBoringMod
             {
                 placePlan = ProjectRecords.NewPlan(at);
                 placing = 2;
-                RouteMap.Invalidate();
                 note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
                 overlay = true;
             }
@@ -1369,7 +1365,6 @@ namespace TunnelBoringMod
                 note = placePlan.Name + " moved. PLAN ROUTE works out the routes again.";
                 placing = 0;
                 placePlan = null;
-                RouteMap.Invalidate();
                 overlay = true;
             }
             else if (placing == 2 && placePlan != null)
@@ -1378,7 +1373,6 @@ namespace TunnelBoringMod
                 note = placePlan.Name + " placed. PLAN ROUTE works out the routes.";
                 placing = 0;
                 placePlan = null;
-                RouteMap.Invalidate();
                 overlay = true;
             }
             else

@@ -3,7 +3,7 @@ using Audio;
 
 namespace TunnelBoringMod
 {
-    /// <summary>What a plan can be told to do (route it, send it to a carrier, survey it), whichever surface asks: the terminal map, the Plans and Surveys apps, or the game map popup.</summary>
+    /// <summary>What a plan can be told to do (route it, send it to a carrier, survey it), whichever surface asks: the terminal map, the Plans and Surveys apps.</summary>
     internal static class PlanActions
     {
         /// <summary>USE ROUTE: the proposal on show becomes the queue of the carrier standing at the plan's START, ready to Start from the TBM window.</summary>
@@ -45,7 +45,6 @@ namespace TunnelBoringMod
                 ProjectRecords.ChoosePlan(plan);
                 RoutePreview.ShowAssigned(plan.Start, program, RoutePreview.Height); // the other proposals go: a new PLAN ROUTE is needed to change it
                 StartMarker.Sync(player);
-                RouteMap.Invalidate();
                 GameManager.ShowTooltip(player, plan.Name + ": no carrier at the START yet. The route is saved and the START is marked on the compass and the map. Place a carrier within 6 m of it.");
                 return;
             }
@@ -61,7 +60,6 @@ namespace TunnelBoringMod
             ProjectRecords.SetPlanRoute(plan, program, "");
             ProjectRecords.ChoosePlan(plan);
             RoutePreview.Set(best.entityId, program);
-            RouteMap.Invalidate();
             Tbm.Log.Out($"{plan.Name} sent to carrier {best.entityId}: {chosenName} {program}");
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
         }
@@ -78,7 +76,6 @@ namespace TunnelBoringMod
             if (p != null && p.HasEnd && !string.IsNullOrEmpty(p.Route) && !RoutePreview.Has && !Started(p))
             {
                 RoutePreview.ShowAssigned(p.Start, p.Route, RoutePreview.Height);
-                RouteMap.Invalidate();
             }
         }
 
@@ -154,7 +151,6 @@ namespace TunnelBoringMod
             }
 
             GameManager.ShowTooltip(player, Survey.Read(plan, tier) + cost + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh (and pays again).");
-            RouteMap.Invalidate();
         }
 
         /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
@@ -237,7 +233,6 @@ namespace TunnelBoringMod
 
             RoutePreview.Select(0);
             GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Press . or , (or NEXT ROUTE) to choose, then USE ROUTE.");
-            RouteMap.Invalidate();
         }
     }
 }

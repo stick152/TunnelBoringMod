@@ -23,7 +23,6 @@ namespace TunnelBoringMod
                    "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining, :dw/:di/:ds door);\n" +
                    "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
                    "tbm survey cost on|off / tier 1|2 - survey costs paper (and gunpowder for the deep one); free for testing / the deepest survey on offer\n" +
-                   "tbm map on|off      - the mod's map layer shows only while you ride a carrier; 'on' forces it (testing), 'off' goes back to the rule\n" +
                    "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
                    "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
                    "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
@@ -387,21 +386,6 @@ namespace TunnelBoringMod
                         Say("Laptop opened on the terminal map. Close the console (F1) to use it.");
                         return;
                     }
-
-                case "map":
-                    TbmMode.Forced = _params.Count > 1 && _params[1].ToLowerInvariant() == "on";
-                    Say("The mod's map layer is " + (TbmMode.Forced ? "forced on" : "on only while you ride a carrier") + ".");
-                    if (TbmMode.Forced)
-                    {
-                        var mapper = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
-                        if (mapper != null)
-                        {
-                            LocalPlayerUI.GetUIForPlayer(mapper).windowManager.Close("console"); // the console would keep the map from showing
-                            XUiC_WindowSelector.OpenSelectorAndWindow(mapper, "map");
-                        }
-                    }
-
-                    return;
 
                 case "diggers":
                     if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)

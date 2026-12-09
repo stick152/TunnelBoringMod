@@ -37,8 +37,6 @@ namespace TunnelBoringMod
             }
 
             var vehicle = __instance.AttachedToEntity as EntityVehicle;
-            var remote = (EntityVehicle)null; // the map opens a carrier's window itself (CarrierMarks.Tick), as this update does not see the keys there
-
             if (!CarrierInfo.IsCarrier(vehicle))
             {
                 return;
@@ -62,9 +60,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (remote == null && ui.windowManager.IsModalWindowOpen())
+            if (ui.windowManager.IsModalWindowOpen())
             {
-                return; // the map is itself a modal window, which must not stop the remote window
+                return; // another modal window is open
             }
 
             LaptopLink.OpenCarrierPanel(__instance, vehicle.entityId);

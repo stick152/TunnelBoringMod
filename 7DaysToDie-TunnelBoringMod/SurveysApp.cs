@@ -31,7 +31,6 @@ namespace TunnelBoringMod
                 if (n >= 0 && n < list.Count)
                 {
                     ProjectRecords.SelectPlan(list[n]);
-                    RouteMap.Invalidate();
                 }
             });
             surveyRows.Wire(host.Controller, () => { surveyRows.Refresh(); host.Captions(); host.RefreshBindings(); });
@@ -49,7 +48,6 @@ namespace TunnelBoringMod
                 {
                     Survey.Forget(plan);
                     Survey.DropEarlier(plan.Id);
-                    RouteMap.Invalidate();
                     host.Say("Survey of " + plan.Name + " deleted.");
                     PlansApp.RereadActive();
                     surveyRows.Refresh();

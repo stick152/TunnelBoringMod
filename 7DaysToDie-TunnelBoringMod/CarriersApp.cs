@@ -8,7 +8,7 @@ namespace TunnelBoringMod
     /// <summary>The Carriers app of the laptop: the list of carriers in the world, the carrier panel inside its window, and the note about carriers too far away to be loaded.</summary>
     internal sealed class CarriersApp : LaptopAppUi
     {
-        /// <summary>The chosen row (an index into the carriers in the world). Static: the terminal map and the game map choose a carrier before the laptop is open.</summary>
+        /// <summary>The chosen row (an index into the carriers in the world). Static: the terminal map chooses a carrier before the laptop is open.</summary>
         public static int Sel;
 
         private RowList carRows;

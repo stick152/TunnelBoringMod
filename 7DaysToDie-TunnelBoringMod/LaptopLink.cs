@@ -20,7 +20,7 @@ namespace TunnelBoringMod
             Laptop.Open("carriers", entityId, player);
         }
 
-        /// <summary>The Shafts app with this digger chosen. From the laptop itself (the terminal map) it just fronts the app; from the game map it opens the laptop first.</summary>
+        /// <summary>The Shafts app with this digger chosen. It fronts the app (from outside the laptop it opens the laptop first).</summary>
         public static void ShowDigger(int diggerId, EntityPlayerLocal player = null)
         {
             Laptop.Open("shafts", diggerId, player);

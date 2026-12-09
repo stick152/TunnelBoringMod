@@ -336,11 +336,8 @@ namespace TunnelBoringMod
                     return; // in the laptop it is our own map app, not the game's
                 }
 
-                if (!RouteMap.OpenAt(xui, RecSelected()))
-                {
-                    status = "Nothing is recorded in that project yet, or the records live on the host.";
-                    RefreshBindings();
-                }
+                status = RecSelected() == null || !MapShared.ProjectBounds(RecSelected(), out mx, out mz, out extent) ? "Nothing is recorded in that project yet, or the records live on the host." : "The map is in the laptop: open it from there.";
+                RefreshBindings();
             });
             Hook("btnRNewer", () => { recPage = Math.Max(0, recPage - 1); RefreshBindings(); });
             Hook("btnROlder", () => { recPage++; RefreshBindings(); });

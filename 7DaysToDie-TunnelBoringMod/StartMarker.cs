@@ -47,7 +47,6 @@ namespace TunnelBoringMod
                     ProjectRecords.ChoosePlan(plan);
                     CarrierQueue.Queue(carrier.entityId, program);
                     RoutePreview.Set(carrier.entityId, program);
-                    RouteMap.Invalidate();
                     Tbm.Log.Out($"{plan.Name} waiting at its START went to carrier {carrier.entityId}");
                     GameManager.ShowTooltip(me, plan.Name + " is on the queue of the carrier at its START. Open the TBM window at the carrier to check and start it.");
                 }

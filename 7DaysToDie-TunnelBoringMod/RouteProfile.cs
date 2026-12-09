@@ -7,11 +7,8 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The route profile (long section), shown by the game's own map: while it is on, the map view sits in a blank corner of the world map
-    /// where a profile image is laid out, east for chainage along the route and north for elevation (stretched), so the map's pan, zoom,
-    /// mouse, keyboard and controller work on it. It draws the ground (from the chunk where one is loaded, else from the world heightmap),
-    /// the bedrock layer, the floor and roof the machine cut, the cover over the roof (thin cover in red) and the grade of each slope.
-    /// Home turns it on and off, Period and Comma step to the next and previous route, End switches between the depth and length views (F8 to F10 are the game's own FPS and screenshot keys).
+    /// The route profile (long section), drawn into a pixel buffer for the terminal map's side view: the ground (from the chunk where one is loaded, else from the
+    /// world heightmap), the bedrock layer, the floor and roof the machine cut, the cover over the roof (thin cover in red) and the grade of each slope.
     /// </summary>
     public static class RouteProfile
     {
@@ -20,32 +17,15 @@ namespace TunnelBoringMod
         private const int MarginL = 120, MarginR = 120, MarginB = 110, MarginT = 120;
         private const int TextScale = 3;
 
-        private static bool active;
-        private static string alignId = "";
-        private static string builtSig = "";
-        private static int framedLength;
-        private static float nextLive;
-        private static Vector2 savedMid;
-        private static float savedZoom;
-        private static GameObject root;
-        private static UITexture widget;
-        private static Texture2D texture;
-        private static double x0, z0;         // world position of the image's bottom-left corner
         private static int w, h, exag = 4, mpp = 1, length;
         private static float[] surface = new float[0];
         private static int[] floor = new int[0];
         private static bool[] has = new bool[0];
         private static int[] cellHeight = new int[0]; // tunnel height at each chainage, 0 where the records do not say
         private static int[] cellX = new int[0], cellZ = new int[0]; // where each chainage is, for finding the carrier on the profile
-        private static GameObject carrierRoot;
-        private static UITexture carrierWidget;
-        private static Texture2D carrierTex;
         private static int[] colOf = new int[0];   // the column of the image each chainage is drawn in
         private static int viewChoice;       // 0: the route decides (depth view when it doubles back), 1: length view, 2: depth view
         private static bool depthShown;
-        private static readonly MethodInfo CursorToWorld = AccessTools.Method(typeof(XUiC_MapArea), "screenPosToWorldPos");
-
-        public static bool Active { get { return active; } }
 
         private static readonly Dictionary<char, string> Glyphs = new Dictionary<char, string>
         {
@@ -54,12 +34,6 @@ namespace TunnelBoringMod
             { '8', "111101111101111" }, { '9', "111101111001111" }, { '+', "000010111010000" }, { '-', "000000111000000" },
             { '%', "101001010100101" }, { '.', "000000000000010" }, { 'm', "000111111101101" },
         };
-
-        private static bool PopupOpen(XUiC_MapArea area)
-        {
-            var win = area.xui.GetWindow("mapAreaEnterWaypointName");
-            return win != null && win.IsVisible;
-        }
 
         /// <summary>The routes that have something recorded, in the order of the records.</summary>
         private static List<Alignment> Routes()
@@ -80,132 +54,6 @@ namespace TunnelBoringMod
             }
 
             return list;
-        }
-
-        public static string CurrentId { get { return active ? alignId : ""; } }
-
-        /// <summary>The built routes of the plan on show, for the plan card.</summary>
-        public static List<Alignment> BuiltRoutes()
-        {
-            return Routes().FindAll(a => a.Id != RoutePreview.Id);
-        }
-
-        /// <summary>Key handling while the map shows: Home toggles the profile, Period and Comma step through the routes, End switches the view.</summary>
-        public static void Keys(XUiC_MapArea area)
-        {
-            if (PopupOpen(area))
-            {
-                return;
-            }
-
-            if (Input.GetKeyDown(KeyCode.Home))
-            {
-                var hovered = RouteInfo.Hovered;
-                if (!active && hovered != null && hovered != ProjectRecords.ActivePlan)
-                {
-                    ProjectRecords.SelectPlan(hovered); // the plan under the cursor is the one to look at
-                    RoutePreview.Clear();               // the proposals on show belonged to the other plan
-                    RouteMap.Invalidate();
-                }
-
-                Toggle(area);
-            }
-            else if ((active || RoutePreview.Alts.Count > 1) && Input.GetKeyDown(KeyCode.Period))
-            {
-                Next(area, 1);
-            }
-            else if ((active || RoutePreview.Alts.Count > 1) && Input.GetKeyDown(KeyCode.Comma))
-            {
-                Next(area, -1);
-            }
-            else if (active && Input.GetKeyDown(KeyCode.End))
-            {
-                ToggleView(area);
-            }
-        }
-
-        /// <summary>Plan view to profile and back (the map menu's TBM PROFILE / TBM PLAN, also Home).</summary>
-        public static void Toggle(XUiC_MapArea area)
-        {
-            if (active)
-            {
-                Leave(area);
-            }
-            else
-            {
-                Enter(area, null);
-            }
-        }
-
-        /// <summary>Length view (along the tunnel) and depth view (along the ground, loops one under the other); the map menu's TBM DEPTH / TBM LENGTH, also End.</summary>
-        public static void ToggleView(XUiC_MapArea area)
-        {
-            viewChoice = depthShown ? 1 : 2;
-            if (active)
-            {
-                Enter(area, alignId);
-            }
-            else
-            {
-                Enter(area, null); // from the plan this opens the profile, in the view chosen
-            }
-        }
-
-        public static bool DepthView { get { return depthShown; } }
-
-        /// <summary>The profile of the next route (the map menu's NEXT ROUTE, also Period); from the plan it opens the profile of the newest route.</summary>
-        public static void Next(XUiC_MapArea area)
-        {
-            Next(area, 1);
-        }
-
-        public static void Next(XUiC_MapArea area, int step)
-        {
-            // proposals for a plan: stepping goes through them first (on the plan, round and round; on the side view, then on to the other routes)
-            var count = RoutePreview.Alts.Count;
-            if (RoutePreview.Proposal && count > 1 && (!active || alignId == RoutePreview.Id))
-            {
-                var to = RoutePreview.Active + step;
-                if (!active || (to >= 0 && to < count))
-                {
-                    RoutePreview.Select(((to % count) + count) % count);
-                    GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, RoutePreview.Alts[RoutePreview.Active].Summary);
-                    if (active)
-                    {
-                        Enter(area, RoutePreview.Id);
-                    }
-
-                    return;
-                }
-            }
-
-            if (!active)
-            {
-                Enter(area, null);
-                return;
-            }
-
-            var routes = Routes();
-            if (routes.Count > 0)
-            {
-                var at = routes.FindIndex(a => a.Id == alignId);
-                Enter(area, routes[((at + step) % routes.Count + routes.Count) % routes.Count].Id);
-            }
-        }
-
-        /// <summary>The map closed (or the profile was switched off): forget the mode, the map opens on the plan again.</summary>
-        public static void Close()
-        {
-            active = false;
-            if (root != null)
-            {
-                root.SetActive(false);
-            }
-
-            if (carrierRoot != null)
-            {
-                carrierRoot.SetActive(false);
-            }
         }
 
         /// <summary>The chainage the route's carrier is nearest to (the route's own carrier, or the one whose queue is being previewed); -1 when it is not on the route.</summary>
@@ -238,136 +86,6 @@ namespace TunnelBoringMod
             }
 
             return best;
-        }
-
-        /// <summary>A red diamond at the carrier's place on the route shown (the route's own carrier, or the one whose queue is being previewed).</summary>
-        private static void ShowCarrier(XUiC_MapArea area, float k)
-        {
-            var best = CarrierChain(alignId);
-
-            if (best < 0)
-            {
-                if (carrierRoot != null)
-                {
-                    carrierRoot.SetActive(false);
-                }
-
-                return;
-            }
-
-            if (carrierRoot == null)
-            {
-                carrierTex = new Texture2D(15, 15, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.Carrier" };
-                var cp = new Color32[15 * 15];
-                for (var y = 0; y < 15; y++)
-                {
-                    for (var x = 0; x < 15; x++)
-                    {
-                        var dist = Math.Abs(x - 7) + Math.Abs(y - 7);
-                        cp[y * 15 + x] = dist <= 6 ? (dist >= 5 ? new Color32(255, 255, 255, 255) : new Color32(235, 60, 50, 255)) : new Color32(0, 0, 0, 0);
-                    }
-                }
-
-                carrierTex.SetPixels32(cp);
-                carrierTex.Apply();
-                carrierRoot = new GameObject("TunnelBoringModCarrier");
-                carrierRoot.layer = area.transformSpritesParent.gameObject.layer;
-                carrierRoot.transform.SetParent(area.transformSpritesParent, false);
-                carrierWidget = carrierRoot.AddComponent<UITexture>();
-                carrierWidget.depth = 1;
-                carrierWidget.mainTexture = carrierTex;
-            }
-
-            carrierRoot.SetActive(true);
-            carrierWidget.width = Math.Max(1, (int)Math.Round(15 * k));
-            carrierWidget.height = Math.Max(1, (int)Math.Round(15 * k));
-            var wx = x0 + MarginL + colOf[best];
-            var wz = z0 + MarginB + floor[best] * exag + exag;
-            carrierRoot.transform.localPosition = new Vector3((float)((wx - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x), (float)((wz - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
-        }
-
-        private static void Leave(XUiC_MapArea area)
-        {
-            Close();
-            area.PositionMapAt(new Vector3(savedMid.x, 0f, savedMid.y));
-            area.mapMiddlePosPixel = savedMid;
-            area.zoomScale = area.targetZoomScale = savedZoom;
-            RouteMap.Invalidate();
-        }
-
-        private static void Tip(XUiC_MapArea area, string text)
-        {
-            GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, text);
-        }
-
-        private static void Enter(XUiC_MapArea area, string id)
-        {
-            var world = GameManager.Instance.World;
-            if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
-            {
-                Tip(area, "The side view needs the project records, which live on the host.");
-                return;
-            }
-
-            var current = ProjectRecords.Current; // loads the records
-            var routes = Routes();
-            Alignment a = null;
-            if (id != null)
-            {
-                a = routes.Find(r => r.Id == id);
-            }
-            else
-            {
-                for (var i = routes.Count - 1; i >= 0 && a == null; i--)
-                {
-                    a = current != null && routes[i].Project == current.Code ? routes[i] : null;
-                }
-
-                if (a == null && routes.Count > 0)
-                {
-                    a = routes[routes.Count - 1];
-                }
-            }
-
-            if (a == null)
-            {
-                Tip(area, "No routes are recorded yet: run a carrier program first.");
-                return;
-            }
-
-            if (!active)
-            {
-                savedMid = area.mapMiddlePosPixel;
-                savedZoom = area.targetZoomScale;
-            }
-
-            alignId = a.Id;
-            Build(world, a);
-            builtSig = LiveSignature(a);
-            framedLength = length;
-            active = true;
-            var corner = world.ClampToValidWorldPosForMap(new Vector2(-1e7f, -1e7f));
-            x0 = corner.x + 100;
-            z0 = corner.y + 100;
-            Frame(area);
-            Tbm.Log.Out($"Route profile: {a.Id}, {length} m, image {w}x{h}, vertical x{exag}");
-        }
-
-        /// <summary>Centre the view on what is drawn (the plot and its labels, not the dark margin) and zoom so that all of it, height as well as width, shows.</summary>
-        private static void Frame(XUiC_MapArea area)
-        {
-            const int labelsLeft = 70, labelsBelow = 50, spare = 24;
-            var left = MarginL - labelsLeft;
-            var right = w - MarginR + spare;
-            var bottom = MarginB - labelsBelow;
-            var top = h - MarginT + spare;
-            var cx = (float)(x0 + (left + right) / 2.0);
-            var cz = (float)(z0 + (bottom + top) / 2.0);
-            area.PositionMapAt(new Vector3(cx, 0f, cz));
-            area.mapMiddlePosPixel = new Vector2(cx, cz); // PositionMapAt snaps to a 16 m chunk; the view itself may sit anywhere
-            var extent = Math.Max(right - left, top - bottom);
-            var zoom = Mathf.Clamp(extent * RouteMap.PixelsPerMetre / 690f, 0.7f, 6.15f);
-            area.zoomScale = area.targetZoomScale = zoom;
         }
 
         // ---- drawing ----
@@ -676,16 +394,6 @@ namespace TunnelBoringMod
             exag = Math.Max(2, Math.Min(8, (int)(600f / maxElev)));
             w = cols + MarginL + MarginR;
             h = Math.Min(2040, (int)(maxElev * exag) + MarginB + MarginT);
-            if (texture == null || texture.width != w || texture.height != h)
-            {
-                if (texture != null)
-                {
-                    UnityEngine.Object.Destroy(texture);
-                }
-
-                texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "TunnelBoringMod.Profile" };
-            }
-
             buf = new Color32[w * h];
             var sky = new Color32(30, 32, 38, 255);
             for (var i = 0; i < buf.Length; i++)
@@ -939,45 +647,12 @@ namespace TunnelBoringMod
                 placed.Add(new[] { left, right, below });
             }
 
-            texture.SetPixels32(buf);
-            texture.Apply();
         }
 
-        /// <summary>Called every frame while the profile shows: keep the image on the ground it sits on and write the readout.</summary>
+        /// <summary>What the picture was built from: it is made again when this changes.</summary>
         private static string LiveSignature(Alignment a)
         {
             return ProjectRecords.Sections.Count + "/" + a.Length + "/" + ProjectRecords.Shafts.Count + "/" + Survey.Version;
-        }
-
-        /// <summary>While a carrier digs the route on show, rebuild the picture as the records grow, and widen the frame when the route has outgrown it.</summary>
-        private static void Live(XUiC_MapArea area)
-        {
-            if (Time.time < nextLive)
-            {
-                return;
-            }
-
-            nextLive = Time.time + 1f;
-            var a = Routes().Find(x => x.Id == alignId);
-            var world = GameManager.Instance.World;
-            if (a == null || world == null)
-            {
-                return;
-            }
-
-            var sig = LiveSignature(a);
-            if (sig == builtSig)
-            {
-                return;
-            }
-
-            builtSig = sig;
-            Build(world, a);
-            if (length > framedLength * 5 / 4 + 4)
-            {
-                framedLength = length;
-                Frame(area);
-            }
         }
 
         /// <summary>The cursor readout for the picture pixel (u, v): chainage, ground, floor, roof and cover; the task node there, if any.</summary>
@@ -1141,7 +816,6 @@ namespace TunnelBoringMod
             termId = a.Id;
             Build(world, a);
             termSig = TermSignature(a);
-            builtSig = ""; // the game map's own picture is made again if it is showing
             return termId;
         }
 
@@ -1163,11 +837,10 @@ namespace TunnelBoringMod
 
             Build(world, a);
             termSig = sig;
-            builtSig = "";
             return true;
         }
 
-        /// <summary>Length view and depth view (the same choice as the game map's TBM DEPTH / TBM LENGTH).</summary>
+        /// <summary>Length view and depth view.</summary>
         internal static void TermToggleDepth()
         {
             viewChoice = depthShown ? 1 : 2;
@@ -1188,33 +861,5 @@ namespace TunnelBoringMod
             return true;
         }
 
-        public static void Show(XUiC_MapArea area)
-        {
-            Live(area);
-            if (root == null)
-            {
-                root = new GameObject("TunnelBoringModProfile");
-                root.layer = area.transformSpritesParent.gameObject.layer;
-                root.transform.SetParent(area.transformSpritesParent, false);
-                widget = root.AddComponent<UITexture>();
-                widget.depth = 0;
-            }
-
-            root.SetActive(true);
-            widget.mainTexture = texture;
-            var k = RouteMap.PixelsPerMetre / area.zoomScale;
-            widget.width = Math.Max(1, (int)Math.Round(w * k));
-            widget.height = Math.Max(1, (int)Math.Round(h * k));
-            root.transform.localPosition = new Vector3(
-                (float)((x0 + w / 2.0 - area.mapMiddlePosPixel.x) * k + area.cTexMiddle.x),
-                (float)((z0 + h / 2.0 - area.mapMiddlePosPixel.y) * k - area.cTexMiddle.y), 0f);
-
-            ShowCarrier(area, k);
-            var cursor = area.xui.playerUI.CursorController.GetScreenPosition();
-            var at = (Vector3)CursorToWorld.Invoke(area, new object[] { (Vector3)cursor, false });
-            var text = ReadAtId(alignId, at.x - x0, at.z - z0);
-            area.uiLblCursorPos.Text = text + "   (x" + exag + " vertical, . , routes, End " + (depthShown ? "length" : "depth") + " view, Home plan)";
-            area.uiLblCursorPos.IsVisible = true;
-        }
     }
 }

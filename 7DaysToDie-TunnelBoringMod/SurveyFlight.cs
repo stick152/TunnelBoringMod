@@ -585,7 +585,6 @@ namespace TunnelBoringMod
 
                 GameManager.ShowTooltip(player, why + ". " + summary + " " + home);
                 Tbm.Log.Out($"{why}");
-                RouteMap.Invalidate();
                 return;
             }
 
@@ -606,7 +605,6 @@ namespace TunnelBoringMod
             Forget();
             GameManager.ShowTooltip(player, why + ". " + text);
             Tbm.Log.Out($"{why}");
-            RouteMap.Invalidate();
         }
     }
 }
