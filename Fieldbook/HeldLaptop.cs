@@ -127,10 +127,10 @@ namespace Fieldbook
                 }
             }
 
-            var tex = LaptopDesktop.Off ? Black() : TestPattern(); // the desktop backdrop: the windows (laptop, terminal map) are drawn over it, so the map is not repeated behind them
+            var tex = Black(); // the glass is plain black: the blue desktop is a sprite of the laptop window (deskBack), so its size and place are the layout settings.
             foreach (var m in screens)
             {
-                if (m != null && m.GetTexture("_Albedo") != tex)
+                if (m != null && m.HasProperty("_Albedo") && m.GetTexture("_Albedo") != tex)
                 {
                     m.SetTexture("_Albedo", tex);
                 }
@@ -357,6 +357,11 @@ namespace Fieldbook
                 if (r.name == "screen_LOD0") { glass = r; }
             }
 
+            foreach (var m in screens)
+            {
+                Blank(m);
+            }
+
             var bodyMesh = MeshOf(body);
             var glassMesh = MeshOf(glass);
             if (bodyMesh != null && glassMesh != null)
@@ -419,6 +424,25 @@ namespace Fieldbook
             }
 
             Fb.Log.Out($"{s}");
+        }
+
+        /// <summary>The game's screen shader (GameScreenFlicker) draws static and flicker over any picture; the glass is made a plain unlit black instead, the desktop being a sprite of the window.</summary>
+        private static void Blank(Material m)
+        {
+            var names = new StringBuilder();
+            for (var i = 0; i < m.shader.GetPropertyCount(); i++)
+            {
+                names.Append(' ').Append(m.shader.GetPropertyName(i));
+            }
+
+            var plain = Shader.Find("Unlit/Color");
+            if (plain != null)
+            {
+                m.shader = plain;
+                m.SetColor("_Color", Color.black);
+            }
+
+            Fb.Log.Out("Screen material " + m.name + ": was shader with properties" + names + "; now " + m.shader.name);
         }
 
         private static Mesh MeshOf(Renderer r)

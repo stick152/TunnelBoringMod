@@ -18,6 +18,9 @@ namespace Fieldbook
                 case "tbmon":
                     value = LaptopDesktop.Off ? "false" : "true";
                     return true;
+                case "tbmgrid":
+                    value = LaptopLayout.Grid && !LaptopDesktop.Off ? "true" : "false";
+                    return true;
                 case "tbmoff":
                     value = LaptopDesktop.Off ? "true" : "false";
                     return true;

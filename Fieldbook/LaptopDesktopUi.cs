@@ -10,7 +10,10 @@ namespace Fieldbook
     /// </summary>
     internal sealed class LaptopDesktopUi
     {
-        private const float DeskW = 774f, DeskH = 658f, DeskLeft = -26f, DeskTop = 20f; // the desktop backdrop in desktop units
+        private static float DeskW { get { return LaptopLayout.DeskW; } }
+        private static float DeskH { get { return LaptopLayout.DeskH; } }
+        private static float DeskLeft { get { return LaptopLayout.DeskX; } }
+        private static float DeskTop { get { return LaptopLayout.DeskY; } } // the desktop backdrop in window units
         private static readonly Color32 Clear = new Color32(0, 0, 0, 2), Lit = new Color32(255, 255, 255, 60);
 
         private readonly XUiController root;
@@ -293,7 +296,7 @@ namespace Fieldbook
 
             var h = 8 + 30 * ctxText.Length;
             var x = Mathf.Clamp(mx, DeskLeft, DeskLeft + DeskW - 190f);
-            var y = kind == 4 ? DeskTop - 639f + h : Mathf.Clamp(my, DeskTop - DeskH + h, DeskTop); // a taskbar menu opens upward from the bar (its top edge is at y = -619)
+            var y = kind == 4 ? LaptopLayout.BarY + h : Mathf.Clamp(my, DeskTop - DeskH + h, DeskTop); // a taskbar menu opens upward from the bar (its top edge is at y = -619)
             if (kind == 4)
             {
                 x = Mathf.Clamp(mx - 10f, DeskLeft, DeskLeft + DeskW - 190f);
@@ -389,6 +392,12 @@ namespace Fieldbook
         /// <summary>Every frame while the desktop shows: carry a dragged icon, keep the icons where they belong.</summary>
         public void Update()
         {
+            LaptopLayout.Apply(root);
+            var deskSprite = back != null ? back.ViewComponent as XUiV_Sprite : null;
+            if (deskSprite != null)
+            {
+                deskSprite.Color = LaptopDesktop.Off ? new Color32(0, 0, 0, 255) : new Color32(0, 160, 255, 255);
+            }
             if (dragApp >= 0)
             {
                 Vector2 min, size;
@@ -425,7 +434,7 @@ namespace Fieldbook
                 }
 
                 icon[i].IsVisible = !LaptopDesktop.Off && LaptopDesktop.Shown[i] && FbSoftware.Has(Laptop.All[i]);
-                icon[i].Position = new Vector2i(LaptopDesktop.X[i], LaptopDesktop.Y[i]);
+                icon[i].Position = new Vector2i(LaptopDesktop.X[i] + LaptopLayout.ShiftX, LaptopDesktop.Y[i] + LaptopLayout.ShiftY);
             }
 
             if (snapLabel != null)

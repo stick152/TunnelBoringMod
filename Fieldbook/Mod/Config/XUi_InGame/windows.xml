@@ -3,8 +3,9 @@
 		<window name="windowFbLaptop" width="720" height="606" pos="-360, 300" controller="Fieldbook.FbLaptop, Fieldbook" anchor="Center" depth="15" cursor_area="true">
 			<sprite globalopacitymod="0" name="fitRef" depth="0" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,1" type="sliced" />
 				<rect name="grpDesktop" depth="2" pos="0,0" width="720" height="606">
-					<label depth="4" pos="-26,-300" width="774" height="30" font_size="20" color="150,150,150,255" justify="center" text="Click to turn on" visible="{tbmoff}" />
-					<sprite globalopacitymod="0" name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label name="offLabel" depth="4" pos="-26,-300" width="774" height="30" font_size="20" color="150,150,150,255" justify="center" text="Click to turn on" visible="{tbmoff}" />
+					<texture name="gridTex" depth="2" pos="-18,-8" width="644" height="576" visible="{tbmgrid}" />
+					<sprite globalopacitymod="0" name="deskBack" depth="1" pos="-26,20" width="774" height="658" sprite="menu_empty" color="0,160,255,255" type="sliced" on_press="true" />
 					<rect name="grpIc0" depth="3" pos="14,-42" width="84" height="64">
 						<sprite globalopacitymod="0" depth="4" pos="26,-4" width="32" height="32" sprite="{tbmicon0}" color="255,255,255,255" />
 						<label depth="4" pos="0,-40" width="84" height="24" font_size="15" color="255,255,255,255" justify="center" text="{tbmcap0}" />
@@ -110,8 +111,8 @@
 				<sprite globalopacitymod="0" name="hitCtx2" depth="17" pos="3,-64" width="184" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 			</rect>
 			<rect name="grpBar" depth="320" pos="-26,-619" width="774" height="29" visible="{tbmon}">
-				<sprite depth="0" pos="0,0" width="774" height="29" sprite="menu_empty" color="10,35,80,255" type="sliced" on_press="true" globalopacitymod="0" />
-				<sprite depth="1" pos="0,0" width="774" height="1" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" />
+				<sprite name="barBg" depth="0" pos="0,0" width="774" height="29" sprite="menu_empty" color="10,35,80,255" type="sliced" on_press="true" globalopacitymod="0" />
+				<sprite name="barLine" depth="1" pos="0,0" width="774" height="1" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" />
 				<simplebutton name="btnOs" depth="3" pos="3,-7" width="32" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="6" pos="11,-9" width="16" height="16" sprite="ui_game_symbol_computer" color="255,255,255,255" globalopacitymod="0" />
 				<rect name="barItem0" depth="2" pos="44,-7" width="30" height="22" visible="{tbmbar0}">
@@ -186,7 +187,7 @@
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim11}" />
 					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit11}" />
 				</rect>
-				<label depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
+				<label name="barClock" depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
 				<sprite globalopacitymod="0" name="btnClockHit" depth="6" pos="630,0" width="140" height="29" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 			</rect>
 			<rect name="grpCal" depth="330" pos="494,-387" width="254" height="232" visible="{tbmcal}">
@@ -409,7 +410,62 @@
 		<window name="windowFbSettings" width="720" height="544" pos="-360, 272" controller="Fieldbook.FbSettings, Fieldbook" anchor="Center" depth="16" cursor_area="true">
 			<fbLaptopChrome />
 			<rect name="body" pos="0,-46" height="498" depth="1" visible="{tbmwin}">
-				<rect name="grpSetSys" depth="3" pos="24,-56" width="672" height="380" visible="{tbmpage}">
+				<simplebutton name="btnSetPage" depth="5" pos="24,-8" width="240" height="32" caption="Page" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmpage}" />
+				<rect name="grpSetScr" depth="3" pos="24,-56" width="672" height="380" visible="{tbmsp1}">
+					<label depth="4" pos="0,0" width="320" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
+					<label depth="4" pos="0,-30" width="110" height="28" font_size="17" text="Left" />
+					<combobox depth="4" name="cbxDeskX" pos="114,-29" width="200" height="28" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-66" width="110" height="28" font_size="17" text="Top" />
+					<combobox depth="4" name="cbxDeskY" pos="114,-65" width="200" height="28" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-102" width="110" height="28" font_size="17" text="Width" />
+					<combobox depth="4" name="cbxDeskW" pos="114,-101" width="200" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-138" width="110" height="28" font_size="17" text="Height" />
+					<combobox depth="4" name="cbxDeskH" pos="114,-137" width="200" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,0" width="320" height="26" font_size="21" color="214,160,40,255" text="Taskbar" />
+					<label depth="4" pos="340,-30" width="110" height="28" font_size="17" text="Left" />
+					<combobox depth="4" name="cbxBarX" pos="454,-29" width="200" height="28" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-66" width="110" height="28" font_size="17" text="Top" />
+					<combobox depth="4" name="cbxBarY" pos="454,-65" width="200" height="28" type="ComboBoxInt" value_min="-1000" value_max="0" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-102" width="110" height="28" font_size="17" text="Width" />
+					<combobox depth="4" name="cbxBarW" pos="454,-101" width="200" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-138" width="110" height="28" font_size="17" text="Height" />
+					<combobox depth="4" name="cbxBarH" pos="454,-137" width="200" height="28" type="ComboBoxInt" value_min="12" value_max="80" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-190" width="320" height="26" font_size="21" color="214,160,40,255" text="Icon grid" />
+					<label depth="4" pos="0,-220" width="150" height="28" font_size="17" text="Show dashed grid" />
+					<combobox depth="4" name="cbxGrid" pos="154,-219" width="170" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-270" width="644" height="60" font_size="16" color="150,144,132,255" text="Units are the laptop screen&apos;s own (the window is 720 wide). Left/Top give the corner of the desktop and the taskbar; icons move with the desktop." />
+				</rect>
+				<rect name="grpSetHeld" depth="3" pos="24,-56" width="672" height="380" visible="{tbmsp2}">
+					<label depth="4" pos="0,0" width="320" height="26" font_size="21" color="214,160,40,255" text="Held, open" />
+					<label depth="4" pos="0,-30" width="110" height="28" font_size="17" text="Right (cm)" />
+					<combobox depth="4" name="cbxOpX" pos="114,-29" width="200" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-66" width="110" height="28" font_size="17" text="Up (cm)" />
+					<combobox depth="4" name="cbxOpY" pos="114,-65" width="200" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-102" width="110" height="28" font_size="17" text="Pitch" />
+					<combobox depth="4" name="cbxOpPitch" pos="114,-101" width="200" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-138" width="110" height="28" font_size="17" text="Turn" />
+					<combobox depth="4" name="cbxOpYaw" pos="114,-137" width="200" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-174" width="110" height="28" font_size="17" text="Roll" />
+					<combobox depth="4" name="cbxOpRoll" pos="114,-173" width="200" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-210" width="110" height="28" font_size="17" text="Size %" />
+					<combobox depth="4" name="cbxOpTrim" pos="114,-209" width="200" height="28" type="ComboBoxInt" value_min="50" value_max="200" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,0" width="320" height="26" font_size="21" color="214,160,40,255" text="Held, closed" />
+					<label depth="4" pos="340,-30" width="110" height="28" font_size="17" text="Right (cm)" />
+					<combobox depth="4" name="cbxClX" pos="454,-29" width="200" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-66" width="110" height="28" font_size="17" text="Up (cm)" />
+					<combobox depth="4" name="cbxClY" pos="454,-65" width="200" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-102" width="110" height="28" font_size="17" text="Forward (cm)" />
+					<combobox depth="4" name="cbxClZ" pos="454,-101" width="200" height="28" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-138" width="110" height="28" font_size="17" text="Pitch" />
+					<combobox depth="4" name="cbxClPitch" pos="454,-137" width="200" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-174" width="110" height="28" font_size="17" text="Turn" />
+					<combobox depth="4" name="cbxClYaw" pos="454,-173" width="200" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-210" width="110" height="28" font_size="17" text="Roll" />
+					<combobox depth="4" name="cbxClRoll" pos="454,-209" width="200" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-246" width="110" height="28" font_size="17" text="Size %" />
+					<combobox depth="4" name="cbxClScale" pos="454,-245" width="200" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="1" value_wrap="false" />
+				</rect>
+				<rect name="grpSetSys" depth="3" pos="24,-56" width="672" height="380" visible="{tbmsp0}">
 					<label depth="4" pos="0,0" width="644" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
 					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Snap icons to grid" />
 					<combobox depth="4" name="cbxSnap" pos="176,-27" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />

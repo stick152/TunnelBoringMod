@@ -22,6 +22,14 @@ namespace Fieldbook
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
         {
+            if (_params.Count > 1 && _params[0].ToLowerInvariant() == "laptop" && _params[1].ToLowerInvariant() == "dump")
+            {
+                var text = LaptopLayout.Dump();
+                Fb.Log.Out(text); // the in-game console cannot be copied from: the line is in the log too
+                SdtdConsole.Instance.Output(text);
+                return;
+            }
+
             if (_params.Count > 0 && _params[0].ToLowerInvariant() == "laptop")
             {
                 SdtdConsole.Instance.Output(HeldLaptop.Set(_params));

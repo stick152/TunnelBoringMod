@@ -19,6 +19,7 @@ namespace Fieldbook
             var f = SettingsFile.For(FileName, Fb.Log);
             f.Unregistered = LaptopDesktop.Load;
             f.WriteExtra = LaptopDesktop.Write;
+            LaptopLayout.Register(f);
             f.Add("confirm", () => Confirm, v => Confirm = v);
             f.Add("laptopZoom", () => Mathf.RoundToInt(LaptopZoom.Factor * 100f), v => LaptopZoom.Factor = Math.Max(1f, Math.Min(v / 100f, 4f)));
             return f;
