@@ -435,11 +435,24 @@ namespace Fieldbook
                 names.Append(' ').Append(m.shader.GetPropertyName(i));
             }
 
-            var plain = Shader.Find("Unlit/Color");
+            Shader plain = null;
+            foreach (var n in new[] { "Unlit/Color", "Hidden/Internal-Colored", "Sprites/Default", "UI/Default", "Unlit/Texture" })
+            {
+                plain = Shader.Find(n);
+                if (plain != null) { break; }
+            }
+
             if (plain != null)
             {
                 m.shader = plain;
                 m.SetColor("_Color", Color.black);
+            }
+            else
+            {
+                // no plain shader in this build: keep the game's screen shader but switch its static and flicker off
+                if (m.HasProperty("_Glitchstrength")) { m.SetFloat("_Glitchstrength", 0f); }
+                if (m.HasProperty("_FlickerOn5Off1")) { m.SetFloat("_FlickerOn5Off1", 0f); }
+                if (m.HasProperty("_EmissionColor")) { m.SetColor("_EmissionColor", Color.black); }
             }
 
             Fb.Log.Out("Screen material " + m.name + ": was shader with properties" + names + "; now " + m.shader.name);
