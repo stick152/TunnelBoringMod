@@ -27,6 +27,7 @@ namespace Fieldbook
             Kernel.RegisterChild(ModId, modInstance.Version.ToString());
             FbApps.Register();
             Laptop.Shell = new FbShell();
+            PanelBase.LaptopConfirmRule = () => { ShellSettings.EnsureLoaded(); return ShellSettings.Confirm; };
             HoldRepeater.RegisterOwner(c => c is XUiC_FbLaptop || c is XUiC_AppWindow);
             ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { ShellSettings.Tick(); HeldLaptop.Tick(); });
             Log.Out($"[{ModId}] Loaded.");

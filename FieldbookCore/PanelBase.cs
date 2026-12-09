@@ -12,6 +12,9 @@ namespace FieldbookCore
         /// <summary>Whether a destructive press needs a second press first. The mod that owns the panels sets this from its own setting (default: never).</summary>
         public static Func<bool> ConfirmRule = () => false;
 
+        /// <summary>The same question when the panel is shown inside the laptop: the laptop's one setting decides there (the shell sets this; default: never).</summary>
+        public static Func<bool> LaptopConfirmRule = () => false;
+
         /// <summary>The line the panel shows under its buttons.</summary>
         protected string status = "";
 
@@ -21,7 +24,7 @@ namespace FieldbookCore
         /// <summary>With "confirm" on, the first press only arms the action (and says so); a second press within five seconds does it.</summary>
         protected bool Confirmed(string key, string what)
         {
-            if (!ConfirmRule())
+            if (!(Host is XUiC_AppWindow ? LaptopConfirmRule() : ConfirmRule()))
             {
                 return true;
             }

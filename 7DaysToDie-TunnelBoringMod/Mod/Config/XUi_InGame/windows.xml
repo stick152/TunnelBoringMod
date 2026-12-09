@@ -35,7 +35,7 @@
 					<combobox depth="4" name="cbxSetMsg" pos="156,-26" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-57" width="150" height="28" font_size="19" text="Detailed log" />
 					<combobox depth="4" name="cbxSetLog" pos="156,-56" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-87" width="150" height="28" font_size="19" text="Confirm" />
+					<label depth="4" pos="0,-87" width="150" height="28" font_size="19" text="Confirm (on unit)" />
 					<combobox depth="4" name="cbxSetConfirm" pos="156,-86" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-117" width="150" height="28" font_size="19" text="Speed cap" />
 					<combobox depth="4" name="cbxSetCap" pos="156,-116" width="244" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="10" value_wrap="false" />
