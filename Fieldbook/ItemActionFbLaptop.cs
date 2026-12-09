@@ -29,6 +29,9 @@ public class ItemActionFbLaptop : ItemAction
         if (player != null)
         {
             Laptop.OpenWindow(player.PlayerUI);
+            // The modal window swallows the button release, and ItemClass.ExecuteAction ignores a press while HasExecuted is set (only a
+            // release clears it); so without this the first click after closing sends just the stale release and the second one opens.
+            _actionData.HasExecuted = false;
         }
     }
 }
