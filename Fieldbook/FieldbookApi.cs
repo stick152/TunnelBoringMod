@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using FieldbookCore;
+using HarmonyLib;
 
 namespace Fieldbook
 {
@@ -26,6 +27,7 @@ namespace Fieldbook
             Log.Out($"[{ModId}] Loading v{modInstance.Version} from {modInstance.Path}");
             Kernel.RegisterChild(ModId, modInstance.Version.ToString());
             FbApps.Register();
+            new Harmony("com.edwar.fieldbook").PatchAll(typeof(FieldbookApi).Assembly);
             Laptop.Shell = new FbShell();
             PanelBase.LaptopConfirmRule = () => { ShellSettings.EnsureLoaded(); return ShellSettings.Confirm; };
             HoldRepeater.RegisterOwner(c => c is XUiC_FbLaptop || c is XUiC_AppWindow);

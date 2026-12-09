@@ -3,3 +3,4 @@ fieldbookLaptop,items,Tool,,,Fieldbook Laptop
 fieldbookLaptopDesc,items,Tool,,,"Hold it and use it to open the laptop: a desktop of windows for the apps your mods bring."
 modFbBattery,items,Mod,,,Laptop Battery
 modFbBatteryDesc,items,Mod,,,"Powers the laptop. A better battery holds more and runs it longer. Install it in the laptop item; one per laptop."
+blockcommand_fbcharge,UI,Block,,,Charge laptop

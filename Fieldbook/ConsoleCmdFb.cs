@@ -7,7 +7,7 @@ namespace Fieldbook
     {
         public override string[] getCommands()
         {
-            return new[] { "fb" };
+            return new[] { "fb", "fieldbook" }; // vanilla has an "fb" (falling blocks) that wins the name, so "fieldbook" is the one that always works
         }
 
         public override string getDescription()
@@ -17,7 +17,7 @@ namespace Fieldbook
 
         public override string getHelp()
         {
-            return "fb laptop ...: the held laptop's placement (see HeldLaptop.Set). fb battery [percent]: the held laptop's battery, or set its charge.";
+            return "fieldbook laptop ...: the held laptop's placement (see HeldLaptop.Set). fieldbook battery [percent]: the held laptop's battery, or set its charge.";
         }
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)

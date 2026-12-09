@@ -11,8 +11,6 @@ namespace Fieldbook
     {
         public const string Battery = "modFbBattery";
 
-        private const float CapacityLow = 5000f, CapacityHigh = 10000f; // vanilla carBattery DegradationMax, tier 1 and tier 6
-        private const float MinutesLow = 30f, MinutesHigh = 90f;        // vanilla carBattery BatteryDischargeTimeInMinutes, tier 1 and tier 6
         private const float LowLevel = 0.25f, CriticalLevel = 0.10f;
 
         private static float saveAt;
@@ -40,27 +38,27 @@ namespace Fieldbook
             return null;
         }
 
-        private static float Tier(ItemValue battery)
+        private static int Quality(ItemValue battery)
         {
-            return Mathf.Clamp01((Mathf.Max(1, (int)battery.Quality) - 1) / 5f);
+            return Mathf.Max(1, (int)battery.Quality);
         }
 
         public static float Capacity(ItemValue battery)
         {
-            return Mathf.Lerp(CapacityLow, CapacityHigh, Tier(battery));
+            return BatteryMath.Capacity(Quality(battery));
         }
 
         /// <summary>Minutes a full battery of this quality runs the laptop.</summary>
         public static float Minutes(ItemValue battery)
         {
-            return Mathf.Lerp(MinutesLow, MinutesHigh, Tier(battery));
+            return BatteryMath.Minutes(Quality(battery));
         }
 
         /// <summary>0 to 1, or -1 when there is no battery (or no held laptop).</summary>
         public static float Level()
         {
             var battery = FindBattery(HeldLaptop());
-            return battery == null ? -1f : Mathf.Clamp01(1f - battery.UseTimes / Capacity(battery));
+            return battery == null ? -1f : BatteryMath.Level(battery.UseTimes, Capacity(battery));
         }
 
         /// <summary>Why the laptop cannot be switched on, or null when it can. Broken screen, bad memory and the like add their reasons here.</summary>
@@ -107,7 +105,7 @@ namespace Fieldbook
                 return;
             }
 
-            battery.UseTimes = Mathf.Min(Capacity(battery), battery.UseTimes + dt / (Minutes(battery) * 60f) * Capacity(battery));
+            battery.UseTimes = BatteryMath.Drain(battery.UseTimes, Capacity(battery), Minutes(battery), dt);
             if (battery.UseTimes >= Capacity(battery))
             {
                 FieldbookCore.LaptopDesktop.Off = true; // flat: the screen goes dark
