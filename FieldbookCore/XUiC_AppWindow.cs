@@ -39,6 +39,7 @@ namespace FieldbookCore
         public override void Init()
         {
             base.Init();
+            Laptop.DropStale();
             hostObj = new AppWindowHost(this);
             Chrome.Attach(this);
             AppUi.Init(hostObj);

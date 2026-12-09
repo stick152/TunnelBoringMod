@@ -56,6 +56,9 @@ namespace FieldbookCore
 
         public abstract LaptopApp App { get; }
 
+        /// <summary>The window this app lived in was destroyed (a relog builds the XUi again).</summary>
+        internal bool Stale => host is AppWindowHost h && !h.Alive;
+
         protected static string OnOff(long v)
         {
             return v == 0 ? "off" : "on";

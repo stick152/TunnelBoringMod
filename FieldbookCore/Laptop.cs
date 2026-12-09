@@ -43,9 +43,17 @@ namespace FieldbookCore
         /// <summary>The window side of every app that has its own window and has been built, in the order the windows were built. An app window adds its own when it starts.</summary>
         public static IReadOnlyList<LaptopAppUi> Uis => uis;
 
+        /// <summary>Drops the apps of a destroyed XUi. An app window calls it before it starts, since the shell's Everything list walks every app while it initialises.</summary>
+        internal static void DropStale()
+        {
+            uis.RemoveAll(u => u.Stale);
+        }
+
         /// <summary>Called by an app window once its controls are wired.</summary>
         public static void RegisterUi(LaptopAppUi ui)
         {
+            // a relog builds the windows again: the old window of the same app belongs to a destroyed XUi and has to go
+            uis.RemoveAll(u => u != ui && u.App == ui.App);
             if (!uis.Contains(ui))
             {
                 uis.Add(ui);

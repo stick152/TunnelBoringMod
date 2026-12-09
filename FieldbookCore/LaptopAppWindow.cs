@@ -20,6 +20,7 @@ namespace FieldbookCore
         public AppWindowHost(XUiController window)
         {
             this.window = window;
+            Windows.RemoveAll(w => w == null || w.xui == null || !w.xui);
             Windows.Add(window);
         }
 
@@ -34,6 +35,8 @@ namespace FieldbookCore
         }
 
         public XUiController Controller => window;
+
+        internal bool Alive => window != null && window.xui != null && window.xui;
 
         public XUi Xui => window.xui;
 
