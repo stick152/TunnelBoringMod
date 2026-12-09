@@ -225,6 +225,7 @@ namespace Fieldbook
         public override void OnOpen()
         {
             base.OnOpen();
+            LaptopHud.HideBelt(xui, true);
             LaptopDesktop.StartOpen = false;
             LaptopDesktop.CtxKind = 0;
             LaptopDesktop.Off = false;
@@ -244,6 +245,7 @@ namespace Fieldbook
         public override void OnClose()
         {
             base.OnClose();
+            LaptopHud.HideBelt(xui, false);
             var wm = xui.playerUI.windowManager;
             foreach (var app in Laptop.All)
             {
@@ -267,6 +269,7 @@ namespace Fieldbook
                 wins.Update();
             }
 
+            LaptopHud.HideBelt(xui, true);
             LaptopZoom.Tick(xui, Laptop.ZoomBlocked);
             Laptop.ZoomBlocked = false;
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app

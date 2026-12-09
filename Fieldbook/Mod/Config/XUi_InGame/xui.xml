@@ -1,6 +1,6 @@
 <configs>
 	<append xpath="/xui">
-		<window_group name="fbLaptop" defaultselected="btnOs">
+		<window_group name="fbLaptop" defaultselected="btnOs" close_compass_on_open="true">
 			<window name="windowFbLaptop" />
 			<window name="windowFbLaptopTop" />
 		</window_group>

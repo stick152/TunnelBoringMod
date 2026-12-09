@@ -8,12 +8,30 @@ namespace Fieldbook
     /// </summary>
     internal static class LaptopBindings
     {
+        private static readonly string[] Points = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        /// <summary>The player's compass heading, eight points and degrees ("NE 047"); yaw 0 is north in the game.</summary>
+        private static string Heading()
+        {
+            var me = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+            if (me == null)
+            {
+                return "";
+            }
+
+            var deg = (me.rotation.y % 360f + 360f) % 360f;
+            return Points[(int)((deg + 22.5f) / 45f) % 8] + " " + ((int)deg).ToString("000");
+        }
+
         public static bool Answer(ref string value, string bindingName)
         {
             switch (bindingName)
             {
                 case "tbmclock":
                     value = LaptopCalendar.ClockText();
+                    return true;
+                case "tbmhead":
+                    value = Heading();
                     return true;
                 case "tbmon":
                     value = LaptopDesktop.Off ? "false" : "true";
