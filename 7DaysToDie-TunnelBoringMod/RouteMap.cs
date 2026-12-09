@@ -33,15 +33,15 @@ namespace TunnelBoringMod
         private static float pendingX, pendingZ, pendingZoom;
 
         /// <summary>One colour per route within a project, cycled.</summary>
-        private static readonly Color32[] Palette =
+        internal static readonly Color32[] Palette =
         {
             new Color32(255, 190, 40, 255), new Color32(96, 190, 255, 255), new Color32(255, 100, 100, 255),
             new Color32(120, 220, 120, 255), new Color32(220, 130, 240, 255), new Color32(80, 230, 220, 255),
         };
 
-        private static readonly Color32 VoidColor = new Color32(150, 144, 130, 130);
-        private static readonly Color32 TickColor = new Color32(255, 255, 255, 255);
-        private static readonly Color32 StartColor = new Color32(80, 200, 80, 255);
+        internal static readonly Color32 VoidColor = new Color32(150, 144, 130, 130);
+        internal static readonly Color32 TickColor = new Color32(255, 255, 255, 255);
+        internal static readonly Color32 StartColor = new Color32(80, 200, 80, 255);
 
         /// <summary>Open the game's map centred on a project's works, zoomed to show them all. False when the project has nothing recorded.</summary>
         /// <summary>The middle of a project's recorded work and how many metres across it is (with a margin). False if nothing is recorded.</summary>

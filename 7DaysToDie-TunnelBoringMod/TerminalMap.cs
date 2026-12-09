@@ -25,6 +25,8 @@ namespace TunnelBoringMod
 
         public string CursorText { get { return cursorText; } }
         public string ReadText { get { return readText; } }
+
+        public string LegendText { get { return side ? "" : legendText; } }
         public string StatusText { get { return statusText; } }
 
         private XUiV_Texture view;
@@ -41,7 +43,7 @@ namespace TunnelBoringMod
         private int hoverEvents, scrollEvents, dragEvents, pressEvents;
         private Vector2 mouseFraction;          // the cursor in the picture: 0..1 from the left, 0..1 from the bottom
         private Vector2 lastDelta;
-        private string cursorText = "", readText = "", statusText = "";
+        private string cursorText = "", readText = "", statusText = "", legendText = "";
         private Color32[] basePixels;           // the ground and grid; the plans, routes and placing line are drawn over a copy each time
         private bool overlay;                   // the marks need redrawing (the ground has not changed)
         private int placing;                    // 0 not placing, 1 waiting for the START click, 2 waiting for the END click, 3 or 4 waiting for the new START or END of an existing plan
@@ -1134,6 +1136,11 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (Survey.Has && Survey.Tier >= 2 && Array.Exists(Survey.OreCounts, n => n > 0))
+            {
+                AddItem("Ore shown: " + Survey.OreFilterName().ToLowerInvariant() + " (next)", () => { Survey.NextOre(); overlay = true; });
+            }
+
             ShowMenu();
         }
 
@@ -1503,14 +1510,17 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A line between two world points, drawn a pixel (or r more) thick.</summary>
-        private void Line(float ax, float az, float bx, float bz, float ox, float oz, Color32 c, int r)
+        private void Line(float ax, float az, float bx, float bz, float ox, float oz, Color32 c, int r, bool dashed = false)
         {
             float x0 = (ax - ox) / scale, y0 = (az - oz) / scale, x1 = (bx - ox) / scale, y1 = (bz - oz) / scale;
             var steps = Mathf.Min(4000, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0))));
             for (var i = 0; i <= steps; i++)
             {
                 var t = steps == 0 ? 0f : i / (float)steps;
-                Spot(Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)), Mathf.RoundToInt(Mathf.Lerp(y0, y1, t)), c, r);
+                if (!dashed || (i / 2) % 2 == 0)
+                {
+                    Spot(Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)), Mathf.RoundToInt(Mathf.Lerp(y0, y1, t)), c, r);
+                }
             }
         }
 
@@ -1563,20 +1573,217 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The tunnels already dug (as on the game map): each alignment in its own colour, voided sections dashed and pale, a tick every 10 m and a bigger one every 50 m, and a green square on the first cell of each route.</summary>
+        private void Tunnels(float ox, float oz)
+        {
+            var index = new Dictionary<string, int>();
+            var perProject = new Dictionary<string, int>();
+            foreach (var a in ProjectRecords.Alignments)
+            {
+                int n;
+                perProject.TryGetValue(a.Project, out n);
+                index[a.Id] = n;
+                perProject[a.Project] = n + 1;
+            }
+
+            var pen = scale < 1f ? 1 : 0;
+            float minX = ox - 8f, maxX = ox + W * scale + 8f, minZ = oz - 8f, maxZ = oz + H * scale + 8f;
+            Func<Vector3i, bool> inView = c => c.x >= minX && c.x <= maxX && c.z >= minZ && c.z <= maxZ;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                foreach (var s in ProjectRecords.Sections)
+                {
+                    if (s.Void != (pass == 0))
+                    {
+                        continue;
+                    }
+
+                    int ci;
+                    index.TryGetValue(s.Alignment, out ci);
+                    var color = s.Void ? RouteMap.VoidColor : RouteMap.Palette[ci % RouteMap.Palette.Length];
+                    var from = s.Start;
+                    if (s.Points.Count == 0)
+                    {
+                        Line(from.x + 0.5f, from.z + 0.5f, s.End.x + 0.5f, s.End.z + 0.5f, ox, oz, color, pen); // recorded before the map: a straight guess
+                        continue;
+                    }
+
+                    for (var k = 0; k < s.Points.Count; k++)
+                    {
+                        var to = s.Points[k];
+                        if ((inView(from) || inView(to)) && (!s.Void || (k / 2) % 2 == 0))
+                        {
+                            Line(from.x + 0.5f, from.z + 0.5f, to.x + 0.5f, to.z + 0.5f, ox, oz, color, pen);
+                        }
+
+                        from = to;
+                    }
+                }
+            }
+
+            foreach (var s in ProjectRecords.Sections)
+            {
+                if (s.Void)
+                {
+                    continue;
+                }
+
+                for (var k = 0; k < s.Points.Count; k++)
+                {
+                    var chain = s.From + k + 1;
+                    var p = s.Points[k];
+                    if (!inView(p))
+                    {
+                        continue;
+                    }
+
+                    if (chain % 50 == 0 && scale <= 6f)
+                    {
+                        Dot(p.x + 0.5f, p.z + 0.5f, ox, oz, RouteMap.TickColor, 2);
+                    }
+                    else if (chain % 10 == 0 && scale <= 1.5f)
+                    {
+                        Dot(p.x + 0.5f, p.z + 0.5f, ox, oz, RouteMap.TickColor, 1);
+                    }
+                }
+            }
+
+            var seen = new HashSet<string>();
+            foreach (var s in ProjectRecords.Sections)
+            {
+                if (!s.Void && s.From == 0 && seen.Add(s.Alignment))
+                {
+                    Dot(s.Start.x + 0.5f, s.Start.z + 0.5f, ox, oz, RouteMap.StartColor, 3);
+                }
+            }
+        }
+
+        private struct Dotted
+        {
+            public int X, Z;
+            public Color32 Colour;
+        }
+
+        private readonly List<Dotted> hazardDots = new List<Dotted>();
+        private int hazardKey = -1;
+
+        /// <summary>The survey's under-ground dots (as on the game map): a dot on each column that holds something, in the colour of its strongest hazard, and of the ore the filter leaves on. Rebuilt only when the survey or the filter changed.</summary>
+        private void SurveyDots(float ox, float oz)
+        {
+            var key = Survey.Version * 31 + Survey.Hazards.Count * 7 + Survey.OreFilter;
+            if (key != hazardKey)
+            {
+                hazardKey = key;
+                hazardDots.Clear();
+                foreach (var kv in Survey.Hazards)
+                {
+                    Color32 hc;
+                    if (Survey.ColumnColor(kv.Value, out hc))
+                    {
+                        hc.a = 255;
+                        hazardDots.Add(new Dotted { X = kv.Key.x, Z = kv.Key.z, Colour = hc });
+                    }
+                }
+            }
+
+            var r = scale < 1f ? 1 : 0;
+            float x1 = ox + W * scale + 2f, z1 = oz + H * scale + 2f;
+            foreach (var d in hazardDots)
+            {
+                if (d.X >= ox - 2f && d.X <= x1 && d.Z >= oz - 2f && d.Z <= z1)
+                {
+                    Spot(Mathf.RoundToInt((d.X + 0.5f - ox) / scale), Mathf.RoundToInt((d.Z + 0.5f - oz) / scale), d.Colour, r);
+                }
+            }
+        }
+
+        /// <summary>The small legend over the map's top left corner: what the plan colours, the routes, the survey's hazards and the ores mean. Empty text when there is nothing to explain.</summary>
+        private string BuildLegend()
+        {
+            var s = new StringBuilder("[5ae66e]START[-]  [f0463c]END[-]  [ffbe28]plan line[-]");
+            if (RoutePreview.Alts.Count > 0 || RoutePreview.Has)
+            {
+                s.Append("\n[ff9628]fastest[-]  [6edc6e]safest[-]  [be8cff]level[-]");
+                if (RoutePreview.Alts.Exists(a => a.Name == "Richest"))
+                {
+                    s.Append("  [ffdc3c]richest[-]");
+                }
+            }
+
+            if (Survey.Has)
+            {
+                s.Append('\n');
+                foreach (var k in new[] { HazardKind.Void, HazardKind.Structure, HazardKind.Water })
+                {
+                    if (k == HazardKind.Water && Survey.Tier < 2)
+                    {
+                        continue;
+                    }
+
+                    var c = Survey.ColorOf(k);
+                    s.Append('[').Append(c.r.ToString("x2")).Append(c.g.ToString("x2")).Append(c.b.ToString("x2")).Append(']').Append(Survey.Name(k).ToLowerInvariant()).Append("[-]  ");
+                }
+
+                if (Survey.Tier >= 2)
+                {
+                    var first = true;
+                    for (var i = 0; i < Survey.OreNames.Length; i++)
+                    {
+                        if (Survey.OreCounts[i] <= 0)
+                        {
+                            continue;
+                        }
+
+                        s.Append(first ? "\n" : "  ");
+                        first = false;
+                        var oc = Survey.OreColors[i];
+                        var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
+                        s.Append('[').Append(on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060").Append(']').Append(Survey.OreFilter == i ? "> " : "").Append(Survey.OreNames[i]).Append("[-]");
+                    }
+                }
+            }
+
+            return s.ToString();
+        }
+
         private void Marks(World world, EntityPlayer me, float ox, float oz)
         {
+            SurveyDots(ox, oz);
+            Tunnels(ox, oz);
+            // manhole shafts: a line from the tunnel to the shaft and a teal ring where it is
+            foreach (var sh in ProjectRecords.Shafts)
+            {
+                if (sh.Void)
+                {
+                    continue;
+                }
+
+                var teal = new Color32(70, 210, 200, 255);
+                Line(sh.Tunnel.x + 0.5f, sh.Tunnel.z + 0.5f, sh.Centre.x + 0.5f, sh.Centre.z + 0.5f, ox, oz, teal, 0);
+                Dot(sh.Centre.x + 0.5f, sh.Centre.z + 0.5f, ox, oz, teal, 3);
+                Dot(sh.Centre.x + 0.5f, sh.Centre.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), 1);
+            }
+
+            // a plan's guide: a dashed amber line from START to END; the points are START green and END red, each with a dark centre (the active plan is the bigger one)
             var active = ProjectRecords.ActivePlan;
             foreach (var p in ProjectRecords.Plans)
             {
-                var on = p == active;
-                var line = on ? new Color32(255, 200, 40, 255) : new Color32(150, 120, 40, 255);
                 if (p.HasEnd)
                 {
-                    Line(p.Start.x + 0.5f, p.Start.z + 0.5f, p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, line, on ? 1 : 0);
-                    Dot(p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, on ? new Color32(255, 140, 40, 255) : new Color32(150, 90, 40, 255), 4);
+                    Line(p.Start.x + 0.5f, p.Start.z + 0.5f, p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, p == active ? new Color32(255, 190, 40, 255) : new Color32(150, 112, 30, 255), 0, true);
                 }
+            }
 
-                Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, on ? new Color32(255, 240, 120, 255) : new Color32(180, 160, 70, 255), 4);
+            foreach (var p in ProjectRecords.Plans)
+            {
+                var r = p == active ? 5 : 4;
+                Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, new Color32(90, 230, 110, 255), r);
+                Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), r - 3);
+                if (p.HasEnd)
+                {
+                    Dot(p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, new Color32(240, 70, 60, 255), r);
+                    Dot(p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), r - 3);
+                }
             }
 
             // the survey region (as on the game map): its blue box, and during a flight the lanes, read so far bright and to come dim, with where the survey is now
@@ -1614,41 +1821,59 @@ namespace TunnelBoringMod
                 }
             }
 
-            // the routes worked out for the active plan: the chosen one bright, the others fainter
-            if (RoutePreview.Proposal)
+            // the dry run (as on the game map): the other proposals fainter and dashed, each in its own colour, under the chosen one or the carrier's queue,
+            // dashed four cells on and four off, with a white square with a dark centre where each task ends, a mark where it starts and a pink one where it would end
+            if (RoutePreview.Has)
             {
-                for (var k = 0; k < RoutePreview.Alts.Count; k++)
+                for (var ai = 0; ai < RoutePreview.Alts.Count; ai++)
                 {
-                    var alt = RoutePreview.Alts[k];
-                    var col = RoutePreview.ColorOf(alt.Name);
-                    var chosen = k == RoutePreview.Active;
-                    if (!chosen)
+                    if (ai == RoutePreview.Active)
                     {
-                        col = new Color32((byte)(col.r / 2), (byte)(col.g / 2), (byte)(col.b / 2), 255);
+                        continue;
                     }
 
-                    for (var i = 1; i < alt.Cells.Count; i += 2)
+                    var other = RoutePreview.Alts[ai];
+                    var faint = RoutePreview.ColorOf(other.Name);
+                    faint.a = 150;
+                    var from = other.Start;
+                    var oat = 0;
+                    foreach (var c in other.Cells)
                     {
-                        Line(alt.Cells[i - 1].x + 0.5f, alt.Cells[i - 1].z + 0.5f, alt.Cells[i].x + 0.5f, alt.Cells[i].z + 0.5f, ox, oz, col, chosen ? 1 : 0);
-                    }
-
-                    if (chosen)
-                    {
-                        foreach (var n in alt.Nodes)
+                        if ((oat++ / 2) % 3 == 0)
                         {
-                            Dot(n.Cell.x + 0.5f, n.Cell.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 2);
+                            Line(from.x + 0.5f, from.z + 0.5f, c.x + 0.5f, c.z + 0.5f, ox, oz, faint, 0);
                         }
+
+                        from = c;
+                    }
+
+                    if (other.Cells.Count > 0)
+                    {
+                        Dot(from.x + 0.5f, from.z + 0.5f, ox, oz, faint, 2);
                     }
                 }
-            }
-            else if (RoutePreview.Has)
-            {
-                for (var i = 1; i < RoutePreview.Cells.Count; i += 2)
+
+                var ghost = RoutePreview.Proposal ? RoutePreview.ColorOf(RoutePreview.ActiveName) : new Color32(120, 230, 255, 255);
+                var last = RoutePreview.Start;
+                var at = 0;
+                foreach (var c in RoutePreview.Cells)
                 {
-                    var a = RoutePreview.Cells[i - 1];
-                    var b = RoutePreview.Cells[i];
-                    Line(a.x + 0.5f, a.z + 0.5f, b.x + 0.5f, b.z + 0.5f, ox, oz, new Color32(120, 230, 255, 255), 0); // the queue on a carrier
+                    if ((at++ / 4) % 2 == 0)
+                    {
+                        Line(last.x + 0.5f, last.z + 0.5f, c.x + 0.5f, c.z + 0.5f, ox, oz, ghost, 0);
+                    }
+
+                    last = c;
                 }
+
+                foreach (var n in RoutePreview.Nodes)
+                {
+                    Dot(n.Cell.x + 0.5f, n.Cell.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 4);
+                    Dot(n.Cell.x + 0.5f, n.Cell.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), 2);
+                }
+
+                Dot(RoutePreview.Start.x + 0.5f, RoutePreview.Start.z + 0.5f, ox, oz, ghost, 4);
+                Dot(last.x + 0.5f, last.z + 0.5f, ox, oz, new Color32(255, 120, 120, 255), 4);
             }
 
             if (placing == 2 && placePlan != null)
@@ -1847,6 +2072,7 @@ namespace TunnelBoringMod
             }
 
             readText = s.ToString();
+            legendText = BuildLegend();
             statusText = note.Length > 0 ? note : PadActive ? "A: PICK A PLAN OR PLACE A POINT    X: MENU (OR CANCEL WHILE PLACING)    RIGHT STICK: PAN    TRIGGERS: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)" : "CLICK: PICK A PLAN    DRAG A START OR END: MOVE IT    DRAG ELSEWHERE: PAN   WHEEL: ZOOM    " + ProjectRecords.Plans.Count + " PLAN(S)    SURVEY " + (Survey.Has ? "LOADED" : "NONE");
         }
     }

@@ -371,6 +371,7 @@
 				<simplebutton name="btnMapPlanNext" depth="4" pos="594,-368" width="170" height="32" caption="NEXT PLAN" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
 				<simplebutton name="btnMapDelete" depth="4" pos="594,-406" width="170" height="32" caption="DELETE PLAN" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
 				<simplebutton name="btnMapSide" depth="4" pos="594,-444" width="170" height="32" caption="SIDE VIEW" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" bordercolor="40,200,120,255" />
+				<label depth="5" pos="26,-24" width="400" height="70" font_size="13" color="230,230,230,255" effect="outline" effect_color="0,0,0,255" text="{tbmmaplegend}" />
 				<label depth="3" pos="20,-428" width="560" height="30" font_size="22" color="255,200,40,255" text="{tbmmapcursor}" />
 				<label depth="3" pos="20,-460" width="560" height="40" font_size="14" color="40,170,100,255" text="{tbmmapstatus}" />
 			</rect>
