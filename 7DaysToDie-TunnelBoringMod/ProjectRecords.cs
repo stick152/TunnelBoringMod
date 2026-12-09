@@ -280,14 +280,6 @@ namespace TunnelBoringMod
             Save();
         }
 
-        /// <summary>Drop the draft plans (the map menu's CLEAR PINS takes their waypoints too).</summary>
-        public static void ClearDraftPlans()
-        {
-            Plans.RemoveAll(p => p.Status == "draft");
-            activePlan = null;
-            dirty = true;
-            Save();
-        }
         private static readonly Dictionary<int, Shaft> ShaftOfJob = new Dictionary<int, Shaft>(); // the shaft job drilling it, by job id (this session only)
 
         private static string loadedFor;

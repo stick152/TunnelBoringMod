@@ -7,7 +7,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// A route chosen with USE ROUTE while no carrier stands at the plan's START waits on the plan (<see cref="Plan.Program"/>). Its START gets a waypoint of the game's own
-    /// (named "TBM START ...", so it shows on the compass and the game map and CLEAR PINS takes it too). The first carrier placed within 6 m of the START takes the route,
+    /// (named "TBM START ...", so it shows on the compass and the game map; Sync removes it when the plan stops waiting). The first carrier placed within 6 m of the START takes the route,
     /// the plan is chosen, and the marker goes.
     /// </summary>
     internal static class StartMarker

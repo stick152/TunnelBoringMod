@@ -18,7 +18,7 @@ namespace TunnelBoringMod
         private static Digger menuDigger; // a shaft digger's mark
         private static EntityVehicle menuCarrier; // or a carrier's mark (both when a carrier stands on the START); neither on bare ground
         private static XUiC_MapPopupList popupList;
-        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmClear", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre", "optTbmCarOpen", "optTbmCarStop", "optTbmDigOpen", "optTbmDigStop", "optTbmPlanDel" };
+        private static readonly string[] EntryIds = { "optTbmProfile", "optTbmNext", "optTbmView", "optTbmPlan", "optTbmPropose", "optTbmSurvey", "optTbmUse", "optTbmDrone", "optTbmOre", "optTbmCarOpen", "optTbmCarStop", "optTbmDigOpen", "optTbmDigStop", "optTbmPlanDel" };
         private static XUiC_MapArea AreaOf(XUiController any)
         {
             var window = any.xui.GetWindow("mapArea");
@@ -39,19 +39,6 @@ namespace TunnelBoringMod
                     {
                         area.closeAllPopups();
                         RouteProfile.Toggle(area);
-                    }
-                };
-            }
-
-            var clear = list.GetChildById("optTbmClear");
-            if (clear != null)
-            {
-                clear.OnPress += (_, __) =>
-                {
-                    var area = AreaOf(list);
-                    if (area != null)
-                    {
-                        ClearPins(area);
                     }
                 };
             }
@@ -272,20 +259,6 @@ namespace TunnelBoringMod
                     }
                 };
             }
-        }
-
-        private const string PinPrefix = "TBM ";
-
-        private static bool IsPin(Waypoint w)
-        {
-            int k;
-            return w.name.Text != null && w.name.Text.StartsWith(PinPrefix) && int.TryParse(w.name.Text.Substring(PinPrefix.Length), out k);
-        }
-
-        /// <summary>Any waypoint of this mod: a numbered pin, or a plan's START or END.</summary>
-        private static bool IsTbm(Waypoint w)
-        {
-            return w.name.Text != null && w.name.Text.StartsWith(PinPrefix);
         }
 
         /// <summary>Cancelling a plan being laid: the plan and its START waypoint go (a START cannot be moved yet, so there is nothing to keep it for).</summary>
@@ -567,38 +540,6 @@ namespace TunnelBoringMod
             RouteMap.Invalidate();
         }
 
-        private static void ClearPins(XUiC_MapArea area)
-        {
-            area.closeAllPopups();
-            var player = area.xui.playerUI.entityPlayer;
-            var gone = player.Waypoints.Collection.list.FindAll(IsTbm);
-            foreach (var w in gone)
-            {
-                player.Waypoints.Collection.Remove(w);
-                if (w.navObject != null)
-                {
-                    NavObjectManager.Instance.UnRegisterNavObject(w.navObject);
-                }
-            }
-
-            var drafts = ProjectRecords.Plans.FindAll(p => p.Status == "draft").Count;
-            foreach (var draft in ProjectRecords.Plans.FindAll(p => p.Status == "draft"))
-            {
-                Survey.Forget(draft);
-            }
-
-            ProjectRecords.ClearDraftPlans();
-            DropProposal();
-            RouteMap.Invalidate();
-            var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
-            if (list != null)
-            {
-                list.UpdateWaypointsList();
-            }
-
-            Manager.PlayInsidePlayerHead(gone.Count + drafts > 0 ? "ui_waypoint_delete" : "ui_denied");
-        }
-
         /// <summary>
         /// Before the popup opens: our rows are shown only in TBM mode, and the window is the game's own size without them (two rows), so a player who
         /// is not using the mod sees the game's popup unchanged.
@@ -639,7 +580,6 @@ namespace TunnelBoringMod
                 case "optTbmDigOpen": return menuDigger != null;
                 case "optTbmDigStop": return menuDigger != null && (DiggerRunning(menuDigger) || BoringJobs.DescribeHalted(0, menuDigger.Pos).Length > 0);
                 case "optTbmNext": return (RoutePreview.Proposal && RoutePreview.Alts.Count > 1 && hasPlan) || RouteProfile.Active;
-                case "optTbmClear": return AnyPins();
                 case "optTbmView": return RouteProfile.Active;
                 case "optTbmPlan": return !RouteProfile.Active && !flying;
                 case "optTbmPropose": return hasPlan && !flying;
@@ -656,13 +596,6 @@ namespace TunnelBoringMod
             float p;
             var s = BoringJobs.DescribeShaft(d.Pos, out p);
             return s.StartsWith("Digging") || s.StartsWith("Waiting");
-        }
-
-        private static bool AnyPins()
-        {
-            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
-            var player = world != null ? world.GetPrimaryPlayer() : null;
-            return (player != null && player.Waypoints.Collection.list.Exists(IsTbm)) || ProjectRecords.Plans.Exists(p => p.Status == "draft");
         }
 
         /// <summary>The popup is opening: what is under the cursor decides the rows. A plan clicked becomes the plan on show (the proposals on the map belonged to the one before, so they go).</summary>
