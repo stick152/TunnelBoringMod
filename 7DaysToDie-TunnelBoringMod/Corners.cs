@@ -62,7 +62,7 @@ namespace TunnelBoringMod
             {
                 nextBuild = Time.time + 0.4f;
                 Set(area, source, 0, PlanCard());
-                Set(area, source, 1, SurveyCard());
+                Set(area, source, 1, MapShared.SurveyCardText());
                 Set(area, source, 2, Legend());
                 Set(area, source, 3, Hints());
             }
@@ -103,57 +103,6 @@ namespace TunnelBoringMod
             return s.ToString();
         }
 
-        public static string SurveyCardText()
-        {
-            return SurveyCard();
-        }
-
-        private static string SurveyCard()
-        {
-            if (!Survey.Has)
-            {
-                return "";
-            }
-
-            var s = new StringBuilder("[ffc828]Survey[-] " + Survey.PlanName + " (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
-            var age = Survey.AgeText();
-            if (age.Length > 0)
-            {
-                s.Append("\n" + age);
-            }
-
-            s.Append("\n" + (Survey.Columns - Survey.Unreadable) + " of " + Survey.Columns + " columns read");
-            if (Survey.Unreadable > 0)
-            {
-                s.Append(", " + (100 * Survey.Unreadable / System.Math.Max(1, Survey.Columns)) + "% not loaded");
-            }
-
-            Line(s, HazardKind.Void);
-            Line(s, HazardKind.Structure);
-            if (Survey.Tier >= 2)
-            {
-                Line(s, HazardKind.Water);
-                for (var i = 0; i < Survey.OreNames.Length; i++)
-                {
-                    if (Survey.OreCounts[i] > 0)
-                    {
-                        var oc = Survey.OreColors[i];
-                        var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
-                        var hex = on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060"; // an ore the filter leaves out is greyed
-                        s.Append("\n[" + hex + "]" + (Survey.OreFilter == i ? "> " : "") + Survey.OreNames[i] + "[-]  " + Survey.OreCounts[i]);
-                    }
-                }
-            }
-
-            return s.ToString();
-        }
-
-        private static void Line(StringBuilder s, HazardKind k)
-        {
-            var c = Survey.ColorOf(k);
-            s.Append("\n[" + c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") + "]" + Survey.Name(k) + "[-]  " + Survey.Counts[(int)k]);
-        }
-
         private static string Legend()
         {
             var s = new StringBuilder("[5ae66e]START[-]  [f0463c]END[-]  [ffbe28]plan line[-]");
@@ -174,7 +123,7 @@ namespace TunnelBoringMod
                     var v = e as EntityVehicle;
                     if (v != null && CarrierInfo.IsCarrier(v))
                     {
-                        s.Append("\nCarrier " + v.entityId + ": " + CarrierMarks.Status(v, false));
+                        s.Append("\nCarrier " + v.entityId + ": " + MapShared.CarrierStatus(v, false));
                     }
                 }
             }

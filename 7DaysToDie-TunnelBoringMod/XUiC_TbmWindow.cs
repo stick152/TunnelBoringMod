@@ -331,7 +331,7 @@ namespace TunnelBoringMod
             Hook("btnRMap", () =>
             {
                 float mx, mz, extent;
-                if (RouteMap.ProjectBounds(RecSelected(), out mx, out mz, out extent) && Host.ShowMap(mx, mz, extent))
+                if (MapShared.ProjectBounds(RecSelected(), out mx, out mz, out extent) && Host.ShowMap(mx, mz, extent))
                 {
                     return; // in the laptop it is our own map app, not the game's
                 }

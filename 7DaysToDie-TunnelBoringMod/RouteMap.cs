@@ -32,65 +32,10 @@ namespace TunnelBoringMod
         private static bool pending;
         private static float pendingX, pendingZ, pendingZoom;
 
-        /// <summary>One colour per route within a project, cycled.</summary>
-        internal static readonly Color32[] Palette =
-        {
-            new Color32(255, 190, 40, 255), new Color32(96, 190, 255, 255), new Color32(255, 100, 100, 255),
-            new Color32(120, 220, 120, 255), new Color32(220, 130, 240, 255), new Color32(80, 230, 220, 255),
-        };
-
-        internal static readonly Color32 VoidColor = new Color32(150, 144, 130, 130);
-        internal static readonly Color32 TickColor = new Color32(255, 255, 255, 255);
-        internal static readonly Color32 StartColor = new Color32(80, 200, 80, 255);
-
-        /// <summary>Open the game's map centred on a project's works, zoomed to show them all. False when the project has nothing recorded.</summary>
-        /// <summary>The middle of a project's recorded work and how many metres across it is (with a margin). False if nothing is recorded.</summary>
-        public static bool ProjectBounds(Project project, out float x, out float z, out float extent)
-        {
-            x = z = extent = 0f;
-            if (project == null)
-            {
-                return false;
-            }
-
-            double minX = double.MaxValue, maxX = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
-            foreach (var s in ProjectRecords.Sections)
-            {
-                if (s.Void || !ProjectRecords.SectionInProject(s, project))
-                {
-                    continue;
-                }
-
-                Action<Vector3i> see = c =>
-                {
-                    minX = Math.Min(minX, c.x);
-                    maxX = Math.Max(maxX, c.x);
-                    minZ = Math.Min(minZ, c.z);
-                    maxZ = Math.Max(maxZ, c.z);
-                };
-                see(s.Start);
-                see(s.End);
-                foreach (var p in s.Points)
-                {
-                    see(p);
-                }
-            }
-
-            if (minX > maxX)
-            {
-                return false;
-            }
-
-            x = (float)((minX + maxX) / 2.0 + 0.5);
-            z = (float)((minZ + maxZ) / 2.0 + 0.5);
-            extent = (float)(Math.Max(maxX - minX, maxZ - minZ) + 40); // metres across, with a margin
-            return true;
-        }
-
         public static bool OpenAt(XUi xui, Project project)
         {
             float x, z, extent;
-            if (xui == null || !ProjectBounds(project, out x, out z, out extent))
+            if (xui == null || !MapShared.ProjectBounds(project, out x, out z, out extent))
             {
                 return false;
             }
@@ -434,7 +379,7 @@ namespace TunnelBoringMod
 
                     int ci;
                     index.TryGetValue(s.Alignment, out ci);
-                    var color = s.Void ? VoidColor : Palette[ci % Palette.Length];
+                    var color = s.Void ? MapShared.VoidColor : MapShared.Palette[ci % MapShared.Palette.Length];
                     var x0 = X(s.Start);
                     var y0 = Y(s.Start);
                     if (s.Points.Count == 0)
@@ -465,11 +410,11 @@ namespace TunnelBoringMod
                     var chain = s.From + k + 1;
                     if (chain % 50 == 0 && penLevel <= 2)
                     {
-                        Pen(X(s.Points[k]), Y(s.Points[k]), 5, TickColor);
+                        Pen(X(s.Points[k]), Y(s.Points[k]), 5, MapShared.TickColor);
                     }
                     else if (chain % 10 == 0 && penLevel == 1)
                     {
-                        Pen(X(s.Points[k]), Y(s.Points[k]), 3, TickColor);
+                        Pen(X(s.Points[k]), Y(s.Points[k]), 3, MapShared.TickColor);
                     }
                 }
             }
@@ -480,7 +425,7 @@ namespace TunnelBoringMod
             {
                 if (!s.Void && s.From == 0 && seen.Add(s.Alignment))
                 {
-                    Pen(X(s.Start), Y(s.Start), 7, StartColor);
+                    Pen(X(s.Start), Y(s.Start), 7, MapShared.StartColor);
                 }
             }
 

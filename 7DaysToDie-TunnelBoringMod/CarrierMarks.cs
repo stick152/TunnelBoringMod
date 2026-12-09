@@ -29,26 +29,6 @@ namespace TunnelBoringMod
 
         public static EntityVehicle Hovered; // the carrier under the cursor: P or the X button opens its program window from here
 
-        /// <summary>One line of what a carrier is doing: boring (with its progress), stopped or blocked, or idle.</summary>
-        public static string Status(EntityVehicle v, bool full)
-        {
-            float progress;
-            var pos = new Vector3i(v.position);
-            var live = BoringJobs.DescribeLive(v.entityId, pos, out progress);
-            if (live.Length > 0)
-            {
-                return full ? live.Replace("\n", "  ") : live.Substring(0, Math.Max(0, live.IndexOf(' ') < 0 ? live.Length : live.IndexOf(' ')));
-            }
-
-            var halted = BoringJobs.DescribeHalted(v.entityId, pos);
-            if (halted.Length > 0)
-            {
-                return full ? halted : halted.StartsWith("Blocked") ? "BLOCKED" : "STOPPED";
-            }
-
-            return "IDLE";
-        }
-
         public static void Hide()
         {
             Hovered = null;
@@ -178,7 +158,7 @@ namespace TunnelBoringMod
 
             if (Hovered != null && area.uiLblCursorPos != null)
             {
-                area.uiLblCursorPos.Text = "Carrier " + Hovered.entityId + "   " + Status(Hovered, true) + "   (" + TbmKey.Key + " or X: program window)";
+                area.uiLblCursorPos.Text = "Carrier " + Hovered.entityId + "   " + MapShared.CarrierStatus(Hovered, true) + "   (" + TbmKey.Key + " or X: program window)";
                 area.uiLblCursorPos.IsVisible = true;
             }
 

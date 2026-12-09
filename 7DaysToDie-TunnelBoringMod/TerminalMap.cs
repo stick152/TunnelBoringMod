@@ -99,9 +99,9 @@ namespace TunnelBoringMod
 
             WireMenu();
             newBtn = Button("btnMapNew", NewPlanPressed);
-            Button("btnMapPropose", () => Run(() => MapMenu.Propose(xui)));
+            Button("btnMapPropose", () => Run(() => PlanActions.Propose(xui)));
             Button("btnMapNext", NextRoute);
-            Button("btnMapUse", () => Run(() => MapMenu.UseRoute(xui)));
+            Button("btnMapUse", () => Run(() => PlanActions.UseRoute(xui)));
             Button("btnMapSurvey", Survey_);
             Button("btnMapPlanNext", () => PickPlan(1));
             Button("btnMapDelete", DeletePlan);
@@ -172,7 +172,7 @@ namespace TunnelBoringMod
             if (count == 0)
             {
                 var plan = ProjectRecords.ActivePlan;
-                note = plan != null && MapMenu.Started(plan) ? plan.Name + " is already being dug."
+                note = plan != null && PlanActions.Started(plan) ? plan.Name + " is already being dug."
                     : plan != null && !string.IsNullOrEmpty(plan.Route) ? plan.Name + " has its route. PLAN ROUTE again to choose another."
                     : "No routes yet: press PLAN ROUTE first.";
                 return;
@@ -186,7 +186,7 @@ namespace TunnelBoringMod
         {
             Run(() =>
             {
-                MapMenu.RunSurvey(xui);
+                PlanActions.RunSurvey(xui);
                 var me = xui.playerUI.entityPlayer as EntityPlayerLocal;
                 if (SurveyFlight.Flying && me != null && !SurveyFlight.DroneAvailable(me))
                 {
@@ -224,7 +224,7 @@ namespace TunnelBoringMod
                 RoutePreview.Clear(); // the routes shown were for the plan before
             }
 
-            MapMenu.ShowAssigned(p); // a plan with a route chosen shows that route only
+            PlanActions.ShowAssigned(p); // a plan with a route chosen shows that route only
             RouteMap.Invalidate();
             overlay = true;
             RefreshSide();
@@ -615,7 +615,7 @@ namespace TunnelBoringMod
         {
             CancelPlacing();
             CloseMenu();
-            MapMenu.ShowAssigned(ProjectRecords.ActivePlan); // the plan's chosen route, if it has one and nothing else is on show
+            PlanActions.ShowAssigned(ProjectRecords.ActivePlan); // the plan's chosen route, if it has one and nothing else is on show
             string message;
             var id = RouteProfile.TermOpen(step, out message);
             if (id == null)
@@ -1049,9 +1049,9 @@ namespace TunnelBoringMod
 
                 if (target.HasEnd)
                 {
-                    AddItem("Plan route", () => { SelectPlan(target); Run(() => MapMenu.Propose(xui)); });
+                    AddItem("Plan route", () => { SelectPlan(target); Run(() => PlanActions.Propose(xui)); });
                     // the one flight belongs to one plan; with more drones this becomes a lookup by plan
-                    var flownHere = MapMenu.FlyingFor(target);
+                    var flownHere = PlanActions.FlyingFor(target);
                     if (flownHere || !SurveyFlight.Flying)
                     {
                         AddItem(flownHere ? "Cancel survey" : "Survey this plan", () => { SelectPlan(target); Survey_(); });
@@ -1067,9 +1067,9 @@ namespace TunnelBoringMod
                 var v = carrier;
                 AddItem("Carrier " + id + ": open in Carriers", () => LaptopLink.ShowCarrier(id));
                 var active = ProjectRecords.ActivePlan;
-                if (active != null && (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 || !string.IsNullOrEmpty(active.Route) && !MapMenu.Started(active)))
+                if (active != null && (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 || !string.IsNullOrEmpty(active.Route) && !PlanActions.Started(active)))
                 {
-                    AddItem("Use the route of " + active.Name + " here", () => Run(() => MapMenu.UseRoute(xui, v)));
+                    AddItem("Use the route of " + active.Name + " here", () => Run(() => PlanActions.UseRoute(xui, v)));
                 }
 
                 AddItem("Centre the map on it", () => CenterOn(v.position.x, v.position.z, scale * H * 0.9f));
@@ -1600,7 +1600,7 @@ namespace TunnelBoringMod
 
                     int ci;
                     index.TryGetValue(s.Alignment, out ci);
-                    var color = s.Void ? RouteMap.VoidColor : RouteMap.Palette[ci % RouteMap.Palette.Length];
+                    var color = s.Void ? MapShared.VoidColor : MapShared.Palette[ci % MapShared.Palette.Length];
                     var from = s.Start;
                     if (s.Points.Count == 0)
                     {
@@ -1639,11 +1639,11 @@ namespace TunnelBoringMod
 
                     if (chain % 50 == 0 && scale <= 6f)
                     {
-                        Dot(p.x + 0.5f, p.z + 0.5f, ox, oz, RouteMap.TickColor, 2);
+                        Dot(p.x + 0.5f, p.z + 0.5f, ox, oz, MapShared.TickColor, 2);
                     }
                     else if (chain % 10 == 0 && scale <= 1.5f)
                     {
-                        Dot(p.x + 0.5f, p.z + 0.5f, ox, oz, RouteMap.TickColor, 1);
+                        Dot(p.x + 0.5f, p.z + 0.5f, ox, oz, MapShared.TickColor, 1);
                     }
                 }
             }
@@ -1653,7 +1653,7 @@ namespace TunnelBoringMod
             {
                 if (!s.Void && s.From == 0 && seen.Add(s.Alignment))
                 {
-                    Dot(s.Start.x + 0.5f, s.Start.z + 0.5f, ox, oz, RouteMap.StartColor, 3);
+                    Dot(s.Start.x + 0.5f, s.Start.z + 0.5f, ox, oz, MapShared.StartColor, 3);
                 }
             }
         }
@@ -1965,7 +1965,7 @@ namespace TunnelBoringMod
                     if (d <= AssetPx && d < best)
                     {
                         best = d;
-                        text = "CARRIER " + v.entityId + "   " + CarrierMarks.Status(v, true).ToUpper() + metres(v.position.x, v.position.z) + "   (RIGHT CLICK: MENU)";
+                        text = "CARRIER " + v.entityId + "   " + MapShared.CarrierStatus(v, true).ToUpper() + metres(v.position.x, v.position.z) + "   (RIGHT CLICK: MENU)";
                     }
                 }
             }
@@ -2055,7 +2055,7 @@ namespace TunnelBoringMod
                 s.Append(plan.Name.ToUpper()).Append("  ").Append(plan.Status.ToUpper()).Append('\n');
                 if (plan.HasEnd)
                 {
-                    s.Append(RouteInfo.Describe("", plan.Start, plan.End)).Append('\n');
+                    s.Append(MapShared.Describe("", plan.Start, plan.End)).Append('\n');
                 }
 
                 if (RoutePreview.Proposal)

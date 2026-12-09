@@ -66,8 +66,6 @@ namespace TunnelBoringMod
             return h.Alignment + " " + ProjectRecords.Chain(h.Chain) + "   floor " + h.Cell.y + "  ground " + ground.ToString("0") + "  cover " + (ground - roof).ToString("0") + " m";
         }
 
-        private static readonly string[] Compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-
         /// <summary>How long the plan is as the crow flies, which way, and the overall rise of the ground between its ends.</summary>
         private static string PlanText(Plan plan)
         {
@@ -76,17 +74,7 @@ namespace TunnelBoringMod
                 return "start of " + plan.Name + " (the next point from the map menu is its end)";
             }
 
-            return Describe(plan.Name, plan.Start, plan.End);
-        }
-
-        /// <summary>A straight line between two places: its length, compass heading, the ground at both ends and the overall rise.</summary>
-        public static string Describe(string name, Vector3i a, Vector3i b)
-        {
-            double dx = b.x - a.x, dz = b.z - a.z;
-            var dist = Math.Sqrt(dx * dx + dz * dz);
-            var bearing = ((int)Math.Round(Math.Atan2(dx, dz) * 180.0 / Math.PI / 45.0) % 8 + 8) % 8;
-            var grade = dist > 0 ? (b.y - a.y) / dist * 100.0 : 0.0;
-            return name + ": " + dist.ToString("0") + " m " + Compass[bearing] + " as the crow flies, ground " + a.y + " to " + b.y + " (" + (grade >= 0 ? "+" : "") + grade.ToString("0") + "% overall)";
+            return MapShared.Describe(plan.Name, plan.Start, plan.End);
         }
 
         public static Plan Hovered; // the plan whose START or END the cursor is on, if any

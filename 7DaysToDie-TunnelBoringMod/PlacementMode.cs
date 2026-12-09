@@ -98,7 +98,7 @@ namespace TunnelBoringMod
 
             snapped = Aim(area);
             Draw(area);
-            area.uiLblCursorPos.Text = RouteInfo.Describe(plan.Name + " END", plan.Start, snapped) + (Snapping() ? "   SNAP" : "") + "   (press to place, Backspace or X cancels, Shift or right stick snaps)";
+            area.uiLblCursorPos.Text = MapShared.Describe(plan.Name + " END", plan.Start, snapped) + (Snapping() ? "   SNAP" : "") + "   (press to place, Backspace or X cancels, Shift or right stick snaps)";
             area.uiLblCursorPos.IsVisible = true;
         }
 

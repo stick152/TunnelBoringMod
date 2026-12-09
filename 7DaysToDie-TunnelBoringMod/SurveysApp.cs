@@ -37,7 +37,7 @@ namespace TunnelBoringMod
             surveyRows.Wire(host.Controller, () => { surveyRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             surveyRows.Refresh();
             btnSurveyAgain = host.Controller.GetChildById("btnSurveyAgain") as XUiC_SimpleButton;
-            host.Press("btnSurveyAgain", () => { if (ProjectRecords.ActivePlan != null || SurveyFlight.Flying) { MapMenu.RunSurvey(host.Xui); } });
+            host.Press("btnSurveyAgain", () => { if (ProjectRecords.ActivePlan != null || SurveyFlight.Flying) { PlanActions.RunSurvey(host.Xui); } });
             host.Press("btnSurveyDelete", () =>
             {
                 var plan = ProjectRecords.ActivePlan;
@@ -61,7 +61,7 @@ namespace TunnelBoringMod
 
         public override void Captions()
         {
-            var flownHere = MapMenu.FlyingFor(ProjectRecords.ActivePlan);
+            var flownHere = PlanActions.FlyingFor(ProjectRecords.ActivePlan);
             if (btnSurveyAgain != null)
             {
                 btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : "SURVEY AGAIN";
@@ -129,7 +129,7 @@ namespace TunnelBoringMod
                 Survey.Follow(ProjectRecords.ActivePlan); // the survey shown is the one of the plan chosen, not the last one read
             }
 
-            var card = Corners.SurveyCardText();
+            var card = MapShared.SurveyCardText();
             if (card.Length == 0)
             {
                 return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY.";

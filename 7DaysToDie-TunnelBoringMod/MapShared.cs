@@ -1,0 +1,143 @@
+using System;
+using System.Text;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>What the terminal map, the apps and the readouts share: the route colours, a project's extent, and the short texts that describe a plan, a carrier and a survey.</summary>
+    internal static class MapShared
+    {
+        /// <summary>One colour per route within a project, cycled.</summary>
+        internal static readonly Color32[] Palette =
+        {
+            new Color32(255, 190, 40, 255), new Color32(96, 190, 255, 255), new Color32(255, 100, 100, 255),
+            new Color32(120, 220, 120, 255), new Color32(220, 130, 240, 255), new Color32(80, 230, 220, 255),
+        };
+
+        internal static readonly Color32 VoidColor = new Color32(150, 144, 130, 130);
+        internal static readonly Color32 TickColor = new Color32(255, 255, 255, 255);
+        internal static readonly Color32 StartColor = new Color32(80, 200, 80, 255);
+
+        private static readonly string[] Compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        /// <summary>The middle of a project's recorded work and how many metres across it is (with a margin). False if nothing is recorded.</summary>
+        public static bool ProjectBounds(Project project, out float x, out float z, out float extent)
+        {
+            x = z = extent = 0f;
+            if (project == null)
+            {
+                return false;
+            }
+
+            double minX = double.MaxValue, maxX = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
+            foreach (var s in ProjectRecords.Sections)
+            {
+                if (s.Void || !ProjectRecords.SectionInProject(s, project))
+                {
+                    continue;
+                }
+
+                Action<Vector3i> see = c =>
+                {
+                    minX = Math.Min(minX, c.x);
+                    maxX = Math.Max(maxX, c.x);
+                    minZ = Math.Min(minZ, c.z);
+                    maxZ = Math.Max(maxZ, c.z);
+                };
+                see(s.Start);
+                see(s.End);
+                foreach (var p in s.Points)
+                {
+                    see(p);
+                }
+            }
+
+            if (minX > maxX)
+            {
+                return false;
+            }
+
+            x = (float)((minX + maxX) / 2.0 + 0.5);
+            z = (float)((minZ + maxZ) / 2.0 + 0.5);
+            extent = (float)(Math.Max(maxX - minX, maxZ - minZ) + 40); // metres across, with a margin
+            return true;
+        }
+
+        /// <summary>A straight line between two places: its length, compass heading, the ground at both ends and the overall rise.</summary>
+        public static string Describe(string name, Vector3i a, Vector3i b)
+        {
+            double dx = b.x - a.x, dz = b.z - a.z;
+            var dist = Math.Sqrt(dx * dx + dz * dz);
+            var bearing = ((int)Math.Round(Math.Atan2(dx, dz) * 180.0 / Math.PI / 45.0) % 8 + 8) % 8;
+            var grade = dist > 0 ? (b.y - a.y) / dist * 100.0 : 0.0;
+            return name + ": " + dist.ToString("0") + " m " + Compass[bearing] + " as the crow flies, ground " + a.y + " to " + b.y + " (" + (grade >= 0 ? "+" : "") + grade.ToString("0") + "% overall)";
+        }
+
+        /// <summary>One line of what a carrier is doing: boring (with its progress), stopped or blocked, or idle.</summary>
+        public static string CarrierStatus(EntityVehicle v, bool full)
+        {
+            float progress;
+            var pos = new Vector3i(v.position);
+            var live = BoringJobs.DescribeLive(v.entityId, pos, out progress);
+            if (live.Length > 0)
+            {
+                return full ? live.Replace("\n", "  ") : live.Substring(0, Math.Max(0, live.IndexOf(' ') < 0 ? live.Length : live.IndexOf(' ')));
+            }
+
+            var halted = BoringJobs.DescribeHalted(v.entityId, pos);
+            if (halted.Length > 0)
+            {
+                return full ? halted : halted.StartsWith("Blocked") ? "BLOCKED" : "STOPPED";
+            }
+
+            return "IDLE";
+        }
+
+        /// <summary>The survey's card: what was read, how old it is, and the count of each hazard and ore (an ore the filter leaves out is greyed).</summary>
+        public static string SurveyCardText()
+        {
+            if (!Survey.Has)
+            {
+                return "";
+            }
+
+            var s = new StringBuilder("[ffc828]Survey[-] " + Survey.PlanName + " (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
+            var age = Survey.AgeText();
+            if (age.Length > 0)
+            {
+                s.Append("\n" + age);
+            }
+
+            s.Append("\n" + (Survey.Columns - Survey.Unreadable) + " of " + Survey.Columns + " columns read");
+            if (Survey.Unreadable > 0)
+            {
+                s.Append(", " + (100 * Survey.Unreadable / Math.Max(1, Survey.Columns)) + "% not loaded");
+            }
+
+            HazardLine(s, HazardKind.Void);
+            HazardLine(s, HazardKind.Structure);
+            if (Survey.Tier >= 2)
+            {
+                HazardLine(s, HazardKind.Water);
+                for (var i = 0; i < Survey.OreNames.Length; i++)
+                {
+                    if (Survey.OreCounts[i] > 0)
+                    {
+                        var oc = Survey.OreColors[i];
+                        var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
+                        var hex = on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060";
+                        s.Append("\n[" + hex + "]" + (Survey.OreFilter == i ? "> " : "") + Survey.OreNames[i] + "[-]  " + Survey.OreCounts[i]);
+                    }
+                }
+            }
+
+            return s.ToString();
+        }
+
+        private static void HazardLine(StringBuilder s, HazardKind k)
+        {
+            var c = Survey.ColorOf(k);
+            s.Append("\n[" + c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") + "]" + Survey.Name(k) + "[-]  " + Survey.Counts[(int)k]);
+        }
+    }
+}

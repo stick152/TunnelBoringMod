@@ -65,7 +65,7 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         area.closeAllPopups();
-                        Propose(area.xui);
+                        PlanActions.Propose(area.xui);
                     }
                 };
             }
@@ -213,7 +213,7 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         area.closeAllPopups();
-                        UseRoute(area.xui, menuCarrier);
+                        PlanActions.UseRoute(area.xui, menuCarrier);
                     }
                 };
             }
@@ -227,7 +227,7 @@ namespace TunnelBoringMod
                     if (area != null)
                     {
                         area.closeAllPopups();
-                        RunSurvey(area.xui);
+                        PlanActions.RunSurvey(area.xui);
                     }
                 };
             }
@@ -266,7 +266,7 @@ namespace TunnelBoringMod
         {
             Survey.Forget(plan);
             ProjectRecords.RemovePlan(plan);
-            DropProposal();
+            PlanActions.DropProposal();
             RouteMap.Invalidate();
             var list = area.Parent.GetChildById("waypointList") as XUiC_MapWaypointList;
             if (list != null)
@@ -303,240 +303,6 @@ namespace TunnelBoringMod
                 GameManager.ShowTooltip(area.xui.playerUI.entityPlayer, "Move the cursor and press to place the END of " + plan.Name + ". Hold Shift (or press the right stick) to snap, Backspace (or X) to cancel.");
             }
 
-            RouteMap.Invalidate();
-        }
-
-        /// <summary>USE ROUTE: the proposal on show becomes the queue of the carrier standing at the plan's START, ready to Start from the TBM window.</summary>
-        internal static void UseRoute(XUi xui, EntityVehicle prefer = null)
-        {
-            var player = xui.playerUI.entityPlayer;
-            var plan = ProjectRecords.ActivePlan;
-            var chosen = RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count ? RoutePreview.Alts[RoutePreview.Active] : null;
-            var program = chosen != null ? chosen.Program : plan != null && plan.HasEnd && !Started(plan) && !string.IsNullOrEmpty(plan.Route) ? plan.Route : null; // else the route the plan already has
-            var chosenName = chosen != null ? chosen.Name : plan != null ? plan.Name : "";
-            if (plan == null || !plan.HasEnd || program == null)
-            {
-                GameManager.ShowTooltip(player, plan != null && Started(plan) ? plan.Name + " is already being dug." : "Work out the routes for a plan first (PLAN ROUTE).");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            // the program is walked from where the carrier stands, so the carrier has to be at the START
-            EntityVehicle best = null;
-            var bestDist = double.MaxValue;
-            foreach (var e in GameManager.Instance.World.Entities.list)
-            {
-                var v = e as EntityVehicle;
-                if (v != null && (prefer == null || v == prefer) && CarrierInfo.IsCarrier(v)) // the carrier clicked on, if one was
-                {
-                    var d = Math.Sqrt(Math.Pow(v.position.x - (plan.Start.x + 0.5), 2) + Math.Pow(v.position.z - (plan.Start.z + 0.5), 2));
-                    if (d < bestDist)
-                    {
-                        bestDist = d;
-                        best = v;
-                    }
-                }
-            }
-
-            if (best == null || bestDist > 6.0)
-            {
-                // no carrier at the START yet: the route waits on the plan, the START is marked in the world, and the first carrier placed there takes it
-                ProjectRecords.SetPlanRoute(plan, program, program);
-                ProjectRecords.ChoosePlan(plan);
-                RoutePreview.ShowAssigned(plan.Start, program, RoutePreview.Height); // the other proposals go: a new PLAN ROUTE is needed to change it
-                StartMarker.Sync(player);
-                RouteMap.Invalidate();
-                GameManager.ShowTooltip(player, plan.Name + ": no carrier at the START yet. The route is saved and the START is marked on the compass and the map. Place a carrier within 6 m of it.");
-                return;
-            }
-
-            if (BoringJobs.CarrierHasJob(best.entityId))
-            {
-                GameManager.ShowTooltip(player, "That carrier is boring already.");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            CarrierQueue.Queue(best.entityId, program);
-            ProjectRecords.SetPlanRoute(plan, program, "");
-            ProjectRecords.ChoosePlan(plan);
-            RoutePreview.Set(best.entityId, program);
-            RouteMap.Invalidate();
-            Tbm.Log.Out($"{plan.Name} sent to carrier {best.entityId}: {chosenName} {program}");
-            GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
-        }
-
-        /// <summary>Some of the plan's route has been dug (a carrier has recorded sections for it): it can no longer be re-planned.</summary>
-        internal static bool Started(Plan p)
-        {
-            return p != null && ProjectRecords.Alignments.Exists(a => ProjectRecords.Sections.Exists(s => s.Alignment == a.Id) && ProjectRecords.RouteOfPlan(a, p));
-        }
-
-        /// <summary>Show the route assigned to a plan (not yet dug) as the one ghost, unless something else is already on show.</summary>
-        internal static void ShowAssigned(Plan p)
-        {
-            if (p != null && p.HasEnd && !string.IsNullOrEmpty(p.Route) && !RoutePreview.Has && !Started(p))
-            {
-                RoutePreview.ShowAssigned(p.Start, p.Route, RoutePreview.Height);
-                RouteMap.Invalidate();
-            }
-        }
-
-        /// <summary>A survey flight is on this plan (the one flight belongs to one plan; with more drones this becomes a lookup by plan).</summary>
-        internal static bool FlyingFor(Plan p)
-        {
-            return SurveyFlight.Flying && p != null && Survey.PlanId == p.Id;
-        }
-
-        /// <summary>SURVEY: read the ground along the active plan; every press reads the strip afresh.</summary>
-        internal static void RunSurvey(XUi xui)
-        {
-            var player = xui.playerUI.entityPlayer;
-            var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
-            if (SurveyFlight.Flying)
-            {
-                if (FlyingFor(plan))
-                {
-                    SurveyFlight.Cancel();
-                }
-                else
-                {
-                    GameManager.ShowTooltip(player, "The survey drone is busy with another plan.");
-                    Manager.PlayInsidePlayerHead("ui_denied");
-                }
-
-                return;
-            }
-
-            if (plan == null || !plan.HasEnd)
-            {
-                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            // One press reads everything the player is entitled to (the tier is what a later cost or progression gate will set); pressing again reads the strip afresh
-            // the deepest survey on offer that the player can pay for: paper for the sheets, and gunpowder for the charges of a deep one
-            var tier = Survey.AvailableTier;
-            int paper, powder;
-            Survey.Cost(plan, tier, out paper, out powder);
-            while (tier > 1 && !Survey.CanAfford(player, paper, powder))
-            {
-                tier--;
-                Survey.Cost(plan, tier, out paper, out powder);
-            }
-
-            if (!Survey.CanAfford(player, paper, powder))
-            {
-                int deepPaper, deepPowder;
-                Survey.Cost(plan, Survey.AvailableTier, out deepPaper, out deepPowder);
-                GameManager.ShowTooltip(player, "A survey of " + plan.Name + " needs " + Survey.CostText(paper, 0) + (deepPowder > 0 ? " (" + Survey.CostText(deepPaper, deepPowder) + " for the deep one, with water and ore)" : "") + ".");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            Survey.Pay(player, paper, powder);
-            var cost = Survey.Charge ? " It cost " + Survey.CostText(paper, powder) + "." : "";
-            if (SurveyFlight.Enabled)
-            {
-                var local = player as EntityPlayerLocal;
-                if (!SurveyFlight.DroneAvailable(local))
-                {
-                    xui.playerUI.windowManager.Close("map"); // the player flies it: the map is put away so the view is free (a drone's flight is watched on the map)
-                }
-
-                int chunks, missing;
-                Survey.Chunks(plan, out chunks, out missing);
-                var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
-                var failed = local != null ? SurveyFlight.Start(local, plan, tier) : "Only the player at the map can fly a survey.";
-                GameManager.ShowTooltip(player, failed ?? "Surveying " + plan.Name + " from the air." + carryOn + cost + " Backspace cancels.");
-                return;
-            }
-
-            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + cost + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh (and pays again).");
-            RouteMap.Invalidate();
-        }
-
-        /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
-        private static void DropProposal()
-        {
-            if (RoutePreview.Proposal)
-            {
-                RoutePreview.Clear();
-            }
-
-            Survey.Clear();
-        }
-
-        /// <summary>PROPOSE: lay a route for the active plan from its START to its END, fastest first, then safest on the next press, shown as the ghost route.</summary>
-        internal static void Propose(XUi xui)
-        {
-            var player = xui.playerUI.entityPlayer;
-            var plan = ProjectRecords.ActivePlan;
-            if (plan == null || !plan.HasEnd)
-            {
-                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            if (Started(plan))
-            {
-                GameManager.ShowTooltip(player, plan.Name + " is already being dug. Changing the part not dug yet is not possible for now.");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            // all the proposals at once: fastest, safest and a level cut, each walked and kept, the first that works is shown
-            var height = RoutePreview.Height;
-            RoutePreview.BeginProposals();
-            string why = null;
-            var line = "";
-            for (var mode = 0; mode < 4; mode++)
-            {
-                var result = RouteSearch.Make(plan, mode, height);
-                if (result.Program != null && RoutePreview.SetProposal(plan.Start, result.Program, height))
-                {
-                    RouteSearch.Describe(result, plan, height);
-                    result.Summary += Survey.Crosses(RoutePreview.Cells, height, 1);
-                }
-                else if (result.Program != null && result.Failure == null)
-                {
-                    // a proposal that cannot be read back must not stand in for the one before it on the map
-                    BoreProgram unread;
-                    string error;
-                    BoreProgram.TryParse(result.Program, out unread, out error);
-                    result.Failure = "The route found could not be read back (" + (error ?? "not the host") + ").";
-                    Tbm.Log.Warning($"{result.Name} route rejected: {error}; {result.Program.Length} characters: {result.Program}");
-                }
-
-                if (result.Failure != null)
-                {
-                    why = why ?? result.Name + ": " + result.Failure;
-                    continue;
-                }
-
-                RoutePreview.KeepProposal(result.Name, result.Program, result.Summary);
-                Tbm.Log.Out($"Proposal for {plan.Name}: {result.Summary}");
-                line += (line.Length > 0 ? "   " : "") + result.Name + " " + result.Length + " m";
-            }
-
-            if (RoutePreview.Alts.Count == 0)
-            {
-                RoutePreview.Clear();
-                GameManager.ShowTooltip(player, why ?? "No route fits between the START and END.");
-                Manager.PlayInsidePlayerHead("ui_denied");
-                return;
-            }
-
-            if (!string.IsNullOrEmpty(plan.Route) || !string.IsNullOrEmpty(plan.Program))
-            {
-                ProjectRecords.SetPlanRoute(plan, "", ""); // planning again takes the route assigned before away
-                StartMarker.Sync(player);
-            }
-
-            RoutePreview.Select(0);
-            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Press . or , (or NEXT ROUTE) to choose, then USE ROUTE.");
             RouteMap.Invalidate();
         }
 
@@ -583,7 +349,7 @@ namespace TunnelBoringMod
                 case "optTbmView": return RouteProfile.Active;
                 case "optTbmPlan": return !RouteProfile.Active && !flying;
                 case "optTbmPropose": return hasPlan && !flying;
-                case "optTbmSurvey": return hasPlan && (!flying || FlyingFor(plan));
+                case "optTbmSurvey": return hasPlan && (!flying || PlanActions.FlyingFor(plan));
                 case "optTbmOre": return Survey.Has && Survey.Tier >= 2 && System.Array.Exists(Survey.OreCounts, n => n > 0);
                 case "optTbmDrone": return DroneCam.Active || DroneLane.Nearest(GameManager.Instance.World.GetPrimaryPlayer()) != null;
                 case "optTbmUse": return hasPlan && RoutePreview.Proposal && RoutePreview.Alts.Count > 0 && !flying;
@@ -713,7 +479,7 @@ namespace TunnelBoringMod
             var surveyLabel = surveyLabelOwner != null ? surveyLabelOwner.ViewComponent as XUiV_Label : null;
             if (surveyLabel != null)
             {
-                surveyLabel.Text = FlyingFor(menuPlan ?? ProjectRecords.ActivePlan) ? "CANCEL SURVEY" : "SURVEY";
+                surveyLabel.Text = PlanActions.FlyingFor(menuPlan ?? ProjectRecords.ActivePlan) ? "CANCEL SURVEY" : "SURVEY";
             }
 
             var droneEntry = popupList != null ? popupList.GetChildById("optTbmDrone") : null;

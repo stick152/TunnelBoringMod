@@ -160,7 +160,7 @@ namespace TunnelBoringMod
             Press("btnProjMap", () =>
             {
                 float mx, mz, extent;
-                if (RouteMap.ProjectBounds(SelProject(), out mx, out mz, out extent) && ShowMapAt(mx, mz, extent))
+                if (MapShared.ProjectBounds(SelProject(), out mx, out mz, out extent) && ShowMapAt(mx, mz, extent))
                 {
                     return;
                 }
@@ -197,15 +197,15 @@ namespace TunnelBoringMod
             });
             Press("btnPlanMoveStart", () => MovePlan(true));
             Press("btnPlanMoveEnd", () => MovePlan(false));
-            Press("btnPlanRoute", () => { if (Selected() != null) { MapMenu.Propose(xui); } });
+            Press("btnPlanRoute", () => { if (Selected() != null) { PlanActions.Propose(xui); } });
             Press("btnPlanAlt", NextRoute);
-            Press("btnPlanSurvey", () => { if (Selected() != null || SurveyFlight.Flying) { MapMenu.RunSurvey(xui); } });
-            Press("btnPlanUse", () => { if (Selected() != null) { MapMenu.UseRoute(xui); } });
+            Press("btnPlanSurvey", () => { if (Selected() != null || SurveyFlight.Flying) { PlanActions.RunSurvey(xui); } });
+            Press("btnPlanUse", () => { if (Selected() != null) { PlanActions.UseRoute(xui); } });
         }
 
         public override void Captions()
         {
-            var flownHere = MapMenu.FlyingFor(ProjectRecords.ActivePlan);
+            var flownHere = PlanActions.FlyingFor(ProjectRecords.ActivePlan);
             btnPlanSurvey.Text = flownHere ? "CANCEL SURVEY" : "SURVEY";
             var thing = projView ? (object)SelProject() : ProjectRecords.ActivePlan;
             if (txtPlanName != null && thing != namedPlan)
