@@ -15,6 +15,12 @@ namespace Fieldbook
                 case "tbmclock":
                     value = LaptopCalendar.ClockText();
                     return true;
+                case "tbmon":
+                    value = LaptopDesktop.Off ? "false" : "true";
+                    return true;
+                case "tbmoff":
+                    value = LaptopDesktop.Off ? "true" : "false";
+                    return true;
                 case "tbmcal":
                     value = LaptopWindows.CalendarOpen ? "true" : "false";
                     return true;

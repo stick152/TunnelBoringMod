@@ -209,7 +209,11 @@ namespace Fieldbook
                 {
                     Laptop.All[app].OnOpen?.Invoke(null); // an app with no window does its own thing (TBM's game map icon)
                 }
-            }, () => xui.playerUI.windowManager.Close(WindowGroup), () =>
+            }, () =>
+            {
+                LaptopDesktop.Off = true; // shut down: the screen goes dark, the laptop stays in hand and open
+                LaptopWindows.CalendarOpen = false;
+            }, () =>
             {
                 Captions();
                 RefreshBindings();
@@ -223,6 +227,7 @@ namespace Fieldbook
             base.OnOpen();
             LaptopDesktop.StartOpen = false;
             LaptopDesktop.CtxKind = 0;
+            LaptopDesktop.Off = false;
             var wm = xui.playerUI.windowManager;
             foreach (var app in Laptop.All)
             {

@@ -45,8 +45,18 @@ namespace Fieldbook
             back = LaptopFind.Get(root, "deskBack");
             if (back != null)
             {
-                back.OnPress += (_, b) => CloseMenus();
-                back.OnRightPress += (_, b) => ShowCtx(2, -1);
+                back.OnPress += (_, b) =>
+                {
+                    if (LaptopDesktop.Off)
+                    {
+                        LaptopDesktop.Off = false; // a click on the dark screen switches the laptop on
+                        refresh();
+                        return;
+                    }
+
+                    CloseMenus();
+                };
+                back.OnRightPress += (_, b) => { if (!LaptopDesktop.Off) { ShowCtx(2, -1); } };
             }
 
             for (var i = 0; i < Math.Min(LaptopDesktop.Count, FbSlots.Max); i++)
@@ -403,6 +413,7 @@ namespace Fieldbook
             if (avail != lastAvail)
             {
                 lastAvail = avail;
+                if (LaptopDesktop.Snap) { LaptopDesktop.SnapAll(); } // icons saved against the old origin move onto the new grid
                 LaptopDesktop.Settle(); // software was installed or removed: icons that appeared must not sit on top of others
             }
 
@@ -413,7 +424,7 @@ namespace Fieldbook
                     continue;
                 }
 
-                icon[i].IsVisible = LaptopDesktop.Shown[i] && FbSoftware.Has(Laptop.All[i]);
+                icon[i].IsVisible = !LaptopDesktop.Off && LaptopDesktop.Shown[i] && FbSoftware.Has(Laptop.All[i]);
                 icon[i].Position = new Vector2i(LaptopDesktop.X[i], LaptopDesktop.Y[i]);
             }
 

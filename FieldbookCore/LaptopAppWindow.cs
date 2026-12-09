@@ -219,7 +219,7 @@ namespace FieldbookCore
         }
 
         /// <summary>The app is open and not put away.</summary>
-        public bool Showing => LaptopWindows.Open[app.Index] && !LaptopWindows.Min[app.Index];
+        public bool Showing => !LaptopDesktop.Off && LaptopWindows.Open[app.Index] && !LaptopWindows.Min[app.Index];
 
         public bool Binding(string name, ref string value)
         {

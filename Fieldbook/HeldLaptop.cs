@@ -127,7 +127,7 @@ namespace Fieldbook
                 }
             }
 
-            var tex = TestPattern(); // the desktop backdrop: the windows (laptop, terminal map) are drawn over it, so the map is not repeated behind them
+            var tex = LaptopDesktop.Off ? Black() : TestPattern(); // the desktop backdrop: the windows (laptop, terminal map) are drawn over it, so the map is not repeated behind them
             foreach (var m in screens)
             {
                 if (m != null && m.GetTexture("_Albedo") != tex)
@@ -466,6 +466,20 @@ namespace Fieldbook
             }
 
             return test;
+        }
+
+        private static Texture2D black;
+
+        private static Texture2D Black()
+        {
+            if (black == null)
+            {
+                black = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "Fieldbook.ScreenOff" };
+                black.SetPixels32(new[] { new Color32(0, 0, 0, 255), new Color32(0, 0, 0, 255), new Color32(0, 0, 0, 255), new Color32(0, 0, 0, 255) });
+                black.Apply(false);
+            }
+
+            return black;
         }
 
         public static string Describe()

@@ -10,7 +10,7 @@ namespace FieldbookCore
     public static class LaptopDesktop
     {
         public static readonly int Count = Laptop.Count;
-        public const int OriginX = 14, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
+        public const int OriginX = -18, OriginY = 8, CellW = 92, CellH = 72, Cols = 7, Rows = 8, ColumnRows = 8;
         public const int MinX = -20, MaxX = 664, MinY = -555, MaxY = 8;
 
         public static readonly string[] Names = CaptionList();
@@ -26,6 +26,8 @@ namespace FieldbookCore
             return Shown[i] && Available(i);
         }
         public static bool Snap = true;
+        /// <summary>The laptop is shut down: the screen is dark and nothing shows until it is switched on again (not saved; the laptop opens switched on).</summary>
+        public static bool Off;
         /// <summary>Apps pinned to the taskbar: shown there even when closed (only the first six apps, the ones that open in a window).</summary>
         public static readonly bool[] Pinned = new bool[Count];
         /// <summary>How solid the app windows are, in tens of percent (2..10).</summary>
