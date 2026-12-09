@@ -8,19 +8,9 @@ using UnityEngine;
 /// </summary>
 public class ItemActionFbLaptop : ItemAction
 {
-    private static float lastLog;
-
-
     public override void ExecuteAction(ItemActionData _actionData, bool _bReleased)
     {
         var player = _actionData.invData.holdingEntity as EntityPlayerLocal;
-        if (Time.unscaledTime - lastLog > 0.25f || _bReleased)
-        {
-            lastLog = Time.unscaledTime; // diagnosing the two-click open: each press and release, the hand state, and whether the window is open
-            var wm = player != null ? player.PlayerUI.windowManager : null;
-            Fb.Log.Out("Laptop use: " + (_bReleased ? "release" : "press") + ", window open " + (wm != null && wm.IsWindowOpen(Laptop.Shell != null ? Laptop.Shell.Group : "")) + ", hand switching " + (player != null && player.inventory.IsHandSwitching()));
-        }
-
         if (_bReleased)
         {
             return;
