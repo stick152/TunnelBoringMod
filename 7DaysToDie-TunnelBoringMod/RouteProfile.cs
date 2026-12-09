@@ -769,7 +769,7 @@ namespace TunnelBoringMod
 
             Alignment a = null;
             var at = routes.FindIndex(r => r.Id == termId);
-            if (at >= 0 && step != 0)
+            if (at >= 0 && step != 0 && NextTotal(routes) > 0)
             {
                 // one ring: the proposals, then the built routes, and round to the first again
                 var built = routes.FindAll(r => r.Id != RoutePreview.Id);
@@ -817,6 +817,13 @@ namespace TunnelBoringMod
             Build(world, a);
             termSig = TermSignature(a);
             return termId;
+        }
+
+        /// <summary>How many routes stepping goes through (the proposals, then the built routes); 0 when there is nothing to step to.</summary>
+        private static int NextTotal(List<Alignment> routes)
+        {
+            var alts = RoutePreview.Proposal ? RoutePreview.Alts.Count : (RoutePreview.Has ? 1 : 0);
+            return alts + routes.FindAll(r => r.Id != RoutePreview.Id).Count;
         }
 
         /// <summary>Make the picture again when the records, the proposal on show or the view changed; true if it was rebuilt.</summary>
