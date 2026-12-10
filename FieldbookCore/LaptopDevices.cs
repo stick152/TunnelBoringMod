@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FieldbookCore
+{
+    /// <summary>One remote machine the laptop can link to: a carrier, a shaft digger, a drone.</summary>
+    public sealed class LaptopDevice
+    {
+        public string Kind;   // "carrier", "digger" or "drone"
+        public int Id;        // unique within its kind
+        public string Name;
+        public Vector3 Position; // world position
+
+        public string Key { get { return Kind + ":" + Id; } }
+    }
+
+    /// <summary>
+    /// The list of devices behind the laptop's status tray. Child mods register a provider (called when the tray asks, a few times a second at most);
+    /// the laptop shell turns the list into link strength and the device icons.
+    /// </summary>
+    public static class LaptopDevices
+    {
+        private static readonly List<Func<IEnumerable<LaptopDevice>>> providers = new List<Func<IEnumerable<LaptopDevice>>>();
+
+        public static void Register(Func<IEnumerable<LaptopDevice>> provider)
+        {
+            if (provider != null && !providers.Contains(provider))
+            {
+                providers.Add(provider);
+            }
+        }
+
+        public static List<LaptopDevice> All()
+        {
+            var list = new List<LaptopDevice>();
+            foreach (var p in providers)
+            {
+                try
+                {
+                    var some = p();
+                    if (some != null)
+                    {
+                        list.AddRange(some);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Warning("[" + Kernel.ModId + "] A device provider failed: " + e.Message);
+                }
+            }
+
+            return list;
+        }
+    }
+}

@@ -17,7 +17,7 @@ namespace Fieldbook
 
         public override string getHelp()
         {
-            return "fieldbook laptop ...: the held laptop's placement (see HeldLaptop.Set). fieldbook battery [percent]: the held laptop's battery, or set its charge.";
+            return "fieldbook laptop ...: the held laptop's placement (see HeldLaptop.Set). fieldbook signal: link strength to every carrier, digger and drone. fieldbook battery [percent]: the held laptop's battery, or set its charge.";
         }
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
@@ -33,6 +33,14 @@ namespace Fieldbook
             if (_params.Count > 0 && _params[0].ToLowerInvariant() == "battery")
             {
                 SdtdConsole.Instance.Output(LaptopPower.Console(_params.ToArray()));
+                return;
+            }
+
+            if (_params.Count > 0 && _params[0].ToLowerInvariant() == "signal")
+            {
+                var text = LaptopSignal.Console();
+                Fb.Log.Out(text);
+                SdtdConsole.Instance.Output(text);
                 return;
             }
 

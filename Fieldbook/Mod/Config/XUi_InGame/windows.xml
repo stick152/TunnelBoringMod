@@ -187,8 +187,9 @@
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim11}" />
 					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit11}" />
 				</rect>
-				<label name="barBat" depth="3" pos="470,-9" width="82" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmbat}" />
-				<label name="barHead" depth="3" pos="556,-9" width="74" height="18" font_size="14" color="214,160,40,255" justify="right" text="{tbmhead}" />
+				<label name="barSig" depth="3" pos="452,-9" width="56" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmsig}" />
+				<label name="barBat" depth="3" pos="510,-9" width="70" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmbat}" />
+				<label name="barHead" depth="3" pos="582,-9" width="56" height="18" font_size="14" color="214,160,40,255" justify="right" text="{tbmhead}" />
 				<label name="barClock" depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
 				<sprite globalopacitymod="0" name="btnClockHit" depth="6" pos="630,0" width="140" height="29" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 			</rect>

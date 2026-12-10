@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using FieldbookCore;
+using UnityEngine;
+
+namespace Fieldbook
+{
+    /// <summary>
+    /// The laptop's link to its devices: strength from distance and depth (<see cref="SignalMath"/>), the active device the tray bars follow, and the
+    /// tray readout. The device list is cached for half a second; the tray asks every frame.
+    /// </summary>
+    internal static class LaptopSignal
+    {
+        public static string ActiveKey = "";   // set by choosing a device in a flyout (later); "" = the nearest one
+        private static float refreshAt;
+        private static List<LaptopDevice> cache = new List<LaptopDevice>();
+        private static LaptopDevice active;
+        private static float strength;
+
+        /// <summary>The radio tier. The radio part does not exist yet, so every laptop has the base radio.</summary>
+        public static int RadioTier { get { return 1; } }
+
+        /// <summary>Metres below the ground surface at this spot (0 in open air or when the terrain is not loaded).</summary>
+        public static float Depth(Vector3 p)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                return 0f;
+            }
+
+            int h = world.GetTerrainHeight(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z));
+            return h <= 0 ? 0f : Mathf.Max(0f, h - p.y);
+        }
+
+        public static float StrengthTo(LaptopDevice d, EntityPlayer me)
+        {
+            var dist = Vector3.Distance(d.Position, me.position);
+            return SignalMath.Strength(dist, Depth(me.position), Depth(d.Position), RadioTier);
+        }
+
+        private static void Refresh()
+        {
+            if (Time.time < refreshAt)
+            {
+                return;
+            }
+
+            refreshAt = Time.time + 0.5f;
+            active = null;
+            strength = 0f;
+            var me = LaptopPower.HeldLaptop() != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+            cache = LaptopDevices.All();
+            if (me == null)
+            {
+                return;
+            }
+
+            float nearest = float.MaxValue;
+            foreach (var d in cache)
+            {
+                if (d.Key == ActiveKey)
+                {
+                    active = d;
+                    break;
+                }
+
+                var sq = (d.Position - me.position).sqrMagnitude;
+                if (sq < nearest)
+                {
+                    nearest = sq;
+                    active = d;
+                }
+            }
+
+            if (active != null)
+            {
+                strength = StrengthTo(active, me);
+            }
+        }
+
+        /// <summary>The signal readout for the taskbar: bars for the active device, or NO DEVICE when none is deployed.</summary>
+        public static string TrayText()
+        {
+            Refresh();
+            if (active == null)
+            {
+                return "[808080]SIG --[-]";
+            }
+
+            var bars = SignalMath.BarCount(strength);
+            var colour = bars == 0 ? "FF5050" : bars == 1 ? "FFB030" : "FFFFFF";
+            return "[" + colour + "]SIG " + bars + "/" + SignalMath.Bars + "[-]";
+        }
+
+        /// <summary>fb signal: every device with distance, depth and link strength (a test aid).</summary>
+        public static string Console()
+        {
+            var me = GameManager.Instance.World.GetPrimaryPlayer();
+            if (me == null)
+            {
+                return "No player.";
+            }
+
+            var all = LaptopDevices.All();
+            if (all.Count == 0)
+            {
+                return "No devices registered (no carrier, digger or drone).";
+            }
+
+            var sb = new System.Text.StringBuilder("Radio tier " + RadioTier + ", range " + SignalMath.Range(RadioTier) + " m. You are " + Depth(me.position).ToString("0") + " m down.");
+            foreach (var d in all)
+            {
+                var s = StrengthTo(d, me);
+                sb.Append("\n  " + d.Key + " " + d.Name + ": " + Vector3.Distance(d.Position, me.position).ToString("0") + " m away, " + Depth(d.Position).ToString("0") + " m down, link " + (s * 100f).ToString("0") + "% (" + SignalMath.BarCount(s) + " bars)");
+            }
+
+            return sb.ToString();
+        }
+    }
+}

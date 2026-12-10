@@ -33,6 +33,9 @@ namespace Fieldbook
                 case "tbmhead":
                     value = Heading();
                     return true;
+                case "tbmsig":
+                    value = LaptopSignal.TrayText();
+                    return true;
                 case "tbmbat":
                     value = LaptopPower.TrayText();
                     return true;
