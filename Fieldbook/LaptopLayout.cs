@@ -99,13 +99,14 @@ namespace Fieldbook
             Place(root, "barClock", BarW - 774 + 640, -9 - (BarH - 29) / 2, 126, 18);
             Place(root, "btnClockHit", BarW - 774 + 630, 0, 140, BarH);
             var tray = -(BarH - 29) / 2;
-            Place(root, "barSig", BarW - 774 + 556, -9  + tray, 46, 18);
-            Place(root, "barBat", BarW - 774 + 598, -9 + tray, 56, 18);
-            Place(root, "barHead", BarW - 774 + 654, -9 + tray, 38, 18);
-            Place(root, "trayBell", BarW - 774 + 452, -4 + tray, 27, 22);
+            Place(root, "traySig", BarW - 774 + 534, -4 + tray, 18, 22);
+            Place(root, "trayBat", BarW - 774 + 560, -4 + tray, 22, 22);
+            Place(root, "barBatPct", BarW - 774 + 586, -9 + tray, 32, 18);
+            Place(root, "barHead", BarW - 774 + 608, -9 + tray, 52, 18);
+            Place(root, "trayBell", BarW - 774 + 666, -4 + tray, 24, 22);
             for (var i = 0; i < 3; i++)
             {
-                Place(root, "trayItem" + i, BarW - 774 + 479 + i * 27, -4 + tray, 27, 22);
+                Place(root, "trayItem" + i, BarW - 774 + 384 + i * 27, -4 + tray, 24, 22);
             }
 
             Place(root, "grpDev", BarX + BarW - 300, BarY + 204, 300, 204);

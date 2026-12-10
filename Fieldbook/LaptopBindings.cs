@@ -25,6 +25,11 @@ namespace Fieldbook
 
         public static bool Answer(ref string value, string bindingName)
         {
+            if (bindingName.StartsWith("tbmgx"))
+            {
+                return LaptopGlyphs.Answer(ref value, bindingName);
+            }
+
             if (bindingName.StartsWith("tbmtray") || bindingName.StartsWith("tbmfly"))
             {
                 return LaptopTray.Answer(ref value, bindingName);

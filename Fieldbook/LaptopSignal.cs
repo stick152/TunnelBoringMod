@@ -121,6 +121,13 @@ namespace Fieldbook
             }
         }
 
+        /// <summary>Bars (0 to 4) of the active device's link, or -1 when there is no device.</summary>
+        public static int ActiveBars()
+        {
+            Refresh();
+            return active == null ? -1 : SignalMath.BarCount(strength);
+        }
+
         /// <summary>The signal readout for the taskbar: bars for the active device, or NO DEVICE when none is deployed.</summary>
         public static string TrayText()
         {

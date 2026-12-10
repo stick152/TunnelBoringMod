@@ -176,6 +176,11 @@ namespace Fieldbook
                 Fb.Log.Warning("There are " + Laptop.Count + " laptop apps but the shell has places for " + FbSlots.Max + "; the rest cannot be opened from the desktop.");
             }
 
+            if (LaptopWindows.Count > FbSlots.TrayStart)
+            {
+                Fb.Log.Warning("There are " + LaptopWindows.Count + " app windows but the status tray starts at taskbar slot " + FbSlots.TrayStart + "; the extra buttons would sit under it.");
+            }
+
             for (var i = 0; i < Math.Min(LaptopWindows.Count, FbSlots.Max); i++)
             {
                 var a = i;

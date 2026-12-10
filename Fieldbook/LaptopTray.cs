@@ -63,9 +63,30 @@ namespace Fieldbook
             }
         }
 
-        public static void Toggle(int category)
+        /// <summary>The categories that have at least one device, in order: the icons are packed to the left, so slot j shows the j-th of these.</summary>
+        private static List<int> Present()
         {
-            var k = Kinds[category];
+            var cats = new List<int>();
+            for (var i = 0; i < Kinds.Length; i++)
+            {
+                if (Of(Kinds[i]).Count > 0)
+                {
+                    cats.Add(i);
+                }
+            }
+
+            return cats;
+        }
+
+        public static void Toggle(int slot)
+        {
+            var present = Present();
+            if (slot >= present.Count)
+            {
+                return;
+            }
+
+            var k = Kinds[present[slot]];
             OpenKind = OpenKind == k ? "" : k;
             LaptopWindows.CalendarOpen = false;
         }
@@ -87,11 +108,20 @@ namespace Fieldbook
         {
             if (name.StartsWith("tbmtray") && name.Length > 8)
             {
-                int c;
-                if (!int.TryParse(name.Substring(8), out c) || c < 0 || c >= Kinds.Length)
+                int slot;
+                if (!int.TryParse(name.Substring(8), out slot) || slot < 0 || slot >= Kinds.Length)
                 {
                     return false;
                 }
+
+                var present = Present();
+                if (slot >= present.Count)
+                {
+                    value = name[7] == 'v' ? "false" : name[7] == 'i' ? Icons[0] : name[7] == 'c' ? "0,0,0,0" : "";
+                    return name[7] == 'v' || name[7] == 'i' || name[7] == 'c' || name[7] == 'n';
+                }
+
+                var c = present[slot];
 
                 var list = Of(Kinds[c]);
                 var worst = 0;
