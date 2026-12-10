@@ -50,6 +50,19 @@ namespace Fieldbook
             return state >= 2 ? "FF5050" : state == 1 ? "FFB030" : "FFFFFF";
         }
 
+        public const string AlertsKind = "alerts";
+
+        /// <summary>The bell: opens the alert list and marks everything read.</summary>
+        public static void ToggleAlerts()
+        {
+            OpenKind = OpenKind == AlertsKind ? "" : AlertsKind;
+            LaptopWindows.CalendarOpen = false;
+            if (OpenKind == AlertsKind)
+            {
+                LaptopAlerts.Log.MarkAllRead();
+            }
+        }
+
         public static void Toggle(int category)
         {
             var k = Kinds[category];
@@ -59,7 +72,7 @@ namespace Fieldbook
 
         public static void Choose(int row)
         {
-            var rows = Of(OpenKind);
+            var rows = OpenKind == AlertsKind ? new List<LaptopDevice>() : Of(OpenKind);
             if (row < rows.Count)
             {
                 LaptopSignal.ActiveKey = rows[row].Key;
@@ -98,6 +111,20 @@ namespace Fieldbook
                 return false;
             }
 
+            if (name == "tbmbellc")
+            {
+                var w = LaptopAlerts.Log.WorstUnread;
+                value = w < 0 ? "200,200,200,255" : Colour(w);
+                return true;
+            }
+
+            if (name == "tbmbelln")
+            {
+                var n = LaptopAlerts.Log.Unread;
+                value = n == 0 ? "" : n > 9 ? "9+" : n.ToString();
+                return true;
+            }
+
             if (name == "tbmflyon")
             {
                 value = OpenKind != "" && !LaptopDesktop.Off ? "true" : "false";
@@ -107,7 +134,7 @@ namespace Fieldbook
             if (name == "tbmflyh")
             {
                 var i = System.Array.IndexOf(Kinds, OpenKind);
-                value = i < 0 ? "" : Titles[i];
+                value = OpenKind == AlertsKind ? "ALERTS" : i < 0 ? "" : Titles[i];
                 return true;
             }
 
@@ -116,6 +143,18 @@ namespace Fieldbook
                 int row;
                 if (!int.TryParse(name.Substring(7), out row))
                 {
+                    return false;
+                }
+
+                if (OpenKind == AlertsKind)
+                {
+                    var log = LaptopAlerts.Log.Entries;
+                    switch (name[6])
+                    {
+                        case 'v': value = row < log.Count ? "true" : "false"; return true;
+                        case 't': value = row < log.Count ? AlertText(log[row]) : ""; return true;
+                    }
+
                     return false;
                 }
 
@@ -128,6 +167,13 @@ namespace Fieldbook
             }
 
             return false;
+        }
+
+        private static string AlertText(AlertEntry e)
+        {
+            var secs = (int)(UnityEngine.Time.time - e.Time);
+            var ago = secs < 60 ? secs + "s" : secs < 3600 ? secs / 60 + "m" : secs / 3600 + "h";
+            return "[" + Tag((int)e.Sev) + "]" + e.Text + "  (" + ago + " ago)[-]";
         }
 
         private static string RowText(LaptopDevice d)

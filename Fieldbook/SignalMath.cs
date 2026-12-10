@@ -9,14 +9,17 @@ namespace Fieldbook
     /// </summary>
     internal static class SignalMath
     {
-        public const float BaseRange = 400f;   // metres at the surface with a tier 1 radio (the radio part is not built yet, so every laptop is tier 1)
-        public const float RangePerTier = 100f; // each radio tier adds this much surface range
+        public const float BaseRange = 2000f;  // metres at the surface with a tier 1 radio
+        public const float TopRange = 40000f;  // metres at the surface with a tier 6 radio (FPV gear reaches past 40 km)
+        public const int MaxTier = 6;
         public const float DepthScale = 40f;   // metres of depth over which the range falls to 1/e of itself
         public const int Bars = 4;
 
         public static float Range(int tier)
         {
-            return BaseRange + RangePerTier * (Math.Max(tier, 1) - 1);
+            // geometric between the two ends, so each tier reaches the same factor further than the one below (about 1.82)
+            var t = Math.Min(Math.Max(tier, 1), MaxTier) - 1;
+            return BaseRange * (float)Math.Pow(TopRange / BaseRange, t / (double)(MaxTier - 1));
         }
 
         /// <summary>Range left after the signal passes through this much rock (metres below the surface; negative or zero = open air).</summary>

@@ -227,6 +227,11 @@ namespace TunnelBoringMod
             var pos = craft.position;
             observer.SetPosition(pos);
             DroneLane.RevealFor(player, world, pos);
+            if (LinkHold.Lost(pos))
+            {
+                craft.SentryPos = pos; // no radio link: it hovers where it is
+                return;
+            }
 
             var d = SurveyDrone.Current;
             var speed = Mathf.Min(d.Speed, 14f);

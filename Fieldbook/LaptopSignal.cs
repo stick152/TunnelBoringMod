@@ -40,8 +40,8 @@ namespace Fieldbook
             return active != null && active.Key == d.Key;
         }
 
-        /// <summary>The radio tier. The radio part does not exist yet, so every laptop has the base radio.</summary>
-        public static int RadioTier { get { return 1; } }
+        /// <summary>The radio tier. The radio part does not exist yet, so every laptop gets the test level (6, as the roadmap names for the laptop link).</summary>
+        public static int RadioTier { get { return SignalMath.MaxTier; } }
 
         /// <summary>Metres below the ground surface at this spot (0 in open air or when the terrain is not loaded).</summary>
         public static float Depth(Vector3 p)
@@ -54,6 +54,19 @@ namespace Fieldbook
 
             int h = world.GetTerrainHeight(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z));
             return h <= 0 ? 0f : Mathf.Max(0f, h - p.y);
+        }
+
+        /// <summary>Link strength from the local player to any place (what drones ask while flying).</summary>
+        public static float LinkAt(Vector3 pos)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var me = world != null ? world.GetPrimaryPlayer() : null;
+            if (me == null)
+            {
+                return 1f;
+            }
+
+            return SignalMath.Strength(Vector3.Distance(pos, me.position), Depth(me.position), Depth(pos), RadioTier);
         }
 
         public static float StrengthTo(LaptopDevice d, EntityPlayer me)

@@ -187,24 +187,29 @@
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim11}" />
 					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit11}" />
 				</rect>
-				<rect name="trayItem0" depth="3" pos="452,-4" width="30" height="22" visible="{tbmtrayv0}">
-					<sprite globalopacitymod="0" name="trayHit0" depth="4" pos="0,0" width="30" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+				<rect name="trayBell" depth="3" pos="452,-4" width="27" height="22">
+					<sprite globalopacitymod="0" name="trayBellHit" depth="4" pos="0,0" width="27" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<sprite globalopacitymod="0" depth="5" pos="1,-3" width="16" height="16" sprite="ui_game_symbol_critical" color="{tbmbellc}" />
+					<label depth="5" pos="18,-3" width="12" height="18" font_size="14" color="{tbmbellc}" justify="left" text="{tbmbelln}" />
+				</rect>
+				<rect name="trayItem0" depth="3" pos="479,-4" width="27" height="22" visible="{tbmtrayv0}">
+					<sprite globalopacitymod="0" name="trayHit0" depth="4" pos="0,0" width="27" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 					<sprite globalopacitymod="0" depth="5" pos="1,-3" width="16" height="16" sprite="{tbmtrayi0}" color="{tbmtrayc0}" />
 					<label depth="5" pos="18,-3" width="12" height="18" font_size="14" color="{tbmtrayc0}" justify="left" text="{tbmtrayn0}" />
 				</rect>
-				<rect name="trayItem1" depth="3" pos="482,-4" width="30" height="22" visible="{tbmtrayv1}">
-					<sprite globalopacitymod="0" name="trayHit1" depth="4" pos="0,0" width="30" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+				<rect name="trayItem1" depth="3" pos="506,-4" width="27" height="22" visible="{tbmtrayv1}">
+					<sprite globalopacitymod="0" name="trayHit1" depth="4" pos="0,0" width="27" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 					<sprite globalopacitymod="0" depth="5" pos="1,-3" width="16" height="16" sprite="{tbmtrayi1}" color="{tbmtrayc1}" />
 					<label depth="5" pos="18,-3" width="12" height="18" font_size="14" color="{tbmtrayc1}" justify="left" text="{tbmtrayn1}" />
 				</rect>
-				<rect name="trayItem2" depth="3" pos="512,-4" width="30" height="22" visible="{tbmtrayv2}">
-					<sprite globalopacitymod="0" name="trayHit2" depth="4" pos="0,0" width="30" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+				<rect name="trayItem2" depth="3" pos="533,-4" width="27" height="22" visible="{tbmtrayv2}">
+					<sprite globalopacitymod="0" name="trayHit2" depth="4" pos="0,0" width="27" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 					<sprite globalopacitymod="0" depth="5" pos="1,-3" width="16" height="16" sprite="{tbmtrayi2}" color="{tbmtrayc2}" />
 					<label depth="5" pos="18,-3" width="12" height="18" font_size="14" color="{tbmtrayc2}" justify="left" text="{tbmtrayn2}" />
 				</rect>
-				<label name="barSig" depth="3" pos="530,-9" width="46" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmsig}" />
-				<label name="barBat" depth="3" pos="578,-9" width="56" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmbat}" />
-				<label name="barHead" depth="3" pos="636,-9" width="44" height="18" font_size="14" color="214,160,40,255" justify="right" text="{tbmhead}" />
+				<label name="barSig" depth="3" pos="556,-9" width="40" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmsig}" />
+				<label name="barBat" depth="3" pos="598,-9" width="54" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmbat}" />
+				<label name="barHead" depth="3" pos="654,-9" width="38" height="18" font_size="14" color="214,160,40,255" justify="right" text="{tbmhead}" />
 				<label name="barClock" depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
 				<sprite globalopacitymod="0" name="btnClockHit" depth="6" pos="630,0" width="140" height="29" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 			</rect>

@@ -11,7 +11,7 @@ namespace Fieldbook
     {
         public const string Battery = "modFbBattery";
 
-        private const float LowLevel = 0.25f, CriticalLevel = 0.10f;
+        public const float LowLevel = 0.25f, CriticalLevel = 0.10f;
 
         private static float saveAt;
 

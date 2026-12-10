@@ -65,6 +65,7 @@ namespace TunnelBoringMod
             checkAt = Time.time + 1f;
             lastCx = lastCz = int.MinValue;
             Active = true;
+            LinkHold.Reset();
             Tbm.Log.Out($"Drone lane: drone {drone.entityId} sets off from {origin} heading {dir}, {length:0} m");
             return null;
         }
@@ -175,6 +176,14 @@ namespace TunnelBoringMod
             {
                 Stop("arrived");
                 Home(player); // while its chunks are still loaded: the game then brings a following drone to its owner from beyond 32 m
+                return;
+            }
+
+            if (LinkHold.Lost(pos))
+            {
+                drone.SentryPos = pos; // no radio link: it hovers where it is
+                checkedFrom = pos;
+                checkAt = Time.time + 1f;
                 return;
             }
 

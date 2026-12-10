@@ -29,6 +29,7 @@ namespace Fieldbook
             FbApps.Register();
             new Harmony("com.edwar.fieldbook").PatchAll(typeof(FieldbookApi).Assembly);
             Laptop.Shell = new FbShell();
+            LaptopDevices.LinkProvider = LaptopSignal.LinkAt;
             PanelBase.LaptopConfirmRule = () => { ShellSettings.EnsureLoaded(); return ShellSettings.Confirm; };
             HoldRepeater.RegisterOwner(c => c is XUiC_FbLaptop || c is XUiC_AppWindow);
             if (FbSelfTest.Requested)

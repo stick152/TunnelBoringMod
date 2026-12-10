@@ -194,6 +194,12 @@ namespace Fieldbook
                 };
             }
 
+            var bell = LaptopFind.Get(this, "trayBellHit");
+            if (bell != null)
+            {
+                bell.OnPress += (_, b) => { LaptopTray.ToggleAlerts(); RefreshBindings(); };
+            }
+
             for (var i = 0; i < LaptopTray.Categories; i++)
             {
                 var cat = i;
@@ -295,6 +301,7 @@ namespace Fieldbook
 
             LaptopHud.HideBelt(xui, true);
             LaptopPower.Tick(_dt);
+            LaptopAlerts.Tick();
             LaptopZoom.Tick(xui, Laptop.ZoomBlocked);
             Laptop.ZoomBlocked = false;
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app

@@ -25,6 +25,15 @@ namespace FieldbookCore
     {
         private static readonly List<Func<IEnumerable<LaptopDevice>>> providers = new List<Func<IEnumerable<LaptopDevice>>>();
 
+        /// <summary>Set by the laptop shell: the radio link strength (0 none to 1 full) from the player to a place. Null when no shell is installed.</summary>
+        public static Func<Vector3, float> LinkProvider;
+
+        /// <summary>Link strength to a place; 1 (always linked) when no laptop shell is installed to model a radio.</summary>
+        public static float Link(Vector3 pos)
+        {
+            return LinkProvider == null ? 1f : LinkProvider(pos);
+        }
+
         public static void Register(Func<IEnumerable<LaptopDevice>> provider)
         {
             if (provider != null && !providers.Contains(provider))
