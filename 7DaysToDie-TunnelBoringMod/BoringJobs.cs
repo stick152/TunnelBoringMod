@@ -1955,6 +1955,31 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>One short line on what the carrier is doing, and 1 when it needs attention (a blocked job), else 0.</summary>
+        public static string DescribeCarrier(int carrierId, out int attention)
+        {
+            attention = 0;
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId != carrierId || j.ParentId != 0)
+                {
+                    continue;
+                }
+
+                switch (j.State)
+                {
+                    case JobState.Running: return string.IsNullOrEmpty(j.WaitingFor) ? "boring " + j.Steps + " m" : "waiting: " + j.WaitingFor;
+                    case JobState.Paused: return "paused at " + j.Steps + " m";
+                    case JobState.Blocked: attention = 1; return "blocked: " + j.Reason;
+                    case JobState.Stopped: return "stopped at " + j.Steps + " m";
+                    case JobState.Done: return "done, " + j.Steps + " m";
+                    default: return "ended at " + j.Steps + " m";
+                }
+            }
+
+            return "idle";
+        }
+
         /// <summary>Text for the program window when a stopped or blocked program is waiting for a resume or a clear; empty if none.</summary>
         public static string DescribeHalted(int carrierId, Vector3i pos)
         {

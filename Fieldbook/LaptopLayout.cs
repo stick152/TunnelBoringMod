@@ -109,7 +109,7 @@ namespace Fieldbook
                 Place(root, "trayItem" + i, BarW - 774 + 384 + i * 27, -4 + tray, 24, 22);
             }
 
-            Place(root, "grpDev", BarX + BarW - 300, BarY + 204, 300, 204);
+            Place(root, "grpDev", BarX + BarW - 380, BarY + 204, 380, 204);
             Place(root, "grpStart", BarX, BarY + 444, 240, 444);
             Place(root, "grpCal", BarX + BarW - 254, BarY + 232, 254, 232);
             Place(root, "gridTex", LaptopDesktop.OriginX + ShiftX, LaptopDesktop.OriginY + ShiftY, LaptopDesktop.Cols * LaptopDesktop.CellW, LaptopDesktop.Rows * LaptopDesktop.CellH);

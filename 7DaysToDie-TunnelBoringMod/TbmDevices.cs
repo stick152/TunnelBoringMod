@@ -12,6 +12,12 @@ namespace TunnelBoringMod
             LaptopDevices.Register(List);
         }
 
+        /// <summary>A job line cut to fit a flyout row (a longer line makes the game shrink the whole row's text).</summary>
+        private static string Short(string text, int max = 30)
+        {
+            return text.Length <= max ? text : text.Substring(0, max - 3).TrimEnd() + "...";
+        }
+
         private static IEnumerable<LaptopDevice> List()
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -24,12 +30,17 @@ namespace TunnelBoringMod
             foreach (var v in CarriersApp.Carriers())
             {
                 var fuel = v.GetVehicle() != null ? v.GetVehicle().GetFuelPercent() : 1f;
-                yield return new LaptopDevice { Kind = "carrier", Id = v.entityId, Name = "Carrier " + v.entityId, Position = v.position, Detail = "fuel " + Mathf.RoundToInt(fuel * 100f) + "%", Warn = fuel <= 0.1f ? 2 : fuel <= 0.25f ? 1 : 0 };
+                int attention;
+                var job = BoringJobs.DescribeCarrier(v.entityId, out attention);
+                var warn = Mathf.Max(attention, fuel <= 0.1f ? 2 : fuel <= 0.25f ? 1 : 0);
+                yield return new LaptopDevice { Kind = "carrier", Id = v.entityId, Name = "Carrier " + v.entityId, Position = v.position, Detail = Short(job) + ", fuel " + Mathf.RoundToInt(fuel * 100f) + "%", Warn = warn };
             }
 
             foreach (var d in ShaftDiggers.List)
             {
-                yield return new LaptopDevice { Kind = "digger", Id = d.Id, Name = "Digger " + d.Id, Position = d.Pos.ToVector3() };
+                float progress;
+                var what = BoringJobs.DescribeShaft(d.Pos, out progress);
+                yield return new LaptopDevice { Kind = "digger", Id = d.Id, Name = "Digger " + d.Id, Position = d.Pos.ToVector3(), Detail = Short(what.ToLowerInvariant()), Warn = what.StartsWith("Blocked") ? 1 : 0 };
             }
 
             foreach (var e in world.Entities.list)

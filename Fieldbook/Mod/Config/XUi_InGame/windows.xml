@@ -224,41 +224,41 @@
 				<label name="barClock" depth="3" pos="640,-9" width="126" height="18" font_size="14" color="255,255,255,255" justify="right" text="{tbmclock}" />
 				<sprite globalopacitymod="0" name="btnClockHit" depth="6" pos="630,0" width="140" height="29" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 			</rect>
-			<rect name="grpDev" depth="330" pos="494,-387" width="300" height="204" visible="{tbmflyon}">
-				<sprite globalopacitymod="0" depth="0" pos="0,0" width="300" height="204" sprite="menu_empty" color="30,28,24,255" type="sliced" on_press="true" />
-				<sprite globalopacitymod="0" depth="1" pos="0,0" width="300" height="204" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
-				<label depth="2" pos="10,-6" width="280" height="20" font_size="16" color="214,160,40,255" text="{tbmflyh}" />
-				<rect depth="2" pos="0,-28" width="300" height="22" visible="{tbmflyv0}">
-					<sprite globalopacitymod="0" name="flyHit0" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt0}" />
+			<rect name="grpDev" depth="330" pos="494,-387" width="380" height="204" visible="{tbmflyon}">
+				<sprite globalopacitymod="0" depth="0" pos="0,0" width="380" height="204" sprite="menu_empty" color="30,28,24,255" type="sliced" on_press="true" />
+				<sprite globalopacitymod="0" depth="1" pos="0,0" width="380" height="204" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+				<label depth="2" pos="10,-6" width="360" height="20" font_size="16" color="214,160,40,255" text="{tbmflyh}" />
+				<rect depth="2" pos="0,-28" width="380" height="22" visible="{tbmflyv0}">
+					<sprite globalopacitymod="0" name="flyHit0" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt0}" />
 				</rect>
-				<rect depth="2" pos="0,-50" width="300" height="22" visible="{tbmflyv1}">
-					<sprite globalopacitymod="0" name="flyHit1" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt1}" />
+				<rect depth="2" pos="0,-50" width="380" height="22" visible="{tbmflyv1}">
+					<sprite globalopacitymod="0" name="flyHit1" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt1}" />
 				</rect>
-				<rect depth="2" pos="0,-72" width="300" height="22" visible="{tbmflyv2}">
-					<sprite globalopacitymod="0" name="flyHit2" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt2}" />
+				<rect depth="2" pos="0,-72" width="380" height="22" visible="{tbmflyv2}">
+					<sprite globalopacitymod="0" name="flyHit2" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt2}" />
 				</rect>
-				<rect depth="2" pos="0,-94" width="300" height="22" visible="{tbmflyv3}">
-					<sprite globalopacitymod="0" name="flyHit3" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt3}" />
+				<rect depth="2" pos="0,-94" width="380" height="22" visible="{tbmflyv3}">
+					<sprite globalopacitymod="0" name="flyHit3" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt3}" />
 				</rect>
-				<rect depth="2" pos="0,-116" width="300" height="22" visible="{tbmflyv4}">
-					<sprite globalopacitymod="0" name="flyHit4" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt4}" />
+				<rect depth="2" pos="0,-116" width="380" height="22" visible="{tbmflyv4}">
+					<sprite globalopacitymod="0" name="flyHit4" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt4}" />
 				</rect>
-				<rect depth="2" pos="0,-138" width="300" height="22" visible="{tbmflyv5}">
-					<sprite globalopacitymod="0" name="flyHit5" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt5}" />
+				<rect depth="2" pos="0,-138" width="380" height="22" visible="{tbmflyv5}">
+					<sprite globalopacitymod="0" name="flyHit5" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt5}" />
 				</rect>
-				<rect depth="2" pos="0,-160" width="300" height="22" visible="{tbmflyv6}">
-					<sprite globalopacitymod="0" name="flyHit6" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt6}" />
+				<rect depth="2" pos="0,-160" width="380" height="22" visible="{tbmflyv6}">
+					<sprite globalopacitymod="0" name="flyHit6" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt6}" />
 				</rect>
-				<rect depth="2" pos="0,-182" width="300" height="22" visible="{tbmflyv7}">
-					<sprite globalopacitymod="0" name="flyHit7" depth="1" pos="0,0" width="300" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
-					<label depth="2" pos="10,-3" width="284" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt7}" />
+				<rect depth="2" pos="0,-182" width="380" height="22" visible="{tbmflyv7}">
+					<sprite globalopacitymod="0" name="flyHit7" depth="1" pos="0,0" width="380" height="22" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+					<label depth="2" pos="10,-3" width="364" height="18" font_size="14" color="255,255,255,255" text="{tbmflyt7}" />
 				</rect>
 			</rect>
 			<rect name="grpCal" depth="330" pos="494,-387" width="254" height="232" visible="{tbmcal}">
