@@ -98,6 +98,16 @@ namespace Fieldbook
             Place(root, "barLine", 0, 0, BarW, 1);
             Place(root, "barClock", BarW - 774 + 640, -9 - (BarH - 29) / 2, 126, 18);
             Place(root, "btnClockHit", BarW - 774 + 630, 0, 140, BarH);
+            var tray = -(BarH - 29) / 2;
+            Place(root, "barSig", BarW - 774 + 530, -9 + tray, 46, 18);
+            Place(root, "barBat", BarW - 774 + 578, -9 + tray, 56, 18);
+            Place(root, "barHead", BarW - 774 + 636, -9 + tray, 44, 18);
+            for (var i = 0; i < 3; i++)
+            {
+                Place(root, "trayItem" + i, BarW - 774 + 452 + i * 30, -4 + tray, 30, 22);
+            }
+
+            Place(root, "grpDev", BarX + BarW - 300, BarY + 204, 300, 204);
             Place(root, "grpStart", BarX, BarY + 444, 240, 444);
             Place(root, "grpCal", BarX + BarW - 254, BarY + 232, 254, 232);
             Place(root, "gridTex", LaptopDesktop.OriginX + ShiftX, LaptopDesktop.OriginY + ShiftY, LaptopDesktop.Cols * LaptopDesktop.CellW, LaptopDesktop.Rows * LaptopDesktop.CellH);

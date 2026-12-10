@@ -15,6 +15,30 @@ namespace Fieldbook
         private static List<LaptopDevice> cache = new List<LaptopDevice>();
         private static LaptopDevice active;
         private static float strength;
+        private static readonly Dictionary<string, float> links = new Dictionary<string, float>();
+
+        public static void Invalidate()
+        {
+            refreshAt = 0f;
+        }
+
+        /// <summary>Every device, with its link strength worked out (refreshed twice a second).</summary>
+        public static List<LaptopDevice> Devices()
+        {
+            Refresh();
+            return cache;
+        }
+
+        public static float LinkOf(LaptopDevice d)
+        {
+            float s;
+            return links.TryGetValue(d.Key, out s) ? s : 0f;
+        }
+
+        public static bool IsActive(LaptopDevice d)
+        {
+            return active != null && active.Key == d.Key;
+        }
 
         /// <summary>The radio tier. The radio part does not exist yet, so every laptop has the base radio.</summary>
         public static int RadioTier { get { return 1; } }
@@ -50,9 +74,15 @@ namespace Fieldbook
             strength = 0f;
             var me = LaptopPower.HeldLaptop() != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
             cache = LaptopDevices.All();
+            links.Clear();
             if (me == null)
             {
                 return;
+            }
+
+            foreach (var d in cache)
+            {
+                links[d.Key] = StrengthTo(d, me);
             }
 
             float nearest = float.MaxValue;
@@ -74,7 +104,7 @@ namespace Fieldbook
 
             if (active != null)
             {
-                strength = StrengthTo(active, me);
+                strength = links[active.Key];
             }
         }
 

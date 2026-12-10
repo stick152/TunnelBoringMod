@@ -49,7 +49,7 @@ namespace Fieldbook
             }
 
             var list = new List<BlockActivationCommand>(cmds);
-            list.Add(new BlockActivationCommand(Command, "electric_switch", battery.UseTimes > 1f && Stored(bank) > 0f));
+            list.Add(new BlockActivationCommand(Command, "electric_switch", true)); // always enabled: the radial hides a disabled command, and a click now says why nothing happened
             return list.ToArray();
         }
 
@@ -92,6 +92,13 @@ namespace Fieldbook
             var bank = Bank(world, pos, value);
             if (battery == null || bank == null)
             {
+                return;
+            }
+
+            if (battery.UseTimes <= 1f)
+            {
+                Audio.Manager.PlayInsidePlayerHead("ui_denied");
+                GameManager.ShowTooltip(player, "The laptop battery is already full.");
                 return;
             }
 

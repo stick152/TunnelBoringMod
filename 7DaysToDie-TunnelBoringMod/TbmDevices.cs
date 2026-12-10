@@ -23,7 +23,8 @@ namespace TunnelBoringMod
 
             foreach (var v in CarriersApp.Carriers())
             {
-                yield return new LaptopDevice { Kind = "carrier", Id = v.entityId, Name = "Carrier " + v.entityId, Position = v.position };
+                var fuel = v.GetVehicle() != null ? v.GetVehicle().GetFuelPercent() : 1f;
+                yield return new LaptopDevice { Kind = "carrier", Id = v.entityId, Name = "Carrier " + v.entityId, Position = v.position, Detail = "fuel " + Mathf.RoundToInt(fuel * 100f) + "%", Warn = fuel <= 0.1f ? 2 : fuel <= 0.25f ? 1 : 0 };
             }
 
             foreach (var d in ShaftDiggers.List)
@@ -36,7 +37,7 @@ namespace TunnelBoringMod
                 var drone = e as EntityDrone;
                 if (drone != null && !drone.IsDead() && drone.belongsToPlayerId(me.entityId))
                 {
-                    yield return new LaptopDevice { Kind = "drone", Id = drone.entityId, Name = "Drone " + drone.entityId, Position = drone.position };
+                    yield return new LaptopDevice { Kind = "drone", Id = drone.entityId, Name = "Drone " + drone.entityId, Position = drone.position, Detail = "health " + Mathf.RoundToInt(100f * drone.Health / Mathf.Max(1, drone.GetMaxHealth())) + "%" };
                 }
             }
         }

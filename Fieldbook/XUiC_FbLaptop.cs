@@ -189,8 +189,29 @@ namespace Fieldbook
                 clockHit.OnPress += (_, b) =>
                 {
                     LaptopWindows.CalendarOpen = !LaptopWindows.CalendarOpen;
+                    LaptopTray.OpenKind = "";
                     RefreshBindings();
                 };
+            }
+
+            for (var i = 0; i < LaptopTray.Categories; i++)
+            {
+                var cat = i;
+                var hit = LaptopFind.Get(this, "trayHit" + i);
+                if (hit != null)
+                {
+                    hit.OnPress += (_, b) => { LaptopTray.Toggle(cat); RefreshBindings(); };
+                }
+            }
+
+            for (var i = 0; i < LaptopTray.Rows; i++)
+            {
+                var row = i;
+                var hit = LaptopFind.Get(this, "flyHit" + i);
+                if (hit != null)
+                {
+                    hit.OnPress += (_, b) => { LaptopTray.Choose(row); RefreshBindings(); };
+                }
             }
 
             Press("btnOs", () =>
@@ -213,6 +234,7 @@ namespace Fieldbook
             {
                 LaptopDesktop.Off = true; // shut down: the screen goes dark, the laptop stays in hand and open
                 LaptopWindows.CalendarOpen = false;
+                LaptopTray.OpenKind = "";
             }, () =>
             {
                 Captions();
@@ -227,6 +249,7 @@ namespace Fieldbook
             base.OnOpen();
             LaptopHud.HideBelt(xui, true);
             LaptopDesktop.StartOpen = false;
+            LaptopTray.OpenKind = "";
             LaptopDesktop.CtxKind = 0;
             LaptopDesktop.Off = LaptopPower.BootFault() != null; // no battery (or a flat one): it opens dark, with the reason on the screen
             var wm = xui.playerUI.windowManager;

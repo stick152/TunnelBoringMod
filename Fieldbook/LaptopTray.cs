@@ -1,0 +1,148 @@
+using System.Collections.Generic;
+using System.Text;
+using FieldbookCore;
+
+namespace Fieldbook
+{
+    /// <summary>
+    /// The device icons in the taskbar tray (carriers, shaft diggers, drones): a count badge, coloured by the worst state among the units, and a flyout
+    /// per category listing every unit with its link and state. Clicking a unit makes it the active device, the one the signal bars follow.
+    /// </summary>
+    internal static class LaptopTray
+    {
+        public const int Rows = 8;
+        private static readonly string[] Kinds = { "carrier", "digger", "drone" };
+        private static readonly string[] Titles = { "CARRIERS", "SHAFT DIGGERS", "DRONES" };
+        private static readonly string[] Icons = { "ui_game_symbol_minibike", "ui_game_symbol_map_cave", "ui_game_symbol_drone" };
+
+        /// <summary>Which category's flyout is open ("" = none).</summary>
+        public static string OpenKind = "";
+
+        public static int Categories { get { return Kinds.Length; } }
+
+        public static string KindOf(int i)
+        {
+            return Kinds[i];
+        }
+
+        public static List<LaptopDevice> Of(string kind)
+        {
+            var list = LaptopSignal.Devices().FindAll(d => d.Kind == kind);
+            list.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return list;
+        }
+
+        /// <summary>0 fine, 1 warning, 2 critical: the worse of the device's own state and its link (no link is critical, one bar a warning).</summary>
+        public static int State(LaptopDevice d)
+        {
+            var bars = SignalMath.BarCount(LaptopSignal.LinkOf(d));
+            var link = bars == 0 ? 2 : bars == 1 ? 1 : 0;
+            return d.Warn > link ? d.Warn : link;
+        }
+
+        public static string Colour(int state)
+        {
+            return state >= 2 ? "255,80,80,255" : state == 1 ? "255,176,48,255" : "100,210,100,255";
+        }
+
+        private static string Tag(int state)
+        {
+            return state >= 2 ? "FF5050" : state == 1 ? "FFB030" : "FFFFFF";
+        }
+
+        public static void Toggle(int category)
+        {
+            var k = Kinds[category];
+            OpenKind = OpenKind == k ? "" : k;
+            LaptopWindows.CalendarOpen = false;
+        }
+
+        public static void Choose(int row)
+        {
+            var rows = Of(OpenKind);
+            if (row < rows.Count)
+            {
+                LaptopSignal.ActiveKey = rows[row].Key;
+                LaptopSignal.Invalidate();
+            }
+
+            OpenKind = "";
+        }
+
+        /// <summary>Answers the tray bindings: tbmtray{v,n,c,i}{category}, tbmfly{on,h}, tbmfly{t,v}{row}.</summary>
+        public static bool Answer(ref string value, string name)
+        {
+            if (name.StartsWith("tbmtray") && name.Length > 8)
+            {
+                int c;
+                if (!int.TryParse(name.Substring(8), out c) || c < 0 || c >= Kinds.Length)
+                {
+                    return false;
+                }
+
+                var list = Of(Kinds[c]);
+                var worst = 0;
+                foreach (var d in list)
+                {
+                    worst = System.Math.Max(worst, State(d));
+                }
+
+                switch (name[7])
+                {
+                    case 'v': value = list.Count > 0 ? "true" : "false"; return true;
+                    case 'n': value = list.Count.ToString(); return true;
+                    case 'c': value = Colour(worst); return true;
+                    case 'i': value = Icons[c]; return true;
+                }
+
+                return false;
+            }
+
+            if (name == "tbmflyon")
+            {
+                value = OpenKind != "" && !LaptopDesktop.Off ? "true" : "false";
+                return true;
+            }
+
+            if (name == "tbmflyh")
+            {
+                var i = System.Array.IndexOf(Kinds, OpenKind);
+                value = i < 0 ? "" : Titles[i];
+                return true;
+            }
+
+            if (name.StartsWith("tbmfly") && name.Length > 7)
+            {
+                int row;
+                if (!int.TryParse(name.Substring(7), out row))
+                {
+                    return false;
+                }
+
+                var rows = OpenKind == "" ? new List<LaptopDevice>() : Of(OpenKind);
+                switch (name[6])
+                {
+                    case 'v': value = row < rows.Count ? "true" : "false"; return true;
+                    case 't': value = row < rows.Count ? RowText(rows[row]) : ""; return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string RowText(LaptopDevice d)
+        {
+            var bars = SignalMath.BarCount(LaptopSignal.LinkOf(d));
+            var sb = new StringBuilder();
+            sb.Append('[').Append(Tag(State(d))).Append(']');
+            sb.Append(LaptopSignal.IsActive(d) ? "> " : "  ").Append(d.Name).Append("   SIG ").Append(bars).Append('/').Append(SignalMath.Bars);
+            if (!string.IsNullOrEmpty(d.Detail))
+            {
+                sb.Append("   ").Append(d.Detail);
+            }
+
+            sb.Append("[-]");
+            return sb.ToString();
+        }
+    }
+}

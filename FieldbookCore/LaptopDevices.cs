@@ -11,6 +11,8 @@ namespace FieldbookCore
         public int Id;        // unique within its kind
         public string Name;
         public Vector3 Position; // world position
+        public string Detail = ""; // the device's own state for the flyout ("fuel 80%"), plain text
+        public int Warn;      // the device's own state: 0 fine, 1 warning, 2 critical (the link adds its own)
 
         public string Key { get { return Kind + ":" + Id; } }
     }
