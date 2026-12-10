@@ -42,6 +42,22 @@ namespace FieldbookCore
             return false;
         }
 
+        /// <summary>
+        /// Inside the laptop, a command to a machine needs the radio link to it (the machine's own terminal never does). True when the command is blocked: the
+        /// status line says why. With no laptop shell installed there is no radio and nothing is blocked.
+        /// </summary>
+        protected bool LinkBlocked(Vector3 machineAt, string who)
+        {
+            if (!(Host is XUiC_AppWindow) || LaptopDevices.Link(machineAt) > 0f)
+            {
+                return false;
+            }
+
+            status = "No radio link to " + who + ". Move closer, or use its own panel.";
+            RefreshBindings();
+            return true;
+        }
+
         protected XUiC_ComboBoxList<string> List(string name)
         {
             return (XUiC_ComboBoxList<string>)Find(name);

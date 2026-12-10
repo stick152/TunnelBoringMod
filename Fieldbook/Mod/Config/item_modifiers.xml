@@ -1,7 +1,7 @@
 <configs>
 	<append xpath="/item_modifiers">
 		<!-- The laptop's battery. Stands in for the car battery (same icon, same quality tiers); its charge is kept in UseTimes like the game's batteries (see LaptopPower). One per laptop. -->
-		<item_modifier name="modFbBattery" installable_tags="fbLaptop" modifier_tags="fbBattery" type="mod">
+		<item_modifier name="modFbBattery" installable_tags="fbLaptop" modifier_tags="fbBattery" type="attachment">
 			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
 			<property name="CustomIcon" value="carBattery"/>
 			<property name="CreativeMode" value="Player"/>
@@ -11,7 +11,7 @@
 			<property name="ShowQuality" value="true"/>
 		</item_modifier>
 		<!-- The laptop's radio module. Without one the laptop uses its weak built-in radio; the module's quality (1 to 6) is the radio tier: range and how much rock the link gets through (see SignalMath). One per laptop. -->
-		<item_modifier name="modFbRadio" installable_tags="fbLaptop" modifier_tags="fbRadio" type="mod">
+		<item_modifier name="modFbRadio" installable_tags="fbLaptop" modifier_tags="fbRadio" type="attachment">
 			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
 			<property name="CustomIcon" value="resourceElectricParts"/>
 			<property name="CreativeMode" value="Player"/>

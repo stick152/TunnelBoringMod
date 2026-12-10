@@ -92,6 +92,7 @@ namespace Fieldbook
                     var cls = ItemClass.GetItemClass(LaptopPower.Battery) as ItemClassModifier;
                     Expect(cls != null, "modFbBattery is missing or not an ItemClassModifier");
                     Expect(cls.MaxModsAllowed == 1, "MaxModsAllowed is " + cls.MaxModsAllowed);
+                    Expect(cls.Type == ItemClassModifier.ModifierTypes.Attachment, "the battery must be type attachment or it cannot be taken out of the laptop (type is " + cls.Type + ")");
                     Expect(ItemClass.GetItemClass(FbShell.ItemName).HasAnyTags(cls.InstallableTags), "the laptop does not match the battery's installable tags");
                 }
             },
@@ -103,6 +104,7 @@ namespace Fieldbook
                     var cls = ItemClass.GetItemClass(LaptopSignal.Radio) as ItemClassModifier;
                     Expect(cls != null, "modFbRadio is missing or not an ItemClassModifier");
                     Expect(cls.MaxModsAllowed == 1, "MaxModsAllowed is " + cls.MaxModsAllowed);
+                    Expect(cls.Type == ItemClassModifier.ModifierTypes.Attachment, "the radio must be type attachment or it cannot be taken out of the laptop (type is " + cls.Type + ")");
                     Expect(ItemClass.GetItemClass(FbShell.ItemName).HasAnyTags(cls.InstallableTags), "the laptop does not match the radio's installable tags");
                     var laptop = Item(FbShell.ItemName, 1);
                     Expect(LaptopSignal.TierOf(laptop) == 0, "an empty laptop should read tier 0, got " + LaptopSignal.TierOf(laptop));

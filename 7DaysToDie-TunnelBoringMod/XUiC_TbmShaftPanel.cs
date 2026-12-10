@@ -122,10 +122,10 @@ namespace TunnelBoringMod
             if (!carrierMode)
             {
                 InitHistory();
-                Hook("btnShStart", OnStart);
-                Hook("btnShStop", OnStop);
-                Hook("btnShResume", OnResume);
-                Hook("btnShClear", OnClear);
+                Hook("btnShStart", () => { if (!Blocked()) { OnStart(); } });
+                Hook("btnShStop", () => { if (!Blocked()) { OnStop(); } });
+                Hook("btnShResume", () => { if (!Blocked()) { OnResume(); } });
+                Hook("btnShClear", () => { if (!Blocked()) { OnClear(); } });
             }
         }
 
@@ -911,6 +911,12 @@ namespace TunnelBoringMod
                     seg.Levels.Remove(l);
                 }
             });
+        }
+
+        /// <summary>True when the laptop has no radio link to this digger (the digger's own terminal never needs one).</summary>
+        private bool Blocked()
+        {
+            return digger != null && LinkBlocked(digger.Pos.ToVector3(), "this digger");
         }
 
         private void OnStart()

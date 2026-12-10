@@ -310,10 +310,10 @@ namespace TunnelBoringMod
             Hook("btnCopyPreset", CopyPreset);
             Hook("btnSavePreset", SavePreset);
             Hook("btnDelPreset", DeletePreset);
-            Hook("btnStart", OnStart);
-            Hook("btnStop", () => { BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
-            Hook("btnResume", () => { BoringService.RequestHalted(consolePos, opener, carrierId, 2, 0, ProgramText()); status = "Resume requested."; RefreshBindings(); });
-            Hook("btnClear", () => { if (!Confirmed("clearJob", "discard the stopped program")) { return; } BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
+            Hook("btnStart", () => { if (!LinkBlocked(MachineAt(), "this carrier")) { OnStart(); } });
+            Hook("btnStop", () => { if (LinkBlocked(MachineAt(), "this carrier")) { return; } BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
+            Hook("btnResume", () => { if (LinkBlocked(MachineAt(), "this carrier")) { return; } BoringService.RequestHalted(consolePos, opener, carrierId, 2, 0, ProgramText()); status = "Resume requested."; RefreshBindings(); });
+            Hook("btnClear", () => { if (LinkBlocked(MachineAt(), "this carrier") || !Confirmed("clearJob", "discard the stopped program")) { return; } BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
             for (var row = 0; row < HistRowsPerPage; row++)
             {
                 var slot = row;
@@ -1648,6 +1648,14 @@ namespace TunnelBoringMod
             }
 
             return rows;
+        }
+
+        /// <summary>Where the machine is now: the carrier entity (it moves), else the console block.</summary>
+        private Vector3 MachineAt()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var e = world != null && carrierId != 0 ? world.GetEntity(carrierId) : null;
+            return e != null ? e.position : consolePos.ToVector3();
         }
 
         private void OnStart()

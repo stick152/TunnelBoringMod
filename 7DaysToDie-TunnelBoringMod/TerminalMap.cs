@@ -303,6 +303,19 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Centres the map on a place and zooms so that <paramref name="extent"/> metres fit across the picture.</summary>
+        /// <summary>A command from the laptop's map to a digger needs the radio link to it; says so (a tooltip) and returns false when there is none.</summary>
+        private static bool Linked(Vector3i at, int diggerId)
+        {
+            if (FieldbookCore.LaptopDevices.Link(at.ToVector3()) > 0f)
+            {
+                return true;
+            }
+
+            var me = GameManager.Instance.World.GetPrimaryPlayer();
+            GameManager.ShowTooltip(me, "No radio link to digger " + diggerId + ". Move closer, or use its own panel.");
+            return false;
+        }
+
         public void CenterOn(float x, float z, float extent)
         {
             cx = x;
@@ -1089,11 +1102,11 @@ namespace TunnelBoringMod
                 AddItem("Open in Shafts", () => LaptopLink.ShowDigger(g.Id));
                 if (BoringJobs.DescribeHalted(0, pos).Length > 0)
                 {
-                    AddItem("Resume the digger", () => BoringService.RequestHalted(pos, me as EntityPlayerLocal, 0, 2));
+                    AddItem("Resume the digger", () => { if (Linked(pos, g.Id)) { BoringService.RequestHalted(pos, me as EntityPlayerLocal, 0, 2); } });
                 }
                 else if (state.StartsWith("Digging") || state.StartsWith("Waiting"))
                 {
-                    AddItem("Stop the digger", () => BoringService.RequestStop(pos));
+                    AddItem("Stop the digger", () => { if (Linked(pos, g.Id)) { BoringService.RequestStop(pos); } });
                 }
 
                 AddItem("Centre the map on it", () => CenterOn(pos.x + 0.5f, pos.z + 0.5f, scale * H * 0.9f));
