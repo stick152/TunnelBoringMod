@@ -307,7 +307,6 @@ namespace Fieldbook
 
             LaptopHud.HideBelt(xui, true);
             LaptopPower.Tick(_dt);
-            LaptopAlerts.Tick();
             LaptopZoom.Tick(xui, Laptop.ZoomBlocked);
             Laptop.ZoomBlocked = false;
             HoldRepeater.Tick(xui, _dt); // click-and-hold on the number steppers of every app

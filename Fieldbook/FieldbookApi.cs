@@ -37,7 +37,7 @@ namespace Fieldbook
                 ModEvents.UnityUpdate.RegisterHandler((ref ModEvents.SUnityUpdateData _) => FbSelfTest.Tick());
             }
 
-            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { ShellSettings.Tick(); HeldLaptop.Tick(); });
+            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { ShellSettings.Tick(); HeldLaptop.Tick(); LaptopAlerts.Tick(); });
             Log.Out($"[{ModId}] Loaded.");
         }
     }

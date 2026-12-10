@@ -36,9 +36,17 @@ namespace Fieldbook
                 return;
             }
 
+            if (LaptopPower.HeldLaptop() == null)
+            {
+                return; // not holding a laptop: no alerts (the bell keeps what it has)
+            }
+
             Battery(me);
             Devices(me);
-            Damage(me);
+            if (Laptop.IsOpen(me.PlayerUI))
+            {
+                Damage(me); // hits matter to the laptop only while it is open (it may lower or shut down)
+            }
         }
 
         private static void Say(EntityPlayerLocal me, Severity sev, string text)
