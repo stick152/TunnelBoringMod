@@ -93,6 +93,35 @@ namespace FieldbookCore
         public const float CascadeStep = 26f, CascadeMargin = 10f;   // a new window sits one title-bar step down and right of the last one
         private static int cascade;
 
+        /// <summary>The place the player last left each window (by dragging it), kept in the settings file; a window opens there instead of cascading.</summary>
+        public static readonly bool[] Remembered = new bool[Laptop.WindowCount];
+        public static readonly float[] SavedX = new float[Laptop.WindowCount];
+        public static readonly float[] SavedY = new float[Laptop.WindowCount];
+
+        /// <summary>Called when a drag ends: this is where the app's window opens next time.</summary>
+        public static void Remember(int a)
+        {
+            if (a < 0 || a >= Count || Max[a])
+            {
+                return;
+            }
+
+            float x, y;
+            Place(a, out x, out y);
+            SavedX[a] = (float)System.Math.Round(x);
+            SavedY[a] = (float)System.Math.Round(y);
+            Remembered[a] = true;
+        }
+
+        /// <summary>Forget every remembered place: windows cascade again.</summary>
+        public static void ForgetAll()
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                Remembered[i] = false;
+            }
+        }
+
         /// <summary>
         /// Where a window that has just opened goes, the way Windows does it: the first one at the top left of the work area, each next one a step down and right,
         /// back to the top left when the next step would not fit; a window larger than the work area is scaled down to fit it, and one that fits is never placed hanging over an edge.
@@ -116,19 +145,30 @@ namespace FieldbookCore
             Fit[a] = System.Math.Min(1f, System.Math.Min(workW / (NativeW[a] * s), workH / (NativeH[a] * s)));
             var w = NativeW[a] * s * Fit[a];
             var h = NativeH[a] * s * Fit[a];
-            var x = ScreenLeft + CascadeMargin + CascadeStep * cascade;
-            var y = BarBottom - CascadeMargin - CascadeStep * cascade;
-            if (cascade > 0 && (x + w > ScreenRight || y - h < ScreenBottom + TaskbarHeight))
+            float x, y;
+            var back = Remembered[a];
+            if (back)
             {
-                cascade = 0;
-                x = ScreenLeft + CascadeMargin;
-                y = BarBottom - CascadeMargin;
+                x = SavedX[a];
+                y = SavedY[a];
+            }
+            else
+            {
+                x = ScreenLeft + CascadeMargin + CascadeStep * cascade;
+                y = BarBottom - CascadeMargin - CascadeStep * cascade;
+                if (cascade > 0 && (x + w > ScreenRight || y - h < ScreenBottom + TaskbarHeight))
+                {
+                    cascade = 0;
+                    x = ScreenLeft + CascadeMargin;
+                    y = BarBottom - CascadeMargin;
+                }
+
+                cascade++;
             }
 
-            // at the origin it can still hang over (a large window); pull it in
+            // pulled fully inside the screen (a remembered place may be from a different size, a large window can still hang over at the origin)
             X[a] = System.Math.Max(ScreenLeft, System.Math.Min(x, ScreenRight - w));
             Y[a] = System.Math.Min(BarBottom, System.Math.Max(y, ScreenBottom + TaskbarHeight + h));
-            cascade++;
         }
 
         /// <summary>Where the window's top left is, with the window kept where it can be reached (it may hang over the edges) (a maximized one sits in the middle).</summary>

@@ -238,6 +238,8 @@ namespace FieldbookCore
             }
 
             int n2;
+            if (key.StartsWith("winX_") && (n2 = AppOf(key.Substring(4))) >= 0 && n2 < LaptopWindows.Count) { LaptopWindows.SavedX[n2] = Math.Max(-2000, Math.Min(v, 2000)); LaptopWindows.Remembered[n2] = true; return true; }
+            if (key.StartsWith("winY_") && (n2 = AppOf(key.Substring(4))) >= 0 && n2 < LaptopWindows.Count) { LaptopWindows.SavedY[n2] = Math.Max(-2000, Math.Min(v, 2000)); LaptopWindows.Remembered[n2] = true; return true; }
             if (key.StartsWith("deskShow") && (n2 = AppOf(key.Substring(8))) >= 0) { Shown[n2] = v != 0; return true; }
             if (key.StartsWith("deskX") && (n2 = AppOf(key.Substring(5))) >= 0) { X[n2] = Math.Max(MinX, Math.Min(v, MaxX)); return true; }
             if (key.StartsWith("deskY") && (n2 = AppOf(key.Substring(5))) >= 0) { Y[n2] = Math.Max(MinY, Math.Min(v, MaxY)); return true; }
@@ -272,6 +274,16 @@ namespace FieldbookCore
                 sb.Append("deskX_").Append(id).Append('\t').Append(X[i]).Append('\n');
                 sb.Append("deskY_").Append(id).Append('\t').Append(Y[i]).Append('\n');
                 sb.Append("deskShow_").Append(id).Append('\t').Append(Shown[i] ? 1 : 0).Append('\n');
+            }
+
+            for (var i = 0; i < LaptopWindows.Count; i++)
+            {
+                if (LaptopWindows.Remembered[i])
+                {
+                    var id = Laptop.All[i].Id;
+                    sb.Append("winX_").Append(id).Append('\t').Append((int)LaptopWindows.SavedX[i]).Append('\n');
+                    sb.Append("winY_").Append(id).Append('\t').Append((int)LaptopWindows.SavedY[i]).Append('\n');
+                }
             }
         }
     }

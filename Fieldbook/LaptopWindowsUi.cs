@@ -65,6 +65,7 @@ namespace Fieldbook
 
         public void EndDrag()
         {
+            LaptopWindows.Remember(dragWin);
             dragWin = -1;
         }
 
@@ -259,6 +260,11 @@ namespace Fieldbook
             {
                 if (!Input.GetMouseButton(0) || !LaptopWindows.Open[dragWin])
                 {
+                    if (LaptopWindows.Open[dragWin])
+                    {
+                        LaptopWindows.Remember(dragWin);
+                    }
+
                     dragWin = -1;
                 }
                 else if (haveUnits)
