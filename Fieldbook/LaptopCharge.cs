@@ -53,15 +53,12 @@ namespace Fieldbook
             return list.ToArray();
         }
 
-        public static void Do(WorldBase world, Vector3i pos, BlockValue value, EntityPlayerLocal player)
+        /// <summary>
+        /// Moves charge out of the bank's car batteries into the laptop's battery, as much as it has used and the bank still holds. Returns how much moved. Writes the
+        /// bank's slots back the way the bank's own window does (<c>ItemSlots</c>, then <c>SetSendSlots</c>).
+        /// </summary>
+        public static float Transfer(ItemValue battery, TileEntityPowerSource bank)
         {
-            var battery = LaptopPower.FindBattery(LaptopPower.HeldLaptop());
-            var bank = Bank(world, pos, value);
-            if (battery == null || bank == null)
-            {
-                return;
-            }
-
             var slots = bank.ItemSlots;
             var remaining = new float[slots.Length];
             for (var i = 0; i < slots.Length; i++)
@@ -79,6 +76,26 @@ namespace Fieldbook
                 }
             }
 
+            if (moved > 0f)
+            {
+                battery.UseTimes -= moved;
+                bank.ItemSlots = slots;
+                bank.SetSendSlots();
+            }
+
+            return moved;
+        }
+
+        public static void Do(WorldBase world, Vector3i pos, BlockValue value, EntityPlayerLocal player)
+        {
+            var battery = LaptopPower.FindBattery(LaptopPower.HeldLaptop());
+            var bank = Bank(world, pos, value);
+            if (battery == null || bank == null)
+            {
+                return;
+            }
+
+            var moved = Transfer(battery, bank);
             if (moved <= 0f)
             {
                 Audio.Manager.PlayInsidePlayerHead("ui_denied");
@@ -86,9 +103,6 @@ namespace Fieldbook
                 return;
             }
 
-            battery.UseTimes -= moved;
-            bank.ItemSlots = slots;
-            bank.SetSendSlots();
             LaptopPower.Save();
             GameManager.ShowTooltip(player, "Laptop battery charged to " + UnityEngine.Mathf.RoundToInt(LaptopPower.Level() * 100f) + "%.");
         }

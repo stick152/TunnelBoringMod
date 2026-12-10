@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Fieldbook
+{
+    /// <summary>
+    /// Tests that run inside the real game (real item registry, real XML with this mod's patches, real item values and power code): start the game with the launch
+    /// argument <c>-fbselftest</c> (Scripts\run-selftest.ps1 does it, headless) and the results are written to the log as <c>SELFTEST</c> lines, then the game quits.
+    /// What does not need the game is tested without it, in Fieldbook.Tests.
+    /// </summary>
+    internal static class FbSelfTest
+    {
+        private const string Arg = "fbselftest";
+        private static int passed, failed;
+
+        public static bool Requested => GameUtils.GetLaunchArgument(Arg) != null;
+
+        private sealed class Check
+        {
+            public string Name;
+            public Action Run;
+        }
+
+        private static void Expect(bool ok, string what)
+        {
+            if (!ok)
+            {
+                throw new Exception(what);
+            }
+        }
+
+        private static void Near(float want, float got, float tol, string what)
+        {
+            Expect(Mathf.Abs(want - got) <= tol, what + ": wanted " + want + ", got " + got);
+        }
+
+        private static ItemValue Item(string name, int quality)
+        {
+            var cls = ItemClass.GetItemClass(name);
+            Expect(cls != null, "item class " + name + " is not loaded");
+            return new ItemValue(cls.Id) { Quality = (ushort)quality };
+        }
+
+        private static ItemValue LaptopWith(ItemValue battery)
+        {
+            var laptop = Item(FbShell.ItemName, 1);
+            if (laptop.modifications == null)
+            {
+                laptop.modifications = new ItemValue[4];
+            }
+
+            for (var i = 0; i < laptop.modifications.Length; i++)
+            {
+                laptop.modifications[i] = ItemValue.None.Clone();
+            }
+
+            laptop.modifications[0] = battery;
+            return laptop;
+        }
+
+        private static TileEntityPowerSource BankWith(params ItemValue[] batteries)
+        {
+            var stacks = new ItemStack[6];
+            for (var i = 0; i < stacks.Length; i++)
+            {
+                stacks[i] = i < batteries.Length ? new ItemStack(batteries[i], 1) : ItemStack.Empty.Clone();
+            }
+
+            Chunk none = null;
+            var te = new TileEntityPowerSource(none);
+            var power = new PowerBatteryBank();
+            power.SetSlots(stacks);
+            te.PowerItem = power;
+            te.PowerItemType = PowerItem.PowerItemTypes.BatteryBank;
+            return te;
+        }
+
+        private static float Left(TileEntityPowerSource bank, int slot)
+        {
+            var v = bank.ItemSlots[slot].itemValue;
+            return v.MaxUseTimes - v.UseTimes;
+        }
+
+        private static readonly List<Check> Checks = new List<Check>
+        {
+            new Check
+            {
+                Name = "our item_modifiers patch loaded: modFbBattery is a modifier for the laptop",
+                Run = () =>
+                {
+                    var cls = ItemClass.GetItemClass(LaptopPower.Battery) as ItemClassModifier;
+                    Expect(cls != null, "modFbBattery is missing or not an ItemClassModifier");
+                    Expect(cls.MaxModsAllowed == 1, "MaxModsAllowed is " + cls.MaxModsAllowed);
+                    Expect(ItemClass.GetItemClass(FbShell.ItemName).HasAnyTags(cls.InstallableTags), "the laptop does not match the battery's installable tags");
+                }
+            },
+            new Check
+            {
+                Name = "the laptop item has 4 mod slots",
+                Run = () => Expect(Item(FbShell.ItemName, 1).ModificationCount == 4, "mod slots: " + Item(FbShell.ItemName, 1).ModificationCount)
+            },
+            new Check
+            {
+                Name = "BatteryMath capacity equals the real carBattery DegradationMax in every tier (drift guard)",
+                Run = () =>
+                {
+                    for (var q = 1; q <= 6; q++)
+                    {
+                        Near(Item("carBattery", q).MaxUseTimes, BatteryMath.Capacity(q), 1f, "tier " + q);
+                    }
+                }
+            },
+            new Check
+            {
+                Name = "a fresh laptop battery is full, and runs for its minutes",
+                Run = () =>
+                {
+                    var battery = Item(LaptopPower.Battery, 1);
+                    var laptop = LaptopWith(battery);
+                    Near(1f, LaptopPower.Level(laptop), 0.001f, "level of a new battery");
+                    for (var t = 0; t < 30 * 60 - 1; t++)
+                    {
+                        Expect(!LaptopPower.Drain(laptop, 1f), "went flat early at " + t + " s");
+                    }
+
+                    Expect(LaptopPower.Drain(laptop, 2f), "not flat after 30 minutes");
+                    Near(0f, LaptopPower.Level(laptop), 0.001f, "level when flat");
+                }
+            },
+            new Check
+            {
+                Name = "play-test scenario: recharge at 2%, run flat, short recharge, nothing left",
+                Run = () =>
+                {
+                    var laptop = LaptopWith(Item(LaptopPower.Battery, 1));
+                    var battery = LaptopPower.FindBattery(laptop);
+                    var bank = BankWith(Item("carBattery", 1));
+                    var bankFull = Left(bank, 0);
+
+                    LaptopPower.Drain(laptop, 30f * 60f * 0.98f); // run to 2%
+                    Near(0.02f, LaptopPower.Level(laptop), 0.002f, "level after running to 2%");
+
+                    var moved = LaptopCharge.Transfer(battery, bank); // first recharge, plenty in the bank
+                    Near(1f, LaptopPower.Level(laptop), 0.001f, "level after the first recharge");
+                    Near(bankFull * 0.98f, moved, bankFull * 0.003f, "charge moved");
+                    Near(bankFull * 0.02f, Left(bank, 0), bankFull * 0.003f, "charge left in the bank");
+
+                    LaptopPower.Drain(laptop, 30f * 60f * 2f); // run it flat
+                    Near(0f, LaptopPower.Level(laptop), 0.001f, "level when flat");
+
+                    moved = LaptopCharge.Transfer(battery, bank); // a full recharge needed, the bank holds 2%
+                    Near(0.02f, LaptopPower.Level(laptop), 0.002f, "level after the short recharge");
+                    Near(0f, Left(bank, 0), 1f, "bank is empty");
+                    Expect(LaptopCharge.Transfer(battery, bank) == 0f, "an empty bank still gave charge");
+                }
+            },
+            new Check
+            {
+                Name = "recharge draws from several car batteries in turn and leaves the unused ones alone",
+                Run = () =>
+                {
+                    var laptop = LaptopWith(Item(LaptopPower.Battery, 1));
+                    var battery = LaptopPower.FindBattery(laptop);
+                    var bank = BankWith(Item("carBattery", 1), Item("carBattery", 1), Item("carBattery", 1));
+                    var each = Left(bank, 0);
+
+                    LaptopPower.Drain(laptop, 30f * 60f); // flat: needs a whole battery's worth
+                    LaptopCharge.Transfer(battery, bank);
+                    Near(1f, LaptopPower.Level(laptop), 0.001f, "level after charging");
+                    Near(0f, Left(bank, 0), 1f, "first bank battery emptied");
+                    Near(each, Left(bank, 1), 1f, "second bank battery untouched");
+                    Near(each, Left(bank, 2), 1f, "third bank battery untouched");
+                }
+            },
+        };
+
+        private static bool started;
+
+        /// <summary>
+        /// Called every frame when the tests were asked for. The game stops at its "Ready to spawn?" prompt and waits for a click, so this does not wait for the spawn:
+        /// it runs as soon as the item registry is loaded (the world's XML is loaded by then), which is all the checks need.
+        /// </summary>
+        public static void Tick()
+        {
+            if (started || !(ItemClass.GetItemClass(LaptopPower.Battery) is ItemClassModifier) || ItemClass.GetItemClass("carBattery") == null || !WorldStaticData.LoadAllXmlsCoComplete)
+            {
+                return;
+            }
+
+            started = true;
+            RunAndQuit();
+        }
+
+        /// <summary>Runs every check, logs one SELFTEST line each and a total, then quits the game.</summary>
+        public static void RunAndQuit()
+        {
+            Fb.Log.Out("SELFTEST start (" + Checks.Count + " checks)");
+            foreach (var c in Checks)
+            {
+                try
+                {
+                    c.Run();
+                    passed++;
+                    Fb.Log.Out("SELFTEST PASS " + c.Name);
+                }
+                catch (Exception e)
+                {
+                    failed++;
+                    var inner = e.InnerException ?? e;
+                    Fb.Log.Out("SELFTEST FAIL " + c.Name + " :: " + inner.GetType().Name + ": " + inner.Message + " @ " + (inner.StackTrace ?? "").Split('\n')[0].Trim());
+                }
+            }
+
+            Fb.Log.Out("SELFTEST DONE passed=" + passed + " failed=" + failed);
+            Application.Quit(failed == 0 ? 0 : 1);
+        }
+    }
+}

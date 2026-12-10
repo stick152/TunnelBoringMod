@@ -31,6 +31,11 @@ namespace Fieldbook
             Laptop.Shell = new FbShell();
             PanelBase.LaptopConfirmRule = () => { ShellSettings.EnsureLoaded(); return ShellSettings.Confirm; };
             HoldRepeater.RegisterOwner(c => c is XUiC_FbLaptop || c is XUiC_AppWindow);
+            if (FbSelfTest.Requested)
+            {
+                ModEvents.UnityUpdate.RegisterHandler((ref ModEvents.SUnityUpdateData _) => FbSelfTest.Tick());
+            }
+
             ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { ShellSettings.Tick(); HeldLaptop.Tick(); });
             Log.Out($"[{ModId}] Loaded.");
         }

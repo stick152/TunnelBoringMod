@@ -57,8 +57,27 @@ namespace Fieldbook
         /// <summary>0 to 1, or -1 when there is no battery (or no held laptop).</summary>
         public static float Level()
         {
-            var battery = FindBattery(HeldLaptop());
+            return Level(HeldLaptop());
+        }
+
+        /// <summary>0 to 1, or -1 when this laptop item has no battery.</summary>
+        public static float Level(ItemValue laptop)
+        {
+            var battery = FindBattery(laptop);
             return battery == null ? -1f : BatteryMath.Level(battery.UseTimes, Capacity(battery));
+        }
+
+        /// <summary>Runs the laptop's battery down for dt seconds of screen time. True when it is now flat.</summary>
+        public static bool Drain(ItemValue laptop, float dt)
+        {
+            var battery = FindBattery(laptop);
+            if (battery == null)
+            {
+                return true;
+            }
+
+            battery.UseTimes = BatteryMath.Drain(battery.UseTimes, Capacity(battery), Minutes(battery), dt);
+            return battery.UseTimes >= Capacity(battery);
         }
 
         /// <summary>Why the laptop cannot be switched on, or null when it can. Broken screen, bad memory and the like add their reasons here.</summary>
@@ -98,15 +117,13 @@ namespace Fieldbook
                 return;
             }
 
-            var battery = FindBattery(laptop);
-            if (battery == null)
+            if (FindBattery(laptop) == null)
             {
                 FieldbookCore.LaptopDesktop.Off = true;
                 return;
             }
 
-            battery.UseTimes = BatteryMath.Drain(battery.UseTimes, Capacity(battery), Minutes(battery), dt);
-            if (battery.UseTimes >= Capacity(battery))
+            if (Drain(laptop, dt))
             {
                 FieldbookCore.LaptopDesktop.Off = true; // flat: the screen goes dark
                 Save();
