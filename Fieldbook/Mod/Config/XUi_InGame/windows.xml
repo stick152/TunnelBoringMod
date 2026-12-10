@@ -552,7 +552,9 @@
 					<combobox depth="4" name="cbxAttack" pos="176,-175" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-216" width="170" height="28" font_size="19" text="Acts when" />
 					<combobox depth="4" name="cbxAttackAt" pos="176,-215" width="460" height="28" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
-					<label depth="4" pos="0,-262" width="644" height="60" font_size="17" color="150,144,132,255" text="More system settings will go here. Each app has its own SETTINGS page in its title bar." />
+					<label depth="4" pos="0,-256" width="170" height="28" font_size="19" text="Window places" />
+					<simplebutton name="btnResetWin" depth="5" pos="176,-255" width="460" height="28" caption="Reset window positions" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="0,-304" width="644" height="60" font_size="17" color="150,144,132,255" text="More system settings will go here. Each app has its own SETTINGS page in its title bar." />
 				</rect>
 			</rect>
 		</window>

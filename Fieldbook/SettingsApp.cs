@@ -22,6 +22,18 @@ namespace Fieldbook
             {
                 b.Text = "Page: " + PageNames[page];
             }
+
+            var reset = host != null ? host.Controller.GetChildById("btnResetWin") as XUiC_SimpleButton : null;
+            if (reset != null)
+            {
+                var any = false;
+                for (var i = 0; i < LaptopWindows.Count; i++)
+                {
+                    any |= LaptopWindows.Remembered[i];
+                }
+
+                reset.Text = any ? "Reset window positions" : "All windows open in the default places";
+            }
         }
 
         public override bool Binding(string name, ref string value)
@@ -51,6 +63,7 @@ namespace Fieldbook
             host.Setting("cbxAttack", v => AttackRule.Name((int)v), () => ShellSettings.Attack, v => ShellSettings.Attack = v);
             host.Setting("cbxAttackAt", v => v >= 100 ? "any damage" : "health at " + v + "% or lower", () => ShellSettings.AttackAt, v => ShellSettings.AttackAt = v);
             host.Press("btnSetPage", () => page = (page + 1) % 3);
+            host.Press("btnResetWin", LaptopWindows.ForgetAll);
             Num("cbxDeskX", " units", () => LaptopLayout.DeskX, v => LaptopLayout.DeskX = v);
             Num("cbxDeskY", " units", () => LaptopLayout.DeskY, v => LaptopLayout.DeskY = v);
             Num("cbxDeskW", " units", () => LaptopLayout.DeskW, v => LaptopLayout.DeskW = v);
