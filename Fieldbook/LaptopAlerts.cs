@@ -1,3 +1,4 @@
+using FieldbookCore;
 using UnityEngine;
 
 namespace Fieldbook
@@ -11,6 +12,14 @@ namespace Fieldbook
         public static readonly AlertLog Log = new AlertLog();
         private static float checkAt;
         private static int lastHealth = -1;
+        private static float reactAt = -1f;
+
+        /// <summary>Called as the laptop opens: damage taken while it was closed is not news, and a pending reaction is forgotten.</summary>
+        public static void Reset()
+        {
+            lastHealth = -1;
+            reactAt = -1f;
+        }
 
         public static void Tick()
         {
@@ -117,16 +126,37 @@ namespace Fieldbook
 
         private static void Damage(EntityPlayerLocal me)
         {
+            var mode = (AttackMode)ShellSettings.Attack;
             var health = me.Health;
-            if (lastHealth >= 0 && health < lastHealth)
+            if (AttackRule.Hurt(mode, lastHealth, health))
             {
-                var lost = lastHealth - health;
-                var text = "You took " + lost + " damage.";
+                var text = "You took " + (lastHealth - health) + " damage.";
                 Log.Post(Severity.Critical, text, Time.time);
                 Say(me, Severity.Critical, text);
+                if (reactAt < 0f && AttackRule.Reacts(mode, ShellSettings.AttackAt, lastHealth, health, me.GetMaxHealth()))
+                {
+                    reactAt = Time.time + AttackRule.Grace; // the alert shows first
+                }
             }
 
             lastHealth = health;
+            if (reactAt >= 0f && Time.time >= reactAt)
+            {
+                reactAt = -1f;
+                React(me, mode);
+            }
+        }
+
+        private static void React(EntityPlayerLocal me, AttackMode mode)
+        {
+            if (mode == AttackMode.ShutDown)
+            {
+                LaptopPower.ShutDown = true;
+                FieldbookCore.LaptopDesktop.Off = true;
+            }
+
+            Log.Post(Severity.Warning, mode == AttackMode.ShutDown ? "The laptop shut down: you were hit." : "The laptop was lowered: you were hit.", Time.time);
+            Laptop.CloseWindow(me.PlayerUI);
         }
     }
 }

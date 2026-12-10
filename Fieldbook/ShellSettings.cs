@@ -12,6 +12,12 @@ namespace Fieldbook
         /// <summary>Ask for a second press before something the apps think is destructive (clearing a route, discarding a job).</summary>
         public static bool Confirm;
 
+        /// <summary>What the laptop does when the player is hurt while it is open (an <see cref="AttackMode"/>): alert only by default.</summary>
+        public static int Attack = (int)AttackMode.Alert;
+
+        /// <summary>Lower or shut down only once health has fallen to this percent of the maximum or below (100 = any damage).</summary>
+        public static int AttackAt = 100;
+
         private static readonly SettingsFile Store = Build();
 
         private static SettingsFile Build()
@@ -21,6 +27,8 @@ namespace Fieldbook
             f.WriteExtra = LaptopDesktop.Write;
             LaptopLayout.Register(f);
             f.Add("confirm", () => Confirm, v => Confirm = v);
+            f.Add("attackMode", () => Attack, v => Attack = Math.Max(0, Math.Min(v, (int)AttackMode.ShutDown)));
+            f.Add("attackAt", () => AttackAt, v => AttackAt = Math.Max(10, Math.Min(v, 100)));
             f.Add("laptopZoom", () => Mathf.RoundToInt(LaptopZoom.Factor * 100f), v => LaptopZoom.Factor = Math.Max(1f, Math.Min(v / 100f, 4f)));
             return f;
         }

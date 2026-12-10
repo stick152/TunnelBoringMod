@@ -48,6 +48,8 @@ namespace Fieldbook
                 }
             });
             host.Setting("cbxConfirm", OnOff, () => ShellSettings.Confirm ? 1 : 0, v => ShellSettings.Confirm = v != 0);
+            host.Setting("cbxAttack", v => AttackRule.Name((int)v), () => ShellSettings.Attack, v => ShellSettings.Attack = v);
+            host.Setting("cbxAttackAt", v => v >= 100 ? "any damage" : "health at " + v + "% or lower", () => ShellSettings.AttackAt, v => ShellSettings.AttackAt = v);
             host.Press("btnSetPage", () => page = (page + 1) % 3);
             Num("cbxDeskX", " units", () => LaptopLayout.DeskX, v => LaptopLayout.DeskX = v);
             Num("cbxDeskY", " units", () => LaptopLayout.DeskY, v => LaptopLayout.DeskY = v);

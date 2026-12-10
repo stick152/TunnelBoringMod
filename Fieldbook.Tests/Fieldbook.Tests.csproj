@@ -10,6 +10,7 @@
         <Compile Include="..\Fieldbook\BatteryMath.cs" Link="BatteryMath.cs" />
         <Compile Include="..\Fieldbook\SignalMath.cs" Link="SignalMath.cs" />
         <Compile Include="..\Fieldbook\AlertLog.cs" Link="AlertLog.cs" />
+        <Compile Include="..\Fieldbook\AttackRule.cs" Link="AttackRule.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

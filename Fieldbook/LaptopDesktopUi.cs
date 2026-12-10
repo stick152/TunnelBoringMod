@@ -58,6 +58,7 @@ namespace Fieldbook
                             return;
                         }
 
+                        LaptopPower.ShutDown = false;
                         LaptopDesktop.Off = false; // a click on the dark screen switches the laptop on
                         refresh();
                         return;

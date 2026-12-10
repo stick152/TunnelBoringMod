@@ -81,6 +81,9 @@ namespace Fieldbook
         }
 
         /// <summary>Why the laptop cannot be switched on, or null when it can. Broken screen, bad memory and the like add their reasons here.</summary>
+        /// <summary>The laptop shut itself down because the player was hit (the attack-reaction setting); it stays dark until a click turns it on.</summary>
+        public static bool ShutDown;
+
         public static string BootFault()
         {
             if (HeldLaptop() == null)
@@ -100,7 +103,7 @@ namespace Fieldbook
         /// <summary>The text on the dark screen: the reason it will not boot, or the invitation to switch it on.</summary>
         public static string OffText()
         {
-            return BootFault() ?? "Click to turn on";
+            return BootFault() ?? (ShutDown ? "Shut down when you were hit. Click to turn on" : "Click to turn on");
         }
 
         /// <summary>Drains the battery while the screen is on, and shuts the laptop down when it is flat or gone. Called every frame the laptop window is open.</summary>

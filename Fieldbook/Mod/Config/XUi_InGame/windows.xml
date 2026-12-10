@@ -544,7 +544,12 @@
 						<combobox depth="4" name="cbxTrans" pos="176,-67" width="460" height="28" type="ComboBoxInt" value_min="2" value_max="10" value_increment="1" value_wrap="false" />
 						<label depth="4" pos="0,-108" width="170" height="28" font_size="19" text="Press twice to confirm" />
 					<combobox depth="4" name="cbxConfirm" pos="176,-107" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-148" width="644" height="60" font_size="17" color="150,144,132,255" text="More system settings will go here. Each app has its own SETTINGS page in its title bar." />
+					<label depth="4" pos="0,-148" width="644" height="26" font_size="21" color="214,160,40,255" text="When you are hurt with the laptop open" />
+					<label depth="4" pos="0,-176" width="170" height="28" font_size="19" text="The laptop" />
+					<combobox depth="4" name="cbxAttack" pos="176,-175" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-216" width="170" height="28" font_size="19" text="Acts when" />
+					<combobox depth="4" name="cbxAttackAt" pos="176,-215" width="460" height="28" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
+					<label depth="4" pos="0,-262" width="644" height="60" font_size="17" color="150,144,132,255" text="More system settings will go here. Each app has its own SETTINGS page in its title bar." />
 				</rect>
 			</rect>
 		</window>

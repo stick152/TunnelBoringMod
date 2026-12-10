@@ -262,7 +262,8 @@ namespace Fieldbook
             LaptopDesktop.StartOpen = false;
             LaptopTray.OpenKind = "";
             LaptopDesktop.CtxKind = 0;
-            LaptopDesktop.Off = LaptopPower.BootFault() != null; // no battery (or a flat one): it opens dark, with the reason on the screen
+            LaptopAlerts.Reset();
+            LaptopDesktop.Off = LaptopPower.BootFault() != null || LaptopPower.ShutDown; // no battery (or a flat one): it opens dark, with the reason on the screen
             var wm = xui.playerUI.windowManager;
             foreach (var app in Laptop.All)
             {

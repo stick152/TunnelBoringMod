@@ -30,7 +30,7 @@ namespace Fieldbook
                 return LaptopGlyphs.Answer(ref value, bindingName);
             }
 
-            if (bindingName.StartsWith("tbmtray") || bindingName.StartsWith("tbmfly"))
+            if (bindingName.StartsWith("tbmtray") || bindingName.StartsWith("tbmfly") || bindingName.StartsWith("tbmbell"))
             {
                 return LaptopTray.Answer(ref value, bindingName);
             }
