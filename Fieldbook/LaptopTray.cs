@@ -63,19 +63,28 @@ namespace Fieldbook
             }
         }
 
-        /// <summary>The categories that have at least one device, in order: the icons are packed to the left, so slot j shows the j-th of these.</summary>
+        private static readonly List<int> Arrival = new List<int>();
+
+        /// <summary>
+        /// The categories that have at least one device, in the order they first appeared: slot 0 is the right-most (against the status items) and goes to the
+        /// category that appeared first; later ones stack to its left. A category that empties gives up its place, and the ones after it close up.
+        /// </summary>
         private static List<int> Present()
         {
-            var cats = new List<int>();
             for (var i = 0; i < Kinds.Length; i++)
             {
-                if (Of(Kinds[i]).Count > 0)
+                var has = Of(Kinds[i]).Count > 0;
+                if (!has)
                 {
-                    cats.Add(i);
+                    Arrival.Remove(i);
+                }
+                else if (!Arrival.Contains(i))
+                {
+                    Arrival.Add(i);
                 }
             }
 
-            return cats;
+            return new List<int>(Arrival);
         }
 
         public static void Toggle(int slot)

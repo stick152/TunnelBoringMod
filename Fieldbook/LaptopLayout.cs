@@ -96,17 +96,23 @@ namespace Fieldbook
             Place(root, "grpBar", BarX, BarY, BarW, BarH);
             Place(root, "barBg", 0, 0, BarW, BarH);
             Place(root, "barLine", 0, 0, BarW, 1);
-            Place(root, "barClock", BarW - 774 + 640, -9 - (BarH - 29) / 2, 126, 18);
-            Place(root, "btnClockHit", BarW - 774 + 630, 0, 140, BarH);
+            // The status area packs against the right edge, sections set off by a bar and a box in the secondary colour: apps | device tray (slot 0 is the right-most) | head, bell, signal, battery | clock.
+            var o = BarW - 774;
             var tray = -(BarH - 29) / 2;
-            Place(root, "traySig", BarW - 774 + 534, -4 + tray, 18, 22);
-            Place(root, "trayBat", BarW - 774 + 560, -4 + tray, 22, 22);
-            Place(root, "barBatPct", BarW - 774 + 586, -9 + tray, 32, 18);
-            Place(root, "barHead", BarW - 774 + 608, -9 + tray, 52, 18);
-            Place(root, "trayBell", BarW - 774 + 666, -4 + tray, 24, 22);
+            Place(root, "boxClock", o + 714, -2 + tray, 60, 25);
+            Place(root, "sepClock", o + 711, -6 + tray, 1, 17);
+            Place(root, "sepTray", o + 552, -6 + tray, 1, 17);
+            Place(root, "barClockT", o + 714, -3 + tray, 60, 13);
+            Place(root, "barClockD", o + 714, -15 + tray, 60, 11);
+            Place(root, "btnClockHit", o + 710, 0, 64, BarH);
+            Place(root, "barBatPct", o + 682, -10 + tray, 26, 14);
+            Place(root, "trayBat", o + 662, -4 + tray, 18, 22);
+            Place(root, "traySig", o + 642, -4 + tray, 14, 22);
+            Place(root, "trayBell", o + 612, -4 + tray, 24, 22);
+            Place(root, "barHead", o + 556, -9 + tray, 52, 18);
             for (var i = 0; i < 3; i++)
             {
-                Place(root, "trayItem" + i, BarW - 774 + 384 + i * 27, -4 + tray, 24, 22);
+                Place(root, "trayItem" + i, o + 522 - i * 27, -4 + tray, 24, 22);
             }
 
             Place(root, "grpDev", BarX + BarW - 380, BarY + 204, 380, 204);

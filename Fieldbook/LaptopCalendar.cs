@@ -30,7 +30,21 @@ namespace Fieldbook
             return GameTime(out d, out h, out m) ? "DAY " + d + "   " + h.ToString("00") + ":" + m.ToString("00") : "";
         }
 
-        private const int CalCells = 35;   // five weeks of seven days
+        /// <summary>The taskbar clock's top line: the time of day.</summary>
+        internal static string ClockTime()
+        {
+            int d, h, m;
+            return GameTime(out d, out h, out m) ? h.ToString("00") + ":" + m.ToString("00") : "";
+        }
+
+        /// <summary>The taskbar clock's bottom line: the game day.</summary>
+        internal static string ClockDay()
+        {
+            int d, h, m;
+            return GameTime(out d, out h, out m) ? "DAY " + d : "";
+        }
+
+        private const int CalCells = 35;  // five weeks of seven days
 
         /// <summary>The first day on the calendar: the first day of the week (days 1 to 7, 8 to 14, ...) the current day is in.</summary>
         internal static int CalFirst(int today)

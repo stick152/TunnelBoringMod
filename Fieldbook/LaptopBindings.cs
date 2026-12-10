@@ -40,6 +40,12 @@ namespace Fieldbook
                 case "tbmclock":
                     value = LaptopCalendar.ClockText();
                     return true;
+                case "tbmclockt":
+                    value = LaptopCalendar.ClockTime();
+                    return true;
+                case "tbmclockd":
+                    value = LaptopCalendar.ClockDay();
+                    return true;
                 case "tbmhead":
                     value = Heading();
                     return true;

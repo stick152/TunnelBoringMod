@@ -68,12 +68,67 @@ namespace FieldbookCore
 
         public static float ScaleX(int a)
         {
-            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : Laptop.All[a].BigScale ? MapWinScale : WinScale;
+            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : (Laptop.All[a].BigScale ? MapWinScale : WinScale) * Fit[a];
         }
 
         public static float ScaleY(int a)
         {
-            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : Laptop.All[a].BigScale ? MapWinScale : WinScale;
+            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : (Laptop.All[a].BigScale ? MapWinScale : WinScale) * Fit[a];
+        }
+
+        /// <summary>Per window: 1, or less when the window at its usual scale is bigger than the work area (set when it opens, like Windows shrinking a window that does not fit).</summary>
+        public static readonly float[] Fit = NewFit();
+
+        private static float[] NewFit()
+        {
+            var f = new float[Laptop.WindowCount];
+            for (var i = 0; i < f.Length; i++)
+            {
+                f[i] = 1f;
+            }
+
+            return f;
+        }
+
+        public const float CascadeStep = 26f, CascadeMargin = 10f;   // a new window sits one title-bar step down and right of the last one
+        private static int cascade;
+
+        /// <summary>
+        /// Where a window that has just opened goes, the way Windows does it: the first one at the top left of the work area, each next one a step down and right,
+        /// back to the top left when the next step would not fit; a window larger than the work area is scaled down to fit it, and one that fits is never placed hanging over an edge.
+        /// </summary>
+        private static void PlaceNew(int a)
+        {
+            var anyOpen = false;
+            for (var i = 0; i < Count; i++)
+            {
+                anyOpen |= i != a && Open[i];
+            }
+
+            if (!anyOpen)
+            {
+                cascade = 0;
+            }
+
+            var workW = ScreenRight - ScreenLeft;
+            var workH = BarBottom - (ScreenBottom + TaskbarHeight);
+            var s = Laptop.All[a].BigScale ? MapWinScale : WinScale;
+            Fit[a] = System.Math.Min(1f, System.Math.Min(workW / (NativeW[a] * s), workH / (NativeH[a] * s)));
+            var w = NativeW[a] * s * Fit[a];
+            var h = NativeH[a] * s * Fit[a];
+            var x = ScreenLeft + CascadeMargin + CascadeStep * cascade;
+            var y = BarBottom - CascadeMargin - CascadeStep * cascade;
+            if (cascade > 0 && (x + w > ScreenRight || y - h < ScreenBottom + TaskbarHeight))
+            {
+                cascade = 0;
+                x = ScreenLeft + CascadeMargin;
+                y = BarBottom - CascadeMargin;
+            }
+
+            // at the origin it can still hang over (a large window); pull it in
+            X[a] = System.Math.Max(ScreenLeft, System.Math.Min(x, ScreenRight - w));
+            Y[a] = System.Math.Min(BarBottom, System.Math.Max(y, ScreenBottom + TaskbarHeight + h));
+            cascade++;
         }
 
         /// <summary>Where the window's top left is, with the window kept where it can be reached (it may hang over the edges) (a maximized one sits in the middle).</summary>
@@ -99,9 +154,10 @@ namespace FieldbookCore
         {
             if (!Open[a])
             {
-                Open[a] = true;
                 Settings[a] = false;
                 Max[a] = false;
+                PlaceNew(a);
+                Open[a] = true;
             }
 
             Min[a] = false;
