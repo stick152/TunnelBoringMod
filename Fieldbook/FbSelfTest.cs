@@ -97,6 +97,24 @@ namespace Fieldbook
             },
             new Check
             {
+                Name = "modFbRadio is a one-per-laptop modifier that shows quality, and the laptop reads its tier (0 with none)",
+                Run = () =>
+                {
+                    var cls = ItemClass.GetItemClass(LaptopSignal.Radio) as ItemClassModifier;
+                    Expect(cls != null, "modFbRadio is missing or not an ItemClassModifier");
+                    Expect(cls.MaxModsAllowed == 1, "MaxModsAllowed is " + cls.MaxModsAllowed);
+                    Expect(ItemClass.GetItemClass(FbShell.ItemName).HasAnyTags(cls.InstallableTags), "the laptop does not match the radio's installable tags");
+                    var laptop = Item(FbShell.ItemName, 1);
+                    Expect(LaptopSignal.TierOf(laptop) == 0, "an empty laptop should read tier 0, got " + LaptopSignal.TierOf(laptop));
+                    for (var q = 1; q <= 6; q++)
+                    {
+                        laptop.SetModification(1, Item(LaptopSignal.Radio, q));
+                        Expect(LaptopSignal.TierOf(laptop) == q, "a quality " + q + " module should read tier " + q + ", got " + LaptopSignal.TierOf(laptop));
+                    }
+                }
+            },
+            new Check
+            {
                 Name = "the laptop item has 4 mod slots",
                 Run = () => Expect(Item(FbShell.ItemName, 1).ModificationCount == 4, "mod slots: " + Item(FbShell.ItemName, 1).ModificationCount)
             },

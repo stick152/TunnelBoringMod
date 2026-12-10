@@ -8,6 +8,17 @@
 			<property name="DescriptionKey" value="modFbBatteryDesc"/>
 			<property name="MaxModsAllowed" value="1"/>
 			<property name="Weight" value="40"/>
+			<property name="ShowQuality" value="true"/>
+		</item_modifier>
+		<!-- The laptop's radio module. Without one the laptop uses its weak built-in radio; the module's quality (1 to 6) is the radio tier: range and how much rock the link gets through (see SignalMath). One per laptop. -->
+		<item_modifier name="modFbRadio" installable_tags="fbLaptop" modifier_tags="fbRadio" type="mod">
+			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
+			<property name="CustomIcon" value="resourceElectricParts"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="modFbRadioDesc"/>
+			<property name="MaxModsAllowed" value="1"/>
+			<property name="Weight" value="20"/>
+			<property name="ShowQuality" value="true"/>
 		</item_modifier>
 	</append>
 </configs>

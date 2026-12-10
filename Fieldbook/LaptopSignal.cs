@@ -40,8 +40,37 @@ namespace Fieldbook
             return active != null && active.Key == d.Key;
         }
 
-        /// <summary>The radio tier. The radio part does not exist yet, so every laptop gets the test level (6, as the roadmap names for the laptop link).</summary>
-        public static int RadioTier { get { return SignalMath.MaxTier; } }
+        public const string Radio = "modFbRadio";
+        private static int lastTier;
+
+        /// <summary>The fitted radio module's quality (1 to 6), or 0 for the laptop's built-in radio. Works from the held laptop; with none held (a drone still flying after the laptop was stowed) the last tier seen stands.</summary>
+        public static int RadioTier
+        {
+            get
+            {
+                var held = LaptopPower.HeldLaptop();
+                if (held != null)
+                {
+                    lastTier = TierOf(held);
+                }
+
+                return lastTier;
+            }
+        }
+
+        public static int TierOf(ItemValue laptop)
+        {
+            for (var i = 0; laptop != null && i < laptop.ModificationCount; i++)
+            {
+                var mod = laptop.GetModification(i);
+                if (mod != null && !mod.IsEmpty() && mod.ItemClass != null && mod.ItemClass.GetItemName() == Radio)
+                {
+                    return Mathf.Clamp((int)mod.Quality, 1, SignalMath.MaxTier);
+                }
+            }
+
+            return 0;
+        }
 
         /// <summary>Metres below the ground surface at this spot (0 in open air or when the terrain is not loaded).</summary>
         public static float Depth(Vector3 p)
@@ -157,7 +186,7 @@ namespace Fieldbook
                 return "No devices registered (no carrier, digger or drone).";
             }
 
-            var sb = new System.Text.StringBuilder("Radio tier " + RadioTier + ", range " + SignalMath.Range(RadioTier) + " m. You are " + Depth(me.position).ToString("0") + " m down.");
+            var sb = new System.Text.StringBuilder((RadioTier == 0 ? "Built-in radio" : "Radio module tier " + RadioTier) + ", range " + SignalMath.Range(RadioTier).ToString("0") + " m, rock scale " + SignalMath.RockScale(RadioTier).ToString("0") + " m. You are " + Depth(me.position).ToString("0") + " m down.");
             foreach (var d in all)
             {
                 var s = StrengthTo(d, me);
