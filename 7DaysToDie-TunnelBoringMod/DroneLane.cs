@@ -85,6 +85,26 @@ namespace TunnelBoringMod
             return found;
         }
 
+        /// <summary>The player's drone when it is not loaded (left too far away, the game keeps its last position), or null.</summary>
+        internal static EntityCreationData Unloaded(EntityPlayerLocal who)
+        {
+            var dm = DroneManager.Instance;
+            if (dm == null || who == null)
+            {
+                return null;
+            }
+
+            foreach (var u in dm.dronesUnloaded)
+            {
+                if (u.belongsPlayerId == who.entityId && u.pos != Vector3.zero)
+                {
+                    return u;
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>Gives the drone the Follow order. Beyond 32 m the game's DroneManager then brings it to its owner (TeleportOutOfRange), as it does when the order is given at the drone itself.</summary>
         public static string Home(EntityPlayerLocal who)
         {

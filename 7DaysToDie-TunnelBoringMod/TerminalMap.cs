@@ -996,6 +996,12 @@ namespace TunnelBoringMod
                 drone = null;
             }
 
+            var farDrone = drone == null ? DroneLane.Unloaded(me) : null; // a drone not loaded: its last known position
+            if (farDrone != null && Vector2.Distance(new Vector2(farDrone.pos.x, farDrone.pos.z), at) > DronePx * scale)
+            {
+                farDrone = null;
+            }
+
             var shaftHit = false;
             foreach (var sh in ProjectRecords.Shafts)
             {
@@ -1120,6 +1126,12 @@ namespace TunnelBoringMod
                 var d = drone;
                 AddItem("Your drone: open Drones", () => LaptopWindows.Show(TbmApps.Drones.Index));
                 AddItem("Centre the map on it", () => CenterOn(d.position.x, d.position.z, scale * H * 0.9f));
+            }
+            else if (farDrone != null)
+            {
+                var f = farDrone;
+                AddItem(FarLook.Pending(f.id) ? "Your drone: loading..." : "Your drone: not loaded, load it", () => FarLook.Request(f.id, f.pos));
+                AddItem("Centre the map on it", () => CenterOn(f.pos.x, f.pos.z, scale * H * 0.9f));
             }
             else if (shaftHit)
             {
@@ -1932,6 +1944,18 @@ namespace TunnelBoringMod
                     Line(drone.position.x - 9f * scale, drone.position.z, drone.position.x + 9f * scale, drone.position.z, ox, oz, yellow, 0);
                     Line(drone.position.x, drone.position.z - 9f * scale, drone.position.x, drone.position.z + 9f * scale, ox, oz, yellow, 0);
                 }
+                else
+                {
+                    var gone = DroneLane.Unloaded(local); // not loaded: the same icon, dim, at its last known position
+                    if (gone != null)
+                    {
+                        var dim = new Color32(130, 115, 30, 255);
+                        Dot(gone.pos.x, gone.pos.z, ox, oz, dim, 6);
+                        Dot(gone.pos.x, gone.pos.z, ox, oz, new Color32(20, 20, 20, 255), 3);
+                        Line(gone.pos.x - 9f * scale, gone.pos.z, gone.pos.x + 9f * scale, gone.pos.z, ox, oz, dim, 0);
+                        Line(gone.pos.x, gone.pos.z - 9f * scale, gone.pos.x, gone.pos.z + 9f * scale, ox, oz, dim, 0);
+                    }
+                }
 
                 Dot(me.position.x, me.position.z, ox, oz, new Color32(255, 60, 60, 255), 5);
             }
@@ -2014,6 +2038,14 @@ namespace TunnelBoringMod
                 if (d <= DronePx && d < best)
                 {
                     text = "YOUR DRONE   " + drone.GetState().ToString().ToUpper() + (SurveyFlight.Flying ? ", SURVEYING" : "") + metres(drone.position.x, drone.position.z) + "   (RIGHT CLICK: MENU)";
+                }
+            }
+            else
+            {
+                var gone = DroneLane.Unloaded(local);
+                if (gone != null && Vector2.Distance(new Vector2(gone.pos.x, gone.pos.z), at) / scale <= DronePx)
+                {
+                    text = "YOUR DRONE   NOT LOADED, LAST KNOWN POSITION" + metres(gone.pos.x, gone.pos.z) + "   (RIGHT CLICK: MENU)";
                 }
             }
 

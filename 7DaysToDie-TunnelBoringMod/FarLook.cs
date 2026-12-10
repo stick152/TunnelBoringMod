@@ -25,7 +25,7 @@ namespace TunnelBoringMod
             if (!Observers.ContainsKey(carrierId))
             {
                 Observers[carrierId] = GameManager.Instance.AddChunkObserver(pos, false, View, -1);
-                Tbm.Log.Out($"Loading the ground round carrier {carrierId} at {pos.x:0}, {pos.y:0}, {pos.z:0}");
+                Tbm.Log.Out($"Loading the ground round unloaded asset {carrierId} at {pos.x:0}, {pos.y:0}, {pos.z:0}");
             }
         }
 
@@ -54,14 +54,14 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                var v = world.GetEntity(id) as EntityVehicle;
-                if (v != null && !Told.Contains(id))
+                var v = world.GetEntity(id);
+                if ((v is EntityVehicle || v is EntityDrone) && !Told.Contains(id))
                 {
                     Told.Add(id);
                     var me = world.GetPrimaryPlayer();
                     if (me != null)
                     {
-                        GameManager.ShowTooltip(me as EntityPlayerLocal, "Carrier " + id + " is loaded. Open it in the Carriers app.");
+                        GameManager.ShowTooltip(me as EntityPlayerLocal, v is EntityDrone ? "Your drone is loaded. Open the Drones app." : "Carrier " + id + " is loaded. Open it in the Carriers app.");
                     }
                 }
             }

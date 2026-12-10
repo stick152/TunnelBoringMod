@@ -70,6 +70,11 @@ namespace TunnelBoringMod
             var useDrone = Drone ? DroneLane.Nearest(who) : null;
             if (Drone && useDrone == null)
             {
+                if (DroneLane.Unloaded(who) != null)
+                {
+                    return "Your drone is not loaded (left too far away). On the map, right-click its dim icon and load it first.";
+                }
+
                 return "A survey is flown by your drone: deploy one near you first (or tbm survey flight player to fly it yourself).";
             }
 

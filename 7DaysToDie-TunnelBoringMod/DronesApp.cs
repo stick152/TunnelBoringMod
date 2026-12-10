@@ -125,6 +125,12 @@ namespace TunnelBoringMod
         {
             var me = host.Player;
             var d = me != null ? DroneLane.Nearest(me) : null;
+            var gone = d == null ? DroneLane.Unloaded(me) : null;
+            if (gone != null)
+            {
+                all.Add(new LaptopItem { App = TbmApps.Drones, Text = "[ffc828]Drone " + gone.id + "[-]  not loaded, at " + Mathf.RoundToInt(gone.pos.x) + ", " + Mathf.RoundToInt(gone.pos.z), Find = "drone " + gone.id + " not loaded" });
+            }
+
             if (d != null)
             {
                 var state = d.GetState().ToString() + (SurveyFlight.Flying ? ", surveying" : "") + (DroneCam.Active ? ", view open" : "");
@@ -138,7 +144,8 @@ namespace TunnelBoringMod
             var d = me != null ? DroneLane.Nearest(me) : null;
             if (d == null)
             {
-                return "No drone of yours in the loaded world.";
+                var gone = DroneLane.Unloaded(me);
+                return gone != null ? "Drone " + gone.id + " not loaded\nlast at " + Mathf.RoundToInt(gone.pos.x) + ", " + Mathf.RoundToInt(gone.pos.z) : "No drone of yours in the loaded world.";
             }
 
             return "Drone " + d.entityId + ", " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, height " + Mathf.RoundToInt(d.position.y) + "\n" + d.GetState() + ", " + (DroneCam.ThirdPerson ? "third" : "first") + " person" + (SurveyFlight.Flying ? "\nsurvey flight on" : "");
@@ -149,7 +156,12 @@ namespace TunnelBoringMod
             var me = host != null ? host.Player : null;
             var d = me != null ? DroneLane.Nearest(me) : null;
             var s = new StringBuilder();
-            if (d == null)
+            var gone = d == null ? DroneLane.Unloaded(me) : null;
+            if (gone != null)
+            {
+                s.Append("[ffc828]Drone " + gone.id + "[-]  not loaded, last known at " + Mathf.RoundToInt(gone.pos.x) + ", " + Mathf.RoundToInt(gone.pos.z) + ", " + Mathf.RoundToInt(Vector3.Distance(gone.pos, me.position)) + " m away.\n\nIt unloaded because it was left too far away. On the map, right-click its dim icon and choose \"load it\", or walk back towards it.\n");
+            }
+            else if (d == null)
             {
                 s.Append("No drone of yours in the loaded world.\n\nPlace your junk drone near you. A drone left far away can be recovered beside you at a trader.\n");
             }

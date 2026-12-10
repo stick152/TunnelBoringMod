@@ -49,6 +49,11 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (NoLink(player, best.position, "that carrier"))
+            {
+                return;
+            }
+
             if (BoringJobs.CarrierHasJob(best.entityId))
             {
                 GameManager.ShowTooltip(player, "That carrier is boring already.");
@@ -62,6 +67,19 @@ namespace TunnelBoringMod
             RoutePreview.Set(best.entityId, program);
             Tbm.Log.Out($"{plan.Name} sent to carrier {best.entityId}: {chosenName} {program}");
             GameManager.ShowTooltip(player, plan.Name + " is on the carrier's queue. Open the TBM window at the carrier to check and start it.");
+        }
+
+        /// <summary>A command from the laptop to a machine needs the radio link to it; says so and returns true when there is none.</summary>
+        private static bool NoLink(EntityPlayer player, UnityEngine.Vector3 at, string who)
+        {
+            if (FieldbookCore.LaptopDevices.Link(at) > 0f)
+            {
+                return false;
+            }
+
+            GameManager.ShowTooltip(player as EntityPlayerLocal, "No radio link to " + who + ". Move closer.");
+            Manager.PlayInsidePlayerHead("ui_denied");
+            return true;
         }
 
         /// <summary>Some of the plan's route has been dug (a carrier has recorded sections for it): it can no longer be re-planned.</summary>
@@ -130,6 +148,15 @@ namespace TunnelBoringMod
                 GameManager.ShowTooltip(player, "A survey of " + plan.Name + " needs " + Survey.CostText(paper, 0) + (deepPowder > 0 ? " (" + Survey.CostText(deepPaper, deepPowder) + " for the deep one, with water and ore)" : "") + ".");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
+            }
+
+            if (SurveyFlight.Enabled)
+            {
+                var flier = SurveyFlight.DroneAvailable(player as EntityPlayerLocal) ? DroneLane.Nearest(player as EntityPlayerLocal) : null;
+                if (flier != null && NoLink(player, flier.position, "your drone")) // checked before paying
+                {
+                    return;
+                }
             }
 
             Survey.Pay(player, paper, powder);
