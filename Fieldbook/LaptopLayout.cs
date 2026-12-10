@@ -96,10 +96,9 @@ namespace Fieldbook
             Place(root, "grpBar", BarX, BarY, BarW, BarH);
             Place(root, "barBg", 0, 0, BarW, BarH);
             Place(root, "barLine", 0, 0, BarW, 1);
-            // The status area packs against the right edge, sections set off by a bar and a box in the secondary colour: apps | device tray (slot 0 is the right-most) | head, bell, signal, battery | clock.
+            // The status area packs against the right edge, sections set off by a thin bar: apps | device tray (slot 0 is the right-most) | head, bell, signal, battery | clock.
             var o = BarW - 774;
             var tray = -(BarH - 29) / 2;
-            Place(root, "boxClock", o + 714, -2 + tray, 60, 25);
             Place(root, "sepClock", o + 711, -6 + tray, 1, 17);
             Place(root, "sepTray", o + 552, -6 + tray, 1, 17);
             Place(root, "barClockT", o + 714, -3 + tray, 60, 13);
