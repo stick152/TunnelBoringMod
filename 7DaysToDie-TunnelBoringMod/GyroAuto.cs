@@ -22,7 +22,7 @@ namespace TunnelBoringMod
         private static float agl = 40f;      // metres above the highest ground met ahead
         private static float nextLog;
         private const int Mask = 1073807360; // the layers the game's drone movement test uses (terrain, blocks, trees)
-        private static float ground, cruiseTop, boost, nextSample; // highest top ahead (cached, sampled four times a second), the held cruise level, the climb added by the nose ray
+        private static float ground, cruiseTop, smoothTop = -1f, boost, nextSample; // highest top ahead (cached, sampled four times a second), the held cruise level, the climb added by the nose ray
         private static float trim;       // slow correction of the climb rate, so a steady sag or rise is leaned out
 
         public static bool Active => vehicleId >= 0;
@@ -55,12 +55,67 @@ namespace TunnelBoringMod
                 return "A survey flown by the gyrocopter needs an autopilot of tier " + TierSurvey + " (this one is tier " + Tier(gyro) + ").";
             }
 
+            var gate = FlightRules.Gate(GameManager.Instance.World);
+            if (gate != null)
+            {
+                return gate + ".";
+            }
+
             if (EntityVehicle.VehicleFuelUsageModifier > 0f && gyro.vehicle.GetFuelPercent() < 0.3f)
             {
                 return "Not enough fuel for a survey flight: fill the tank first.";
             }
 
             return OnGround(gyro) ? CheckRunway(GameManager.Instance.World, gyro, gyro.transform.eulerAngles.y) : null;
+        }
+
+        /// <summary>Fuel units burnt for each metre at the slow speed (the engine's km per litre; throttle on burns by distance, the turbo doubles it).</summary>
+        private static float FuelPerMetre(EntityVGyroCopter g)
+        {
+            var km = 0.15f; // the gyrocopter's value in vehicles.xml, when the engine part is not found
+            foreach (var part in g.vehicle.GetParts())
+            {
+                var engine = part as VPEngine;
+                if (engine != null && engine.fuelKmPerL > 0f)
+                {
+                    km = engine.fuelKmPerL;
+                    break;
+                }
+            }
+
+            return g.vehicle.EffectFuelUsePer / (km * 1000f);
+        }
+
+        /// <summary>Null when the tank covers flying this far at the slow speed plus the loiter and landing reserve, else why not. Fuel use switched off in the game rules: always fine.</summary>
+        internal static string FuelShort(EntityVGyroCopter g, float metres)
+        {
+            if (EntityVehicle.VehicleFuelUsageModifier <= 0f)
+            {
+                return null;
+            }
+
+            var need = GyroMath.FuelNeeded(metres, FuelPerMetre(g));
+            var have = g.vehicle.GetFuelLevel();
+            if (have >= need)
+            {
+                return null;
+            }
+
+            var max = Mathf.Max(g.vehicle.GetMaxFuelLevel(), 0.01f);
+            return "Not enough fuel: " + metres.ToString("0") + " m of flying, with a search and a landing in reserve, needs about " + (100f * need / max).ToString("0") + "% of the tank and it has " + (100f * have / max).ToString("0") + "%.";
+        }
+
+        /// <summary>The fuel check for a survey: the way to its start, the path, and the way back from its end to where it began.</summary>
+        internal static string SurveyFuelShort(EntityVGyroCopter g, float toStart, float path, float endToBase)
+        {
+            return FuelShort(g, toStart + path + endToBase);
+        }
+
+        /// <summary>Is there fuel (reserve included) for this far in the air, from the craft being led? Used on the way: false means turn for home.</summary>
+        internal static bool FuelCovers(float metres)
+        {
+            var g = GameManager.Instance.World == null ? null : GameManager.Instance.World.GetPrimaryPlayer() == null ? null : GameManager.Instance.World.GetPrimaryPlayer().AttachedToEntity as EntityVGyroCopter;
+            return g == null || FuelShort(g, metres) == null;
         }
 
         /// <summary>Start leading the gyrocopter for a survey (taking off first when it stands on the ground). Null when it started, else why not.</summary>
@@ -131,6 +186,8 @@ namespace TunnelBoringMod
         private static Mode mode;
         private static float searchUntil, nextPlan, glideRatio = 3f, siteScore;
         private static float reached;
+        private static bool rulesSaid;       // the flight rules (horde night) have already sent it down on this flight
+        private static float nextRules;
         private static float badX, badZ, badUntil, nextRay; // a strip that the rays found blocked (kept out of the next plans for a while), and when the landing rays were last cast
         private static string planNote = "";
         private static bool lowFuelSaid, hasSite, simulated; // simulated: tbm gyro engineout, which only cuts the thrust
@@ -239,22 +296,16 @@ namespace TunnelBoringMod
             }
 
             dir.Normalize();
-            var side = Vector3.Cross(Vector3.up, dir);
             var reach = 14f + speed * 1.5f;
-            foreach (var across in new[] { 0f, -3.5f, 3.5f })
+            // a box swept ahead: the rotor disc's width (9 m) from the wheels up past the rotor. Rays 3.5 m apart miss a trunk between them (a tree is a single column of blocks a metre wide)
+            RaycastHit hit;
+            if (Physics.BoxCast(pos + Vector3.up * 2.4f - Origin.position, new Vector3(4.5f, 1.8f, 0.2f), dir, out hit, Quaternion.LookRotation(dir), reach, Mask))
             {
-                foreach (var up in new[] { 0.8f, 3.5f })
+                var at = hit.point + Origin.position;
+                if (at.y - world.GetHeightAt(at.x, at.z) > 1.2f)
                 {
-                    RaycastHit hit;
-                    if (Physics.Raycast(pos + Vector3.up * up + side * across - Origin.position, dir, out hit, reach, Mask))
-                    {
-                        var at = hit.point + Origin.position;
-                        if (at.y - world.GetHeightAt(at.x, at.z) > 1.2f)
-                        {
-                            what = hit.collider != null ? hit.collider.name : "?";
-                            return true;
-                        }
-                    }
+                    what = hit.collider != null ? hit.collider.name : "?";
+                    return true;
                 }
             }
 
@@ -267,6 +318,44 @@ namespace TunnelBoringMod
             return new Vector2(Mathf.Sin(r), Mathf.Cos(r));
         }
 
+        /// <summary>The top of what can be hit in a column: the highest block that has a movement collider, is terrain or is water. The game's height map counts every block, so grass, bushes,
+        /// trash and the like (no collider) would read as obstacles; they are stepped down through. Not loaded: 0.</summary>
+        private static float SolidTop(World world, int x, int z)
+        {
+            var y = world.GetHeight(x, z);
+            for (var i = 0; i < 30 && y > 0; i++, y--)
+            {
+                var b = world.GetBlock(new Vector3i(x, y, z));
+                if (b.isair)
+                {
+                    continue;
+                }
+
+                var block = b.Block;
+                if (block.IsCollideMovement || block.shape.IsTerrain() || world.IsWater(new Vector3i(x, y, z)))
+                {
+                    break;
+                }
+            }
+
+            return y;
+        }
+
+        /// <summary>The highest solid top in a 9 m square around a point (the rotor is wider than the wheels): like <see cref="DroneAvoid.Top"/> but without grass, trash and plants.</summary>
+        private static float ClearTop(World world, float x, float z)
+        {
+            var top = 0f;
+            for (var i = -1; i <= 1; i++)
+            {
+                for (var j = -1; j <= 1; j++)
+                {
+                    top = Mathf.Max(top, SolidTop(world, (int)x + i * 4, (int)z + j * 4));
+                }
+            }
+
+            return top > 0f ? top : world.GetHeightAt(x, z); // not loaded: the terrain generator's height
+        }
+
         /// <summary>Null when the way ahead of a take-off run is clear, else what is in it.</summary>
         private static string CheckRunway(World world, EntityVehicle v, float degrees)
         {
@@ -275,7 +364,7 @@ namespace TunnelBoringMod
             var here = world.GetHeightAt(pos.x, pos.z);
             for (var d = 10f; d <= GyroMath.RunwayLook; d += 10f)
             {
-                var top = DroneAvoid.Top(world, pos.x + a.x * d, pos.z + a.y * d);
+                var top = ClearTop(world, pos.x + a.x * d, pos.z + a.y * d);
                 if (top - here > GyroMath.TakeoffAllowance(d))
                 {
                     return "Not enough room to take off: something " + (top - here).ToString("0") + " m high stands " + d.ToString("0") + " m ahead. Turn the nose to a clearer way.";
@@ -309,7 +398,7 @@ namespace TunnelBoringMod
         {
             terrain = world.GetHeightAt(x, z);
             var loaded = Loaded(world, x, z);
-            top = loaded ? world.GetHeight(Mathf.FloorToInt(x), Mathf.FloorToInt(z)) : 0f;
+            top = loaded ? SolidTop(world, Mathf.FloorToInt(x), Mathf.FloorToInt(z)) : 0f;
             if (top <= 0f)
             {
                 top = terrain;
@@ -366,7 +455,7 @@ namespace TunnelBoringMod
                 // what stands on the way in must be cleared by a margin; bare ground only needs a couple of metres (the path is only a few metres up near the strip)
                 var x = pos.x + a.x * s;
                 var z = pos.z + a.y * s;
-                var top = DroneAvoid.Top(world, x, z);
+                var top = ClearTop(world, x, z);
                 var terrain = world.GetHeightAt(x, z);
                 var near = start - s < 20f; // in the last 20 m the path is only a couple of metres up: bare ground is not judged, but nothing may stand there (the rotor is 3 m above the seat)
                 if (near)
@@ -386,7 +475,60 @@ namespace TunnelBoringMod
                 }
             }
 
-            return pos.y - touch > GyroMath.GlideHeight(start) + 4f ? 5 : -1;
+            if (pos.y - touch > GyroMath.GlideHeight(start) + 4f)
+            {
+                return 5;
+            }
+
+            return FinePass(world, pos, a, start);
+        }
+
+        private static int fineBudget;   // fine passes left in this plan (each is a thousand columns)
+
+        /// <summary>The close look at a strip that passed the coarse one: every column of a metre grid over the strip and the last 60 m of the way in (13 wide, +-6 m). The coarse samples are 10 m apart, and a tree is one metre of trunk: it was missed by most samples, and the gyrocopter flew into it.</summary>
+        private static int FinePass(World world, Vector3 pos, Vector2 a, float start)
+        {
+            if (fineBudget <= 0)
+            {
+                return 1; // not looked at closely: not trusted (the budget is per plan, and the landing re-check has its own)
+            }
+
+            fineBudget--;
+            var side = new Vector2(-a.y, a.x);
+            var touch = world.GetHeightAt(pos.x + a.x * start, pos.z + a.y * start);
+            var from = -Mathf.Min(60f, start - 5f);
+            for (var s = from; s <= GyroMath.StripLength; s += 1f)
+            {
+                var far = start + s;
+                for (var k = -6; k <= 6; k++)
+                {
+                    var x = pos.x + a.x * far + side.x * k;
+                    var z = pos.z + a.y * far + side.y * k;
+                    float terrain, top;
+                    if (!Column(world, x, z, out terrain, out top))
+                    {
+                        if (far > 100f)
+                        {
+                            continue; // not loaded yet: looked at again on the way in
+                        }
+
+                        return 0;
+                    }
+
+                    if (top - terrain <= 1.6f)
+                    {
+                        continue;
+                    }
+
+                    // on the strip anything standing is in the way; before it, only what reaches the glide path less the rotor's height above the seat
+                    if (s >= 0f || top > touch + GyroMath.GlideHeight(-s) - 3.5f)
+                    {
+                        return 1;
+                    }
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>Looks for a strip ahead, a little to each side of the heading too. True when one is found (landX, landZ, landGround and heading are set); else says what stopped it.</summary>
@@ -394,6 +536,7 @@ namespace TunnelBoringMod
         {
             var counts = new int[Why.Length];
             reached = 0f;
+            fineBudget = 12; // fine looks at strips that passed the coarse samples, at most this many a plan: in a forest most of them fail it
             foreach (var off in new[] { 0f, 10f, -10f, 20f, -20f, 35f, -35f })
             {
                 var a = Ahead(degrees + off);
@@ -478,7 +621,7 @@ namespace TunnelBoringMod
                     var pen = SitePenalty(world, x, z, d) + turn;
                     for (var s = 25f; s < d && pen < bestPen; s += 25f)
                     {
-                        var top = DroneAvoid.Top(world, pos.x + a.x * s, pos.z + a.y * s);
+                        var top = ClearTop(world, pos.x + a.x * s, pos.z + a.y * s);
                         if (top + 2f > pos.y - s / glideRatio)
                         {
                             pen += 25f; // it would not clear what is on the way
@@ -535,6 +678,15 @@ namespace TunnelBoringMod
             if (!Fitted(gyro))
             {
                 return "This gyrocopter has no autopilot fitted: craft a Gyrocopter Autopilot and install it in a mod slot.";
+            }
+
+            if (verb == "takeoff" || verb == "auto" || verb == "to")
+            {
+                var gate = FlightRules.Gate(GameManager.Instance.World);
+                if (gate != null)
+                {
+                    return gate + ". (tbm flight rules off turns this rule off.)";
+                }
             }
 
             if (verb == "takeoff")
@@ -661,10 +813,13 @@ namespace TunnelBoringMod
             mode = Mode.Cruise;
             trim = 0f;
             cruiseTop = -1f;
+            smoothTop = -1f;
             boost = 0f;
             nextSample = 0f;
             stillFor = 0f;
             lowFuelSaid = false;
+            rulesSaid = false;
+            nextRules = 0f;
             hasSite = false;
             simulated = false;
         }
@@ -758,6 +913,30 @@ namespace TunnelBoringMod
             }
 
             var dtime = Time.deltaTime;
+            if (mode == Mode.Cruise && !rulesSaid && Time.time >= nextRules)
+            {
+                nextRules = Time.time + 2f;
+                var gate = FlightRules.Gate(world);
+                if (gate != null)
+                {
+                    rulesSaid = true;
+                    Tbm.Log.Out("Gyro autopilot: " + gate);
+                    if (tier >= TierLanding)
+                    {
+                        mode = Mode.Search; // look for a place to land, as with low fuel (a survey in progress ends: it is only led in Cruise)
+                        searchUntil = Time.time + 90f;
+                        nextPlan = 0f;
+                        GameManager.ShowTooltip(player, gate + ": looking for a place to land.");
+                    }
+                    else
+                    {
+                        Stop("horde night");
+                        GameManager.ShowTooltip(player, gate + ": the autopilot is off. Land it.");
+                        return;
+                    }
+                }
+            }
+
             if (tier >= TierLanding && mode != Mode.Emergency && mode != Mode.Rollout && EntityVehicle.VehicleFuelUsageModifier > 0f)
             {
                 if (v.vehicle.GetFuelLevel() <= 0.01f)
@@ -833,7 +1012,9 @@ namespace TunnelBoringMod
                     cruiseTop = cruiseTop < 0f || top > cruiseTop ? top : Mathf.Max(top, cruiseTop - 1.5f * 0.25f);
                 }
 
-                ground = cruiseTop;
+                // the level held over is eased toward that (a ramp, not a step), so a tree or a chunk loading in does not jolt the climb command
+                smoothTop = smoothTop < 0f ? cruiseTop : cruiseTop < 0f ? smoothTop : GyroMath.EaseLevel(smoothTop, cruiseTop, dtime);
+                ground = smoothTop;
 
                 // the nose ray: something in the way ahead that the heights do not show (an overhang, a wire) raises the level until the way is clear. Cast from above the nose and
                 // only once off the ground, or the run-up itself is "something in the way" (the first take-off log: 21 m of climb asked for on the ground)
@@ -864,6 +1045,7 @@ namespace TunnelBoringMod
                 {
                     // the strip is looked at again as it comes into the loaded ground: a building or a car that was not there to see is a reason to give up
                     nextPlan = Time.time + 0.5f;
+                    fineBudget = 1;
                     var r = StripReason(world, pos, ahead, dist, true);
                     if (r >= 0 && r <= 3)
                     {
@@ -907,11 +1089,13 @@ namespace TunnelBoringMod
                     Tbm.Log.Out($"Gyro landing: too high, {height:0.0} m up at {hspeed:0.0} m/s with {dist + GyroMath.StripLength:0} m of strip left: going round");
                 }
 
-                var path = Mathf.Min(landGround + GyroMath.GlideHeight(dist), pos.y); // never climbs to the path: too high just means a steeper let-down
-                var path0 = path;
+                var glidePath = landGround + GyroMath.GlideHeight(dist);
+                var path = Mathf.Min(glidePath, pos.y); // never climbs to the path: too high just means a steeper let-down
                 ground = landGround;
-                path = Mathf.Max(path, path0);
-                climbWanted = Mathf.Clamp((path - pos.y) * 0.25f, -GyroMath.SinkLimit(height), 3f);
+                // following a path that itself drops at 1.3 m/s with only a gain on the height error leaves it that error behind for good: 5 m above the path at 10.7 m/s (every landing in the
+                // 13-21 log arrived 7 m up at 30 m out and went round). So the path's own sink is added, while it is above the path (not when it is on or below it, which holds its level)
+                var follow = Mathf.Clamp01((pos.y - glidePath) / 1.5f);
+                climbWanted = Mathf.Clamp(-follow * GyroMath.GlideSink(dist, hspeed) + (path - pos.y) * 0.25f, -GyroMath.SinkLimit(height), 3f);
                 pitchWanted = Mathf.Clamp((climbWanted - vel.y) * 4f, -12f, 18f);
                 if (height < 4f)
                 {

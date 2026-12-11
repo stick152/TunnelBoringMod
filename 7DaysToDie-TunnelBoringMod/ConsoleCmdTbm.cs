@@ -248,6 +248,18 @@ namespace TunnelBoringMod
                     Say(GyroAuto.Command(_params));
                     return;
 
+                case "flight":
+                {
+                    var rule = _params.Count > 2 && _params[1].ToLowerInvariant() == "rules" ? _params[2].ToLowerInvariant() : "";
+                    if (rule == "off" || rule == "bloodmoon")
+                    {
+                        FlightRules.Mode = rule == "off" ? 0 : 1;
+                    }
+
+                    Say("Flight rules: " + (FlightRules.Mode == 0 ? "off (the autopilots fly any time)" : "blood moon only (no autonomous flight from an hour before dusk on the horde night until dawn)") + ". Usage: tbm flight rules <off|bloodmoon>");
+                    return;
+                }
+
                 case "drone":
                 {
                     var flyer = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;

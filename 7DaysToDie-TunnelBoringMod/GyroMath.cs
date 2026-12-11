@@ -27,6 +27,38 @@ namespace TunnelBoringMod
             return d <= FinalReach ? d * GlideSlope : FinalReach * GlideSlope + (d - FinalReach) * SteepSlope;
         }
 
+        public const float LoiterSeconds = 120f;  // fuel kept for looking for a place to land (two searches of up to 60 s) at the slow speed
+        public const float SlowSpeed = 9f;        // the slow (non-turbo) speed cap, m/s
+        public const float LandingMetres = 300f;  // the let-down and landing run itself
+        public const float DetourFactor = 1.2f;   // turns, headwinds in the path, waiting for chunks: the flown distance is more than the straight one
+
+        /// <summary>The distance the fuel must also cover after the trip itself: the loiter while it looks for a strip, and the landing.</summary>
+        public static float ReserveMetres { get { return LoiterSeconds * SlowSpeed + LandingMetres; } }
+
+        /// <summary>Fuel units to fly this far at the slow speed (with the detour allowance), then loiter and land.</summary>
+        public static float FuelNeeded(float metres, float unitsPerMetre)
+        {
+            return (Math.Max(metres, 0f) * DetourFactor + ReserveMetres) * Math.Max(unitsPerMetre, 0f);
+        }
+
+        /// <summary>One step of the smoothed ground level the cruise holds its height over: it eases toward the wanted level (a lag of <paramref name="tau"/> seconds), rising no faster than <paramref name="rise"/> and falling no faster than <paramref name="fall"/> metres a second, so a step in the heights ahead (a tree, a cliff, a chunk loading in) becomes a ramp instead of a jolt in the climb command.</summary>
+        public static float EaseLevel(float current, float wanted, float dt, float tau = 1.2f, float rise = 4f, float fall = 1.5f)
+        {
+            var step = (wanted - current) * (1f - (float)Math.Exp(-Math.Max(dt, 0f) / Math.Max(tau, 0.01f)));
+            return current + Math.Max(-fall * dt, Math.Min(rise * dt, step));
+        }
+
+        /// <summary>How fast the approach path itself descends at this speed, this far from the touchdown point (metres a second, positive): what a follower must sink at just to hold the path.</summary>
+        public static float GlideSink(float distance, float speed)
+        {
+            if (distance <= 0f)
+            {
+                return 0f;
+            }
+
+            return (distance <= FinalReach ? GlideSlope : SteepSlope) * Math.Max(speed, 0f);
+        }
+
         /// <summary>The nearest touchdown point (metres ahead) that this height can reach on the approach path.</summary>
         public static float ReachDistance(float height)
         {

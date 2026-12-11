@@ -46,6 +46,44 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void ThePathsOwnSinkIsWhatAFollowerNeedsToHoldIt()
+        {
+            Assert.Equal(0.12f * 10.7f, GyroMath.GlideSink(50f, 10.7f), 3);   // the final glide
+            Assert.Equal(0.3f * 10.7f, GyroMath.GlideSink(150f, 10.7f), 3);   // the steeper let-down before it
+            Assert.Equal(0f, GyroMath.GlideSink(-5f, 10.7f));                 // past the mark there is no path
+            Assert.Equal(0f, GyroMath.GlideSink(50f, -3f));                   // going backwards: nothing
+            // with only a 0.25 gain on the height error, holding that sink leaves this much height above the path (the 5 m seen in the log)
+            Assert.InRange(GyroMath.GlideSink(50f, 10.7f) / 0.25f, 4.5f, 5.5f);
+        }
+
+        [Fact]
+        public void ASteppedGroundLevelBecomesARamp()
+        {
+            // a 20 m tree appears in the look-ahead: the held level rises at no more than 4 m/s, not all at once
+            var level = 10f;
+            var first = GyroMath.EaseLevel(level, 30f, 0.02f);
+            Assert.InRange(first - level, 0f, 4f * 0.02f + 1e-4f);
+            for (var i = 0; i < 100; i++) { level = GyroMath.EaseLevel(level, 30f, 0.02f); }  // 2 s
+            Assert.InRange(level, 10f, 10f + 4f * 2f + 1e-3f);
+            for (var i = 0; i < 1000; i++) { level = GyroMath.EaseLevel(level, 30f, 0.02f); }
+            Assert.Equal(30f, level, 1);                                                      // and it gets there
+            // falling is slower still (1.5 m/s)
+            Assert.InRange(level - GyroMath.EaseLevel(level, 0f, 1f), 0f, 1.5f + 1e-4f);
+            Assert.Equal(12f, GyroMath.EaseLevel(12f, 12f, 0.02f));                           // level ground: no change
+        }
+
+        [Fact]
+        public void TheFuelBudgetCoversTheTripTheLoiterAndTheLanding()
+        {
+            var perMetre = 1f / (0.15f * 1000f);                                 // the gyrocopter: 1/150 unit a metre
+            Assert.Equal(120f * 9f + 300f, GyroMath.ReserveMetres, 3);            // two minutes of searching and the landing run
+            Assert.Equal(1380f * perMetre, GyroMath.FuelNeeded(0f, perMetre), 4); // even a trip of nothing keeps the reserve
+            // a 2000 m survey with 500 m out and 500 m back: 3000 m * 1.2 + the reserve, about 33 of the 80 units
+            Assert.InRange(GyroMath.FuelNeeded(3000f, perMetre), 33f, 33.5f);
+            Assert.Equal(0f, GyroMath.FuelNeeded(3000f, 0f));                     // fuel use switched off: nothing needed
+        }
+
+        [Fact]
         public void TooHighAtTheMarkMeansGoRound()
         {
             // the first survey landing: about 8 m up at the mark, 10.6 m/s, a 70 m strip: it needed ~95 m

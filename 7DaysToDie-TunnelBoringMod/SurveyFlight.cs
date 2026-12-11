@@ -77,7 +77,7 @@ namespace TunnelBoringMod
         private static float aimedYaw;
         private static bool turning;
         private static Vector3 shown, shownVelocity; // where the drone is drawn: the path point, eased so its corners are rounded
-        private static float nextLog, started, waitedTotal;
+        private static float nextLog, started, waitedTotal, nextFuelCheck;
 
         public static string Start(EntityPlayerLocal who, Plan p, int tier)
         {
@@ -100,9 +100,25 @@ namespace TunnelBoringMod
                     return refused;
                 }
 
-                stop = GyroAuto.BeginSurvey(who);
+                // the fuel for the whole trip: to the start of the path, along it, and back from its end to here, with a search and a landing in reserve
+                var from = who.AttachedToEntity.position;
+                double sx, sz, ex, ez;
+                var front = Survey.ReadFront; // a survey carried on from an earlier flight starts at the first chunk still to read
+                var first = front == double.MaxValue ? Survey.PathLength : Math.Max(0.0, front - 30);
+                Survey.PathPoint(first, out sx, out sz);
+                Survey.PathPoint(Survey.PathLength, out ex, out ez);
+                var toStart = new Vector2(from.x - (float)sx, from.z - (float)sz).magnitude;
+                var backFromEnd = new Vector2(from.x - (float)ex, from.z - (float)ez).magnitude;
+                stop = GyroAuto.SurveyFuelShort(who.AttachedToEntity as EntityVGyroCopter, toStart, (float)(Survey.PathLength - first), backFromEnd);
+                if (stop == null)
+                {
+                    stop = GyroAuto.BeginSurvey(who);
+                }
+
                 if (stop != null)
                 {
+                    Survey.Finish(p); // the survey was only begun: close it and put the earlier one back
+                    Survey.RestoreEarlier(p);
                     return stop;
                 }
 
@@ -116,6 +132,7 @@ namespace TunnelBoringMod
                 started = Time.time;
                 nextLog = Time.time + LogEvery;
                 waitedTotal = 0f;
+                nextFuelCheck = 0f;
                 Tbm.Log.Out($"Survey flight of {p.Name} by gyrocopter begins from {base_}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
                 return null;
             }
@@ -157,6 +174,7 @@ namespace TunnelBoringMod
                 started = Time.time;
                 nextLog = Time.time + LogEvery;
                 waitedTotal = 0f;
+                nextFuelCheck = 0f;
                 Tbm.Log.Out($"Survey flight of {p.Name} by drone {craft.entityId} begins from {craft.position}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
                 return null;
             }
@@ -172,6 +190,7 @@ namespace TunnelBoringMod
             started = Time.time;
             nextLog = Time.time + LogEvery;
             waitedTotal = 0f;
+            nextFuelCheck = 0f;
             Place(true);
             Remember(wasGod);
             Tbm.Log.Out($"Survey flight of {p.Name} begins from {homePos}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
@@ -298,6 +317,11 @@ namespace TunnelBoringMod
             {
                 along = Mathf.Max((float)along, (float)Survey.PathLength); // nothing left to read
             }
+            else if (Survey.ReadFront - along > 100)
+            {
+                along = Survey.ReadFront - 30; // ground already surveyed is not flown again: on to the next chunk still to read
+                waiting = 0f;
+            }
 
             double x, z, tx, tz;
             Survey.PathPoint(along, out x, out z);
@@ -328,6 +352,22 @@ namespace TunnelBoringMod
             }
 
             Survey.ReadUpTo(along + 8, Budget);
+
+            // the fuel for what is left: the rest of the path, then home from its end, with the search and the landing in reserve. When that no longer fits (held up waiting for
+            // chunks, detours), it turns for home with what it has read rather than running dry out there
+            if (Time.time >= nextFuelCheck)
+            {
+                nextFuelCheck = Time.time + 2f;
+                double ex, ez;
+                Survey.PathPoint(Survey.PathLength, out ex, out ez);
+                var toPoint = new Vector2(craftPos.x - (float)x, craftPos.z - (float)z).magnitude;
+                var homeFromEnd = new Vector2(base_.x - (float)ex, base_.z - (float)ez).magnitude;
+                if (!GyroAuto.FuelCovers(toPoint + (float)(Survey.PathLength - along) + homeFromEnd))
+                {
+                    Land("Survey flight cut short: the fuel left only covers the way home", false, true);
+                    return;
+                }
+            }
 
             // aim a little way along the path: the point it follows moves at its own speed, so the aim stays ahead of it and it never overshoots
             Survey.PathPoint(Math.Min(along + 30, Survey.PathLength), out tx, out tz);
@@ -362,6 +402,11 @@ namespace TunnelBoringMod
             if (Survey.ReadFront == double.MaxValue)
             {
                 along = Mathf.Max((float)along, (float)Survey.PathLength); // nothing left to read
+            }
+            else if (Survey.ReadFront - along > 100)
+            {
+                along = Survey.ReadFront - 30; // ground already surveyed is not flown again: on to the next chunk still to read
+                waiting = 0f;
             }
 
             double x, z, tx, tz;
@@ -688,7 +733,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Land(string why, bool complete)
+        private static void Land(string why, bool complete, bool goHome = false)
         {
             Flying = false;
             if (ByGyro)
@@ -712,7 +757,7 @@ namespace TunnelBoringMod
                 }
 
                 string next;
-                if (complete && GyroAuto.Active)
+                if ((complete || goHome) && GyroAuto.Active)
                 {
                     GyroAuto.ReturnAndLand(base_.x, base_.z);
                     next = "Flying back to where it began to land.";
