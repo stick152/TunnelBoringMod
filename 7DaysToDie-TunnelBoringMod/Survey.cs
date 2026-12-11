@@ -275,17 +275,30 @@ namespace TunnelBoringMod
         /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END, 2 a single pass along the line.</summary>
         public static ISurveyArea AreaOf(Plan plan)
         {
+            return AreaOf(plan.Start, plan.End);
+        }
+
+        private static ISurveyArea AreaOf(Vector3i start, Vector3i end)
+        {
             if (Pattern == 1)
             {
-                return new SurveyBox(plan.Start.x, plan.Start.z, plan.End.x, plan.End.z, LaneWidthNow());
+                return new SurveyBox(start.x, start.z, end.x, end.z, LaneWidthNow());
             }
 
-            if (Pattern == 2)
-            {
-                return new SurveyCorridor(plan.Start.x + 0.5, plan.Start.z + 0.5, plan.End.x + 0.5, plan.End.z + 0.5, LaneWidthNow(), 0);
-            }
+            return new SurveyCorridor(start.x + 0.5, start.z + 0.5, end.x + 0.5, end.z + 0.5, LaneWidthNow(), Pattern == 2 ? 0 : SideLanes);
+        }
 
-            return CorridorOf(plan);
+        /// <summary>The same ground, flown from whichever end is nearer the flier: the path begins at the START end, or at the END end when the flier is nearer that (the ground covered is the same either way).</summary>
+        public static ISurveyArea AreaOf(Plan plan, Vector3 flier)
+        {
+            var normal = AreaOf(plan.Start, plan.End);
+            var reversed = AreaOf(plan.End, plan.Start);
+            double nx, nz, rx, rz;
+            normal.PathPoint(0, out nx, out nz);
+            reversed.PathPoint(0, out rx, out rz);
+            var dn = (nx - flier.x) * (nx - flier.x) + (nz - flier.z) * (nz - flier.z);
+            var dr = (rx - flier.x) * (rx - flier.x) + (rz - flier.z) * (rz - flier.z);
+            return dr < dn ? reversed : normal;
         }
 
         /// <summary>The chunks of a corridor: those whose middle is in it.</summary>
@@ -422,6 +435,12 @@ namespace TunnelBoringMod
         /// <summary>Set up a read of the corridor along the plan's line from START to END (null), or say why not. When part of it is already surveyed, only the rest is read.</summary>
         public static string Begin(Plan plan, int tier)
         {
+            return Begin(plan, tier, null);
+        }
+
+        /// <param name="flier">Where the flier is: the path begins at the end of the region nearer to it (null: at START).</param>
+        public static string Begin(Plan plan, int tier, Vector3? flier)
+        {
             var world = GameManager.Instance.World;
             if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
@@ -456,7 +475,7 @@ namespace TunnelBoringMod
             missed.Clear();
 
             LaneWidth = LaneWidthNow();
-            flown = AreaOf(plan);
+            flown = flier.HasValue ? AreaOf(plan, flier.Value) : AreaOf(plan);
             var region = 0;
             foreach (var c in ChunksOf(flown))
             {

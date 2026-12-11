@@ -27,6 +27,95 @@ namespace TunnelBoringMod
 
         public static bool Active => vehicleId >= 0;
 
+        // Survey lead (tier 6): the survey flight moves the point the gyrocopter is steered at, every frame, and the autopilot flies at it without stopping on arrival
+        private static bool led, returnLand;
+        private static float leadSpeed, leadHeight;
+        public const int TierSurvey = 6;
+
+        /// <summary>The survey is leading the gyrocopter (it has not ended or been taken over).</summary>
+        public static bool Led => led && vehicleId >= 0;
+
+        public static float LeadSpeed => leadSpeed;   // horizontal speed, metres a second
+
+        public static float LeadHeight => leadHeight; // metres above the ground under it
+
+        public static string StopReason = "";
+
+        /// <summary>Whether a survey could be flown by this player's gyrocopter now: null when it could, else what is missing.</summary>
+        internal static string SurveyCheck(EntityPlayerLocal player, out EntityVGyroCopter gyro)
+        {
+            gyro = player != null ? player.AttachedToEntity as EntityVGyroCopter : null;
+            if (gyro == null || gyro.AttachedMainEntity != player)
+            {
+                return "A survey flown by the gyrocopter needs you in its driver's seat.";
+            }
+
+            if (Tier(gyro) < TierSurvey)
+            {
+                return "A survey flown by the gyrocopter needs an autopilot of tier " + TierSurvey + " (this one is tier " + Tier(gyro) + ").";
+            }
+
+            if (EntityVehicle.VehicleFuelUsageModifier > 0f && gyro.vehicle.GetFuelPercent() < 0.3f)
+            {
+                return "Not enough fuel for a survey flight: fill the tank first.";
+            }
+
+            return OnGround(gyro) ? CheckRunway(GameManager.Instance.World, gyro, gyro.transform.eulerAngles.y) : null;
+        }
+
+        /// <summary>Start leading the gyrocopter for a survey (taking off first when it stands on the ground). Null when it started, else why not.</summary>
+        internal static string BeginSurvey(EntityPlayerLocal player)
+        {
+            EntityVGyroCopter gyro;
+            var failed = SurveyCheck(player, out gyro);
+            if (failed != null)
+            {
+                return failed;
+            }
+
+            agl = Mathf.Clamp(DroneLane.Clearance, 8f, 200f);
+            heading = gyro.transform.eulerAngles.y;
+            pointX = gyro.position.x;
+            pointZ = gyro.position.z;
+            hasPoint = true;
+            Begin(gyro);
+            led = true;
+            returnLand = false;
+            StopReason = "";
+            Tbm.Log.Out($"Gyro survey: leading from {gyro.position}, {agl:0} m above the ground, tier {Tier(gyro)}, fuel {gyro.vehicle.GetFuelPercent():0.00}");
+            return null;
+        }
+
+        /// <summary>Where the survey wants it to fly (a path point ahead).</summary>
+        internal static void Steer(float x, float z)
+        {
+            pointX = x;
+            pointZ = z;
+        }
+
+        /// <summary>The survey is over or cancelled: the autopilot holds the heading it has.</summary>
+        internal static void Release()
+        {
+            led = false;
+            returnLand = false;
+            hasPoint = false;
+        }
+
+        /// <summary>The survey is done: fly back to where it began and land on a clear strip there.</summary>
+        internal static void ReturnAndLand(float x, float z)
+        {
+            if (vehicleId < 0)
+            {
+                return;
+            }
+
+            pointX = x;
+            pointZ = z;
+            hasPoint = true;
+            led = true;
+            returnLand = true;
+        }
+
         public static int VehicleId => vehicleId;
 
         public const string ModName = "modTbmGyroAutopilot";
@@ -42,6 +131,7 @@ namespace TunnelBoringMod
         private static Mode mode;
         private static float searchUntil, nextPlan, glideRatio = 3f, siteScore;
         private static float reached;
+        private static float badX, badZ, badUntil, nextRay; // a strip that the rays found blocked (kept out of the next plans for a while), and when the landing rays were last cast
         private static string planNote = "";
         private static bool lowFuelSaid, hasSite, simulated; // simulated: tbm gyro engineout, which only cuts the thrust
         private static readonly string[] Why = { "ground not loaded", "something standing on it", "water", "slope", "trees or buildings on the way in", "too high to reach (letting down)" };
@@ -130,6 +220,45 @@ namespace TunnelBoringMod
         {
             var world = GameManager.Instance.World;
             return v.position.y - world.GetHeightAt(v.position.x, v.position.z) < 2.5f && v.vehicle.CurrentForwardVelocity < 0.5f * v.vehicle.VelocityMaxForward;
+        }
+
+        /// <summary>Six rays (three across the rotor's width, low and at rotor height) along the way it is moving: true when one meets something standing more than 1.2 m above the terrain there.</summary>
+        private static bool Obstructed(World world, Vector3 pos, Vector3 vel, Vector3 fwd, out string what)
+        {
+            what = null;
+            var dir = new Vector3(vel.x, 0f, vel.z);
+            var speed = dir.magnitude;
+            if (speed < 2f)
+            {
+                dir = new Vector3(fwd.x, 0f, fwd.z);
+            }
+
+            if (dir.sqrMagnitude < 0.01f)
+            {
+                return false;
+            }
+
+            dir.Normalize();
+            var side = Vector3.Cross(Vector3.up, dir);
+            var reach = 14f + speed * 1.5f;
+            foreach (var across in new[] { 0f, -3.5f, 3.5f })
+            {
+                foreach (var up in new[] { 0.8f, 3.5f })
+                {
+                    RaycastHit hit;
+                    if (Physics.Raycast(pos + Vector3.up * up + side * across - Origin.position, dir, out hit, reach, Mask))
+                    {
+                        var at = hit.point + Origin.position;
+                        if (at.y - world.GetHeightAt(at.x, at.z) > 1.2f)
+                        {
+                            what = hit.collider != null ? hit.collider.name : "?";
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static Vector2 Ahead(float degrees)
@@ -277,6 +406,11 @@ namespace TunnelBoringMod
 
                     reached = Mathf.Max(reached, d);
                     var r = StripReason(world, pos, a, d, false);
+                    if (r < 0 && Time.time < badUntil && Mathf.Pow(pos.x + a.x * d - badX, 2f) + Mathf.Pow(pos.z + a.y * d - badZ, 2f) < 60f * 60f)
+                    {
+                        r = 1; // the rays found something there that the heights did not show
+                    }
+
                     if (r < 0)
                     {
                         landX = pos.x + a.x * d;
@@ -548,6 +682,9 @@ namespace TunnelBoringMod
             }
 
             vehicleId = -1;
+            led = false;
+            returnLand = false;
+            StopReason = why;
         }
 
         /// <summary>Called right after the game has copied the player's controls into the vehicle: replace them with ours.</summary>
@@ -584,17 +721,40 @@ namespace TunnelBoringMod
             var rb = v.vehicleRB;
             var vel = rb.velocity;
             var yaw = v.transform.eulerAngles.y;
+            if (led && mode != Mode.Cruise)
+            {
+                led = false; // low fuel or an engine out took over: the survey flight sees that and ends
+                returnLand = false;
+                hasPoint = false;
+                StopReason = "the autopilot went to " + mode + (mode == Mode.Emergency ? " (engine out)" : " (low fuel)");
+            }
+
             if (hasPoint)
             {
                 var dx = pointX - pos.x;
                 var dz = pointZ - pos.z;
-                if (dx * dx + dz * dz < 30f * 30f)
+                if (!led && dx * dx + dz * dz < 30f * 30f)
                 {
                     Stop("arrived");
                     return;
                 }
 
-                heading = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
+                if (led && returnLand && dx * dx + dz * dz < 120f * 120f)
+                {
+                    // back at the base: land on a clear strip ahead (the heading is the way in)
+                    heading = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
+                    led = false;
+                    returnLand = false;
+                    hasPoint = false;
+                    GameManager.ShowTooltip(player, Command(new List<string> { "gyro", "land" }));
+                    return;
+                }
+
+                // on the take-off run it keeps its heading: the first metres are not the time to turn toward the first lane
+                if (!led || pos.y - world.GetHeightAt(pos.x, pos.z) > 6f)
+                {
+                    heading = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
+                }
             }
 
             var dtime = Time.deltaTime;
@@ -630,6 +790,8 @@ namespace TunnelBoringMod
             var height = pos.y - here;
             var speed = v.vehicle.CurrentForwardVelocity;
             var hspeed = new Vector2(vel.x, vel.z).magnitude;
+            leadSpeed = hspeed;
+            leadHeight = height;
             var grounded = height < 2.5f && speed < 0.5f * v.vehicle.VelocityMaxForward;
             var pitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
             var pitchRate = -v.transform.InverseTransformDirection(rb.angularVelocity).x * Mathf.Rad2Deg; // nose up is positive
@@ -692,7 +854,7 @@ namespace TunnelBoringMod
                 climbWanted = Mathf.Clamp(heightErr * 0.25f + trim, -4f, 4f);
                 pitchWanted = Mathf.Clamp((climbWanted - vel.y) * 4f, -12f, 18f);
                 input.moveForward = 1f;
-                input.running = v.vehicle.CanTurbo; // true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
+                input.running = !led && mode == Mode.Cruise && v.vehicle.CanTurbo; // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
             }
             else if (mode == Mode.Landing)
             {
@@ -710,6 +872,39 @@ namespace TunnelBoringMod
                         GameManager.ShowTooltip(player, "The strip is not clear after all (" + Why[r] + "): looking again.");
                         Tbm.Log.Out("Gyro landing: strip given up, " + Why[r]);
                     }
+                }
+
+                // rays ahead along the way it is going (the rotor is wider than the wheels, and above the seat): the heights do not show a trunk between the sampled columns or a branch
+                // over the strip (the first gyrocopter-survey landing flew into a pine at 3 m up, 40 m past its mark). Anything standing 1.2 m or more above the ground there: go round
+                if (height > 1.2f && Time.time >= nextRay)
+                {
+                    nextRay = Time.time + 0.1f;
+                    string hit;
+                    if (Obstructed(world, pos, vel, fwd, out hit))
+                    {
+                        badX = landX;
+                        badZ = landZ;
+                        badUntil = Time.time + 120f;
+                        mode = Mode.Search;
+                        searchUntil = Time.time + 90f;
+                        nextPlan = Time.time + 1.5f;
+                        cruiseTop = -1f;
+                        boost = 0f;
+                        GameManager.ShowTooltip(player, "Something in the way ahead: going round.");
+                        Tbm.Log.Out($"Gyro landing: ray hit {hit} at {height:0.0} m up, {dist:0} m from the mark: going round");
+                    }
+                }
+
+                // too high to get down on what is left of the strip (a re-plan can leave it above the glide path, and the sink is limited): go round and look again
+                if (mode == Mode.Landing && dist < 30f && height > 2f && !GyroMath.CanStillLand(height, hspeed, dist + GyroMath.StripLength))
+                {
+                    mode = Mode.Search;
+                    searchUntil = Time.time + 90f;
+                    nextPlan = Time.time + 1.5f;
+                    cruiseTop = -1f;
+                    boost = 0f;
+                    GameManager.ShowTooltip(player, "Too high for the strip: going round.");
+                    Tbm.Log.Out($"Gyro landing: too high, {height:0.0} m up at {hspeed:0.0} m/s with {dist + GyroMath.StripLength:0} m of strip left: going round");
                 }
 
                 var path = Mathf.Min(landGround + GyroMath.GlideHeight(dist), pos.y); // never climbs to the path: too high just means a steeper let-down
@@ -820,11 +1015,33 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(EntityPlayerLocal), "Update")]
     public static class GyroAutoKeyPatch
     {
+        /// <summary>A laptop on the toolbelt or in the bag. Counted by name: the game's item count skips an item with mods installed, and the laptop takes modules.</summary>
+        private static bool CarriesLaptop(EntityPlayerLocal p)
+        {
+            for (var i = 0; i < p.inventory.Length; i++)
+            {
+                if (IsLaptop(p.inventory.GetStackAt(i)))
+                {
+                    return true;
+                }
+            }
+
+            var found = false;
+            p.bag.PerformActionOnSlots(s => found |= IsLaptop(s));
+            return found;
+        }
+
+        private static bool IsLaptop(ItemStack s)
+        {
+            return s != null && !s.IsEmpty() && s.itemValue.ItemClass != null && s.itemValue.ItemClass.GetItemName() == "fieldbookLaptop";
+        }
+
         public static void Postfix(EntityPlayerLocal __instance)
         {
             var toggle = Input.GetKeyDown(TbmKey.Key) || InControl.InputManager.ActiveDevice.GetControl(InControl.InputControlType.DPadRight).WasPressed;
             var land = Input.GetKeyDown(KeyCode.RightBracket) || InControl.InputManager.ActiveDevice.GetControl(InControl.InputControlType.LeftStickButton).WasPressed; // the only ones free in the vehicle controls
-            if (!toggle && !land)
+            var laptop = Input.GetKeyDown(KeyCode.Backslash); // not bound in the game's vehicle (or any other) controls: opens the laptop from the seat, where an item cannot be used
+            if (!toggle && !land && !laptop)
             {
                 return;
             }
@@ -838,6 +1055,20 @@ namespace TunnelBoringMod
             var ui = LocalPlayerUI.GetUIForPlayer(__instance);
             if (ui == null || ui.windowManager.IsInputActive() || ui.windowManager.IsModalWindowOpen())
             {
+                return;
+            }
+
+            if (laptop)
+            {
+                if (CarriesLaptop(__instance))
+                {
+                    FieldbookCore.Laptop.OpenWindow(ui);
+                }
+                else
+                {
+                    GameManager.ShowTooltip(__instance, "No laptop in your bag or on your toolbelt.");
+                }
+
                 return;
             }
 

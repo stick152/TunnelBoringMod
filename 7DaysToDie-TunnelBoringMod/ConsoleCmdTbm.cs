@@ -352,10 +352,11 @@ namespace TunnelBoringMod
                     {
                         SurveyFlight.Enabled = arg2 == "on";
                     }
-                    else if (what2 == "flight" && (arg2 == "drone" || arg2 == "player"))
+                    else if (what2 == "flight" && (arg2 == "drone" || arg2 == "player" || arg2 == "gyro"))
                     {
                         SurveyFlight.Enabled = true;
                         SurveyFlight.Drone = arg2 == "drone";
+                        SurveyFlight.Gyro = arg2 == "gyro";
                     }
                     else if (what2 == "type" && (arg2 == "corridor" || arg2 == "box" || arg2 == "single"))
                     {

@@ -150,9 +150,20 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (SurveyFlight.Enabled && SurveyFlight.Gyro)
+            {
+                var stop = SurveyFlight.GyroCheck(player as EntityPlayerLocal); // checked before paying
+                if (stop != null)
+                {
+                    GameManager.ShowTooltip(player, stop);
+                    Manager.PlayInsidePlayerHead("ui_denied");
+                    return;
+                }
+            }
+
             if (SurveyFlight.Enabled)
             {
-                var flier = SurveyFlight.DroneAvailable(player as EntityPlayerLocal) ? DroneLane.Nearest(player as EntityPlayerLocal) : null;
+                var flier =SurveyFlight.DroneAvailable(player as EntityPlayerLocal) ? DroneLane.Nearest(player as EntityPlayerLocal) : null;
                 if (flier != null && NoLink(player, flier.position, "your drone")) // checked before paying
                 {
                     return;

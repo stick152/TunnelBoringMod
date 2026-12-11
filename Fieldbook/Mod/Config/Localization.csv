@@ -6,3 +6,4 @@ modFbBatteryDesc,items,Mod,,,"Powers the laptop. A better battery holds more and
 modFbRadio,items,Mod,,,Laptop Radio Module
 modFbRadioDesc,items,Mod,,,"Links the laptop to drones, carriers and diggers. A better module reaches further and keeps the link through more rock. Install it in the laptop item; one per laptop. Without one the laptop uses a weak built-in radio."
 blockcommand_fbcharge,UI,Block,,,Charge laptop
+fbRadialLaptop,UI,Mod,,,Laptop

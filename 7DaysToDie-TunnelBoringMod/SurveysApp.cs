@@ -16,10 +16,11 @@ namespace TunnelBoringMod
         public override void Init(ILaptopHost laptop)
         {
             base.Init(laptop);
-            host.Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : "flown by your drone", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Drone ? 2 : 1, v =>
+            host.Setting("cbxFlight", v => v == 0 ? "read from the ground" : v == 1 ? "flown by you" : v == 2 ? "flown by your drone" : "flown by your gyrocopter (tier 6)", () => !SurveyFlight.Enabled ? 0 : SurveyFlight.Gyro ? 3 : SurveyFlight.Drone ? 2 : 1, v =>
             {
                 SurveyFlight.Enabled = v != 0;
                 SurveyFlight.Drone = v == 2;
+                SurveyFlight.Gyro = v == 3;
             });
             host.Setting("cbxCost", v => v == 0 ? "free" : "paper and gunpowder", () => Survey.Charge ? 1 : 0, v => Survey.Charge = v != 0);
             host.Setting("cbxTier", v => v == 1 ? "basic (voids, structures)" : "deep (adds water and ore)", () => Survey.AvailableTier, v => Survey.AvailableTier = v);

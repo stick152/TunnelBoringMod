@@ -40,6 +40,22 @@ namespace TunnelBoringMod
             return Math.Min(MaxSink, 0.4f + 0.15f * Math.Max(height, 0f));
         }
 
+        /// <summary>The shortest time to let down from this height, sinking at <see cref="SinkLimit"/> all the way (seconds).</summary>
+        public static float GroundTime(float height)
+        {
+            height = Math.Max(height, 0f);
+            var kneeHeight = (MaxSink - 0.4f) / 0.15f;            // above this the limit is the flat maximum
+            var low = Math.Min(height, kneeHeight);
+            var time = (float)Math.Log((0.4f + 0.15f * low) / 0.4f) / 0.15f; // the integral of 1 / (0.4 + 0.15 h) from the ground up
+            return time + Math.Max(height - kneeHeight, 0f) / MaxSink;
+        }
+
+        /// <summary>Whether it can still get down within the strip left: from this height, at this speed, it needs <see cref="GroundTime"/> times the speed of run, and keeps 10 m in hand.</summary>
+        public static bool CanStillLand(float height, float speed, float runLeft)
+        {
+            return GroundTime(height) * Math.Max(speed, 8f) <= runLeft - 10f;
+        }
+
         /// <summary>How far an engine-out glide reaches from this height at this glide ratio (metres on for every metre down), with a margin kept back.</summary>
         public static float EngineOutRange(float height, float ratio)
         {

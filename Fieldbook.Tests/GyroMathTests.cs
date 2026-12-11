@@ -37,6 +37,24 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void LettingDownTakesLongerFromHigherUp()
+        {
+            Assert.Equal(0f, GyroMath.GroundTime(0f), 3);
+            Assert.True(GyroMath.GroundTime(8f) > GyroMath.GroundTime(4f));
+            Assert.True(GyroMath.GroundTime(40f) > GyroMath.GroundTime(20f) + 5f); // the flat 3 m/s above the knee
+            Assert.True(GyroMath.GroundTime(8f) > 5f && GyroMath.GroundTime(8f) < 12f);
+        }
+
+        [Fact]
+        public void TooHighAtTheMarkMeansGoRound()
+        {
+            // the first survey landing: about 8 m up at the mark, 10.6 m/s, a 70 m strip: it needed ~95 m
+            Assert.False(GyroMath.CanStillLand(8f, 10.6f, GyroMath.StripLength));
+            Assert.True(GyroMath.CanStillLand(3.6f, 10.6f, GyroMath.StripLength + 30f)); // on the glide path 30 m before the mark
+            Assert.True(GyroMath.CanStillLand(0f, 10f, 12f));
+        }
+
+        [Fact]
         public void EngineOutRangeKeepsAMarginAndGrowsWithHeight()
         {
             Assert.Equal(40f * 4f * 0.8f, GyroMath.EngineOutRange(40f, 4f), 3);

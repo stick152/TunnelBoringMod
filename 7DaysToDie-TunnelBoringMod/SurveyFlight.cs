@@ -21,8 +21,15 @@ namespace TunnelBoringMod
         public static bool Enabled = true; // tbm survey flight off: read what is loaded, at once
         public static bool Drone = true;   // the flight is the player's own drone, not the player (tbm survey flight player: the player flies it)
 
+        public static bool Gyro = false;   // the flight is the player's gyrocopter (tier 6 autopilot), the player sitting in it
+
         /// <summary>The flight is being made by the player's drone, and the player stays where they are.</summary>
         public static bool ByDrone { get; private set; }
+
+        /// <summary>The flight is being made by the gyrocopter the player sits in, steered by its autopilot.</summary>
+        public static bool ByGyro { get; private set; }
+
+        private static Vector3 base_;   // where the gyrocopter began: it flies back here to land
 
         private const float Leash = 30f;   // the path point the drone is steered at is never further than this ahead of it
         private const float Reach = 3.5f;  // the drone's sentry point is a short step from it: beyond 5 m its own state plans a path instead of flying straight
@@ -43,7 +50,19 @@ namespace TunnelBoringMod
         /// <summary>Whether a flight started now would be made by a drone of the player's (and which); null when the player would fly it or there is none.</summary>
         public static bool DroneAvailable(EntityPlayerLocal who)
         {
-            return Drone && who != null && DroneLane.Nearest(who) != null;
+            return Drone && !Gyro && who != null && DroneLane.Nearest(who) != null;
+        }
+
+        /// <summary>When the gyrocopter is the flier: what stops it (null when nothing does). Asked before the survey is paid for.</summary>
+        public static string GyroCheck(EntityPlayerLocal who)
+        {
+            if (!Gyro)
+            {
+                return null;
+            }
+
+            EntityVGyroCopter g;
+            return GyroAuto.SurveyCheck(who, out g);
         }
 
         private static Plan plan;
@@ -67,6 +86,40 @@ namespace TunnelBoringMod
                 return "A survey flight is already under way.";
             }
 
+            if (Gyro)
+            {
+                var stop = GyroCheck(who);
+                if (stop != null)
+                {
+                    return stop;
+                }
+
+                var refused = Survey.Begin(p, tier, who.AttachedToEntity != null ? who.AttachedToEntity.position : who.position);
+                if (refused != null)
+                {
+                    return refused;
+                }
+
+                stop = GyroAuto.BeginSurvey(who);
+                if (stop != null)
+                {
+                    return stop;
+                }
+
+                plan = p;
+                player = who;
+                ByGyro = true;
+                base_ = who.AttachedToEntity.position;
+                along = 0;
+                waiting = 0f;
+                Flying = true;
+                started = Time.time;
+                nextLog = Time.time + LogEvery;
+                waitedTotal = 0f;
+                Tbm.Log.Out($"Survey flight of {p.Name} by gyrocopter begins from {base_}: {Survey.Columns} columns, path {Survey.PathLength:0} m");
+                return null;
+            }
+
             var useDrone = Drone ? DroneLane.Nearest(who) : null;
             if (Drone && useDrone == null)
             {
@@ -78,7 +131,7 @@ namespace TunnelBoringMod
                 return "A survey is flown by your drone: deploy one near you first (or tbm survey flight player to fly it yourself).";
             }
 
-            var failed = Survey.Begin(p, tier);
+            var failed = Survey.Begin(p, tier, useDrone != null ? useDrone.position : who.position); // the path begins at the end nearer the flier
             if (failed != null)
             {
                 return failed;
@@ -144,7 +197,7 @@ namespace TunnelBoringMod
 
             if (player == null || player.IsDead() || GameManager.Instance.World == null)
             {
-                if (ByDrone)
+                if (ByDrone || ByGyro)
                 {
                     Abandon();
                     return;
@@ -161,6 +214,12 @@ namespace TunnelBoringMod
             }
 
             var world = GameManager.Instance.World;
+            if (ByGyro)
+            {
+                GyroTick(world);
+                return;
+            }
+
             if (ByDrone)
             {
                 DroneTick(world);
@@ -214,6 +273,66 @@ namespace TunnelBoringMod
 
             Place(false);
             Aim();
+            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
+            {
+                Land("Survey flight complete", true);
+            }
+        }
+
+        /// <summary>The flight by gyrocopter: the path point moves on at the gyrocopter's own speed while it is near the point and the reading keeps up; the autopilot is steered at a point further along.</summary>
+        private static void GyroTick(World world)
+        {
+            if (!GyroAuto.Led)
+            {
+                Land("Survey flight ended: " + (GyroAuto.Active ? GyroAuto.StopReason : "the autopilot is off (" + GyroAuto.StopReason + ")"), false);
+                return;
+            }
+
+            var craftPos = player.AttachedToEntity != null ? player.AttachedToEntity.position : player.position;
+            observer = observer ?? GameManager.Instance.AddChunkObserver(craftPos, false, (int)DroneView, -1);
+            observer.SetPosition(craftPos);
+            var d = SurveyDrone.Current;
+            var speed = Mathf.Min(GyroAuto.LeadSpeed, 14f);
+            var airborne = GyroAuto.LeadHeight > 8f;
+            if (Survey.ReadFront == double.MaxValue)
+            {
+                along = Mathf.Max((float)along, (float)Survey.PathLength); // nothing left to read
+            }
+
+            double x, z, tx, tz;
+            Survey.PathPoint(along, out x, out z);
+            var near = new Vector2(craftPos.x - (float)x, craftPos.z - (float)z).magnitude < Leash;
+            Survey.PathPoint(along + d.LookAhead, out tx, out tz);
+            var loaded = along + d.LookAhead >= Survey.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
+            var caughtUp = along - Survey.ReadFront < Lag;
+            if (airborne && near && (loaded || waiting > PatientFor) && caughtUp)
+            {
+                along += speed * Time.deltaTime;
+                waiting = 0f;
+            }
+            else
+            {
+                waiting += Time.deltaTime;
+                waitedTotal += Time.deltaTime;
+            }
+
+            if (Time.time >= nextLog)
+            {
+                nextLog = Time.time + LogEvery;
+                Survey.Checkpoint();
+                int left, missing;
+                Survey.Progress(out left, out missing);
+                Tbm.Log.Out($"Survey flight (gyro): {100 * along / Survey.PathLength:0}% of {Survey.PathLength:0} m flown in {(Time.time - started) / 60f:0.0} min, " +
+                    $"{left} chunks to read ({missing} waiting to load), held up {waitedTotal:0} s, {new Vector2(craftPos.x - (float)x, craftPos.z - (float)z).magnitude:0} m from the path point, " +
+                    $"speed {GyroAuto.LeadSpeed:0.0}, height {GyroAuto.LeadHeight:0}, near {near}, loaded {loaded}, caught up {caughtUp}");
+            }
+
+            Survey.ReadUpTo(along + 8, Budget);
+
+            // aim a little way along the path: the point it follows moves at its own speed, so the aim stays ahead of it and it never overshoots
+            Survey.PathPoint(Math.Min(along + 30, Survey.PathLength), out tx, out tz);
+            GyroAuto.Steer((float)tx, (float)tz);
+
             if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
             {
                 Land("Survey flight complete", true);
@@ -485,6 +604,7 @@ namespace TunnelBoringMod
             limited = false;
             var byDrone = ByDrone;
             ByDrone = false;
+            ByGyro = false;
             if (observer != null)
             {
                 GameManager.Instance.RemoveChunkObserver(observer);
@@ -571,6 +691,43 @@ namespace TunnelBoringMod
         private static void Land(string why, bool complete)
         {
             Flying = false;
+            if (ByGyro)
+            {
+                ByGyro = false;
+                Survey.ReadUpTo(along + 8, 1e9);
+                var result = Survey.Finish(plan);
+                if (complete)
+                {
+                    Survey.DropEarlier(plan.Id);
+                }
+                else if (Survey.RestoreEarlier(plan))
+                {
+                    result = "The survey on file before this flight is kept.";
+                }
+
+                if (observer != null)
+                {
+                    GameManager.Instance.RemoveChunkObserver(observer);
+                    observer = null;
+                }
+
+                string next;
+                if (complete && GyroAuto.Active)
+                {
+                    GyroAuto.ReturnAndLand(base_.x, base_.z);
+                    next = "Flying back to where it began to land.";
+                }
+                else
+                {
+                    GyroAuto.Release();
+                    next = GyroAuto.Active ? "The autopilot holds its heading: land key or P." : "";
+                }
+
+                GameManager.ShowTooltip(player, why + ". " + result + " " + next);
+                Tbm.Log.Out($"{why}");
+                return;
+            }
+
             if (ByDrone)
             {
                 ByDrone = false;
