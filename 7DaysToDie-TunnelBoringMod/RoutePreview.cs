@@ -250,7 +250,7 @@ namespace TunnelBoringMod
                 // into the open, and the program goes on with the next segment at that level; anything else that comes out into the open stops the run
                 var seg = walker.StepSegment;
                 var slope = seg != null && seg.Kind == SegmentKind.Slope;
-                var ground = (int)world.GetHeightAt(cell.X + 0.5f, cell.Z + 0.5f);
+                var ground = Survey.GroundHeight(world, cell.X + 0.5f, cell.Z + 0.5f);
                 var breach = slope && seg.Breach;
                 var ends = (!breach && cell.Y > prev.y && ground < cell.Y + Height + 1) || (breach && cell.Y > prev.y && ground < cell.Y) || ground < cell.Y - 2 || cell.Y < MinY;
                 if (ends)

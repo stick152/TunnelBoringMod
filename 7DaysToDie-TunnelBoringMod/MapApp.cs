@@ -91,6 +91,12 @@ namespace TunnelBoringMod
                 case "tbmmapread":
                     value = map != null ? map.ReadText : "";
                     return true;
+                case "tbmmapplansel":
+                    value = map != null ? map.PlanSelText : "";
+                    return true;
+                case "tbmmaproutesel":
+                    value = map != null ? map.RouteSelText : "";
+                    return true;
                 case "tbmmaplegend":
                     value = map != null ? map.LegendText : "";
                     return true;

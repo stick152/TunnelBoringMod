@@ -188,7 +188,7 @@ namespace TunnelBoringMod
             {
                 for (var m = 0; m < lens[i] && at < total; m++, at++)
                 {
-                    ground[at] = (int)world.GetHeightAt((float)(x + Sin(s.Yaw[i]) * m), (float)(z + Cos(s.Yaw[i]) * m));
+                    ground[at] = Survey.GroundHeight(world, (float)(x + Sin(s.Yaw[i]) * m), (float)(z + Cos(s.Yaw[i]) * m));
                 }
 
                 x += Sin(s.Yaw[i]) * lens[i];
@@ -199,7 +199,7 @@ namespace TunnelBoringMod
                     Arc(s.Yaw[i], s.Right[i], s.Radius, out ax, out az);
                     for (var m = 0; m < arc && at < total; m++, at++)
                     {
-                        ground[at] = (int)world.GetHeightAt((float)(x + ax * (m / (double)arc)), (float)(z + az * (m / (double)arc)));
+                        ground[at] = Survey.GroundHeight(world, (float)(x + ax * (m / (double)arc)), (float)(z + az * (m / (double)arc)));
                     }
 
                     x += ax;
@@ -207,7 +207,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            ground[total] = (int)world.GetHeightAt((float)x, (float)z);
+            ground[total] = Survey.GroundHeight(world, (float)x, (float)z);
             return ground;
         }
 
@@ -521,7 +521,7 @@ namespace TunnelBoringMod
             var to = r.Level ? cells.Count : RoutePreview.Nodes.Count > 1 ? RoutePreview.Nodes[RoutePreview.Nodes.Count - 2].Index : cells.Count - 8;
             for (var i = from; i < to; i++)
             {
-                var g = (int)world.GetHeightAt(cells[i].x + 0.5f, cells[i].z + 0.5f);
+                var g = Survey.GroundHeight(world, cells[i].x + 0.5f, cells[i].z + 0.5f);
                 least = Math.Min(least, g - cells[i].y - height);
             }
 

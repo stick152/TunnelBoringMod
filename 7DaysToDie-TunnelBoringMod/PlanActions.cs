@@ -125,7 +125,7 @@ namespace TunnelBoringMod
 
             if (plan == null || !plan.HasEnd)
             {
-                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
+                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW).");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
@@ -191,6 +191,17 @@ namespace TunnelBoringMod
             Survey.Clear();
         }
 
+        private static Vector3i OnGround(World world, Vector3i p)
+        {
+            int h;
+            if (world.GetChunkFromWorldPos(new Vector3i(p.x, 64, p.z)) == null && Survey.GroundAt(p.x, p.z, out h) && Math.Abs(h - p.y) > 2)
+            {
+                p.y = h;
+            }
+
+            return p;
+        }
+
         /// <summary>PROPOSE: lay a route for the active plan from its START to its END, fastest first, then safest on the next press, shown as the ghost route.</summary>
         internal static void Propose(XUi xui)
         {
@@ -198,7 +209,7 @@ namespace TunnelBoringMod
             var plan = ProjectRecords.ActivePlan;
             if (plan == null || !plan.HasEnd)
             {
-                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW PLAN).");
+                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW).");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
@@ -209,6 +220,12 @@ namespace TunnelBoringMod
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
+
+            // a point placed beyond the loaded chunks may have been given the player's height: put it on the ground the survey knows
+            var world = GameManager.Instance.World;
+            plan.Start = OnGround(world, plan.Start);
+            plan.End = OnGround(world, plan.End);
+            Tbm.Log.Out($"Propose {plan.Name}: START {plan.Start} (ground {Survey.GroundHeight(world, plan.Start.x + 0.5f, plan.Start.z + 0.5f)}), END {plan.End}");
 
             // all the proposals at once: fastest, safest and a level cut, each walked and kept, the first that works is shown
             var height = RoutePreview.Height;
@@ -259,7 +276,7 @@ namespace TunnelBoringMod
             }
 
             RoutePreview.Select(0);
-            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Press . or , (or NEXT ROUTE) to choose, then USE ROUTE.");
+            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Press . or , (or the route arrows) to choose, then USE ROUTE.");
         }
     }
 }

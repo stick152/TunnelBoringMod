@@ -28,6 +28,8 @@ namespace TunnelBoringMod
 
         public string LegendText { get { return side ? "" : legendText; } }
         public string StatusText { get { return statusText; } }
+        public string PlanSelText { get { return planSelText; } }
+        public string RouteSelText { get { return routeSelText; } }
 
         private XUiV_Texture view;
         private XUiController viewController;
@@ -52,7 +54,8 @@ namespace TunnelBoringMod
         private Vector2 downAt;
         private int downButton = -1;
         private string note = "";
-        private XUiC_SimpleButton newBtn, sideBtn;
+        private XUiC_SimpleButton newBtn, sideBtn, planPrevBtn, planNextBtn, deleteBtn, proposeBtn, routePrevBtn, routeNextBtn, useBtn, surveyBtn;
+        private string planSelText = "", routeSelText = "";
 
         public TerminalMap(XUiController root, XUi xui, Action closeLaptop)
         {
@@ -99,12 +102,14 @@ namespace TunnelBoringMod
 
             WireMenu();
             newBtn = Button("btnMapNew", NewPlanPressed);
-            Button("btnMapPropose", () => Run(() => PlanActions.Propose(xui)));
-            Button("btnMapNext", NextRoute);
-            Button("btnMapUse", () => Run(() => PlanActions.UseRoute(xui)));
-            Button("btnMapSurvey", Survey_);
-            Button("btnMapPlanNext", () => PickPlan(1));
-            Button("btnMapDelete", DeletePlan);
+            proposeBtn = Button("btnMapPropose", () => Run(() => PlanActions.Propose(xui)));
+            routePrevBtn = Button("btnMapRoutePrev", () => RouteStep(-1));
+            routeNextBtn = Button("btnMapNext", () => RouteStep(1));
+            useBtn = Button("btnMapUse", () => Run(() => PlanActions.UseRoute(xui)));
+            surveyBtn = Button("btnMapSurvey", Survey_);
+            planPrevBtn = Button("btnMapPlanPrev", () => PickPlan(-1));
+            planNextBtn = Button("btnMapPlanNext", () => PickPlan(1));
+            deleteBtn = Button("btnMapDelete", DeletePlan);
             sideBtn = Button("btnMapSide", () =>
             {
                 if (side)
@@ -164,26 +169,23 @@ namespace TunnelBoringMod
             overlay = true;
         }
 
-        private void NextRoute()
+        /// <summary>The route selector's arrows: the next (1) or previous (-1) of the proposals, on the map or in the side view.</summary>
+        private void RouteStep(int step)
         {
             if (side)
             {
-                OpenSide(1);
+                OpenSide(step);
                 return;
             }
 
             CancelPlacing();
             var count = RoutePreview.Alts.Count;
-            if (count == 0)
+            if (count < 2)
             {
-                var plan = ProjectRecords.ActivePlan;
-                note = plan != null && PlanActions.Started(plan) ? plan.Name + " is already being dug."
-                    : plan != null && !string.IsNullOrEmpty(plan.Route) ? plan.Name + " has its route. PLAN ROUTE again to choose another."
-                    : "No routes yet: press PLAN ROUTE first.";
-                return;
+                return; // the arrows are greyed out then
             }
 
-            RoutePreview.Select((RoutePreview.Active + 1) % count);
+            RoutePreview.Select(((RoutePreview.Active + step) % count + count) % count);
             overlay = true;
         }
 
@@ -278,7 +280,7 @@ namespace TunnelBoringMod
             CancelPlacing();
             if (!start && !plan.HasEnd)
             {
-                note = "That plan has no END yet. Use NEW PLAN to place one.";
+                note = "That plan has no END yet. Use NEW to place one.";
                 return;
             }
 
@@ -594,17 +596,52 @@ namespace TunnelBoringMod
                 Compose();
             }
 
-            if (newBtn != null)
-            {
-                newBtn.Text = placing != 0 ? "CANCEL" : "NEW PLAN";
-            }
-
-            if (sideBtn != null)
-            {
-                sideBtn.Text = side ? "TOP VIEW" : "SIDE VIEW";
-            }
-
             Describe();
+            UpdateButtons();
+        }
+
+        /// <summary>The buttons follow the state of the plan: what cannot be done now is greyed out, and the selectors say what is selected.</summary>
+        private void UpdateButtons()
+        {
+            var plan = ProjectRecords.ActivePlan;
+            var plans = ProjectRecords.Plans.Count;
+            var ready = plan != null && plan.HasEnd;
+            var started = PlanActions.Started(plan);
+            var alts = RoutePreview.Proposal ? RoutePreview.Alts.Count : 0;
+            var assigned = ready && !started && !string.IsNullOrEmpty(plan.Route);
+            var hasRoute = alts > 0 || assigned;
+            var flying = PlanActions.FlyingFor(plan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd));
+
+            Set(newBtn, true, placing != 0 ? "CANCEL" : "NEW");
+            Set(deleteBtn, plan != null, "DELETE");
+            Set(planPrevBtn, plans > 1, null);
+            Set(planNextBtn, plans > 1, null);
+            Set(proposeBtn, ready && !started && placing == 0, alts > 0 || assigned ? "PLAN AGAIN" : "PLAN ROUTE");
+            Set(routePrevBtn, alts > 1, null);
+            Set(routeNextBtn, alts > 1, null);
+            Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE"); // once chosen, only a new PLAN ROUTE brings the choice back
+            Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW");
+            Set(surveyBtn, ready || flying, flying ? "CANCEL SURVEY" : "SURVEY");
+
+            planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans;
+            routeSelText = alts > 0 ? RoutePreview.ActiveName.ToUpper() + "  " + (RoutePreview.Active + 1) + "/" + alts
+                : started ? "BEING DUG"
+                : assigned ? "CHOSEN"
+                : "NO ROUTES";
+        }
+
+        private static void Set(XUiC_SimpleButton b, bool enabled, string text)
+        {
+            if (b == null)
+            {
+                return;
+            }
+
+            b.Enabled = enabled;
+            if (text != null && b.Text != text)
+            {
+                b.Text = text;
+            }
         }
 
         // ---- the side view: the long section of the route on show, drawn by RouteProfile and shown here ----
@@ -813,22 +850,9 @@ namespace TunnelBoringMod
             s.Append(RouteProfile.TermDepth ? "DEPTH VIEW (along the ground)\n" : "LENGTH VIEW (along the tunnel)\n");
             s.Append("VERTICAL  x").Append(RouteProfile.Exag).Append('\n');
             s.Append("ZOOM  ").Append((sideZoom / Mathf.Max(0.001f, sideFit)).ToString("0.0")).Append("x\n");
-            s.Append("PAINT  ").Append(paintMs.ToString("0.0")).Append(" ms\n\n");
-            var plan = ProjectRecords.ActivePlan;
-            if (plan != null)
-            {
-                s.Append(plan.Name.ToUpper()).Append('\n');
-                if (RoutePreview.Proposal)
-                {
-                    for (var i = 0; i < RoutePreview.Alts.Count; i++)
-                    {
-                        s.Append(i == RoutePreview.Active ? "> " : "  ").Append(RoutePreview.Alts[i].Name).Append("  ").Append(RoutePreview.Alts[i].Cells.Count).Append(" m\n");
-                    }
-                }
-            }
-
+            s.Append("PAINT  ").Append(paintMs.ToString("0.0")).Append(" ms");
             readText = s.ToString();
-            statusText = note.Length > 0 ? note : PadActive ? "SIDE VIEW    X: MENU    RIGHT STICK: PAN    TRIGGERS: ZOOM    TOP VIEW BUTTON: BACK TO THE MAP" : "SIDE VIEW    DRAG: PAN    WHEEL: ZOOM    RIGHT CLICK: MENU    NEXT ROUTE: STEP THROUGH THE ROUTES    TOP VIEW: BACK TO THE MAP";
+            statusText = note.Length > 0 ? note : PadActive ? "SIDE VIEW    X: MENU    RIGHT STICK: PAN    TRIGGERS: ZOOM    TOP VIEW BUTTON: BACK TO THE MAP" : "SIDE VIEW    DRAG: PAN    WHEEL: ZOOM    RIGHT CLICK: MENU    < > ARROWS: STEP THROUGH THE ROUTES    TOP VIEW: BACK TO THE MAP";
         }
 
         // ---- the right-click menu: what is under the cursor decides the rows ----
@@ -1305,7 +1329,8 @@ namespace TunnelBoringMod
             var iz = (int)Math.Floor(z);
             var chunk = world != null ? world.GetChunkSync(World.toChunkXZ(ix), World.toChunkXZ(iz)) as Chunk : null;
             var me = world != null ? world.GetPrimaryPlayer() : null;
-            var y = chunk != null ? (int)world.GetHeightAt(ix + 0.5f, iz + 0.5f) : me != null ? (int)me.position.y : 60;
+            int known;
+            var y = chunk != null ? (int)world.GetHeightAt(ix + 0.5f, iz + 0.5f) : Survey.GroundAt(ix, iz, out known) ? known : me != null ? (int)me.position.y : 60;
             return new Vector3i(ix, y, iz);
         }
 
@@ -2060,6 +2085,42 @@ namespace TunnelBoringMod
             return text;
         }
 
+        /// <summary>What the user most likely does next, from the state of the plan (shown under the plan in the read-out).</summary>
+        private string NextStep(Plan plan)
+        {
+            if (placing == 1 || placing == 3)
+            {
+                return "CLICK THE MAP FOR THE START";
+            }
+
+            if (placing == 2 || placing == 4)
+            {
+                return "CLICK THE MAP FOR THE END";
+            }
+
+            if (plan == null)
+            {
+                return "PRESS NEW, THEN CLICK THE MAP";
+            }
+
+            if (!plan.HasEnd)
+            {
+                return "PRESS NEW TO SET THE END";
+            }
+
+            if (PlanActions.Started(plan))
+            {
+                return "BEING DUG";
+            }
+
+            if (RoutePreview.Proposal && RoutePreview.Alts.Count > 0)
+            {
+                return "PICK A ROUTE, THEN USE ROUTE";
+            }
+
+            return string.IsNullOrEmpty(plan.Route) ? "PRESS PLAN ROUTE" : "PLACE A CARRIER AT THE START";
+        }
+
         private void Describe()
         {
             if (side)
@@ -2092,10 +2153,6 @@ namespace TunnelBoringMod
             }
 
             var s = new StringBuilder();
-            s.Append("VIEW CENTRE  ").Append(Mathf.RoundToInt(cx)).Append(", ").Append(Mathf.RoundToInt(cz)).Append('\n');
-            s.Append("ZOOM  1 px = ").Append(scale.ToString("0.00")).Append(" blocks\n");
-            s.Append("SPAN  ").Append(Mathf.RoundToInt(W * scale)).Append(" x ").Append(Mathf.RoundToInt(H * scale)).Append(" blocks\n");
-            s.Append("PAINT  ").Append(paintMs.ToString("0.0")).Append(" ms\n\n");
             var plan = ProjectRecords.ActivePlan;
             if (plan != null)
             {
@@ -2105,18 +2162,19 @@ namespace TunnelBoringMod
                     s.Append(MapShared.Describe("", plan.Start, plan.End)).Append('\n');
                 }
 
-                if (RoutePreview.Proposal)
+                if (RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count)
                 {
-                    for (var i = 0; i < RoutePreview.Alts.Count; i++)
-                    {
-                        s.Append(i == RoutePreview.Active ? "> " : "  ").Append(RoutePreview.Alts[i].Name).Append("  ").Append(RoutePreview.Alts[i].Cells.Count).Append(" m\n");
-                    }
+                    var alt = RoutePreview.Alts[RoutePreview.Active];
+                    s.Append(alt.Name.ToUpper()).Append("  ").Append(alt.Cells.Count).Append(" m\n");
                 }
             }
             else
             {
                 s.Append("NO PLAN YET\n");
             }
+
+            s.Append('\n').Append("NEXT: ").Append(NextStep(plan)).Append("\n\n");
+            s.Append("ZOOM  1 px = ").Append(scale.ToString("0.00")).Append(" blocks");
 
             readText = s.ToString();
             legendText = BuildLegend();

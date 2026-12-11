@@ -147,6 +147,21 @@ namespace TunnelBoringMod
             return GroundMin.TryGetValue(GroundKey(x >> 3, z >> 3), out height);
         }
 
+        /// <summary>The ground height at a column: the world's own where its chunk is loaded, else the survey's (the lowest of the 8 x 8 block it is in), else the world's answer.
+        /// A plan beyond the loaded chunks is routed and walked on the survey; asking the world there gives 0 and every walk would end at its first block.</summary>
+        public static int GroundHeight(World world, float x, float z)
+        {
+            int h;
+            var bx = Mathf.FloorToInt(x);
+            var bz = Mathf.FloorToInt(z);
+            if (world.GetChunkFromWorldPos(new Vector3i(bx, 64, bz)) == null && GroundAt(bx, bz, out h))
+            {
+                return h;
+            }
+
+            return (int)world.GetHeightAt(x, z);
+        }
+
         public static bool Has { get { return Hazards.Count > 0 || Columns > 0; } }
 
         public static void Clear()
