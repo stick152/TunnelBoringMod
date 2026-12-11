@@ -23,8 +23,12 @@ namespace TunnelBoringMod
             });
             host.Setting("cbxCost", v => v == 0 ? "free" : "paper and gunpowder", () => Survey.Charge ? 1 : 0, v => Survey.Charge = v != 0);
             host.Setting("cbxTier", v => v == 1 ? "basic (voids, structures)" : "deep (adds water and ore)", () => Survey.AvailableTier, v => Survey.AvailableTier = v);
-            host.Setting("cbxPattern", v => v == 0 ? "corridor along the plan line" : "box round START and END", () => Survey.Pattern, v => Survey.Pattern = Mathf.Clamp(v, 0, 1));
-            host.Setting("cbxLanes", v => v + (v == 1 ? " lane" : " lanes") + " each side of the line, corridor only (" + (2 * v) + " passes)", () => Survey.SideLanes, v => Survey.SideLanes = Mathf.Clamp(v, 1, 4));
+            host.Setting("cbxPattern", v => v == 0 ? "corridor along the plan line" : v == 1 ? "box round START and END" : "single pass along the plan line", () => Survey.Pattern, v =>
+            {
+                Survey.Pattern = Mathf.Clamp(v, 0, 2);
+                host.RefreshBindings();
+            });
+            host.Setting("cbxLanes", v => v + (v == 1 ? " lane" : " lanes") + " each side of the line (" + (2 * v) + " passes)", () => Survey.SideLanes, v => Survey.SideLanes = Mathf.Clamp(v, 1, 4));
             btnOre = (XUiC_SimpleButton)host.Controller.GetChildById("btnOre");
 
             surveyRows = new RowList(host.Controller, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
@@ -94,6 +98,12 @@ namespace TunnelBoringMod
 
         public override bool Binding(string name, ref string value)
         {
+            if (name == "tbmcorridor")
+            {
+                value = (Survey.Pattern == 0).ToString().ToLowerInvariant();
+                return true;
+            }
+
             if (name == "tbmore")
             {
                 value = "ORE: " + Survey.OreFilterName();

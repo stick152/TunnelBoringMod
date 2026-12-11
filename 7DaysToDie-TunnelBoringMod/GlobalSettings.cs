@@ -45,7 +45,7 @@ namespace TunnelBoringMod
             f.Add("flight", () => SurveyFlight.Enabled, v => SurveyFlight.Enabled = v);
             f.Add("flightDrone", () => SurveyFlight.Drone, v => SurveyFlight.Drone = v);
             f.Add("surveyCost", () => Survey.Charge, v => Survey.Charge = v);
-            f.Add("surveyPattern", () => Survey.Pattern, v => Survey.Pattern = Math.Max(0, Math.Min(v, 1)));
+            f.Add("surveyPattern", () => Survey.Pattern, v => Survey.Pattern = Math.Max(0, Math.Min(v, 2)));
             f.Add("surveyLanes", () => Survey.SideLanes, v => Survey.SideLanes = Math.Max(1, Math.Min(v, 4)));
             f.Add("oreFilter", () => Survey.OreFilter, v => Survey.OreFilter = Math.Max(-1, Math.Min(v, Survey.OreNames.Length - 1)));
             f.Add("droneThird", () => DroneCam.ThirdPerson, v => DroneCam.ThirdPerson = v);

@@ -14,6 +14,7 @@ namespace TunnelBoringMod
 
         public readonly double Sx, Sz, Ux, Uz, Length; // START, the unit vector toward END, the distance between them
         public readonly int LaneWidth, SideLanes;
+        public readonly bool Single;                   // one pass along the line, the lane centred on it (SideLanes is then 0)
         public readonly double HalfWidth;              // how far either side of the line the corridor reaches
         public readonly double A0, A1;                 // along the line: where the passes begin and end (negative: before START)
         public readonly double[] PX, PZ;               // the flown path: the end points of each pass, in order, in (along, across) terms
@@ -21,18 +22,19 @@ namespace TunnelBoringMod
 
         public SurveyCorridor(double sx, double sz, double ex, double ez, int laneWidth, int sideLanes)
         {
+            Single = sideLanes <= 0;
             Sx = sx;
             Sz = sz;
             Length = Math.Sqrt((ex - sx) * (ex - sx) + (ez - sz) * (ez - sz));
             Ux = Length > 0 ? (ex - sx) / Length : 0;
             Uz = Length > 0 ? (ez - sz) / Length : 1;
             LaneWidth = Math.Max(2 * Overlap + 1, laneWidth);
-            SideLanes = Math.Max(1, sideLanes);
-            HalfWidth = Center(SideLanes) + LaneWidth / 2.0;
+            SideLanes = Single ? 0 : sideLanes;
+            HalfWidth = Single ? LaneWidth / 2.0 : Center(SideLanes) + LaneWidth / 2.0;
             A0 = -EndMargin;
             A1 = Length + EndMargin;
 
-            var passes = 2 * SideLanes;
+            var passes = Single ? 1 : 2 * SideLanes;
             PX = new double[passes * 2];
             PZ = new double[passes * 2];
             arcs = new double[passes * 2];
@@ -63,6 +65,11 @@ namespace TunnelBoringMod
         /// <summary>The offset from the line (negative: left of the way to END) that pass p (0 is the way out) flies: the way out and the way back share a lane number, on opposite sides.</summary>
         public double Offset(int p)
         {
+            if (Single)
+            {
+                return 0;
+            }
+
             var pair = p / 2;
             var first = pair % 2 == 0 ? -1 : 1; // each pair starts on the side the last one ended, so the crossing between pairs is short
             var side = p % 2 == 0 ? first : -first;
@@ -112,6 +119,11 @@ namespace TunnelBoringMod
         /// <summary>The pass whose lane holds this across-offset: lane 1 reaches to the middle of the next lane's overlap, and the outermost takes the rest. Which pass it is says which way to fly it.</summary>
         public int PassOf(double across)
         {
+            if (Single)
+            {
+                return 0;
+            }
+
             var reach = Center(1) + LaneWidth / 2.0; // where lane 1 ends
             var k = Math.Abs(across) <= reach ? 1 : Math.Min(SideLanes, 1 + (int)Math.Ceiling((Math.Abs(across) - reach) / LaneWidth));
             var pair = k - 1;

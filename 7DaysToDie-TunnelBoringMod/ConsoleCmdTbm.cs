@@ -353,9 +353,9 @@ namespace TunnelBoringMod
                         SurveyFlight.Enabled = true;
                         SurveyFlight.Drone = arg2 == "drone";
                     }
-                    else if (what2 == "type" && (arg2 == "corridor" || arg2 == "box"))
+                    else if (what2 == "type" && (arg2 == "corridor" || arg2 == "box" || arg2 == "single"))
                     {
-                        Survey.Pattern = arg2 == "box" ? 1 : 0;
+                        Survey.Pattern = arg2 == "box" ? 1 : arg2 == "single" ? 2 : 0;
                     }
                     else if (what2 == "lanes" && int.TryParse(arg2, out var sideLanes) && sideLanes >= 1 && sideLanes <= 4)
                     {
@@ -377,7 +377,7 @@ namespace TunnelBoringMod
                         Survey.AvailableTier = int.Parse(arg2);
                     }
 
-                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? (SurveyFlight.Drone ? "flown by your drone" : "flown by you") : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off|drone|player, tbm survey type corridor|box, tbm survey lanes 1-4 (lanes either side of the plan line, now " + Survey.SideLanes + "), tbm survey drone lidar|survey");
+                    Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? (SurveyFlight.Drone ? "flown by your drone" : "flown by you") : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off|drone|player, tbm survey type corridor|box|single, tbm survey lanes 1-4 (lanes either side of the plan line, now " + Survey.SideLanes + "), tbm survey drone lidar|survey");
                     return;
 
                 case "screen":

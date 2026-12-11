@@ -242,7 +242,7 @@ namespace TunnelBoringMod
 
         // the region: by Pattern, a corridor along the line from START to END (whole chunks), read in passes: out along one side of the line, back along the other
         public static int SideLanes = 2;  // lanes either side of the line (corridor pattern)
-        public static int Pattern;        // 0 corridor along the line, 1 box round START and END
+        public static int Pattern;        // 0 corridor along the line, 1 box round START and END, 2 a single pass along the line
 
         /// <summary>The width of a lane: what the map reveals either side of the player, less a little so that lanes overlap.</summary>
         public static int LaneWidth = 48;
@@ -272,12 +272,17 @@ namespace TunnelBoringMod
             return new SurveyCorridor(plan.Start.x + 0.5, plan.Start.z + 0.5, plan.End.x + 0.5, plan.End.z + 0.5, LaneWidthNow(), SideLanes);
         }
 
-        /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END.</summary>
+        /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END, 2 a single pass along the line.</summary>
         public static ISurveyArea AreaOf(Plan plan)
         {
             if (Pattern == 1)
             {
                 return new SurveyBox(plan.Start.x, plan.Start.z, plan.End.x, plan.End.z, LaneWidthNow());
+            }
+
+            if (Pattern == 2)
+            {
+                return new SurveyCorridor(plan.Start.x + 0.5, plan.Start.z + 0.5, plan.End.x + 0.5, plan.End.z + 0.5, LaneWidthNow(), 0);
             }
 
             return CorridorOf(plan);

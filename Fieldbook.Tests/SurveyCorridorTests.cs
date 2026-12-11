@@ -109,5 +109,18 @@ namespace Fieldbook.Tests
             b.PathPoint(0, out x, out z);
             Assert.True(Math.Abs(x - 100) < 120 && Math.Abs(z - 100) < 120);
         }
+
+        [Fact]
+        public void SinglePassIsOneLaneCentredOnTheLine()
+        {
+            var c = new SurveyCorridor(0, 0, 0, 500, 112, 0);
+            Assert.Equal(56, c.HalfWidth, 6);
+            Assert.Equal(500 + 2 * SurveyCorridor.EndMargin, c.PathLength, 6);
+            double x, z;
+            c.PathPoint(c.PathLength / 2, out x, out z);
+            Assert.Equal(0, x, 6);
+            Assert.Equal(0, c.PassOf(40));
+            Assert.Equal(0, c.ArcOf(-40, 10) - c.ArcOf(40, 10), 6);
+        }
     }
 }
