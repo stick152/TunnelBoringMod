@@ -133,6 +133,22 @@ namespace Fieldbook
             },
             new Check
             {
+                Name = "our battery and radio modules are tiered (colour and number), and the battery bar capacity follows the tier",
+                Run = () =>
+                {
+                    foreach (var n in new[] { LaptopPower.Battery, LaptopSignal.Radio })
+                    {
+                        Expect(ItemClass.GetItemClass(n).HasQuality, n + " has no tiered effect group, so it would stay tier 1 with no colour");
+                    }
+
+                    for (var q = 1; q <= 6; q++)
+                    {
+                        Near(Item(LaptopPower.Battery, q).MaxUseTimes, BatteryMath.Capacity(q), 1f, "battery bar capacity, tier " + q);
+                    }
+                }
+            },
+            new Check
+            {
                 Name = "a fresh laptop battery is full, and runs for its minutes",
                 Run = () =>
                 {

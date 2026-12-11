@@ -9,6 +9,11 @@
 			<property name="MaxModsAllowed" value="1"/>
 			<property name="Weight" value="40"/>
 			<property name="ShowQuality" value="true"/>
+			<property name="QualityMin" value="1"/>
+			<!-- An effect group is what makes the item tiered (colour, number, bar). Capacity matches BatteryMath: vanilla carBattery 5000 (tier 1) to 10000 (tier 6). -->
+			<effect_group>
+				<passive_effect name="DegradationMax" operation="base_set" value="5000,10000" tier="1,6"/>
+			</effect_group>
 		</item_modifier>
 		<!-- The laptop's radio module. Without one the laptop uses its weak built-in radio; the module's quality (1 to 6) is the radio tier: range and how much rock the link gets through (see SignalMath). One per laptop. -->
 		<item_modifier name="modFbRadio" installable_tags="fbLaptop" modifier_tags="fbRadio" type="attachment">
@@ -19,6 +24,11 @@
 			<property name="MaxModsAllowed" value="1"/>
 			<property name="Weight" value="20"/>
 			<property name="ShowQuality" value="true"/>
+			<property name="QualityMin" value="1"/>
+			<!-- Makes the item tiered (colour, number); the radio reads its quality itself (SignalMath), so the effect is a no-op. -->
+			<effect_group>
+				<passive_effect name="ModSlots" operation="base_set" value="0"/>
+			</effect_group>
 		</item_modifier>
 	</append>
 </configs>
