@@ -56,6 +56,7 @@ namespace TunnelBoringMod
         private string note = "";
         private XUiC_SimpleButton newBtn, sideBtn, planPrevBtn, planNextBtn, deleteBtn, proposeBtn, routePrevBtn, routeNextBtn, useBtn, surveyBtn;
         private string planSelText = "", routeSelText = "";
+        private XUiV_Sprite swatch;
 
         public TerminalMap(XUiController root, XUi xui, Action closeLaptop)
         {
@@ -101,6 +102,8 @@ namespace TunnelBoringMod
             };
 
             WireMenu();
+            var swatchController = root.GetChildById("sprMapRouteSwatch");
+            swatch = swatchController != null ? swatchController.ViewComponent as XUiV_Sprite : null;
             newBtn = Button("btnMapNew", NewPlanPressed);
             proposeBtn = Button("btnMapPropose", () => Run(() => PlanActions.Propose(xui)));
             routePrevBtn = Button("btnMapRoutePrev", () => RouteStep(-1));
@@ -600,7 +603,7 @@ namespace TunnelBoringMod
             UpdateButtons();
         }
 
-        /// <summary>The buttons follow the state of the plan: what cannot be done now is greyed out, and the selectors say what is selected.</summary>
+        /// <summary>The buttons follow the state of the plan: what cannot be done now is greyed out (and says why when hovered), and the selectors say what is selected.</summary>
         private void UpdateButtons()
         {
             var plan = ProjectRecords.ActivePlan;
@@ -611,26 +614,44 @@ namespace TunnelBoringMod
             var assigned = ready && !started && !string.IsNullOrEmpty(plan.Route);
             var hasRoute = alts > 0 || assigned;
             var flying = PlanActions.FlyingFor(plan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd));
+            var onlyOne = plans > 1 ? "" : plans == 1 ? "There is only one plan." : "There are no plans yet. Press NEW.";
+            var noRoutes = started ? plan.Name + " is already being dug." : assigned ? "The route is chosen. PLAN AGAIN to choose another." : "Press PLAN ROUTE first.";
 
-            Set(newBtn, true, placing != 0 ? "CANCEL" : "NEW");
-            Set(deleteBtn, plan != null, "DELETE");
-            Set(planPrevBtn, plans > 1, null);
-            Set(planNextBtn, plans > 1, null);
-            Set(proposeBtn, ready && !started && placing == 0, alts > 0 || assigned ? "PLAN AGAIN" : "PLAN ROUTE");
-            Set(routePrevBtn, alts > 1, null);
-            Set(routeNextBtn, alts > 1, null);
-            Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE"); // once chosen, only a new PLAN ROUTE brings the choice back
-            Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW");
-            Set(surveyBtn, ready || flying, flying ? "CANCEL SURVEY" : "SURVEY");
+            Set(newBtn, true, placing != 0 ? "CANCEL" : "NEW", placing != 0 ? "Stop placing the point." : "Place the START and then the END of a new plan on the map.", "");
+            Set(deleteBtn, plan != null, "DELETE", "Delete the selected plan with its survey and routes.", "There is no plan to delete.");
+            Set(planPrevBtn, plans > 1, null, "Select the previous plan.", onlyOne);
+            Set(planNextBtn, plans > 1, null, "Select the next plan.", onlyOne);
+            Set(proposeBtn, ready && !started && placing == 0, alts > 0 || assigned ? "PLAN AGAIN" : "PLAN ROUTE",
+                "Work out the fastest, safest, level and richest routes between the START and the END.",
+                placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
+            Set(routePrevBtn, alts > 1, null, "Show the previous route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
+            Set(routeNextBtn, alts > 1, null, "Show the next route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
+            Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE", // once chosen, only a new PLAN ROUTE brings the choice back
+                "Choose the route on show: it goes to the carrier at the START.", placing != 0 ? "Finish placing the point first." : noRoutes);
+            Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW", side ? "Back to the map." : "The route seen from the side, with the ground above it.", "There is no route to show yet. " + noRoutes);
+            Set(surveyBtn, ready || flying, flying ? "CANCEL SURVEY" : "SURVEY",
+                flying ? "Call the survey flight off." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
 
             planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans;
             routeSelText = alts > 0 ? RoutePreview.ActiveName.ToUpper() + "  " + (RoutePreview.Active + 1) + "/" + alts
                 : started ? "BEING DUG"
                 : assigned ? "CHOSEN"
                 : "NO ROUTES";
+
+            // the swatch under the route selector is the colour of the route on show on the map
+            if (swatch != null)
+            {
+                var c = alts > 0 ? (Color)RoutePreview.ColorOf(RoutePreview.ActiveName) : new Color(0.08f, 0.24f, 0.16f, 1f);
+                if (swatch.Color != c)
+                {
+                    swatch.Color = c;
+                }
+            }
+
+            RefreshPadOrder();
         }
 
-        private static void Set(XUiC_SimpleButton b, bool enabled, string text)
+        private static void Set(XUiC_SimpleButton b, bool enabled, string text, string tip, string whyNot)
         {
             if (b == null)
             {
@@ -642,6 +663,109 @@ namespace TunnelBoringMod
             {
                 b.Text = text;
             }
+
+            if (b.Button != null)
+            {
+                b.Tooltip = tip;
+                b.DisabledToolTip = whyNot;
+            }
+        }
+
+        // ---- the gamepad order: top to bottom, left to right, over the buttons that can be pressed now ----
+
+        private int padMask = -1;
+
+        /// <summary>The d-pad moves between the enabled buttons in reading order (rows top to bottom; within a row left to right). Up and down land on the nearest button across in the next row.
+        /// Left of a row's first button is the map picture, and right of the picture is the first button. A greyed-out button is left out, so the pad never stops on it.</summary>
+        private void RefreshPadOrder()
+        {
+            // rows as laid out in windows.xml, with the middle of each button across (in window pixels)
+            var rows = new[]
+            {
+                new[] { planPrevBtn, planNextBtn },
+                new[] { newBtn, deleteBtn },
+                new[] { proposeBtn },
+                new[] { routePrevBtn, routeNextBtn },
+                new[] { useBtn },
+                new[] { sideBtn },
+                new[] { surveyBtn },
+            };
+            var across = new Dictionary<XUiC_SimpleButton, float>
+            {
+                { planPrevBtn, 610 }, { planNextBtn, 748 }, { newBtn, 635 }, { deleteBtn, 722 }, { proposeBtn, 679 },
+                { routePrevBtn, 610 }, { routeNextBtn, 748 }, { useBtn, 679 }, { sideBtn, 679 }, { surveyBtn, 679 },
+            };
+
+            var mask = 0;
+            var bit = 0;
+            foreach (var row in rows)
+            {
+                foreach (var b in row)
+                {
+                    if (b != null && b.Button != null && b.Enabled)
+                    {
+                        mask |= 1 << bit;
+                    }
+
+                    bit++;
+                }
+            }
+
+            if (mask == padMask)
+            {
+                return;
+            }
+
+            padMask = mask;
+            var live = new List<List<XUiC_SimpleButton>>();
+            foreach (var row in rows)
+            {
+                var ok = new List<XUiC_SimpleButton>();
+                foreach (var b in row)
+                {
+                    if (b != null && b.Button != null && b.Enabled)
+                    {
+                        ok.Add(b);
+                    }
+                }
+
+                if (ok.Count > 0)
+                {
+                    live.Add(ok);
+                }
+            }
+
+            var map = viewController != null ? viewController.ViewComponent : null;
+            for (var r = 0; r < live.Count; r++)
+            {
+                for (var i = 0; i < live[r].Count; i++)
+                {
+                    var b = live[r][i].Button;
+                    b.NavLeftTarget = i > 0 ? live[r][i - 1].Button : map;
+                    b.NavRightTarget = i < live[r].Count - 1 ? live[r][i + 1].Button : null;
+                    b.NavUpTarget = r > 0 ? Nearest(live[r - 1], across[live[r][i]], across) : null;     // nothing above: the game's own wrap-around
+                    b.NavDownTarget = r < live.Count - 1 ? Nearest(live[r + 1], across[live[r][i]], across) : null;
+                }
+            }
+
+            if (map != null)
+            {
+                map.NavRightTarget = live.Count > 0 ? live[0][0].Button : null;
+            }
+        }
+
+        private static XUiView Nearest(List<XUiC_SimpleButton> row, float x, Dictionary<XUiC_SimpleButton, float> across)
+        {
+            var best = row[0];
+            foreach (var b in row)
+            {
+                if (Math.Abs(across[b] - x) < Math.Abs(across[best] - x))
+                {
+                    best = b;
+                }
+            }
+
+            return best.Button;
         }
 
         // ---- the side view: the long section of the route on show, drawn by RouteProfile and shown here ----
