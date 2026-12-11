@@ -27,12 +27,14 @@
 .PARAMETER Only      Suite mods to load (TunnelBoringMod, Fieldbook, FieldbookCore, FieldbookSample), e.g. -Only TunnelBoringMod,FieldbookCore
                      for the "TBM without the laptop" check. With -Only, every other junction in <dir>\Mods (the toy mods included) is removed first;
                      -ExtraMods are still added. Without it all four suite mods load and other junctions are left alone.
+.PARAMETER AutoSpawn Skip the "Ready to spawn in the world?" dialog (passes -SkipSpawnButton=true, a game pref the game reads from the command line; GameManager skips the dialog and spawns at once).
 .PARAMETER Extra     Extra game arguments, e.g. -Extra '-logfile','D:\x.log'.
 #>
 param(
     [string]$Sandbox = (Join-Path $env:USERPROFILE 'TbmSandbox'),
     [switch]$Build,
     [switch]$NoContinue,
+    [switch]$AutoSpawn,
     [string[]]$Extra = @(),
     [string[]]$ExtraMods = @(),
     [string[]]$Only = @()
@@ -108,6 +110,7 @@ if (-not ($Extra -contains '-logfile')) {
     New-Item -ItemType Directory -Force $logDir | Out-Null
     $gameArgs += '-logfile', (Join-Path $logDir ('output_log_client__' + (Get-Date -Format 'yyyy-MM-dd__HH-mm-ss') + '.txt'))
 }
+if ($AutoSpawn) { $gameArgs += '-SkipSpawnButton=true' }
 $gameArgs += $Extra
 
 Write-Host "Launching: $exe $($gameArgs -join ' ')"

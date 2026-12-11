@@ -82,6 +82,7 @@ Window layout is XML (mod `Config/XUi_InGame/windows.xml` + `xui.xml` appends) w
   picked up with no copy step. Options: `-Build` (run `dotnet build -c Release` first), `-NoContinue` (stop at the main menu),
   `-ExtraMods <folder>,...` (junction other mods, each folder holding `ModInfo.xml`), `-Sandbox <dir>`, `-Extra <game args>`.
   `-RunAutomation` is stubbed out in the retail build ("Disabled for this build type"), so quick-continue is the only auto-load.
+  `-AutoSpawn` passes `-SkipSpawnButton=true` (a game pref the command line parser accepts), which skips the "Ready to spawn in the world?" dialog (verified 2026-12-11: spawned with no click, log shows `GamePref.SkipSpawnButton = True`).
   Play-tested by the user (2026-12-07).
 
 ## Engine findings (from decompiled Assembly-CSharp, V3.4 b10)
