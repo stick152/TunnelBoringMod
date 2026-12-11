@@ -13,6 +13,7 @@
         <Compile Include="..\Fieldbook\AttackRule.cs" Link="AttackRule.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyCorridor.cs" Link="SurveyCorridor.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyBox.cs" Link="SurveyBox.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\GyroMath.cs" Link="GyroMath.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

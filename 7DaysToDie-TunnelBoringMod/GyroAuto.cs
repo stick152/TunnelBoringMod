@@ -31,24 +31,46 @@ namespace TunnelBoringMod
 
         public const string ModName = "modTbmGyroAutopilot";
 
+        // what each tier of the autopilot mod adds (tier 1: holds the heading and a height above the bare terrain)
+        public const int TierTrees = 2;   // the height look-ahead counts trees and buildings, not just the terrain
+        public const int TierRay = 3;     // the nose ray raises the level for what the heights do not show
+        public const int TierPoint = 4;   // tbm gyro to X Z: flies at a point
+        public const int TierLanding = 5; // takes off from the ground (after checking the run) and lands on a clear flat strip
+
+        // Search: letting down to a low cruise while it looks for a strip it can reach. Emergency: the engine is out (no fuel): a glide to the least damaging place in reach.
+        private enum Mode { Cruise, Search, Landing, Rollout, Emergency }
+        private static Mode mode;
+        private static float searchUntil, nextPlan, glideRatio = 3f, siteScore;
+        private static float reached;
+        private static string planNote = "";
+        private static bool lowFuelSaid, hasSite, simulated; // simulated: tbm gyro engineout, which only cuts the thrust
+        private static readonly string[] Why = { "ground not loaded", "something standing on it", "water", "slope", "trees or buildings on the way in", "too high to reach (letting down)" };
+        private static float landX, landZ, landGround, stillFor; // the touchdown point and the terrain height there, and how long it has been standing still on the roll-out
+
         /// <summary>The autopilot mod is installed in this vehicle (its item value holds the installed mods).</summary>
         public static bool Fitted(EntityVehicle v)
+        {
+            return Tier(v) > 0;
+        }
+
+        /// <summary>The installed autopilot's tier (its quality, 1 to 6), or 0 when there is none.</summary>
+        public static int Tier(EntityVehicle v)
         {
             var mods = v != null && v.vehicle != null && v.vehicle.itemValue != null ? v.vehicle.itemValue.modifications : null;
             if (mods == null)
             {
-                return false;
+                return 0;
             }
 
             foreach (var m in mods)
             {
                 if (m != null && !m.IsEmpty() && m.ItemClass != null && m.ItemClass.GetItemName() == ModName)
                 {
-                    return true;
+                    return Mathf.Clamp((int)m.Quality, 1, 6);
                 }
             }
 
-            return false;
+            return 0;
         }
 
         public const string RadioName = "modFbRadio"; // the laptop's radio module, which also fits the gyrocopter
@@ -80,7 +102,284 @@ namespace TunnelBoringMod
                 return "Autopilot off.";
             }
 
-            return Command(new List<string> { "gyro", "auto" });
+            var gyro = player.AttachedToEntity as EntityVehicle;
+            return Command(new List<string> { "gyro", Tier(gyro) >= TierLanding && OnGround(gyro) ? "takeoff" : "auto" });
+        }
+
+        /// <summary>The land key: start a landing on a clear strip ahead, or give it up and fly on if one is under way.</summary>
+        public static string LandKey(EntityPlayerLocal player)
+        {
+            if (Active && mode == Mode.Emergency)
+            {
+                return "The engine is out: it is gliding to the best place in reach.";
+            }
+
+            if (Active && mode != Mode.Cruise)
+            {
+                mode = Mode.Cruise;
+                cruiseTop = -1f;
+                boost = 0f;
+                return "Landing abandoned: flying on.";
+            }
+
+            return Command(new List<string> { "gyro", "land" });
+        }
+
+        /// <summary>On the ground: the machine's pivot is about a metre above the terrain, and it is not moving fast.</summary>
+        public static bool OnGround(EntityVehicle v)
+        {
+            var world = GameManager.Instance.World;
+            return v.position.y - world.GetHeightAt(v.position.x, v.position.z) < 2.5f && v.vehicle.CurrentForwardVelocity < 0.5f * v.vehicle.VelocityMaxForward;
+        }
+
+        private static Vector2 Ahead(float degrees)
+        {
+            var r = degrees * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Sin(r), Mathf.Cos(r));
+        }
+
+        /// <summary>Null when the way ahead of a take-off run is clear, else what is in it.</summary>
+        private static string CheckRunway(World world, EntityVehicle v, float degrees)
+        {
+            var pos = v.position;
+            var a = Ahead(degrees);
+            var here = world.GetHeightAt(pos.x, pos.z);
+            for (var d = 10f; d <= GyroMath.RunwayLook; d += 10f)
+            {
+                var top = DroneAvoid.Top(world, pos.x + a.x * d, pos.z + a.y * d);
+                if (top - here > GyroMath.TakeoffAllowance(d))
+                {
+                    return "Not enough room to take off: something " + (top - here).ToString("0") + " m high stands " + d.ToString("0") + " m ahead. Turn the nose to a clearer way.";
+                }
+            }
+
+            var flat = new Vector3(a.x, 0f, a.y);
+            RaycastHit hit;
+            if (Physics.Raycast(pos + Vector3.up - Origin.position, flat, out hit, 120f, Mask))
+            {
+                return "Not enough room to take off: something blocks the way " + hit.distance.ToString("0") + " m ahead. Turn the nose to a clearer way.";
+            }
+
+            return null;
+        }
+
+        private static bool Loaded(World world, float x, float z)
+        {
+            return world.GetChunkFromWorldPos(new Vector3i(Mathf.FloorToInt(x), 64, Mathf.FloorToInt(z))) != null;
+        }
+
+        private static bool Wet(World world, float x, float z, float top)
+        {
+            var t = Mathf.FloorToInt(top);
+            return world.IsWater(new Vector3i(Mathf.FloorToInt(x), t, Mathf.FloorToInt(z))) || world.IsWater(new Vector3i(Mathf.FloorToInt(x), t + 1, Mathf.FloorToInt(z)))
+                || world.IsWater(new Vector3i(Mathf.FloorToInt(x), t - 1, Mathf.FloorToInt(z)));
+        }
+
+        /// <summary>The surface at a column (trees, buildings and plants count), and the bare terrain under it. Not loaded: both are the terrain generator's height.</summary>
+        private static bool Column(World world, float x, float z, out float terrain, out float top)
+        {
+            terrain = world.GetHeightAt(x, z);
+            var loaded = Loaded(world, x, z);
+            top = loaded ? world.GetHeight(Mathf.FloorToInt(x), Mathf.FloorToInt(z)) : 0f;
+            if (top <= 0f)
+            {
+                top = terrain;
+            }
+
+            return loaded;
+        }
+
+        /// <summary>Why the strip that starts this far ahead is no good (an index into Why), or -1 when it is clear, flat and dry, the glide path reaches it from here and nothing stands in the way in.</summary>
+        private static int StripReason(World world, Vector3 pos, Vector2 a, float start, bool recheck)
+        {
+            float lo = float.MaxValue, hi = float.MinValue;
+            var side = new Vector2(-a.y, a.x);
+            for (var s = 0f; s <= GyroMath.StripLength; s += 10f)
+            {
+                for (var k = -2; k <= 2; k++)
+                {
+                    var x = pos.x + a.x * (start + s) + side.x * 2.5f * k; // the rotor disc is wider than the wheels: five columns, +-5 m
+                    var z = pos.z + a.y * (start + s) + side.y * 2.5f * k;
+                    float terrain, top;
+                    if (!Column(world, x, z, out terrain, out top))
+                    {
+                        if (start + s > 100f)
+                        {
+                            continue; // too far out to be loaded yet: it is looked at again on the way in
+                        }
+
+                        return 0;
+                    }
+
+                    if (top - terrain > 1.6f)
+                    {
+                        return 1; // the road, not the verge: grass and a kerb are fine, a car, a pole or a tree is not
+                    }
+
+                    if (Wet(world, x, z, top))
+                    {
+                        return 2;
+                    }
+
+                    lo = Mathf.Min(lo, terrain);
+                    hi = Mathf.Max(hi, terrain);
+                }
+            }
+
+            if (hi - lo > 3f)
+            {
+                return 3;
+            }
+
+            var touch = world.GetHeightAt(pos.x + a.x * start, pos.z + a.y * start);
+            for (var s = 15f; s < start - 5f && !recheck; s += 15f)
+            {
+                // what stands on the way in must be cleared by a margin; bare ground only needs a couple of metres (the path is only a few metres up near the strip)
+                var x = pos.x + a.x * s;
+                var z = pos.z + a.y * s;
+                var top = DroneAvoid.Top(world, x, z);
+                var terrain = world.GetHeightAt(x, z);
+                var near = start - s < 20f; // in the last 20 m the path is only a couple of metres up: bare ground is not judged, but nothing may stand there (the rotor is 3 m above the seat)
+                if (near)
+                {
+                    if (top - terrain > 1.6f)
+                    {
+                        return 1;
+                    }
+
+                    continue;
+                }
+
+                var need = top - terrain > 1.6f ? top + GyroMath.Margin : terrain + 2f;
+                if (need > Mathf.Min(pos.y, touch + GyroMath.GlideHeight(start - s)))
+                {
+                    return 4;
+                }
+            }
+
+            return pos.y - touch > GyroMath.GlideHeight(start) + 4f ? 5 : -1;
+        }
+
+        /// <summary>Looks for a strip ahead, a little to each side of the heading too. True when one is found (landX, landZ, landGround and heading are set); else says what stopped it.</summary>
+        private static bool Plan(World world, Vector3 pos, float degrees, out string why)
+        {
+            var counts = new int[Why.Length];
+            reached = 0f;
+            foreach (var off in new[] { 0f, 10f, -10f, 20f, -20f, 35f, -35f })
+            {
+                var a = Ahead(degrees + off);
+                for (var d = GyroMath.MinApproach; d <= GyroMath.MaxSearch; d += 10f)
+                {
+                    if (!Loaded(world, pos.x + a.x * d, pos.z + a.y * d))
+                    {
+                        break; // the loaded ground ends here
+                    }
+
+                    reached = Mathf.Max(reached, d);
+                    var r = StripReason(world, pos, a, d, false);
+                    if (r < 0)
+                    {
+                        landX = pos.x + a.x * d;
+                        landZ = pos.z + a.y * d;
+                        landGround = world.GetHeightAt(landX, landZ);
+                        heading = degrees + off;
+                        why = null;
+                        return true;
+                    }
+
+                    counts[r]++;
+                }
+            }
+
+            var best = 0;
+            for (var i = 1; i < counts.Length; i++)
+            {
+                best = counts[i] > counts[best] ? i : best;
+            }
+
+            why = counts[best] > 0 ? Why[best] : "no loaded ground ahead";
+            planNote = $"loaded to {reached:0} m; unloaded {counts[0]}, standing {counts[1]}, water {counts[2]}, slope {counts[3]}, approach {counts[4]}, high {counts[5]}";
+            return false;
+        }
+
+        /// <summary>Penalty of landing at a spot (a disc of 5 m): bigger is worse. Out of the loaded ground counts as bad.</summary>
+        private static float SitePenalty(World world, float x, float z, float distance)
+        {
+            int unloaded = 0, water = 0, obstacles = 0;
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (var i = -1; i <= 7; i++)
+            {
+                var px = i < 0 ? x : x + Mathf.Cos(i * 0.7854f) * 5f;
+                var pz = i < 0 ? z : z + Mathf.Sin(i * 0.7854f) * 5f;
+                float terrain, top;
+                if (!Column(world, px, pz, out terrain, out top))
+                {
+                    unloaded++;
+                    continue;
+                }
+
+                obstacles += top - terrain > 1.6f ? 1 : 0;
+                water += Wet(world, px, pz, top) ? 1 : 0;
+                lo = Mathf.Min(lo, terrain);
+                hi = Mathf.Max(hi, terrain);
+            }
+
+            return GyroMath.SitePenalty(unloaded, water, obstacles, hi >= lo ? hi - lo : 0f, distance);
+        }
+
+        /// <summary>Engine out: choose the least damaging place the glide can reach (any direction, a turn costs a little), keeping the one it has unless another is clearly better.</summary>
+        private static void PickSite(World world, Vector3 pos, float height, float yaw)
+        {
+            var range = Mathf.Min(GyroMath.EngineOutRange(height, glideRatio), 400f);
+            var bestPen = float.MaxValue;
+            float bx = pos.x, bz = pos.z;
+            for (var deg = 0; deg < 360; deg += 30)
+            {
+                var a = Ahead(deg);
+                var turn = Mathf.Abs(Mathf.DeltaAngle(yaw, deg)) * 0.12f;
+                for (var d = Mathf.Max(30f, height); d <= Mathf.Max(range, 30f); d += 25f) // nearer than the height is overflown: a straight dive does not come down that steeply
+                {
+                    var x = pos.x + a.x * d;
+                    var z = pos.z + a.y * d;
+                    var pen = SitePenalty(world, x, z, d) + turn;
+                    for (var s = 25f; s < d && pen < bestPen; s += 25f)
+                    {
+                        var top = DroneAvoid.Top(world, pos.x + a.x * s, pos.z + a.y * s);
+                        if (top + 2f > pos.y - s / glideRatio)
+                        {
+                            pen += 25f; // it would not clear what is on the way
+                        }
+                    }
+
+                    if (pen < bestPen)
+                    {
+                        bestPen = pen;
+                        bx = x;
+                        bz = z;
+                    }
+                }
+            }
+
+            if (!hasSite || bestPen < siteScore - 4f)
+            {
+                landX = bx;
+                landZ = bz;
+                siteScore = bestPen;
+                hasSite = true;
+            }
+            else
+            {
+                siteScore = SitePenalty(world, landX, landZ, Mathf.Sqrt((landX - pos.x) * (landX - pos.x) + (landZ - pos.z) * (landZ - pos.z)));
+            }
+        }
+
+        private static void EnterEmergency(EntityPlayerLocal player, string why)
+        {
+            mode = Mode.Emergency;
+            hasSite = false;
+            nextPlan = 0f;
+            Tbm.Log.Out("Gyro emergency: " + why);
+            GameManager.ShowTooltip(player, why + ": gliding to the best place to land. Backspace or P takes the controls.");
         }
 
         public static string Command(List<string> p)
@@ -104,6 +403,92 @@ namespace TunnelBoringMod
                 return "This gyrocopter has no autopilot fitted: craft a Gyrocopter Autopilot and install it in a mod slot.";
             }
 
+            if (verb == "takeoff")
+            {
+                if (Tier(gyro) < TierLanding)
+                {
+                    return "Taking off by itself needs an autopilot of tier " + TierLanding + " (this one is tier " + Tier(gyro) + ").";
+                }
+
+                if (!OnGround(gyro))
+                {
+                    return "Already in the air: tbm gyro auto.";
+                }
+
+                var flatYaw = gyro.transform.eulerAngles.y;
+                var blocked = CheckRunway(GameManager.Instance.World, gyro, flatYaw);
+                if (blocked != null)
+                {
+                    return blocked;
+                }
+
+                if (p.Count > 2 && Num(p[2], out var m))
+                {
+                    agl = Mathf.Clamp(m, 8f, 200f);
+                }
+
+                hasPoint = false;
+                heading = flatYaw;
+                Begin(gyro);
+                return "Taking off: " + agl + " m above the ground, heading " + heading.ToString("0") + " deg. Backspace or P ends it.";
+            }
+
+            if (verb == "land")
+            {
+                if (Tier(gyro) < TierLanding)
+                {
+                    return "Landing by itself needs an autopilot of tier " + TierLanding + " (this one is tier " + Tier(gyro) + ").";
+                }
+
+                if (OnGround(gyro))
+                {
+                    return "Already on the ground.";
+                }
+
+                var world = GameManager.Instance.World;
+                var degrees = Active && vehicleId == gyro.entityId ? heading : gyro.transform.eulerAngles.y;
+                hasPoint = false;
+                string why;
+                var ok = Plan(world, gyro.position, degrees, out why);
+                Begin(gyro);
+                if (ok)
+                {
+                    mode = Mode.Landing;
+                    var dist = Mathf.Sqrt((landX - gyro.position.x) * (landX - gyro.position.x) + (landZ - gyro.position.z) * (landZ - gyro.position.z));
+                    return "Landing on a strip " + dist.ToString("0") + " m ahead. Press the land key again to fly on, Backspace or P to take the controls.";
+                }
+
+                heading = degrees;
+                mode = Mode.Search;
+                searchUntil = Time.time + 90f;
+                nextPlan = Time.time + 0.5f;
+                return "No strip to land on yet (" + why + "). Letting down to " + GyroMath.SearchHeight.ToString("0") + " m and looking as it goes; the land key again flies on.";
+            }
+
+            if (verb == "engineout")
+            {
+                if (Tier(gyro) < TierLanding)
+                {
+                    return "The engine-out glide needs an autopilot of tier " + TierLanding + " (this one is tier " + Tier(gyro) + ").";
+                }
+
+                if (OnGround(gyro))
+                {
+                    return "Already on the ground.";
+                }
+
+                if (!Active)
+                {
+                    hasPoint = false;
+                    heading = gyro.transform.eulerAngles.y;
+                    Begin(gyro);
+                }
+
+                EnterEmergency(GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal, "Engine out (test: no thrust, the fuel is not touched)");
+                simulated = true;
+                return "Simulating an engine failure.";
+            }
+
             if (verb == "auto")
             {
                 if (p.Count > 2 && Num(p[2], out var m))
@@ -113,6 +498,10 @@ namespace TunnelBoringMod
 
                 hasPoint = false;
                 heading = gyro.transform.eulerAngles.y;
+            }
+            else if (verb == "to" && Tier(gyro) < TierPoint)
+            {
+                return "Flying to a point needs an autopilot of tier " + TierPoint + " (this one is tier " + Tier(gyro) + ").";
             }
             else if (verb == "to" && p.Count > 3 && Num(p[2], out pointX) && Num(p[3], out pointZ))
             {
@@ -125,15 +514,25 @@ namespace TunnelBoringMod
             }
             else
             {
-                return "Usage: tbm gyro auto [metres above ground] (holds your heading), tbm gyro to X Z [metres] (flies at the point), tbm gyro off.";
+                return "Usage: tbm gyro auto [metres above ground] (holds your heading), tbm gyro to X Z [metres] (flies at the point), tbm gyro takeoff [metres], tbm gyro land, tbm gyro engineout (test), tbm gyro off.";
             }
 
+            Begin(gyro);
+            return "Autopilot on: " + (hasPoint ? "to " + pointX + " " + pointZ : "heading " + heading.ToString("0") + " deg") + ", " + agl + " m above the ground. Backspace or tbm gyro off ends it.";
+        }
+
+        private static void Begin(EntityVehicle gyro)
+        {
             vehicleId = gyro.entityId;
+            mode = Mode.Cruise;
             trim = 0f;
             cruiseTop = -1f;
             boost = 0f;
             nextSample = 0f;
-            return "Autopilot on: " + (hasPoint ? "to " + pointX + " " + pointZ : "heading " + heading.ToString("0") + " deg") + ", " + agl + " m above the ground. Backspace or tbm gyro off ends it.";
+            stillFor = 0f;
+            lowFuelSaid = false;
+            hasSite = false;
+            simulated = false;
         }
 
         private static bool Num(string s, out float v)
@@ -179,6 +578,7 @@ namespace TunnelBoringMod
             }
 
             var world = GameManager.Instance.World;
+            var tier = Tier(v);
             var pos = v.position;
             var fwd = v.transform.forward;
             var rb = v.vehicleRB;
@@ -197,73 +597,234 @@ namespace TunnelBoringMod
                 heading = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
             }
 
-            // the highest ground under the machine and ahead along the heading (a hill is met before it is under the nose)
-            var hr = heading * Mathf.Deg2Rad;
-            var ahead = new Vector2(Mathf.Sin(hr), Mathf.Cos(hr));
-            // the highest top (terrain, trees, buildings) in a stretch from a little behind to 140 m ahead (a climb of 4 m/s at 17 m/s needs the room); it is taken up at once and let down slowly,
-            // so the gap between two trees does not dip the machine into the next one
-            if (Time.time >= nextSample)
+            var dtime = Time.deltaTime;
+            if (tier >= TierLanding && mode != Mode.Emergency && mode != Mode.Rollout && EntityVehicle.VehicleFuelUsageModifier > 0f)
             {
-                nextSample = Time.time + 0.25f;
-                var top = 0f;
-                for (var d = -10; d <= 140; d += 15)
+                if (v.vehicle.GetFuelLevel() <= 0.01f)
                 {
-                    top = Mathf.Max(top, DroneAvoid.Top(world, pos.x + ahead.x * d, pos.z + ahead.y * d));
+                    EnterEmergency(player, "Out of fuel");
                 }
-
-                cruiseTop = cruiseTop < 0f || top > cruiseTop ? top : Mathf.Max(top, cruiseTop - 1.5f * 0.25f);
+                else if (mode == Mode.Cruise && !lowFuelSaid && v.vehicle.GetFuelPercent() < GyroMath.LowFuel)
+                {
+                    lowFuelSaid = true;
+                    mode = Mode.Search;
+                    searchUntil = Time.time + 90f;
+                    nextPlan = 0f;
+                    GameManager.ShowTooltip(player, "Low fuel: looking for a place to land.");
+                }
             }
 
-            ground = cruiseTop;
+            if (mode == Mode.Emergency && Time.time >= nextPlan)
+            {
+                nextPlan = Time.time + 1f;
+                PickSite(world, pos, pos.y - world.GetHeightAt(pos.x, pos.z), yaw);
+            }
 
-            // the nose ray: something in the way ahead that the heights do not show (an overhang, a wire) raises the level until the way is clear
-            var dtime = Time.deltaTime;
-            var blocked = Physics.Raycast(pos - Origin.position, fwd, 45f, Mask);
-            boost = Mathf.Clamp(boost + (blocked ? 12f : -4f) * dtime, 0f, 40f);
+            if (mode == Mode.Emergency && hasSite)
+            {
+                heading = Mathf.Atan2(landX - pos.x, landZ - pos.z) * Mathf.Rad2Deg;
+            }
 
+            var ahead = Ahead(heading);
             var here = world.GetHeightAt(pos.x, pos.z);
             var height = pos.y - here;
             var speed = v.vehicle.CurrentForwardVelocity;
+            var hspeed = new Vector2(vel.x, vel.z).magnitude;
             var grounded = height < 2.5f && speed < 0.5f * v.vehicle.VelocityMaxForward;
+            var pitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+            var pitchRate = -v.transform.InverseTransformDirection(rb.angularVelocity).x * Mathf.Rad2Deg; // nose up is positive
+            float climbWanted, pitchWanted;
+            var blocked = false;
 
-            // pitch: the height error sets a climb rate, the climb rate error a pitch, and the pitch is reached with the nose up / nose down pulses
-            var heightErr = ground + agl + boost - pos.y;
-            if (!grounded && Mathf.Abs(heightErr) < 6f && Mathf.Abs(vel.y) < 1.5f)
+            if (mode == Mode.Cruise || mode == Mode.Search)
             {
-                trim = Mathf.Clamp(trim + heightErr * 0.02f * dtime, -1.5f, 1.5f); // only while near the level and steady: a big error would wind it up
+                if (mode == Mode.Search && Time.time >= nextPlan)
+                {
+                    nextPlan = Time.time + 0.5f;
+                    string why;
+                    if (Plan(world, pos, heading, out why))
+                    {
+                        mode = Mode.Landing;
+                        GameManager.ShowTooltip(player, "Landing on a strip " + Mathf.Sqrt((landX - pos.x) * (landX - pos.x) + (landZ - pos.z) * (landZ - pos.z)).ToString("0") + " m ahead.");
+                    }
+                    else if (Time.time > searchUntil)
+                    {
+                        mode = Mode.Cruise;
+                        GameManager.ShowTooltip(player, "No place to land found (" + why + "): flying on.");
+                    }
+                }
+            }
+
+            if (mode == Mode.Cruise || mode == Mode.Search)
+            {
+                // the highest top (terrain, trees, buildings) in a stretch from a little behind to 140 m ahead (a climb of 4 m/s at 17 m/s needs the room); it is taken up at once and let down slowly,
+                // so the gap between two trees does not dip the machine into the next one
+                if (Time.time >= nextSample)
+                {
+                    nextSample = Time.time + 0.25f;
+                    var top = 0f;
+                    for (var d = -10; d <= 140; d += 15)
+                    {
+                        top = Mathf.Max(top, (tier >= TierTrees ? DroneAvoid.Top(world, pos.x + ahead.x * d, pos.z + ahead.y * d) : world.GetHeightAt(pos.x + ahead.x * d, pos.z + ahead.y * d)));
+                    }
+
+                    cruiseTop = cruiseTop < 0f || top > cruiseTop ? top : Mathf.Max(top, cruiseTop - 1.5f * 0.25f);
+                }
+
+                ground = cruiseTop;
+
+                // the nose ray: something in the way ahead that the heights do not show (an overhang, a wire) raises the level until the way is clear. Cast from above the nose and
+                // only once off the ground, or the run-up itself is "something in the way" (the first take-off log: 21 m of climb asked for on the ground)
+                blocked = tier >= TierRay && height > 4f && Physics.Raycast(pos + Vector3.up * 1.5f - Origin.position, fwd, 45f, Mask);
+                boost = Mathf.Clamp(boost + (blocked ? 12f : -4f) * dtime, 0f, 40f);
+
+                // pitch: the height error sets a climb rate, the climb rate error a pitch, and the pitch is reached with the nose up / nose down pulses
+                var heightErr = ground + (mode == Mode.Search ? Mathf.Min(agl, GyroMath.SearchHeight) : agl) + boost - pos.y;
+                if (!grounded && Mathf.Abs(heightErr) < 6f && Mathf.Abs(vel.y) < 1.5f)
+                {
+                    trim = Mathf.Clamp(trim + heightErr * 0.02f * dtime, -1.5f, 1.5f); // only while near the level and steady: a big error would wind it up
+                }
+                else
+                {
+                    trim -= trim * 0.3f * dtime; // otherwise it bleeds away
+                }
+
+                climbWanted = Mathf.Clamp(heightErr * 0.25f + trim, -4f, 4f);
+                pitchWanted = Mathf.Clamp((climbWanted - vel.y) * 4f, -12f, 18f);
+                input.moveForward = 1f;
+                input.running = v.vehicle.CanTurbo; // true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
+            }
+            else if (mode == Mode.Landing)
+            {
+                // down the glide path to the touchdown point at the slow (non-turbo) speed, sinking no faster than the limit for the height, a little nose up near the ground
+                var dist = (landX - pos.x) * ahead.x + (landZ - pos.z) * ahead.y;
+                if (Time.time >= nextPlan && dist > 25f)
+                {
+                    // the strip is looked at again as it comes into the loaded ground: a building or a car that was not there to see is a reason to give up
+                    nextPlan = Time.time + 0.5f;
+                    var r = StripReason(world, pos, ahead, dist, true);
+                    if (r >= 0 && r <= 3)
+                    {
+                        mode = Mode.Search;
+                        searchUntil = Time.time + 90f;
+                        GameManager.ShowTooltip(player, "The strip is not clear after all (" + Why[r] + "): looking again.");
+                        Tbm.Log.Out("Gyro landing: strip given up, " + Why[r]);
+                    }
+                }
+
+                var path = Mathf.Min(landGround + GyroMath.GlideHeight(dist), pos.y); // never climbs to the path: too high just means a steeper let-down
+                var path0 = path;
+                ground = landGround;
+                path = Mathf.Max(path, path0);
+                climbWanted = Mathf.Clamp((path - pos.y) * 0.25f, -GyroMath.SinkLimit(height), 3f);
+                pitchWanted = Mathf.Clamp((climbWanted - vel.y) * 4f, -12f, 18f);
+                if (height < 4f)
+                {
+                    pitchWanted = Mathf.Max(pitchWanted, 3f);
+                }
+
+                input.moveForward = 1f;
+                input.running = false;
+                if (height < 1.5f)
+                {
+                    mode = Mode.Rollout;
+                    stillFor = 0f;
+                    Tbm.Log.Out($"Gyro landing: touched down at {pos.x:0} {pos.z:0}, {dist:0} m from the mark, speed {hspeed:0.0}, sink {vel.y:0.0}");
+                }
+                else if (dist < -GyroMath.StripLength)
+                {
+                    mode = Mode.Cruise; // overshot the strip: fly on
+                    cruiseTop = -1f;
+                    boost = 0f;
+                    GameManager.ShowTooltip(player, "Missed the strip: flying on.");
+                }
+            }
+            else if (mode == Mode.Emergency)
+            {
+                // no thrust (the prop is dead; the rotor spins from the forward speed alone): nose down to hold a safe speed, nose up in the last metres to take the sink off
+                // the rotor spins from the forward speed, so speed is everything: dive to keep 11 m/s (hard when below 8), and no hard turns when slow. The signed speed is used: going backwards is not "slow enough to pitch up"
+                climbWanted = vel.y;
+                pitchWanted = Mathf.Clamp(-(speed - 11f) * 3f, -25f, 12f);
+                if (speed < 8f && height > 8f)
+                {
+                    pitchWanted = -25f;
+                }
+                else if (height < 10f && speed >= 8f)
+                {
+                    pitchWanted = Mathf.Max(pitchWanted, height < 4f ? 8f : 4f);
+                }
+
+                input.moveForward = 0f;
+                input.running = false;
+                if (vel.y < -1f && speed > 3f)
+                {
+                    glideRatio = Mathf.Lerp(glideRatio, Mathf.Clamp(speed / -vel.y, 1.5f, 10f), 0.3f * dtime); // learn what the glide really is
+                }
+
+                if (height < 1.5f)
+                {
+                    mode = Mode.Rollout;
+                    stillFor = 0f;
+                    Tbm.Log.Out($"Gyro emergency: touched down at {pos.x:0} {pos.z:0}, {Mathf.Sqrt((landX - pos.x) * (landX - pos.x) + (landZ - pos.z) * (landZ - pos.z)):0} m from the site, speed {hspeed:0.0}, sink {vel.y:0.0}");
+                }
             }
             else
             {
-                trim -= trim * 0.3f * dtime; // otherwise it bleeds away
+                // roll-out: no thrust, the brake on (the jump input is the wheel brake on the ground), steering to hold the line; done when it has stood still for a second
+                climbWanted = 0f;
+                pitchWanted = 0f;
+                input.moveForward = 0f;
+                input.running = false;
+                if (hspeed < 0.7f)
+                {
+                    stillFor += dtime;
+                }
+                else
+                {
+                    stillFor = 0f;
+                }
+
+                if (stillFor > 1f)
+                {
+                    Stop("landed");
+                    GameManager.ShowTooltip(player, "Landed.");
+                    return;
+                }
             }
 
-            var climbWanted = Mathf.Clamp(heightErr * 0.25f + trim, -4f, 4f);
-            var pitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
-            var pitchRate = -v.transform.InverseTransformDirection(rb.angularVelocity).x * Mathf.Rad2Deg; // nose up is positive
-            var pitchWanted = Mathf.Clamp((climbWanted - vel.y) * 4f, -12f, 18f);
-            var pitchErr = pitchWanted - pitch - 0.25f * pitchRate;
-
-            input.moveForward = 1f;
-            input.running = v.vehicle.CanTurbo; // true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
-            input.moveStrafe = Mathf.Clamp(Mathf.DeltaAngle(yaw, heading) / 25f, -1f, 1f);
-            input.jump = !grounded && pitchErr > 1f;
-            input.down = !grounded && pitchErr < -1f;
+            input.moveStrafe = Mathf.Clamp(Mathf.DeltaAngle(yaw, heading) / 25f, -1f, 1f) * (mode == Mode.Emergency ? Mathf.Clamp01((speed - 6f) / 4f) : 1f);
+            if (mode == Mode.Rollout)
+            {
+                // the brake is the same input as nose up: held only while the nose is low, or it pitches up on the roll-out (35 degrees in the first landing)
+                var nose = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+                input.jump = nose < 5f;
+                input.down = nose > 8f;
+            }
+            else
+            {
+                var pitchErr = pitchWanted - pitch - 0.25f * pitchRate;
+                var steady = (mode == Mode.Cruise || mode == Mode.Search) && grounded; // the take-off run: no pitch commands until it is moving
+                input.jump = !steady && pitchErr > 1f;
+                input.down = !steady && pitchErr < -1f;
+            }
 
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 1f;
-                Tbm.Log.Out($"Gyro auto: y {pos.y:0.0} top-ahead {ground:0.0} boost {boost:0.0} blocked {blocked} agl {height:0.0} climb {vel.y:0.0}/{climbWanted:0.0} trim {trim:0.00} turbo {input.running} pitch {pitch:0.0}/{pitchWanted:0.0} yaw {yaw:0}/{heading:0} fwdSpeed {speed:0.0} grounded {grounded}");
+                Tbm.Log.Out($"Gyro auto: {mode} tier {tier} site {landX:0} {landZ:0}/{siteScore:0} ratio {glideRatio:0.0} {(mode == Mode.Search ? planNote : "")} y {pos.y:0.0} top-ahead {ground:0.0} boost {boost:0.0} blocked {blocked} agl {height:0.0} climb {vel.y:0.0}/{climbWanted:0.0} trim {trim:0.00} turbo {input.running} pitch {pitch:0.0}/{pitchWanted:0.0} yaw {yaw:0}/{heading:0} fwdSpeed {speed:0.0} grounded {grounded}");
             }
         }
     }
 
-    /// <summary>The key (P, or the controller's D-pad right) in a gyrocopter's driver seat toggles the autopilot. Not X: in the vehicle controls X is pitch up, A is pitch down, Y gets out, B is the inventory, the rest of the D-pad and the bumpers are taken too.</summary>
+    /// <summary>The key (P, or the controller's D-pad right) in a gyrocopter's driver seat toggles the autopilot (from the ground, at tier 5, it takes off); ] (the left stick click) lands it. Every letter key is bound in the game, so the land key is ]. Not X: in the vehicle controls X is pitch up, A is pitch down, Y gets out, B is the inventory, the rest of the D-pad and the bumpers are taken too.</summary>
     [HarmonyPatch(typeof(EntityPlayerLocal), "Update")]
     public static class GyroAutoKeyPatch
     {
         public static void Postfix(EntityPlayerLocal __instance)
         {
-            if (!Input.GetKeyDown(TbmKey.Key) && !InControl.InputManager.ActiveDevice.GetControl(InControl.InputControlType.DPadRight).WasPressed)
+            var toggle = Input.GetKeyDown(TbmKey.Key) || InControl.InputManager.ActiveDevice.GetControl(InControl.InputControlType.DPadRight).WasPressed;
+            var land = Input.GetKeyDown(KeyCode.RightBracket) || InControl.InputManager.ActiveDevice.GetControl(InControl.InputControlType.LeftStickButton).WasPressed; // the only ones free in the vehicle controls
+            if (!toggle && !land)
             {
                 return;
             }
@@ -285,7 +846,7 @@ namespace TunnelBoringMod
                 return; // nothing to say to a plain gyrocopter
             }
 
-            GameManager.ShowTooltip(__instance, GyroAuto.Toggle(__instance));
+            GameManager.ShowTooltip(__instance, land ? GyroAuto.LandKey(__instance) : GyroAuto.Toggle(__instance));
         }
     }
 

@@ -1,0 +1,61 @@
+using System;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// The arithmetic of the gyrocopter's take-off and landing, with no game types so it is unit-tested. Starting numbers from the first take-off log (about 3 s and 30 m of run to
+    /// lift off, climbing 2.4 m/s at 6.8 degrees of pitch at 17.7 m/s) and the vehicle XML (the rotor spins at full rpm from 9 m/s); the landing ones are untried guesses to tune.
+    /// </summary>
+    internal static class GyroMath
+    {
+        public const float GlideSlope = 0.12f;   // metres of height per metre of distance on the final approach (about 7 degrees)
+        public const float SteepSlope = 0.3f;    // the let-down before the final approach (about 17 degrees, about 2.7 m/s at the slow speed)
+        public const float FinalReach = 100f;    // the final approach is the last this many metres
+        public const float MaxSink = 3f;         // the fastest the autopilot lets it sink on purpose, metres a second
+        public const float StripLength = 70f;    // the clear, flat run wanted for touchdown and roll-out
+        public const float MinApproach = 50f;    // the nearest the touchdown point may be: room to settle on the glide path
+        public const float MaxSearch = 300f;     // how far ahead a strip is looked for (the loaded ground ends sooner)
+        public const float Margin = 4f;          // clearance over trees and buildings on the way in
+        public const float RunwayLook = 250f;    // how far ahead a take-off run is checked
+        public const float SearchHeight = 15f;   // the height it lets down to while it looks for a strip
+        public const float LowFuel = 0.1f;       // a tenth of the tank: start looking for a place to land
+
+        /// <summary>Height of the approach path above the touchdown point, this far (metres along the heading) from it: a gentle final glide, steeper before that; nothing below the ground.</summary>
+        public static float GlideHeight(float distance)
+        {
+            var d = Math.Max(distance, 0f);
+            return d <= FinalReach ? d * GlideSlope : FinalReach * GlideSlope + (d - FinalReach) * SteepSlope;
+        }
+
+        /// <summary>The nearest touchdown point (metres ahead) that this height can reach on the approach path.</summary>
+        public static float ReachDistance(float height)
+        {
+            var top = FinalReach * GlideSlope;
+            return height <= top ? Math.Max(height, 0f) / GlideSlope : FinalReach + (height - top) / SteepSlope;
+        }
+
+        /// <summary>The fastest it may sink (metres a second, positive) at this height above the ground: the let-down rate while high, easing to a gentle touch-down.</summary>
+        public static float SinkLimit(float height)
+        {
+            return Math.Min(MaxSink, 0.4f + 0.15f * Math.Max(height, 0f));
+        }
+
+        /// <summary>How far an engine-out glide reaches from this height at this glide ratio (metres on for every metre down), with a margin kept back.</summary>
+        public static float EngineOutRange(float height, float ratio)
+        {
+            return Math.Max(height, 0f) * Math.Max(ratio, 1f) * 0.8f;
+        }
+
+        /// <summary>The penalty of one spot to land on: bigger is worse. Unloaded or water is nearly as bad as it gets; something standing there (tree, building) is bad; a slope is a little; distance is a small tie-break.</summary>
+        public static float SitePenalty(int unloaded, int water, int obstacles, float spread, float distance)
+        {
+            return unloaded * 12f + water * 40f + obstacles * 25f + spread * 4f + distance * 0.03f;
+        }
+
+        /// <summary>How high above the take-off point something this far ahead may be and still be cleared: nothing much for the ground run, then a modest climb gradient.</summary>
+        public static float TakeoffAllowance(float distance)
+        {
+            return distance < 30f ? 2f : 2f + 0.08f * (distance - 30f);
+        }
+    }
+}
