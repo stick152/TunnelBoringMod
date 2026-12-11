@@ -13,6 +13,9 @@ namespace Fieldbook
         /// <summary>1 = as far as the laptop goes; larger is closer.</summary>
         public static float Factor = 1f;
 
+        /// <summary>The pointer was over the terminal map at the last tick (the right stick pans it, so it does not walk then).</summary>
+        public static bool OverMap;
+
         private const float Step = 1.1f;
         private const float WindowW = 720f, WindowH = 606f; // the window's own size (windows.xml), for scaling it about its middle
         private static int heldDir;
@@ -37,27 +40,24 @@ namespace Fieldbook
                 Factor = Mathf.Max(1f, Factor);
             }
 
+            OverMap = overMap;
             var wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f && !overMap)
             {
                 Factor *= wheel > 0f ? Step : 1f / Step;
             }
 
-            // keys and controller: held, they repeat. Up arrow, the right bumper, or the right stick pushed up bring it closer (the stick is the map's own zoom over the map, so not there)
+            // keys and controller: held, they repeat. Down arrow, the right bumper bring it closer
             var dir = 0;
             if (!TextActive())
             {
-                dir += (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
+                dir += (Input.GetKey(KeyCode.DownArrow) ? 1 : 0) - (Input.GetKey(KeyCode.UpArrow) ? 1 : 0);
             }
 
             var pad = InControl.InputManager.ActiveDevice;
             if (pad != null)
             {
                 dir += (pad.RightBumper.IsPressed ? 1 : 0) - (pad.LeftBumper.IsPressed ? 1 : 0);
-                if (!overMap && Mathf.Abs(pad.RightStickY.Value) > 0.6f)
-                {
-                    dir += pad.RightStickY.Value > 0f ? 1 : -1;
-                }
             }
 
             dir = Mathf.Clamp(dir, -1, 1);
@@ -105,7 +105,7 @@ namespace Fieldbook
         }
 
         /// <summary>A text field has the keyboard (the laptop's search box): the arrows belong to it.</summary>
-        private static bool TextActive()
+        internal static bool TextActive()
         {
             var me = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
             var ui = me != null ? LocalPlayerUI.GetUIForPlayer(me) : null;
