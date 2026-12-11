@@ -43,14 +43,12 @@
 										<simplebutton name="btnTab2" depth="3" pos="216,-8" width="98" height="38" caption="SUPPLIES" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab2" />
 										<simplebutton name="btnTab3" depth="3" pos="318,-8" width="98" height="38" caption="PRESETS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab3" />
 										<simplebutton name="btnTab4" depth="3" pos="420,-8" width="98" height="38" caption="HISTORY" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab4" />
-										<simplebutton name="btnTab5" depth="3" pos="522,-8" width="98" height="38" caption="RECORDS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab5" />
 										<sprite name="tabBar0" depth="4" pos="12,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab0}" />
 						<sprite name="tabBar1" depth="4" pos="114,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab1}" />
 										<sprite name="tabBar2" depth="4" pos="216,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab2}" />
 										<sprite name="tabBar3" depth="4" pos="318,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab3}" />
 
 										<sprite name="tabBar4" depth="4" pos="420,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab4}" />
-										<sprite name="tabBar5" depth="4" pos="522,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab5}" />
 
 										<!-- ROUTE: the segment queue and the segment editor -->
 										<rect name="tabRoute" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab0}">
@@ -320,33 +318,6 @@
 											<simplebutton name="btnHNewer" visible="{tbmhlist}" depth="3" pos="12,-364" width="150" height="38" caption="&lt; NEWER" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipHNewer" />
 											<label depth="3" pos="170,-370" width="300" height="30" font_size="22" justify="center" text="{tbmhpage}" visible="{tbmhlist}" />
 											<simplebutton name="btnHOlder" visible="{tbmhlist}" depth="3" pos="478,-364" width="150" height="38" caption="OLDER &gt;" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipHOlder" />
-										</rect>
-
-										<!-- RECORDS: projects, alignments and chainage -->
-										<rect name="tabRecords" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab5}">
-											<label depth="3" pos="14,-6" width="470" height="28" font_size="20" color="176,170,156,255" text="Projects, newest first. Click one to select it." />
-											<label depth="3" pos="400,-6" width="150" height="28" font_size="18" justify="right" text="{tbmrpage}" />
-											<simplebutton name="btnRNewer" depth="3" pos="556,-4" width="32" height="30" caption="&lt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipHNewer" />
-											<simplebutton name="btnROlder" depth="3" pos="594,-4" width="32" height="30" caption="&gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipHOlder" />
-											<rect depth="3" pos="0,-38" width="640" height="56" visible="{tbmrshow0}">
-												<simplebutton name="btnRSel0" depth="3" pos="12,0" width="616" height="56" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRSel" />
-												<label depth="4" pos="22,-28" width="596" height="48" pivot="left" font_size="18" text="{tbmrrow0}" />
-											</rect>
-											<rect depth="3" pos="0,-98" width="640" height="56" visible="{tbmrshow1}">
-												<simplebutton name="btnRSel1" depth="3" pos="12,0" width="616" height="56" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRSel" />
-												<label depth="4" pos="22,-28" width="596" height="48" pivot="left" font_size="18" text="{tbmrrow1}" />
-											</rect>
-											<rect depth="3" pos="0,-158" width="640" height="56" visible="{tbmrshow2}">
-												<simplebutton name="btnRSel2" depth="3" pos="12,0" width="616" height="56" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRSel" />
-												<label depth="4" pos="22,-28" width="596" height="48" pivot="left" font_size="18" text="{tbmrrow2}" />
-											</rect>
-											<sprite depth="2" pos="12,-238" width="616" height="82" sprite="menu_empty" color="25,23,20,255" type="sliced" />
-											<label depth="3" pos="22,-240" width="596" height="78" font_size="16" text="{tbmrdetail}" />
-											<textfield depth="3" name="txtProjectName" pos="12,-324" width="400" height="40" font_size="24" character_limit="40" justify="left" tooltip_key="tbmTipRName" />
-											<simplebutton name="btnRMap" depth="3" pos="432,-324" width="196" height="40" caption="MAP" font_size="22" defaultcolor="96,168,224,255" hovercolor="140,196,236,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRMap" />
-											<simplebutton name="btnRRename" depth="3" pos="12,-372" width="196" height="38" caption="RENAME" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRRename" />
-											<simplebutton name="btnRUse" depth="3" pos="222,-372" width="196" height="38" caption="USE" font_size="22" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRUse" />
-											<simplebutton name="btnRNew" depth="3" pos="432,-372" width="196" height="38" caption="NEW PROJECT" font_size="22" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipRNew" />
 										</rect>
 
 										<!-- status strip and controls, always visible -->
