@@ -92,18 +92,17 @@
 											<simplebutton name="btnAddTurn" depth="3" pos="94,-204" width="78" height="34" caption="+ TURN" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddTurn" />
 											<simplebutton name="btnAddSlope" depth="3" pos="176,-204" width="78" height="34" caption="+ SLOPE" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddSlope" />
 											<simplebutton name="btnAddMan" depth="3" pos="258,-204" width="78" height="34" caption="+ MANHOLE" font_size="15" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" tooltip_key="tbmTipAddMan" />
+											<sprite globalopacitymod="0" depth="5" pos="10,-202" width="82" height="38" sprite="menu_empty3px" color="255,246,214,255" type="sliced" fillcenter="false" visible="{tbmhik0}" />
+											<sprite globalopacitymod="0" depth="5" pos="92,-202" width="82" height="38" sprite="menu_empty3px" color="255,246,214,255" type="sliced" fillcenter="false" visible="{tbmhik1}" />
+											<sprite globalopacitymod="0" depth="5" pos="174,-202" width="82" height="38" sprite="menu_empty3px" color="255,246,214,255" type="sliced" fillcenter="false" visible="{tbmhik2}" />
+											<sprite globalopacitymod="0" depth="5" pos="256,-202" width="82" height="38" sprite="menu_empty3px" color="255,246,214,255" type="sliced" fillcenter="false" visible="{tbmhik3}" />
 										<simplebutton name="btnDel" depth="3" pos="340,-204" width="54" height="34" caption="Delete" font_size="15" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDelete" />
 										<simplebutton name="btnToggle" depth="3" pos="398,-204" width="54" height="34" caption="On/Off" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipToggle" />
 										<simplebutton name="btnUp" depth="3" pos="456,-204" width="54" height="34" caption="Up" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipUp" />
 										<simplebutton name="btnDown" depth="3" pos="514,-204" width="54" height="34" caption="Down" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipDown" />
 										<simplebutton name="btnClearRoute" depth="3" pos="572,-204" width="54" height="34" caption="Clear" font_size="15" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipClearRoute" />
 
-										<!-- selected segment -->
-										<label depth="3" pos="12,-252" width="150" height="30" font_size="24" color="214,160,40,255" text="Type" />
-										<combobox depth="3" name="cbxKind" tooltip_key="tbmTip_cbxKind" pos="170,-250" width="140" height="32" type="ComboBoxList`1[System.String]" values="Go,Turn,Slope,Manhole Up,Manhole Down" value_wrap="true" />
-										<label depth="3" pos="330,-252" width="70" height="30" font_size="24" color="214,160,40,255" text="Step" />
-										<combobox depth="3" name="cbxStep" tooltip_key="tbmTip_cbxStep" pos="400,-250" width="190" height="32" type="ComboBoxList`1[System.String]" values="1,5,10,50,100" value_wrap="true" />
-
+										<!-- selected segment: shown only when a node is chosen -->
 										<rect name="grpGo" depth="3" pos="0,0" width="603" height="400" visible="{tbmgo}">
 											<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Direction" />
 											<combobox depth="3" name="cbxDir" tooltip_key="tbmTip_cbxDir" pos="170,-290" width="300" height="32" type="ComboBoxList`1[System.String]" values="Forward,North,NorthEast,East,SouthEast,South,SouthWest,West,NorthWest" value_wrap="true" />
@@ -111,12 +110,13 @@
 											<combobox depth="3" name="cbxGoLen" tooltip_key="tbmTip_cbxGoLen" pos="170,-330" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="4000" value_increment="1" value_wrap="false" />
 										</rect>
 										<rect name="grpMan" depth="3" pos="0,0" width="603" height="400" visible="{tbmmanhole}">
-											<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Height" visible="false" />
-											<combobox depth="3" name="cbxManLen" tooltip_key="tbmTip_cbxManLen" pos="170,-290" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="300" value_increment="1" value_wrap="false" visible="false" />
-											<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Side" />
-											<combobox depth="3" name="cbxManSide" tooltip_key="tbmTip_cbxManSide" pos="170,-290" width="130" height="32" type="ComboBoxList`1[System.String]" values="Auto,Left,Right" value_wrap="true" />
-											<label depth="3" pos="316,-292" width="80" height="30" font_size="24" color="214,160,40,255" text="Door" />
-											<combobox depth="3" name="cbxManDoor" tooltip_key="tbmTip_cbxManDoor" pos="390,-290" width="200" height="32" type="ComboBoxList`1[System.String]" values="None,Wood,Iron,Steel" value_wrap="true" />
+											<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Direction" />
+												<combobox depth="3" name="cbxManDir" tooltip_key="tbmTip_cbxManDir" pos="170,-290" width="300" height="32" type="ComboBoxList`1[System.String]" values="Up,Down" value_wrap="true" />
+												<combobox depth="3" name="cbxManLen" tooltip_key="tbmTip_cbxManLen" pos="170,-290" width="300" height="32" type="ComboBoxInt" value_min="0" value_max="300" value_increment="1" value_wrap="false" visible="false" />
+												<label depth="3" pos="12,-332" width="150" height="30" font_size="24" color="214,160,40,255" text="Side" />
+											<combobox depth="3" name="cbxManSide" tooltip_key="tbmTip_cbxManSide" pos="170,-330" width="130" height="32" type="ComboBoxList`1[System.String]" values="Auto,Left,Right" value_wrap="true" />
+											<label depth="3" pos="316,-332" width="80" height="30" font_size="24" color="214,160,40,255" text="Door" />
+											<combobox depth="3" name="cbxManDoor" tooltip_key="tbmTip_cbxManDoor" pos="390,-330" width="200" height="32" type="ComboBoxList`1[System.String]" values="None,Wood,Iron,Steel" value_wrap="true" />
 										</rect>
 										<rect name="grpTurn" depth="3" pos="0,0" width="603" height="400" visible="{tbmturn}">
 											<label depth="3" pos="12,-292" width="150" height="30" font_size="24" color="214,160,40,255" text="Side" />

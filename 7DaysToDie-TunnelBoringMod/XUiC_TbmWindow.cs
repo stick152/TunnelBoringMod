@@ -71,7 +71,7 @@ namespace TunnelBoringMod
         private string presetFilter = ""; // narrows Previous and Next to presets whose name or program contains every word
         private bool presetSorted;
         private int presetSel = -1; // index over the built-in presets, then the saved ones; -1 = none chosen
-        private XUiC_ComboBoxList<string> cbxKind, cbxStep, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
+        private XUiC_ComboBoxList<string> cbxManDir, cbxDir, cbxSide, cbxAscend, cbxGrade, cbxManSide, cbxManLining, cbxManDoor;
         private XUiC_ComboBoxInt cbxGoLen, cbxManLen, cbxManHall, cbxAngle, cbxRadius, cbxSlopeLen, cbxSupport, cbxTorch, cbxLining, cbxFrame, cbxSize, cbxTunnel, cbxUndo, cbxSpeed;
         private float tallyAt = -10f;
         private string liveText = "", previewText = "";
@@ -182,8 +182,7 @@ namespace TunnelBoringMod
             sizeMode = MachineSettings.Size; tunnelMode = MachineSettings.Tunnel; frameMode = MachineSettings.Frame;
             liningMode = MachineSettings.Lining; supportEvery = MachineSettings.Support; torchEvery = MachineSettings.Torch; speedPct = MachineSettings.Speed;
 
-            cbxKind = List("cbxKind");
-            cbxStep = List("cbxStep");
+            cbxManDir = List("cbxManDir");
             cbxDir = List("cbxDir");
             cbxSide = List("cbxSide");
             cbxAscend = List("cbxAscend");
@@ -242,15 +241,7 @@ namespace TunnelBoringMod
             cbxManLen.CustomValueFormatter = v => v == 0 ? (draft.Dir == GoDir.ManholeDown ? "to bedrock" : "to the surface") : v + " m";
             cbxSlopeLen.CustomValueFormatter = LenText;
 
-            cbxKind.OnValueChanged += (_, o, n) =>
-            {
-                if (syncing)
-                {
-                    return;
-                }
-
-                Edit(s => ChangeKind(s, cbxKind.SelectedIndex));
-            };
+            cbxManDir.OnValueChanged += (_, o, n) => Edit(s => s.Dir = cbxManDir.SelectedIndex == 1 ? GoDir.ManholeDown : GoDir.Manhole);
             cbxDir.OnValueChanged += (_, o, n) => Edit(s => s.Dir = DirValues[Math.Max(0, cbxDir.SelectedIndex)]);
             cbxSide.OnValueChanged += (_, o, n) => Edit(s => s.Left = cbxSide.SelectedIndex == 0);
             cbxAscend.OnValueChanged += (_, o, n) => Edit(s => s.Ascend = cbxAscend.SelectedIndex == 1);
@@ -269,7 +260,6 @@ namespace TunnelBoringMod
             cbxAngle.OnValueChanged += (_, o, n) => Edit(s => s.Angle = (int)cbxAngle.Value);
             cbxRadius.OnValueChanged += (_, o, n) => Edit(s => s.Radius = (int)cbxRadius.Value);
             cbxGrade.OnValueChanged += (_, o, n) => Edit(s => { var was = s.Run; s.Rise = 1; s.Run = BoreProgram.GradeRuns[Math.Max(0, cbxGrade.SelectedIndex)]; if (s.Length == was) { s.Length = s.Run; } });
-            cbxStep.OnValueChanged += (_, o, n) => ApplyStep();
 
             levelsPanel = GetChildByType<XUiC_TbmShaftPanel>(); // null in a layout without the levels page
             if (levelsPanel != null)
@@ -984,6 +974,11 @@ namespace TunnelBoringMod
             if (segs.Count == 0)
             {
                 check = "Queue is empty";
+                if (status.StartsWith("Invalid"))
+                {
+                    status = "";
+                }
+
                 return;
             }
 
@@ -993,6 +988,10 @@ namespace TunnelBoringMod
             if (check.StartsWith("Invalid"))
             {
                 status = check; // the status line is always visible; the check text is only on one tab
+            }
+            else if (status.StartsWith("Invalid"))
+            {
+                status = ""; // the problem was fixed by this edit
             }
         }
 
@@ -1312,11 +1311,7 @@ namespace TunnelBoringMod
         }
         private void ApplyStep()
         {
-            long step;
-            if (!long.TryParse(cbxStep.Value, out step) || step < 1)
-            {
-                step = 1;
-            }
+            const long step = 1;
 
             cbxGoLen.incrementSize = step;
             cbxManLen.incrementSize = step;
@@ -1324,6 +1319,9 @@ namespace TunnelBoringMod
         }
 
         // ---- view ----
+
+        /// <summary>A node of the route is chosen, so its controls show (with none, only the + buttons).</summary>
+        private bool Picked => sel >= 0 && sel < segs.Count;
 
         private Segment Current
         {
@@ -1334,13 +1332,13 @@ namespace TunnelBoringMod
         {
             var s = Current;
             syncing = true;
-            cbxKind.SelectedIndex = KindIndex(s);
             switch (s.Kind)
             {
                 case SegmentKind.Go:
                     cbxDir.SelectedIndex = Math.Max(0, Array.IndexOf(DirValues, s.Dir));
                     if (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)
                     {
+                        cbxManDir.SelectedIndex = s.Dir == GoDir.ManholeDown ? 1 : 0;
                         cbxManLen.Value = s.Length;
                         cbxManLen.UpdateLabel(); // the text depends on the direction, not just the value
                         cbxManSide.SelectedIndex = s.ManSide;
@@ -1640,17 +1638,24 @@ namespace TunnelBoringMod
                     var allRows = HistRows();
                     value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No work orders yet" : "Page " + (histPage + 1) + " of " + Math.Max(1, (allRows.Count + HistRowsPerPage - 1) / HistRowsPerPage) + "   " + allRows.Count + " work orders, " + HistNetMetres(allRows) + " m net";
                     return true;
+                case "tbmhik0":
+                case "tbmhik1":
+                case "tbmhik2":
+                case "tbmhik3":
+                    // outline on the + button of the chosen node's kind (both manhole directions share the fourth button)
+                    value = Picked && Math.Min(KindIndex(s), 3) == bindingName[bindingName.Length - 1] - '0' ? "true" : "false";
+                    return true;
                 case "tbmgo":
-                    value = (s != null && s.Kind == SegmentKind.Go && s.Dir != GoDir.Manhole && s.Dir != GoDir.ManholeDown) ? "true" : "false";
+                    value = (Picked && s.Kind == SegmentKind.Go && s.Dir != GoDir.Manhole && s.Dir != GoDir.ManholeDown) ? "true" : "false";
                     return true;
                 case "tbmmanhole":
-                    value = (s != null && s.Kind == SegmentKind.Go && (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)) ? "true" : "false";
+                    value = (Picked && s.Kind == SegmentKind.Go && (s.Dir == GoDir.Manhole || s.Dir == GoDir.ManholeDown)) ? "true" : "false";
                     return true;
                 case "tbmturn":
-                    value = (s != null && s.Kind == SegmentKind.Turn) ? "true" : "false";
+                    value = (Picked && s.Kind == SegmentKind.Turn) ? "true" : "false";
                     return true;
                 case "tbmslope":
-                    value = (s != null && s.Kind == SegmentKind.Slope) ? "true" : "false";
+                    value = (Picked && s.Kind == SegmentKind.Slope) ? "true" : "false";
                     return true;
             }
 
