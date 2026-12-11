@@ -28,15 +28,17 @@ namespace TunnelBoringMod
         {
             public double Hazard, Turn, Slope, OreOn;
             public int Cover, Radius;
+            public double Line;  // cost per metre of path for each metre it is off the plan's line (keeps the route on it)
+            public int Band;     // how far off the line it may go at all (0: anywhere the survey reached)
         }
 
         private static Settings For(int mode)
         {
             switch (mode)
             {
-                case 1: return new Settings { Hazard = 3.0, Turn = 60, Slope = 12, Cover = 6, Radius = 6, OreOn = 0 };       // safest
-                case 3: return new Settings { Hazard = 1.0, Turn = 30, Slope = 3, Cover = 3, Radius = 4, OreOn = 1 };        // richest
-                default: return new Settings { Hazard = 0.4, Turn = 40, Slope = 2, Cover = 3, Radius = 4, OreOn = 0 };       // fastest
+                case 1: return new Settings { Hazard = 3.0, Turn = 60, Slope = 12, Cover = 6, Radius = 6, OreOn = 0, Line = 0.03, Band = 96 };       // safest
+                case 3: return new Settings { Hazard = 1.0, Turn = 30, Slope = 3, Cover = 3, Radius = 4, OreOn = 1, Line = 0, Band = 0 };        // richest: free to wander to the ore anywhere the survey reached
+                default: return new Settings { Hazard = 0.4, Turn = 40, Slope = 2, Cover = 3, Radius = 4, OreOn = 0, Line = 0.03, Band = 96 };       // fastest
             }
         }
 
@@ -129,6 +131,16 @@ namespace TunnelBoringMod
             public int[] Parent;
             public bool[] Closed;
             public int EndX, EndZ, StartX, StartZ;
+            public SurveyCorridor Line;  // the corridor along the plan line: how far off it a point is
+            public ISurveyArea Area;     // the ground the route may use (the survey's)
+
+            /// <summary>Metres off the plan's line (either side).</summary>
+            public double Off(double x, double z)
+            {
+                double a, t;
+                Line.ToLine(x + 0.5, z + 0.5, out a, out t);
+                return Math.Abs(t);
+            }
 
             public int X(int i) { return StartX + S * (i + I0); }
             public int Z(int j) { return StartZ + S * (j + J0); }
@@ -165,6 +177,11 @@ namespace TunnelBoringMod
             {
                 var len = (h & 1) == 0 ? S : Diagonal;
                 var cost = len + (rise != 0 ? P.Slope : 0);
+                if (P.Line > 0)
+                {
+                    cost += P.Line * Off(X(i) + S * Dx[h] * 0.5, Z(j) + S * Dz[h] * 0.5) * len;
+                }
+
                 if (scored)
                 {
                     double x0 = X(i), z0 = Z(j);
@@ -196,6 +213,11 @@ namespace TunnelBoringMod
             {
                 var len = S * Math.PI / 2.0;
                 var cost = len;
+                if (P.Line > 0)
+                {
+                    cost += P.Line * Off(X(i) + S * Math.Sin(Math.PI / 4) * Dx[h] + S * (1 - Math.Cos(Math.PI / 4)) * Dx[h2], Z(j) + S * Math.Sin(Math.PI / 4) * Dz[h] + S * (1 - Math.Cos(Math.PI / 4)) * Dz[h2]) * len;
+                }
+
                 if (scored)
                 {
                     double x0 = X(i), z0 = Z(j);
@@ -318,19 +340,11 @@ namespace TunnelBoringMod
             q.Weight = q.P.OreOn > 0 ? 0.1 : 1.0;
             BlockCache.Clear();
 
-            // the lattice covers the survey's box, or the plan's own box with room round it
+            // the lattice covers the corridor of the plan's line: the survey's, or (before a survey) a narrow one; the fastest and safest routes keep to a band of it
+            q.Line = new SurveyCorridor(plan.Start.x + 0.5, plan.Start.z + 0.5, plan.End.x + 0.5, plan.End.z + 0.5, 112, 1);
+            q.Area = scored ? Survey.AreaOf(plan) : q.Line;
             int minX, maxX, minZ, maxZ;
-            if (scored)
-            {
-                Survey.Box(plan, out minX, out maxX, out minZ, out maxZ);
-            }
-            else
-            {
-                minX = Math.Min(plan.Start.x, plan.End.x) - 64;
-                maxX = Math.Max(plan.Start.x, plan.End.x) + 64;
-                minZ = Math.Min(plan.Start.z, plan.End.z) - 64;
-                maxZ = Math.Max(plan.Start.z, plan.End.z) + 64;
-            }
+            Survey.Box(q.Area, out minX, out maxX, out minZ, out maxZ);
 
             q.I0 = (int)Math.Floor((minX - plan.Start.x) / (double)S);
             q.J0 = (int)Math.Floor((minZ - plan.Start.z) / (double)S);
@@ -347,7 +361,12 @@ namespace TunnelBoringMod
             {
                 for (var j = 0; j < q.Nj; j++)
                 {
-                    var g = GroundAround(world, q.X(i), q.Z(j));
+                    var g = int.MinValue; // off the corridor, or beyond the band the route may stray to, is out of bounds
+                    if (q.Area.Contains(q.X(i) + 0.5, q.Z(j) + 0.5, 0) && (q.P.Band == 0 || q.Off(q.X(i), q.Z(j)) <= q.P.Band))
+                    {
+                        g = GroundAround(world, q.X(i), q.Z(j));
+                    }
+
                     q.Ground[i * q.Nj + j] = g;
                     top = Math.Max(top, g);
                 }

@@ -1811,17 +1811,19 @@ namespace TunnelBoringMod
                 }
             }
 
-            // the survey region (as on the game map): its blue box, and during a flight the lanes, read so far bright and to come dim, with where the survey is now
+            // the survey region (as on the game map): its blue outline, and during a flight the lanes, read so far bright and to come dim, with where the survey is now
             var boxPlan = Survey.Has || SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId && p.HasEnd) : null;
             if (boxPlan != null)
             {
-                int bx0, bx1, bz0, bz1;
-                Survey.Box(boxPlan, out bx0, out bx1, out bz0, out bz1);
+                var xs = new double[4];
+                var zs = new double[4];
+                Survey.AreaOf(boxPlan).Corners(xs, zs);
                 var edge = new Color32(120, 200, 255, 255);
-                Line(bx0, bz0, bx1, bz0, ox, oz, edge, 0);
-                Line(bx1, bz0, bx1, bz1, ox, oz, edge, 0);
-                Line(bx1, bz1, bx0, bz1, ox, oz, edge, 0);
-                Line(bx0, bz1, bx0, bz0, ox, oz, edge, 0);
+                for (var k = 0; k < 4; k++)
+                {
+                    Line((float)xs[k], (float)zs[k], (float)xs[(k + 1) % 4], (float)zs[(k + 1) % 4], ox, oz, edge, 0);
+                }
+
                 if (SurveyFlight.Flying)
                 {
                     var length = Survey.PathLength;

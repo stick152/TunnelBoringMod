@@ -225,8 +225,9 @@ namespace TunnelBoringMod
             return Covered.Contains(Key(x >> 4, z >> 4));
         }
 
-        // the region: the box between START and END with a margin (whole chunks), read in lanes (flown one way, then back the other)
-        public const int Margin = 30;
+        // the region: by Pattern, a corridor along the line from START to END (whole chunks), read in passes: out along one side of the line, back along the other
+        public static int SideLanes = 2;  // lanes either side of the line (corridor pattern)
+        public static int Pattern;        // 0 corridor along the line, 1 box round START and END
 
         /// <summary>The width of a lane: what the map reveals either side of the player, less a little so that lanes overlap.</summary>
         public static int LaneWidth = 48;
@@ -247,11 +248,53 @@ namespace TunnelBoringMod
             // wherever the line falls in its chunk. Lanes 112 m apart (7 chunks) therefore leave no strip unrevealed and overlap by a chunk or so. The view distance must load that much.
             return Math.Max(48, Math.Min(112, 2 * (view - 2) * 16));
         }
-        private static bool alongX;
-        private static int lo0, lo1;                 // box start along the lane axis, across it
-        private static double laneLen, across;       // box extent along the lanes, across them
-        private static bool flipAlong, flipAcross;   // lanes begin at the end of the box nearest START
-        private static int lanes = 1;
+
+        private static ISurveyArea flown; // the area of the survey being flown (Begin)
+
+        /// <summary>The corridor along the plan's line, with the lane width and lanes now (the survey area when the pattern is the corridor).</summary>
+        public static SurveyCorridor CorridorOf(Plan plan)
+        {
+            return new SurveyCorridor(plan.Start.x + 0.5, plan.Start.z + 0.5, plan.End.x + 0.5, plan.End.z + 0.5, LaneWidthNow(), SideLanes);
+        }
+
+        /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END.</summary>
+        public static ISurveyArea AreaOf(Plan plan)
+        {
+            if (Pattern == 1)
+            {
+                return new SurveyBox(plan.Start.x, plan.Start.z, plan.End.x, plan.End.z, LaneWidthNow());
+            }
+
+            return CorridorOf(plan);
+        }
+
+        /// <summary>The chunks of a corridor: those whose middle is in it.</summary>
+        private static IEnumerable<KeyValuePair<int, int>> ChunksOf(ISurveyArea c)
+        {
+            int minX, maxX, minZ, maxZ;
+            Box(c, out minX, out maxX, out minZ, out maxZ);
+            for (var cx = minX >> 4; cx <= maxX >> 4; cx++)
+            {
+                for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
+                {
+                    if (c.Contains(cx * 16 + 8, cz * 16 + 8, 8))
+                    {
+                        yield return new KeyValuePair<int, int>(cx, cz);
+                    }
+                }
+            }
+        }
+
+        public static void Box(ISurveyArea c, out int minX, out int maxX, out int minZ, out int maxZ)
+        {
+            var xs = new double[4];
+            var zs = new double[4];
+            c.Corners(xs, zs);
+            minX = ((int)Math.Floor(Math.Min(Math.Min(xs[0], xs[1]), Math.Min(xs[2], xs[3]))) >> 4) << 4;
+            maxX = (((int)Math.Ceiling(Math.Max(Math.Max(xs[0], xs[1]), Math.Max(xs[2], xs[3]))) >> 4) << 4) + 15;
+            minZ = ((int)Math.Floor(Math.Min(Math.Min(zs[0], zs[1]), Math.Min(zs[2], zs[3]))) >> 4) << 4;
+            maxZ = (((int)Math.Ceiling(Math.Max(Math.Max(zs[0], zs[1]), Math.Max(zs[2], zs[3]))) >> 4) << 4) + 15;
+        }
 
         /// <summary>For the flight's log line: chunks still to read, chunks tried and waiting for the game to load them.</summary>
         public static void Progress(out int left, out int waiting)
@@ -268,68 +311,49 @@ namespace TunnelBoringMod
             waiting = missed.Count;
         }
 
-        public static double PathLength { get { return lanes * (laneLen + LaneWidth) - LaneWidth; } }
+        public static double PathLength { get { return flown != null ? flown.PathLength : 0; } }
 
-        /// <summary>Where the path is after this much of it: the middle of a lane, or on the way across to the next.</summary>
+        /// <summary>Where the path is after this much of it.</summary>
         public static void PathPoint(double arc, out double x, out double z)
         {
-            arc = Math.Max(0, Math.Min(arc, PathLength));
-            var k = (int)Math.Min(lanes - 1, Math.Floor(arc / (laneLen + LaneWidth)));
-            var t = arc - k * (laneLen + LaneWidth);
-            var forward = k % 2 == 0;
-            double p, q = Math.Min(across, (k + 0.5) * LaneWidth);
-            if (t <= laneLen)
+            if (flown == null)
             {
-                p = forward ? t : laneLen - t;
-            }
-            else
-            {
-                p = forward ? laneLen : 0;
-                q = Math.Min(across, (k + 0.5) * LaneWidth + (t - laneLen));
+                x = z = 0;
+                return;
             }
 
-            p = flipAlong ? laneLen - p : p;
-            q = flipAcross ? across - q : q;
-            if (alongX)
-            {
-                x = lo0 + p;
-                z = lo1 + q;
-            }
-            else
-            {
-                x = lo1 + q;
-                z = lo0 + p;
-            }
+            flown.PathPoint(arc, out x, out z);
         }
 
-        /// <summary>The box a survey of this plan covers: START to END with the margin all round, out to whole chunks.</summary>
+        /// <summary>The corners of the corridor of the survey being flown or last flown, for drawing; false when there is none.</summary>
+        public static bool CorridorCorners(double[] xs, double[] zs)
+        {
+            if (flown == null)
+            {
+                return false;
+            }
+
+            flown.Corners(xs, zs);
+            return true;
+        }
+
+        /// <summary>The box round a survey of this plan's corridor, in whole chunks (what the route search lays its lattice over).</summary>
         public static void Box(Plan plan, out int minX, out int maxX, out int minZ, out int maxZ)
         {
-            minX = ((Math.Min(plan.Start.x, plan.End.x) - Margin) >> 4) << 4;
-            maxX = (((Math.Max(plan.Start.x, plan.End.x) + Margin) >> 4) << 4) + 15;
-            minZ = ((Math.Min(plan.Start.z, plan.End.z) - Margin) >> 4) << 4;
-            maxZ = (((Math.Max(plan.Start.z, plan.End.z) + Margin) >> 4) << 4) + 15;
+            Box(AreaOf(plan), out minX, out maxX, out minZ, out maxZ);
         }
 
-        /// <summary>Chunks of the plan's box, and how many of them are not covered yet by the survey that is loaded for it.</summary>
+        /// <summary>Chunks of the plan's corridor, and how many of them are not covered yet by the survey that is loaded for it.</summary>
         public static void Chunks(Plan plan, out int total, out int missing)
         {
-            int minX, maxX, minZ, maxZ;
-            Box(plan, out minX, out maxX, out minZ, out maxZ);
-            total = ((maxX - minX + 1) >> 4) * ((maxZ - minZ + 1) >> 4);
-            missing = total;
-            if (Has && PlanId == plan.Id)
+            total = missing = 0;
+            var loaded = Has && PlanId == plan.Id;
+            foreach (var c in ChunksOf(AreaOf(plan)))
             {
-                missing = 0;
-                for (var cx = minX >> 4; cx <= maxX >> 4; cx++)
+                total++;
+                if (!loaded || !Covered.Contains(Key(c.Key, c.Value)))
                 {
-                    for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
-                    {
-                        if (!Covered.Contains(Key(cx, cz)))
-                        {
-                            missing++;
-                        }
-                    }
+                    missing++;
                 }
             }
         }
@@ -375,7 +399,7 @@ namespace TunnelBoringMod
             return text;
         }
 
-        /// <summary>Set up a read of the box between the plan's START and END, with a margin all round (null), or say why not. When part of it is already surveyed, only the rest is read.</summary>
+        /// <summary>Set up a read of the corridor along the plan's line from START to END (null), or say why not. When part of it is already surveyed, only the rest is read.</summary>
         public static string Begin(Plan plan, int tier)
         {
             var world = GameManager.Instance.World;
@@ -411,41 +435,23 @@ namespace TunnelBoringMod
             scan = 0;
             missed.Clear();
 
-            int minX, maxX, minZ, maxZ;
-            Box(plan, out minX, out maxX, out minZ, out maxZ);
-            alongX = maxX - minX >= maxZ - minZ;
-            lo0 = alongX ? minX : minZ;
-            lo1 = alongX ? minZ : minX;
-            laneLen = (alongX ? maxX - minX : maxZ - minZ) + 1;
-            across = (alongX ? maxZ - minZ : maxX - minX) + 1;
             LaneWidth = LaneWidthNow();
-            lanes = Math.Max(1, (int)Math.Ceiling(across / LaneWidth));
-            var startAlong = (alongX ? plan.Start.x : plan.Start.z) - lo0;
-            var startAcross = (alongX ? plan.Start.z : plan.Start.x) - lo1;
-            flipAlong = startAlong > laneLen / 2;
-            flipAcross = startAcross > across / 2;
-
-            for (var cx = minX >> 4; cx <= maxX >> 4; cx++)
+            flown = AreaOf(plan);
+            var region = 0;
+            foreach (var c in ChunksOf(flown))
             {
-                for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
+                region++;
+                var done = Covered.Contains(Key(c.Key, c.Value));
+                if (done && !groundPass)
                 {
-                    var done = Covered.Contains(Key(cx, cz));
-                    if (done && !groundPass)
-                    {
-                        continue;
-                    }
-
-                    double p = (alongX ? cx : cz) * 16 + 8 - lo0;
-                    double q = (alongX ? cz : cx) * 16 + 8 - lo1;
-                    p = flipAlong ? laneLen - p : p;
-                    q = flipAcross ? across - q : q;
-                    var k = Math.Min(lanes - 1, (int)(q / LaneWidth));
-                    pending.Add(new Pending { Cx = cx, Cz = cz, GroundOnly = done, Along = k * (laneLen + LaneWidth) + (k % 2 == 0 ? p : laneLen - p) });
+                    continue;
                 }
+
+                pending.Add(new Pending { Cx = c.Key, Cz = c.Value, GroundOnly = done, Along = flown.ArcOf(c.Key * 16 + 8, c.Value * 16 + 8) });
             }
 
             pending.Sort((m, n) => m.Along.CompareTo(n.Along));
-            Columns = (maxX - minX + 1) * (maxZ - minZ + 1);
+            Columns = region * 256;
             Unreadable = pending.Count * 256;
             return null;
         }

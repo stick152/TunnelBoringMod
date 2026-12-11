@@ -23,6 +23,8 @@ namespace TunnelBoringMod
             });
             host.Setting("cbxCost", v => v == 0 ? "free" : "paper and gunpowder", () => Survey.Charge ? 1 : 0, v => Survey.Charge = v != 0);
             host.Setting("cbxTier", v => v == 1 ? "basic (voids, structures)" : "deep (adds water and ore)", () => Survey.AvailableTier, v => Survey.AvailableTier = v);
+            host.Setting("cbxPattern", v => v == 0 ? "corridor along the plan line" : "box round START and END", () => Survey.Pattern, v => Survey.Pattern = Mathf.Clamp(v, 0, 1));
+            host.Setting("cbxLanes", v => v + (v == 1 ? " lane" : " lanes") + " each side of the line, corridor only (" + (2 * v) + " passes)", () => Survey.SideLanes, v => Survey.SideLanes = Mathf.Clamp(v, 1, 4));
             btnOre = (XUiC_SimpleButton)host.Controller.GetChildById("btnOre");
 
             surveyRows = new RowList(host.Controller, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>

@@ -267,6 +267,10 @@
 					<combobox depth="4" name="cbxCost" pos="176,-57" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-88" width="170" height="28" font_size="19" text="Deepest survey" />
 					<combobox depth="4" name="cbxTier" pos="176,-87" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-118" width="170" height="28" font_size="19" text="Survey type" />
+					<combobox depth="4" name="cbxPattern" pos="176,-117" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-148" width="170" height="28" font_size="19" text="Lanes each side" />
+					<combobox depth="4" name="cbxLanes" pos="176,-147" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="4" value_increment="1" value_wrap="true" />
 				</rect>
 			</rect>
 		</window>
