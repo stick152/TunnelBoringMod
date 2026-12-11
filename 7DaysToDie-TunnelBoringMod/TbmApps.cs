@@ -5,7 +5,7 @@ namespace TunnelBoringMod
     /// <summary>The laptop apps TBM brings, with what they do when something asks the laptop to open them. Registered from InitMod.</summary>
     internal static class TbmApps
     {
-        public static readonly LaptopApp Plans = new LaptopApp("plans", "PLANS", "PLANS", 720f, 544f, false) { Software = "tbmSoftware", Icon = "ui_game_symbol_quest", WindowName = "windowTbmPlans", GroupName = "tbmPlans" };
+        public static readonly LaptopApp Plans = new LaptopApp("plans", "PROJECTS", "PROJECTS", 720f, 544f, false) { Software = "tbmSoftware", Icon = "ui_game_symbol_quest", WindowName = "windowTbmPlans", GroupName = "tbmPlans" };
         public static readonly LaptopApp Carriers = new LaptopApp("carriers", "CARRIERS", "CARRIERS", 880f, 704f, true) { Software = "tbmSoftware", Icon = "ui_game_symbol_minibike", WindowName = "windowTbmCarriers", GroupName = "tbmCarriers" };
         public static readonly LaptopApp Drones = new LaptopApp("drones", "DRONES", "DRONES", 720f, 544f, false) { Software = "tbmSoftware", Icon = "ui_game_symbol_drone", WindowName = "windowTbmDrones", GroupName = "tbmDrones" };
         public static readonly LaptopApp Surveys = new LaptopApp("surveys", "SURVEYS", "SURVEYS", 720f, 544f, false) { Software = "tbmSoftware", Icon = "ui_game_symbol_search", WindowName = "windowTbmSurveys", GroupName = "tbmSurveys" };

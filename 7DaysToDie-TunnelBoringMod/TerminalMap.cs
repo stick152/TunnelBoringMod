@@ -138,7 +138,7 @@ namespace TunnelBoringMod
             RefreshSide();
         }
 
-        /// <summary>The next click on the map sets the START of a new plan (the Plans app uses it).</summary>
+        /// <summary>The next click on the map sets the START of a new plan (the Projects app uses it).</summary>
         public void BeginNewPlan()
         {
             NewPlanPressed();

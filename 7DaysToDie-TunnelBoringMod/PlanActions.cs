@@ -3,7 +3,7 @@ using Audio;
 
 namespace TunnelBoringMod
 {
-    /// <summary>What a plan can be told to do (route it, send it to a carrier, survey it), whichever surface asks: the terminal map, the Plans and Surveys apps.</summary>
+    /// <summary>What a plan can be told to do (route it, send it to a carrier, survey it), whichever surface asks: the terminal map, the Projects and Surveys apps.</summary>
     internal static class PlanActions
     {
         /// <summary>USE ROUTE: the proposal on show becomes the queue of the carrier standing at the plan's START, ready to Start from the TBM window.</summary>

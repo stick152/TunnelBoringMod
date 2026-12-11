@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace TunnelBoringMod
 {
-    /// <summary>The Plans app of the laptop: one tree of projects, their plans and the routes dug along them; the name field, and the buttons that rename, delete, move the ends of, route and survey the chosen row.</summary>
-    internal sealed class PlansApp : LaptopAppUi
+    /// <summary>The Projects app of the laptop: one tree of projects, their plans and the routes dug along them; the name field, and the buttons that rename, delete, move the ends of, route and survey the chosen row.</summary>
+    internal sealed class ProjectsApp : LaptopAppUi
     {
         private RowList planRows;
         private XUiC_TextInput txtPlanName;
@@ -60,9 +60,9 @@ namespace TunnelBoringMod
             return MapApp.ShowAt(x, z, extent);
         }
 
-        private static PlansApp active;
+        private static ProjectsApp active;
 
-        /// <summary>Reload the Plans app's rows, name field and captions (after something else changes a plan).</summary>
+        /// <summary>Reload the Projects app's rows, name field and captions (after something else changes a plan).</summary>
         public static void RereadActive()
         {
             if (active != null)
@@ -236,7 +236,7 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>After a change in the Plans app: reload the rows, the name field, the captions.</summary>
+        /// <summary>After a change in the Projects app: reload the rows, the name field, the captions.</summary>
         public void Reread()
         {
             namedPlan = null;
@@ -459,7 +459,7 @@ namespace TunnelBoringMod
             return "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
         }
 
-        /// <summary>The rows of the Plans app: one per plan.</summary>
+        /// <summary>The rows of the Projects app: one per plan.</summary>
         private static List<RowList.Row> PlanRows()
         {
             return ProjectRecords.Plans.ConvertAll(p => new RowList.Row { Text = PlanLine(p), Progress = -1f });

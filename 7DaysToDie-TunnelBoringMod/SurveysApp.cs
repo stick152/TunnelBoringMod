@@ -49,7 +49,7 @@ namespace TunnelBoringMod
                     Survey.Forget(plan);
                     Survey.DropEarlier(plan.Id);
                     host.Say("Survey of " + plan.Name + " deleted.");
-                    PlansApp.RereadActive();
+                    ProjectsApp.RereadActive();
                     surveyRows.Refresh();
                     host.RefreshBindings();
                 }

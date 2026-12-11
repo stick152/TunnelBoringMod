@@ -58,7 +58,7 @@
 				<simplebutton name="btnClose" depth="3" pos="224,-460" width="424" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
-		<window name="windowTbmPlans" width="720" height="544" pos="-360, 300" controller="TunnelBoringMod.TbmPlans, TunnelBoringMod" anchor="Center" depth="16" cursor_area="true">
+		<window name="windowTbmPlans" width="720" height="544" pos="-360, 300" controller="TunnelBoringMod.TbmProjects, TunnelBoringMod" anchor="Center" depth="16" cursor_area="true">
 			<tbmLaptopChrome />
 			<rect name="body" pos="0,-46" height="498" depth="1" visible="{tbmwin}">
 				<rect name="grpRows0" depth="3" pos="0,0" width="700" height="440" visible="{tbmpage}">
