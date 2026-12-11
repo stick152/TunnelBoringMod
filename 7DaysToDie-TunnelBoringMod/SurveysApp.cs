@@ -56,6 +56,18 @@ namespace TunnelBoringMod
                     host.RefreshBindings();
                 }
             });
+            host.Press("btnSurveyMap", () =>
+            {
+                var plan = ProjectRecords.ActivePlan;
+                if (plan == null || !Survey.HasFile(plan) && !(Survey.Has && Survey.PlanId == plan.Id))
+                {
+                    host.Say("Pick a survey first.");
+                    return;
+                }
+
+                var end = plan.HasEnd ? plan.End : plan.Start; // the map shows the survey of the plan chosen here
+                MapApp.ShowAt((plan.Start.x + end.x) / 2f + 0.5f, (plan.Start.z + end.z) / 2f + 0.5f, Mathf.Max(Mathf.Abs(end.x - plan.Start.x), Mathf.Abs(end.z - plan.Start.z)) + 160f);
+            });
             host.Press("btnOre", Survey.NextOre);
         }
 

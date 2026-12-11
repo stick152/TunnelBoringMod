@@ -844,7 +844,8 @@ namespace TunnelBoringMod
                         var cx = int.Parse(f[1]);
                         for (var i = 2; i < f.Length; i++)
                         {
-                            var span = f[i].Split(new[] { '-' }, 2, StringSplitOptions.None);
+                            var dash = f[i].IndexOf('-', 1); // chunk numbers can be negative: "-201--190"
+                            var span = new[] { f[i].Substring(0, dash), f[i].Substring(dash + 1) };
                             var from = int.Parse(span[0]);
                             var to = int.Parse(span[1]);
                             for (var cz = from; cz <= to; cz++)

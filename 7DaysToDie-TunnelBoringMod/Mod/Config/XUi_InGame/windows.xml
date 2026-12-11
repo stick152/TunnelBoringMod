@@ -255,9 +255,10 @@
 				<label depth="3" pos="24,-194" width="400" height="24" font_size="16" color="150,144,130,255" text="{tbmrange3}" visible="{tbmpage}" />
 				<label depth="3" name="lblText3" pos="24,-272" width="672" height="236" font_size="18" text="{tbmtext}" visible="{tbmpage}" />
 				<rect name="grpSurvey" depth="3" pos="24,-222" width="672" height="40" visible="{tbmpage}">
-					<simplebutton name="btnOre" depth="4" pos="0,0" width="216" height="40" caption="ORE: ALL" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnSurveyAgain" depth="4" pos="228,0" width="216" height="40" caption="SURVEY AGAIN" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnSurveyDelete" depth="4" pos="456,0" width="216" height="40" caption="DELETE SURVEY" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnOre" depth="4" pos="0,0" width="162" height="40" caption="ORE: ALL" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnSurveyAgain" depth="4" pos="170,0" width="162" height="40" caption="SURVEY AGAIN" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnSurveyDelete" depth="4" pos="340,0" width="162" height="40" caption="DELETE SURVEY" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnSurveyMap" depth="4" pos="510,0" width="162" height="40" caption="MAP" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
 				<rect name="grpSetSurvey" depth="3" pos="24,-56" width="672" height="380" visible="{tbmset}">
 					<label depth="4" pos="0,0" width="644" height="26" font_size="21" color="214,160,40,255" text="Survey settings" />
