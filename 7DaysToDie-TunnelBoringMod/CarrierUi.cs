@@ -98,6 +98,9 @@ namespace TunnelBoringMod
 
             if (!Fits(player.bag, stacks, out var slotsNeeded))
             {
+                var freeNow = 0;
+                for (var i = 0; i < player.bag.SlotCount; i++) { if (player.bag.ItemGrid[i].IsEmpty()) { freeNow++; } }
+                Tbm.Log.Out("Carrier pick-up refused: " + stacks.Count + " stacks to move, " + slotsNeeded + " slots needed, " + freeNow + " of " + player.bag.SlotCount + " backpack slots empty.");
                 Refuse(player, "Not enough room in your backpack for the carrier and what it holds (about " + slotsNeeded + " free slots needed).");
                 return false;
             }
@@ -139,7 +142,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < n; i++)
             {
                 var s = bag.ItemGrid[i];
-                empty[i] = s.IsEmpty();
+                empty[i] = s.IsEmpty() || s.count <= 0;
                 type[i] = empty[i] ? -1 : s.itemValue.type;
                 count[i] = empty[i] ? 0 : s.count;
             }
@@ -148,7 +151,7 @@ namespace TunnelBoringMod
             var ok = true;
             foreach (var st in stacks)
             {
-                var max = Math.Max(1, st.itemValue.ItemClass != null ? st.itemValue.ItemClass.Stacknumber.Value : 1);
+                var max = Math.Max(1, st.itemValue.ItemClass != null ? st.itemValue.ItemClass.MaxCount : 1);
                 var left = st.count;
                 for (var i = 0; i < n && left > 0; i++)
                 {
