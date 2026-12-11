@@ -7,5 +7,22 @@
 			<property name="CreativeMode" value="Player"/>
 			<property name="DescriptionKey" value="tbmSoftwareDesc"/>
 		</item_modifier>
+		<!-- The gyrocopter autopilot (see GyroAuto): a vehicle mod that fits only the gyrocopter (the tbmGyro tag, added to its item in items.xml). With it fitted, P in the driver's seat
+		     holds the heading and a height above the terrain, trees and buildings. Tiered 1 to 6; what each tier adds is still to be decided. -->
+		<item_modifier name="modTbmGyroAutopilot" installable_tags="tbmGyro" modifier_tags="tbmAutopilot" blocked_tags="noMods" type="attachment">
+			<property name="Extends" value="modGeneralMaster" param1="CustomIcon"/>
+			<property name="CustomIcon" value="resourceMechanicalParts"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="modTbmGyroAutopilotDesc"/>
+			<property name="Weight" value="25"/>
+			<property name="ShowQuality" value="true"/>
+			<property name="QualityMin" value="1"/>
+			<!-- Makes the item tiered (colour, number, the tier picker when crafting); what a tier does is in GyroAuto. -->
+			<effect_group>
+				<passive_effect name="ModSlots" operation="base_set" value="0"/>
+			</effect_group>
+		</item_modifier>
 	</append>
+	<!-- The laptop's radio module also fits the gyrocopter (tbmGyro, added to its item in items.xml): one module, one meaning of tier. The link takes the weaker of the two radios. -->
+	<append xpath="/item_modifiers/item_modifier[@name='modFbRadio']/@installable_tags">,tbmGyro</append>
 </configs>

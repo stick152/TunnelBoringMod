@@ -244,6 +244,10 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                case "gyro":
+                    Say(GyroAuto.Command(_params));
+                    return;
+
                 case "drone":
                 {
                     var flyer = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;

@@ -1,0 +1,13 @@
+<configs>
+	<!-- The gyrocopter autopilot needs two skills: Robotics from level 76 (where the junk drone unlocks) and Vehicles 100 (where the gyrocopter unlocks). The unlock is only a
+	     "greater than zero" test, so two skills each setting the tag would be OR; instead only Robotics sets it, with a requirement on the Vehicles level. The crafted tier is the
+	     drone's own ladder (Robotics 80, 85, 90, 95, 100 = tier 1 to 5), again only with Vehicles 100. A schematic (the recipe's own cvar) would bypass both. -->
+	<append xpath="/progression/crafting_skills/crafting_skill[@name='craftingRobotics']/effect_group">
+		<passive_effect name="RecipeTagUnlocked" operation="base_set" level="76,100" value="1" tags="modTbmGyroAutopilot">
+			<requirement name="ProgressionLevel" progression_name="craftingVehicles" operation="GTE" value="100"/>
+		</passive_effect>
+		<passive_effect name="CraftingTier" operation="base_add" level="80,85,90,95,100" value="1,2,3,4,5" tags="modTbmGyroAutopilot">
+			<requirement name="ProgressionLevel" progression_name="craftingVehicles" operation="GTE" value="100"/>
+		</passive_effect>
+	</append>
+</configs>

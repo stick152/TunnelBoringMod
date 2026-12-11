@@ -12,6 +12,7 @@ namespace FieldbookCore
         public string Name;
         public Vector3 Position; // world position
         public string Detail = ""; // the device's own state for the flyout ("fuel 80%"), plain text
+        public int Tier = -1;  // the device's own radio module: -1 it has no radio of its own (the laptop's alone sets the link), 0 it needs one and has none (no link), 1 to 6 the module's tier
         public int Warn;      // the device's own state: 0 fine, 1 warning, 2 critical (the link adds its own)
 
         public string Key { get { return Kind + ":" + Id; } }

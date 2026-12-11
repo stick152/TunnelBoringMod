@@ -31,6 +31,21 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void DeviceWithoutRadioConceptUsesTheLaptopAlone() => Assert.Equal(SignalMath.Strength(500, 0, 0, 2), SignalMath.DeviceStrength(500, 0, 0, 2, -1), 5);
+
+        [Fact]
+        public void DeviceThatNeedsAModuleAndHasNoneHasNoLink() => Assert.Equal(0f, SignalMath.DeviceStrength(10, 0, 0, 6, 0));
+
+        [Fact]
+        public void TheWeakerRadioSetsTheLink()
+        {
+            Assert.Equal(SignalMath.Strength(5000, 0, 0, 2), SignalMath.DeviceStrength(5000, 0, 0, 6, 2), 5); // a tier 6 laptop talking to a tier 2 module
+            Assert.Equal(SignalMath.Strength(5000, 0, 0, 2), SignalMath.DeviceStrength(5000, 0, 0, 2, 6), 5); // and the other way round
+            Assert.Equal(0f, SignalMath.DeviceStrength(1500, 0, 0, 0, 6)); // the laptop's built-in radio (1 km) holds a tier 6 module to its own range
+            Assert.True(SignalMath.DeviceStrength(500, 0, 0, 0, 6) > 0f);
+        }
+
+        [Fact]
         public void BuiltInRadioIsTheWeakestOne()
         {
             Assert.Equal(1000f, SignalMath.Range(0), 1);

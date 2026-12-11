@@ -53,6 +53,20 @@ namespace Fieldbook
             return s < 0f ? 0f : s > 1f ? 1f : s;
         }
 
+        /// <summary>
+        /// Link strength to a device that carries its own radio module: both ends count, so the weaker radio sets the range and the rock it gets through.
+        /// deviceTier -1: the device has no radio of its own (the laptop's alone, as before); 0: it needs a module and has none (no link); 1 to 6: its module's tier.
+        /// </summary>
+        public static float DeviceStrength(float distance, float laptopDepth, float deviceDepth, int laptopTier, int deviceTier)
+        {
+            if (deviceTier < 0)
+            {
+                return Strength(distance, laptopDepth, deviceDepth, laptopTier);
+            }
+
+            return deviceTier == 0 ? 0f : Strength(distance, laptopDepth, deviceDepth, Math.Min(Math.Max(laptopTier, 0), deviceTier));
+        }
+
         /// <summary>Signal bars 0..4; any link at all shows at least one bar, so 0 bars always means no link.</summary>
         public static int BarCount(float strength)
         {

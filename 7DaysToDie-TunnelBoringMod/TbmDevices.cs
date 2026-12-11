@@ -45,6 +45,17 @@ namespace TunnelBoringMod
 
             foreach (var e in world.Entities.list)
             {
+                var gyro = e as EntityVGyroCopter;
+                if (gyro != null && !gyro.IsDead() && GyroAuto.RadioTier(gyro) > 0)
+                {
+                    // a gyrocopter shows on the laptop only with a radio module fitted; it is listed with the drones
+                    var gv = gyro.GetVehicle();
+                    var gfuel = gv != null ? gv.GetFuelPercent() : 1f;
+                    var tier = GyroAuto.RadioTier(gyro);
+                    yield return new LaptopDevice { Kind = "drone", Id = gyro.entityId, Name = "Gyrocopter " + gyro.entityId, Position = gyro.position, Tier = tier, Detail = "fuel " + Mathf.RoundToInt(gfuel * 100f) + "%, radio tier " + tier + (GyroAuto.Active && gyro.entityId == GyroAuto.VehicleId ? ", autopilot on" : ""), Warn = gfuel <= 0.1f ? 2 : gfuel <= 0.25f ? 1 : 0 };
+                    continue;
+                }
+
                 var drone = e as EntityDrone;
                 if (drone != null && !drone.IsDead() && drone.belongsToPlayerId(me.entityId))
                 {

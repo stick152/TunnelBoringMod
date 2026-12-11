@@ -17,4 +17,6 @@
 			</effect_group>
 		</item>
 	</append>
+	<!-- Lets the gyrocopter take our own mods (the autopilot): vanilla mods are matched to an item by its tags. -->
+	<append xpath="/items/item[@name='vehicleGyrocopterPlaceable']/property[@name='Tags']/@value">,tbmGyro</append>
 </configs>

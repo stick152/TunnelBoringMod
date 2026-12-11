@@ -75,3 +75,5 @@ tbmTipRedo,UI,Tooltip,,,"Replay the program you last undid on this machine."
 tbmTip_cbxUndo,UI,Tooltip,,,"How much the UNDO button takes back: the whole last program, its last instruction, or its last 5 to 100 metres. What is taken back can be redone."
 tbmSoftware,items,Mod,,,Tunnel Boring Software
 tbmSoftwareDesc,items,Mod,,,"Install it in a laptop to get the tunnel boring apps: plans, carriers, drones, surveys, maps and shafts."
+modTbmGyroAutopilot,items,Mod,,,Gyrocopter Autopilot
+modTbmGyroAutopilotDesc,items,Mod,,,"Fits the gyrocopter. Press P (D-pad right on a controller) in the pilot's seat to hold your heading and a height above the ground, trees and buildings; press P again, or Backspace, to fly it yourself."

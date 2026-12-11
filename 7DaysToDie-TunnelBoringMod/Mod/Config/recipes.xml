@@ -1,0 +1,11 @@
+<configs>
+	<append xpath="/recipes">
+		<!-- The gyrocopter autopilot: a servo and sensor set, so mechanical and electric parts. Stand-in quantities. Learnable: it unlocks through progression.xml (Robotics 76 and Vehicles 100) and its tier comes from the Robotics level there. -->
+		<recipe name="modTbmGyroAutopilot" count="1" craft_area="workbench" tags="learnable,workbenchCrafting">
+			<ingredient name="resourceMechanicalParts" count="10"/>
+			<ingredient name="resourceElectricParts" count="6"/>
+			<ingredient name="resourceForgedSteel" count="5"/>
+			<ingredient name="resourceScrapPolymers" count="10"/>
+		</recipe>
+	</append>
+</configs>

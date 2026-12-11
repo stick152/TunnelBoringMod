@@ -101,7 +101,7 @@ namespace Fieldbook
         public static float StrengthTo(LaptopDevice d, EntityPlayer me)
         {
             var dist = Vector3.Distance(d.Position, me.position);
-            return SignalMath.Strength(dist, Depth(me.position), Depth(d.Position), RadioTier);
+            return SignalMath.DeviceStrength(dist, Depth(me.position), Depth(d.Position), RadioTier, d.Tier);
         }
 
         private static void Refresh()
