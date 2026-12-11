@@ -119,7 +119,14 @@ namespace TunnelBoringMod
         public static Plan NewPlan(Vector3i start)
         {
             var project = Current;
-            var code = project != null ? project.Code : "X";
+            if (project == null)
+            {
+                // a plan always sits in a project: with none yet, one is started (as the first carrier program would)
+                var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+                project = NewProject(PresetNames.GetName(PresetNames.SeedOf(GameIO.GetSaveGameDir() + "|plan")), world != null ? world.worldTime : 0UL);
+            }
+
+            var code = project.Code;
             var number = 1; // one more than the highest number in use, so a plan taken away never leaves a number used twice
             foreach (var p in Plans)
             {
@@ -225,15 +232,83 @@ namespace TunnelBoringMod
             return Alignments.Exists(a => a.Id == s.Alignment && a.Project == p.Code);
         }
 
-        /// <summary>Takes away a project that has no routes. False if it still has some (move them first).</summary>
-        public static bool DeleteProject(Project p)
+        /// <summary>The plans filed under a project.</summary>
+        public static List<Plan> PlansOf(Project p)
         {
-            if (p == null || AlignmentCount(p) > 0)
+            EnsureLoaded();
+            return p == null ? new List<Plan>() : Plans.FindAll(x => x.Project == p.Code);
+        }
+
+        /// <summary>The dug routes (alignments) of a plan: those filed under the plan's project that start at its START or end at its END.</summary>
+        public static List<Alignment> RoutesOfPlan(Plan plan)
+        {
+            return Alignments.FindAll(a => a.Project == plan.Project && RouteOfPlan(a, plan));
+        }
+
+        /// <summary>The dug routes of a project that belong to none of its plans (the plan was deleted, or the route was dug without one).</summary>
+        public static List<Alignment> LooseRoutes(Project p)
+        {
+            var plans = PlansOf(p);
+            return Alignments.FindAll(a => a.Project == p.Code && !plans.Exists(pl => RouteOfPlan(a, pl)));
+        }
+
+        /// <summary>Metres dug along a route that are still there (not undone).</summary>
+        public static int LiveMetres(Alignment a)
+        {
+            var m = 0;
+            foreach (var s in Sections)
             {
-                return false;
+                m += s.Alignment == a.Id && !s.Void && s.To > s.From ? s.To - s.From : 0;
             }
 
-            // the emptied routes (everything undone) go with it, with their dead sections and shafts
+            return m;
+        }
+
+        /// <summary>What deleting a project takes with it, in words for the confirmation: "2 plans, 1 route (34 m dug), 1 shaft".</summary>
+        public static string ContentsText(Project p)
+        {
+            var plans = PlansOf(p).Count;
+            var routes = Alignments.FindAll(a => a.Project == p.Code);
+            var metres = 0;
+            var shafts = 0;
+            foreach (var a in routes)
+            {
+                metres += LiveMetres(a);
+                shafts += Shafts.FindAll(h => h.Alignment == a.Id && !h.Void).Count;
+            }
+
+            return plans + (plans == 1 ? " plan, " : " plans, ") + routes.Count + (routes.Count == 1 ? " route" : " routes") + " (" + metres + " m dug), " + shafts + (shafts == 1 ? " shaft" : " shafts");
+        }
+
+        /// <summary>Takes away one recorded route with its sections and shafts. The tunnel itself stays in the world; only the records go.</summary>
+        public static void RemoveAlignment(Alignment a)
+        {
+            if (a == null)
+            {
+                return;
+            }
+
+            Alignments.Remove(a);
+            Sections.RemoveAll(s => s.Alignment == a.Id);
+            Shafts.RemoveAll(s => s.Alignment == a.Id);
+            dirty = true;
+            Save();
+        }
+
+        /// <summary>Takes away a project with everything filed under it: its plans (callers remove those first with <c>TerminalMap.Remove</c>, which also drops surveys), routes, sections and shafts. The tunnels stay in the world.</summary>
+        public static void DeleteProject(Project p)
+        {
+            if (p == null)
+            {
+                return;
+            }
+
+            Plans.RemoveAll(x => x.Project == p.Code);
+            if (activePlan != null && !Plans.Contains(activePlan))
+            {
+                activePlan = null;
+            }
+
             var gone = Alignments.FindAll(a => a.Project == p.Code).ConvertAll(a => a.Id);
             Alignments.RemoveAll(a => gone.Contains(a.Id));
             Sections.RemoveAll(s => gone.Contains(s.Alignment));
@@ -241,7 +316,6 @@ namespace TunnelBoringMod
             Projects.Remove(p);
             dirty = true;
             Save();
-            return true;
         }
 
         public static void SetPlanStart(Plan plan, Vector3i start)

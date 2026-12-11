@@ -30,6 +30,22 @@ namespace TunnelBoringMod
             }
 
             double minX = double.MaxValue, maxX = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
+            Action<Vector3i> see = c =>
+            {
+                minX = Math.Min(minX, c.x);
+                maxX = Math.Max(maxX, c.x);
+                minZ = Math.Min(minZ, c.z);
+                maxZ = Math.Max(maxZ, c.z);
+            };
+            foreach (var plan in ProjectRecords.PlansOf(project))
+            {
+                see(plan.Start); // a project with only plans still has somewhere to show
+                if (plan.HasEnd)
+                {
+                    see(plan.End);
+                }
+            }
+
             foreach (var s in ProjectRecords.Sections)
             {
                 if (s.Void || !ProjectRecords.SectionInProject(s, project))
@@ -37,13 +53,6 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                Action<Vector3i> see = c =>
-                {
-                    minX = Math.Min(minX, c.x);
-                    maxX = Math.Max(maxX, c.x);
-                    minZ = Math.Min(minZ, c.z);
-                    maxZ = Math.Max(maxZ, c.z);
-                };
                 see(s.Start);
                 see(s.End);
                 foreach (var p in s.Points)

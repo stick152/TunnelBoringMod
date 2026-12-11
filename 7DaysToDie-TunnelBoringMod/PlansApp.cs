@@ -5,15 +5,29 @@ using UnityEngine;
 
 namespace TunnelBoringMod
 {
-    /// <summary>The Plans app of the laptop: the list of plans (or of projects), the name field, and the buttons that rename, delete, move the ends of, route and survey the chosen plan.</summary>
+    /// <summary>The Plans app of the laptop: one tree of projects, their plans and the routes dug along them; the name field, and the buttons that rename, delete, move the ends of, route and survey the chosen row.</summary>
     internal sealed class PlansApp : LaptopAppUi
     {
         private RowList planRows;
         private XUiC_TextInput txtPlanName;
-        private XUiC_SimpleButton btnPlanView, btnPlanSurvey;
-        private object namedPlan;               // the plan or project whose name is in the name field
-        private bool projView;                  // the Plans app shows projects instead of plans
-        private string projSel = "";            // the project chosen in the project view (its code)
+        private object namedPlan;               // the node whose name is in the name field
+
+        /// <summary>One row of the tree: a project, a plan in it, or a dug route (of a plan, or loose in the project).</summary>
+        private sealed class Node
+        {
+            public int Kind;                    // 0 project, 1 plan, 2 route
+            public Project Proj;
+            public Plan Plan;
+            public Alignment Route;
+            public string Key;
+            public int Depth;
+        }
+
+        private List<Node> nodes = new List<Node>();
+        private readonly HashSet<string> open = new HashSet<string>(); // keys of the folded-open projects and plans
+        private string selKey = "";             // key of the chosen row
+        private Plan seenActive;                // the active plan when the tree was last built: a change from elsewhere (the map) moves the choice
+        private bool seeded;
 
         public override LaptopApp App => TbmApps.Plans;
 
@@ -72,98 +86,66 @@ namespace TunnelBoringMod
         {
             base.Init(laptop);
             active = this;
-            btnPlanSurvey = (XUiC_SimpleButton)GetChildById("btnPlanSurvey");
 
-            planRows = new RowList(host.Controller, 0, 5, () => projView ? ProjectRows() : PlanRows(), () => projView ? ProjectIndex() : ProjectRecords.ActivePlan != null ? ProjectRecords.Plans.IndexOf(ProjectRecords.ActivePlan) : -1, n =>
-            {
-                if (projView)
-                {
-                    var list = ProjectList();
-                    projSel = n >= 0 && n < list.Count ? list[n].Code : "";
-                    return;
-                }
-
-                ProjectRecords.SelectPlan(ProjectRecords.Plans[n]);
-            });
+            planRows = new RowList(host.Controller, 0, 5, BuildRows, SelIndex, ChooseRow);
             planRows.Wire(host.Controller, () => { planRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             planRows.Refresh();
             txtPlanName = GetChildById("txtPlanName") as XUiC_TextInput;
-            btnPlanView = GetChildById("btnPlanView") as XUiC_SimpleButton;
             Press("btnPlanRename", () =>
             {
                 var text = txtPlanName != null ? txtPlanName.Text : "";
-                if (projView)
+                var n = SelNode();
+                if (n == null)
                 {
-                    Say(SelProject() == null ? "Pick a project first." : ProjectRecords.Rename(SelProject(), text) ? "Project renamed." : "Type the new name first.");
+                    Say("Pick a row first.");
+                }
+                else if (n.Kind == 2)
+                {
+                    Say("Routes are named by the records (" + n.Route.Id + ").");
+                }
+                else if (n.Kind == 0)
+                {
+                    Say(ProjectRecords.Rename(n.Proj, text) ? "Project renamed." : "Type the new name first.");
                 }
                 else
                 {
-                    var plan = ProjectRecords.ActivePlan;
-                    Say(plan == null ? "Pick a plan first." : ProjectRecords.RenamePlan(plan, text) ? "Plan renamed." : "Type the new name first.");
+                    Say(ProjectRecords.RenamePlan(n.Plan, text) ? "Plan renamed." : "Type the new name first.");
                 }
 
                 Reread();
             });
-            Press("btnPlanDelete", () =>
-            {
-                if (projView)
-                {
-                    var p = SelProject();
-                    if (p == null)
-                    {
-                        Say("Pick a project first.");
-                    }
-                    else if (ProjectRecords.AlignmentCount(p) > 0)
-                    {
-                        Say(p.Name + " still has " + ProjectRecords.AlignmentCount(p) + " routes. Move them to another project first.");
-                    }
-                    else if (Confirmed("delProj" + p.Code, "delete " + p.Name))
-                    {
-                        ProjectRecords.DeleteProject(p);
-                        Say(p.Name + " deleted.");
-                        Reread();
-                    }
-
-                    return;
-                }
-
-                var plan = ProjectRecords.ActivePlan;
-                if (plan == null)
-                {
-                    Say("Pick a plan first.");
-                }
-                else if (Confirmed("delPlan" + plan.Id, "delete " + plan.Name))
-                {
-                    TerminalMap.Remove(plan);
-                    Say(plan.Name + " deleted.");
-                    Reread();
-                }
-            });
-            Press("btnPlanView", () =>
-            {
-                projView = !projView;
-                Reread();
-            });
+            Press("btnPlanDelete", DeleteSelected);
             Press("btnProjUse", () =>
             {
-                var p = SelProject();
-                if (p != null)
+                var n = SelNode();
+                if (n != null && n.Kind == 0)
                 {
-                    ProjectRecords.Use(p);
-                    Say("New programs are filed under " + p.Name + ".");
+                    ProjectRecords.Use(n.Proj);
+                    Say("New programs and plans are filed under " + n.Proj.Name + ".");
                 }
 
                 Reread();
             });
             Press("btnProjMap", () =>
             {
+                var n = SelNode();
                 float mx, mz, extent;
-                if (MapShared.ProjectBounds(SelProject(), out mx, out mz, out extent) && ShowMapAt(mx, mz, extent))
+                if (n != null && n.Kind == 0 && MapShared.ProjectBounds(n.Proj, out mx, out mz, out extent) && ShowMapAt(mx, mz, extent))
                 {
                     return;
                 }
 
-                Say("Nothing is recorded in that project yet.");
+                if (n != null && n.Kind == 1)
+                {
+                    var pl = n.Plan;
+                    var end = pl.HasEnd ? pl.End : pl.Start;
+                    if (ShowMapAt((pl.Start.x + end.x) / 2f + 0.5f, (pl.Start.z + end.z) / 2f + 0.5f, Mathf.Max(Mathf.Abs(end.x - pl.Start.x), Mathf.Abs(end.z - pl.Start.z)) + 80f))
+                    {
+                        return;
+                    }
+                }
+
+                Say("Nothing is recorded there yet.");
             });
             Press("btnProjNew", () =>
             {
@@ -176,45 +158,41 @@ namespace TunnelBoringMod
 
                 var created = ProjectRecords.NewProject(txtPlanName != null ? txtPlanName.Text : "", world.worldTime);
                 ProjectRecords.Save();
-                projSel = created.Code;
-                Say("Started project " + created.Name + " (" + created.Code + "); new programs are filed under it.");
+                selKey = "P:" + created.Code;
+                open.Add(selKey);
+                Say("Started project " + created.Name + " (" + created.Code + "); new programs and plans are filed under it.");
                 Reread();
             });
-            Press("btnProjMoveAll", () =>
+            Press("btnPlanNew", () =>
             {
-                var from = SelProject();
-                var to = ProjectRecords.Current;
-                if (from == null || to == null || from == to)
+                var n = SelNode();
+                var project = n == null ? null : n.Proj;
+                if (project != null && project != ProjectRecords.Current)
                 {
-                    Say(from == to && from != null ? "That is the project in use. Choose another project to move its routes." : "Pick a project first.");
+                    ProjectRecords.Use(project);
+                }
+
+                var map = MapApp.TerminalNow;
+                if (map == null)
+                {
+                    Say("Open the Map app first.");
                     return;
                 }
 
-                Say("Moved " + ProjectRecords.MoveAlignments(from, to) + " routes into " + to.Name + ".");
+                map.BeginNewPlan();
+                LaptopWindows.Show(TbmApps.Map.Index);
                 Reread();
             });
-            Press("btnPlanMoveStart", () => MovePlan(true));
-            Press("btnPlanMoveEnd", () => MovePlan(false));
-            Press("btnPlanRoute", () => { if (Selected() != null) { PlanActions.Propose(xui); } });
-            Press("btnPlanAlt", NextRoute);
-            Press("btnPlanSurvey", () => { if (Selected() != null || SurveyFlight.Flying) { PlanActions.RunSurvey(xui); } });
-            Press("btnPlanUse", () => { if (Selected() != null) { PlanActions.UseRoute(xui); } });
         }
 
         public override void Captions()
         {
-            var flownHere = PlanActions.FlyingFor(ProjectRecords.ActivePlan);
-            btnPlanSurvey.Text = flownHere ? "CANCEL SURVEY" : "SURVEY";
-            var thing = projView ? (object)SelProject() : ProjectRecords.ActivePlan;
+            var n = SelNode();
+            var thing = n == null ? null : n.Kind == 0 ? (object)n.Proj : n.Kind == 1 ? n.Plan : (object)n.Route;
             if (txtPlanName != null && thing != namedPlan)
             {
                 namedPlan = thing;
-                txtPlanName.Text = thing is Project ? ((Project)thing).Name : thing is Plan ? ((Plan)thing).Name : "";
-            }
-
-            if (btnPlanView != null)
-            {
-                btnPlanView.Text = projView ? "VIEW: PROJECTS" : "VIEW: PLANS";
+                txtPlanName.Text = n == null ? "" : n.Kind == 0 ? n.Proj.Name : n.Kind == 1 ? n.Plan.Name : n.Route.Id;
             }
         }
 
@@ -232,11 +210,15 @@ namespace TunnelBoringMod
         {
             switch (name)
             {
-                case "tbmplanview":
-                    value = projView ? "false" : "true";
-                    return true;
-                case "tbmprojview":
-                    value = projView ? "true" : "false";
+                case "tbmnproj":
+                case "tbmnplan":
+                case "tbmnroute":
+                case "tbmnotroute":
+                case "tbmnotplan":
+                case "tbmnewproj":
+                    var node = SelNode();
+                    var kind = node == null ? -1 : node.Kind;
+                    value = (name == "tbmnproj" ? kind == 0 : name == "tbmnplan" ? kind == 1 : name == "tbmnroute" ? kind == 2 : name == "tbmnotroute" ? kind != 2 : name == "tbmnewproj" ? kind <= 0 : kind != 1) ? "true" : "false";
                     return true;
             }
 
@@ -252,25 +234,6 @@ namespace TunnelBoringMod
                 var info = p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
                 all.Add(new LaptopItem { App = TbmApps.Plans, Data = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
             }
-        }
-
-        private static Plan Selected()
-        {
-            var active = ProjectRecords.ActivePlan;
-            return active != null && active.HasEnd ? active : ProjectRecords.Plans.FindLast(p => p.HasEnd);
-        }
-
-        private void NextRoute()
-        {
-            var count = RoutePreview.Alts.Count;
-            if (count == 0)
-            {
-                Say("Work out the routes first: PLAN ROUTE.");
-                return;
-            }
-
-            RoutePreview.Select((RoutePreview.Active + 1) % count);
-            Say(RoutePreview.Alts[RoutePreview.Active].Summary);
         }
 
         /// <summary>After a change in the Plans app: reload the rows, the name field, the captions.</summary>
@@ -293,76 +256,201 @@ namespace TunnelBoringMod
             return list;
         }
 
-        private Project SelProject()
-        {
-            var list = ProjectList();
-            return list.Find(p => p.Code == projSel) ?? (list.Count > 0 ? list[0] : null);
-        }
+        private static string PlanKey(Plan p) { return "L:" + p.Id; }
 
-        private int ProjectIndex()
+        /// <summary>The tree as it shows now: each project, under it (when open) its plans, under each plan (when open) the routes dug along it, then the routes of the project that belong to no plan.</summary>
+        private List<Node> BuildNodes()
         {
-            return ProjectList().IndexOf(SelProject());
-        }
+            var list = new List<Node>();
+            var active = ProjectRecords.ActivePlan; // loads the records
+            if (!seeded)
+            {
+                seeded = true;
+                if (ProjectRecords.Current != null)
+                {
+                    open.Add("P:" + ProjectRecords.Current.Code);
+                }
+            }
 
-        private static List<RowList.Row> ProjectRows()
-        {
-            var rows = new List<RowList.Row>();
+            if (active != seenActive)
+            {
+                seenActive = active; // chosen somewhere else (the map, a search): follow it
+                if (active != null)
+                {
+                    selKey = PlanKey(active);
+                    open.Add("P:" + active.Project);
+                }
+            }
+
             foreach (var p in ProjectList())
             {
-                var metres = 0;
-                foreach (var a in ProjectRecords.Alignments)
+                var pk = "P:" + p.Code;
+                list.Add(new Node { Kind = 0, Proj = p, Key = pk, Depth = 0 });
+                if (!open.Contains(pk))
                 {
-                    metres += a.Project == p.Code ? a.Length : 0;
+                    continue;
                 }
 
-                var n = ProjectRecords.AlignmentCount(p);
-                rows.Add(new RowList.Row { Text = "[ffc828]" + p.Code + "[-]   " + p.Name + "   " + n + (n == 1 ? " route, " : " routes, ") + metres + " m" + (p == ProjectRecords.Current ? "   [IN USE]" : ""), Progress = -1f });
+                foreach (var plan in ProjectRecords.PlansOf(p))
+                {
+                    list.Add(new Node { Kind = 1, Proj = p, Plan = plan, Key = PlanKey(plan), Depth = 1 });
+                    if (!open.Contains(PlanKey(plan)))
+                    {
+                        continue;
+                    }
+
+                    foreach (var a in ProjectRecords.RoutesOfPlan(plan))
+                    {
+                        list.Add(new Node { Kind = 2, Proj = p, Plan = plan, Route = a, Key = "R:" + a.Id, Depth = 2 });
+                    }
+                }
+
+                foreach (var a in ProjectRecords.LooseRoutes(p))
+                {
+                    list.Add(new Node { Kind = 2, Proj = p, Route = a, Key = "R:" + a.Id, Depth = 1 });
+                }
+            }
+
+            return list;
+        }
+
+        private List<RowList.Row> BuildRows()
+        {
+            nodes = BuildNodes();
+            var rows = new List<RowList.Row>();
+            foreach (var n in nodes)
+            {
+                var indent = new string(' ', n.Depth * 6);
+                var fold = n.Kind == 2 ? "   " : (open.Contains(n.Key) ? "-  " : "+  ");
+                string text;
+                if (n.Kind == 0)
+                {
+                    var count = ProjectRecords.PlansOf(n.Proj).Count;
+                    text = "[ffc828]" + n.Proj.Code + "[-]   " + n.Proj.Name + "   " + count + (count == 1 ? " plan" : " plans") + (n.Proj == ProjectRecords.Current ? "   [IN USE]" : "");
+                }
+                else if (n.Kind == 1)
+                {
+                    text = PlanLine(n.Plan);
+                }
+                else
+                {
+                    var a = n.Route;
+                    text = "[ffc828]" + a.Id + "[-]   0+000 to " + ProjectRecords.Chain(a.Length) + "   " + ProjectRecords.LiveMetres(a) + " m dug" + (n.Plan == null ? "   (no plan)" : "");
+                }
+
+                rows.Add(new RowList.Row { Text = indent + fold + text, Progress = -1f });
             }
 
             return rows;
         }
 
-        private string ProjectText()
+        private Node SelNode()
         {
-            var p = SelProject();
-            if (p == null)
-            {
-                return "No projects yet. Type a name and press NEW PROJECT, or the first program a carrier runs starts one.";
-            }
-
-            var s = new StringBuilder();
-            s.Append("[ffc828]" + p.Name + "[-]  (" + p.Code + ")" + (p == ProjectRecords.Current ? "  - new programs are filed here" : ""));
-            var shown = 0;
-            foreach (var a in ProjectRecords.Alignments)
-            {
-                if (a.Project != p.Code)
-                {
-                    continue;
-                }
-
-                if (shown++ < 2)
-                {
-                    s.Append("\n" + a.Id + "   0+000 to " + ProjectRecords.Chain(a.Length));
-                }
-            }
-
-            var total = ProjectRecords.AlignmentCount(p);
-            s.Append(total == 0 ? "\nNo routes yet. A project with none can be deleted." : total > shown ? "\n... and " + (total - shown) + " more routes" : "");
-            return s.ToString();
+            return nodes.Find(n => n.Key == selKey);
         }
 
-        /// <summary>Moves the START or END of the chosen plan: the terminal map comes up and the next click on it places the point.</summary>
-        private void MovePlan(bool start)
+        /// <summary>The chosen row: the remembered one, else the active plan's, else the first.</summary>
+        private int SelIndex()
         {
-            var plan = ProjectRecords.ActivePlan;
-            if (plan == null)
+            var at = nodes.FindIndex(n => n.Key == selKey);
+            if (at < 0 && nodes.Count > 0)
             {
-                Say("Pick a plan first.");
+                at = seenActive != null ? nodes.FindIndex(n => n.Key == PlanKey(seenActive)) : -1;
+                at = at < 0 ? 0 : at;
+                selKey = nodes[at].Key;
+            }
+
+            return at;
+        }
+
+        /// <summary>A click on a row chooses it; a second click on a project or plan that is already chosen folds it open or shut.</summary>
+        private void ChooseRow(int at)
+        {
+            if (at < 0 || at >= nodes.Count)
+            {
                 return;
             }
 
-            map.MoveEnd(plan, start);
-            LaptopWindows.Show(TbmApps.Map.Index);
+            var n = nodes[at];
+            if (n.Key == selKey && n.Kind != 2)
+            {
+                if (!open.Remove(n.Key))
+                {
+                    open.Add(n.Key);
+                }
+
+                return;
+            }
+
+            selKey = n.Key;
+            if (n.Plan != null && n.Plan != ProjectRecords.ActivePlan)
+            {
+                ProjectRecords.SelectPlan(n.Plan);
+                seenActive = n.Plan;
+                RoutePreview.Clear(); // the proposals on show belonged to the plan before
+                PlanActions.ShowAssigned(n.Plan); // the route already chosen for this plan comes back on the map
+            }
+        }
+
+        private void DeleteSelected()
+        {
+            var n = SelNode();
+            if (n == null)
+            {
+                Say("Pick a row first.");
+            }
+            else if (n.Kind == 0)
+            {
+                var what = "delete " + n.Proj.Name + " with " + ProjectRecords.ContentsText(n.Proj) + " (the tunnels stay in the world)";
+                if (Confirmed("delProj" + n.Proj.Code, what))
+                {
+                    foreach (var plan in ProjectRecords.PlansOf(n.Proj))
+                    {
+                        TerminalMap.Remove(plan);
+                    }
+
+                    ProjectRecords.DeleteProject(n.Proj);
+                    Say(n.Proj.Name + " deleted.");
+                    selKey = "";
+                    Reread();
+                }
+            }
+            else if (n.Kind == 1)
+            {
+                var routes = ProjectRecords.RoutesOfPlan(n.Plan).Count;
+                if (Confirmed("delPlan" + n.Plan.Id, "delete " + n.Plan.Name + (routes > 0 ? " (its " + routes + (routes == 1 ? " dug route stays" : " dug routes stay") + " in the project)" : "")))
+                {
+                    TerminalMap.Remove(n.Plan);
+                    Say(n.Plan.Name + " deleted.");
+                    selKey = "";
+                    Reread();
+                }
+            }
+            else if (Confirmed("delRoute" + n.Route.Id, "delete route " + n.Route.Id + " (" + ProjectRecords.LiveMetres(n.Route) + " m dug) from the records; the tunnel stays in the world"))
+            {
+                ProjectRecords.RemoveAlignment(n.Route);
+                Say(n.Route.Id + " deleted.");
+                selKey = "";
+                Reread();
+            }
+        }
+
+        private string RouteText(Node n)
+        {
+            var a = n.Route;
+            int sections, voids;
+            ProjectRecords.CountSections(a, out sections, out voids);
+            var shafts = ProjectRecords.Shafts.FindAll(h => h.Alignment == a.Id && !h.Void).Count;
+            return "[ffc828]" + a.Id + "[-]  in " + n.Proj.Name + (n.Plan != null ? ", dug along " + n.Plan.Name : ", belongs to no plan")
+                + "\n0+000 to " + ProjectRecords.Chain(a.Length) + ", " + ProjectRecords.LiveMetres(a) + " m dug, " + (sections - voids) + " sections, " + shafts + (shafts == 1 ? " shaft" : " shafts")
+                + "\nA record of what a carrier bored; deleting it removes the record only.";
+        }
+
+        private string ProjectText(Node n)
+        {
+            var p = n.Proj;
+            return "[ffc828]" + p.Name + "[-]  (" + p.Code + ")" + (p == ProjectRecords.Current ? "  - new programs and plans are filed here" : "")
+                + "\n" + ProjectRecords.ContentsText(p);
         }
 
         private static string PlanLine(Plan p)
@@ -380,27 +468,29 @@ namespace TunnelBoringMod
         /// <summary>The details of the plan chosen in the list: where it runs and what routes are worked out.</summary>
         private string PlansText()
         {
-            if (projView)
+            var node = SelNode();
+            if (node == null)
             {
-                return ProjectText();
+                return "No projects yet. Press NEW PLAN and click the Map to set the start (a project is started for it), or type a name and press NEW PROJECT.";
             }
 
-            if (ProjectRecords.Plans.Count == 0)
+            if (node.Kind == 0)
             {
-                return "No plans yet.\n\nOpen the Map app, right click and choose NEW PLAN to set the start, then PLAN END.";
+                return ProjectText(node);
             }
 
-            var chosen = ProjectRecords.ActivePlan;
-            if (chosen == null)
+            if (node.Kind == 2)
             {
-                return "Pick a plan from the list.";
+                return RouteText(node);
             }
+
+            var chosen = node.Plan;
 
             var s = new StringBuilder();
             s.Append(PlanLine(chosen) + "\nfrom " + chosen.Start.x + ", " + chosen.Start.z + (chosen.HasEnd ? " to " + chosen.End.x + ", " + chosen.End.z : ""));
             if (chosen.HasEnd)
             {
-                s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes: " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : "No routes worked out yet: PLAN ROUTE."));
+                s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes: " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : (!string.IsNullOrEmpty(chosen.Route) ? "Route chosen" + (PlanActions.Started(chosen) ? " (being dug)." : ", not dug yet.") : "No route chosen yet. Plan one on the Map.")));
             }
 
             return s.ToString();

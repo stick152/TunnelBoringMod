@@ -98,25 +98,16 @@
 				<label depth="3" pos="24,-236" width="400" height="24" font_size="16" color="150,144,130,255" text="{tbmrange0}" visible="{tbmpage}" />
 				<label depth="3" name="lblText0" pos="24,-262" width="672" height="64" font_size="18" text="{tbmtext}" visible="{tbmpage}" />
 				<rect name="grpPlanEdit" depth="3" pos="24,-332" width="672" height="90" visible="{tbmpage}">
-					<textfield depth="4" name="txtPlanName" pos="0,0" width="400" height="36" font_size="22" character_limit="40" justify="left" />
-					<simplebutton name="btnPlanRename" depth="4" pos="408,0" width="130" height="36" caption="RENAME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<textfield depth="4" name="txtPlanName" pos="0,0" width="400" height="36" visible="{tbmnotroute}" font_size="22" character_limit="40" justify="left" />
+					<simplebutton name="btnPlanRename" depth="4" pos="408,0" width="130" height="36" visible="{tbmnotroute}" caption="RENAME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnPlanDelete" depth="4" pos="546,0" width="126" height="36" caption="DELETE" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPlanMoveStart" depth="4" pos="0,-44" width="196" height="36" visible="{tbmplanview}" caption="MOVE START" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPlanMoveEnd" depth="4" pos="204,-44" width="196" height="36" visible="{tbmplanview}" caption="MOVE END" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnProjUse" depth="4" pos="0,-44" width="196" height="36" visible="{tbmprojview}" caption="USE" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnProjMap" depth="4" pos="204,-44" width="196" height="36" visible="{tbmprojview}" caption="MAP" font_size="18" defaultcolor="96,168,224,255" hovercolor="140,196,236,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPlanView" depth="4" pos="408,-44" width="264" height="36" caption="VIEW: PLANS" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnProjUse" depth="4" pos="0,-44" width="196" height="36" visible="{tbmnproj}" caption="USE" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnProjMap" depth="4" pos="204,-44" width="196" height="36" visible="{tbmnotroute}" caption="MAP" font_size="18" defaultcolor="96,168,224,255" hovercolor="140,196,236,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPlanNew" depth="4" pos="408,-44" width="264" height="36" visible="{tbmnotroute}" caption="NEW PLAN" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
 				<rect name="grpPlans" depth="3" pos="24,-426" width="672" height="44" visible="{tbmpage}">
-					<rect name="grpPlanBtns" depth="4" pos="0,0" width="672" height="44" visible="{tbmplanview}">
-					<simplebutton name="btnPlanRoute" depth="4" pos="0,0" width="162" height="40" caption="PLAN ROUTE" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPlanAlt" depth="4" pos="170,0" width="162" height="40" caption="NEXT ROUTE" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPlanSurvey" depth="4" pos="340,0" width="162" height="40" caption="SURVEY" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPlanUse" depth="4" pos="510,0" width="162" height="40" caption="USE ROUTE" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					</rect>
-					<rect name="grpProjBtns" depth="4" pos="0,0" width="672" height="44" visible="{tbmprojview}">
+					<rect name="grpProjBtns" depth="4" pos="0,0" width="672" height="44" visible="{tbmnewproj}">
 						<simplebutton name="btnProjNew" depth="5" pos="0,0" width="216" height="40" caption="NEW PROJECT" font_size="18" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-						<simplebutton name="btnProjMoveAll" depth="5" pos="228,0" width="444" height="40" caption="MOVE ALL ITS ROUTES TO THE ONE IN USE" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					</rect>
 				</rect>
 			</rect>
