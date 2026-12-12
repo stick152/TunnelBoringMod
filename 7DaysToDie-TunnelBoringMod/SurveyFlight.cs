@@ -201,7 +201,7 @@ namespace TunnelBoringMod
         {
             if (Flying)
             {
-                Land(why, false);
+                Land(why, false, true);
             }
         }
 
@@ -228,7 +228,7 @@ namespace TunnelBoringMod
 
             if (TbmKey.BackspacePressed())
             {
-                Land("Survey flight cancelled", false);
+                Land("Survey flight cancelled", false, true); // a gyrocopter flies home and lands (it used to be released to fly straight on)
                 return;
             }
 
@@ -729,7 +729,7 @@ namespace TunnelBoringMod
         {
             if (Flying)
             {
-                Land("Survey flight cancelled", false);
+                Land("Survey flight cancelled", false, true); // a gyrocopter flies home and lands (it used to be released to fly straight on)
             }
         }
 
