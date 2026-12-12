@@ -16,6 +16,8 @@ namespace TunnelBoringMod
     internal static class GyroAuto
     {
         private static int vehicleId = -1;
+        private static bool turnLookSaved;  // the player's "turn towards look" vehicle setting, put back when the autopilot lets go
+        private static bool savedTurnLook;
         private static float heading;        // degrees, 0 = +Z
         private static float headCmd;       // the heading as handed to the steering on the circuit and the final: it turns toward `heading` at a set rate, not in one step
         private static bool headCmdOn;
@@ -24,9 +26,9 @@ namespace TunnelBoringMod
         private static float pitchCmd;      // the same for the pitch on the circuit and the landing
         private static bool pitchCmdOn;
         private static float lastSpeed = 10f; // the ground speed of the last tick (the circuit's turn radius)
-        private const float CircuitTurnRate = 14f; // degrees a second the heading command moves on the circuit (a radius of about 43 m at 10.5 m/s)
-        private const float CruiseTurnRate = 18f;  // and in the cruise and the search
-        private const float FinalTurnRate = 10f;   // and on the final approach, where only small corrections are left
+        private const float CircuitTurnRate = 30f; // degrees a second the heading command moves on the circuit (a radius of about 20 m at 10.5 m/s: the circuit's legs are laid out for 23 m; at 14 the base turn was never flown, see the 11:39 log)
+        private const float CruiseTurnRate = 22f;  // and in the cruise and the search
+        private const float FinalTurnRate = 20f;   // and on the final approach, where only small corrections are left
         private static bool hasPoint;
         private static float pointX, pointZ;
         private static float agl = 40f;      // metres above the highest ground met ahead
@@ -649,7 +651,7 @@ namespace TunnelBoringMod
             side = 1;
             foreach (var sd in new[] { 1, -1 })
             {
-                var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, sd);
+                var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, sd, a.Displace);
                 var top = ScanCircuit(world, CircuitMath.Landing(f, CircuitMath.MinHeight));
                 if (top < bestTop)
                 {
@@ -667,7 +669,7 @@ namespace TunnelBoringMod
             int side;
             float height;
             PlanCircuit(world, a, out side, out height);
-            var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, side);
+            var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, side, a.Displace);
             var landing = CircuitMath.Landing(f, height);
             List<CircuitMath.Corner> list;
             if (goAround)
@@ -818,7 +820,7 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            EnterCircuit(world, pos, circApp, true, CircuitMath.TouchMargin - runDist, height);
+            EnterCircuit(world, pos, circApp, true, CircuitMath.TouchMargin + circApp.Displace - runDist, height);
             return true;
         }
 
@@ -1185,6 +1187,11 @@ namespace TunnelBoringMod
             led = false;
             returnLand = false;
             StopReason = why;
+            if (turnLookSaved)
+            {
+                EntityVehicle.isTurnTowardsLook = savedTurnLook;
+                turnLookSaved = false;
+            }
         }
 
         /// <summary>Called right after the game has copied the player's controls into the vehicle: replace them with ours.</summary>
@@ -1213,6 +1220,21 @@ namespace TunnelBoringMod
                 Stop("Backspace");
                 return;
             }
+
+            // the player's controls are ignored while the autopilot flies: whatever the game copied from the keyboard, mouse or controller is cleared (only ours is set below), and the
+            // vehicle's "turn towards look" steering (on by default: the wheel angle, and with it the 8 degree lean, follows where the camera looks, which is what the controller's stick
+            // was doing to the lean and turn) is off, with the player's setting put back when the autopilot stops. The analog steering path is used, so the lean follows our rudder size
+            input.Clear();
+            input.running = false;
+            input.downToggle = false;
+            input.lastInputController = true;
+            if (!turnLookSaved)
+            {
+                savedTurnLook = EntityVehicle.isTurnTowardsLook;
+                turnLookSaved = true;
+            }
+
+            EntityVehicle.isTurnTowardsLook = false;
 
             var world = GameManager.Instance.World;
             var tier = Tier(v);
@@ -1334,7 +1356,7 @@ namespace TunnelBoringMod
                 var along = rx * h.x + rz * h.y;
                 var cross = rx * h.y - rz * h.x;
                 runDist = -along;
-                var aim = Mathf.Min(0f, along + Mathf.Clamp(Mathf.Abs(cross) * 1.5f, 15f, 120f));
+                var aim = along + Mathf.Clamp(Mathf.Abs(cross) * 1.5f, 15f, 120f); // not capped at the mark: past it (floated long after a strike) the aim must stay ahead, or the heading flips back toward the mark (14:53 log, 40 degrees of swing in the flare)
                 heading = Mathf.Atan2(landX + h.x * aim - pos.x, landZ + h.y * aim - pos.z) * Mathf.Rad2Deg;
             }
             else if (mode == Mode.Rollout && onRunway)
@@ -1457,10 +1479,23 @@ namespace TunnelBoringMod
                     trim -= trim * 0.3f * dtime; // otherwise it bleeds away
                 }
 
-                climbWanted = Mathf.Clamp(heightErr * 0.25f + trim, -4f, 4f);
-                // the pitch that holds the wanted climb at this speed (the flight path angle) plus a push for the error: the push alone left a steady error, 2.4 m/s of the 4 asked for, and a pine was hit
-                var feedForward = Mathf.Asin(Mathf.Clamp(climbWanted / Mathf.Max(hspeed, 10f), -0.4f, 0.4f)) * Mathf.Rad2Deg;
-                pitchWanted = Mathf.Clamp(feedForward + (climbWanted - vel.y) * 4f, -12f, SlowPitchCap(hspeed));
+                // a band, not a number: inside it nothing is asked (a pilot lets the height wander a few metres; chasing every one was a hunting cycle of 8 to 10 s, pitch +12 to -4 and
+                // 93 to 109 m up around a 100 m hold, in the 15:32 log). The band shrinks near the ground, where the search holds 15 m
+                var holdAgl = mode == Mode.Search ? Mathf.Min(agl, GyroMath.SearchHeight) : agl;
+                var band = Mathf.Min(5f, 0.1f * holdAgl);
+                var heightPush = Mathf.Sign(heightErr) * Mathf.Max(Mathf.Abs(heightErr) - band, 0f);
+                climbWanted = Mathf.Clamp(heightPush * 0.12f + trim, -4f, 4f);
+                if (hspeed < 12.5f)
+                {
+                    pitchWanted = Mathf.Clamp(GyroMath.PitchFor(climbWanted, vel.y), -12f, SlowPitchCap(hspeed)); // the measured plant at the slow speed
+                }
+                else
+                {
+                    // the pitch that holds the wanted climb at this speed (the flight path angle) plus a push for the error: the push alone left a steady error, 2.4 m/s of the 4 asked for, and a pine was hit
+                    var feedForward = Mathf.Asin(Mathf.Clamp(climbWanted / Mathf.Max(hspeed, 10f), -0.4f, 0.4f)) * Mathf.Rad2Deg;
+                    pitchWanted = Mathf.Clamp(feedForward + (climbWanted - vel.y) * 4f, -12f, SlowPitchCap(hspeed));
+                }
+
                 input.moveForward = 1f;
                 // fast climbs 4 m/s at best, a gradient of 0.23 at 17 m/s: when something ahead needs a steeper one it slows to the 9 m/s speed (a gradient of 0.44)
                 input.running = !led && mode == Mode.Cruise && v.vehicle.CanTurbo && needGrad < 0.17f; // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
@@ -1549,10 +1584,16 @@ namespace TunnelBoringMod
                 ground = landGround;
                 // following a path that itself drops at 1.3 m/s with only a gain on the height error leaves it that error behind for good: 5 m above the path at 10.7 m/s (every landing in the
                 // 13-21 log arrived 7 m up at 30 m out and went round). So the path's own sink is added, while it is above the path (not when it is on or below it, which holds its level)
-                var follow = Mathf.Clamp01((pos.y - glidePath) / 1.5f);
+                var follow = Mathf.Max(0.6f, Mathf.Clamp01((pos.y - glidePath) / 1.5f)); // below the path it still sinks at 0.6 of the path's rate, not level: it floated 30 m at 5 m up (touched down 35 m past the mark)
                 climbWanted = Mathf.Clamp(-follow * GyroMath.GlideSink(dist, hspeed) + (path - pos.y) * 0.25f, -GyroMath.SinkLimit(height), 3f);
                 pitchWanted = Mathf.Clamp(GyroMath.PitchFor(climbWanted, vel.y), -12f, SlowPitchCap(hspeed));
-                if (height < 4f)
+                if (dist < 0f)
+                {
+                    // past the mark and still up (a float after a strike held 2 m up for 100 m, the 3 degree floor below being level flight): it must come down now
+                    climbWanted = Mathf.Min(climbWanted, -Mathf.Min(1.0f, 0.4f + 0.3f * height));
+                    pitchWanted = Mathf.Clamp(GyroMath.PitchFor(climbWanted, vel.y), -12f, SlowPitchCap(hspeed));
+                }
+                else if (height < 4f)
                 {
                     pitchWanted = Mathf.Max(pitchWanted, 3f);
                 }
@@ -1656,14 +1697,15 @@ namespace TunnelBoringMod
             if (smoothTurn)
             {
                 // the gyrocopter turns with a rudder torque that scales with the strafe input (vehicles.xml: inputStrafe, relativeTorque 0.03 about the up axis); the bank is automatic and at most 8 degrees (tiltAngleMax).
-                // Full input is 45-50 degrees a second and costs speed (the circuit's 150 degree turn went 10.4 -> 4.2 m/s), so the rudder is capped at 0.4 and eased in and out
+                // Full input is 45-50 degrees a second and costs speed (the circuit's 150 degree turn went 10.4 -> 4.2 m/s), so the rudder is capped and eased in and out. At 14 degrees a second the circuit was not flown (join overshoot, no base leg, final handed over 46 m off the line)
                 if (!strafeOn)
                 {
                     strafeCmd = 0f;
                     strafeOn = true;
                 }
 
-                strafeCmd = Mathf.MoveTowards(strafeCmd, Mathf.Clamp(strafeWanted, -0.4f, 0.4f), 1.2f * dtime);
+                var rudderCap = mode == Mode.Circuit || mode == Mode.Landing ? 0.6f : 0.45f; // 0.6 is about 30 degrees a second
+                strafeCmd = Mathf.MoveTowards(strafeCmd, Mathf.Clamp(strafeWanted, -rudderCap, rudderCap), 2.5f * dtime);
                 strafeWanted = strafeCmd;
             }
             else
@@ -1681,7 +1723,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                if (mode == Mode.Circuit || mode == Mode.Landing)
+                if (mode == Mode.Circuit || mode == Mode.Landing || ((mode == Mode.Cruise || mode == Mode.Search) && !grounded))
                 {
                     // the pitch command moves at a set rate too (4 degrees a second; 10 in the last 4 m, where the flare must be on time)
                     if (!pitchCmdOn)
@@ -1690,7 +1732,7 @@ namespace TunnelBoringMod
                         pitchCmdOn = true;
                     }
 
-                    pitchCmd = Mathf.MoveTowards(pitchCmd, pitchWanted, (mode == Mode.Landing && height < 4f ? 10f : 4f) * dtime);
+                    pitchCmd = Mathf.MoveTowards(pitchCmd, pitchWanted, (mode == Mode.Landing ? (height < 4f ? 10f : height < 20f ? 7f : 4f) : 4f) * dtime);
                     pitchCmd = pitch + Mathf.Clamp(pitchCmd - pitch, -8f, 8f);
                     pitchWanted = pitchCmd;
                 }

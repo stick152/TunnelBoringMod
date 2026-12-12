@@ -72,6 +72,8 @@ namespace TunnelBoringMod
         private static bool limited;
         public static double Along { get { return along; } }
         private static double along;
+        private const float LineBack = 110f;  // the point to join the path's line at is this far behind its point, in line with it
+        private static bool lineCaught;       // the gyrocopter has come to the line of the path (near its point, or at the entry point)
         private static float altitude, waiting;
         private static bool wasGod;
         private static float aimedYaw;
@@ -125,6 +127,7 @@ namespace TunnelBoringMod
                 plan = p;
                 player = who;
                 ByGyro = true;
+                lineCaught = false;
                 base_ = who.AttachedToEntity.position;
                 along = 0;
                 waiting = 0f;
@@ -369,9 +372,39 @@ namespace TunnelBoringMod
                 }
             }
 
-            // aim a little way along the path: the point it follows moves at its own speed, so the aim stays ahead of it and it never overshoots
-            Survey.PathPoint(Math.Min(along + 30, Survey.PathLength), out tx, out tz);
-            GyroAuto.Steer((float)tx, (float)tz);
+            // joining the line: coming to the path point from far off, at any angle, the aim 30 m along the path is inside the aircraft's turning circle (27 m at the gentle turn rate) and it
+            // circled it, twice, in the 13:04 flight. So it first flies to a point on the path's line, behind the point and in line with the first stretch, and turns onto the line there,
+            // with room to settle. Coming back from a jump on the path (surveyed ground is skipped) does the same
+            var dPath = new Vector2(craftPos.x - (float)x, craftPos.z - (float)z).magnitude;
+            if (!lineCaught && dPath < 60f)
+            {
+                lineCaught = true;
+            }
+            else if (lineCaught && dPath > 160f)
+            {
+                lineCaught = false;
+            }
+
+            double nx, nz;
+            Survey.PathPoint(Math.Min(along + 20, Survey.PathLength), out nx, out nz);
+            var legLen = Mathf.Max((float)Math.Sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z)), 1f);
+            var entryX = (float)x - (float)(nx - x) / legLen * LineBack;
+            var entryZ = (float)z - (float)(nz - z) / legLen * LineBack;
+            if (!lineCaught && new Vector2(craftPos.x - entryX, craftPos.z - entryZ).magnitude < 45f)
+            {
+                lineCaught = true; // at the entry point: turned onto the line from here
+            }
+
+            if (!lineCaught && legLen > 5f)
+            {
+                GyroAuto.Steer(entryX, entryZ);
+            }
+            else
+            {
+                // aim a little way along the path: the point it follows moves at its own speed, so the aim stays ahead of it and it never overshoots
+                Survey.PathPoint(Math.Min(along + 30, Survey.PathLength), out tx, out tz);
+                GyroAuto.Steer((float)tx, (float)tz);
+            }
 
             if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
             {

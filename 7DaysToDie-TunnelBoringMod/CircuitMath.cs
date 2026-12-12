@@ -38,6 +38,7 @@ namespace TunnelBoringMod
             public float Dir;      // compass heading of the take-off or landing run
             public float Length;   // of the strip
             public int Side;       // +1 the circuit is on the right of the run, -1 on the left
+            public float Displace; // the touchdown point is this much further in than <see cref="TouchMargin"/> (a displaced threshold: trees in the lane, worked out per strip end)
 
             public float DX { get { return (float)Math.Sin(Dir * Math.PI / 180.0); } }
             public float DZ { get { return (float)Math.Cos(Dir * Math.PI / 180.0); } }
@@ -51,10 +52,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The frame of a strip that starts at (sx, sz) and runs <paramref name="length"/> metres along <paramref name="heading"/>, seen from its start (<paramref name="fromStart"/>) or from its far end.</summary>
-        public static Frame FrameFor(float sx, float sz, float heading, float length, bool fromStart, int side)
+        public static Frame FrameFor(float sx, float sz, float heading, float length, bool fromStart, int side, float displace = 0f)
         {
             var r = heading * Math.PI / 180.0;
-            var f = new Frame { Length = length, Side = side < 0 ? -1 : 1 };
+            var f = new Frame { Length = length, Side = side < 0 ? -1 : 1, Displace = displace };
             if (fromStart)
             {
                 f.OX = sx;
@@ -97,9 +98,10 @@ namespace TunnelBoringMod
             var fixAlt = FinalFixHeight();
             var baseAlt = Math.Min(height, fixAlt + DescentGradient * Offset);
             AddCorner(corners, f, f.Length + Extend, off, height, Leg.Downwind);
-            AddCorner(corners, f, TouchMargin - FinalLength, off, baseAlt, Leg.Base);
-            AddCorner(corners, f, TouchMargin - FinalLength, 0f, fixAlt, Leg.Final);
-            AddCorner(corners, f, TouchMargin, 0f, 0f, Leg.Final);
+            var touch = TouchMargin + f.Displace;
+            AddCorner(corners, f, touch - FinalLength, off, baseAlt, Leg.Base);
+            AddCorner(corners, f, touch - FinalLength, 0f, fixAlt, Leg.Final);
+            AddCorner(corners, f, touch, 0f, 0f, Leg.Final);
             SetHeadings(corners);
             return corners;
         }
@@ -143,7 +145,7 @@ namespace TunnelBoringMod
         {
             float dx = x - f.OX, dz = z - f.OZ;
             var along = dx * f.DX + dz * f.DZ;
-            var lo = TouchMargin - FinalLength + Offset / 2f; // not right on the corner: room to turn onto the leg
+            var lo = TouchMargin + f.Displace - FinalLength + Offset / 2f; // not right on the corner: room to turn onto the leg
             var hi = f.Length + Extend;
             var corners = new List<Corner>();
             AddCorner(corners, f, Math.Min(Math.Max(along, lo), hi), f.Side * Offset, height, Leg.Downwind);
@@ -156,7 +158,7 @@ namespace TunnelBoringMod
         public static bool OnFinal(Frame f, float x, float z, float degrees)
         {
             float tx, tz;
-            f.At(TouchMargin, 0f, out tx, out tz);
+            f.At(TouchMargin + f.Displace, 0f, out tx, out tz);
             float dx = tx - x, dz = tz - z;
             var dist = (float)Math.Sqrt(dx * dx + dz * dz);
             if (dist < 50f)

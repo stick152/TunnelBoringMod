@@ -61,6 +61,8 @@ namespace Fieldbook.Tests
         {
             Assert.Equal(0.12f * 10.7f, GyroMath.GlideSink(50f, 10.7f), 3);   // the final glide
             Assert.Equal(0.3f * 10.7f, GyroMath.GlideSink(150f, 10.7f), 3);   // the steeper let-down before it
+            Assert.Equal(0.21f * 10.7f, GyroMath.GlideSink(117.5f, 10.7f), 3); // halfway through the 35 m easing before the knee
+            Assert.Equal(0.12f * 10.7f, GyroMath.GlideSink(100f, 10.7f), 3);   // the knee itself
             Assert.Equal(0f, GyroMath.GlideSink(-5f, 10.7f));                 // past the mark there is no path
             Assert.Equal(0f, GyroMath.GlideSink(50f, -3f));                   // going backwards: nothing
             // with only a 0.25 gain on the height error, holding that sink leaves this much height above the path (the 5 m seen in the log)

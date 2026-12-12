@@ -139,6 +139,7 @@ namespace TunnelBoringMod
             public float TX, TZ, Heading, Roll, FixX, FixZ;
             public float SX, SZ, SHeading, Length; // the strip itself: its start, its heading and its length, for the circuit
             public bool FromStart;                 // this approach is from the strip's start end
+            public float Displace;                 // how far in the touchdown point is moved past TouchMargin so the glide path clears the trees in this strip end's lane
         }
 
         /// <summary>The airport to fly back to: the runway the flight started from (its middle within 150 m of <paramref name="startX"/>, <paramref name="startZ"/>), else the one nearest the aircraft. False when there are no runways.</summary>
@@ -181,7 +182,8 @@ namespace TunnelBoringMod
                     var r = h * Mathf.Deg2Rad;
                     float dx = Mathf.Sin(r), dz = Mathf.Cos(r);
                     // along the strip's own heading the start is the near end; from the other end the strip is walked backwards
-                    var along = end == 0 ? TouchMargin : s.Length - TouchMargin;
+                    var displace = Displacement(s, end);
+                    var along = end == 0 ? TouchMargin + displace : s.Length - TouchMargin - displace;
                     var sr = s.Heading * Mathf.Deg2Rad;
                     var tx = s.X + Mathf.Sin(sr) * along;
                     var tz = s.Z + Mathf.Cos(sr) * along;
@@ -190,7 +192,7 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    found.Add(new Approach { TX = tx, TZ = tz, Heading = h, Roll = s.Length - TouchMargin, FixX = tx - dx * FixDistance, FixZ = tz - dz * FixDistance, SX = s.X, SZ = s.Z, SHeading = s.Heading, Length = s.Length, FromStart = end == 0 });
+                    found.Add(new Approach { TX = tx, TZ = tz, Heading = h, Roll = s.Length - TouchMargin - displace, Displace = displace, FixX = tx - dx * FixDistance, FixZ = tz - dz * FixDistance, SX = s.X, SZ = s.Z, SHeading = s.Heading, Length = s.Length, FromStart = end == 0 });
                 }
             }
 
@@ -219,6 +221,178 @@ namespace TunnelBoringMod
             return -1;
         }
 
+        /// <summary>The trees, buildings and rises that poke through the lane past one end of a strip (end 0 the start end, 1 the far end), nearest the end first. <paramref name="unloaded"/> of <paramref name="total"/> columns were not loaded to read.</summary>
+        private static List<ObstacleMath.Obstacle> ScanLane(World world, Strip s, int end, out int unloaded, out int total)
+        {
+            var h = s.Heading * Mathf.Deg2Rad;
+            float fx = Mathf.Sin(h), fz = Mathf.Cos(h);
+            var outX = end == 0 ? -fx : fx;
+            var outZ = end == 0 ? -fz : fz;
+            var ex = end == 0 ? s.X : s.X + fx * s.Length;
+            var ez = end == 0 ? s.Z : s.Z + fz * s.Length;
+            var level = RunwayMath.LevelAt(s.Base, s.Slope, end == 0 ? 0f : s.Length) + 0.5f; // the strip's surface at that end
+            var cells = new List<ObstacleMath.Cell>();
+            unloaded = 0;
+            total = 0;
+            for (var d = 0f; d <= ObstacleMath.LaneLength; d += 2f)
+            {
+                var half = ObstacleMath.HalfWidth(s.Width, d);
+                for (var a = -half; a <= half; a += 2f)
+                {
+                    var x = ex + outX * d + outZ * a;
+                    var z = ez + outZ * d - outX * a; // right of the way out: (z, -x)
+                    total++;
+                    if (world.GetChunkFromWorldPos(new Vector3i(Mathf.FloorToInt(x), 64, Mathf.FloorToInt(z))) == null)
+                    {
+                        unloaded++;
+                        continue;
+                    }
+
+                    var height = world.GetHeight(Mathf.FloorToInt(x), Mathf.FloorToInt(z)) + 1f - level;
+                    char surface;
+                    var ceiling = ObstacleMath.Ceiling(d, s.Length, out surface);
+                    var limit = Mathf.Max(ceiling, ObstacleMath.Ignore);
+                    if (height <= limit)
+                    {
+                        continue;
+                    }
+
+                    var stand = height - (world.GetHeightAt(x, z) - level);
+                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Out = d, Across = a, Height = height, Stand = stand, Excess = height - ceiling, Surface = surface });
+                }
+            }
+
+            return ObstacleMath.Group(cells);
+        }
+
+        private static readonly Dictionary<int, float> displaced = new Dictionary<int, float>();
+        private static readonly Dictionary<int, float> displacedNext = new Dictionary<int, float>();
+
+        /// <summary>How far in the touchdown point of a landing at one end of a strip is moved so the glide path clears the tall things in that lane (see <see cref="ObstacleMath.Displacement"/>): worked out from the lane scan, kept, and looked at again every minute (every 15 s while part of the lane is still loading in).</summary>
+        private static float Displacement(Strip s, int end)
+        {
+            var key = s.Id * 2 + end;
+            float value, next;
+            displaced.TryGetValue(key, out value);
+            displacedNext.TryGetValue(key, out next);
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || Time.time < next)
+            {
+                return value;
+            }
+
+            Watch(s);
+            int unloaded, total;
+            var found = ScanLane(world, s, end, out unloaded, out total);
+            var now = ObstacleMath.Displacement(found);
+            if (unloaded > 0)
+            {
+                now = Mathf.Max(now, value); // what is not loaded yet cannot take it back
+            }
+
+            displacedNext[key] = Time.time + (unloaded > 0 ? 15f : 60f);
+            if (!displaced.ContainsKey(key) || Mathf.Abs(now - value) > 0.1f)
+            {
+                Tbm.Log.Out($"Runway {Label(s)}, {(end == 0 ? "start" : "far")} end: touchdown point moved {now:0} m in for the trees in the lane ({found.Count} things poke through it, {(100 * (total - unloaded)) / Mathf.Max(total, 1)} % of it loaded)");
+            }
+
+            displaced[key] = now;
+            return now;
+        }
+
+        private static readonly List<ChunkManager.ChunkObserver> watchers = new List<ChunkManager.ChunkObserver>();
+        private static float watchUntil;
+
+        /// <summary>Asks the game to load the ground of both lanes of a strip (the first run of the 13:19 scan could read only 53 % and 25 % of them: only chunks near the player are loaded), and keeps them for two minutes.</summary>
+        private static void Watch(Strip s)
+        {
+            if (watchers.Count > 0)
+            {
+                watchUntil = Time.time + 120f;
+                return;
+            }
+
+            var h = s.Heading * Mathf.Deg2Rad;
+            float fx = Mathf.Sin(h), fz = Mathf.Cos(h);
+            for (var end = 0; end < 2; end++)
+            {
+                var ox = end == 0 ? -fx : fx;
+                var oz = end == 0 ? -fz : fz;
+                var ex = end == 0 ? s.X : s.X + fx * s.Length;
+                var ez = end == 0 ? s.Z : s.Z + fz * s.Length;
+                foreach (var d in new[] { 60f, 190f })
+                {
+                    watchers.Add(GameManager.Instance.AddChunkObserver(new Vector3(ex + ox * d, 64f, ez + oz * d), false, 6, -1));
+                }
+            }
+
+            watchUntil = Time.time + 120f;
+        }
+
+        /// <summary>Every frame: lets go of the lanes' chunks when the two minutes are up.</summary>
+        public static void Tick()
+        {
+            if (watchers.Count > 0 && Time.time > watchUntil)
+            {
+                foreach (var w in watchers)
+                {
+                    GameManager.Instance.RemoveChunkObserver(w);
+                }
+
+                watchers.Clear();
+            }
+        }
+
+        /// <summary>The report of <c>tbm runway obstacles [number]</c>: what stands in the approach and departure lane past each end of each strip (or of one strip).</summary>
+        private static string Obstacles(World world, string which)
+        {
+            var list = All();
+            int id;
+            var only = int.TryParse(which, out id);
+            var text = "";
+            foreach (var s in list)
+            {
+                if (only && s.Id != id)
+                {
+                    continue;
+                }
+
+                Watch(s);
+                for (var end = 0; end < 2; end++)
+                {
+                    int unloaded, total;
+                    var found = ScanLane(world, s, end, out unloaded, out total);
+                    var inHeading = Mathf.Repeat(s.Heading + (end == 0 ? 0f : 180f), 360f);
+                    var outHeading = Mathf.Repeat(inHeading + 180f, 360f);
+                    text += (text == "" ? "" : "\n") + Label(s) + ", " + (end == 0 ? "start" : "far") + " end: landing on heading " + inHeading.ToString("0") + " comes in over this lane, taking off on heading " + outHeading.ToString("0") + " leaves over it. " +
+                        "Lane " + ObstacleMath.LaneLength.ToString("0") + " m long, " + (100 * (total - unloaded) / Mathf.Max(total, 1)) + " % of it loaded to read" + (unloaded > 0 ? " (the rest is being loaded: run this again in half a minute)" : "") + ".";
+                    if (found.Count == 0)
+                    {
+                        text += (unloaded == total ? " Nothing read: fly or walk nearer, the chunks are not loaded." : " Clear.");
+                        continue;
+                    }
+
+                    var shown = 0;
+                    foreach (var o in found)
+                    {
+                        if (shown++ >= 20)
+                        {
+                            text += "\n    ... and " + (found.Count - 20) + " more further out";
+                            break;
+                        }
+
+                        var kind = o.Stand < 2f ? "rising ground" : "tree or building " + o.Stand.ToString("0") + " m tall";
+                        text += "\n    " + o.Out.ToString("0") + " m out, " + Mathf.Abs(o.Across).ToString("0") + " m " + (o.Across < 0f ? "left" : "right") + " of the line (looking out): " + o.Height.ToString("0.0") + " m over the strip, " + kind +
+                            ", " + o.Excess.ToString("0.0") + " m through the " + (o.Surface == 'A' ? "approach" : "departure") + " surface, at " + o.X.ToString("0") + " " + o.Z.ToString("0");
+                    }
+
+                    text += "\n    " + found.Count + " obstacle" + (found.Count == 1 ? "" : "s") + " in this lane.";
+                }
+            }
+
+            return text == "" ? "No such runway. tbm runway list shows them." : text;
+        }
+
         public static string Command(List<string> p)
         {
             var world = GameManager.Instance.World;
@@ -242,6 +416,11 @@ namespace TunnelBoringMod
             if (verb == "name" || verb == "home")
             {
                 return Beacon(verb, p);
+            }
+
+            if (verb == "obstacles" || verb == "obstructions")
+            {
+                return Obstacles(world, p.Count > 2 ? p[2] : "");
             }
 
             if (verb == "list")
@@ -277,7 +456,7 @@ namespace TunnelBoringMod
             float length = DefaultLength, width = DefaultWidth;
             if (verb != "" && (!float.TryParse(verb, NumberStyles.Float, CultureInfo.InvariantCulture, out length) || length < 30f || length > 200f))
             {
-                return "Usage: tbm runway [length 30-200, default 80] [width 5-21, default 9] [most grade 0-3 percent, default 1.5; 0 is dead flat], tbm runway undo [number], tbm runway list, tbm runway probe, tbm runway name [number] text, tbm runway home [number].";
+                return "Usage: tbm runway [length 30-200, default 80] [width 5-21, default 9] [most grade 0-3 percent, default 1.5; 0 is dead flat], tbm runway undo [number], tbm runway list, tbm runway obstacles [number], tbm runway probe, tbm runway name [number] text, tbm runway home [number].";
             }
 
             if (p.Count > 2 && (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out width) || width < 5f || width > 21f))

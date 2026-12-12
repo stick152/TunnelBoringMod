@@ -56,13 +56,18 @@ namespace TunnelBoringMod
                 return 0f;
             }
 
-            return (distance <= FinalReach ? GlideSlope : SteepSlope) * Math.Max(speed, 0f);
+            // the sink eases from the steep rate to the shallow one over the EaseReach metres before the knee: the climb rate follows the pitch about 3 s late, so a step at the knee
+            // left it still sinking 3.3 m/s at 19 m up and 2 m under the path for the last 70 m (13:10 log). The path's height is unchanged; it just starts flattening early
+            var slope = distance <= FinalReach ? GlideSlope : distance >= FinalReach + EaseReach ? SteepSlope : GlideSlope + (SteepSlope - GlideSlope) * (distance - FinalReach) / EaseReach;
+            return slope * Math.Max(speed, 0f);
         }
+
+        public const float EaseReach = 35f;      // the sink demand eases from the steep let-down to the final glide over this many metres before the final approach
 
         /// <summary>The nose angle (degrees) for a wanted climb rate (negative = sink) at the slow speed. Measured in the circuit flight of 2026-12-12 10:11: level it sinks about 1.2 m/s, and each degree of nose is worth about 0.4 m/s (3 degrees: -0.7, -7 degrees: -4.3 m/s). The old law (asin of climb / speed, which has no sink at level) asked for -14 degrees to sink 2.5 m/s and got 4.3. A correction on the measured climb is added.</summary>
         public static float PitchFor(float climbWanted, float climb)
         {
-            return (climbWanted + 1.2f) / 0.4f + (climbWanted - climb);
+            return (climbWanted + 1.2f) / 0.4f + (climbWanted - climb) * 2f; // 2 degrees per m/s of error (it was 1: in the 12:05 landing it sank at 2.6 m/s with 0.8 wanted and flared too late, 5 m under the glide path)
         }
 
         /// <summary>The nearest touchdown point (metres ahead) that this height can reach on the approach path.</summary>
