@@ -59,6 +59,12 @@ namespace TunnelBoringMod
             return (distance <= FinalReach ? GlideSlope : SteepSlope) * Math.Max(speed, 0f);
         }
 
+        /// <summary>The nose angle (degrees) for a wanted climb rate (negative = sink) at the slow speed. Measured in the circuit flight of 2026-12-12 10:11: level it sinks about 1.2 m/s, and each degree of nose is worth about 0.4 m/s (3 degrees: -0.7, -7 degrees: -4.3 m/s). The old law (asin of climb / speed, which has no sink at level) asked for -14 degrees to sink 2.5 m/s and got 4.3. A correction on the measured climb is added.</summary>
+        public static float PitchFor(float climbWanted, float climb)
+        {
+            return (climbWanted + 1.2f) / 0.4f + (climbWanted - climb);
+        }
+
         /// <summary>The nearest touchdown point (metres ahead) that this height can reach on the approach path.</summary>
         public static float ReachDistance(float height)
         {

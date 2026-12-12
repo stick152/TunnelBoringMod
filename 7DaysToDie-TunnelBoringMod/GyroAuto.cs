@@ -17,6 +17,16 @@ namespace TunnelBoringMod
     {
         private static int vehicleId = -1;
         private static float heading;        // degrees, 0 = +Z
+        private static float headCmd;       // the heading as handed to the steering on the circuit and the final: it turns toward `heading` at a set rate, not in one step
+        private static bool headCmdOn;
+        private static float strafeCmd;
+        private static bool strafeOn;
+        private static float pitchCmd;      // the same for the pitch on the circuit and the landing
+        private static bool pitchCmdOn;
+        private static float lastSpeed = 10f; // the ground speed of the last tick (the circuit's turn radius)
+        private const float CircuitTurnRate = 14f; // degrees a second the heading command moves on the circuit (a radius of about 43 m at 10.5 m/s)
+        private const float CruiseTurnRate = 18f;  // and in the cruise and the search
+        private const float FinalTurnRate = 10f;   // and on the final approach, where only small corrections are left
         private static bool hasPoint;
         private static float pointX, pointZ;
         private static float agl = 40f;      // metres above the highest ground met ahead
@@ -706,7 +716,18 @@ namespace TunnelBoringMod
                 passed = dx * Mathf.Sin(r) + dz * Mathf.Cos(r) < 0f && dist < 60f;
             }
 
-            if (dist < 25f || passed)
+            // a turn is started early: the arc of the heading command (radius speed / rate) begins this far before the corner, so the new leg is joined, not overshot
+            var capture = 25f;
+            if (circI > 0 && circI + 1 < circ.Count)
+            {
+                var pp = circ[circI - 1];
+                var nn = circ[circI + 1];
+                var turn = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(c.X - pp.X, c.Z - pp.Z) * Mathf.Rad2Deg, Mathf.Atan2(nn.X - c.X, nn.Z - c.Z) * Mathf.Rad2Deg));
+                var radius = Mathf.Max(lastSpeed, 8f) / (CircuitTurnRate * Mathf.Deg2Rad);
+                capture = Mathf.Clamp(radius * Mathf.Tan(Mathf.Min(turn, 150f) * 0.5f * Mathf.Deg2Rad) + 5f, 25f, 55f);
+            }
+
+            if (dist < capture || passed)
             {
                 if (circI >= circ.Count - 2 && circ[circI].Leg == CircuitMath.Leg.Final)
                 {
@@ -748,6 +769,20 @@ namespace TunnelBoringMod
             heading = Mathf.Atan2(ax - pos.x, az - pos.z) * Mathf.Rad2Deg;
             circY = circGround + p.Alt + (c.Alt - p.Alt) * (t / len);
             circGrad = (c.Alt - p.Alt) / len;
+        }
+
+        /// <summary>Where it is against the strip it is flying the circuit or the final of (metres along the landing direction from the touch point, and across: negative is left), for the log: the 11:12 flight's lateral error could not be reconstructed from the yaw and speed (the track is not the nose).</summary>
+        private static string StripNote(Vector3 pos)
+        {
+            if (!(mode == Mode.Circuit || ((mode == Mode.Landing || mode == Mode.Rollout) && onRunway)) || circApp.Length <= 0f)
+            {
+                return "";
+            }
+
+            var r = circApp.Heading * Mathf.Deg2Rad;
+            float hx = Mathf.Sin(r), hz = Mathf.Cos(r);
+            float rx = pos.x - circApp.TX, rz = pos.z - circApp.TZ;
+            return $"strip {rx * hx + rz * hz:0}/{rx * hz - rz * hx:0} ";
         }
 
         /// <summary>At the final fix: lined up on the centre line, the landing takes over (the same landing a straight-in approach flies).</summary>
@@ -804,7 +839,7 @@ namespace TunnelBoringMod
                 PlanCircuit(world, a, out side, out height);
                 departY = LevelAt(world, a.TX, a.TZ) + Mathf.Min(height, agl * 0.9f); // the cruise does not climb above its own height, so the hold ends there at the latest
                 departHeading = a.Heading;
-                Tbm.Log.Out($"Gyro departure: climbing straight out on {a.Heading:0} to {height:0} m above the strip before turning");
+                Tbm.Log.Out($"Gyro departure: climbing straight out on {CircuitMath.Norm(a.Heading):0} to {height:0} m above the strip before turning");
                 return;
             }
         }
@@ -1304,7 +1339,14 @@ namespace TunnelBoringMod
             }
             else if (mode == Mode.Rollout && onRunway)
             {
-                heading = runH;
+                // roll out along the centre line: aim at a point on it ahead (further the further off it is), so a touchdown with the nose off by 15 degrees is walked back to the line, not held at the runway's heading
+                // while it drifted 9 m across (the first circuit landing ended off the side)
+                var h = Ahead(runH);
+                float rx = pos.x - landX, rz = pos.z - landZ;
+                var along = rx * h.x + rz * h.y;
+                var cross = rx * h.y - rz * h.x;
+                var lead = Mathf.Clamp(Mathf.Abs(cross) * 4f, 20f, 60f);
+                heading = Mathf.Atan2(landX + h.x * (along + lead) - pos.x, landZ + h.y * (along + lead) - pos.z) * Mathf.Rad2Deg;
             }
 
             var ahead = Ahead(heading);
@@ -1312,6 +1354,7 @@ namespace TunnelBoringMod
             var height = pos.y - here;
             var speed = v.vehicle.CurrentForwardVelocity;
             var hspeed = new Vector2(vel.x, vel.z).magnitude;
+            lastSpeed = hspeed;
             leadSpeed = hspeed;
             leadHeight = height;
             var grounded = height < 2.5f && speed < 0.5f * v.vehicle.VelocityMaxForward;
@@ -1322,7 +1365,9 @@ namespace TunnelBoringMod
                 wasAirborne = true;
             }
 
-            downFor = wasAirborne && height < 2f && (mode == Mode.Cruise || mode == Mode.Search || mode == Mode.Landing || mode == Mode.Circuit) ? downFor + dtime : 0f;
+            downFor = wasAirborne && height < (mode == Mode.Landing ? 1.2f : 2f) && (mode == Mode.Cruise || mode == Mode.Search || mode == Mode.Landing || mode == Mode.Circuit) ? downFor + dtime : 0f;
+            // the landing's own touchdown (1.5 m, and the gyrocopter rests at about 1.0) comes first: the first circuit landing in the 11:12 log floated at 1.5-2 m for a second in the flare, was taken for a strike
+            // (the 2 m rule), and its roll-out then held its nose heading with no centre-line steering, 17 m left of the line at touchdown and 39 m at rest
             if (downFor > 1f)
             {
                 mode = Mode.Rollout;
@@ -1428,8 +1473,7 @@ namespace TunnelBoringMod
                 ground = circY;
                 var circErr = circY + boost - pos.y;
                 climbWanted = Mathf.Clamp(circErr * 0.25f + circGrad * Mathf.Max(hspeed, 8f), -2.5f, 2.5f);
-                var circFf = Mathf.Asin(Mathf.Clamp(climbWanted / Mathf.Max(hspeed, 10f), -0.4f, 0.4f)) * Mathf.Rad2Deg;
-                pitchWanted = Mathf.Clamp(circFf + (climbWanted - vel.y) * 4f, -12f, SlowPitchCap(hspeed));
+                pitchWanted = Mathf.Clamp(GyroMath.PitchFor(climbWanted, vel.y), -12f, SlowPitchCap(hspeed));
                 input.moveForward = 1f;
                 input.running = false;
             }
@@ -1507,7 +1551,7 @@ namespace TunnelBoringMod
                 // 13-21 log arrived 7 m up at 30 m out and went round). So the path's own sink is added, while it is above the path (not when it is on or below it, which holds its level)
                 var follow = Mathf.Clamp01((pos.y - glidePath) / 1.5f);
                 climbWanted = Mathf.Clamp(-follow * GyroMath.GlideSink(dist, hspeed) + (path - pos.y) * 0.25f, -GyroMath.SinkLimit(height), 3f);
-                pitchWanted = Mathf.Clamp((climbWanted - vel.y) * 4f, -12f, SlowPitchCap(hspeed));
+                pitchWanted = Mathf.Clamp(GyroMath.PitchFor(climbWanted, vel.y), -12f, SlowPitchCap(hspeed));
                 if (height < 4f)
                 {
                     pitchWanted = Mathf.Max(pitchWanted, 3f);
@@ -1589,7 +1633,45 @@ namespace TunnelBoringMod
                 }
             }
 
-            input.moveStrafe = Mathf.Clamp(Mathf.DeltaAngle(yaw, heading) / 25f, -1f, 1f) * (mode == Mode.Emergency ? Mathf.Clamp01((speed - 6f) / 4f) : mode == Mode.Circuit ? 0.55f : 1f); // half steering on the circuit: a hard turn costs speed
+            var smoothTurn = !grounded && (mode == Mode.Cruise || mode == Mode.Search || mode == Mode.Circuit || mode == Mode.Landing);
+            if (smoothTurn)
+            {
+                // smooth inputs: the heading command turns at a set rate (the full-steer turns of the first circuits cost speed, and the base-to-final turn overshot the centre line by 20 degrees)
+                if (!headCmdOn)
+                {
+                    headCmd = yaw;
+                    headCmdOn = true;
+                }
+
+                headCmd = Mathf.MoveTowardsAngle(headCmd, heading, (mode == Mode.Circuit ? CircuitTurnRate : mode == Mode.Landing ? FinalTurnRate : CruiseTurnRate) * dtime);
+                headCmd = yaw + Mathf.Clamp(Mathf.DeltaAngle(yaw, headCmd), -30f, 30f); // no wind-up if the nose lags
+                heading = headCmd;
+            }
+            else
+            {
+                headCmdOn = false;
+            }
+
+            var strafeWanted = Mathf.Clamp(Mathf.DeltaAngle(yaw, heading) / 25f, -1f, 1f) * (mode == Mode.Emergency ? Mathf.Clamp01((speed - 6f) / 4f) : 1f);
+            if (smoothTurn)
+            {
+                // the gyrocopter turns with a rudder torque that scales with the strafe input (vehicles.xml: inputStrafe, relativeTorque 0.03 about the up axis); the bank is automatic and at most 8 degrees (tiltAngleMax).
+                // Full input is 45-50 degrees a second and costs speed (the circuit's 150 degree turn went 10.4 -> 4.2 m/s), so the rudder is capped at 0.4 and eased in and out
+                if (!strafeOn)
+                {
+                    strafeCmd = 0f;
+                    strafeOn = true;
+                }
+
+                strafeCmd = Mathf.MoveTowards(strafeCmd, Mathf.Clamp(strafeWanted, -0.4f, 0.4f), 1.2f * dtime);
+                strafeWanted = strafeCmd;
+            }
+            else
+            {
+                strafeOn = false;
+            }
+
+            input.moveStrafe = strafeWanted;
             if (mode == Mode.Rollout)
             {
                 // the brake is the same input as nose up: held only while the nose is low, or it pitches up on the roll-out (35 degrees in the first landing)
@@ -1599,6 +1681,24 @@ namespace TunnelBoringMod
             }
             else
             {
+                if (mode == Mode.Circuit || mode == Mode.Landing)
+                {
+                    // the pitch command moves at a set rate too (4 degrees a second; 10 in the last 4 m, where the flare must be on time)
+                    if (!pitchCmdOn)
+                    {
+                        pitchCmd = pitch;
+                        pitchCmdOn = true;
+                    }
+
+                    pitchCmd = Mathf.MoveTowards(pitchCmd, pitchWanted, (mode == Mode.Landing && height < 4f ? 10f : 4f) * dtime);
+                    pitchCmd = pitch + Mathf.Clamp(pitchCmd - pitch, -8f, 8f);
+                    pitchWanted = pitchCmd;
+                }
+                else
+                {
+                    pitchCmdOn = false;
+                }
+
                 var pitchErr = pitchWanted - pitch - 0.25f * pitchRate;
                 var steady = (mode == Mode.Cruise || mode == Mode.Search) && grounded; // the take-off run: no pitch commands until it is moving
                 input.jump = !steady && pitchErr > 1f;
@@ -1608,7 +1708,7 @@ namespace TunnelBoringMod
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 1f;
-                Tbm.Log.Out($"Gyro auto: {mode} tier {tier} site {landX:0} {landZ:0}/{siteScore:0} ratio {glideRatio:0.0} {(mode == Mode.Search ? planNote : mode == Mode.Circuit && circ != null && circI < circ.Count ? $"corner {circI}/{circ.Count} {circ[circI].Leg} to y {circY:0.0}" : "")} y {pos.y:0.0} top-ahead {ground:0.0} boost {boost:0.0} blocked {blocked} agl {height:0.0} climb {vel.y:0.0}/{climbWanted:0.0} trim {trim:0.00} turbo {input.running} pitch {pitch:0.0}/{pitchWanted:0.0} yaw {yaw:0}/{heading:0} fwdSpeed {speed:0.0} grounded {grounded}");
+                Tbm.Log.Out($"Gyro auto: {mode} tier {tier} site {landX:0} {landZ:0}/{siteScore:0} ratio {glideRatio:0.0} {(mode == Mode.Search ? planNote : mode == Mode.Circuit && circ != null && circI < circ.Count ? $"corner {circI}/{circ.Count} {circ[circI].Leg} to y {circY:0.0}" : "")} y {pos.y:0.0} top-ahead {ground:0.0} boost {boost:0.0} blocked {blocked} agl {height:0.0} climb {vel.y:0.0}/{climbWanted:0.0} trim {trim:0.00} turbo {input.running} pitch {pitch:0.0}/{pitchWanted:0.0} yaw {yaw:0}/{heading:0} track {Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg:0} {StripNote(pos)}fwdSpeed {speed:0.0} grounded {grounded}");
             }
         }
     }

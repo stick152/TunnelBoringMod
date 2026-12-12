@@ -6,6 +6,17 @@ namespace Fieldbook.Tests
     public class GyroMathTests
     {
         [Fact]
+        public void PitchForMatchesTheMeasuredSteadyClimbs()
+        {
+            // measured at 10 m/s: pitch 3 -> -0.7, pitch -7 -> -4.3 (steady, so no correction term)
+            Assert.InRange(GyroMath.PitchFor(-0.7f, -0.7f), 0.5f, 2f);
+            Assert.InRange(GyroMath.PitchFor(-4.3f, -4.3f), -9f, -6f);
+            Assert.Equal(-3f, GyroMath.PitchFor(-2.4f, -2.4f), 1);
+            // wanting less sink than it has asks for more nose than steady
+            Assert.True(GyroMath.PitchFor(-2.5f, -4.3f) > GyroMath.PitchFor(-2.5f, -2.5f));
+        }
+
+        [Fact]
         public void GlidePathFallsToTheTouchdownPointAndNeverBelowIt()
         {
             Assert.Equal(0f, GyroMath.GlideHeight(0f));
