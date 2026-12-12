@@ -248,6 +248,10 @@ namespace TunnelBoringMod
                     Say(GyroAuto.Command(_params));
                     return;
 
+                case "runway":
+                    Say(Runway.Command(_params));
+                    return;
+
                 case "flight":
                 {
                     var rule = _params.Count > 2 && _params[1].ToLowerInvariant() == "rules" ? _params[2].ToLowerInvariant() : "";

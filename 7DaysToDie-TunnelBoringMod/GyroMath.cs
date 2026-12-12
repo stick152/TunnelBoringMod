@@ -100,10 +100,10 @@ namespace TunnelBoringMod
             return unloaded * 12f + water * 40f + obstacles * 25f + spread * 4f + distance * 0.03f;
         }
 
-        /// <summary>How high above the take-off point something this far ahead may be and still be cleared: nothing much for the ground run, then a modest climb gradient.</summary>
+        /// <summary>How high above the take-off point something this far ahead may be and still be cleared: nothing much for the ground run, then a 15 % climb gradient (the flown climb is 4 m/s at best; the first version asked 20 % and flew into a pine, 8 % turned every pine beyond a 100 m strip into "not enough room").</summary>
         public static float TakeoffAllowance(float distance)
         {
-            return distance < 30f ? 2f : 2f + 0.08f * (distance - 30f);
+            return distance < 30f ? 2f : 2f + 0.15f * (distance - 30f);
         }
     }
 }

@@ -19,7 +19,8 @@ namespace Fieldbook
                 return "";
             }
 
-            var deg = (me.rotation.y % 360f + 360f) % 360f;
+            var yaw = me.AttachedToEntity != null ? me.AttachedToEntity.transform.eulerAngles.y : me.rotation.y; // seated, the player's own yaw stays where it was: the way the craft points is the heading
+            var deg = (yaw % 360f + 360f) % 360f;
             return Points[(int)((deg + 22.5f) / 45f) % 8] + " " + ((int)deg).ToString("000");
         }
 

@@ -21,7 +21,35 @@ namespace Fieldbook
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             var player = world != null ? world.GetPrimaryPlayer() : null;
             var item = player != null && player.inventory != null ? player.inventory.holdingItemItemValue : null;
-            return item != null && item.ItemClass != null && item.ItemClass.GetItemName() == FbShell.ItemName ? item : null;
+            if (item != null && item.ItemClass != null && item.ItemClass.GetItemName() == FbShell.ItemName)
+            {
+                return item;
+            }
+
+            return player != null && player.AttachedToEntity != null ? Carried(player) : null; // in a seat nothing can be held: the laptop opened from the seat runs from the one carried
+        }
+
+        private static ItemValue Carried(EntityPlayerLocal player)
+        {
+            ItemValue found = null;
+            for (var i = 0; found == null && i < player.inventory.Length; i++)
+            {
+                found = LaptopIn(player.inventory.GetStackAt(i));
+            }
+
+            if (found == null && player.bag != null)
+            {
+                ItemValue first = null;
+                player.bag.PerformActionOnSlots(s => first = first ?? LaptopIn(s));
+                found = first;
+            }
+
+            return found;
+        }
+
+        private static ItemValue LaptopIn(ItemStack s)
+        {
+            return s != null && !s.IsEmpty() && s.itemValue.ItemClass != null && s.itemValue.ItemClass.GetItemName() == FbShell.ItemName ? s.itemValue : null;
         }
 
         public static ItemValue FindBattery(ItemValue laptop)

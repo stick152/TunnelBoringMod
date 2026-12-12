@@ -759,8 +759,11 @@ namespace TunnelBoringMod
                 string next;
                 if ((complete || goHome) && GyroAuto.Active)
                 {
-                    GyroAuto.ReturnAndLand(base_.x, base_.z);
-                    next = "Flying back to where it began to land.";
+                    float ax, az;
+                    string airportName;
+                    var airport = Runway.Airport(base_.x, base_.z, player.position.x, player.position.z, out ax, out az, out airportName);
+                    GyroAuto.ReturnAndLand(airport ? ax : base_.x, airport ? az : base_.z);
+                    next = airport ? "Flying back to " + airportName + " to land." : "Flying back to where it began to land.";
                 }
                 else
                 {

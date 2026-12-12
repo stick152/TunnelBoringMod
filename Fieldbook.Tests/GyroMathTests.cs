@@ -115,7 +115,7 @@ namespace Fieldbook.Tests
         {
             Assert.Equal(2f, GyroMath.TakeoffAllowance(10f));
             Assert.Equal(2f, GyroMath.TakeoffAllowance(30f));
-            Assert.Equal(2f + 0.08f * 70f, GyroMath.TakeoffAllowance(100f), 3);
+            Assert.Equal(2f + 0.15f * 70f, GyroMath.TakeoffAllowance(100f), 3);
             Assert.True(GyroMath.TakeoffAllowance(250f) > GyroMath.TakeoffAllowance(100f));
         }
     }
