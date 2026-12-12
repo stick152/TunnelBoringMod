@@ -372,7 +372,7 @@ namespace TunnelBoringMod
                 var block = b.Block;
                 if (block.IsCollideMovement || block.shape.IsTerrain() || world.IsWater(new Vector3i(x, y, z)))
                 {
-                    break;
+                    return y + DroneAvoid.TreeExtra(b, y); // a tall pine's model stands above the 20 blocks of its column
                 }
             }
 

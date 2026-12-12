@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -28,6 +29,59 @@ namespace TunnelBoringMod
 
         public string Mode { get { return mode; } }
 
+        private static readonly Dictionary<int, int> treeMetres = new Dictionary<int, int>();
+
+        /// <summary>The metres a tree's model stands above where its block column ends, for the block at <paramref name="y"/> in a column (0 when it is not a tree): the pines are blocks named for their height (treeMountainPine41m, 27m, 31m, 48m) but their column is capped at 20 blocks (MultiBlockDim 1,20,1, "needs to stay under 32"), so the height map stops 7 to 28 m under the top of the model, and the collider goes nearly to the top (the 15:41 screenshot: the tall pine beside the marked one was not seen).</summary>
+        public static float TreeExtra(BlockValue b, int y)
+        {
+            if (b.isair)
+            {
+                return 0f;
+            }
+
+            var block = b.Block;
+            int metres;
+            if (!treeMetres.TryGetValue(b.type, out metres))
+            {
+                metres = 0;
+                var name = block != null ? block.GetBlockName() : null;
+                if (name != null && name.StartsWith("tree") && name.EndsWith("m"))
+                {
+                    var end = name.Length - 1;
+                    var start = end;
+                    while (start > 0 && char.IsDigit(name[start - 1]))
+                    {
+                        start--;
+                    }
+
+                    int.TryParse(name.Substring(start, end - start), out metres);
+                }
+
+                treeMetres[b.type] = metres;
+            }
+
+            if (metres <= 0)
+            {
+                return 0f;
+            }
+
+            var baseY = b.ischild ? y + b.parenty : y;
+            return Mathf.Max(0f, baseY + metres - y);
+        }
+
+        /// <summary>The highest block in a column, with a tree's model counted to its real top: see <see cref="TreeExtra"/>. Unloaded reads as 0.</summary>
+        public static float RealTop(World world, int x, int z)
+        {
+            int top = world.GetHeight(x, z);
+            var extra = TreeExtra(world.GetBlock(new Vector3i(x, top, z)), top);
+            if (extra <= 0f && top > 0)
+            {
+                extra = TreeExtra(world.GetBlock(new Vector3i(x, top - 1, z)), top - 1) - 1f;
+            }
+
+            return top + Mathf.Max(extra, 0f);
+        }
+
         /// <summary>The height to fly over at a spot: the highest block there and a few metres to each side (trees, buildings, water towers, water), not the bare terrain height the game's GetHeightAt gives. Unloaded chunks read as 0, so the terrain height is the floor.</summary>
         public static float Top(World world, float x, float z)
         {
@@ -36,7 +90,7 @@ namespace TunnelBoringMod
             {
                 for (var j = -1; j <= 1; j++)
                 {
-                    top = Mathf.Max(top, world.GetHeight((int)x + i * 4, (int)z + j * 4));
+                    top = Mathf.Max(top, RealTop(world, (int)x + i * 4, (int)z + j * 4));
                 }
             }
 

@@ -21,6 +21,7 @@ namespace TunnelBoringMod
         public struct Cell
         {
             public float X, Z;      // where
+            public float Y;         // the world y of the top of it
             public float Out;       // metres out from the strip's end along its heading
             public float Across;    // metres to the right of the centre line looking out
             public float Height;    // the top of what stands there, above the strip's level
@@ -31,7 +32,7 @@ namespace TunnelBoringMod
 
         public sealed class Obstacle
         {
-            public float X, Z, Out, Across, Height, Stand, Excess;
+            public float X, Z, Y, Out, Across, Height, Stand, Excess;
             public char Surface;
             public int Columns;
         }
@@ -46,6 +47,7 @@ namespace TunnelBoringMod
             return Math.Max(0f, Math.Min(approach, departure));
         }
 
+        public const float SafeTree = 15f;        // a tree taller than this above the strip is in the circuit's margin (the lowest circuit is 30 m up, kept 15 m over trees): marked wherever it stands in the pattern area
         public const float MinTree = 5f;          // only things standing this tall (trees, buildings) move a touchdown point; lower ones are shrubs to clear or ignore
         public const float MaxDisplace = 30f;     // the touchdown point moves in no further than this: past it the trees are for felling, not for flying round
         public const float DisplaceStep = 5f;     // and in steps of this, so a rescan does not make it jitter
@@ -73,43 +75,38 @@ namespace TunnelBoringMod
             return Math.Min(stripWidth / 2f + SideMargin + Spread * Math.Max(outDist, 0f), MaxHalfWidth);
         }
 
-        /// <summary>Groups the cells that are within <see cref="JoinWithin"/> of one another into obstacles, each at its worst (greatest excess) cell, nearest the end first.</summary>
+        public const float PeakRadius = 3.5f;     // a tree top: the highest cell within this of itself
+
+        /// <summary>Turns the cells that poke through the lane into obstacles, one for each top: a cell is a top when no taller cell is within <see cref="PeakRadius"/> (the others are the same tree's crown and count as its columns). Chaining neighbours into blobs, and keeping a blob's cell of greatest excess, marked the lower of two trees side by side: the ceiling rises further out, so the taller tree further out had the smaller excess (the 15:41 screenshot). Nearest the end first.</summary>
         public static List<Obstacle> Group(IList<Cell> cells)
         {
             var result = new List<Obstacle>();
-            var used = new bool[cells.Count];
             for (var i = 0; i < cells.Count; i++)
             {
-                if (used[i])
+                var c = cells[i];
+                var top = true;
+                var columns = 0;
+                for (var j = 0; j < cells.Count && top; j++)
                 {
-                    continue;
-                }
-
-                var members = new List<int> { i };
-                used[i] = true;
-                for (var m = 0; m < members.Count; m++)
-                {
-                    var a = cells[members[m]];
-                    for (var j = 0; j < cells.Count; j++)
+                    var o = cells[j];
+                    var dx = o.X - c.X;
+                    var dz = o.Z - c.Z;
+                    if (dx * dx + dz * dz > PeakRadius * PeakRadius)
                     {
-                        if (!used[j] && Math.Abs(cells[j].X - a.X) <= JoinWithin && Math.Abs(cells[j].Z - a.Z) <= JoinWithin)
-                        {
-                            used[j] = true;
-                            members.Add(j);
-                        }
+                        continue;
+                    }
+
+                    columns++;
+                    if (j != i && (o.Height > c.Height || (o.Height == c.Height && j < i)))
+                    {
+                        top = false;
                     }
                 }
 
-                var worst = cells[i];
-                foreach (var k in members)
+                if (top)
                 {
-                    if (cells[k].Excess > worst.Excess)
-                    {
-                        worst = cells[k];
-                    }
+                    result.Add(new Obstacle { X = c.X, Z = c.Z, Y = c.Y, Out = c.Out, Across = c.Across, Height = c.Height, Stand = c.Stand, Excess = c.Excess, Surface = c.Surface, Columns = columns });
                 }
-
-                result.Add(new Obstacle { X = worst.X, Z = worst.Z, Out = worst.Out, Across = worst.Across, Height = worst.Height, Stand = worst.Stand, Excess = worst.Excess, Surface = worst.Surface, Columns = members.Count });
             }
 
             result.Sort((a, b) => a.Out.CompareTo(b.Out));

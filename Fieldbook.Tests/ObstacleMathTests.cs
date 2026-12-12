@@ -40,21 +40,21 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
-        public void NeighbouringCellsAreOneObstacleAtTheirWorst()
+        public void EachTreeTopIsOneObstacleEvenWhenTheTallerHasTheSmallerExcess()
         {
             var cells = new List<ObstacleMath.Cell>
             {
                 new ObstacleMath.Cell { X = 100, Z = 100, Out = 60, Height = 12, Excess = 3 },
-                new ObstacleMath.Cell { X = 103, Z = 101, Out = 61, Height = 15, Excess = 6 },
-                new ObstacleMath.Cell { X = 107, Z = 104, Out = 62, Height = 11, Excess = 2 }, // chains on through the second
+                new ObstacleMath.Cell { X = 102, Z = 101, Out = 61, Height = 15, Excess = 6 },  // the same tree's crown: one obstacle with the cell above
+                new ObstacleMath.Cell { X = 107, Z = 100, Out = 70, Height = 18, Excess = 2 },  // a taller tree beside it, further out so a smaller excess: still its own
                 new ObstacleMath.Cell { X = 140, Z = 100, Out = 30, Height = 9, Excess = 5 },
             };
             var g = ObstacleMath.Group(cells);
-            Assert.Equal(2, g.Count);
+            Assert.Equal(3, g.Count);
             Assert.Equal(30f, g[0].Out); // nearest the end first
-            Assert.Equal(3, g[1].Columns);
-            Assert.Equal(6f, g[1].Excess);
             Assert.Equal(15f, g[1].Height);
+            Assert.Equal(2, g[1].Columns);
+            Assert.Equal(18f, g[2].Height);
         }
 
         [Fact]

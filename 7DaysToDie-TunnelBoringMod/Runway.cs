@@ -248,7 +248,7 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    var height = world.GetHeight(Mathf.FloorToInt(x), Mathf.FloorToInt(z)) + 1f - level;
+                    var height = DroneAvoid.RealTop(world, Mathf.FloorToInt(x), Mathf.FloorToInt(z)) + 1f - level;
                     char surface;
                     var ceiling = ObstacleMath.Ceiling(d, s.Length, out surface);
                     var limit = Mathf.Max(ceiling, ObstacleMath.Ignore);
@@ -258,7 +258,7 @@ namespace TunnelBoringMod
                     }
 
                     var stand = height - (world.GetHeightAt(x, z) - level);
-                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Out = d, Across = a, Height = height, Stand = stand, Excess = height - ceiling, Surface = surface });
+                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = DroneAvoid.RealTop(world, Mathf.FloorToInt(x), Mathf.FloorToInt(z)) + 1f, Out = d, Across = a, Height = height, Stand = stand, Excess = height - ceiling, Surface = surface });
                 }
             }
 
@@ -297,7 +297,189 @@ namespace TunnelBoringMod
             }
 
             displaced[key] = now;
+            lanes[key] = found;
             return now;
+        }
+
+        public const float PatternBack = 190f, PatternBeyond = 190f, PatternSide = 150f, PatternStep = 3f;
+
+        /// <summary>Every tree or building standing more than <see cref="ObstacleMath.SafeTree"/> above the strip anywhere in the pattern area (190 m before the start, 190 m past the end, 150 m to each side), one for each top. The lanes list what is in the way of a landing or take-off; this is everything the circuit could meet.</summary>
+        private static List<ObstacleMath.Obstacle> ScanPattern(World world, Strip s, out int unloaded, out int total)
+        {
+            var h = s.Heading * Mathf.Deg2Rad;
+            float fx = Mathf.Sin(h), fz = Mathf.Cos(h);
+            var cells = new List<ObstacleMath.Cell>();
+            unloaded = 0;
+            total = 0;
+            for (var along = -PatternBack; along <= s.Length + PatternBeyond; along += PatternStep)
+            {
+                var level = RunwayMath.LevelAt(s.Base, s.Slope, Mathf.Clamp(along, 0f, s.Length)) + 0.5f;
+                for (var across = -PatternSide; across <= PatternSide; across += PatternStep)
+                {
+                    var x = s.X + fx * along + fz * across;
+                    var z = s.Z + fz * along - fx * across;
+                    total++;
+                    int ix = Mathf.FloorToInt(x), iz = Mathf.FloorToInt(z);
+                    if (world.GetChunkFromWorldPos(new Vector3i(ix, 64, iz)) == null)
+                    {
+                        unloaded++;
+                        continue;
+                    }
+
+                    var top = DroneAvoid.RealTop(world, ix, iz) + 1f;
+                    var height = top - level;
+                    if (height <= ObstacleMath.SafeTree)
+                    {
+                        continue;
+                    }
+
+                    var stand = height - (world.GetHeightAt(x, z) - level);
+                    if (stand < ObstacleMath.MinTree)
+                    {
+                        continue; // rising ground, not a tree
+                    }
+
+                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = top, Out = along, Across = across, Height = height, Stand = stand, Excess = height - ObstacleMath.SafeTree, Surface = 'P' });
+                }
+            }
+
+            return ObstacleMath.Group(cells);
+        }
+
+        /// <summary>Whether the thing is still there: the top of its column (or a neighbour within 2 m, a crown being a few blocks wide) still reaches within 2 m of where it was read. Checked every two seconds against the ground itself, not the minute-old scan, so a felled tree loses its marker as it falls. A column that is not loaded counts as still there.</summary>
+        private static bool Standing(World world, ObstacleMath.Obstacle o)
+        {
+            int x = Mathf.FloorToInt(o.X), z = Mathf.FloorToInt(o.Z);
+            if (world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) == null)
+            {
+                return true;
+            }
+
+            foreach (var d in new[] { new Vector2Int(0, 0), new Vector2Int(2, 0), new Vector2Int(-2, 0), new Vector2Int(0, 2), new Vector2Int(0, -2) })
+            {
+                if (DroneAvoid.RealTop(world, x + d.x, z + d.y) + 1f >= o.Y - 2f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static readonly Dictionary<int, List<ObstacleMath.Obstacle>> patterns = new Dictionary<int, List<ObstacleMath.Obstacle>>();
+        private static readonly Dictionary<int, float> patternsNext = new Dictionary<int, float>();
+
+        private static readonly Dictionary<int, List<ObstacleMath.Obstacle>> lanes = new Dictionary<int, List<ObstacleMath.Obstacle>>();
+        private static readonly Dictionary<string, NavObject> marks = new Dictionary<string, NavObject>();
+        private static NavObjectManager marksOwner;
+        private static bool marking = true;
+        private static float nextMarks;
+        private const string MarkClass = "quest_resource"; // the tutorial's floating amber marker: on the screen at any distance, nothing on the map or the compass
+
+        /// <summary>Keeps a floating marker over each tree or building standing in the lanes of the strips near the player (the scan's list, looked at again as it is rescanned: a felled tree loses its marker), twice a second at most. Strips far away are not scanned for this (it would hold their chunks loaded); their markers stay.</summary>
+        private static void SyncMarks()
+        {
+            var mgr = NavObjectManager.Instance;
+            if (mgr != marksOwner)
+            {
+                marks.Clear(); // a different world: the old markers went with it
+                marksOwner = mgr;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var me = world != null ? world.GetPrimaryPlayer() : null;
+            if (mgr == null || me == null)
+            {
+                return;
+            }
+
+            var wanted = new Dictionary<string, ObstacleMath.Obstacle>();
+            if (marking)
+            {
+                foreach (var s in All())
+                {
+                    var r = s.Heading * Mathf.Deg2Rad;
+                    var cx = s.X + Mathf.Sin(r) * s.Length / 2f;
+                    var cz = s.Z + Mathf.Cos(r) * s.Length / 2f;
+                    var near = (cx - me.position.x) * (cx - me.position.x) + (cz - me.position.z) * (cz - me.position.z) < 500f * 500f;
+                    if (near)
+                    {
+                        Watch(s);
+                        float next;
+                        patternsNext.TryGetValue(s.Id, out next);
+                        if (Time.time >= next)
+                        {
+                            int unl, tot;
+                            var trees = ScanPattern(world, s, out unl, out tot);
+                            patternsNext[s.Id] = Time.time + (unl > 0 ? 15f : 60f);
+                            List<ObstacleMath.Obstacle> before;
+                            if (!patterns.TryGetValue(s.Id, out before) || before.Count != trees.Count)
+                            {
+                                Tbm.Log.Out($"Runway {Label(s)}: {trees.Count} trees or buildings stand more than {ObstacleMath.SafeTree:0} m above it in the pattern area ({(100 * (tot - unl)) / Mathf.Max(tot, 1)} % of it loaded)");
+                            }
+
+                            patterns[s.Id] = trees;
+                        }
+                    }
+
+                    List<ObstacleMath.Obstacle> inPattern;
+                    if (patterns.TryGetValue(s.Id, out inPattern))
+                    {
+                        foreach (var o in inPattern)
+                        {
+                            if (Standing(world, o))
+                            {
+                                wanted[Mathf.FloorToInt(o.X) + "_" + Mathf.FloorToInt(o.Z)] = o;
+                            }
+                        }
+                    }
+
+                    for (var end = 0; end < 2; end++)
+                    {
+                        if (near)
+                        {
+                            Displacement(s, end); // keeps the lane scanned
+                        }
+
+                        List<ObstacleMath.Obstacle> list;
+                        if (!lanes.TryGetValue(s.Id * 2 + end, out list))
+                        {
+                            continue;
+                        }
+
+                        foreach (var o in list)
+                        {
+                            if (o.Stand >= ObstacleMath.MinTree && Standing(world, o))
+                            {
+                                wanted[Mathf.FloorToInt(o.X) + "_" + Mathf.FloorToInt(o.Z)] = o;
+                            }
+                        }
+                    }
+                }
+            }
+
+            foreach (var key in new List<string>(marks.Keys))
+            {
+                if (!wanted.ContainsKey(key))
+                {
+                    mgr.UnRegisterNavObject(marks[key]);
+                    marks.Remove(key);
+                    Tbm.Log.Out($"Obstruction marker {key} removed: it is gone (or markers are off)");
+                }
+            }
+
+            foreach (var kv in wanted)
+            {
+                if (!marks.ContainsKey(kv.Key))
+                {
+                    var o = kv.Value;
+                    var nav = mgr.RegisterNavObject(MarkClass, new Vector3(o.X + 0.5f, o.Y + 0.5f, o.Z + 0.5f));
+                    nav.name = "Obstruction";
+                    nav.IsActive = true;
+                    marks[kv.Key] = nav;
+                    Tbm.Log.Out($"Marked an obstruction ({o.Stand:0} m tall) at {o.X:0} {o.Z:0}, {o.Out:0} m out from a strip end");
+                }
+            }
         }
 
         private static readonly List<ChunkManager.ChunkObserver> watchers = new List<ChunkManager.ChunkObserver>();
@@ -312,17 +494,14 @@ namespace TunnelBoringMod
                 return;
             }
 
+            // the two lanes and the whole pattern area round the strip (both sides: the circuit is flown on whichever is clearer)
             var h = s.Heading * Mathf.Deg2Rad;
             float fx = Mathf.Sin(h), fz = Mathf.Cos(h);
-            for (var end = 0; end < 2; end++)
+            foreach (var along in new[] { -190f, -100f, s.Length / 2f, s.Length + 100f, s.Length + 190f })
             {
-                var ox = end == 0 ? -fx : fx;
-                var oz = end == 0 ? -fz : fz;
-                var ex = end == 0 ? s.X : s.X + fx * s.Length;
-                var ez = end == 0 ? s.Z : s.Z + fz * s.Length;
-                foreach (var d in new[] { 60f, 190f })
+                foreach (var across in new[] { -100f, 0f, 100f })
                 {
-                    watchers.Add(GameManager.Instance.AddChunkObserver(new Vector3(ex + ox * d, 64f, ez + oz * d), false, 6, -1));
+                    watchers.Add(GameManager.Instance.AddChunkObserver(new Vector3(s.X + fx * along + fz * across, 64f, s.Z + fz * along - fx * across), false, 6, -1));
                 }
             }
 
@@ -332,6 +511,20 @@ namespace TunnelBoringMod
         /// <summary>Every frame: lets go of the lanes' chunks when the two minutes are up.</summary>
         public static void Tick()
         {
+            if (Time.time >= nextMarks)
+            {
+                nextMarks = Time.time + 2f;
+                try
+                {
+                    SyncMarks();
+                }
+                catch (System.Exception e)
+                {
+                    Tbm.Log.Out("Obstruction markers: " + e.GetType().Name + " " + e.Message);
+                    nextMarks = Time.time + 30f;
+                }
+            }
+
             if (watchers.Count > 0 && Time.time > watchUntil)
             {
                 foreach (var w in watchers)
@@ -423,6 +616,13 @@ namespace TunnelBoringMod
                 return Obstacles(world, p.Count > 2 ? p[2] : "");
             }
 
+            if (verb == "mark" || verb == "marks")
+            {
+                marking = !(p.Count > 2 && p[2].ToLowerInvariant() == "off");
+                nextMarks = 0f;
+                return marking ? "Obstruction markers on: a floating amber marker over each tree or building 5 m or taller standing in a strip's approach or departure lane, for strips within 500 m. It scans each minute, so a felled tree loses its marker. tbm runway mark off hides them until the game is restarted." : "Obstruction markers off.";
+            }
+
             if (verb == "list")
             {
                 var list = All();
@@ -449,14 +649,17 @@ namespace TunnelBoringMod
                 int top;
                 var surface = Surface(world, Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z), out top);
                 float paved;
+                var ph = world.GetHeight(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
+                var pb = world.GetBlock(new Vector3i(Mathf.FloorToInt(at.x), ph, Mathf.FloorToInt(at.z)));
+                var treeNote = " Highest block there: " + (pb.isair ? "air" : pb.Block.GetBlockName() + (pb.ischild ? " (child, parent " + pb.parenty + " y)" : "")) + " at y " + ph + "; counted to the model's top: " + DroneAvoid.RealTop(world, Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z)).ToString("0") + ".";
                 return "Here (" + at.x.ToString("0.0") + " " + at.z.ToString("0.0") + "): top terrain cell y " + surface + ", highest block y " + top + ", the generator's height " + world.GetHeightAt(at.x, at.z).ToString("0.00")
-                    + (TryGround(at.x, at.z, out paved) ? ", on a runway (read as " + paved.ToString("0.0") + ")" : ", not on a runway") + ", you are at y " + at.y.ToString("0.0") + ". Heading " + heading.ToString("0") + ".";
+                    + (TryGround(at.x, at.z, out paved) ? ", on a runway (read as " + paved.ToString("0.0") + ")" : ", not on a runway") + ", you are at y " + at.y.ToString("0.0") + ". Heading " + heading.ToString("0") + "." + treeNote;
             }
 
             float length = DefaultLength, width = DefaultWidth;
             if (verb != "" && (!float.TryParse(verb, NumberStyles.Float, CultureInfo.InvariantCulture, out length) || length < 30f || length > 200f))
             {
-                return "Usage: tbm runway [length 30-200, default 80] [width 5-21, default 9] [most grade 0-3 percent, default 1.5; 0 is dead flat], tbm runway undo [number], tbm runway list, tbm runway obstacles [number], tbm runway probe, tbm runway name [number] text, tbm runway home [number].";
+                return "Usage: tbm runway [length 30-200, default 80] [width 5-21, default 9] [most grade 0-3 percent, default 1.5; 0 is dead flat], tbm runway undo [number], tbm runway list, tbm runway obstacles [number], tbm runway mark [off], tbm runway probe, tbm runway name [number] text, tbm runway home [number].";
             }
 
             if (p.Count > 2 && (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out width) || width < 5f || width > 21f))
