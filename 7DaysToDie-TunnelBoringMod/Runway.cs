@@ -234,10 +234,10 @@ namespace TunnelBoringMod
             var cells = new List<ObstacleMath.Cell>();
             unloaded = 0;
             total = 0;
-            for (var d = 0f; d <= ObstacleMath.LaneLength; d += 2f)
+            for (var d = 0f; d <= ObstacleMath.LaneLength; d += 1f)
             {
                 var half = ObstacleMath.HalfWidth(s.Width, d);
-                for (var a = -half; a <= half; a += 2f)
+                for (var a = -half; a <= half; a += 1f)
                 {
                     var x = ex + outX * d + outZ * a;
                     var z = ez + outZ * d - outX * a; // right of the way out: (z, -x)
@@ -301,7 +301,7 @@ namespace TunnelBoringMod
             return now;
         }
 
-        public const float PatternBack = 190f, PatternBeyond = 190f, PatternSide = 150f, PatternStep = 3f;
+        public const float PatternBack = 190f, PatternBeyond = 190f, PatternSide = 150f, PatternStep = 1f;
 
         /// <summary>Every tree or building standing more than <see cref="ObstacleMath.SafeTree"/> above the strip anywhere in the pattern area (190 m before the start, 190 m past the end, 150 m to each side), one for each top. The lanes list what is in the way of a landing or take-off; this is everything the circuit could meet.</summary>
         private static List<ObstacleMath.Obstacle> ScanPattern(World world, Strip s, out int unloaded, out int total)
@@ -410,12 +410,14 @@ namespace TunnelBoringMod
                         if (Time.time >= next)
                         {
                             int unl, tot;
+                            var clock = System.Diagnostics.Stopwatch.StartNew();
                             var trees = ScanPattern(world, s, out unl, out tot);
+                            clock.Stop();
                             patternsNext[s.Id] = Time.time + (unl > 0 ? 15f : 60f);
                             List<ObstacleMath.Obstacle> before;
                             if (!patterns.TryGetValue(s.Id, out before) || before.Count != trees.Count)
                             {
-                                Tbm.Log.Out($"Runway {Label(s)}: {trees.Count} trees or buildings stand more than {ObstacleMath.SafeTree:0} m above it in the pattern area ({(100 * (tot - unl)) / Mathf.Max(tot, 1)} % of it loaded)");
+                                Tbm.Log.Out($"Runway {Label(s)}: {trees.Count} trees or buildings stand more than {ObstacleMath.SafeTree:0} m above it in the pattern area ({(100 * (tot - unl)) / Mathf.Max(tot, 1)} % of it loaded, scan took {clock.ElapsedMilliseconds} ms)");
                             }
 
                             patterns[s.Id] = trees;
