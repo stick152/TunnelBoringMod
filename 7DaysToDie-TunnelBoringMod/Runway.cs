@@ -137,6 +137,8 @@ namespace TunnelBoringMod
         public struct Approach
         {
             public float TX, TZ, Heading, Roll, FixX, FixZ;
+            public float SX, SZ, SHeading, Length; // the strip itself: its start, its heading and its length, for the circuit
+            public bool FromStart;                 // this approach is from the strip's start end
         }
 
         /// <summary>The airport to fly back to: the runway the flight started from (its middle within 150 m of <paramref name="startX"/>, <paramref name="startZ"/>), else the one nearest the aircraft. False when there are no runways.</summary>
@@ -188,7 +190,7 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    found.Add(new Approach { TX = tx, TZ = tz, Heading = h, Roll = s.Length - TouchMargin, FixX = tx - dx * FixDistance, FixZ = tz - dz * FixDistance });
+                    found.Add(new Approach { TX = tx, TZ = tz, Heading = h, Roll = s.Length - TouchMargin, FixX = tx - dx * FixDistance, FixZ = tz - dz * FixDistance, SX = s.X, SZ = s.Z, SHeading = s.Heading, Length = s.Length, FromStart = end == 0 });
                 }
             }
 

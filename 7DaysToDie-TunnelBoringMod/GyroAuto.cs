@@ -137,6 +137,7 @@ namespace TunnelBoringMod
             led = true;
             returnLand = false;
             StopReason = "";
+            SetDeparture(GameManager.Instance.World, gyro);
             Tbm.Log.Out($"Gyro survey: leading from {gyro.position}, {agl:0} m above the ground, tier {Tier(gyro)}, fuel {gyro.vehicle.GetFuelPercent():0.00}");
             return null;
         }
@@ -182,7 +183,7 @@ namespace TunnelBoringMod
         public const int TierLanding = 5; // takes off from the ground (after checking the run) and lands on a clear flat strip
 
         // Search: letting down to a low cruise while it looks for a strip it can reach. Emergency: the engine is out (no fuel): a glide to the least damaging place in reach.
-        private enum Mode { Cruise, Search, Landing, Rollout, Emergency }
+        private enum Mode { Cruise, Search, Landing, Rollout, Emergency, Circuit }
         private static Mode mode;
         private static float searchUntil, nextPlan, glideRatio = 3f, siteScore;
         private static float reached;
@@ -192,10 +193,18 @@ namespace TunnelBoringMod
         private static string planNote = "";
         private static bool lowFuelSaid, hasSite, simulated; // simulated: tbm gyro engineout, which only cuts the thrust
         private static readonly string[] Why = { "ground not loaded", "something standing on it", "water", "slope", "trees or buildings on the way in", "too high to reach (letting down)" };
-        private static float runwayAlt;               // while a search comes round to a runway: the height (y) it lets down to, 0 when not
+        // the circuit round a runway (see CircuitMath): the corners to fly in order, which one is next, and the strip being flown to
+        private static List<CircuitMath.Corner> circ;
+        private static int circI;
+        private static Runway.Approach circApp;
+        private static float circGround, circY, circGrad; // the strip's surface level, and the height and the let-down gradient wanted on this leg
+        private static int goArounds;                     // go-arounds on this strip since the last time something else was flown: after three it is given up
+        private static float departY, departHeading;      // after a take-off from a strip: hold the run's heading until this height (y), 0 when not
         private static float needGrad;                // the climb gradient the highest thing in the next 140 m needs (metres up per metre along)
         private static bool onRunway;               // landing on a runway the player paved: lined up on its centre line, not on a straight line from where the plan was made
         private static float runH, runRoll, runDist; // its landing heading, the roll left after the touchdown point, and the distance still to go to that point along it
+        private static bool wasAirborne;         // it has been well off the ground since the autopilot took over (a take-off run on the ground is not a crash)
+        private static float downFor;               // how long it has been on or near the ground since then, without landing on purpose
         private static float landX, landZ, landGround, stillFor; // the touchdown point and the terrain height there, and how long it has been standing still on the roll-out
 
         /// <summary>The autopilot mod is installed in this vehicle (its item value holds the installed mods).</summary>
@@ -584,28 +593,220 @@ namespace TunnelBoringMod
             return bestScore < float.MaxValue;
         }
 
-        /// <summary>While no strip is landed on yet: turns toward a runway's line-up point (or at the touchdown point once lined up on it), so the search comes round to it.</summary>
-        private static void SteerToRunway(World world, Vector3 pos)
+        /// <summary>The tallest top (y) under the legs of a circuit that are flown level or climbing: downwind, base and the climb-outs (not the final, which the landing checks look at).</summary>
+        private static float ScanCircuit(World world, List<CircuitMath.Corner> corners)
         {
-            Runway.Approach ra;
-            bool aligned, high;
-            if (!RunwayChoice(world, pos, out ra, out aligned, out high))
+            var tallest = 0f;
+            for (var i = 0; i + 1 < corners.Count; i++)
             {
-                return;
+                var a = corners[i];
+                if (a.Leg == CircuitMath.Leg.Final)
+                {
+                    continue;
+                }
+
+                var b = corners[i + 1];
+                float dx = b.X - a.X, dz = b.Z - a.Z;
+                var len = Mathf.Sqrt(dx * dx + dz * dz);
+                if (len < 1f)
+                {
+                    continue;
+                }
+
+                float ux = dx / len, uz = dz / len;
+                for (var d = 0f; d <= len; d += 15f)
+                {
+                    for (var k = -1; k <= 1; k++)
+                    {
+                        var x = a.X + ux * d + uz * k * 15f;
+                        var z = a.Z + uz * d - ux * k * 15f;
+                        if (Loaded(world, x, z))
+                        {
+                            tallest = Mathf.Max(tallest, DroneAvoid.Top(world, x, z));
+                        }
+                    }
+                }
             }
 
-            runwayAlt = LevelAt(world, ra.TX, ra.TZ) + 13f; // let down to this over the runway's ground (a little over the pines round it) while it comes round, not to 15 m over the tallest tree in the way
-            var tx = aligned ? ra.TX : ra.FixX;
-            var tz = aligned ? ra.TZ : ra.FixZ;
-            if ((tx - pos.x) * (tx - pos.x) + (tz - pos.z) * (tz - pos.z) < 30f * 30f)
+            return tallest;
+        }
+
+        /// <summary>The side of a strip the circuit is flown on and its height: the side with the lower ground and trees under it, and 15 m over the tallest of those (never under 30 m). Worked out each flight.</summary>
+        private static void PlanCircuit(World world, Runway.Approach a, out int side, out float height)
+        {
+            var ground = LevelAt(world, a.TX, a.TZ);
+            var bestTop = float.MaxValue;
+            side = 1;
+            foreach (var sd in new[] { 1, -1 })
             {
-                heading = ra.Heading;
+                var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, sd);
+                var top = ScanCircuit(world, CircuitMath.Landing(f, CircuitMath.MinHeight));
+                if (top < bestTop)
+                {
+                    bestTop = top;
+                    side = sd;
+                }
+            }
+
+            height = CircuitMath.Height(bestTop - ground, a.Length);
+        }
+
+        /// <summary>Starts flying the circuit round a strip: joining the downwind leg to land (or, from a go-around, climbing ahead first from <paramref name="along"/> metres down the run, <paramref name="alt"/> up).</summary>
+        private static void EnterCircuit(World world, Vector3 pos, Runway.Approach a, bool goAround, float along, float alt)
+        {
+            int side;
+            float height;
+            PlanCircuit(world, a, out side, out height);
+            var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, side);
+            var landing = CircuitMath.Landing(f, height);
+            List<CircuitMath.Corner> list;
+            if (goAround)
+            {
+                list = CircuitMath.GoAround(f, height, along, alt);
             }
             else
             {
-                heading = Mathf.Atan2(tx - pos.x, tz - pos.z) * Mathf.Rad2Deg;
+                list = new List<CircuitMath.Corner> { CircuitMath.Join(f, height, pos.x, pos.z) };
+                for (var i = 1; i < landing.Count; i++)
+                {
+                    list.Add(landing[i]);
+                }
             }
 
+            circ = list;
+            circI = 0;
+            circApp = a;
+            circGround = LevelAt(world, a.TX, a.TZ);
+            onRunway = false;
+            mode = Mode.Circuit;
+            cruiseTop = -1f;
+            boost = 0f;
+            Tbm.Log.Out($"Gyro circuit: {(goAround ? "go-around" : "joining")} the strip at {a.SX:0} {a.SZ:0} from its {(a.FromStart ? "start" : "far")} end, {(side > 0 ? "right" : "left")}-hand, {height:0} m above it, {list.Count} corners");
+        }
+
+        /// <summary>Flies the circuit's legs: heading at a point ahead on the current leg (so the line is held, not cut), the height along the leg, the next corner when this one is reached; at the final fix it hands over to the landing.</summary>
+        private static void FollowCircuit(Vector3 pos, EntityPlayerLocal player)
+        {
+            if (circ == null || circI >= circ.Count)
+            {
+                mode = Mode.Search;
+                searchUntil = Time.time + 90f;
+                nextPlan = 0f;
+                return;
+            }
+
+            var c = circ[circI];
+            var dx = c.X - pos.x;
+            var dz = c.Z - pos.z;
+            var dist = Mathf.Sqrt(dx * dx + dz * dz);
+            var passed = false;
+            if (circI > 0)
+            {
+                var r = circ[circI - 1].Heading * Mathf.Deg2Rad;
+                passed = dx * Mathf.Sin(r) + dz * Mathf.Cos(r) < 0f && dist < 60f;
+            }
+
+            if (dist < 25f || passed)
+            {
+                if (circI >= circ.Count - 2 && circ[circI].Leg == CircuitMath.Leg.Final)
+                {
+                    StartFinal(pos);
+                    return;
+                }
+
+                circI++;
+                if (circI >= circ.Count)
+                {
+                    StartFinal(pos);
+                    return;
+                }
+
+                c = circ[circI];
+                dx = c.X - pos.x;
+                dz = c.Z - pos.z;
+                dist = Mathf.Sqrt(dx * dx + dz * dz);
+            }
+
+            if (circI == 0)
+            {
+                heading = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
+                circY = circGround + c.Alt;
+                circGrad = 0f;
+                return;
+            }
+
+            var p = circ[circI - 1];
+            float lx = c.X - p.X, lz = c.Z - p.Z;
+            var len = Mathf.Max(Mathf.Sqrt(lx * lx + lz * lz), 1f);
+            float ux = lx / len, uz = lz / len;
+            var t = Mathf.Clamp((pos.x - p.X) * ux + (pos.z - p.Z) * uz, 0f, len);
+            var cross = (pos.x - p.X) * uz - (pos.z - p.Z) * ux;
+            var lead = Mathf.Clamp(Mathf.Abs(cross) * 1.5f, 40f, 100f);
+            var along = Mathf.Min(t + lead, len);
+            var ax = p.X + ux * along;
+            var az = p.Z + uz * along;
+            heading = Mathf.Atan2(ax - pos.x, az - pos.z) * Mathf.Rad2Deg;
+            circY = circGround + p.Alt + (c.Alt - p.Alt) * (t / len);
+            circGrad = (c.Alt - p.Alt) / len;
+        }
+
+        /// <summary>At the final fix: lined up on the centre line, the landing takes over (the same landing a straight-in approach flies).</summary>
+        private static void StartFinal(Vector3 pos)
+        {
+            var a = circApp;
+            landX = a.TX;
+            landZ = a.TZ;
+            landGround = circGround;
+            runH = a.Heading;
+            runRoll = a.Roll;
+            onRunway = true;
+            runDist = (a.TX - pos.x) * Mathf.Sin(a.Heading * Mathf.Deg2Rad) + (a.TZ - pos.z) * Mathf.Cos(a.Heading * Mathf.Deg2Rad);
+            mode = Mode.Landing;
+            Tbm.Log.Out($"Gyro circuit: on final, {runDist:0} m out, {pos.y - circGround:0.0} m up");
+        }
+
+        /// <summary>Too high, or something ahead, on a landing on a strip: go round the circuit (true). After three go-arounds on the same strip it is given up (false: the caller searches elsewhere).</summary>
+        private static bool GoAroundStrip(World world, Vector3 pos, float height)
+        {
+            if (!onRunway)
+            {
+                return false;
+            }
+
+            goArounds++;
+            if (goArounds > 3)
+            {
+                goArounds = 0;
+                badX = landX;
+                badZ = landZ;
+                badUntil = Time.time + 120f;
+                return false;
+            }
+
+            EnterCircuit(world, pos, circApp, true, CircuitMath.TouchMargin - runDist, height);
+            return true;
+        }
+
+        /// <summary>Takes off from a strip it stands on and is lined up with: the run's heading is held until circuit height, then it turns to wherever it is going.</summary>
+        private static void SetDeparture(World world, EntityVehicle gyro)
+        {
+            departY = 0f;
+            var yaw = gyro.transform.eulerAngles.y;
+            foreach (var a in Runway.Approaches(gyro.position.x, gyro.position.z, 60f))
+            {
+                if (Mathf.Abs(Mathf.DeltaAngle(a.Heading, yaw)) > 25f)
+                {
+                    continue;
+                }
+
+                int side;
+                float height;
+                PlanCircuit(world, a, out side, out height);
+                departY = LevelAt(world, a.TX, a.TZ) + Mathf.Min(height, agl * 0.9f); // the cruise does not climb above its own height, so the hold ends there at the latest
+                departHeading = a.Heading;
+                Tbm.Log.Out($"Gyro departure: climbing straight out on {a.Heading:0} to {height:0} m above the strip before turning");
+                return;
+            }
         }
 
         /// <summary>Looks for a strip ahead, a little to each side of the heading too. True when one is found (landX, landZ, landGround and heading are set); else says what stopped it.</summary>
@@ -624,6 +825,8 @@ namespace TunnelBoringMod
                 runH = ra.Heading;
                 runRoll = ra.Roll;
                 runDist = ((ra.TX - pos.x) * Mathf.Sin(ra.Heading * Mathf.Deg2Rad) + (ra.TZ - pos.z) * Mathf.Cos(ra.Heading * Mathf.Deg2Rad)); // set now: the landing branch of this same tick runs before the line-up block refreshes it, and a stale 0 made every acceptance look 'too high with no strip left'
+                circApp = ra;
+                circGround = landGround;
                 onRunway = true;
                 heading = Mathf.Atan2(ra.TX - pos.x, ra.TZ - pos.z) * Mathf.Rad2Deg;
                 why = null;
@@ -817,6 +1020,7 @@ namespace TunnelBoringMod
                 hasPoint = false;
                 heading = flatYaw;
                 Begin(gyro);
+                SetDeparture(GameManager.Instance.World, gyro);
                 return "Taking off: " + agl + " m above the ground, heading " + heading.ToString("0") + " deg. Backspace or P ends it.";
             }
 
@@ -919,6 +1123,10 @@ namespace TunnelBoringMod
             boost = 0f;
             nextSample = 0f;
             stillFor = 0f;
+            wasAirborne = false;
+            downFor = 0f;
+            departY = 0f;
+            goArounds = 0;
             lowFuelSaid = false;
             rulesSaid = false;
             nextRules = 0f;
@@ -1066,6 +1274,23 @@ namespace TunnelBoringMod
                 heading = Mathf.Atan2(landX - pos.x, landZ - pos.z) * Mathf.Rad2Deg;
             }
 
+            if (departY > 0f)
+            {
+                if (pos.y < departY)
+                {
+                    heading = departHeading; // climbing out straight: the turn toward the target waits for circuit height
+                }
+                else
+                {
+                    departY = 0f;
+                }
+            }
+
+            if (mode == Mode.Circuit)
+            {
+                FollowCircuit(pos, player);
+            }
+
             if (mode == Mode.Landing && onRunway)
             {
                 // line up on the centre line: aim at a point on it a little ahead (further ahead the further off it is), so the path comes in along the strip
@@ -1090,6 +1315,24 @@ namespace TunnelBoringMod
             leadSpeed = hspeed;
             leadHeight = height;
             var grounded = height < 2.5f && speed < 0.5f * v.vehicle.VelocityMaxForward;
+            // down on the ground after flying, but not landing on purpose (a tree strike, a bounce): the engine off and the brake on, not flying on or turning back for the strip (a log
+            // had it driving through the trees at 8 m/s trying to climb out)
+            if (height > 8f)
+            {
+                wasAirborne = true;
+            }
+
+            downFor = wasAirborne && height < 2f && (mode == Mode.Cruise || mode == Mode.Search || mode == Mode.Landing || mode == Mode.Circuit) ? downFor + dtime : 0f;
+            if (downFor > 1f)
+            {
+                mode = Mode.Rollout;
+                onRunway = false;
+                heading = yaw; // brake where it points, not toward the old target
+                stillFor = 0f;
+                GameManager.ShowTooltip(player, "Down: engine off, braking.");
+                Tbm.Log.Out($"Gyro auto: down on the ground at {pos.x:0} {pos.z:0}, {height:0.0} m up, speed {hspeed:0.0}: engine off and braking");
+            }
+
             var pitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
             var pitchRate = -v.transform.InverseTransformDirection(rb.angularVelocity).x * Mathf.Rad2Deg; // nose up is positive
             float climbWanted, pitchWanted;
@@ -1101,7 +1344,6 @@ namespace TunnelBoringMod
                 {
                     nextPlan = Time.time + 0.5f;
                     string why;
-                    runwayAlt = 0f;
                     if (Plan(world, pos, heading, out why))
                     {
                         mode = Mode.Landing;
@@ -1109,7 +1351,13 @@ namespace TunnelBoringMod
                     }
                     else if (Runway.Approaches(pos.x, pos.z, 700f).Count > 0)
                     {
-                        SteerToRunway(world, pos); // none ahead: come round to a runway, if there is one in reach
+                        Runway.Approach ra;
+                        bool aligned, high;
+                        if (RunwayChoice(world, pos, out ra, out aligned, out high))
+                        {
+                            goArounds = 0;
+                            EnterCircuit(world, pos, ra, false, 0f, 0f); // none ahead to land on: join the circuit of a runway in reach
+                        }
                     }
 
                     if (mode == Mode.Search && Time.time > searchUntil)
@@ -1154,7 +1402,7 @@ namespace TunnelBoringMod
                 boost = Mathf.Clamp(boost + (blocked ? 12f : -4f) * dtime, 0f, 40f);
 
                 // pitch: the height error sets a climb rate, the climb rate error a pitch, and the pitch is reached with the nose up / nose down pulses
-                var heightErr = (mode == Mode.Search && runwayAlt > 0f ? Mathf.Max(runwayAlt, ground + 6f) : ground + (mode == Mode.Search ? Mathf.Min(agl, GyroMath.SearchHeight) : agl)) + boost - pos.y;
+                var heightErr = ground + (mode == Mode.Search ? Mathf.Min(agl, GyroMath.SearchHeight) : agl) + boost - pos.y;
                 if (!grounded && Mathf.Abs(heightErr) < 6f && Mathf.Abs(vel.y) < 1.5f)
                 {
                     trim = Mathf.Clamp(trim + heightErr * 0.02f * dtime, -1.5f, 1.5f); // only while near the level and steady: a big error would wind it up
@@ -1171,6 +1419,19 @@ namespace TunnelBoringMod
                 input.moveForward = 1f;
                 // fast climbs 4 m/s at best, a gradient of 0.23 at 17 m/s: when something ahead needs a steeper one it slows to the 9 m/s speed (a gradient of 0.44)
                 input.running = !led && mode == Mode.Cruise && v.vehicle.CanTurbo && needGrad < 0.17f; // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
+            }
+            else if (mode == Mode.Circuit)
+            {
+                // the circuit's legs at the slow speed: the height of the leg, with its own let-down as a feed-forward, the same pitch law as the cruise, and the nose ray raises it if something is in the way
+                blocked = tier >= TierRay && height > 4f && Physics.Raycast(pos + Vector3.up * 1.5f - Origin.position, fwd, 45f, Mask);
+                boost = Mathf.Clamp(boost + (blocked ? 12f : -4f) * dtime, 0f, 40f);
+                ground = circY;
+                var circErr = circY + boost - pos.y;
+                climbWanted = Mathf.Clamp(circErr * 0.25f + circGrad * Mathf.Max(hspeed, 8f), -2.5f, 2.5f);
+                var circFf = Mathf.Asin(Mathf.Clamp(climbWanted / Mathf.Max(hspeed, 10f), -0.4f, 0.4f)) * Mathf.Rad2Deg;
+                pitchWanted = Mathf.Clamp(circFf + (climbWanted - vel.y) * 4f, -12f, SlowPitchCap(hspeed));
+                input.moveForward = 1f;
+                input.running = false;
             }
             else if (mode == Mode.Landing)
             {
@@ -1199,29 +1460,44 @@ namespace TunnelBoringMod
                     string hit;
                     if (Obstructed(world, pos, vel, fwd, out hit))
                     {
-                        badX = landX;
-                        badZ = landZ;
-                        badUntil = Time.time + 120f;
-                        mode = Mode.Search;
-                        searchUntil = Time.time + 90f;
-                        nextPlan = Time.time + 1.5f;
-                        cruiseTop = -1f;
-                        boost = 0f;
-                        GameManager.ShowTooltip(player, "Something in the way ahead: going round.");
-                        Tbm.Log.Out($"Gyro landing: ray hit {hit} at {height:0.0} m up, {dist:0} m from the mark: going round");
+                        Tbm.Log.Out($"Gyro landing: ray hit {hit} at {height:0.0} m up, {dist:0} m from the mark");
+                        if (GoAroundStrip(world, pos, height))
+                        {
+                            GameManager.ShowTooltip(player, "Something in the way ahead: going round the circuit.");
+                        }
+                        else
+                        {
+                            badX = landX;
+                            badZ = landZ;
+                            badUntil = Time.time + 120f;
+                            mode = Mode.Search;
+                            searchUntil = Time.time + 90f;
+                            nextPlan = Time.time + 1.5f;
+                            cruiseTop = -1f;
+                            boost = 0f;
+                            GameManager.ShowTooltip(player, "Something in the way ahead: going round.");
+                            Tbm.Log.Out($"Gyro landing: ray hit {hit}: going round");
+                        }
                     }
                 }
 
                 // too high to get down on what is left of the strip (a re-plan can leave it above the glide path, and the sink is limited): go round and look again
                 if (mode == Mode.Landing && dist < 30f && height > 2f && !GyroMath.CanStillLand(height, hspeed, dist + (onRunway ? runRoll + 20f : GyroMath.StripLength)))
                 {
-                    mode = Mode.Search;
-                    searchUntil = Time.time + 90f;
-                    nextPlan = Time.time + 1.5f;
-                    cruiseTop = -1f;
-                    boost = 0f;
-                    GameManager.ShowTooltip(player, "Too high for the strip: going round.");
-                    Tbm.Log.Out($"Gyro landing: too high, {height:0.0} m up at {hspeed:0.0} m/s with {dist + GyroMath.StripLength:0} m of strip left: going round");
+                    Tbm.Log.Out($"Gyro landing: too high, {height:0.0} m up at {hspeed:0.0} m/s, {dist:0} m from the mark: going round");
+                    if (GoAroundStrip(world, pos, height))
+                    {
+                        GameManager.ShowTooltip(player, "Too high for the strip: going round the circuit.");
+                    }
+                    else
+                    {
+                        mode = Mode.Search;
+                        searchUntil = Time.time + 90f;
+                        nextPlan = Time.time + 1.5f;
+                        cruiseTop = -1f;
+                        boost = 0f;
+                        GameManager.ShowTooltip(player, "Too high for the strip: going round.");
+                    }
                 }
 
                 var glidePath = landGround + GyroMath.GlideHeight(dist);
@@ -1247,10 +1523,17 @@ namespace TunnelBoringMod
                 }
                 else if (dist < -(onRunway ? Mathf.Min(runRoll, GyroMath.StripLength) : GyroMath.StripLength))
                 {
-                    mode = Mode.Cruise; // overshot the strip: fly on
-                    cruiseTop = -1f;
-                    boost = 0f;
-                    GameManager.ShowTooltip(player, "Missed the strip: flying on.");
+                    if (GoAroundStrip(world, pos, height))
+                    {
+                        GameManager.ShowTooltip(player, "Missed the strip: going round the circuit.");
+                    }
+                    else
+                    {
+                        mode = Mode.Cruise; // overshot the strip: fly on
+                        cruiseTop = -1f;
+                        boost = 0f;
+                        GameManager.ShowTooltip(player, "Missed the strip: flying on.");
+                    }
                 }
             }
             else if (mode == Mode.Emergency)
@@ -1306,7 +1589,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            input.moveStrafe = Mathf.Clamp(Mathf.DeltaAngle(yaw, heading) / 25f, -1f, 1f) * (mode == Mode.Emergency ? Mathf.Clamp01((speed - 6f) / 4f) : 1f);
+            input.moveStrafe = Mathf.Clamp(Mathf.DeltaAngle(yaw, heading) / 25f, -1f, 1f) * (mode == Mode.Emergency ? Mathf.Clamp01((speed - 6f) / 4f) : mode == Mode.Circuit ? 0.55f : 1f); // half steering on the circuit: a hard turn costs speed
             if (mode == Mode.Rollout)
             {
                 // the brake is the same input as nose up: held only while the nose is low, or it pitches up on the roll-out (35 degrees in the first landing)
@@ -1325,7 +1608,7 @@ namespace TunnelBoringMod
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 1f;
-                Tbm.Log.Out($"Gyro auto: {mode} tier {tier} site {landX:0} {landZ:0}/{siteScore:0} ratio {glideRatio:0.0} {(mode == Mode.Search ? planNote : "")} y {pos.y:0.0} top-ahead {ground:0.0} boost {boost:0.0} blocked {blocked} agl {height:0.0} climb {vel.y:0.0}/{climbWanted:0.0} trim {trim:0.00} turbo {input.running} pitch {pitch:0.0}/{pitchWanted:0.0} yaw {yaw:0}/{heading:0} fwdSpeed {speed:0.0} grounded {grounded}");
+                Tbm.Log.Out($"Gyro auto: {mode} tier {tier} site {landX:0} {landZ:0}/{siteScore:0} ratio {glideRatio:0.0} {(mode == Mode.Search ? planNote : mode == Mode.Circuit && circ != null && circI < circ.Count ? $"corner {circI}/{circ.Count} {circ[circI].Leg} to y {circY:0.0}" : "")} y {pos.y:0.0} top-ahead {ground:0.0} boost {boost:0.0} blocked {blocked} agl {height:0.0} climb {vel.y:0.0}/{climbWanted:0.0} trim {trim:0.00} turbo {input.running} pitch {pitch:0.0}/{pitchWanted:0.0} yaw {yaw:0}/{heading:0} fwdSpeed {speed:0.0} grounded {grounded}");
             }
         }
     }
