@@ -17,6 +17,8 @@ namespace TunnelBoringMod
             public float PassedAt = -1f;
             public bool Chain, Missed;   // part of a survey lane chain; passed outside the radius
             public int Index;            // place in the chain, from 1
+            public float Progress01;       // how far the station in the ring has read, 0 to 1
+            public bool Stationed, Reading; // a survey station stands in the marker's ring: not started yet / reading now (the marker stays until the read is finished)
             public bool Settled;         // a marker moved off whatever stood on the spot once its chunks loaded (ClearSpot)
         }
 
@@ -43,6 +45,7 @@ namespace TunnelBoringMod
             last = chainLast;
             return Gates.Exists(x => x.Chain);
         }
+        private static string chainPlanId = "";
         private static float chainAgl, nextRefresh;
         private static float chainOffsets;
         private static float fade = 1f;
@@ -225,6 +228,7 @@ namespace TunnelBoringMod
             }
 
             chainAgl = agl;
+            chainPlanId = plan.Id;
             chainFirst = new Vector3(spots[0].X, 0f, spots[0].Z);
             chainLast = new Vector3(spots[spots.Count - 1].X, 0f, spots[spots.Count - 1].Z);
             chainTotal = spots.Count;
@@ -233,7 +237,7 @@ namespace TunnelBoringMod
             chainOffsets = 0f;
             EnsureDrawer();
             Tbm.Log.Out($"Gate chain: {spots.Count} {(ring ? "rings" : "markers")} along {plan.Name}, every {spacing:0} m, path {area.PathLength:0} m, {(ring ? agl.ToString("0") + " m over the highest ground" : "on the ground")}");
-            return spots.Count + (ring ? " rings" : " markers") + " along the survey path of " + plan.Name + (ring ? "" : " (station spots " + spacing.ToString("0") + " m apart for a " + SurveyStations.Radius + " m read)") + ". Fly or walk through the first; only the next one counts.";
+            return spots.Count + (ring ? " rings" : " markers") + " along the survey path of " + plan.Name + (ring ? ". Fly through the first; only the next one counts." : " (station spots " + spacing.ToString("0") + " m apart for a " + SurveyStations.Radius + " m read). Put a survey station in each marker's ring and start it: the marker goes when its read has finished.");
         }
 
         /// <summary>The station spots along the plan's line, starting at the end nearer the player.</summary>
@@ -422,6 +426,16 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (gt.Chain && !gt.Gate.Ring)
+                {
+                    // a ground marker is done when a station standing in its ring has finished its read (a station that is picked up, destroyed or runs out of power mid-read never finishes, and the marker waits) (any marker, in any order: stations are placed, not walked to)
+                    StationCheck(gt, me);
+                    if (gt.PassedAt >= 0f)
+                    {
+                        continue;
+                    }
+                }
+
                 if (gt.Chain && gt != Active())
                 {
                     continue;
@@ -447,7 +461,7 @@ namespace TunnelBoringMod
                         gt.Gate = g;
                     }
 
-                    if (GateMath.InsideGround(g, now.x, now.y, now.z))
+                    if (!gt.Chain && GateMath.InsideGround(g, now.x, now.y, now.z))
                     {
                         gt.PassedAt = Time.time;
                         Tbm.Log.Out($"Gate reached: ground marker at {g.X:0.0} {g.Z:0.0}");
@@ -507,6 +521,36 @@ namespace TunnelBoringMod
 
             prev = now;
             hasPrev = true;
+        }
+
+        private static void StationCheck(Placed gt, EntityPlayerLocal me)
+        {
+            var g = gt.Gate;
+            gt.Stationed = false;
+            gt.Reading = false;
+            var reach = (g.Radius + 1f) * (g.Radius + 1f);
+            foreach (var s in SurveyStations.List)
+            {
+                var dx = s.Pos.x + 0.5f - g.X;
+                var dz = s.Pos.z + 0.5f - g.Z;
+                if (dx * dx + dz * dz > reach)
+                {
+                    continue;
+                }
+
+                var forPlan = s.PlanId == chainPlanId || (s.PlanId.Length == 0 && Survey.PlanId == chainPlanId);
+                if ((!s.Reading && s.Done && forPlan) || (!s.Reading && Survey.PlanId == chainPlanId && Survey.WasReadAt(s.Pos.x, s.Pos.z)))
+                {
+                    gt.PassedAt = Time.time;
+                    Tbm.Log.Out($"Gate reached: station read finished at {s.Pos.x} {s.Pos.z} for marker {gt.Index} of {chainTotal}");
+                    GameManager.ShowTooltip(me, Progress(gt, true, 0f).Replace("Gate ", "Station spot "));
+                    return;
+                }
+
+                gt.Stationed = true;
+                gt.Reading = s.Reading;
+                gt.Progress01 = s.Reading ? Mathf.Clamp01(1f - (s.ReadyAt - Time.time) / SurveyStations.ReadSeconds) : 0f;
+            }
         }
 
         /// <summary>The tooltip for a chain gate just passed (or missed), and a summary after the last one.</summary>
@@ -571,6 +615,8 @@ namespace TunnelBoringMod
         private static readonly Color StartCol = new Color(0f, 0.8f, 0f);   // the first gate of a chain: the START green of the map (pure channels: the framebuffer's conversion from linear lifts a small channel a lot and washed the first picks out toward white)
         private static readonly Color EndCol = new Color(1f, 0f, 0f);     // the last: the END red
         private static readonly Color Next = new Color(0f, 0.15f, 1f);            // the next gate of a chain: the blue of the survey start on the map
+        private static readonly Color ReadingCol = new Color(1f, 0.75f, 0f);            // a station in the ring is reading now: amber
+        private static readonly Color StationCol = new Color(0.67f, 0.35f, 0.9f);   // a station stands in the ring, not started: the station violet of the map
         private static readonly Color Missed = new Color(1f, 0f, 0f);
         private static readonly Color Done = new Color(0f, 0.8f, 0f);
 
@@ -634,7 +680,12 @@ namespace TunnelBoringMod
                 var g = gt.Gate;
                 var c = new Vector3(g.X, g.Y, g.Z) - Origin.position;
                 var scale = Mathf.Max(1f, (c - camPos).magnitude / 80f);
-                var col = gt.PassedAt >= 0f ? (gt.Missed ? Missed : Done) : (!gt.Chain ? Waiting : gt.Index == 1 ? StartCol : gt.Index == chainTotal ? EndCol : gi == activeAt ? Next : Waiting);
+                if (gt.Reading && gt.PassedAt < 0f)
+                {
+                    fade = 0.65f + 0.35f * Mathf.Sin(Time.time * 6f); // pulses while its station reads
+                }
+
+                var col = gt.PassedAt >= 0f ? (gt.Missed ? Missed : Done) : gt.Reading ? ReadingCol : gt.Stationed ? StationCol : (!gt.Chain ? Waiting : gt.Index == 1 ? StartCol : gt.Index == chainTotal ? EndCol : gi == activeAt ? Next : Waiting);
                 if (g.Ring)
                 {
                     var n = new Vector3(g.NX, 0f, g.NZ);
@@ -645,23 +696,30 @@ namespace TunnelBoringMod
                 else
                 {
                     var bob = Mathf.Sin(Time.time * 2f) * 0.2f;
+                    var swell = gt.Reading && gt.PassedAt < 0f ? 1f + 0.15f * Mathf.Sin(Time.time * 6f) : 1f; // the ring and the "!" swell and shrink while the station reads
                     var ringAt = c + Vector3.up * 0.1f;
                     var ringCol = new Color(col.r * 0.6f, col.g * 0.6f, col.b * 0.6f, 0.16f * fade); // darker, and the same opacity as the upright beam, so it does not outshine the upright
-                    Tube(ringAt, Vector3.right, Vector3.forward, g.Radius, 0.06f * scale, ringCol, 1);
-                    var beam = WithAlpha(col, 0.16f);
+                    Tube(ringAt, Vector3.right, Vector3.forward, g.Radius * swell, 0.06f * scale, ringCol, 1);
+                    // the uprights sink to the ground as the station reads, leaving the ring and the "!" when it is finished
+                    var rise = gt.PassedAt >= 0f ? 0f : gt.Reading ? 1f - gt.Progress01 : 1f;
+                    var beam = WithAlpha(col, gt.Reading ? 0.3f : 0.16f);
                     var bw = Mathf.Min(g.Radius, 0.8f * scale);
-                    Quad(c + Vector3.right * bw, c - Vector3.right * bw, c - Vector3.right * bw + Vector3.up * 10f * scale, c + Vector3.right * bw + Vector3.up * 10f * scale, beam);
-                    Quad(c + Vector3.forward * bw, c - Vector3.forward * bw, c - Vector3.forward * bw + Vector3.up * 10f * scale, c + Vector3.forward * bw + Vector3.up * 10f * scale, beam);
+                    var top = Vector3.up * 10f * scale * rise;
+                    if (rise > 0.01f)
+                    {
+                        Quad(c + Vector3.right * bw, c - Vector3.right * bw, c - Vector3.right * bw + top, c + Vector3.right * bw + top, beam);
+                        Quad(c + Vector3.forward * bw, c - Vector3.forward * bw, c - Vector3.forward * bw + top, c + Vector3.forward * bw + top, beam);
+                    }
                     // the "!", facing the camera: a bar wide at the top and narrowing to the bottom, over a dot
-                    var h = 1.5f * scale;
-                    var w = 0.3f * scale;
+                    var h = 1.5f * scale * swell;
+                    var w = 0.3f * scale * swell;
                     var baseP = c + Vector3.up * (2.4f * scale + bob);
                     var solid = WithAlpha(col, 1f);
                     var barLow = baseP + Vector3.up * (0.55f * scale);
                     var barHigh = barLow + Vector3.up * h;
                     Quad(barLow + right * (-w * 0.5f), barLow + right * (w * 0.5f), barHigh + right * w, barHigh + right * -w, solid);
                     Quad(baseP + right * (-w * 0.5f), baseP + right * (w * 0.5f), baseP + right * (w * 0.5f) + Vector3.up * (0.4f * scale), baseP + right * (-w * 0.5f) + Vector3.up * (0.4f * scale), solid);
-                    Tube(ringAt, Vector3.right, Vector3.forward, g.Radius, 0.06f * scale, ringCol, 2);
+                    Tube(ringAt, Vector3.right, Vector3.forward, g.Radius * swell, 0.06f * scale, ringCol, 2);
                 }
             }
 
