@@ -265,6 +265,9 @@ namespace TunnelBoringMod
         private static int scan;                                    // the first one not tried yet
         private static readonly List<int> missed = new List<int>(); // tried but not loaded then
         private static int tierNow;
+        private static Instrument instrumentsNow = Instrument.Ground;
+        public const int GprDepth = 8; // blocks under the surface a ground-penetrating radar sees
+        private static readonly Dictionary<Vector3i, List<Run>> chunkCoarse = new Dictionary<Vector3i, List<Run>>(); // what the blurry instruments saw in the chunk being read, as it was
         private static float nextRetry;
 
         /// <summary>The chunks (x >> 4, z >> 4) whose every column has been read: kept with the survey, so a later flight only flies what is missing.</summary>
@@ -510,6 +513,7 @@ namespace TunnelBoringMod
             PlanId = plan.Id;
             followed = plan.Id;
             tierNow = Tier;
+            instrumentsNow = flier.HasValue ? SurveyDrone.Current.Instruments : Instrument.Ground; // a flight reads with the drone's instruments, a read from the ground with everything (until stations exist)
             pending = new List<Pending>();
             scan = 0;
             missed.Clear();
@@ -555,9 +559,15 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        ReadColumn(world, x, z, tierNow);
+                        ReadColumn(world, x, z, tierNow, instrumentsNow);
                     }
                 }
+            }
+
+            if (chunkCoarse.Count > 0)
+            {
+                BlurChunk(c.Cx, c.Cz);
+                chunkCoarse.Clear();
             }
 
             Covered.Add(Key(c.Cx, c.Cz));
@@ -1004,7 +1014,79 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void ReadColumn(World world, int x, int z, int tier)
+        /// <summary>What the blurry instruments saw in a chunk becomes probable readings: for each 8 x 8 cell and each kind of thing, one band covering all of it (depth rounded out to 8), put in every column of the cell that has no exact reading of that.</summary>
+        private static void BlurChunk(int cx, int cz)
+        {
+            for (var ox = 0; ox < 16; ox += 8)
+            {
+                for (var oz = 0; oz < 16; oz += 8)
+                {
+                    var bands = new Dictionary<int, int[]>(); // kind * 256 + ore -> lowest, highest
+                    for (var x = cx * 16 + ox; x < cx * 16 + ox + 8; x++)
+                    {
+                        for (var z = cz * 16 + oz; z < cz * 16 + oz + 8; z++)
+                        {
+                            List<Run> raw;
+                            if (!chunkCoarse.TryGetValue(new Vector3i(x, 0, z), out raw))
+                            {
+                                continue;
+                            }
+
+                            foreach (var r in raw)
+                            {
+                                var key = (int)r.Kind * 256 + r.Ore;
+                                int[] band;
+                                if (!bands.TryGetValue(key, out band))
+                                {
+                                    bands[key] = new[] { r.Y0, r.Y1 };
+                                }
+                                else
+                                {
+                                    band[0] = Math.Min(band[0], r.Y0);
+                                    band[1] = Math.Max(band[1], r.Y1);
+                                }
+                            }
+                        }
+                    }
+
+                    foreach (var kv in bands)
+                    {
+                        var kind = (HazardKind)(kv.Key / 256);
+                        var ore = (byte)(kv.Key % 256);
+                        var y0 = Math.Max(FloorY, kv.Value[0] / 8 * 8);
+                        var y1 = kv.Value[1] / 8 * 8 + 7;
+                        for (var x = cx * 16 + ox; x < cx * 16 + ox + 8; x++)
+                        {
+                            for (var z = cz * 16 + oz; z < cz * 16 + oz + 8; z++)
+                            {
+                                var column = new Vector3i(x, 0, z);
+                                List<Run> have;
+                                if (Hazards.TryGetValue(column, out have))
+                                {
+                                    if (have.Exists(r => r.Kind == kind && r.Ore == ore && !r.Probable))
+                                    {
+                                        continue; // read exactly here already
+                                    }
+                                }
+                                else
+                                {
+                                    Hazards[column] = have = new List<Run>();
+                                }
+
+                                have.Add(new Run { Y0 = y0, Y1 = y1, Kind = kind, Ore = ore, Probable = true });
+                                Counts[(int)kind] += y1 - y0 + 1;
+                                if (kind == HazardKind.Ore)
+                                {
+                                    OreCounts[Math.Min((int)ore, OreCounts.Length - 1)] += y1 - y0 + 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void ReadColumn(World world, int x, int z, int tier, Instrument instruments)
         {
             List<Run> old;
             if (Hazards.TryGetValue(new Vector3i(x, 0, z), out old))
@@ -1030,7 +1112,9 @@ namespace TunnelBoringMod
             }
 
             List<Run> runs = null;
+            List<Run> coarse = null;
             Run open = null;
+            Run openCoarse = null;
             for (var y = FloorY; y <= top; y++)
             {
                 var p = new Vector3i(x, y, z);
@@ -1055,12 +1139,58 @@ namespace TunnelBoringMod
                     kind = HazardKind.Water;
                 }
 
-                if (kind == 0)
+                // what the instruments can see of it: exactly, as a blur, or not at all
+                var seen = 0; // 0 not seen, 1 exact, 2 blurred
+                if (kind != 0)
+                {
+                    var shallow = y >= top - GprDepth;
+                    switch (kind)
+                    {
+                        case HazardKind.Structure:
+                            seen = 1;
+                            break;
+                        case HazardKind.Void:
+                            seen = (instruments & Instrument.Seismic) != 0 || ((instruments & Instrument.Gpr) != 0 && shallow) ? 1 : 0;
+                            break;
+                        case HazardKind.Water:
+                            seen = (instruments & Instrument.Seismic) != 0 || ((instruments & Instrument.Gpr) != 0 && shallow) ? 1 : (instruments & Instrument.Em) != 0 ? 2 : 0;
+                            break;
+                        default: // ore: iron shows to a magnetometer, lead to the EM set, the rest (coal, oil, nitrate) only to a station
+                            seen = (instruments & Instrument.Seismic) != 0 ? 1
+                                : (ore == 2 && (instruments & Instrument.Magnetometer) != 0) || (ore == 3 && (instruments & Instrument.Em) != 0) ? 2 : 0;
+                            break;
+                    }
+                }
+
+                if (seen == 2)
                 {
                     open = null;
+                    if (openCoarse != null && openCoarse.Kind == kind && openCoarse.Ore == ore && openCoarse.Y1 == y - 1)
+                    {
+                        openCoarse.Y1 = y;
+                    }
+                    else
+                    {
+                        openCoarse = new Run { Y0 = y, Y1 = y, Kind = kind, Ore = ore };
+                        if (coarse == null)
+                        {
+                            coarse = new List<Run>();
+                        }
+
+                        coarse.Add(openCoarse);
+                    }
+
                     continue;
                 }
 
+                if (seen == 0)
+                {
+                    open = null;
+                    openCoarse = null;
+                    continue;
+                }
+
+                openCoarse = null;
                 if (open != null && open.Kind == kind && open.Ore == ore && open.Y1 == y - 1)
                 {
                     open.Y1 = y;
@@ -1086,6 +1216,11 @@ namespace TunnelBoringMod
             if (runs != null)
             {
                 Hazards[new Vector3i(x, 0, z)] = runs;
+            }
+
+            if (coarse != null)
+            {
+                chunkCoarse[new Vector3i(x, 0, z)] = coarse;
             }
         }
 
