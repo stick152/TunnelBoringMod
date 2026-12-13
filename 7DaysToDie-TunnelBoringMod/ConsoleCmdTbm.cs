@@ -406,6 +406,36 @@ namespace TunnelBoringMod
                     {
                         Survey.AvailableTier = int.Parse(arg2);
                     }
+                    else if (what2 == "station")
+                    {
+                        // test aid until the station block exists: read a disc round the player into the active plan's survey. tbm survey station [radius m, default 24] [seismic|gpr]
+                        var stationUser = GameManager.Instance?.World?.GetPrimaryPlayer();
+                        var stationPlan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
+                        if (stationUser == null || stationPlan == null)
+                        {
+                            Say("Survey station: needs a plan (make one on the map first).");
+                            return;
+                        }
+
+                        var stationRadius = 24;
+                        var stationSet = Instrument.Surface | Instrument.Seismic;
+                        for (var wi = 2; wi < _params.Count; wi++)
+                        {
+                            var word = _params[wi].ToLowerInvariant();
+                            int r;
+                            if (int.TryParse(word, out r) && r >= 4 && r <= 64)
+                            {
+                                stationRadius = r;
+                            }
+                            else if (word == "gpr")
+                            {
+                                stationSet = Instrument.Surface | Instrument.Gpr;
+                            }
+                        }
+
+                        Say("Survey station: " + Survey.ReadDisc(stationPlan, stationUser.position, stationRadius, 2, stationSet));
+                        return;
+                    }
                     else if (what2 == "blur" && (arg2 == "on" || arg2 == "off"))
                     {
                         // test aid until an instrument makes probable readings itself: marks every ore run of the survey on show as probable (or exact again) and saves it

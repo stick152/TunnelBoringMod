@@ -500,13 +500,20 @@ namespace TunnelBoringMod
             KeepEarlier(plan.Id, resume);
             if (!resume)
             {
-                Hazards.Clear();
-                Array.Clear(Counts, 0, Counts.Length);
-                Array.Clear(OreCounts, 0, OreCounts.Length);
+                // a new survey of the plan already held keeps what is known (a station's exact readings, an aerial blur): each column read again keeps what the new instruments cannot
+                // see (ReadColumn); another plan starts empty
+                var keep = Has && PlanId == plan.Id;
+                if (!keep)
+                {
+                    Hazards.Clear();
+                    Array.Clear(Counts, 0, Counts.Length);
+                    Array.Clear(OreCounts, 0, OreCounts.Length);
+                    GroundMin.Clear();
+                }
+
                 Covered.Clear();
-                GroundMin.Clear();
                 Time = world.worldTime;
-                Tier = tier;
+                Tier = keep ? Math.Max(Tier, tier) : tier;
             }
 
             PlanName = plan.Name;
@@ -762,6 +769,77 @@ namespace TunnelBoringMod
                 Tbm.Log.Warning($"Could not put the earlier survey back: {e.Message}");
                 return false;
             }
+        }
+
+        /// <summary>A station reads the ground within a radius of a point, with its instruments, into the survey of a plan (kept and saved; the chunks it touches are not marked as
+        /// covered, since only a disc of them was read, so a flight or a ground read still goes over them and what the station saw stays where the new set cannot see it). Server only.</summary>
+        public static string ReadDisc(Plan plan, Vector3 centre, int radius, int tier, Instrument instruments)
+        {
+            var world = GameManager.Instance.World;
+            if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return "The survey needs the host's world.";
+            }
+
+            Follow(plan);
+            if (PlanId != plan.Id)
+            {
+                PlanId = plan.Id;
+                PlanName = plan.Name;
+                Time = world.worldTime;
+                Tier = tier;
+                followed = plan.Id;
+            }
+
+            Tier = Math.Max(Tier, tier);
+            tierNow = Tier;
+            instrumentsNow = instruments;
+            var before = (int[])Counts.Clone();
+            var columns = 0;
+            var unloaded = 0;
+            var cx0 = (int)Math.Floor((centre.x - radius) / 16);
+            var cx1 = (int)Math.Floor((centre.x + radius) / 16);
+            var cz0 = (int)Math.Floor((centre.z - radius) / 16);
+            var cz1 = (int)Math.Floor((centre.z + radius) / 16);
+            for (var cx = cx0; cx <= cx1; cx++)
+            {
+                for (var cz = cz0; cz <= cz1; cz++)
+                {
+                    if (world.GetChunkFromWorldPos(new Vector3i(cx * 16 + 8, 64, cz * 16 + 8)) == null)
+                    {
+                        unloaded++;
+                        continue;
+                    }
+
+                    for (var x = cx * 16; x < cx * 16 + 16; x++)
+                    {
+                        for (var z = cz * 16; z < cz * 16 + 16; z++)
+                        {
+                            var dx = x + 0.5f - centre.x;
+                            var dz = z + 0.5f - centre.z;
+                            if (dx * dx + dz * dz <= radius * radius)
+                            {
+                                ReadColumn(world, x, z, tierNow, instruments);
+                                columns++;
+                            }
+                        }
+                    }
+
+                    if (chunkCoarse.Count > 0)
+                    {
+                        BlurChunk(cx, cz);
+                        chunkCoarse.Clear();
+                    }
+                }
+            }
+
+            Version++;
+            Save();
+            var text = columns + " columns read within " + radius + " m" + (unloaded > 0 ? " (" + unloaded + " chunks not loaded)" : "")
+                + ": voids " + (Counts[(int)HazardKind.Void] - before[(int)HazardKind.Void]) + ", structures " + (Counts[(int)HazardKind.Structure] - before[(int)HazardKind.Structure])
+                + ", water " + (Counts[(int)HazardKind.Water] - before[(int)HazardKind.Water]) + ", ore " + (Counts[(int)HazardKind.Ore] - before[(int)HazardKind.Ore]) + " more blocks than before";
+            Tbm.Log.Out($"Survey station at {centre}: {text}");
+            return text + ".";
         }
 
         /// <summary>Keep what has been read so far (a flight does this every minute, so a crash loses little).</summary>
@@ -1067,6 +1145,12 @@ namespace TunnelBoringMod
                                     {
                                         continue; // read exactly here already
                                     }
+
+                                    foreach (var oldBlur in have.FindAll(r => r.Kind == kind && r.Ore == ore && r.Probable))
+                                    {
+                                        AddCount(oldBlur, -1); // the new blur replaces the old
+                                        have.Remove(oldBlur);
+                                    }
                                 }
                                 else
                                 {
@@ -1089,19 +1173,7 @@ namespace TunnelBoringMod
         private static void ReadColumn(World world, int x, int z, int tier, Instrument instruments)
         {
             List<Run> old;
-            if (Hazards.TryGetValue(new Vector3i(x, 0, z), out old))
-            {
-                foreach (var r in old)
-                {
-                    Counts[(int)r.Kind] -= r.Y1 - r.Y0 + 1; // read again: what it held before is replaced
-                    if (r.Kind == HazardKind.Ore)
-                    {
-                        OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] -= r.Y1 - r.Y0 + 1;
-                    }
-                }
-
-                Hazards.Remove(new Vector3i(x, 0, z));
-            }
+            Hazards.TryGetValue(new Vector3i(x, 0, z), out old); // replaced below, except what these instruments cannot see
 
             var top = (int)world.GetHeightAt(x + 0.5f, z + 0.5f);
             var gk = GroundKey(x >> 3, z >> 3);
@@ -1213,15 +1285,99 @@ namespace TunnelBoringMod
                 }
             }
 
+            // what the column held before: all of it leaves the count, and what these instruments cannot see comes back
+            var column = new Vector3i(x, 0, z);
+            if (old != null)
+            {
+                foreach (var r in old)
+                {
+                    AddCount(r, -1);
+                }
+
+                foreach (var r in KeptFrom(old, runs, top, instruments))
+                {
+                    AddCount(r, 1);
+                    if (runs == null)
+                    {
+                        runs = new List<Run>();
+                    }
+
+                    runs.Add(r);
+                }
+
+                if (runs != null)
+                {
+                    runs.Sort((m, n) => m.Y0.CompareTo(n.Y0));
+                }
+            }
+
             if (runs != null)
             {
-                Hazards[new Vector3i(x, 0, z)] = runs;
+                Hazards[column] = runs;
+            }
+            else
+            {
+                Hazards.Remove(column);
             }
 
             if (coarse != null)
             {
-                chunkCoarse[new Vector3i(x, 0, z)] = coarse;
+                chunkCoarse[column] = coarse;
             }
+        }
+
+        private static void AddCount(Run r, int sign)
+        {
+            var n = sign * (r.Y1 - r.Y0 + 1);
+            Counts[(int)r.Kind] += n;
+            if (r.Kind == HazardKind.Ore)
+            {
+                OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] += n;
+            }
+        }
+
+        /// <summary>What an earlier reading of a column holds that a new reading with these instruments cannot replace: a station's exact voids and ore under a drone's pass, the deep part of
+        /// a void under a GPR, an aerial blur of what the new set does not see at all. What the new set can see is replaced by what it read.</summary>
+        private static List<Run> KeptFrom(List<Run> old, List<Run> fresh, int top, Instrument instruments)
+        {
+            var kept = new List<Run>();
+            var seismic = (instruments & Instrument.Seismic) != 0;
+            var gpr = (instruments & Instrument.Gpr) != 0;
+            foreach (var r in old)
+            {
+                if (seismic || r.Kind == HazardKind.Structure)
+                {
+                    continue; // read again, exactly
+                }
+
+                if (r.Probable)
+                {
+                    if (fresh == null || !fresh.Exists(f => f.Kind == r.Kind && f.Ore == r.Ore))
+                    {
+                        kept.Add(r); // a blur: replaced only by BlurChunk, or by an exact reading of the same
+                    }
+
+                    continue;
+                }
+
+                if (gpr && (r.Kind == HazardKind.Void || r.Kind == HazardKind.Water))
+                {
+                    var y1 = Math.Min(r.Y1, top - GprDepth - 1); // the shallow part is read again, the deep part stays
+                    if (y1 >= r.Y0)
+                    {
+                        kept.Add(new Run { Y0 = r.Y0, Y1 = y1, Kind = r.Kind, Ore = r.Ore });
+                    }
+
+                    continue;
+                }
+
+                if (r.Kind == HazardKind.Ore || r.Kind == HazardKind.Void || r.Kind == HazardKind.Water)
+                {
+                    kept.Add(r);
+                }
+            }
+
+            return kept;
         }
 
         /// <summary>What a column holds, as text for the cursor line, or null.</summary>
