@@ -2083,20 +2083,21 @@ namespace TunnelBoringMod
                 Dot(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f, ox, oz, new Color32(40, 25, 10, 255), 2);
             }
 
+            // a ring for each disc read into the survey on show (kept in the survey file, so it is there after a reload and where no station stands now)
+            foreach (var rd in Survey.Reads)
+            {
+                var steps = Mathf.Max(24, Mathf.RoundToInt(2f * Mathf.PI * rd.Radius / scale));
+                for (var k = 0; k < steps; k++)
+                {
+                    var a = 2f * Mathf.PI * k / steps;
+                    Dot(rd.X + 0.5f + Mathf.Cos(a) * rd.Radius, rd.Z + 0.5f + Mathf.Sin(a) * rd.Radius, ox, oz, new Color32(170, 90, 230, 255), 0);
+                }
+            }
+
             foreach (var st in SurveyStations.List)
             {
-                // a survey station: a violet square with a dark centre (bright while it reads, a ring the size of its disc once it has read)
+                // a survey station: a violet square with a dark centre (brighter while it reads)
                 var violet = st.Reading ? new Color32(255, 120, 255, 255) : new Color32(170, 90, 230, 255);
-                if (st.Done && !st.Reading)
-                {
-                    var steps = Mathf.Max(24, Mathf.RoundToInt(2f * Mathf.PI * SurveyStations.Radius / scale));
-                    for (var k = 0; k < steps; k++)
-                    {
-                        var a = 2f * Mathf.PI * k / steps;
-                        Dot(st.Pos.x + 0.5f + Mathf.Cos(a) * SurveyStations.Radius, st.Pos.z + 0.5f + Mathf.Sin(a) * SurveyStations.Radius, ox, oz, new Color32(170, 90, 230, 255), 0);
-                    }
-                }
-
                 Dot(st.Pos.x + 0.5f, st.Pos.z + 0.5f, ox, oz, violet, 4);
                 Dot(st.Pos.x + 0.5f, st.Pos.z + 0.5f, ox, oz, new Color32(30, 15, 40, 255), 2);
             }
@@ -2220,7 +2221,7 @@ namespace TunnelBoringMod
                 {
                     best = d;
                     var plan = ProjectRecords.Plans.Find(p => p.Id == st.PlanId);
-                    text = "SURVEY STATION   " + (st.Reading ? "READING, " + Mathf.Max(0, Mathf.CeilToInt(st.ReadyAt - Time.time)) + " S LEFT" : st.Done ? "READ " + SurveyStations.Radius + " M ROUND" + (plan != null ? " FOR " + plan.Name.ToUpper() : "") : "NOT READ YET (USE IT)") + "   Y " + st.Pos.y + metres(st.Pos.x + 0.5f, st.Pos.z + 0.5f);
+                    text = "SURVEY STATION   " + (st.Reading ? "READING, " + Mathf.Max(0, Mathf.CeilToInt(st.ReadyAt - Time.time)) + " S LEFT" : st.Done || Survey.WasReadAt(st.Pos.x, st.Pos.z) ? "READ " + SurveyStations.Radius + " M ROUND" + (plan != null ? " FOR " + plan.Name.ToUpper() : "") : "NOT READ YET (USE IT)") + "   Y " + st.Pos.y + metres(st.Pos.x + 0.5f, st.Pos.z + 0.5f);
                 }
             }
 

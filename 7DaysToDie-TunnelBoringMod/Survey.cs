@@ -204,8 +204,23 @@ namespace TunnelBoringMod
 
         public static bool Has { get { return Hazards.Count > 0 || Columns > 0; } }
 
+        /// <summary>A disc a station has read into this survey (centre block, radius, world time), saved with it: the map draws a ring for each.</summary>
+        public struct DiscRead
+        {
+            public int X, Z, Radius;
+            public ulong Time;
+        }
+
+        public static readonly List<DiscRead> Reads = new List<DiscRead>();
+
+        public static bool WasReadAt(int x, int z)
+        {
+            return Reads.Exists(r => r.X == x && r.Z == z);
+        }
+
         public static void Clear()
         {
+            Reads.Clear();
             followed = ""; // the next Follow looks for the file again
             pending = new List<Pending>();
             scan = 0;
@@ -509,6 +524,7 @@ namespace TunnelBoringMod
                     Array.Clear(Counts, 0, Counts.Length);
                     Array.Clear(OreCounts, 0, OreCounts.Length);
                     GroundMin.Clear();
+                    Reads.Clear();
                 }
 
                 Covered.Clear();
@@ -833,6 +849,8 @@ namespace TunnelBoringMod
                 }
             }
 
+            Reads.RemoveAll(r => r.X == (int)Math.Floor(centre.x) && r.Z == (int)Math.Floor(centre.z));
+            Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Time = world.worldTime });
             Version++;
             Save();
             var text = columns + " columns read within " + radius + " m" + (unloaded > 0 ? " (" + unloaded + " chunks not loaded)" : "")
@@ -864,6 +882,11 @@ namespace TunnelBoringMod
                     }
 
                     sb.Append('\n');
+                }
+
+                foreach (var r in Reads)
+                {
+                    sb.Append("R\t").Append(r.X).Append('\t').Append(r.Z).Append('\t').Append(r.Radius).Append('\t').Append(r.Time).Append('\n');
                 }
 
                 // the chunks fully read, as runs down each column of chunks: K <cx> <cz0>-<cz1> ...
@@ -996,6 +1019,10 @@ namespace TunnelBoringMod
                         {
                             Counts[i + 1] = int.Parse(counts[i]);
                         }
+                    }
+                    else if (f[0] == "R" && f.Length >= 5)
+                    {
+                        Reads.Add(new DiscRead { X = int.Parse(f[1]), Z = int.Parse(f[2]), Radius = int.Parse(f[3]), Time = ulong.Parse(f[4]) });
                     }
                     else if (f[0] == "G" && f.Length >= 4)
                     {

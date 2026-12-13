@@ -131,6 +131,14 @@ namespace TunnelBoringMod
                 return;
             }
 
+            // From the ground, SURVEY reads nothing and costs nothing: it puts out the gates along the route, and the ground is read by survey stations (or by a flight)
+            if (!SurveyFlight.Enabled)
+            {
+                var laneGates = player is EntityPlayerLocal ? GateMarkers.ForSurvey((EntityPlayerLocal)player, plan) : null;
+                GameManager.ShowTooltip(player, (laneGates ?? "Survey route for " + plan.Name + ": nothing to mark.") + " Read the ground with survey stations placed along it, or fly a survey.");
+                return;
+            }
+
             // One press reads everything the player is entitled to (the tier is what a later cost or progression gate will set); pressing again reads the strip afresh
             // the deepest survey on offer that the player can pay for: paper for the sheets, and gunpowder for the charges of a deep one
             var tier = Survey.AvailableTier;
@@ -173,26 +181,19 @@ namespace TunnelBoringMod
 
             Survey.Pay(player, paper, powder);
             var cost = Survey.Charge ? " It cost " + Survey.CostText(paper, powder) + "." : "";
-            if (SurveyFlight.Enabled)
+            var local = player as EntityPlayerLocal;
+            if (!SurveyFlight.DroneAvailable(local))
             {
-                var local = player as EntityPlayerLocal;
-                if (!SurveyFlight.DroneAvailable(local))
-                {
-                    xui.playerUI.windowManager.Close("map"); // the player flies it: the map is put away so the view is free (a drone's flight is watched on the map)
-                }
-
-                int chunks, missing;
-                Survey.Chunks(plan, out chunks, out missing);
-                var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
-                var failed = local != null ? SurveyFlight.Start(local, plan, tier) : "Only the player at the map can fly a survey.";
-                var gates = failed == null && SurveyFlight.Gyro && local != null ? GateMarkers.ForSurvey(local, plan) : null;
-                GameManager.ShowTooltip(player, failed ?? "Surveying " + plan.Name + " from the air." + carryOn + cost + " Backspace cancels." + (gates != null ? " " + gates : ""));
-                return;
+                xui.playerUI.windowManager.Close("map"); // the player flies it: the map is put away so the view is free (a drone's flight is watched on the map)
             }
 
-            var readText = Survey.Read(plan, tier);
-            var groundGates = player is EntityPlayerLocal ? GateMarkers.ForSurvey((EntityPlayerLocal)player, plan) : null;
-            GameManager.ShowTooltip(player, readText + cost + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh (and pays again)." + (groundGates != null ? " " + groundGates : ""));
+            int chunks, missing;
+            Survey.Chunks(plan, out chunks, out missing);
+            var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
+            var failed = local != null ? SurveyFlight.Start(local, plan, tier) : "Only the player at the map can fly a survey.";
+            var gates = failed == null && SurveyFlight.Gyro && local != null ? GateMarkers.ForSurvey(local, plan) : null;
+            GameManager.ShowTooltip(player, failed ?? "Surveying " + plan.Name + " from the air." + carryOn + cost + " Backspace cancels." + (gates != null ? " " + gates : ""));
+            return;
         }
 
         /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
