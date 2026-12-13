@@ -1595,7 +1595,7 @@ namespace TunnelBoringMod
                 }
                 else if (height < 4f)
                 {
-                    pitchWanted = Mathf.Max(pitchWanted, 3f);
+                    pitchWanted = Mathf.Max(pitchWanted, GyroMath.FlareFloor(height)); // a flat 3 degrees here is level flight: it floated 65 m (17:19 log)
                 }
 
                 input.moveForward = 1f;

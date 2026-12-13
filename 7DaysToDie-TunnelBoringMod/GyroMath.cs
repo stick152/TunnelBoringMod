@@ -70,6 +70,12 @@ namespace TunnelBoringMod
             return (climbWanted + 1.2f) / 0.4f + (climbWanted - climb) * 2f; // 2 degrees per m/s of error (it was 1: in the 12:05 landing it sank at 2.6 m/s with 0.8 wanted and flared too late, 5 m under the glide path)
         }
 
+        /// <summary>The least nose-up (degrees) the landing holds this low. 3 degrees is level flight at the slow speed (see <see cref="PitchFor"/>), so a flat 3 under 4 m held it level and it floated on: the 17:19 log was 2.5-3.4 m up from 37 m before the mark to 28 m past it, touching down long and rolling off the 70 m strip. The floor now fades from 3 degrees at 4 m to nothing at the 1.5 m touchdown height, so the path's own sink takes over.</summary>
+        public static float FlareFloor(float height)
+        {
+            return 3f * Math.Max(0f, Math.Min(1f, (height - 1.5f) / 2.5f));
+        }
+
         /// <summary>The nearest touchdown point (metres ahead) that this height can reach on the approach path.</summary>
         public static float ReachDistance(float height)
         {

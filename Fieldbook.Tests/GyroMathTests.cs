@@ -17,6 +17,16 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void FlareFloorFadesFromLevelFlightAtFourMetresToNothingAtTouchdown()
+        {
+            Assert.Equal(3f, GyroMath.FlareFloor(4f), 3);
+            Assert.Equal(3f, GyroMath.FlareFloor(10f), 3);
+            Assert.Equal(0f, GyroMath.FlareFloor(1.5f), 3);
+            Assert.Equal(0f, GyroMath.FlareFloor(0.5f), 3);
+            Assert.True(GyroMath.FlareFloor(3f) < GyroMath.FlareFloor(3.5f)); // 3 degrees is level: lower must be less than that, or it floats
+        }
+
+        [Fact]
         public void GlidePathFallsToTheTouchdownPointAndNeverBelowIt()
         {
             Assert.Equal(0f, GyroMath.GlideHeight(0f));
