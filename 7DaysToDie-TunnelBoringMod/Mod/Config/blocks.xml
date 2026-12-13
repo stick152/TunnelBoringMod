@@ -11,10 +11,11 @@
 			<property name="SortOrder2" value="0900"/>
 		</block>
 
-		<!-- Stand-in for the survey station (a seismic set, no real model or recipe yet): a vanilla control panel with our block class (see BlockSurveyStation). -->
+		<!-- Stand-in for the survey station (a seismic set, no real model or recipe yet): a vanilla control panel with our powered block class (see BlockSurveyStation). -->
 		<block name="tbmSurveyStation">
 			<property name="Extends" value="controlPanelBase01"/>
 			<property name="Class" value="TunnelBoringMod.SurveyStation, TunnelBoringMod"/>
+			<property name="RequiredPower" value="15"/>
 			<property name="DescriptionKey" value="tbmSurveyStationDesc"/>
 			<property name="CustomIcon" value="controlPanelBase01"/>
 			<property name="CanPickup" value="true"/>

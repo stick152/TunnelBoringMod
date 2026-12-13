@@ -78,6 +78,9 @@ tbmSoftwareDesc,items,Mod,,,"Install it in a laptop to get the tunnel boring app
 modTbmGyroAutopilot,items,Mod,,,Gyrocopter Autopilot
 modTbmGyroAutopilotDesc,items,Mod,,,"Fits the gyrocopter. Press P (D-pad right on a controller) in the pilot's seat to hold your heading and a height above the ground, trees and buildings; press P again, or Backspace, to fly it yourself. Higher tiers add tree and obstacle sensing and flying to a point; tier 5 also takes off by itself (P on the ground) and lands on a clear flat strip ahead (] or the left stick click), looks for a place to land when the fuel runs low, and glides to the least damaging spot if the engine quits."
 tbmSurveyStation,blocks,Block,,,Survey Station
-tbmSurveyStationDesc,blocks,Block,,,"Prototype seismic survey station (a stand-in until its real design): reads the ground round it, voids, water and every ore, into the survey of the nearest plan."
+tbmSurveyStationDesc,blocks,Block,,,"Prototype seismic survey station (a stand-in until its real design): reads the ground round it, voids, water and every ore, into the survey of the nearest plan. Needs power: wire it to a generator or battery bank (it draws 15). A read is cancelled if the power fails."
 blockcommand_tbmRead,UI,Radial blockcommand,,,Read Ground
 tbmSurveyStationPrompt,UI,HUD,,,Press {0} to operate {1}
+tbmSurveyStationTest,items,Item,,,"Survey Station (test)"
+tbmSurveyStationTestDesc,items,Item,,,"Test of a deployable that keeps its mods and quality when picked up (the junk sledge turret under our own class)."
+entitycommand_tbmStationRead,UI,Radial entitycommand,,,"Read"

@@ -21,5 +21,58 @@
 			<property name="MapIcon" value="ui_game_symbol_minibike"/>
 			<property name="NavObject" value="minibike"/>
 		</entity_class>
+		<!-- TEST: the junk sledge turret's entity class with our class on it (see EntitySurveyStation). -->
+		<entity_class name="tbmSurveyStationTest">
+			<property name="Class" value="TunnelBoringMod.EntitySurveyStation, TunnelBoringMod"/>
+	
+			<property name="Tags" value="turret,turretMelee,deployed,noMedBuffs"/>
+			<property name="Parent" value="NPC"/>
+			<property name="Prefab" value="@:Other/Items/Weapons/Melee/Junk Sledge/junkSledge_Prefab.prefab"/>
+			<property name="ModelType" value="Standard"/>
+			<property name="SurfaceCategory" value="metal"/>
+			<property name="IgnoreTrigger" value="true"/>
+			<property name="LootList" value="roboticTurret"/>
+			<property name="IsEnemyEntity" value="false"/>
+
+			<property name="WakeUpTime" value="0.5"/>
+			<property name="FallAsleepTime" value="10"/>
+
+			<property name="YawRange" value="170"/> <!-- horizontal swivel range. Keep under 180. -->
+			<property name="PitchRange" value="75"/>
+			<property name="TurnSpeed" value="27"/>
+			<property name="MaxDistance" value="2.2"/>
+
+			<property name="EntityDamage" value="25"/>
+			<property name="BlockDamage" value="25"/>
+			<property name="RaySpread" value="1"/>
+			<property name="RayCount" value="1"/>
+			<property name="BurstRoundCount" value="0"/>
+			<property name="BurstFireRate" value="1"/>
+			<property name="CooldownTime" value="1"/>
+			<property name="OvershootTime" value="0"/>
+			<property name="MaxOwnerDistance" value="16"/>
+
+			<property name="TargetingSound" value="turret_retarget_lp"/>
+			<property name="OverheatSound" value="turret_overheat_lp"/>
+			<property name="WakeUpSound" value="turret_windup"/>
+			<property name="FireSound" value="junksledge_fire"/>
+			<property name="IdleSound" value="junksledge_Idle"/>
+
+			<property name="ParticlesMuzzleFire" value="nozzleflashuzi"/>
+
+			<property name="TimeStayAfterDeath" value="0"/>
+			<property class="Explosion">
+				<property name="ParticleIndex" value="6"/>
+				<property name="RadiusBlocks" value="1"/>
+				<property name="RadiusEntities" value="1"/>
+			</property>
+			<property name="RotateToGround" value="true"/>
+			<property name="Faction" value="none"/>
+
+			<!--<property name="MapIcon" value="ui_game_symbol_electric_turret"/>-->
+			<property name="MapIcon" value="ui_game_symbol_map_player_arrow"/>
+			<property name="NavObject" value="junk_sledge"/>
+			<property name="TrackerIcon" value="ui_game_symbol_assemble"/>
+		</entity_class>
 	</append>
 </configs>

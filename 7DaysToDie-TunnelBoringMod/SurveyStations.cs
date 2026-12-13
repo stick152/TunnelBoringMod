@@ -6,7 +6,8 @@ namespace TunnelBoringMod
     /// <summary>
     /// Placed survey stations (a stand-in seismic set): each reads a disc round itself into the survey of the plan it stands by, after a read time. Kept in memory and registered as
     /// the blocks load (like the shaft diggers); what a station has read is in the survey file, not here. Server only; the timer runs in real seconds and a read in progress is lost
-    /// on a reload. Not done: power draw, a record that lets the map show where stations stand, tiers of set (radius, GPR or seismic), other players.
+    /// on a reload. Power: the block is a powered consumer (wired to a generator or battery bank), a read starts only while it is powered and is cancelled if the power stays off
+    /// for PowerGrace seconds. Not done: a record that lets the map show where stations stand, tiers of set (radius, GPR or seismic), other players.
     /// </summary>
     public static class SurveyStations
     {
@@ -24,6 +25,7 @@ namespace TunnelBoringMod
 
         public const float ReadSeconds = 20f;
         public const float PlanReach = 200f; // a station reads for the nearest plan lane within this many metres
+        public const float PowerGrace = 1.5f; // seconds without power before a read is cancelled (a grid flicker is not a loss)
 
         public sealed class Station
         {
@@ -32,6 +34,14 @@ namespace TunnelBoringMod
             public bool Done;
             public float ReadyAt;
             public string PlanId = "";
+            public float LostAt = -1f; // when the power went off during a read, else -1
+        }
+
+        /// <summary>Whether the station's power node is being fed right now (the game's own flag, set on its power ticks). Server only.</summary>
+        public static bool IsPowered(Vector3i pos)
+        {
+            var te = GameManager.Instance?.World?.GetTileEntity(pos) as TileEntityPowered;
+            return te != null && te.IsPowered;
         }
 
         private static readonly List<Station> All = new List<Station>();
@@ -117,6 +127,11 @@ namespace TunnelBoringMod
                 return "No plan near this station: make one on the map first.";
             }
 
+            if (!IsPowered(pos))
+            {
+                return "The station has no power: wire it to a generator or battery bank with the wire tool.";
+            }
+
             if (!Survey.CanAfford(player, 0, 1))
             {
                 return "The station needs " + Survey.CostText(0, 1) + " for its charge.";
@@ -127,6 +142,7 @@ namespace TunnelBoringMod
             s.Done = false;
             s.PlanId = plan.Id;
             s.ReadyAt = Time.time + ReadSeconds;
+            s.LostAt = -1f;
             return "Station reading for " + plan.Name + ": " + (int)ReadSeconds + " s, " + Radius + " m round.";
         }
 
@@ -139,7 +155,39 @@ namespace TunnelBoringMod
 
             foreach (var s in All)
             {
-                if (!s.Reading || Time.time < s.ReadyAt)
+                if (!s.Reading)
+                {
+                    continue;
+                }
+
+                if (IsPowered(s.Pos))
+                {
+                    s.LostAt = -1f;
+                }
+                else
+                {
+                    if (s.LostAt < 0f)
+                    {
+                        s.LostAt = Time.time;
+                    }
+
+                    if (Time.time - s.LostAt >= PowerGrace)
+                    {
+                        s.Reading = false;
+                        s.Done = false;
+                        s.LostAt = -1f;
+                        Tbm.Log.Out($"Survey station at {s.Pos} lost power during its read: cancelled");
+                        var local = GameManager.Instance?.World?.GetPrimaryPlayer();
+                        if (local != null)
+                        {
+                            GameManager.ShowTooltip(local, "Station at " + s.Pos.x + ", " + s.Pos.z + " lost power: read cancelled. Restore the power and start it again.");
+                        }
+                    }
+
+                    continue;
+                }
+
+                if (Time.time < s.ReadyAt)
                 {
                     continue;
                 }
