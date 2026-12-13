@@ -26,7 +26,7 @@ namespace TunnelBoringMod
                    "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
                    "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
                    "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
-                   "tbm vehiclefp on|off|up <m>|fwd <m>|reset - experiment: first-person view in vehicles (camera key toggles while driving)\n" +
+                   "tbm vehiclefp on|off|up|down|fwd|back <m>|reset - experiment: zooming fully in while driving puts the camera at the eyes (player stays third person)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
                    "tbm undo [job] [step|<metres>] - take back the newest applied program (or that job), its last step or last N metres; refunds supplies; carrier and player return (server / single-player)\n" +

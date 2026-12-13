@@ -4,18 +4,27 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Experiment: first-person view while driving the vanilla vehicles. Off by default; "tbm vehiclefp on".
-    /// The game forces third person on every mount (EntityPlayerLocal.AttachToEntity) and ignores the camera key while
-    /// attached; vp_FPCamera does have a first-person branch for Driving.Active, which uses DrivingPosition (vehicle
-    /// origin + 1.8 m up, set in EntityVehicle.GetCameraOffset). We switch to first person after the mount, let the
-    /// camera key toggle the view while driving, and nudge DrivingPosition by an adjustable offset.
+    /// Experiment: a first-person-looking camera in the vanilla vehicles, with the player staying in the third-person
+    /// state (so the model sits on the vehicle and animates as usual). The game's own zoom (the mouse wheel while
+    /// driving, EntityVehicle.cameraDistScale, 0.3 to 1.2) pulls the third-person camera in toward the vehicle; with
+    /// this on, zooming fully in slides the camera on to the player's head, just in front of the eyes. Off by default:
+    /// "tbm vehiclefp on".
     /// </summary>
     public static class VehicleView
     {
         public static bool Enabled;
-        /// <summary>Metres added to the default eye point (vehicle origin + 1.8 up): up, and forward along the vehicle.</summary>
-        public static float Up;
-        public static float Forward;
+        /// <summary>Metres from the head bone to the camera: up, and forward along the view direction.</summary>
+        public static float Up = 0.08f;
+        public static float Forward = 0.2f;
+
+        public const float FullyIn = 0.3f;   // the game's smallest zoom scale
+        public const float BlendFrom = 0.5f; // from this scale in, the camera slides toward the eyes
+
+        /// <summary>How far toward the eye point the camera is (0 = the game's third person, 1 = at the eyes) for a zoom scale.</summary>
+        public static float Blend(float zoomScale)
+        {
+            return Mathf.Clamp01((BlendFrom - zoomScale) / (BlendFrom - FullyIn));
+        }
 
         public static string Command(System.Collections.Generic.List<string> p)
         {
@@ -23,88 +32,53 @@ namespace TunnelBoringMod
             float v;
             if (arg == "on") Enabled = true;
             else if (arg == "off") Enabled = false;
-            else if ((arg == "up" || arg == "fwd") && p.Count > 2 &&
+            else if ((arg == "up" || arg == "down" || arg == "fwd" || arg == "back") && p.Count > 2 &&
                      float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v))
             {
-                if (arg == "up") Up = v; else Forward = v;
+                if (arg == "up") Up = v;
+                else if (arg == "down") Up = -v;
+                else if (arg == "fwd") Forward = v;
+                else Forward = -v;
             }
-            else if (arg == "reset") { Up = 0f; Forward = 0f; }
-            else if (arg == "now" || arg == "toggle")
-            {
-                var me = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
-                if (me == null) return "No player.";
-                var wasFp = me.bFirstPersonView;
-                me.SetFirstPersonView(!wasFp, true);
-                return "Forced view: first person " + wasFp + " -> " + me.bFirstPersonView + " (attached to " + (me.AttachedToEntity != null ? me.AttachedToEntity.GetType().Name : "nothing") + ").";
-            }
+            else if (arg == "reset") { Up = 0.08f; Forward = 0.2f; }
 
-            return "Vehicle first person: " + (Enabled ? "on" : "off") + ", eye offset up " + Up.ToString("0.00") + " m, forward " +
-                   Forward.ToString("0.00") + " m (from vehicle origin + 1.8 m). Applies on the next mount; the camera key toggles the view while driving. " +
-                   "Usage: tbm vehiclefp <on|off|up <m>|fwd <m>|reset>";
+            return "Vehicle eye camera: " + (Enabled ? "on" : "off") + ", camera " + Up.ToString("0.00") + " m above and " + Forward.ToString("0.00") +
+                   " m in front of the head bone. While driving, scroll the mouse wheel to zoom fully in (zoom scale now " + EntityVehicle.cameraDistScale.ToString("0.00") +
+                   ", fully in is 0.30). Usage: tbm vehiclefp <on|off|up <m>|down <m>|fwd <m>|back <m>|reset>";
         }
     }
 
-    [HarmonyPatch(typeof(EntityPlayerLocal), nameof(EntityPlayerLocal.AttachToEntity))]
-    public static class VehicleViewAttachPatch
+    /// <summary>
+    /// After the third-person camera has placed itself (vp_FPCamera.LateUpdate), slide it onto the player's head
+    /// by how far the vehicle zoom is in. Position only: the rotation (look at the player) is the game's own.
+    /// </summary>
+    [HarmonyPatch(typeof(vp_FPCamera), "LateUpdate")]
+    public static class VehicleViewCameraPatch
     {
-        public static void Postfix(EntityPlayerLocal __instance, Entity _other, int __result)
-        {
-            Tbm.Log.Out("VehicleView: AttachToEntity " + _other.GetType().Name + " slot " + __result + ", enabled " + VehicleView.Enabled);
-            if (VehicleView.Enabled && __result >= 0 && _other is EntityVehicle)
-            {
-                __instance.SetFirstPersonView(true, false);
-                Tbm.Log.Out("VehicleView: switched to first person, bFirstPersonView=" + __instance.bFirstPersonView);
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(EntityPlayerLocal), nameof(EntityPlayerLocal.Detach))]
-    public static class VehicleViewDetachLogPatch
-    {
-        public static void Prefix(EntityPlayerLocal __instance)
-        {
-            if (VehicleView.Enabled && __instance.AttachedToEntity != null)
-            {
-                Tbm.Log.Out("VehicleView: Detach from " + __instance.AttachedToEntity.GetType().Name + ", first person " + __instance.bFirstPersonView + "\n" + System.Environment.StackTrace);
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(EntityPlayerLocal), nameof(EntityPlayerLocal.SwitchFirstPersonViewFromInput))]
-    public static class VehicleViewToggleKeyPatch
-    {
-        public static bool Prefix(EntityPlayerLocal __instance)
-        {
-            if (!VehicleView.Enabled || !(__instance.AttachedToEntity is EntityVehicle))
-            {
-                return true;
-            }
-
-            __instance.SetFirstPersonView(!__instance.bFirstPersonView, true);
-            Tbm.Log.Out("VehicleView: camera key while driving, first person now " + __instance.bFirstPersonView);
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(EntityVehicle), nameof(EntityVehicle.GetCameraOffset))]
-    public static class VehicleViewEyePatch
-    {
-        public static void Postfix(EntityVehicle __instance)
+        public static void Postfix(vp_FPCamera __instance)
         {
             if (!VehicleView.Enabled)
             {
                 return;
             }
 
-            var player = __instance.GetAttachedPlayerLocal();
-            if (player == null || !player.bFirstPersonView || player.vp_FPCamera == null)
+            var world = GameManager.Instance.World;
+            var player = world != null ? world.GetPrimaryPlayer() : null;
+            if (player == null || player.vp_FPCamera != __instance || player.bFirstPersonView || !(player.AttachedToEntity is EntityVehicle))
             {
                 return;
             }
 
-            var fwd = __instance.transform.forward;
-            fwd.y = 0f;
-            player.vp_FPCamera.DrivingPosition += Vector3.up * VehicleView.Up + fwd.normalized * VehicleView.Forward;
+            var blend = VehicleView.Blend(EntityVehicle.cameraDistScale);
+            if (blend <= 0f || player.emodel == null)
+            {
+                return;
+            }
+
+            var eye = player.emodel.GetHeadPosition() - Origin.position; // the head bone's Unity position
+            var camera = __instance.Transform;
+            var target = eye + camera.forward * VehicleView.Forward + Vector3.up * VehicleView.Up;
+            camera.position = Vector3.Lerp(camera.position, target, blend);
         }
     }
 }
