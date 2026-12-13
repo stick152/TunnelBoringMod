@@ -21,6 +21,15 @@ namespace TunnelBoringMod
         public static bool Enabled = true; // tbm survey flight off: read what is loaded, at once
         public static bool Drone = true;   // the flight is the player's own drone, not the player (tbm survey flight player: the player flies it)
 
+        /// <summary>"Flown by you" is gone (the gyrocopter's gates and autopilot replace it): a saved setting that still says so means the drone.</summary>
+        public static void Normalise()
+        {
+            if (Enabled && !Gyro)
+            {
+                Drone = true;
+            }
+        }
+
         public static bool Gyro = false;   // the flight is the player's gyrocopter (tier 6 autopilot), the player sitting in it
 
         /// <summary>The flight is being made by the player's drone, and the player stays where they are.</summary>
@@ -148,7 +157,7 @@ namespace TunnelBoringMod
                     return "Your drone is not loaded (left too far away). On the map, right-click its dim icon and load it first.";
                 }
 
-                return "A survey is flown by your drone: deploy one near you first (or tbm survey flight player to fly it yourself).";
+                return "A survey is flown by your drone: deploy one near you first.";
             }
 
             var failed = Survey.Begin(p, tier, useDrone != null ? useDrone.position : who.position); // the path begins at the end nearer the flier

@@ -33,6 +33,16 @@ namespace TunnelBoringMod
         private static readonly HashSet<string> seenCameras = new HashSet<string>();
         private static float missedAt;
         private static int chainTotal, chainHits, chainMisses;
+        private static Vector3 chainFirst, chainLast;
+
+        /// <summary>The first and last gate of the chain in the world (x and z; y is 0), for the compass: the survey path runs a little past START and END, so the gates are not on the plan's own points.</summary>
+        public static bool ChainEnds(out Vector3 first, out Vector3 last)
+        {
+            first = chainFirst;
+            last = chainLast;
+            return Gates.Exists(x => x.Chain);
+        }
+        private static float chainAgl, nextRefresh;
         private static float chainOffsets;
         private static float fade = 1f;
         private const float KeepAfterPass = 4f;
@@ -56,6 +66,16 @@ namespace TunnelBoringMod
             {
                 Gates.Clear();
                 return "Gates cleared.";
+            }
+
+            if (what == "auto")
+            {
+                if (p.Count > 2 && (p[2] == "on" || p[2] == "off"))
+                {
+                    Auto = p[2] == "on";
+                }
+
+                return "Gates are made " + (Auto ? "when a survey is started from the ground or by the gyrocopter" : "only with tbm gate lane") + ". Usage: tbm gate auto on|off.";
             }
 
             if (what == "skip")
@@ -120,6 +140,37 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The next gate of the chain still to pass.</summary>
+        /// <summary>
+        /// The level the gyrocopter autopilot holds its height over along the path (GyroAuto's cruise): the highest top, trees and buildings included, from 10 m behind to 140 m ahead
+        /// of where it is. Seen from a ring, that is the same stretch round the ring, so a ring at this plus the drone height is where the autopilot flies (the first chains put the
+        /// rings over the local top only, and the autopilot flew above every one).
+        /// </summary>
+        private static float RingLevel(World world, float x, float z, float nx, float nz)
+        {
+            var top = 0f;
+            for (var d = -10; d <= 140; d += 15)
+            {
+                top = Mathf.Max(top, DroneAvoid.Top(world, x + nx * d, z + nz * d));
+            }
+
+            return top;
+        }
+
+        /// <summary>The chain is made when a survey is started from the ground or by the gyrocopter (tbm gate auto off to stop it).</summary>
+        public static bool Auto = true;
+
+        /// <summary>Called when a survey starts: the gates of its lane, for the ones who fly (gyrocopter) or walk and drive (ground) it. Null when none were made.</summary>
+        public static string ForSurvey(EntityPlayerLocal me, Plan plan)
+        {
+            if (!Auto || me == null || plan == null || !plan.HasEnd || GameManager.Instance.World == null)
+            {
+                return null;
+            }
+
+            var text = Lane(me, GameManager.Instance.World, plan, 60f, DroneLane.Clearance);
+            return text != null && text.StartsWith("No ") ? null : text;
+        }
+
         private static Placed Active()
         {
             return Gates.Find(x => x.Chain && x.PassedAt < 0f);
@@ -127,12 +178,6 @@ namespace TunnelBoringMod
 
         private static string Lane(EntityPlayerLocal me, World world, List<string> p)
         {
-            var plan = ProjectRecords.ActivePlan;
-            if (plan == null || !plan.HasEnd)
-            {
-                return "No plan with a START and an END: plan a route on the map first.";
-            }
-
             float spacing, agl;
             if (!(p.Count > 2 && float.TryParse(p[2], out spacing)))
             {
@@ -144,7 +189,17 @@ namespace TunnelBoringMod
                 agl = DroneLane.Clearance; // the drone settings' height (tbm drone altitude, the laptop setting)
             }
 
-            var ring = me.AttachedToEntity != null;
+            return Lane(me, world, ProjectRecords.ActivePlan, spacing, agl);
+        }
+
+        private static string Lane(EntityPlayerLocal me, World world, Plan plan, float spacing, float agl)
+        {
+            if (plan == null || !plan.HasEnd)
+            {
+                return "No plan with a START and an END: plan a route on the map first.";
+            }
+
+            var ring = me.AttachedToEntity is EntityVGyroCopter; // rings for the gyrocopter; markers on foot and for any other vehicle
             var area = Survey.AreaOf(plan, me.position);
             var spots = GateMath.Chain(area, spacing);
             Gates.RemoveAll(x => x.Chain);
@@ -152,10 +207,13 @@ namespace TunnelBoringMod
             {
                 var sp = spots[i];
                 var g = new GateMath.Gate { X = sp.X, Z = sp.Z, NX = sp.NX, NZ = sp.NZ, Ring = ring, Radius = ring ? 10f : 3f };
-                g.Y = ring ? DroneAvoid.Top(world, sp.X, sp.Z) + agl : world.GetHeightAt(sp.X, sp.Z) + 1f;
+                g.Y = ring ? RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ) + agl : world.GetHeightAt(sp.X, sp.Z) + 1f;
                 Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1 });
             }
 
+            chainAgl = agl;
+            chainFirst = new Vector3(spots[0].X, 0f, spots[0].Z);
+            chainLast = new Vector3(spots[spots.Count - 1].X, 0f, spots[spots.Count - 1].Z);
             chainTotal = spots.Count;
             chainHits = 0;
             chainMisses = 0;
@@ -182,6 +240,23 @@ namespace TunnelBoringMod
             }
 
             var now = me.position;
+            if (Time.time >= nextRefresh && Active() != null)
+            {
+                // the ground a long way off is not loaded when the chain is made (only the terrain height is known there): the next few rings are worked out again as the trees and buildings
+                // come in, until 120 m off, where they are left as they are
+                nextRefresh = Time.time + 1f;
+                var act = Gates.IndexOf(Active());
+                for (var k = act; k < Gates.Count && k <= act + 3; k++)
+                {
+                    var gr = Gates[k].Gate;
+                    if (Gates[k].Chain && gr.Ring && (new Vector3(gr.X, 0f, gr.Z) - new Vector3(now.x, 0f, now.z)).sqrMagnitude > 120f * 120f)
+                    {
+                        gr.Y = RingLevel(world, gr.X, gr.Z, gr.NX, gr.NZ) + chainAgl;
+                        Gates[k].Gate = gr;
+                    }
+                }
+            }
+
             if (hasPrev && (now - prev).sqrMagnitude > 250f * 250f)
             {
                 hasPrev = false; // teleport or a world change
@@ -234,6 +309,19 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (gt.Chain)
+                {
+                    // flying along the lane toward the ring counts; lining up across its plane from the side does not (the first ring was "passed" by the autopilot while it was still turning
+                    // onto the line)
+                    var mx = now.x - prev.x;
+                    var mz = now.z - prev.z;
+                    var mm = Mathf.Sqrt(mx * mx + mz * mz);
+                    if (mm < 1e-4f || (mx * g.NX + mz * g.NZ) / mm < 0.5f)
+                    {
+                        continue;
+                    }
+                }
+
                 float off;
                 bool fwd;
                 if (GateMath.CrossedRing(g, prev.x, prev.y, prev.z, now.x, now.y, now.z, out off, out fwd))
@@ -246,7 +334,7 @@ namespace TunnelBoringMod
                 {
                     var wide = g;
                     wide.Radius = 1e9f;
-                    if (GateMath.CrossedRing(wide, prev.x, prev.y, prev.z, now.x, now.y, now.z, out off, out fwd) && Time.time - missedAt > 2f)
+                    if (GateMath.CrossedRing(wide, prev.x, prev.y, prev.z, now.x, now.y, now.z, out off, out fwd) && Time.time - missedAt > 2f && (!gt.Chain || off <= g.Radius * 2.5f))
                     {
                         missedAt = Time.time;
                         if (gt.Chain)
@@ -326,9 +414,12 @@ namespace TunnelBoringMod
             }
         }
 
-        private static readonly Color Waiting = new Color(1f, 0.7f, 0.1f);
-        private static readonly Color Missed = new Color(1f, 0.25f, 0.2f);
-        private static readonly Color Done = new Color(0.2f, 1f, 0.35f);
+        private static readonly Color Waiting = new Color(1f, 0.7f, 0.1f);          // a lone gate, and the chain gates after the next
+        private static readonly Color StartCol = new Color(0f, 0.8f, 0f);   // the first gate of a chain: the START green of the map (pure channels: the framebuffer's conversion from linear lifts a small channel a lot and washed the first picks out toward white)
+        private static readonly Color EndCol = new Color(1f, 0f, 0f);     // the last: the END red
+        private static readonly Color Next = new Color(0f, 0.15f, 1f);            // the next gate of a chain: the blue of the survey start on the map
+        private static readonly Color Missed = new Color(1f, 0f, 0f);
+        private static readonly Color Done = new Color(0f, 0.8f, 0f);
 
         /// <summary>
         /// Once a frame: rebuild one mesh with every gate in it (a MeshRenderer is drawn by the game's own pipeline for every frame and camera; drawing with GL in OnRenderObject
@@ -376,20 +467,21 @@ namespace TunnelBoringMod
                 fade = 1f;
                 if (gt.Chain && gt.PassedAt < 0f)
                 {
-                    if (gi == activeAt + 1)
+                    var after = gi - activeAt;
+                    if (after >= 1 && after <= 3)
                     {
-                        fade = 0.35f;   // the one after the next, dim
+                        fade = 0.65f - 0.15f * after;   // the three after the next: amber, fainter the further on
                     }
-                    else if (gi != activeAt)
+                    else if (after != 0)
                     {
-                        continue;       // later ones stay hidden
+                        continue;                       // later ones stay hidden
                     }
                 }
 
                 var g = gt.Gate;
                 var c = new Vector3(g.X, g.Y, g.Z) - Origin.position;
                 var scale = Mathf.Max(1f, (c - camPos).magnitude / 80f);
-                var col = gt.PassedAt >= 0f ? (gt.Missed ? Missed : Done) : Waiting;
+                var col = gt.PassedAt >= 0f ? (gt.Missed ? Missed : Done) : (!gt.Chain ? Waiting : gt.Index == 1 ? StartCol : gt.Index == chainTotal ? EndCol : gi == activeAt ? Next : Waiting);
                 if (g.Ring)
                 {
                     var n = new Vector3(g.NX, 0f, g.NZ);

@@ -108,6 +108,7 @@ namespace TunnelBoringMod
         {
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd);
+            SurveyFlight.Normalise();
             if (SurveyFlight.Flying)
             {
                 if (FlyingFor(plan))
@@ -184,11 +185,14 @@ namespace TunnelBoringMod
                 Survey.Chunks(plan, out chunks, out missing);
                 var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
                 var failed = local != null ? SurveyFlight.Start(local, plan, tier) : "Only the player at the map can fly a survey.";
-                GameManager.ShowTooltip(player, failed ?? "Surveying " + plan.Name + " from the air." + carryOn + cost + " Backspace cancels.");
+                var gates = failed == null && SurveyFlight.Gyro && local != null ? GateMarkers.ForSurvey(local, plan) : null;
+                GameManager.ShowTooltip(player, failed ?? "Surveying " + plan.Name + " from the air." + carryOn + cost + " Backspace cancels." + (gates != null ? " " + gates : ""));
                 return;
             }
 
-            GameManager.ShowTooltip(player, Survey.Read(plan, tier) + cost + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh (and pays again).");
+            var readText = Survey.Read(plan, tier);
+            var groundGates = player is EntityPlayerLocal ? GateMarkers.ForSurvey((EntityPlayerLocal)player, plan) : null;
+            GameManager.ShowTooltip(player, readText + cost + " Orange: voids, pink: structures" + (tier >= 2 ? ", blue: water, yellow: ore" : "") + ". Hover the map for details; SURVEY again reads it afresh (and pays again)." + (groundGates != null ? " " + groundGates : ""));
         }
 
         /// <summary>The proposal on the map belonged to a plan that is gone.</summary>
