@@ -11,6 +11,17 @@
 			<property name="SortOrder2" value="0900"/>
 		</block>
 
+		<!-- Stand-in for the survey station (a seismic set, no real model or recipe yet): a vanilla control panel with our block class (see BlockSurveyStation). -->
+		<block name="tbmSurveyStation">
+			<property name="Extends" value="controlPanelBase01"/>
+			<property name="Class" value="TunnelBoringMod.SurveyStation, TunnelBoringMod"/>
+			<property name="DescriptionKey" value="tbmSurveyStationDesc"/>
+			<property name="CustomIcon" value="controlPanelBase01"/>
+			<property name="CanPickup" value="true"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="SortOrder2" value="0903"/>
+		</block>
+
 		<!-- Manhole / tunnel lining. StabilityFull keeps it from collapsing into rubble when the machine places it. -->
 		<block name="tbmLining">
 			<property name="CustomIcon" value="shapeCube"/>
