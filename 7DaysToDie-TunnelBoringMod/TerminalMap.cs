@@ -1860,13 +1860,21 @@ namespace TunnelBoringMod
                 }
             }
 
-            var r = scale < 1f ? 1 : 0;
+            // each column is filled as the exact block square it covers (at least one pixel), so neighbours tile with no gaps at any zoom
             float x1 = ox + W * scale + 2f, z1 = oz + H * scale + 2f;
             foreach (var d in hazardDots)
             {
                 if (d.X >= ox - 2f && d.X <= x1 && d.Z >= oz - 2f && d.Z <= z1)
                 {
-                    Spot(Mathf.RoundToInt((d.X + 0.5f - ox) / scale), Mathf.RoundToInt((d.Z + 0.5f - oz) / scale), d.Colour, r);
+                    int ax = Mathf.FloorToInt((d.X - ox) / scale), bx = Mathf.Max(ax + 1, Mathf.FloorToInt((d.X + 1 - ox) / scale));
+                    int az = Mathf.FloorToInt((d.Z - oz) / scale), bz = Mathf.Max(az + 1, Mathf.FloorToInt((d.Z + 1 - oz) / scale));
+                    for (var pz = Mathf.Max(az, 0); pz < bz && pz < H; pz++)
+                    {
+                        for (var px = Mathf.Max(ax, 0); px < bx && px < W; px++)
+                        {
+                            pixels[pz * W + px] = d.Colour;
+                        }
+                    }
                 }
             }
         }
@@ -2075,6 +2083,24 @@ namespace TunnelBoringMod
                 Dot(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f, ox, oz, new Color32(40, 25, 10, 255), 2);
             }
 
+            foreach (var st in SurveyStations.List)
+            {
+                // a survey station: a violet square with a dark centre (bright while it reads, a ring the size of its disc once it has read)
+                var violet = st.Reading ? new Color32(255, 120, 255, 255) : new Color32(170, 90, 230, 255);
+                if (st.Done && !st.Reading)
+                {
+                    var steps = Mathf.Max(24, Mathf.RoundToInt(2f * Mathf.PI * SurveyStations.Radius / scale));
+                    for (var k = 0; k < steps; k++)
+                    {
+                        var a = 2f * Mathf.PI * k / steps;
+                        Dot(st.Pos.x + 0.5f + Mathf.Cos(a) * SurveyStations.Radius, st.Pos.z + 0.5f + Mathf.Sin(a) * SurveyStations.Radius, ox, oz, new Color32(170, 90, 230, 255), 0);
+                    }
+                }
+
+                Dot(st.Pos.x + 0.5f, st.Pos.z + 0.5f, ox, oz, violet, 4);
+                Dot(st.Pos.x + 0.5f, st.Pos.z + 0.5f, ox, oz, new Color32(30, 15, 40, 255), 2);
+            }
+
             var vm = VehicleManager.Instance;
             if (vm != null)
             {
@@ -2184,6 +2210,17 @@ namespace TunnelBoringMod
                     best = d;
                     float np;
                     text = "SHAFT DIGGER " + dg.Id + (dg.Spawned ? " (TUNNEL)" : "") + "   " + BoringJobs.DescribeShaft(dg.Pos, out np).ToUpper() + "   Y " + dg.Pos.y + metres(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f) + "   (RIGHT CLICK: MENU)";
+                }
+            }
+
+            foreach (var st in SurveyStations.List)
+            {
+                var d = Vector2.Distance(new Vector2(st.Pos.x + 0.5f, st.Pos.z + 0.5f), at) / scale;
+                if (d <= AssetPx && d < best)
+                {
+                    best = d;
+                    var plan = ProjectRecords.Plans.Find(p => p.Id == st.PlanId);
+                    text = "SURVEY STATION   " + (st.Reading ? "READING, " + Mathf.Max(0, Mathf.CeilToInt(st.ReadyAt - Time.time)) + " S LEFT" : st.Done ? "READ " + SurveyStations.Radius + " M ROUND" + (plan != null ? " FOR " + plan.Name.ToUpper() : "") : "NOT READ YET (USE IT)") + "   Y " + st.Pos.y + metres(st.Pos.x + 0.5f, st.Pos.z + 0.5f);
                 }
             }
 
