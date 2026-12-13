@@ -1,0 +1,46 @@
+<configs>
+	<!-- SPIKE 2026-12-13: does the game load a quest objective from our assembly, and does a trader offer a quest we add? The objective type is assembly-qualified
+	     because the game's own lookup only searches its own assembly otherwise. -->
+	<!-- The quest is prepended because QuestEntry looks its quest up when each quest_list is parsed: a quest defined after the lists is null and PopulateQuestList throws. -->
+	<prepend xpath="/quests">
+		<quest id="tbm_survey_spike">
+			<property name="name_key" value="TBM survey (spike)" param1="name"/>
+			<property name="subtitle_key" value="TBM survey (spike)" param1="subtitle"/>
+			<property name="description_key" value="Test quest from the tunnel boring mod: wait ten seconds, then report back."/>
+			<property name="icon" value="ui_game_symbol_quest"/>
+			<property name="repeatable" value="true"/>
+			<property name="category_key" value="quest"/>
+			<property name="difficulty_tier" value="1" param1="difficulty"/>
+			<property name="offer_key" value="Survey job (spike): accept, wait ten seconds, return." param1="offer"/>
+			<property name="statement_key" value="Survey job"/>
+			<property name="response_key" value="Survey job"/>
+			<property name="reward_choices_count" value="1"/>
+			<property name="completiontype" value="TurnIn"/>
+			<property name="completion_key" value="Good work. Here is your pay."/>
+
+			<objective type="TunnelBoringMod.TbmSurvey, TunnelBoringMod">
+				<property name="phase" value="1"/>
+			</objective>
+
+			<objective type="ReturnToNPC">
+				<property name="phase" value="2"/>
+				<property name="nav_object" value="return_to_trader"/>
+			</objective>
+
+			<objective type="InteractWithNPC">
+				<property name="phase" value="2"/>
+				<property name="nav_object" value="return_to_trader"/>
+			</objective>
+
+			<reward type="Exp" value="100"/>
+			<reward type="Item" id="casinoCoin" value="10"/>
+			<reward type="LootItem" id="groupQuestResourcesT0" ischosen="true" value="1"/>
+		</quest>
+	</prepend>
+	<append xpath="/quests/quest_list[@id='trader_jen_quests']">
+		<quest id="tbm_survey_spike"/>
+	</append>
+	<append xpath="/quests/quest_list[@id='trader_rekt_quests']">
+		<quest id="tbm_survey_spike"/>
+	</append>
+</configs>
