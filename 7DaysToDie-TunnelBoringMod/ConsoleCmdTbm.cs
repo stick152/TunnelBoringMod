@@ -406,6 +406,12 @@ namespace TunnelBoringMod
                     {
                         Survey.AvailableTier = int.Parse(arg2);
                     }
+                    else if (what2 == "blur" && (arg2 == "on" || arg2 == "off"))
+                    {
+                        // test aid until an instrument makes probable readings itself: marks every ore run of the survey on show as probable (or exact again) and saves it
+                        var marked = Survey.MarkOre(arg2 == "on");
+                        Say("Survey: " + marked + " ore runs now " + (arg2 == "on" ? "probable" : "exact") + ".");
+                    }
 
                     Say("Survey: " + (Survey.Charge ? "paid for in paper and gunpowder" : "free") + ", deepest tier " + Survey.AvailableTier + ", the " + SurveyDrone.Current.Name + ", " + (SurveyFlight.Enabled ? (SurveyFlight.Gyro ? "flown by your gyrocopter" : "flown by your drone") : "read from the ground") + ". Usage: tbm survey cost on|off, tbm survey tier 1|2, tbm survey flight on|off|drone|gyro, tbm survey type corridor|box|single, tbm survey lanes 1-4 (lanes either side of the plan line, now " + Survey.SideLanes + "), tbm survey drone lidar|survey");
                     return;

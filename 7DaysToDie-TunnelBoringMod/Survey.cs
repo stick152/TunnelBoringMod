@@ -25,6 +25,7 @@ namespace TunnelBoringMod
             public int Y0, Y1;
             public HazardKind Kind;
             public byte Ore;       // for ore: which (see OreNames); 0 is other or not recorded (a survey from before the kinds were kept)
+            public bool Probable;  // read by an instrument that only sees a blur (airborne magnetometer, EM): shown dimmer and named "probable"; an exact reading of the column replaces it
         }
 
         public static readonly string[] OreNames = { "other ore", "coal", "iron", "lead", "oil", "potassium nitrate" };
@@ -79,6 +80,7 @@ namespace TunnelBoringMod
             var best = HazardKind.Ore;
             var rank = 0;
             Run ore = null;
+            Run winner = null;
             foreach (var r in runs)
             {
                 if (!OreShown(r))
@@ -92,10 +94,11 @@ namespace TunnelBoringMod
                     ore = r;
                 }
 
-                if (k > rank)
+                if (k > rank || (k == rank && winner != null && winner.Probable && !r.Probable))
                 {
                     rank = k;
                     best = r.Kind;
+                    winner = r;
                 }
             }
 
@@ -106,7 +109,44 @@ namespace TunnelBoringMod
             }
 
             colour = best == HazardKind.Ore ? OreColors[Math.Min((int)ore.Ore, OreColors.Length - 1)] : ColorOf(best);
+            if (winner != null && winner.Probable)
+            {
+                colour = Dim(colour);
+            }
+
             return true;
+        }
+
+        /// <summary>Test aid: set every ore run of the survey on show to probable (or exact), keep it, and return how many there were.</summary>
+        public static int MarkOre(bool probable)
+        {
+            var n = 0;
+            foreach (var kv in Hazards)
+            {
+                foreach (var r in kv.Value)
+                {
+                    if (r.Kind == HazardKind.Ore)
+                    {
+                        r.Probable = probable;
+                        n++;
+                    }
+                }
+            }
+
+            Version++;
+            var plan = ProjectRecords.Plans.Find(p => p.Id == PlanId);
+            if (plan != null)
+            {
+                Save();
+            }
+
+            return n;
+        }
+
+        /// <summary>The colour of a probable reading: the same hue, darker.</summary>
+        public static Color32 Dim(Color32 c)
+        {
+            return new Color32((byte)(c.r * 0.5f), (byte)(c.g * 0.5f), (byte)(c.b * 0.5f), c.a);
         }
 
         private static void CountOre()
@@ -732,7 +772,7 @@ namespace TunnelBoringMod
                     sb.Append("C\t").Append(kv.Key.x).Append('\t').Append(kv.Key.z);
                     foreach (var r in kv.Value)
                     {
-                        sb.Append('\t').Append((int)r.Kind).Append(r.Kind == HazardKind.Ore && r.Ore > 0 ? "." + r.Ore : "").Append(':').Append(r.Y0).Append('-').Append(r.Y1);
+                        sb.Append('\t').Append((int)r.Kind).Append(r.Probable ? "." + r.Ore + ".1" : (r.Kind == HazardKind.Ore && r.Ore > 0 ? "." + r.Ore : "")).Append(':').Append(r.Y0).Append('-').Append(r.Y1);
                     }
 
                     sb.Append('\n');
@@ -901,7 +941,7 @@ namespace TunnelBoringMod
                             var kind = f[i].Split(':');
                             var span = kind[1].Split('-');
                             var kindParts = kind[0].Split('.');
-                            runs.Add(new Run { Kind = (HazardKind)int.Parse(kindParts[0]), Ore = kindParts.Length > 1 ? byte.Parse(kindParts[1]) : (byte)0, Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
+                            runs.Add(new Run { Kind = (HazardKind)int.Parse(kindParts[0]), Ore = kindParts.Length > 1 ? byte.Parse(kindParts[1]) : (byte)0, Probable = kindParts.Length > 2 && kindParts[2] == "1", Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
                         }
 
                         Hazards[new Vector3i(int.Parse(f[1]), 0, int.Parse(f[2]))] = runs;
@@ -1061,7 +1101,7 @@ namespace TunnelBoringMod
             var text = "";
             foreach (var r in runs)
             {
-                text += (text.Length > 0 ? ", " : "") + (r.Kind == HazardKind.Ore ? OreNames[Math.Min((int)r.Ore, OreNames.Length - 1)] : Name(r.Kind)) + " y " + r.Y0 + (r.Y1 > r.Y0 ? "-" + r.Y1 : "");
+                text += (text.Length > 0 ? ", " : "") + (r.Kind == HazardKind.Ore ? OreNames[Math.Min((int)r.Ore, OreNames.Length - 1)] : Name(r.Kind)) + (r.Probable ? " (probable)" : "") + " y " + r.Y0 + (r.Y1 > r.Y0 ? "-" + r.Y1 : "");
             }
 
             return "Survey: " + text;

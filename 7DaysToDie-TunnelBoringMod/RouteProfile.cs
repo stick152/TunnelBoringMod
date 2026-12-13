@@ -468,6 +468,11 @@ namespace TunnelBoringMod
                                     band = new Color32((byte)(oc.r * 0.8f), (byte)(oc.g * 0.8f), (byte)(oc.b * 0.8f), 255);
                                 }
 
+                                if (r.Probable)
+                                {
+                                    band = Survey.Dim(band);
+                                }
+
                                 Fill(px, ColumnY(r.Y0), px, Math.Max(ColumnY(r.Y0), ColumnY(r.Y1 + 1) - 1), band);
                             }
                         }
