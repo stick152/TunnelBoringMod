@@ -1970,6 +1970,11 @@ namespace TunnelBoringMod
 
             // the survey region (as on the game map): its blue outline, and during a flight the lanes, read so far bright and to come dim, with where the survey is now
             var boxPlan = Survey.Has || SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId && p.HasEnd) : null;
+            var stationPlan = !SurveyFlight.Enabled ? ProjectRecords.ActivePlan : null;
+            if (boxPlan == null && stationPlan != null && stationPlan.HasEnd)
+            {
+                boxPlan = stationPlan; // from the ground the region is shown too, before anything is read
+            }
             if (boxPlan != null)
             {
                 var xs = new double[4];
@@ -2002,6 +2007,30 @@ namespace TunnelBoringMod
                     Survey.PathPoint(SurveyFlight.Along, out fx, out fz);
                     Dot((float)fx, (float)fz, ox, oz, new Color32(255, 255, 255, 255), 5);
                     Dot((float)fx, (float)fz, ox, oz, new Color32(60, 160, 255, 255), 3);
+                }
+            }
+
+            // reading from the ground: a dashed circle of the station radius at each station spot along the plan line, so the overlap of neighbouring discs can be seen
+            if (stationPlan != null && stationPlan.HasEnd)
+            {
+                var spots = GateMath.StationSpots(stationPlan.Start.x + 0.5f, stationPlan.Start.z + 0.5f, stationPlan.End.x + 0.5f, stationPlan.End.z + 0.5f, SurveyStations.Spacing);
+                var circle = new Color32(170, 90, 230, 255);
+                var rad = SurveyStations.Radius;
+                var csteps = Mathf.Max(48, Mathf.RoundToInt(2f * Mathf.PI * rad / scale));
+                foreach (var sp in spots)
+                {
+                    for (var k = 0; k < csteps; k++)
+                    {
+                        if ((k * 24 / csteps) % 2 != 0)
+                        {
+                            continue; // 12 dashes round
+                        }
+
+                        var a = 2f * Mathf.PI * k / csteps;
+                        Dot(sp.X + Mathf.Cos(a) * rad, sp.Z + Mathf.Sin(a) * rad, ox, oz, circle, 0);
+                    }
+
+                    Dot(sp.X, sp.Z, ox, oz, circle, 1);
                 }
             }
 

@@ -92,5 +92,30 @@ namespace Fieldbook.Tests
             Assert.True(chain.Exists(g => g.NZ > 0.9f));
             Assert.True(chain.Exists(g => g.NZ < -0.9f));
         }
-    }
+    
+        [Fact]
+        public void StationSpacingIsTheDiameterLessTheOverlap()
+        {
+            Assert.Equal(36f, GateMath.StationSpacing(24f, 0.25f), 3);
+            Assert.Equal(48f, GateMath.StationSpacing(24f, 0f), 3);
+            Assert.Equal(4.8f, GateMath.StationSpacing(24f, 5f), 3); // overlap is capped at 0.9
+        }
+
+        [Fact]
+        public void StationSpotsRunFromStartToEndNoFurtherApartThanAsked()
+        {
+            var spots = GateMath.StationSpots(0f, 0f, 0f, 100f, 36f);
+            Assert.Equal(4, spots.Count);                  // 100 / 36 -> 3 gaps of 33.3 m
+            Assert.Equal(0f, spots[0].Z, 3);
+            Assert.Equal(100f, spots[3].Z, 3);
+            Assert.Equal(100f / 3f, spots[1].Z - spots[0].Z, 3);
+            Assert.Equal(1f, spots[0].NZ, 3);
+        }
+
+        [Fact]
+        public void AZeroLengthLineGivesOneStationSpot()
+        {
+            Assert.Single(GateMath.StationSpots(5f, 5f, 5f, 5f, 36f));
+        }
+}
 }

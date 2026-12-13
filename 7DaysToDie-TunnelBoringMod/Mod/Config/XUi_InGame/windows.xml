@@ -274,6 +274,10 @@
 						<label depth="4" pos="0,0" width="170" height="28" font_size="19" text="Lanes each side" />
 						<combobox depth="4" name="cbxLanes" pos="176,1" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="4" value_increment="1" value_wrap="true" />
 					</rect>
+					<label depth="4" pos="0,-178" width="170" height="28" font_size="19" text="Station radius" />
+					<combobox depth="4" name="cbxStRadius" pos="176,-177" width="460" height="28" type="ComboBoxInt" value_min="4" value_max="64" value_increment="2" value_wrap="false" />
+					<label depth="4" pos="0,-208" width="170" height="28" font_size="19" text="Station overlap" />
+					<combobox depth="4" name="cbxStOverlap" pos="176,-207" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="90" value_increment="5" value_wrap="false" />
 				</rect>
 			</rect>
 		</window>

@@ -50,6 +50,8 @@ namespace TunnelBoringMod
             f.Add("surveyCost", () => Survey.Charge, v => Survey.Charge = v);
             f.Add("surveyPattern", () => Survey.Pattern, v => Survey.Pattern = Math.Max(0, Math.Min(v, 2)));
             f.Add("surveyLanes", () => Survey.SideLanes, v => Survey.SideLanes = Math.Max(1, Math.Min(v, 4)));
+            f.Add("stationRadius", () => SurveyStations.Radius, v => SurveyStations.Radius = v);
+            f.Add("stationOverlap", () => Mathf.RoundToInt(SurveyStations.Overlap * 100f), v => SurveyStations.Overlap = v / 100f);
             f.Add("oreFilter", () => Survey.OreFilter, v => Survey.OreFilter = Math.Max(-1, Math.Min(v, Survey.OreNames.Length - 1)));
             f.Add("droneThird", () => DroneCam.ThirdPerson, v => DroneCam.ThirdPerson = v);
             f.Add("droneMap", () => DroneCam.ShowMap, v => DroneCam.ShowMap = v);

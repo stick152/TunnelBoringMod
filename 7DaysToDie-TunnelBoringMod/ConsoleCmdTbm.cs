@@ -436,6 +436,30 @@ namespace TunnelBoringMod
                         Say("Survey station: " + Survey.ReadDisc(stationPlan, stationUser.position, stationRadius, 2, stationSet));
                         return;
                     }
+                    else if (what2 == "stations")
+                    {
+                        // the settings of the stations along a lane: tbm survey stations [radius 4-64] [overlap 0-0.9]
+                        for (var wi = 2; wi + 1 < _params.Count; wi += 2)
+                        {
+                            float v;
+                            if (!float.TryParse(_params[wi + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v))
+                            {
+                                continue;
+                            }
+
+                            if (_params[wi].ToLowerInvariant() == "radius")
+                            {
+                                SurveyStations.Radius = (int)v;
+                            }
+                            else if (_params[wi].ToLowerInvariant() == "overlap")
+                            {
+                                SurveyStations.Overlap = v;
+                            }
+                        }
+
+                        Say("Survey stations read " + SurveyStations.Radius + " m round; along a lane they stand at most " + SurveyStations.Spacing.ToString("0.#") + " m apart (" + (int)(SurveyStations.Overlap * 100f) + "% of a disc read twice). Usage: tbm survey stations [radius 4-64] [overlap 0-0.9]. Applies to the next SURVEY (the markers) and the next read.");
+                        return;
+                    }
                     else if (what2 == "blur" && (arg2 == "on" || arg2 == "off"))
                     {
                         // test aid until an instrument makes probable readings itself: marks every ore run of the survey on show as probable (or exact again) and saves it

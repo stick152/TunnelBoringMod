@@ -66,6 +66,33 @@ namespace TunnelBoringMod
         /// Gate positions along a survey path: one every spacing metres of path (and one at its end), each facing the way the path runs there. The path may turn at a lane end:
         /// the facing is taken from the path a couple of metres either side, so a gate on a corner faces across the turn.
         /// </summary>
+        /// <summary>How far apart survey stations stand along the lane so that neighbouring discs of the given radius overlap by the given fraction of a diameter (0 = touching at the lane, 0.25 = a quarter of the diameter read twice). Never under 4 m.</summary>
+        public static float StationSpacing(float radius, float overlap)
+        {
+            overlap = overlap < 0f ? 0f : overlap > 0.9f ? 0.9f : overlap;
+            var s = 2f * radius * (1f - overlap);
+            return s < 4f ? 4f : s;
+        }
+
+        /// <summary>Where stations stand along the straight line from START to END: one at each end and the rest evenly between, no further apart than maxSpacing (so the overlap asked for is the least there is). A line of no length gives one spot.</summary>
+        public static System.Collections.Generic.List<Spot> StationSpots(float sx, float sz, float ex, float ez, float maxSpacing)
+        {
+            var list = new System.Collections.Generic.List<Spot>();
+            var dx = ex - sx;
+            var dz = ez - sz;
+            var length = (float)Math.Sqrt(dx * dx + dz * dz);
+            var nx = length > 1e-6f ? dx / length : 0f;
+            var nz = length > 1e-6f ? dz / length : 1f;
+            var count = length <= 1e-6f ? 1 : (int)Math.Ceiling(length / Math.Max(1f, maxSpacing)) + 1;
+            for (var i = 0; i < count; i++)
+            {
+                var t = count == 1 ? 0f : length * i / (count - 1);
+                list.Add(new Spot { X = sx + nx * t, Z = sz + nz * t, NX = nx, NZ = nz });
+            }
+
+            return list;
+        }
+
         public static System.Collections.Generic.List<Spot> Chain(ISurveyArea area, float spacing)
         {
             var list = new System.Collections.Generic.List<Spot>();

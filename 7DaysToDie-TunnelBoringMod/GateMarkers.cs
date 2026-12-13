@@ -17,6 +17,7 @@ namespace TunnelBoringMod
             public float PassedAt = -1f;
             public bool Chain, Missed;   // part of a survey lane chain; passed outside the radius
             public int Index;            // place in the chain, from 1
+            public bool Settled;         // a marker moved off whatever stood on the spot once its chunks loaded (ClearSpot)
         }
 
         private static readonly List<Placed> Gates = new List<Placed>();
@@ -201,14 +202,26 @@ namespace TunnelBoringMod
 
             var ring = me.AttachedToEntity is EntityVGyroCopter; // rings for the gyrocopter; markers on foot and for any other vehicle
             var area = Survey.AreaOf(plan, me.position);
-            var spots = GateMath.Chain(area, spacing);
+            // markers are where survey stations stand: along the plan's line itself (the tunnel's), as far apart as the stations' radius and overlap allow, from the end nearer the player
+            var spots = ring ? GateMath.Chain(area, spacing) : StationLane(plan, me.position);
+            spacing = ring ? spacing : SurveyStations.Spacing;
             Gates.RemoveAll(x => x.Chain);
             for (var i = 0; i < spots.Count; i++)
             {
                 var sp = spots[i];
                 var g = new GateMath.Gate { X = sp.X, Z = sp.Z, NX = sp.NX, NZ = sp.NZ, Ring = ring, Radius = ring ? 10f : 3f };
-                g.Y = ring ? RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ) + agl : world.GetHeightAt(sp.X, sp.Z) + 1f;
-                Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1 });
+                var settled = false;
+                if (ring)
+                {
+                    g.Y = RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ) + agl;
+                }
+                else
+                {
+                    g.Y = world.GetHeightAt(sp.X, sp.Z) + 1f;
+                    settled = Settle(world, ref g);
+                }
+
+                Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1, Settled = settled });
             }
 
             chainAgl = agl;
@@ -220,7 +233,130 @@ namespace TunnelBoringMod
             chainOffsets = 0f;
             EnsureDrawer();
             Tbm.Log.Out($"Gate chain: {spots.Count} {(ring ? "rings" : "markers")} along {plan.Name}, every {spacing:0} m, path {area.PathLength:0} m, {(ring ? agl.ToString("0") + " m over the highest ground" : "on the ground")}");
-            return spots.Count + (ring ? " rings" : " markers") + " along the survey path of " + plan.Name + ". Fly or walk through the first; only the next one counts.";
+            return spots.Count + (ring ? " rings" : " markers") + " along the survey path of " + plan.Name + (ring ? "" : " (station spots " + spacing.ToString("0") + " m apart for a " + SurveyStations.Radius + " m read)") + ". Fly or walk through the first; only the next one counts.";
+        }
+
+        /// <summary>The station spots along the plan's line, starting at the end nearer the player.</summary>
+        private static List<GateMath.Spot> StationLane(Plan plan, Vector3 from)
+        {
+            Vector3i a = plan.Start, b = plan.End;
+            var da = (a.x + 0.5f - from.x) * (a.x + 0.5f - from.x) + (a.z + 0.5f - from.z) * (a.z + 0.5f - from.z);
+            var db = (b.x + 0.5f - from.x) * (b.x + 0.5f - from.x) + (b.z + 0.5f - from.z) * (b.z + 0.5f - from.z);
+            if (db < da)
+            {
+                var t = a;
+                a = b;
+                b = t;
+            }
+
+            return GateMath.StationSpots(a.x + 0.5f, a.z + 0.5f, b.x + 0.5f, b.z + 0.5f, SurveyStations.Spacing);
+        }
+
+        private static bool Open(World world, int x, int y, int z)
+        {
+            var b = world.GetBlock(new Vector3i(x, y, z));
+            return b.isair || !b.Block.IsCollideMovement;
+        }
+
+        /// <summary>
+        /// Where a station could stand at or near (x, z): bare terrain with room above it (a station block is a metre cube), not under a roof, and not on or against a pole, tree, wall or
+        /// the water. Tries the spot itself and then rings of spots round it out to the reach given (see Reach). False when the chunks are not loaded (nothing is known yet) or nothing clear was found
+        /// (the spot is then left where it was).
+        /// </summary>
+        private static bool ClearSpot(World world, float x, float z, float reach, out float cx, out float cz, out float gy)
+        {
+            cx = x;
+            cz = z;
+            gy = 0f;
+            if (world.GetChunkFromWorldPos(new Vector3i(Mathf.FloorToInt(x), 64, Mathf.FloorToInt(z))) == null)
+            {
+                return false;
+            }
+
+            for (var ring = 0; ring <= Mathf.CeilToInt(reach / 2f); ring++)
+            {
+                var n = ring == 0 ? 1 : Mathf.Min(24, 8 * ring);
+                for (var k = 0; k < n; k++)
+                {
+                    var a = k * 2f * Mathf.PI / n;
+                    float px = x + Mathf.Cos(a) * ring * 2f, pz = z + Mathf.Sin(a) * ring * 2f;
+                    int bx = Mathf.FloorToInt(px), bz = Mathf.FloorToInt(pz);
+                    var top = world.GetHeight(bx, bz);
+                    var ground = top;
+                    while (ground > top - 40 && ground > 0)
+                    {
+                        var bv = world.GetBlock(new Vector3i(bx, ground, bz));
+                        if (!bv.isair && bv.Block.shape != null && bv.Block.shape.IsTerrain())
+                        {
+                            break;
+                        }
+
+                        ground--;
+                    }
+
+                    if (top - ground > 3 || world.IsWater(new Vector3i(bx, ground + 1, bz)))
+                    {
+                        continue; // something tall stands on the terrain here (a pole, a tree, a roof), or it is wet
+                    }
+
+                    var clear = true;
+                    for (var i = -1; i <= 1 && clear; i++)
+                    {
+                        for (var j = -1; j <= 1 && clear; j++)
+                        {
+                            for (var h = 1; h <= 3; h++)
+                            {
+                                if (!Open(world, bx + i, ground + h, bz + j))
+                                {
+                                    clear = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (clear)
+                    {
+                        cx = bx + 0.5f;
+                        cz = bz + 0.5f;
+                        gy = ground + 1f;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>How far a station may stand off its place on the lane and still read the lane's line with the overlap asked for: the disc's chord at that offset must reach halfway to the next station.</summary>
+        private static float Reach()
+        {
+            var half = SurveyStations.Spacing / 2f;
+            var r = (float)SurveyStations.Radius;
+            return Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, r * r - half * half)) - 1f, 4f, 16f);
+        }
+
+        /// <summary>Moves a ground marker to a clear spot near where it was (once its chunks are loaded). True when it could be judged.</summary>
+        private static bool Settle(World world, ref GateMath.Gate g)
+        {
+            float cx, cz, gy;
+            if (world.GetChunkFromWorldPos(new Vector3i(Mathf.FloorToInt(g.X), 64, Mathf.FloorToInt(g.Z))) == null)
+            {
+                return false;
+            }
+
+            if (ClearSpot(world, g.X, g.Z, Reach(), out cx, out cz, out gy))
+            {
+                g.X = cx;
+                g.Z = cz;
+                g.Y = gy;
+            }
+            else
+            {
+                Tbm.Log.Out($"Gate marker at {g.X:0} {g.Z:0}: no clear ground within {Reach():0} m, left in place");
+            }
+
+            return true;
         }
 
         /// <summary>Called every frame: test the player's move since the last frame against every gate that is waiting.</summary>
@@ -246,6 +382,17 @@ namespace TunnelBoringMod
                 // come in, until 120 m off, where they are left as they are
                 nextRefresh = Time.time + 1f;
                 var act = Gates.IndexOf(Active());
+                for (var k = act; k < Gates.Count; k++)
+                {
+                    // ground markers are judged as soon as their chunks are loaded, not only when they are next (a house or a pole is seen from far off)
+                    if (Gates[k].Chain && !Gates[k].Gate.Ring && !Gates[k].Settled)
+                    {
+                        var gm = Gates[k].Gate;
+                        Gates[k].Settled = Settle(world, ref gm);
+                        Gates[k].Gate = gm;
+                    }
+                }
+
                 for (var k = act; k < Gates.Count && k <= act + 3; k++)
                 {
                     var gr = Gates[k].Gate;
@@ -285,13 +432,19 @@ namespace TunnelBoringMod
                 {
                     if (gt.Chain && (new Vector3(g.X, 0f, g.Z) - new Vector3(now.x, 0f, now.z)).sqrMagnitude < 150f * 150f)
                     {
-                        // the chunks are loaded this near: put the marker on the real ground
+                        // the chunks are loaded this near: move the marker off whatever stands on the spot (a pole, a tree, a wall), then put it on the real ground
+                        if (!gt.Settled)
+                        {
+                            gt.Settled = Settle(world, ref g);
+                        }
+
                         RaycastHit hit;
-                        if (Physics.Raycast(new Vector3(g.X, now.y + 60f, g.Z) - Origin.position, Vector3.down, out hit, 200f))
+                        if (Physics.Raycast(new Vector3(g.X, g.Y + 3f, g.Z) - Origin.position, Vector3.down, out hit, 8f))
                         {
                             g.Y = hit.point.y + Origin.position.y;
-                            gt.Gate = g;
                         }
+
+                        gt.Gate = g;
                     }
 
                     if (GateMath.InsideGround(g, now.x, now.y, now.z))

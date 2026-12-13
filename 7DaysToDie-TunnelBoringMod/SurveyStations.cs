@@ -10,7 +10,18 @@ namespace TunnelBoringMod
     /// </summary>
     public static class SurveyStations
     {
-        public const int Radius = 24;       // metres; a stand-in for the tier of the set
+        private static int radius = 24;
+        private static float overlap = 0.25f;
+
+        /// <summary>Metres a station reads round itself (a stand-in for the tier of the set; the settings change it, 4 to 64).</summary>
+        public static int Radius { get { return radius; } set { radius = Mathf.Clamp(value, 4, 64); } }
+
+        /// <summary>The fraction of a disc's diameter that neighbouring discs along the lane read twice (0 to 0.9).</summary>
+        public static float Overlap { get { return overlap; } set { overlap = Mathf.Clamp(value, 0f, 0.9f); } }
+
+        /// <summary>Metres between the stations of a lane at the radius and overlap now set.</summary>
+        public static float Spacing { get { return GateMath.StationSpacing(radius, overlap); } }
+
         public const float ReadSeconds = 20f;
         public const float PlanReach = 200f; // a station reads for the nearest plan lane within this many metres
 
