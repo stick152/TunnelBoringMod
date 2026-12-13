@@ -17,6 +17,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RunwayMath.cs" Link="RunwayMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\CircuitMath.cs" Link="CircuitMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ObstacleMath.cs" Link="ObstacleMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\GateMath.cs" Link="GateMath.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

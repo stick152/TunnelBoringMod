@@ -1,0 +1,70 @@
+using TunnelBoringMod;
+using Xunit;
+
+namespace Fieldbook.Tests
+{
+    public class GateMathTests
+    {
+        // a ring 8 m in radius at (100, 50, 200) facing north (+Z)
+        private static GateMath.Gate Ring()
+        {
+            float nx, nz;
+            GateMath.Facing(0f, out nx, out nz);
+            return new GateMath.Gate { X = 100f, Y = 50f, Z = 200f, NX = nx, NZ = nz, Radius = 8f, Ring = true };
+        }
+
+        [Fact]
+        public void FlyingThroughTheMiddleIsPassedForward()
+        {
+            float off; bool fwd;
+            Assert.True(GateMath.CrossedRing(Ring(), 100f, 50f, 190f, 100f, 50f, 210f, out off, out fwd));
+            Assert.Equal(0f, off, 3);
+            Assert.True(fwd);
+        }
+
+        [Fact]
+        public void TheWrongWayStillCountsButIsReported()
+        {
+            float off; bool fwd;
+            Assert.True(GateMath.CrossedRing(Ring(), 100f, 50f, 210f, 100f, 50f, 190f, out off, out fwd));
+            Assert.False(fwd);
+        }
+
+        [Fact]
+        public void OutsideTheRadiusIsAMiss()
+        {
+            float off; bool fwd;
+            Assert.False(GateMath.CrossedRing(Ring(), 100f, 70f, 190f, 100f, 70f, 210f, out off, out fwd));
+            Assert.False(GateMath.CrossedRing(Ring(), 112f, 50f, 190f, 112f, 50f, 210f, out off, out fwd));
+        }
+
+        [Fact]
+        public void AMoveShortOfThePlaneIsNotAPass()
+        {
+            float off; bool fwd;
+            Assert.False(GateMath.CrossedRing(Ring(), 100f, 50f, 180f, 100f, 50f, 195f, out off, out fwd));
+        }
+
+        [Fact]
+        public void ADiagonalCrossingReportsItsOffset()
+        {
+            float off; bool fwd;
+            // from (96, 46, 190) to (104, 54, 210): halfway in z is at 200, x = 100, y = 50 -> dead centre
+            Assert.True(GateMath.CrossedRing(Ring(), 96f, 46f, 190f, 104f, 54f, 210f, out off, out fwd));
+            Assert.Equal(0f, off, 3);
+            // from (100, 53, 190) to (100, 53, 210): 3 m above the centre
+            Assert.True(GateMath.CrossedRing(Ring(), 100f, 53f, 190f, 100f, 53f, 210f, out off, out fwd));
+            Assert.Equal(3f, off, 3);
+        }
+
+        [Fact]
+        public void GroundMarkerWantsTheFeetInsideTheCylinder()
+        {
+            var g = new GateMath.Gate { X = 10f, Y = 64f, Z = 10f, Radius = 2.5f };
+            Assert.True(GateMath.InsideGround(g, 11f, 64f, 11f));
+            Assert.False(GateMath.InsideGround(g, 14f, 64f, 10f));
+            Assert.False(GateMath.InsideGround(g, 10f, 80f, 10f));  // flying far over it
+            Assert.True(GateMath.InsideGround(g, 10f, 65f, 10f));
+        }
+    }
+}

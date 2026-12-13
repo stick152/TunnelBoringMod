@@ -249,6 +249,10 @@ namespace TunnelBoringMod
                     Say(GyroAuto.Command(_params));
                     return;
 
+                case "gate":
+                    Say(GateMarkers.Command(_params));
+                    return;
+
                 case "runway":
                     Say(Runway.Command(_params));
                     return;

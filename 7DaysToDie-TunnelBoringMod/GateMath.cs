@@ -1,0 +1,63 @@
+using System;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// Pass tests for survey gates, with no game types. A ground marker is a vertical cylinder you walk or drive into; a ring is a disc in the air with a facing, passed by a move
+    /// between two ticks that crosses its plane inside the radius. Positions are the world's metres.
+    /// </summary>
+    internal static class GateMath
+    {
+        public const float GroundHeight = 3f;   // a ground marker counts the feet from this far above its base...
+        public const float GroundBelow = 1.5f;  // ...to this far below it
+
+        public struct Gate
+        {
+            public float X, Y, Z;     // the centre (a ground marker: the middle of its base)
+            public float NX, NZ;      // facing of a ring, horizontal and unit length
+            public float Radius;
+            public bool Ring;
+        }
+
+        /// <summary>A ground marker is reached when the feet are inside its cylinder.</summary>
+        public static bool InsideGround(Gate g, float px, float py, float pz)
+        {
+            var dx = px - g.X;
+            var dz = pz - g.Z;
+            var dy = py - g.Y;
+            return dx * dx + dz * dz <= g.Radius * g.Radius && dy <= GroundHeight && dy >= -GroundBelow;
+        }
+
+        /// <summary>
+        /// A ring is passed when the move a to b crosses its plane at a point inside the radius. offset is how far from the centre it went through (0 = dead centre), forward is true
+        /// when it went the way the ring faces.
+        /// </summary>
+        public static bool CrossedRing(Gate g, float ax, float ay, float az, float bx, float by, float bz, out float offset, out bool forward)
+        {
+            offset = 0f;
+            forward = true;
+            var sa = (ax - g.X) * g.NX + (az - g.Z) * g.NZ;
+            var sb = (bx - g.X) * g.NX + (bz - g.Z) * g.NZ;
+            if (sa == sb || (sa > 0f && sb > 0f) || (sa < 0f && sb < 0f))
+            {
+                return false;
+            }
+
+            var t = sa / (sa - sb);
+            var hx = ax + (bx - ax) * t - g.X;
+            var hy = ay + (by - ay) * t - g.Y;
+            var hz = az + (bz - az) * t - g.Z;
+            offset = (float)Math.Sqrt(hx * hx + hy * hy + hz * hz);
+            forward = sb > sa;
+            return offset <= g.Radius;
+        }
+
+        /// <summary>The ring's facing for a compass heading in degrees (0 = +Z, 90 = +X).</summary>
+        public static void Facing(float headingDeg, out float nx, out float nz)
+        {
+            var r = headingDeg * (float)Math.PI / 180f;
+            nx = (float)Math.Sin(r);
+            nz = (float)Math.Cos(r);
+        }
+    }
+}
