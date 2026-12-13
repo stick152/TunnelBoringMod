@@ -59,5 +59,42 @@ namespace TunnelBoringMod
             nx = (float)Math.Sin(r);
             nz = (float)Math.Cos(r);
         }
+
+        public struct Spot { public float X, Z, NX, NZ; }
+
+        /// <summary>
+        /// Gate positions along a survey path: one every spacing metres of path (and one at its end), each facing the way the path runs there. The path may turn at a lane end:
+        /// the facing is taken from the path a couple of metres either side, so a gate on a corner faces across the turn.
+        /// </summary>
+        public static System.Collections.Generic.List<Spot> Chain(ISurveyArea area, float spacing)
+        {
+            var list = new System.Collections.Generic.List<Spot>();
+            var length = area.PathLength;
+            if (spacing < 5f)
+            {
+                spacing = 5f;
+            }
+
+            var count = (int)Math.Ceiling(length / spacing);
+            for (var i = 0; i <= count; i++)
+            {
+                var arc = Math.Min(length, i * (double)spacing);
+                double x, z, bx, bz, fx, fz;
+                area.PathPoint(arc, out x, out z);
+                area.PathPoint(Math.Max(0.0, arc - 2.0), out bx, out bz);
+                area.PathPoint(Math.Min(length, arc + 2.0), out fx, out fz);
+                var dx = fx - bx;
+                var dz = fz - bz;
+                var m = Math.Sqrt(dx * dx + dz * dz);
+                if (m < 1e-6)
+                {
+                    continue;
+                }
+
+                list.Add(new Spot { X = (float)x, Z = (float)z, NX = (float)(dx / m), NZ = (float)(dz / m) });
+            }
+
+            return list;
+        }
     }
 }

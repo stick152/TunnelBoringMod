@@ -66,5 +66,31 @@ namespace Fieldbook.Tests
             Assert.False(GateMath.InsideGround(g, 10f, 80f, 10f));  // flying far over it
             Assert.True(GateMath.InsideGround(g, 10f, 65f, 10f));
         }
+
+        [Fact]
+        public void AChainRunsTheLengthOfTheSinglePassAndFacesAlongIt()
+        {
+            // START (0,0) to END (0,200) due north, one pass: 40 m margin each end, 280 m of path
+            var area = new SurveyCorridor(0.0, 0.0, 0.0, 200.0, 60, 0);
+            var chain = GateMath.Chain(area, 70f);
+            Assert.Equal(5, chain.Count);            // 0, 70, 140, 210 and the end at 280
+            Assert.Equal(-40f, chain[0].Z, 1);
+            Assert.Equal(240f, chain[chain.Count - 1].Z, 1);
+            foreach (var g in chain)
+            {
+                Assert.Equal(0f, g.NX, 3);
+                Assert.Equal(1f, g.NZ, 3);
+            }
+        }
+
+        [Fact]
+        public void AChainOnACorridorTurnsBackOnTheSecondPass()
+        {
+            var area = new SurveyCorridor(0.0, 0.0, 0.0, 200.0, 60, 1);
+            var chain = GateMath.Chain(area, 50f);
+            Assert.True(chain.Count > 8);
+            Assert.True(chain.Exists(g => g.NZ > 0.9f));
+            Assert.True(chain.Exists(g => g.NZ < -0.9f));
+        }
     }
 }

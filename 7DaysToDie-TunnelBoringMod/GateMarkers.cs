@@ -15,6 +15,8 @@ namespace TunnelBoringMod
         {
             public GateMath.Gate Gate;
             public float PassedAt = -1f;
+            public bool Chain, Missed;   // part of a survey lane chain; passed outside the radius
+            public int Index;            // place in the chain, from 1
         }
 
         private static readonly List<Placed> Gates = new List<Placed>();
@@ -30,6 +32,9 @@ namespace TunnelBoringMod
         private static bool hasPrev;
         private static readonly HashSet<string> seenCameras = new HashSet<string>();
         private static float missedAt;
+        private static int chainTotal, chainHits, chainMisses;
+        private static float chainOffsets;
+        private static float fade = 1f;
         private const float KeepAfterPass = 4f;
 
         private sealed class Draw : MonoBehaviour
@@ -53,9 +58,28 @@ namespace TunnelBoringMod
                 return "Gates cleared.";
             }
 
+            if (what == "skip")
+            {
+                var next = Active();
+                if (next == null)
+                {
+                    return "No chain under way.";
+                }
+
+                next.PassedAt = Time.time;
+                next.Missed = true;
+                chainMisses++;
+                return "Gate " + next.Index + " skipped.";
+            }
+
+            if (what == "lane")
+            {
+                return Lane(me, world, p);
+            }
+
             if (what != "ground" && what != "ring")
             {
-                return "Usage: tbm gate ground [metres ahead] (a floating ! to walk into), tbm gate ring [metres ahead] [radius] (a ring in the air, facing the way you look, at your height), tbm gate clear. " + Gates.Count + " placed.";
+                return "Usage: tbm gate lane [spacing m] [height m, default the drone altitude setting] (a chain along the plan's survey path: rings if you ride, markers on foot; only the next one counts), tbm gate skip (give up the next one),  tbm gate ground [metres ahead] (a floating ! to walk into), tbm gate ring [metres ahead] [radius] (a ring in the air, facing the way you look, at your height), tbm gate clear. " + Gates.Count + " placed.";
             }
 
             float ahead, radius;
@@ -95,6 +119,52 @@ namespace TunnelBoringMod
             return (g.Ring ? "Ring" : "Marker") + " placed " + ahead.ToString("0") + " m ahead.";
         }
 
+        /// <summary>The next gate of the chain still to pass.</summary>
+        private static Placed Active()
+        {
+            return Gates.Find(x => x.Chain && x.PassedAt < 0f);
+        }
+
+        private static string Lane(EntityPlayerLocal me, World world, List<string> p)
+        {
+            var plan = ProjectRecords.ActivePlan;
+            if (plan == null || !plan.HasEnd)
+            {
+                return "No plan with a START and an END: plan a route on the map first.";
+            }
+
+            float spacing, agl;
+            if (!(p.Count > 2 && float.TryParse(p[2], out spacing)))
+            {
+                spacing = 60f;
+            }
+
+            if (!(p.Count > 3 && float.TryParse(p[3], out agl)))
+            {
+                agl = DroneLane.Clearance; // the drone settings' height (tbm drone altitude, the laptop setting)
+            }
+
+            var ring = me.AttachedToEntity != null;
+            var area = Survey.AreaOf(plan, me.position);
+            var spots = GateMath.Chain(area, spacing);
+            Gates.RemoveAll(x => x.Chain);
+            for (var i = 0; i < spots.Count; i++)
+            {
+                var sp = spots[i];
+                var g = new GateMath.Gate { X = sp.X, Z = sp.Z, NX = sp.NX, NZ = sp.NZ, Ring = ring, Radius = ring ? 10f : 3f };
+                g.Y = ring ? DroneAvoid.Top(world, sp.X, sp.Z) + agl : world.GetHeightAt(sp.X, sp.Z) + 1f;
+                Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1 });
+            }
+
+            chainTotal = spots.Count;
+            chainHits = 0;
+            chainMisses = 0;
+            chainOffsets = 0f;
+            EnsureDrawer();
+            Tbm.Log.Out($"Gate chain: {spots.Count} {(ring ? "rings" : "markers")} along {plan.Name}, every {spacing:0} m, path {area.PathLength:0} m, {(ring ? agl.ToString("0") + " m over the highest ground" : "on the ground")}");
+            return spots.Count + (ring ? " rings" : " markers") + " along the survey path of " + plan.Name + ". Fly or walk through the first; only the next one counts.";
+        }
+
         /// <summary>Called every frame: test the player's move since the last frame against every gate that is waiting.</summary>
         public static void Tick()
         {
@@ -130,14 +200,30 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (gt.Chain && gt != Active())
+                {
+                    continue;
+                }
+
                 var g = gt.Gate;
                 if (!g.Ring)
                 {
+                    if (gt.Chain && (new Vector3(g.X, 0f, g.Z) - new Vector3(now.x, 0f, now.z)).sqrMagnitude < 150f * 150f)
+                    {
+                        // the chunks are loaded this near: put the marker on the real ground
+                        RaycastHit hit;
+                        if (Physics.Raycast(new Vector3(g.X, now.y + 60f, g.Z) - Origin.position, Vector3.down, out hit, 200f))
+                        {
+                            g.Y = hit.point.y + Origin.position.y;
+                            gt.Gate = g;
+                        }
+                    }
+
                     if (GateMath.InsideGround(g, now.x, now.y, now.z))
                     {
                         gt.PassedAt = Time.time;
                         Tbm.Log.Out($"Gate reached: ground marker at {g.X:0.0} {g.Z:0.0}");
-                        GameManager.ShowTooltip(me, "Marker reached.");
+                        GameManager.ShowTooltip(me, gt.Chain ? Progress(gt, true, 0f) : "Marker reached.");
                     }
 
                     continue;
@@ -154,7 +240,7 @@ namespace TunnelBoringMod
                 {
                     gt.PassedAt = Time.time;
                     Tbm.Log.Out($"Gate passed: ring at {g.X:0.0} {g.Y:0.0} {g.Z:0.0}, {off:0.0} m from the centre, {(fwd ? "forward" : "backward")}");
-                    GameManager.ShowTooltip(me, "Ring passed, " + off.ToString("0.0") + " m from the centre" + (fwd ? "." : " (the wrong way)."));
+                    GameManager.ShowTooltip(me, gt.Chain ? Progress(gt, true, off) : "Ring passed, " + off.ToString("0.0") + " m from the centre" + (fwd ? "." : " (the wrong way)."));
                 }
                 else
                 {
@@ -163,6 +249,15 @@ namespace TunnelBoringMod
                     if (GateMath.CrossedRing(wide, prev.x, prev.y, prev.z, now.x, now.y, now.z, out off, out fwd) && Time.time - missedAt > 2f)
                     {
                         missedAt = Time.time;
+                        if (gt.Chain)
+                        {
+                            gt.PassedAt = Time.time;
+                            gt.Missed = true;
+                            Tbm.Log.Out($"Gate missed: chain ring {gt.Index} of {chainTotal}, {off:0.0} m from the centre (radius {g.Radius:0.0})");
+                            GameManager.ShowTooltip(me, Progress(gt, false, off));
+                            continue;
+                        }
+
                         Tbm.Log.Out($"Gate missed: ring at {g.X:0.0} {g.Y:0.0} {g.Z:0.0}, {off:0.0} m from the centre (radius {g.Radius:0.0})");
                         GameManager.ShowTooltip(me, "Missed the ring, " + off.ToString("0.0") + " m from the centre.");
                     }
@@ -171,6 +266,30 @@ namespace TunnelBoringMod
 
             prev = now;
             hasPrev = true;
+        }
+
+        /// <summary>The tooltip for a chain gate just passed (or missed), and a summary after the last one.</summary>
+        private static string Progress(Placed gt, bool hit, float off)
+        {
+            if (hit)
+            {
+                chainHits++;
+                chainOffsets += off;
+            }
+            else
+            {
+                chainMisses++;
+            }
+
+            var text = (hit ? "Gate " : "Missed gate ") + gt.Index + " of " + chainTotal + (hit && gt.Gate.Ring ? ", " + off.ToString("0.0") + " m off centre" : "") + (hit ? "." : ", " + off.ToString("0.0") + " m off centre.");
+            if (gt.Index >= chainTotal)
+            {
+                var mean = chainHits > 0 ? chainOffsets / chainHits : 0f;
+                text += " Chain done: " + chainHits + " passed, " + chainMisses + " missed" + (chainHits > 0 && gt.Gate.Ring ? ", " + mean.ToString("0.0") + " m off centre on average." : ".");
+                Tbm.Log.Out("Gate chain finished: " + chainHits + " passed, " + chainMisses + " missed, mean offset " + mean.ToString("0.0") + " m");
+            }
+
+            return text;
         }
 
         private static void EnsureDrawer()
@@ -208,6 +327,7 @@ namespace TunnelBoringMod
         }
 
         private static readonly Color Waiting = new Color(1f, 0.7f, 0.1f);
+        private static readonly Color Missed = new Color(1f, 0.25f, 0.2f);
         private static readonly Color Done = new Color(0.2f, 1f, 0.35f);
 
         /// <summary>
@@ -248,12 +368,28 @@ namespace TunnelBoringMod
             var right = cam.transform.right;
             right.y = 0f;
             right = right.sqrMagnitude > 1e-4f ? right.normalized : Vector3.right;
-            foreach (var gt in Gates)
+            var active = Active();
+            var activeAt = active != null ? Gates.IndexOf(active) : -1;
+            for (var gi = 0; gi < Gates.Count; gi++)
             {
+                var gt = Gates[gi];
+                fade = 1f;
+                if (gt.Chain && gt.PassedAt < 0f)
+                {
+                    if (gi == activeAt + 1)
+                    {
+                        fade = 0.35f;   // the one after the next, dim
+                    }
+                    else if (gi != activeAt)
+                    {
+                        continue;       // later ones stay hidden
+                    }
+                }
+
                 var g = gt.Gate;
                 var c = new Vector3(g.X, g.Y, g.Z) - Origin.position;
                 var scale = Mathf.Max(1f, (c - camPos).magnitude / 80f);
-                var col = gt.PassedAt >= 0f ? Done : Waiting;
+                var col = gt.PassedAt >= 0f ? (gt.Missed ? Missed : Done) : Waiting;
                 if (g.Ring)
                 {
                     var n = new Vector3(g.NX, 0f, g.NZ);
@@ -265,7 +401,7 @@ namespace TunnelBoringMod
                 {
                     var bob = Mathf.Sin(Time.time * 2f) * 0.2f;
                     var ringAt = c + Vector3.up * 0.1f;
-                    var ringCol = new Color(col.r * 0.6f, col.g * 0.6f, col.b * 0.6f, 0.16f); // darker, and the same opacity as the upright beam, so it does not outshine the upright
+                    var ringCol = new Color(col.r * 0.6f, col.g * 0.6f, col.b * 0.6f, 0.16f * fade); // darker, and the same opacity as the upright beam, so it does not outshine the upright
                     Tube(ringAt, Vector3.right, Vector3.forward, g.Radius, 0.06f * scale, ringCol, 1);
                     var beam = WithAlpha(col, 0.16f);
                     var bw = Mathf.Min(g.Radius, 0.8f * scale);
@@ -286,7 +422,7 @@ namespace TunnelBoringMod
 
         }
 
-        private static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a); }
+        private static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a * fade); }
 
         private static void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
         {
