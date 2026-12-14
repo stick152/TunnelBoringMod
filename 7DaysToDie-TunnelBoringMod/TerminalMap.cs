@@ -2015,22 +2015,47 @@ namespace TunnelBoringMod
             {
                 var spots = GateMath.StationSpots(stationPlan.Start.x + 0.5f, stationPlan.Start.z + 0.5f, stationPlan.End.x + 0.5f, stationPlan.End.z + 0.5f, SurveyStations.Spacing);
                 var circle = new Color32(170, 90, 230, 255);
+                var doneGreen = new Color32(120, 255, 160, 255); // as the flown survey's covered lanes
+                var wipe = new Color32(255, 190, 40, 255);
                 var rad = SurveyStations.Radius;
+                var near = Mathf.Max(SurveyStations.Spacing * 0.5f, 4f);
                 var csteps = Mathf.Max(48, Mathf.RoundToInt(2f * Mathf.PI * rad / scale));
                 foreach (var sp in spots)
                 {
+                    // a spot is done when a disc was read near it; it is reading when a station near it is mid-read (the circle fills clockwise from the top)
+                    var isDone = false;
+                    foreach (var rd in Survey.Reads)
+                    {
+                        if ((rd.X - sp.X) * (rd.X - sp.X) + (rd.Z - sp.Z) * (rd.Z - sp.Z) <= near * near)
+                        {
+                            isDone = true;
+                            break;
+                        }
+                    }
+
+                    var progress = -1f;
+                    foreach (var st in SurveyStations.List)
+                    {
+                        if (st.Reading && (st.Pos.x - sp.X) * (st.Pos.x - sp.X) + (st.Pos.z - sp.Z) * (st.Pos.z - sp.Z) <= near * near)
+                        {
+                            progress = Mathf.Clamp01(1f - (st.ReadyAt - Time.time) / st.Seconds);
+                        }
+                    }
+
                     for (var k = 0; k < csteps; k++)
                     {
-                        if ((k * 24 / csteps) % 2 != 0)
+                        var f = (float)k / csteps;
+                        var swept = progress >= 0f && f < progress;
+                        if (!isDone && !swept && (k * 24 / csteps) % 2 != 0)
                         {
                             continue; // 12 dashes round
                         }
 
-                        var a = 2f * Mathf.PI * k / csteps;
-                        Dot(sp.X + Mathf.Cos(a) * rad, sp.Z + Mathf.Sin(a) * rad, ox, oz, circle, 0);
+                        var a = 2f * Mathf.PI * (0.25f - f); // from the top, clockwise on the map (north is up)
+                        Dot(sp.X + Mathf.Cos(a) * rad, sp.Z + Mathf.Sin(a) * rad, ox, oz, isDone ? doneGreen : swept ? wipe : circle, isDone || swept ? 1 : 0);
                     }
 
-                    Dot(sp.X, sp.Z, ox, oz, circle, 1);
+                    Dot(sp.X, sp.Z, ox, oz, isDone ? doneGreen : progress >= 0f ? wipe : circle, 1);
                 }
             }
 
@@ -2119,8 +2144,18 @@ namespace TunnelBoringMod
                 for (var k = 0; k < steps; k++)
                 {
                     var a = 2f * Mathf.PI * k / steps;
-                    Dot(rd.X + 0.5f + Mathf.Cos(a) * rd.Radius, rd.Z + 0.5f + Mathf.Sin(a) * rd.Radius, ox, oz, new Color32(170, 90, 230, 255), 0);
+                    Dot(rd.X + 0.5f + Mathf.Cos(a) * rd.Radius, rd.Z + 0.5f + Mathf.Sin(a) * rd.Radius, ox, oz, new Color32(120, 255, 160, 255), 1);
                 }
+            }
+
+            // a buried cache the placement bonus found: a gold square with a dark centre and a cross through it
+            foreach (var c in Survey.Caches)
+            {
+                var gold = new Color32(255, 215, 60, 255);
+                Dot(c.x + 0.5f, c.z + 0.5f, ox, oz, gold, 3);
+                Dot(c.x + 0.5f, c.z + 0.5f, ox, oz, new Color32(40, 30, 5, 255), 1);
+                Line(c.x + 0.5f - 7f * scale, c.z + 0.5f, c.x + 0.5f + 7f * scale, c.z + 0.5f, ox, oz, gold, 0);
+                Line(c.x + 0.5f, c.z + 0.5f - 7f * scale, c.x + 0.5f, c.z + 0.5f + 7f * scale, ox, oz, gold, 0);
             }
 
             foreach (var st in SurveyStations.List)
@@ -2240,6 +2275,16 @@ namespace TunnelBoringMod
                     best = d;
                     float np;
                     text = "SHAFT DIGGER " + dg.Id + (dg.Spawned ? " (TUNNEL)" : "") + "   " + BoringJobs.DescribeShaft(dg.Pos, out np).ToUpper() + "   Y " + dg.Pos.y + metres(dg.Pos.x + 0.5f, dg.Pos.z + 0.5f) + "   (RIGHT CLICK: MENU)";
+                }
+            }
+
+            foreach (var c in Survey.Caches)
+            {
+                var d = Vector2.Distance(new Vector2(c.x + 0.5f, c.z + 0.5f), at) / scale;
+                if (d <= AssetPx && d < best)
+                {
+                    best = d;
+                    text = "BURIED CACHE   FOUND BY A PERFECT PLACEMENT, DIG DOWN ABOUT " + PlacementBonus.Depth + " M   Y " + c.y + metres(c.x + 0.5f, c.z + 0.5f);
                 }
             }
 

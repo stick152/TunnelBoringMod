@@ -455,9 +455,17 @@ namespace TunnelBoringMod
                             {
                                 SurveyStations.Overlap = v;
                             }
+                            else if (_params[wi].ToLowerInvariant() == "cache")
+                            {
+                                SurveyStations.CachePercent = (int)v;
+                            }
+                            else if (_params[wi].ToLowerInvariant() == "tolerance")
+                            {
+                                SurveyStations.CacheTolerance = v;
+                            }
                         }
 
-                        Say("Survey stations read " + SurveyStations.Radius + " m round; along a lane they stand at most " + SurveyStations.Spacing.ToString("0.#") + " m apart (" + (int)(SurveyStations.Overlap * 100f) + "% of a disc read twice). Usage: tbm survey stations [radius 4-64] [overlap 0-0.9]. Applies to the next SURVEY (the markers) and the next read.");
+                        Say("Survey stations read " + SurveyStations.Radius + " m round; along a lane they stand at most " + SurveyStations.Spacing.ToString("0.#") + " m apart (" + (int)(SurveyStations.Overlap * 100f) + "% of a disc read twice). Placement bonus: a station within " + SurveyStations.CacheTolerance.ToString("0.0") + " m of its marker's centre has a " + SurveyStations.CachePercent + "% chance of a buried cache. Usage: tbm survey stations [radius 4-64] [overlap 0-0.9] [cache 0-100] [tolerance 0.2-5]. Applies to the next SURVEY (the markers) and the next read.");
                         return;
                     }
                     else if (what2 == "blur" && (arg2 == "on" || arg2 == "off"))

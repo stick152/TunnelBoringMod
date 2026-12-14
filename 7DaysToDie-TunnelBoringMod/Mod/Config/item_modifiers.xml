@@ -25,7 +25,7 @@
 	</append>
 	<!-- The laptop's radio module also fits the gyrocopter (tbmGyro, added to its item in items.xml): one module, one meaning of tier. The link takes the weaker of the two radios. -->
 	<append xpath="/item_modifiers/item_modifier[@name='modFbRadio']/@installable_tags">,tbmGyro</append>
-	<!-- The test survey station (tbmStation, added to its item in items.xml) takes the laptop's battery and radio too: the mods fit by tag, not by what the item is. -->
+	<!-- The survey station (tbmStation, added to its item in items.xml) takes the laptop's battery and radio too: the mods fit by tag, not by what the item is. -->
 	<append xpath="/item_modifiers/item_modifier[@name='modFbRadio']/@installable_tags">,tbmStation</append>
 	<append xpath="/item_modifiers/item_modifier[@name='modFbBattery']/@installable_tags">,tbmStation</append>
 </configs>

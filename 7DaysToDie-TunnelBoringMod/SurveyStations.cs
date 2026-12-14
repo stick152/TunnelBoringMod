@@ -4,10 +4,11 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Placed survey stations (a stand-in seismic set): each reads a disc round itself into the survey of the plan it stands by, after a read time. Kept in memory and registered as
-    /// the blocks load (like the shaft diggers); what a station has read is in the survey file, not here. Server only; the timer runs in real seconds and a read in progress is lost
-    /// on a reload. Power: the block is a powered consumer (wired to a generator or battery bank), a read starts only while it is powered and is cancelled if the power stays off
-    /// for PowerGrace seconds. Not done: a record that lets the map show where stations stand, tiers of set (radius, GPR or seismic), other players.
+    /// Placed survey stations (a stand-in seismic set): each is a deployed entity (EntitySurveyStation) that reads a disc round itself into the survey of the plan it stands by, after a read
+    /// time. Kept in memory and registered as the entities load; what a station has read is in the survey file, not here. Server only; the timer runs in real seconds and a read in progress
+    /// is lost on a reload. Power: a read runs on the battery mod (modFbBattery) fitted to the station's item; it takes ReadCost of the charge, drained as the read runs, and a read that
+    /// finds the battery flat, or whose station is picked up or destroyed, is cancelled. Not done: a record that lets the map show where stations stand, tiers of set (radius, GPR or
+    /// seismic), other players, a station that tells clients its state.
     /// </summary>
     public static class SurveyStations
     {
@@ -23,52 +24,64 @@ namespace TunnelBoringMod
         /// <summary>Metres between the stations of a lane at the radius and overlap now set.</summary>
         public static float Spacing { get { return GateMath.StationSpacing(radius, overlap); } }
 
-        public const float ReadSeconds = 20f;
+        private static int cachePercent = 10;
+        private static float cacheTolerance = 1f;
+
+        /// <summary>Chance (percent, 0 to 100) of a buried cache under a spot whose station was placed within <see cref="CacheTolerance"/> of the marker's centre.</summary>
+        public static int CachePercent { get { return cachePercent; } set { cachePercent = Mathf.Clamp(value, 0, 100); } }
+
+        /// <summary>Metres from the marker's centre that count as a perfect placement (0.2 to 5).</summary>
+        public static float CacheTolerance { get { return cacheTolerance; } set { cacheTolerance = Mathf.Clamp(value, 0.2f, 5f); } }
+
+        public const string CacheBlock = "cntBuriedLootStashChestInsecure"; // the game's buried treasure chest, unlocked, loot list buriedTreasure
+
         public const float PlanReach = 200f; // a station reads for the nearest plan lane within this many metres
-        public const float PowerGrace = 1.5f; // seconds without power before a read is cancelled (a grid flicker is not a loss)
 
         public sealed class Station
         {
+            public int EntityId;
             public Vector3i Pos;
             public bool Reading;
             public bool Done;
             public float ReadyAt;
+            public float Seconds = 20f; // how long this read takes (from the station's quality)
             public string PlanId = "";
-            public float LostAt = -1f; // when the power went off during a read, else -1
-        }
-
-        /// <summary>Whether the station's power node is being fed right now (the game's own flag, set on its power ticks). Server only.</summary>
-        public static bool IsPowered(Vector3i pos)
-        {
-            var te = GameManager.Instance?.World?.GetTileEntity(pos) as TileEntityPowered;
-            return te != null && te.IsPowered;
+            public float LastDrain; // when the battery was last drained during the read
         }
 
         private static readonly List<Station> All = new List<Station>();
 
         public static IList<Station> List { get { return All; } }
 
-        public static Station At(Vector3i pos)
+        public static Station ByEntity(int entityId)
         {
-            return All.Find(s => s.Pos == pos);
+            return All.Find(s => s.EntityId == entityId);
         }
 
-        public static Station Register(Vector3i pos)
+        public static Vector3i BlockOf(Vector3 p)
         {
-            var s = At(pos);
+            return new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z));
+        }
+
+        /// <summary>A station entity was added to the world or loaded (server only).</summary>
+        public static Station Register(EntitySurveyStation e)
+        {
+            var s = ByEntity(e.entityId);
             if (s == null)
             {
-                s = new Station { Pos = pos };
+                s = new Station { EntityId = e.entityId };
                 All.Add(s);
-                Tbm.Log.Out($"Survey station registered at {pos}");
+                Tbm.Log.Out($"Survey station {e.entityId} registered at {BlockOf(e.position)}");
             }
 
+            s.Pos = BlockOf(e.position);
             return s;
         }
 
-        public static void Unregister(Vector3i pos)
+        /// <summary>The station was picked up, destroyed or unloaded: a read in progress goes with it.</summary>
+        public static void Unregister(int entityId)
         {
-            All.RemoveAll(s => s.Pos == pos);
+            All.RemoveAll(s => s.EntityId == entityId);
         }
 
         /// <summary>The plan whose START-END line passes nearest to the point, within PlanReach, else the active plan.</summary>
@@ -108,28 +121,36 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The player used the station: start its read (paying the survey charge when that is on). Returns what to tell the player.</summary>
-        public static string Start(Vector3i pos, EntityPlayerLocal player)
+        public static string Start(EntitySurveyStation e, EntityPlayerLocal player)
         {
             if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return "Survey stations only work on the host for now.";
             }
 
-            var s = Register(pos);
+            var s = Register(e);
             if (s.Reading)
             {
                 return "The station is reading: " + Mathf.Max(0, Mathf.CeilToInt(s.ReadyAt - Time.time)) + " s left.";
             }
 
-            var plan = PlanNear(pos.ToVector3());
+            var plan = PlanNear(e.position);
             if (plan == null)
             {
                 return "No plan near this station: make one on the map first.";
             }
 
-            if (!IsPowered(pos))
+            var battery = e.Battery();
+            if (battery == null)
             {
-                return "The station has no power: wire it to a generator or battery bank with the wire tool.";
+                return "The station has no battery: pick it up and fit a battery mod in its mod slots.";
+            }
+
+            var capacity = StationMath.Capacity(Mathf.Max(1, (int)battery.Quality));
+            if (!StationMath.CanStart(battery.UseTimes, capacity))
+            {
+                return "The station's battery is too low (" + Mathf.RoundToInt(StationMath.Level(battery.UseTimes, capacity) * 100f) + "%): a read takes about "
+                    + Mathf.CeilToInt(StationMath.ReadCost / capacity * 100f) + "%. Swap in a charged battery.";
             }
 
             if (!Survey.CanAfford(player, 0, 1))
@@ -141,9 +162,127 @@ namespace TunnelBoringMod
             s.Reading = true;
             s.Done = false;
             s.PlanId = plan.Id;
-            s.ReadyAt = Time.time + ReadSeconds;
-            s.LostAt = -1f;
-            return "Station reading for " + plan.Name + ": " + (int)ReadSeconds + " s, " + Radius + " m round.";
+            s.Seconds = StationMath.ReadSeconds(Mathf.Max(1, (int)(e.OriginalItemValue?.Quality ?? 1)));
+            s.ReadyAt = Time.time + s.Seconds;
+            s.LastDrain = Time.time;
+            var placed = PlacementText(e.position);
+            return "Station reading for " + plan.Name + ": " + Mathf.RoundToInt(s.Seconds) + " s, " + Radius + " m round." + (placed.Length > 0 ? " Placement: " + placed + "." : "");
+        }
+
+        private static void Cancel(Station s, string why)
+        {
+            s.Reading = false;
+            s.Done = false;
+            Tbm.Log.Out($"Survey station {s.EntityId} at {s.Pos}: read cancelled, {why}");
+            var local = GameManager.Instance?.World?.GetPrimaryPlayer();
+            if (local != null)
+            {
+                GameManager.ShowTooltip(local, "Station at " + s.Pos.x + ", " + s.Pos.z + ": read cancelled, " + why + ".");
+            }
+        }
+
+        /// <summary>
+        /// The placement bonus: a finished read whose station stands within the tolerance of the centre of its marker spot gets one roll, per spot of the plan, for a buried cache. Returns what to add
+        /// to the read's message ("" when the station is not at a spot or the bonus is off). A placement outside the tolerance is told how far out and does not use up the spot's roll.
+        /// </summary>
+        /// <summary>The marker spot a station at this position belongs to: its number, and the distance from the spot's centre (where the marker stands now, else the spot on the line). -1 when no spot is near.</summary>
+        private static int SpotAt(Plan plan, Vector3 at, out float cx, out float cz, out float off, out IList<GateMath.Spot> spots)
+        {
+            spots = GateMath.StationSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.End.x + 0.5f, plan.End.z + 0.5f, Spacing);
+            float d;
+            var index = PlacementBonus.Nearest(spots, at.x, at.z, Mathf.Max(Spacing / 2f, 4f), out d);
+            cx = cz = off = 0f;
+            if (index < 0)
+            {
+                return -1;
+            }
+
+            GateMarkers.CenterNear(plan.Id, spots[index].X, spots[index].Z, 20f, out cx, out cz);
+            off = PlacementBonus.Distance(at.x, at.z, cx, cz);
+            return index;
+        }
+
+        /// <summary>How well a station stands at this position, for its prompt and the read's start: the distance from the marker's centre and whether that is a perfect placement. "" when no plan or spot is near or the bonus is off.</summary>
+        public static string PlacementText(Vector3 at)
+        {
+            if (CachePercent <= 0)
+            {
+                return "";
+            }
+
+            var plan = PlanNear(at);
+            if (plan == null)
+            {
+                return "";
+            }
+
+            float cx, cz, off;
+            IList<GateMath.Spot> spots;
+            var index = SpotAt(plan, at, out cx, out cz, out off, out spots);
+            if (index < 0)
+            {
+                return "";
+            }
+
+            if (Survey.Rolled.Contains(PlacementBonus.Key(plan.Id, index)))
+            {
+                return "this spot's placement bonus is already used";
+            }
+
+            return off <= CacheTolerance
+                ? off.ToString("0.0") + " m from the marker's centre: perfect placement"
+                : off.ToString("0.0") + " m from the marker's centre (within " + CacheTolerance.ToString("0.0") + " m is perfect)";
+        }
+
+        private static string PlacementBonusFor(Plan plan, Vector3 at)
+        {
+            var world = GameManager.Instance?.World;
+            if (world == null || CachePercent <= 0)
+            {
+                return "";
+            }
+
+            float cx, cz, off;
+            IList<GateMath.Spot> spots;
+            var index = SpotAt(plan, at, out cx, out cz, out off, out spots);
+            if (index < 0)
+            {
+                return "";
+            }
+
+            var key = PlacementBonus.Key(plan.Id, index);
+            if (Survey.Rolled.Contains(key))
+            {
+                return "";
+            }
+
+            if (off > CacheTolerance)
+            {
+                return " Placed " + off.ToString("0.0") + " m from the marker's centre; within " + CacheTolerance.ToString("0.0") + " m is a perfect placement.";
+            }
+
+            Survey.Rolled.Add(key);
+            Survey.Save();
+            if (!PlacementBonus.Hit(key, world.Seed, CachePercent))
+            {
+                return " Perfect placement.";
+            }
+
+            var x = Mathf.FloorToInt(cx);
+            var z = Mathf.FloorToInt(cz);
+            var y = world.GetTerrainHeight(x, z) - PlacementBonus.Depth;
+            var block = Block.GetBlockValue(CacheBlock);
+            if (block.isair || world.GetChunkFromWorldPos(new Vector3i(x, y, z)) == null)
+            {
+                Tbm.Log.Out($"Placement bonus hit at {x}, {z} but the cache could not be placed (block {CacheBlock} {(block.isair ? "missing" : "ok")})");
+                return " Perfect placement.";
+            }
+
+            world.SetBlockRPC(new Vector3i(x, y, z), block, sbyte.MaxValue);
+            Survey.Caches.Add(new Vector3i(x, y, z));
+            Survey.Save();
+            Tbm.Log.Out($"Placement bonus: buried cache at {x}, {y}, {z} (plan {plan.Name}, spot {index}, {off:0.0} m off centre)");
+            return " Perfect placement: the read shows something solid buried " + PlacementBonus.Depth + " m down under the marker.";
         }
 
         public static void Tick()
@@ -160,30 +299,20 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                if (IsPowered(s.Pos))
+                var entity = GameManager.Instance?.World?.GetEntity(s.EntityId) as EntitySurveyStation;
+                var battery = entity?.Battery();
+                if (entity == null || battery == null)
                 {
-                    s.LostAt = -1f;
+                    Cancel(s, entity == null ? "the station is gone" : "no battery");
+                    continue;
                 }
-                else
+
+                var capacity = StationMath.Capacity(Mathf.Max(1, (int)battery.Quality));
+                battery.UseTimes = StationMath.Drain(battery.UseTimes, capacity, Time.time - s.LastDrain, s.Seconds);
+                s.LastDrain = Time.time;
+                if (StationMath.Flat(battery.UseTimes, capacity) && Time.time < s.ReadyAt)
                 {
-                    if (s.LostAt < 0f)
-                    {
-                        s.LostAt = Time.time;
-                    }
-
-                    if (Time.time - s.LostAt >= PowerGrace)
-                    {
-                        s.Reading = false;
-                        s.Done = false;
-                        s.LostAt = -1f;
-                        Tbm.Log.Out($"Survey station at {s.Pos} lost power during its read: cancelled");
-                        var local = GameManager.Instance?.World?.GetPrimaryPlayer();
-                        if (local != null)
-                        {
-                            GameManager.ShowTooltip(local, "Station at " + s.Pos.x + ", " + s.Pos.z + " lost power: read cancelled. Restore the power and start it again.");
-                        }
-                    }
-
+                    Cancel(s, "the battery ran flat");
                     continue;
                 }
 
@@ -204,6 +333,7 @@ namespace TunnelBoringMod
                 {
                     text = "Station at " + s.Pos.x + ", " + s.Pos.z + " (" + plan.Name + "): " + Survey.ReadDisc(plan, s.Pos.ToVector3() + new Vector3(0.5f, 0f, 0.5f), Radius, 2, Instrument.Surface | Instrument.Seismic);
                     s.Done = true;
+                    text += PlacementBonusFor(plan, entity.position);
                 }
 
                 if (player != null)

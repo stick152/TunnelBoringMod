@@ -175,6 +175,38 @@ namespace TunnelBoringMod
             return text != null && text.StartsWith("No ") ? null : text;
         }
 
+        /// <summary>Where the marker for the station spot near (x, z) of this plan's chain stands now (it may have been moved off an obstacle), within <paramref name="within"/> metres of that point.</summary>
+        public static bool CenterNear(string planId, float x, float z, float within, out float cx, out float cz)
+        {
+            cx = x;
+            cz = z;
+            if (planId != chainPlanId)
+            {
+                return false;
+            }
+
+            var best = within;
+            var found = false;
+            foreach (var g in Gates)
+            {
+                if (!g.Chain || g.Gate.Ring)
+                {
+                    continue;
+                }
+
+                var d = PlacementBonus.Distance(g.Gate.X, g.Gate.Z, x, z);
+                if (d <= best)
+                {
+                    best = d;
+                    cx = g.Gate.X;
+                    cz = g.Gate.Z;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
         private static Placed Active()
         {
             return Gates.Find(x => x.Chain && x.PassedAt < 0f);
@@ -549,7 +581,7 @@ namespace TunnelBoringMod
 
                 gt.Stationed = true;
                 gt.Reading = s.Reading;
-                gt.Progress01 = s.Reading ? Mathf.Clamp01(1f - (s.ReadyAt - Time.time) / SurveyStations.ReadSeconds) : 0f;
+                gt.Progress01 = s.Reading ? Mathf.Clamp01(1f - (s.ReadyAt - Time.time) / s.Seconds) : 0f;
             }
         }
 

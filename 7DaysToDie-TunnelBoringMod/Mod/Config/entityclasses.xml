@@ -21,8 +21,8 @@
 			<property name="MapIcon" value="ui_game_symbol_minibike"/>
 			<property name="NavObject" value="minibike"/>
 		</entity_class>
-		<!-- TEST: the junk sledge turret's entity class with our class on it (see EntitySurveyStation). -->
-		<entity_class name="tbmSurveyStationTest">
+		<!-- The survey station's entity class: the junk sledge turret's with our class on it (see EntitySurveyStation). -->
+		<entity_class name="tbmSurveyStation">
 			<property name="Class" value="TunnelBoringMod.EntitySurveyStation, TunnelBoringMod"/>
 	
 			<property name="Tags" value="turret,turretMelee,deployed,noMedBuffs"/>

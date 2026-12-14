@@ -16,8 +16,8 @@
 				<passive_effect name="DegradationMax" operation="base_set" value="2000"/>
 			</effect_group>
 		</item>
-		<!-- TEST: the vanilla junk sledge turret item (copied; Extends does not carry the effect group, mod slots or quality), spawning our entity. -->
-		<item name="tbmSurveyStationTest">
+		<!-- The survey station item: the vanilla junk sledge turret item (copied; Extends does not carry the effect group, mod slots or quality), spawning our entity. -->
+		<item name="tbmSurveyStation">
 			<property name="Tags" value="turretMelee,melee,weapon,blunt,longShaft,attIntellect,perkTurrets,canHaveCosmetic,roboticsSkill,meleeIntellect,tbmStation"/>
 			<property name="DisplayType" value="meleeTurret"/>
 			<property name="Group" value="Ammo/Weapons,Robotics"/>
@@ -35,7 +35,7 @@
 			<property name="EconomicValue" value="1000"/>
 			<property name="ShowQuality" value="true"/>
 			<property name="CreativeMode" value="Player"/>
-			<property name="DescriptionKey" value="tbmSurveyStationTestDesc"/>
+			<property name="DescriptionKey" value="tbmSurveyStationDesc"/>
 			<property name="SoundUnholster" value="weapon_unholster"/>
 			<property name="SoundHolster" value="weapon_holster"/>
 			<property name="SoundPickup" value="robotic_sledge_grab"/>
@@ -71,7 +71,7 @@
 			</property>
 			<property class="Action1">
 				<property name="Class" value="SpawnTurret"/>
-				<property name="Turret" value="tbmSurveyStationTest"/>
+				<property name="Turret" value="tbmSurveyStation"/>
 				<property name="PreviewSize" value="2,2,2"/>
 				<!--<requirement name="ProgressionLevel" progression_name="perkTurrets" operation="GTE" value="1"/>-->
 				<property name="zoomTriggerEffectTriggerPullDualsense" value="PistolZoom"/>
@@ -121,7 +121,7 @@
 				<stat name="DegradationMax" 		value="6,20,.3,.5,.7"/>
 			</stats>
 
-			<effect_group name="tbmSurveyStationTest">
+			<effect_group name="tbmSurveyStation">
 				<passive_effect name="DamageFalloffRange" operation="perc_add" value="-.2,.2" tier="1,6" tags="perkTurrets"/> <!-- random effective rng -->
 				<passive_effect name="MaxRange" operation="base_set" value="2" tags="perkTurrets"/>
 				<passive_effect name="BlockRange" operation="base_set" value="3.0" tags="perkTurrets"/>

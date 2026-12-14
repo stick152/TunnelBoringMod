@@ -213,6 +213,12 @@ namespace TunnelBoringMod
 
         public static readonly List<DiscRead> Reads = new List<DiscRead>();
 
+        /// <summary>The station spots (plan id and spot number) whose placement bonus has been rolled; saved with the survey so a reload or a second read cannot roll again.</summary>
+        public static readonly HashSet<string> Rolled = new HashSet<string>();
+
+        /// <summary>The caches the placement bonus buried (block position, the depth is Y): kept with the survey so the map can show them after a reload.</summary>
+        public static readonly List<Vector3i> Caches = new List<Vector3i>();
+
         public static bool WasReadAt(int x, int z)
         {
             return Reads.Exists(r => r.X == x && r.Z == z);
@@ -221,6 +227,8 @@ namespace TunnelBoringMod
         public static void Clear()
         {
             Reads.Clear();
+            Rolled.Clear();
+            Caches.Clear();
             followed = ""; // the next Follow looks for the file again
             pending = new List<Pending>();
             scan = 0;
@@ -525,6 +533,8 @@ namespace TunnelBoringMod
                     Array.Clear(OreCounts, 0, OreCounts.Length);
                     GroundMin.Clear();
                     Reads.Clear();
+                    Rolled.Clear();
+                    Caches.Clear();
                 }
 
                 Covered.Clear();
@@ -866,7 +876,7 @@ namespace TunnelBoringMod
             Save();
         }
 
-        private static void Save()
+        internal static void Save()
         {
             try
             {
@@ -887,6 +897,16 @@ namespace TunnelBoringMod
                 foreach (var r in Reads)
                 {
                     sb.Append("R\t").Append(r.X).Append('\t').Append(r.Z).Append('\t').Append(r.Radius).Append('\t').Append(r.Time).Append('\n');
+                }
+
+                foreach (var key in Rolled)
+                {
+                    sb.Append("T\t").Append(key).Append('\n');
+                }
+
+                foreach (var c in Caches)
+                {
+                    sb.Append("C\t").Append(c.x).Append('\t').Append(c.y).Append('\t').Append(c.z).Append('\n');
                 }
 
                 // the chunks fully read, as runs down each column of chunks: K <cx> <cz0>-<cz1> ...
@@ -1023,6 +1043,14 @@ namespace TunnelBoringMod
                     else if (f[0] == "R" && f.Length >= 5)
                     {
                         Reads.Add(new DiscRead { X = int.Parse(f[1]), Z = int.Parse(f[2]), Radius = int.Parse(f[3]), Time = ulong.Parse(f[4]) });
+                    }
+                    else if (f[0] == "T" && f.Length >= 2)
+                    {
+                        Rolled.Add(f[1]);
+                    }
+                    else if (f[0] == "C" && f.Length >= 4)
+                    {
+                        Caches.Add(new Vector3i(int.Parse(f[1]), int.Parse(f[2]), int.Parse(f[3])));
                     }
                     else if (f[0] == "G" && f.Length >= 4)
                     {

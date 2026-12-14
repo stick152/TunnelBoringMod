@@ -1,24 +1,40 @@
 using System;
-using System.Text;
 using UnityEngine.Scripting;
 
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// TEST of a deployable entity that keeps its item (quality, mods) through place and pick-up, the way the game's junk turrets and drones do: the entity holds the item it was made
-    /// from in OriginalItemValue, and picking it up hands that same item back. This one is the junk sledge turret with our class name on it (the vanilla spawn action, saving and
-    /// sync come with EntityTurret) and logs what it holds when it is added and picked up. The survey station will be built on this once the test holds up.
+    /// The survey station: a deployed entity that keeps the item it was made from (quality, mod slots, the battery in them) through place and pick-up, the way the game's junk turrets and drones
+    /// do (OriginalItemValue, handed back on pick-up). For now it is the junk sledge turret under our class name: the vanilla spawn action, saving and sync come with EntityTurret, and the
+    /// turret behaviour is switched off (IsOn stays false). Tap activate reads (see SurveyStations); hold it for the menu with Take. The battery is the laptop's mod, modFbBattery, fitted
+    /// to the item before it is placed (a placed turret has no menu), so changing it means picking the station up.
     /// XML: &lt;property name="Class" value="TunnelBoringMod.EntitySurveyStation, TunnelBoringMod"/&gt; in entityclasses.xml.
     /// </summary>
     [Preserve]
     public class EntitySurveyStation : EntityTurret
     {
+        public const string BatteryMod = "modFbBattery";
         private const string CmdRead = "tbmStationRead";
 
-        /// <summary>The turret's only command is "take"; the station adds its own (for now it only reports the fitted battery). The base class allows every command but "take" for anyone.</summary>
+        /// <summary>The battery mod fitted to this station's item, or null.</summary>
+        public ItemValue Battery()
+        {
+            var iv = OriginalItemValue;
+            for (var i = 0; iv != null && i < iv.ModificationCount; i++)
+            {
+                var m = iv.GetModification(i);
+                if (m != null && !m.IsEmpty() && m.ItemClass?.Name == BatteryMod)
+                {
+                    return m;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The turret's only command is "take"; the station reads first: a tap on activate runs the first command, holding it opens the menu (XUiC_Radial).</summary>
         public override void InitLocalActivationCommands(Action<EntityActivationCommand> _addCallback)
         {
-            // Read first: a tap on activate runs the first command, holding it opens the menu (XUiC_Radial), so a tap reads and pick-up is in the held menu.
             _addCallback(new EntityActivationCommand(CmdRead, "electric_switch"));
             base.InitLocalActivationCommands(_addCallback);
         }
@@ -31,22 +47,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            // Test: report the battery mod the way a read would find it (its charge is kept in UseTimes, like the game's batteries).
-            var iv = OriginalItemValue;
-            for (var i = 0; iv != null && i < iv.ModificationCount; i++)
-            {
-                var m = iv.GetModification(i);
-                if (m != null && !m.IsEmpty() && m.ItemClass?.Name == "modFbBattery")
-                {
-                    var left = m.MaxUseTimes > 0f ? 1f - m.UseTimes / m.MaxUseTimes : 0f;
-                    var text = "Station battery: quality " + m.Quality + ", " + (int)(left * 100f) + "% charge (test: no read yet).";
-                    Tbm.Log.Out("Survey station entity " + entityId + ": " + text);
-                    GameManager.ShowTooltip(_playerFocusing, text);
-                    return;
-                }
-            }
-
-            GameManager.ShowTooltip(_playerFocusing, "Station: no battery fitted. Pick it up and fit one in its mod slots.");
+            GameManager.ShowTooltip(_playerFocusing, SurveyStations.Start(this, _playerFocusing));
         }
 
         /// <summary>The turret's prompt says only "Pick up Turret"; ours names the station.</summary>
@@ -60,51 +61,42 @@ namespace TunnelBoringMod
 
             var input = player.playerInput;
             var binding = input.Activate.GetBindingXuiMarkupString() + input.PermanentActions.Activate.GetBindingXuiMarkupString();
-            return string.Format(Localization.Get("tbmSurveyStationPrompt"), binding, Localization.Get("tbmSurveyStationTest"));
+            var text = string.Format(Localization.Get("tbmSurveyStationPrompt"), binding, Localization.Get("tbmSurveyStation"));
+            var placed = SurveyStations.PlacementText(position);
+            return placed.Length > 0 ? text + " (" + placed + ")" : text;
         }
 
         public override void OnAddedToWorld()
         {
             base.OnAddedToWorld();
-            Describe("added");
+            if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                SurveyStations.Register(this);
+            }
+        }
+
+        public override void OnUpdateEntity()
+        {
+            base.OnUpdateEntity();
+
+            // Not a gun: the turret code turns itself on to hunt, so keep it off every update.
+            IsOn = false;
+            if (Laser != null && Laser.gameObject.activeSelf)
+            {
+                Laser.gameObject.SetActive(false);
+            }
+        }
+
+        public override void OnEntityUnload()
+        {
+            SurveyStations.Unregister(entityId);
+            base.OnEntityUnload();
         }
 
         public override void OnCollectServer(int _playerId)
         {
-            Describe("picked up (server)");
+            SurveyStations.Unregister(entityId);
             base.OnCollectServer(_playerId);
-        }
-
-        public override void OnCollectLocal(int _playerId)
-        {
-            Describe("picked up (local)");
-            base.OnCollectLocal(_playerId);
-        }
-
-        private void Describe(string what)
-        {
-            var iv = OriginalItemValue;
-            var sb = new StringBuilder();
-            if (iv == null || iv.IsEmpty())
-            {
-                sb.Append("no item");
-            }
-            else
-            {
-                sb.Append(iv.ItemClass?.Name).Append(", quality ").Append(iv.Quality).Append(", ").Append(iv.ModificationCount).Append(" mods");
-                for (var i = 0; i < iv.ModificationCount; i++)
-                {
-                    var m = iv.GetModification(i);
-                    sb.Append(i == 0 ? " (" : ", ").Append(m == null || m.IsEmpty() ? "empty" : m.ItemClass?.Name);
-                }
-
-                if (iv.ModificationCount > 0)
-                {
-                    sb.Append(')');
-                }
-            }
-
-            Tbm.Log.Out("Survey station entity " + entityId + " " + what + ": " + sb);
         }
     }
 }
