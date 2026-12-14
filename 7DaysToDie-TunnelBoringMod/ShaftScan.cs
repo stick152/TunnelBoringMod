@@ -245,7 +245,7 @@ namespace TunnelBoringMod
                         if (!bv.isair)
                         {
                             var name = bv.Block.GetBlockName();
-                            if (name == BoringJobs.PlateBlock || name == BoringJobs.HatchBlock)
+                            if (BoringJobs.IsPlateName(name) || BoringJobs.IsHatchName(name))
                             {
                                 info.HasLid = true;
                                 break;

@@ -129,6 +129,7 @@ namespace TunnelBoringMod
         public int Door;                       // 0 none, 1 wood, 2 iron, 3 steel
         public int BaseLining;                 // the lining chosen in the window; a manhole segment may override it (Lining) for its own shaft
         public int Lining;                     // 0 none, 1 cobblestone, 2 concrete: the material the shaft lining is made of and paid with
+        public string HatchName = "manholeHatch"; // the hatch block paid for (a wooden one when only wood was there)
         public bool HatchPaid;                 // shaft jobs: the hatch has been paid for
         public string WaitingFor = "";         // out of supplies: what the machine is waiting for (not persisted)
         public readonly List<SupplyOrder> SupplyQueue = new List<SupplyOrder>();
@@ -250,7 +251,12 @@ namespace TunnelBoringMod
         private const string SupportBlock = "terrStone";
         internal const string LiningBlock = "tbmLining";
         private const int LiningPerCell = 1;       // lining material units per lined cell (a plate counts as one cell too)
-        internal const string PlateBlock = "tbmPlate";
+        internal const string PlateBlock = "tbmPlate";             // the concrete cap plate
+        internal const string PlateCobbleBlock = "tbmPlateCobble"; // the same plate in cobblestone (a cobblestone run)
+        internal const string PlateWoodBlock = "tbmPlateWood";     // the same plate in wood (what a lid falls back to when the lining cannot pay for it)
+        internal const string HatchWoodBlock = "woodHatch";        // the vanilla wooden hatch
+        private const int HatchWoodCost = 10;      // resourceWood for a wooden hatch (its vanilla recipe)
+        private const int WoodPerCell = 1;         // resourceWood per cell of wooden cap (a plate counts as one cell, as in the lining)
         private const string LadderBlock = "ladderSteel";
         internal const string HatchBlock = "manholeHatch";
         private static readonly string[] LadderKinds = { "ladderWood", "ladderMetal", "ladderSteel" }; // ladder items taken from storage, cheapest first
@@ -1762,6 +1768,11 @@ namespace TunnelBoringMod
             if (refit)
             {
                 RemoveLevels(world, job, found, LevelsToRemove(found, program));
+                if (LadderNeedsMove(found, program))
+                {
+                    MoveLadder(world, job, found);
+                    job.RefitLadderL = 1; // the finish pass fills the new column, paying from the ladders just taken down
+                }
             }
 
             MarkOrClearStakes(world, job, pos, true); // up from the first dig: a stopped or cancelled run leaves a marked hole (a lined run takes them down at its finish)
@@ -3669,12 +3680,64 @@ namespace TunnelBoringMod
             return (byte)(((face + 2 + HatchRotation) % 4 + 4) % 4); // hinge over the ladder
         }
 
-        /// <summary>Thin plate on the bottom face of its cell (rotation 0), resting on the blocks under it.</summary>
-        private static BlockValue Plate()
+        /// <summary>Thin plate on the bottom face of its cell (rotation 0), resting on the blocks under it. Its material follows what pays for it: concrete, cobblestone, or wood (lining none).</summary>
+        private static BlockValue Plate(int mat)
         {
-            var bv = Block.GetBlockValue(PlateBlock);
+            var bv = Block.GetBlockValue(mat == 1 ? PlateCobbleBlock : mat == 0 ? PlateWoodBlock : PlateBlock);
+            if (bv.isair)
+            {
+                bv = Block.GetBlockValue(PlateBlock);
+            }
+
             bv.rotation = (byte)PlateRotation;
             return bv;
+        }
+
+        internal static bool IsPlateName(string n)
+        {
+            return n == PlateBlock || n == PlateCobbleBlock || n == PlateWoodBlock;
+        }
+
+        internal static bool IsHatchName(string n)
+        {
+            return n == HatchBlock || n == HatchWoodBlock;
+        }
+
+        /// <summary>Cap cells that the lining could not pay for are built in wood instead, as many as storage's wood covers (the rest stay bare). Returns the wooden changes.</summary>
+        private static List<BlockChangeInfo> WoodenCap(World world, BoreJob job, List<BlockChangeInfo> dropped)
+        {
+            var result = new List<BlockChangeInfo>();
+            if (dropped.Count == 0)
+            {
+                return result;
+            }
+
+            var bag = SupplyBag(world, job, out var vehicle);
+            var woodItem = ItemClass.GetItem("resourceWood");
+            var cube = Block.GetBlockValue("woodShapes:cube");
+            if (bag == null || woodItem == null || cube.isair)
+            {
+                return result;
+            }
+
+            var affordable = CountWithBundles(bag, woodItem) / WoodPerCell;
+            var n = Math.Min(affordable, dropped.Count);
+            var changed = false;
+            var taken = n > 0 ? TakeItems(bag, woodItem, n * WoodPerCell, ref changed) / WoodPerCell : 0;
+            if (changed && vehicle != null)
+            {
+                vehicle.SetBagModified();
+            }
+
+            for (var i = 0; i < taken; i++)
+            {
+                var ch = dropped[i];
+                var isPlate = IsPlateName(ch.blockValue.Block.GetBlockName());
+                result.Add(new BlockChangeInfo(ch.blockValueRef.BlockPosition, isPlate ? Plate(0) : cube, MarchingCubes.DensityAir));
+            }
+
+            Tbm.Log.Out($"Job {job.Id}: {taken} of {dropped.Count} cap cells the lining could not pay for were built in wood");
+            return result;
         }
 
         /// <summary>A block somebody built or a prefab put there: not natural ground (terrain) and not loose decoration.</summary>
@@ -3701,12 +3764,12 @@ namespace TunnelBoringMod
             }
 
             var n = bv.Block.GetBlockName();
-            if (n.StartsWith("ladder") || n == "wallTorchLightPlayer" || n == HatchBlock)
+            if (n.StartsWith("ladder") || n == "wallTorchLightPlayer" || IsHatchName(n))
             {
                 return true;
             }
 
-            if (job.ManholeFace >= 0 && (IsLiningBlock(bv) || n == PlateBlock))
+            if (job.ManholeFace >= 0 && (IsLiningBlock(bv) || IsPlateName(n)))
             {
                 var lc = ShaftCell(centre, job.ManholeFace, job.LadderL, 1, cell.y);
                 if (world.GetChunkFromWorldPos(lc) == null)
@@ -3831,7 +3894,7 @@ namespace TunnelBoringMod
             var capY = job.ShaftCapY;
             var center = job.ConsolePos;
             var cube = LiningCube(job);
-            var plate = Plate();
+            var plate = Plate(job.Lining);
             var changes = new List<BlockChangeInfo>();
             var stage = job.CapStage;
             if (job.Lining == 0)
@@ -3846,7 +3909,11 @@ namespace TunnelBoringMod
                 if (hatchBag != null)
                 {
                     var hatchChanged = false;
-                    var paid = TakeHatch(hatchBag, ref hatchChanged);
+                    var paid = TakeHatch(hatchBag, ref hatchChanged, out var hatchName);
+                    if (paid)
+                    {
+                        job.HatchName = hatchName;
+                    }
                     if (hatchChanged && hatchVehicle != null)
                     {
                         hatchVehicle.SetBagModified();
@@ -3854,7 +3921,7 @@ namespace TunnelBoringMod
 
                     if (!paid)
                     {
-                        WaitFor(job, "a manhole hatch (or " + HatchIronCost + " forged iron)");
+                        WaitFor(job, "a hatch (a manhole or wooden one, or " + HatchWoodCost + " wood or " + HatchIronCost + " forged iron)");
                         return; // the lid waits for its hatch; the stage is retried next tick
                     }
                 }
@@ -3904,7 +3971,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                var hatch = Block.GetBlockValue(HatchBlock);
+                var hatch = Block.GetBlockValue(job.HatchName);
                 hatch.rotation = HatchRot(face);
                 for (var l = -1; l <= 1; l++)
                 {
@@ -3931,9 +3998,10 @@ namespace TunnelBoringMod
             }
 
             var cells = 0;
+            var woodCap = new List<BlockChangeInfo>();
             foreach (var ch in changes)
             {
-                if (IsLiningBlock(ch.blockValue) || ch.blockValue.Block.GetBlockName() == PlateBlock)
+                if (IsLiningBlock(ch.blockValue) || IsPlateName(ch.blockValue.Block.GetBlockName()))
                 {
                     cells++;
                 }
@@ -3956,15 +4024,23 @@ namespace TunnelBoringMod
                         // A rig was warned at Start and went on: it lines as many cells as storage covers, from the bottom up, and leaves the rest bare instead of stalling the job.
                         var affordable = LiningAvailable(liningBag, job.Lining) / LiningPerCell;
                         var kept = 0;
+                        var capDropped = new List<BlockChangeInfo>();
                         changes.RemoveAll(ch =>
                         {
-                            if (!(IsLiningBlock(ch.blockValue) || ch.blockValue.Block.GetBlockName() == PlateBlock))
+                            if (!(IsLiningBlock(ch.blockValue) || IsPlateName(ch.blockValue.Block.GetBlockName())))
                             {
                                 return false;
                             }
 
-                            return ++kept > affordable;
+                            if (++kept > affordable)
+                            {
+                                capDropped.Add(ch);
+                                return true;
+                            }
+
+                            return false;
                         });
+                        woodCap = WoodenCap(world, job, capDropped); // the lid still gets built, in wood, as far as the wood goes
                         Tbm.Log.Warning($"Job {job.Id}: only {affordable} of {cells} lining cells of the cap could be paid for ({LiningName(job.Lining)} ran short), the rest is left bare");
                         AddEvent("Job " + job.Id + ": lining ran short at the cap, " + (cells - affordable) + " cells left bare");
                         cells = affordable;
@@ -3981,6 +4057,7 @@ namespace TunnelBoringMod
                 ClearWaiting(job);
             }
 
+            changes.AddRange(woodCap);
             if (changes.Count > 0)
             {
                 Apply(job, changes);
@@ -4936,7 +5013,7 @@ namespace TunnelBoringMod
                         if (skirt && !IsLiningBlock(bv))
                         {
                             order.Add(cell); // downhill: close the wall from the ground up to the cover (plants included)
-                            changes[cell] = new BlockChangeInfo(cell, y > top ? Plate() : cube, MarchingCubes.DensityAir);
+                            changes[cell] = new BlockChangeInfo(cell, y > top ? Plate(job.Lining) : cube, MarchingCubes.DensityAir);
                             continue;
                         }
 
@@ -5104,7 +5181,7 @@ namespace TunnelBoringMod
 
             if (capY != int.MinValue)
             {
-                var hatch = Block.GetBlockValue(HatchBlock);
+                var hatch = Block.GetBlockValue(HatchBlock); // replaced by the paid kind (job.HatchName) below
                 hatch.rotation = HatchRot(face); // turns with the shaft, so it is the same relative to the ladder wall
                 for (var l = -1; l <= 1; l++)
                 {
@@ -5130,17 +5207,25 @@ namespace TunnelBoringMod
                             continue; // when the stage-built cap already stands, only the hole the machine left is filled
                         }
 
+                        if (l == job.LadderL && u == 1)
+                        {
+                            PayHatchIfPossible(world, job); // a carrier's final pass cannot wait: it places a hatch either way; a rig's hatch is only placed once paid
+                            if (job.MachineEntityId != 0 && !job.HatchPaid)
+                            {
+                                Tbm.Log.Warning($"Job {job.Id}: no hatch, wood or forged iron in storage: the lid is left without a hatch");
+                                continue;
+                            }
+
+                            hatch = Block.GetBlockValue(job.HatchName);
+                            hatch.rotation = HatchRot(face);
+                        }
+
                         if (!changes.ContainsKey(cell))
                         {
                             order.Add(cell);
                         }
 
-                        if (l == job.LadderL && u == 1)
-                        {
-                            PayHatchIfPossible(world, job); // the final pass cannot wait: it places the hatch either way so the shaft is never left open
-                        }
-
-                        changes[cell] = new BlockChangeInfo(cell, (l == job.LadderL && u == 1) ? hatch : Plate(), MarchingCubes.DensityAir);
+                        changes[cell] = new BlockChangeInfo(cell, (l == job.LadderL && u == 1) ? hatch : Plate(job.Lining), MarchingCubes.DensityAir);
                     }
                 }
             }
@@ -5171,7 +5256,7 @@ namespace TunnelBoringMod
             var liningCells = 0;
             foreach (var ch in list)
             {
-                if (IsLiningBlock(ch.blockValue) || ch.blockValue.Block.GetBlockName() == PlateBlock)
+                if (IsLiningBlock(ch.blockValue) || IsPlateName(ch.blockValue.Block.GetBlockName()))
                 {
                     liningCells++;
                 }
@@ -5203,15 +5288,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            var droppedCap = new List<BlockChangeInfo>();
             list.RemoveAll(ch =>
             {
                 var bname = ch.blockValue.Block.GetBlockName();
-                if (bname == HatchBlock)
+                if (IsHatchName(bname))
                 {
                     return job.Lining == 0;
                 }
 
-                if (!IsLiningBlock(ch.blockValue) && bname != PlateBlock)
+                if (!IsLiningBlock(ch.blockValue) && !IsPlateName(bname))
                 {
                     return false;
                 }
@@ -5222,8 +5308,15 @@ namespace TunnelBoringMod
                     return false;
                 }
 
+                if (job.Lining != 0 && capY != int.MinValue && ch.blockValueRef.BlockPosition.y >= capY - 1)
+                {
+                    droppedCap.Add(ch); // the lid and what it lies on: built in wood below, if wood is there
+                }
+
                 return true;
             });
+
+            list.AddRange(WoodenCap(world, job, droppedCap));
 
             if (list.Count == 0)
             {
@@ -7535,12 +7628,7 @@ namespace TunnelBoringMod
 
             var ladders = LaddersIn(bag);
 
-            var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
-            var hatchItem = ItemClass.GetItem(HatchBlock);
-            if (hatchItem != null)
-            {
-                hatches += bag.GetItemCount(hatchItem);
-            }
+            var hatches = HatchesIn(bag);
 
             var shafts = 0;
             if (prog != null)
@@ -7680,6 +7768,66 @@ namespace TunnelBoringMod
             return gone;
         }
 
+        /// <summary>A shaft dug with its ladder mid-wall, and a plan that now puts an exit on that wall: the ladder would stand in the doorway, so it goes to the corner like a new shaft's.</summary>
+        internal static bool LadderNeedsMove(ShaftInfo found, BoreProgram prog)
+        {
+            var seg = prog != null && prog.Segments.Count > 0 ? prog.Segments[0] : null;
+            return found != null && seg != null && seg.Dir == GoDir.ManholeDown && found.Face >= 0 && found.LadderL == 0 && seg.Levels.Exists(lv => lv.ExitOn(found.Face) != null);
+        }
+
+        /// <summary>Takes the shaft's ladders down from the mid-wall column and puts them into the rig's storage (they are laid again in the corner column by the finish pass).</summary>
+        private static void MoveLadder(World world, BoreJob job, ShaftInfo found)
+        {
+            var centre = new Vector3i(found.Cx, found.Surface, found.Cz);
+            var taken = new Dictionary<string, int>();
+            var changes = new List<BlockChangeInfo>();
+            for (var y = found.Bottom; y <= found.Surface + 2; y++)
+            {
+                var c = ShaftCell(centre, found.Face, 0, 1, y);
+                if (world.GetChunkFromWorldPos(c) == null)
+                {
+                    continue;
+                }
+
+                var bv = world.GetBlock(c);
+                if (!bv.isair && bv.Block.GetBlockName().StartsWith("ladder"))
+                {
+                    var n = bv.Block.GetBlockName();
+                    taken[n] = taken.TryGetValue(n, out var have) ? have + 1 : 1;
+                    changes.Add(new BlockChangeInfo(c, BlockValue.Air, MarchingCubes.DensityAir));
+                }
+            }
+
+            if (changes.Count == 0)
+            {
+                return;
+            }
+
+            Apply(job, changes);
+            var bag = SupplyBag(world, job, out var vehicle);
+            foreach (var kv in taken)
+            {
+                var item = ItemClass.GetItem(kv.Key);
+                if (item == null)
+                {
+                    continue;
+                }
+
+                var stack = new ItemStack(item.Clone(), kv.Value);
+                if (bag == null || !bag.AddItem(stack))
+                {
+                    GameManager.Instance.ItemDropServer(stack, world.GetEntity(job.MachineEntityId)?.position ?? Vector3.zero, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
+                }
+            }
+
+            if (vehicle != null)
+            {
+                vehicle.SetBagModified();
+            }
+
+            Tbm.Log.Out($"Job {job.Id}: the plan has an exit on the ladder's wall, so {changes.Count} ladder(s) were taken down from the middle of the wall to be laid again in the corner column");
+        }
+
         /// <summary>The Start warning for levels the plan leaves out of a shaft the rig snapped to.</summary>
         public static string RemovalCheck(World world, Entity rig, BoreProgram prog)
         {
@@ -7695,13 +7843,19 @@ namespace TunnelBoringMod
             }
 
             var gone = LevelsToRemove(found, prog);
-            if (gone.Count == 0)
+            var text = "";
+            if (gone.Count > 0)
             {
-                return null;
+                var names = gone.ConvertAll(l => l.Bottom ? "bottom" : l.Depth + " m");
+                text = "The plan leaves out the " + string.Join(", ", names.ToArray()) + " level" + (gone.Count > 1 ? "s" : "") + ": " + (gone.Count > 1 ? "they are" : "it is") + " filled in and removed.";
             }
 
-            var names = gone.ConvertAll(l => l.Bottom ? "bottom" : l.Depth + " m");
-            return "The plan leaves out the " + string.Join(", ", names.ToArray()) + " level" + (gone.Count > 1 ? "s" : "") + ": " + (gone.Count > 1 ? "they are" : "it is") + " filled in and removed.";
+            if (LadderNeedsMove(found, prog))
+            {
+                text += (text.Length > 0 ? " " : "") + "An exit is on the ladder's wall: the ladder moves to the corner.";
+            }
+
+            return text.Length > 0 ? text : null;
         }
 
         /// <summary>
@@ -7803,12 +7957,7 @@ namespace TunnelBoringMod
             var wood = CountWithBundles(bag, ItemClass.GetItem("resourceWood"));
             var ladders = LaddersIn(bag);
 
-            var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
-            var hatchItem = ItemClass.GetItem(HatchBlock);
-            if (hatchItem != null)
-            {
-                hatches += bag.GetItemCount(hatchItem);
-            }
+            var hatches = HatchesIn(bag);
 
             var sb = new System.Text.StringBuilder();
             sb.Append(known ? "Need is estimated for a shaft " + metres + " m deep.\n\n" : "No depth set (to bedrock or the surface): needs cannot be estimated.\n\n");
@@ -7872,12 +8021,7 @@ namespace TunnelBoringMod
             var torches = bag.GetItemCount(ItemClass.GetItem("meleeToolTorch"));
             var ladders = LaddersIn(bag);
 
-            var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
-            var hatchItem = ItemClass.GetItem(HatchBlock);
-            if (hatchItem != null)
-            {
-                hatches += bag.GetItemCount(hatchItem);
-            }
+            var hatches = HatchesIn(bag);
 
             var steel = CountWithBundles(bag, ItemClass.GetItem("resourceForgedSteel"));
             var prof = BoreProfile.ForSize(size);
@@ -8290,12 +8434,41 @@ namespace TunnelBoringMod
             Tbm.Log.Out($"Job {job.Id}: waiting for carrier {job.CarrierId} to come back at {pos}: {loaded} of 9 chunks round it loaded, {meshes} with collision");
         }
 
-        /// <summary>A hatch item, else 5 forged iron. False, with nothing taken, if neither is there.</summary>
-        private static bool TakeHatch(Bag bag, ref bool changed)
+        /// <summary>Hatches this storage can supply: hatch items (manhole and wooden), plus wood at HatchWoodCost each and forged iron at HatchIronCost each (an estimate: ladders draw on the same wood and iron).</summary>
+        internal static int HatchesIn(Bag bag)
         {
-            var hatch = ItemClass.GetItem(HatchBlock);
-            if (hatch != null && bag.GetItemCount(hatch) >= 1 && Spend(bag, hatch, 1) == 1)
+            var n = CountWithBundles(bag, ItemClass.GetItem("resourceWood")) / HatchWoodCost + CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
+            foreach (var name in new[] { HatchBlock, HatchWoodBlock })
             {
+                var item = ItemClass.GetItem(name);
+                if (item != null)
+                {
+                    n += bag.GetItemCount(item);
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>The stages of a hatch, like the ladders: a manhole hatch item, a wooden hatch item, then wood for a wooden one, then forged iron for a manhole hatch. False, with nothing taken, if none is there.</summary>
+        private static bool TakeHatch(Bag bag, ref bool changed, out string block)
+        {
+            block = HatchBlock;
+            foreach (var name in new[] { HatchBlock, HatchWoodBlock })
+            {
+                var item = ItemClass.GetItem(name);
+                if (item != null && bag.GetItemCount(item) >= 1 && Spend(bag, item, 1) == 1)
+                {
+                    block = name;
+                    changed = true;
+                    return true;
+                }
+            }
+
+            var wood = ItemClass.GetItem("resourceWood");
+            if (wood != null && EnsureLoose(bag, wood, HatchWoodCost, ref changed) && Spend(bag, wood, HatchWoodCost) == HatchWoodCost)
+            {
+                block = HatchWoodBlock;
                 changed = true;
                 return true;
             }
@@ -8324,9 +8497,10 @@ namespace TunnelBoringMod
             }
 
             var changed = false;
-            if (TakeHatch(bag, ref changed))
+            if (TakeHatch(bag, ref changed, out var hatchName))
             {
                 job.HatchPaid = true;
+                job.HatchName = hatchName;
             }
             else
             {

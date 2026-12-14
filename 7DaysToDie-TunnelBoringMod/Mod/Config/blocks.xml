@@ -44,5 +44,36 @@
 			<property name="SortOrder1" value="S030"/>
 			<property name="SortOrder2" value="0902"/>
 		</block>
+		<!-- The same plate in cobblestone and in wood, so a lid is made of what paid for it. -->
+		<block name="tbmPlateCobble">
+			<property name="CustomIcon" value="shapePlate"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="tbmPlateDesc"/>
+			<property name="Material" value="Mcobblestone_shapes"/>
+			<property name="Shape" value="New"/>
+			<property name="Model" value="@:Shapes/plate.fbx"/>
+			<property name="Texture" value="328"/>
+			<property name="StabilityFull" value="true"/>
+			<property name="MaxDamage" value="500"/>
+			<drop event="Harvest" name="resourceRockSmall" count="8" tag="allHarvest,perkJunkMiner"/>
+			<drop event="Destroy" count="0"/>
+			<property name="SortOrder1" value="S030"/>
+			<property name="SortOrder2" value="0903"/>
+		</block>
+		<block name="tbmPlateWood">
+			<property name="CustomIcon" value="shapePlate"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="tbmPlateDesc"/>
+			<property name="Material" value="Mwood_shapes"/>
+			<property name="Shape" value="New"/>
+			<property name="Model" value="@:Shapes/plate.fbx"/>
+			<property name="Texture" value="241"/>
+			<property name="StabilityFull" value="true"/>
+			<property name="MaxDamage" value="250"/>
+			<drop event="Harvest" name="resourceWood" count="2" tag="allHarvest,perkJunkMiner"/>
+			<drop event="Destroy" count="0"/>
+			<property name="SortOrder1" value="S030"/>
+			<property name="SortOrder2" value="0904"/>
+		</block>
 	</append>
 </configs>
