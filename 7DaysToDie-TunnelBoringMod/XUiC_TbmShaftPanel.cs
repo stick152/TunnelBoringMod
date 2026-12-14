@@ -1065,7 +1065,15 @@ namespace TunnelBoringMod
         private string Live(out float progress)
         {
             progress = 0f;
-            return digger == null ? "" : BoringJobs.DescribeShaft(digger.Pos, out progress);
+            if (digger == null)
+            {
+                return "";
+            }
+
+            var text = BoringJobs.DescribeShaft(digger.Pos, out progress);
+            var world = GameManager.Instance?.World;
+            var rig = world != null && digger.EntityId != 0 && BoringJobs.RigButton(digger.Pos, digger.EntityId) == 0 ? world.GetEntity(digger.EntityId) : null;
+            return rig != null ? text + ". " + ShaftScan.Text(ShaftScan.Find(world, BoringJobs.ShaftAim(rig.position, rig.rotation.y))) : text;
         }
 
         public override bool GetBindingValueInternal(ref string value, string bindingName)

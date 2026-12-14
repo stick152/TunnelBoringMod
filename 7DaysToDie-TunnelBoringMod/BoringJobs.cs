@@ -245,11 +245,11 @@ namespace TunnelBoringMod
         private static readonly List<int> Finished = new List<int>();
         private const float SaveInterval = 15f;
         private const string SupportBlock = "terrStone";
-        private const string LiningBlock = "tbmLining";
+        internal const string LiningBlock = "tbmLining";
         private const int LiningPerCell = 1;       // lining material units per lined cell (a plate counts as one cell too)
-        private const string PlateBlock = "tbmPlate";
+        internal const string PlateBlock = "tbmPlate";
         private const string LadderBlock = "ladderSteel";
-        private const string HatchBlock = "manholeHatch";
+        internal const string HatchBlock = "manholeHatch";
         private static readonly string[] LadderKinds = { "ladderWood", "ladderMetal", "ladderSteel" }; // ladder items taken from storage, cheapest first
         private const int LadderWoodCost = 3;      // resourceWood for a wood ladder when no ladder item is in storage (the vanilla recipe)
         private const int LadderIronCost = 5;      // resourceForgedIron for a metal ladder when no ladder item or wood is left (the vanilla recipe)
@@ -1717,6 +1717,7 @@ namespace TunnelBoringMod
             };
             Jobs[job.Id] = job;
             UndoHistory.Begin(world, job);
+            Tbm.Log.Out("Job " + job.Id + ": " + ShaftScan.Text(ShaftScan.FindNow(world, ShaftAim(p, digger.rotation.y))));
             Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
             NotifyInfo(ownerEntityId, "Boring started: " + program + RigBonus.Roll(world, job, ShaftAim(p, digger.rotation.y)));
         }
@@ -3500,7 +3501,7 @@ namespace TunnelBoringMod
             rz = -fx;
         }
 
-        private static Vector3i ShaftCell(Vector3i center, int face, int l, int u, int y)
+        internal static Vector3i ShaftCell(Vector3i center, int face, int l, int u, int y)
         {
             int fx, fz, rx, rz;
             Basis(face, out fx, out fz, out rx, out rz);
@@ -4551,7 +4552,7 @@ namespace TunnelBoringMod
             return holes;
         }
 
-        private const string StakeBlock = "coneConstruction"; // marks the corners of an open, unfinished shaft (a vanilla construction cone: non-solid, nothing to lean on)
+        internal const string StakeBlock = "coneConstruction"; // marks the corners of an open, unfinished shaft (a vanilla construction cone: non-solid, nothing to lean on)
 
         /// <summary>The four corner columns of a shaft's 5 x 5 footprint.</summary>
         private static Vector3i[] StakeColumns(Vector3i centre)
@@ -7085,7 +7086,7 @@ namespace TunnelBoringMod
             return n.Contains(":ramp") || n.Contains(":wedge");
         }
 
-        private static bool IsLiningBlock(BlockValue bv)
+        internal static bool IsLiningBlock(BlockValue bv)
         {
             if (bv.isair)
             {
