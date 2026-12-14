@@ -4551,6 +4551,57 @@ namespace TunnelBoringMod
             return holes;
         }
 
+        private const string StakeBlock = "coneConstruction"; // marks the corners of an open, unfinished shaft (a vanilla construction cone: non-solid, nothing to lean on)
+
+        /// <summary>The four corner columns of a shaft's 5 x 5 footprint.</summary>
+        private static Vector3i[] StakeColumns(Vector3i centre)
+        {
+            return new[] { new Vector3i(centre.x - 2, 0, centre.z - 2), new Vector3i(centre.x + 2, 0, centre.z - 2), new Vector3i(centre.x - 2, 0, centre.z + 2), new Vector3i(centre.x + 2, 0, centre.z + 2) };
+        }
+
+        /// <summary>A dig-only run (no lining) leaves its hole open, so a stake stands on the ground at each corner of the footprint; any run that lines the shaft takes the stakes down first.</summary>
+        private static void MarkOrClearStakes(World world, BoreJob job, Vector3i centre, bool place)
+        {
+            var cone = Block.GetBlockValue(StakeBlock);
+            var changes = new List<BlockChangeInfo>();
+            foreach (var col in StakeColumns(centre))
+            {
+                if (world.GetChunkFromWorldPos(new Vector3i(col.x, centre.y, col.z)) == null)
+                {
+                    continue;
+                }
+
+                var ground = GroundTop(world, col.x, col.z);
+                if (place)
+                {
+                    var at = new Vector3i(col.x, ground + 1, col.z);
+                    var bv = world.GetBlock(at);
+                    if (!cone.isair && (bv.isair || !IsSolidGround(bv)) && bv.Block.GetBlockName() != StakeBlock)
+                    {
+                        changes.Add(new BlockChangeInfo(at, cone, MarchingCubes.DensityAir));
+                    }
+                }
+                else
+                {
+                    for (var y = ground - 1; y <= ground + 4; y++)
+                    {
+                        var at = new Vector3i(col.x, y, col.z);
+                        var bv = world.GetBlock(at);
+                        if (!bv.isair && bv.Block.GetBlockName() == StakeBlock)
+                        {
+                            changes.Add(new BlockChangeInfo(at, BlockValue.Air, MarchingCubes.DensityAir));
+                        }
+                    }
+                }
+            }
+
+            if (changes.Count > 0)
+            {
+                Apply(job, changes);
+                Tbm.Log.Out($"Job {job.Id}: {changes.Count} stake(s) {(place ? "put up round" : "taken down from")} the shaft at {centre}");
+            }
+        }
+
         /// <summary>
         /// Final pass for a shaft: concrete lining on the ring (bottom to top, so nothing is ever placed under a block
         /// that is already standing), a lined floor, and a lid with a hatch over the ladder. Open cells stay open.
@@ -4575,6 +4626,11 @@ namespace TunnelBoringMod
             }
 
             var center = job.ConsolePos;
+            if (job.MachineEntityId != 0)
+            {
+                MarkOrClearStakes(world, job, center, job.Lining == 0);
+            }
+
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             var order = new List<Vector3i>();
             var cube = LiningCube(job);
