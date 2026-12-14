@@ -970,13 +970,13 @@ namespace TunnelBoringMod
 
         private void OnClear()
         {
-            if (digger == null || !Confirmed("shclear", "clear the stopped program"))
+            if (digger == null || !Confirmed("shclear", "discard the stopped job (the pipe is drawn up, the hole stays as it is)"))
             {
                 return;
             }
 
             BoringService.RequestHalted(digger.Pos, Player, 0, 3);
-            status = "Clear requested.";
+            status = "Discard requested.";
             RefreshBindings();
         }
 
@@ -1133,6 +1133,11 @@ namespace TunnelBoringMod
                 case "tbmshhistnote":
                     value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host."
                         : histRows != null && histRows.Count == 0 ? "No work orders yet. Each START is one work order; UNDO takes the shaft back out." : "";
+                    return true;
+                case "tbmshbtn0":
+                case "tbmshbtn1":
+                case "tbmshbtn2":
+                    value = digger != null && BoringJobs.RigButton(digger.Pos, digger.EntityId) == bindingName[8] - '0' ? "true" : "false";
                     return true;
                 case "tbmshhas":
                     value = digger != null ? "true" : "false";

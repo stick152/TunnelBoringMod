@@ -474,10 +474,10 @@
 									<sprite depth="4" pos="10,-532" width="596" height="6" sprite="menu_empty" color="214,160,40,255" type="filled" fill="{tbmshprogress}" filldirection="horizontal" fillspritepad="true" visible="{tbmshhas}" />
 									<label depth="4" pos="10,-540" width="596" height="26" font_size="16" visible="{tbmshhas}" text="{tbmshcheck}" />
 									<rect name="grpShButtons" depth="3" pos="0,0" width="616" height="120" visible="{tbmshhas}">
-										<simplebutton name="btnShStart" depth="3" pos="10,-570" width="146" height="40" caption="START" font_size="24" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-										<simplebutton name="btnShStop" depth="3" pos="164,-570" width="146" height="40" caption="STOP" font_size="24" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-										<simplebutton name="btnShResume" depth="3" pos="318,-570" width="146" height="40" caption="RESUME" font_size="24" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
-										<simplebutton name="btnShClear" depth="3" pos="472,-570" width="134" height="40" caption="CLEAR" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<simplebutton name="btnShStart" depth="3" pos="10,-570" width="300" height="40" caption="START" font_size="24" visible="{tbmshbtn0}" defaultcolor="72,118,70,255" hovercolor="104,150,96,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<simplebutton name="btnShStop" depth="3" pos="10,-570" width="300" height="40" caption="STOP" font_size="24" visible="{tbmshbtn1}" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+										<simplebutton name="btnShResume" depth="3" pos="10,-570" width="300" height="40" caption="RESUME" font_size="24" visible="{tbmshbtn2}" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
+										<simplebutton name="btnShClear" depth="3" pos="318,-570" width="200" height="40" caption="DISCARD" font_size="24" visible="{tbmshbtn2}" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 									</rect>
 								</rect>
 		</tbmDiggerPanel>

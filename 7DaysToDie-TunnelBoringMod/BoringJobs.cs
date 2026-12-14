@@ -2112,6 +2112,33 @@ namespace TunnelBoringMod
             return line;
         }
 
+        /// <summary>Which button the shaft panel shows for the digger at this position: 0 Start (idle), 1 Stop (running or paused), 2 Resume and Discard (stopped or blocked).</summary>
+        public static int RigButton(Vector3i pos, int entityId = 0)
+        {
+            BoreJob job = null;
+            if (entityId != 0)
+            {
+                foreach (var j in Jobs.Values)
+                {
+                    if (j.MachineEntityId == entityId && j.ParentId == 0)
+                    {
+                        job = j;
+                    }
+                }
+            }
+            else
+            {
+                job = FindJob(pos, 0);
+            }
+
+            if (job == null || job.State == JobState.Done || job.State == JobState.Aborted)
+            {
+                return 0;
+            }
+
+            return Halted(job) ? 2 : 1;
+        }
+
         /// <summary>The job of the console block at exactly this position (a stand-alone digger's or a tunnel's shaft drill's), or null.</summary>
         public static BoreJob JobAtConsole(Vector3i pos)
         {
