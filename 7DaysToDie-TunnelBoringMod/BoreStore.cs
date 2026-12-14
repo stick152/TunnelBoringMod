@@ -74,6 +74,9 @@ namespace TunnelBoringMod
                         Field(sb, "cachey", j.CacheY);
                         Field(sb, "perfect", j.Perfect ? 1 : 0);
                         Field(sb, "pipe", j.PipeUsed);
+                        Field(sb, "refit", j.Refit ? 1 : 0);
+                        Field(sb, "refitface", j.RefitFace);
+                        Field(sb, "refitl", j.RefitLadderL);
                     }
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
@@ -233,6 +236,9 @@ namespace TunnelBoringMod
                     if (f.TryGetValue("cachey", out sv)) { job.CacheY = int.Parse(sv, Inv); }
                     if (f.TryGetValue("perfect", out sv)) { job.Perfect = sv == "1"; }
                     if (f.TryGetValue("pipe", out sv)) { job.PipeUsed = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("refit", out sv)) { job.Refit = int.Parse(sv, Inv) != 0; }
+                    if (f.TryGetValue("refitface", out sv)) { job.RefitFace = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("refitl", out sv)) { job.RefitLadderL = int.Parse(sv, Inv); }
                 }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }

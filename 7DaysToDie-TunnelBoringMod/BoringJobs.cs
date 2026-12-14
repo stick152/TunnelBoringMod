@@ -90,6 +90,9 @@ namespace TunnelBoringMod
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MachineEntityId;            // a deployable digger (EntityShaftDigger) that is the machine: it stays put, the job position (ConsolePos) is the drill head
         public int CacheY = int.MinValue;      // an entity job with a buried cache: the layer the drill head has to reach (int.MinValue = none)
+        public bool Refit;                     // an entity job on a shaft that was already dug: layers that are open already are walked past quickly, nothing is paid for them but the pipe
+        public int RefitFace = -1;             // the existing shaft's ladder wall, read by the scan (-1: not a refit)
+        public int RefitLadderL;               // and the ladder's column on it
         public int PipeUsed;                   // an entity job: lengths of drill pipe taken from the rig's storage so far (given back when the job ends)
         public bool Perfect;                   // an entity job placed within the tolerance of a marker's centre: it digs faster
         public Vector3i StartPos;              // an entity job: the first cell of its shaft (where the drill head started)
@@ -1647,6 +1650,37 @@ namespace TunnelBoringMod
             // The rig stands beside its hole: the shaft is dug RigShaftOffset metres straight ahead of it (the cell that contains that point), from the ground there.
             int sx, sz, side;
             ShaftCentre(p, digger.rotation.y, out sx, out sz, out side);
+
+            // A shaft that is already dug here: within snap reach the rig takes its centre (and refits it); closer than a footprint but out of reach, it must be moved.
+            var found = ShaftScan.FindNow(world, ShaftAim(p, digger.rotation.y));
+            var refit = false;
+            if (found != null)
+            {
+                if (found.Off <= ShaftScan.SnapReach)
+                {
+                    if (found.HasLid)
+                    {
+                        Notify(ownerEntityId, "The shaft here already has its lid on, so there is nothing to refit.");
+                        return;
+                    }
+
+                    if (found.Face < 0)
+                    {
+                        Notify(ownerEntityId, "A shaft stands here but its ladder was not found, so it cannot be refitted.");
+                        return;
+                    }
+
+                    sx = found.Cx;
+                    sz = found.Cz;
+                    refit = true;
+                }
+                else if (Math.Abs(found.Cx - sx) < 5 && Math.Abs(found.Cz - sz) < 5)
+                {
+                    Notify(ownerEntityId, "A shaft stands " + found.Off.ToString("0.0") + " m from the aim. Move the digger so the aim is within " + ShaftScan.SnapReach.ToString("0.0") + " m of its centre to refit it, or further away to dig a new one.");
+                    return;
+                }
+            }
+
             if (world.GetChunkFromWorldPos(new Vector3i(sx, home.y, sz)) == null)
             {
                 Notify(ownerEntityId, "The ground in front of the digger is not loaded.");
@@ -1679,6 +1713,11 @@ namespace TunnelBoringMod
             {
                 var seg0 = program.Segments[0];
                 var needLadders = seg0.Length > 0 ? seg0.Length : 1;
+                if (refit)
+                {
+                    needLadders = Math.Max(0, needLadders - found.Depth); // the existing ladder covers the dug part
+                }
+
                 var haveLadders = LaddersIn(digger.bag);
                 var needPipe = RigPipe.Needed(seg0.Length);
                 var havePipe = RigPipe.Held(digger.bag);
@@ -1708,6 +1747,9 @@ namespace TunnelBoringMod
                 HomePos = home,
                 StartPos = pos,
                 MachineEntityId = entityId,
+                Refit = refit,
+                RefitFace = refit ? found.Face : -1,
+                RefitLadderL = refit ? found.LadderL : 0,
                 Program = program,
                 Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), side * 90.0),
                 NextStep = Time.time,
@@ -1719,7 +1761,7 @@ namespace TunnelBoringMod
             UndoHistory.Begin(world, job);
             Tbm.Log.Out("Job " + job.Id + ": " + ShaftScan.Text(ShaftScan.FindNow(world, ShaftAim(p, digger.rotation.y))));
             Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
-            NotifyInfo(ownerEntityId, "Boring started: " + program + RigBonus.Roll(world, job, ShaftAim(p, digger.rotation.y)));
+            NotifyInfo(ownerEntityId, refit ? "Refitting the shaft found here (" + found.Depth + " m deep): " + program : "Boring started: " + program + RigBonus.Roll(world, job, ShaftAim(p, digger.rotation.y)));
         }
 
         /// <summary>The ground layer at a shaft's cell. An open hole has no ground in its middle, so the column scan would stop at the bottom of the hole (or 24 cells down); the ground just outside the ring is the surface: the lowest of the four cells 3 out, and the centre only if it is higher (a slope).</summary>
@@ -2454,6 +2496,10 @@ namespace TunnelBoringMod
 
                 job.NextStep = Time.time + StepSeconds(job);
                 Tick(world, job);
+                for (var more = 0; more < 24 && job.Refit && job.State == JobState.Running && string.IsNullOrEmpty(job.WaitingFor); more++)
+                {
+                    Tick(world, job); // the open layers of a refit go by without the drill's pace
+                }
                 if (job.State == JobState.Done || job.State == JobState.Blocked || job.State == JobState.Aborted)
                 {
                     if (!(job.State == JobState.Blocked && job.ParentId == 0))
@@ -2834,7 +2880,7 @@ namespace TunnelBoringMod
                 if (job.ManholeFace < 0)
                 {
                     // Square to the compass. An existing ladder next to us (a box we are continuing from) decides the side; else the tunnel heading, snapped.
-                    job.ManholeFace = DetectFace(world, pos, job.Walker.Yaw);
+                    job.ManholeFace = job.RefitFace >= 0 ? job.RefitFace : DetectFace(world, pos, job.Walker.Yaw);
                     var around = new Dictionary<string, int>(); // diagnostic: what the shaft cuts through (built blocks fall into it when their support is dug away)
                     for (var dy = -2; dy <= 8; dy++)
                     {
@@ -2853,6 +2899,10 @@ namespace TunnelBoringMod
                     var manSeg = job.Walker.SegIndex >= 0 && job.Walker.SegIndex < job.Program.Segments.Count ? job.Program.Segments[job.Walker.SegIndex] : null;
                     job.Lining = manSeg != null && manSeg.IsManhole && manSeg.ManLining >= 0 ? manSeg.ManLining : job.BaseLining;
                     job.LadderL = manSeg != null && manSeg.Levels.Exists(lv => lv.ExitOn(job.ManholeFace) != null) ? 1 : 0; // the ladder moves to the corner so it never stands in front of a doorway
+                    if (job.RefitFace >= 0)
+                    {
+                        job.LadderL = job.RefitLadderL; // a shaft that is already dug keeps the ladder where it is
+                    }
                 }
 
                 if (down && next.y < MinY)
@@ -3042,6 +3092,43 @@ namespace TunnelBoringMod
                 {
                     ClearWaiting(job);
                 }
+            }
+
+            if (job.Refit && manhole && down)
+            {
+                // A refit walks the head down through layers that are already open (air, or the existing ladder): nothing is dug, placed or paid for but the pipe.
+                var open = true;
+                foreach (var rc in cells)
+                {
+                    if (world.GetChunkFromWorldPos(rc) == null)
+                    {
+                        return; // chunk not loaded: wait
+                    }
+
+                    var rbv = world.GetBlock(rc);
+                    if (!rbv.isair && !rbv.Block.GetBlockName().StartsWith("ladder"))
+                    {
+                        open = false;
+                        break;
+                    }
+                }
+
+                if (open)
+                {
+                    job.ShaftLo = Math.Min(job.ShaftLo, Math.Min(pos.y, next.y));
+                    job.ShaftHi = Math.Max(job.ShaftHi, Math.Max(pos.y, next.y) + 2);
+                    job.ConsolePos = next;
+                    job.Pending = null;
+                    job.LadderPaidFor = null;
+                    job.LadderKinds.Clear();
+                    job.HasPrevStamp = true;
+                    job.Steps++;
+                    UndoHistory.AddTrail(world, job, next);
+                    return;
+                }
+
+                job.Refit = false; // the first layer that is still rock: from here the head digs as usual
+                Tbm.Log.Out($"Job {job.Id}: refit reaches rock at layer {next.y}, digging on");
             }
 
             if (manhole && job.ManholeFace >= 0 && job.LadderPaidFor != next)

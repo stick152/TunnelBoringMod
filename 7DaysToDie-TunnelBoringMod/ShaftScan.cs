@@ -25,6 +25,7 @@ namespace TunnelBoringMod
     /// </summary>
     internal static class ShaftScan
     {
+        public const float SnapReach = 1.0f;   // a rig whose aim is this close to a shaft's centre snaps to it; farther, it does not
         public const float SearchReach = 6f;   // how far from the point we look for a shaft at all
         private static Vector2 lastAim;
         private static float lastAt = -10f;

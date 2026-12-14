@@ -93,7 +93,7 @@ namespace TunnelBoringMod
             public Vector3 Rig;
             public float Yaw;
             public int Sx, Sz, GroundY;
-            public bool HasMarker, Used;
+            public bool HasMarker, Used, Snapped;
             public float Cx, Cz, Off;
         }
 
@@ -138,6 +138,14 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                var near = ShaftScan.Find(world, BoringJobs.ShaftAim(pos, me.rotation.y));
+                if (near != null && near.Off <= ShaftScan.SnapReach)
+                {
+                    p.Sx = near.Cx; // the rig snaps to the shaft that is already there
+                    p.Sz = near.Cz;
+                    p.Snapped = true;
+                }
+
                 p.GroundY = BoringJobs.ShaftSurface(world, p.Sx, p.Sz, (int)p.Rig.y);
                 list.Add(p);
                 Why("drawing: shaft cell " + p.Sx + "," + p.Sz + ", marker " + (p.HasMarker ? p.Off.ToString("0.0") + " m" : "none"));
@@ -153,7 +161,7 @@ namespace TunnelBoringMod
             var off = Origin.position;
             var y = p.GroundY + 1.06f - off.y;
             var perfect = p.HasMarker && !p.Used && p.Off <= SurveyStations.CacheTolerance;
-            var col = perfect ? new Color(0.2f, 0.9f, 0.3f) : new Color(1f, 0.75f, 0.1f);
+            var col = p.Snapped ? new Color(0.3f, 0.8f, 1f) : perfect ? new Color(0.2f, 0.9f, 0.3f) : new Color(1f, 0.75f, 0.1f);
             var aim = BoringJobs.ShaftAim(p.Rig, p.Yaw);
             var cx = aim.x - off.x; // the exact aim point, which is what the bonus measures
             var cz = aim.y - off.z;
