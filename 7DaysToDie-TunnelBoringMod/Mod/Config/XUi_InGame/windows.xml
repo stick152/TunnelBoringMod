@@ -278,6 +278,10 @@
 					<combobox depth="4" name="cbxStRadius" pos="176,-177" width="460" height="28" type="ComboBoxInt" value_min="4" value_max="64" value_increment="2" value_wrap="false" />
 					<label depth="4" pos="0,-208" width="170" height="28" font_size="19" text="Station overlap" />
 					<combobox depth="4" name="cbxStOverlap" pos="176,-207" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="90" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-238" width="170" height="28" font_size="19" text="Cache chance" />
+					<combobox depth="4" name="cbxStCache" pos="176,-237" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-268" width="170" height="28" font_size="19" text="Perfect within" />
+					<combobox depth="4" name="cbxStTolerance" pos="176,-267" width="460" height="28" type="ComboBoxInt" value_min="2" value_max="50" value_increment="1" value_wrap="false" />
 				</rect>
 			</rect>
 		</window>

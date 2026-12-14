@@ -32,6 +32,8 @@ namespace TunnelBoringMod
             host.Setting("cbxLanes", v => v + (v == 1 ? " lane" : " lanes") + " each side of the line (" + (2 * v) + " passes)", () => Survey.SideLanes, v => Survey.SideLanes = Mathf.Clamp(v, 1, 4));
             host.Setting("cbxStRadius", v => v + " m round each station", () => SurveyStations.Radius, v => SurveyStations.Radius = v);
             host.Setting("cbxStOverlap", v => v + "% of a disc read twice (stations " + GateMath.StationSpacing(SurveyStations.Radius, v / 100f).ToString("0") + " m apart)", () => Mathf.RoundToInt(SurveyStations.Overlap * 100f), v => SurveyStations.Overlap = v / 100f);
+            host.Setting("cbxStCache", v => v == 0 ? "off: no buried cache for a perfect placement" : v + "% chance of a buried cache on a perfect placement", () => SurveyStations.CachePercent, v => SurveyStations.CachePercent = v);
+            host.Setting("cbxStTolerance", v => "within " + (v / 10f).ToString("0.0") + " m of a marker's centre", () => Mathf.RoundToInt(SurveyStations.CacheTolerance * 10f), v => SurveyStations.CacheTolerance = v / 10f);
             btnOre = (XUiC_SimpleButton)host.Controller.GetChildById("btnOre");
 
             surveyRows = new RowList(host.Controller, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
