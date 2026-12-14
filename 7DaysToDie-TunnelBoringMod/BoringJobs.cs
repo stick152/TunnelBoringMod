@@ -1653,23 +1653,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            // An open hole from an earlier run has no ground in its middle, so the column scan would stop at the bottom of the hole (or 24 cells down) and the new run would start underground.
-            // The ground just outside the shaft's ring is the surface: take the lowest of the four, and the centre only if it is higher (a slope).
-            var surface = GroundTop(world, sx, sz);
-            var rim = int.MaxValue;
-            foreach (var d in new[] { new Vector2Int(3, 0), new Vector2Int(-3, 0), new Vector2Int(0, 3), new Vector2Int(0, -3) })
-            {
-                if (world.GetChunkFromWorldPos(new Vector3i(sx + d.x, home.y, sz + d.y)) != null)
-                {
-                    rim = Math.Min(rim, GroundTop(world, sx + d.x, sz + d.y));
-                }
-            }
-
-            if (rim != int.MaxValue && rim > surface)
-            {
-                surface = rim;
-            }
-
+            var surface = ShaftSurface(world, sx, sz, home.y);
             var pos = new Vector3i(sx, surface + 1, sz);
             var already = FindJob(home, 0);
             if (already != null)
@@ -1735,6 +1719,22 @@ namespace TunnelBoringMod
             UndoHistory.Begin(world, job);
             Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
             NotifyInfo(ownerEntityId, "Boring started: " + program + RigBonus.Roll(world, job, ShaftAim(p, digger.rotation.y)));
+        }
+
+        /// <summary>The ground layer at a shaft's cell. An open hole has no ground in its middle, so the column scan would stop at the bottom of the hole (or 24 cells down); the ground just outside the ring is the surface: the lowest of the four cells 3 out, and the centre only if it is higher (a slope).</summary>
+        internal static int ShaftSurface(World world, int sx, int sz, int y)
+        {
+            var surface = GroundTop(world, sx, sz);
+            var rim = int.MaxValue;
+            foreach (var d in new[] { new Vector2Int(3, 0), new Vector2Int(-3, 0), new Vector2Int(0, 3), new Vector2Int(0, -3) })
+            {
+                if (world.GetChunkFromWorldPos(new Vector3i(sx + d.x, y, sz + d.y)) != null)
+                {
+                    rim = Math.Min(rim, GroundTop(world, sx + d.x, sz + d.y));
+                }
+            }
+
+            return rim != int.MaxValue && rim > surface ? rim : surface;
         }
 
         /// <summary>The cell the shaft of a rig standing at this position and facing this way is centred on, and the compass side it faces (0 N, 1 E, 2 S, 3 W).</summary>
@@ -4610,15 +4610,43 @@ namespace TunnelBoringMod
 
             // One continuous ladder up the middle of the back wall, including layers the machine did not dig itself
             // (the tunnel level at the start of a shaft, or a box we are continuing from).
+            // A deployable digger pays for the ladders it fills in here from its storage (a ladder item, wood or iron); the carrier's shafts get them free as before.
             var ladder = Block.GetBlockValue(LadderBlock);
             ladder.rotation = LadderRot(face);
+            var gapBag = job.MachineEntityId != 0 ? SupplyBag(world, job, out var gapVehicle) : null;
+            var gapsFilled = 0;
+            var gapsLeft = 0;
             for (var y = lo; y <= top; y++)
             {
                 var lc = ShaftCell(center, face, job.LadderL, 1, y);
                 if (y >= 1 && !ladderGaps.Contains(y) && world.GetChunkFromWorldPos(lc) != null && (world.GetBlock(lc).isair || changes.ContainsKey(lc)))
                 {
+                    var gapLadder = ladder;
+                    if (gapBag != null)
+                    {
+                        var paid = TakeLadders(gapBag, 1, out _);
+                        if (paid == null)
+                        {
+                            gapsLeft++;
+                            continue; // storage is out of ladders: this cell stays open
+                        }
+
+                        gapLadder = Block.GetBlockValue(paid[0]);
+                        gapLadder.rotation = LadderRot(face);
+                        gapsFilled++;
+                    }
+
                     order.Add(lc);
-                    changes[lc] = new BlockChangeInfo(lc, ladder, MarchingCubes.DensityAir);
+                    changes[lc] = new BlockChangeInfo(lc, gapLadder, MarchingCubes.DensityAir);
+                }
+            }
+
+            if (gapBag != null && (gapsFilled > 0 || gapsLeft > 0))
+            {
+                Tbm.Log.Out($"Job {job.Id}: {gapsFilled} ladder gap(s) filled from the digger's storage, {gapsLeft} left open for want of ladders");
+                if (gapsLeft > 0)
+                {
+                    AddEvent("Job " + job.Id + ": " + gapsLeft + " ladder cell(s) left open, the digger's storage ran out of ladders");
                 }
             }
 

@@ -138,7 +138,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                p.GroundY = BoringJobs.GroundTop(world, p.Sx, p.Sz);
+                p.GroundY = BoringJobs.ShaftSurface(world, p.Sx, p.Sz, (int)p.Rig.y);
                 list.Add(p);
                 Why("drawing: shaft cell " + p.Sx + "," + p.Sz + ", marker " + (p.HasMarker ? p.Off.ToString("0.0") + " m" : "none"));
                 break;
