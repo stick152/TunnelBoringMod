@@ -90,6 +90,7 @@ namespace TunnelBoringMod
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MachineEntityId;            // a deployable digger (EntityShaftDigger) that is the machine: it stays put, the job position (ConsolePos) is the drill head
         public int CacheY = int.MinValue;      // an entity job with a buried cache: the layer the drill head has to reach (int.MinValue = none)
+        public int PipeUsed;                   // an entity job: lengths of drill pipe taken from the rig's storage so far (given back when the job ends)
         public bool Perfect;                   // an entity job placed within the tolerance of a marker's centre: it digs faster
         public Vector3i StartPos;              // an entity job: the first cell of its shaft (where the drill head started)
         public Vector3i HomePos;               // where that digger stands (its cell); the job is found by this, since ConsolePos moves
@@ -251,6 +252,7 @@ namespace TunnelBoringMod
         private const string HatchBlock = "manholeHatch";
         private static readonly string[] LadderKinds = { "ladderWood", "ladderMetal", "ladderSteel" }; // ladder items taken from storage, cheapest first
         private const int LadderWoodCost = 3;      // resourceWood for a wood ladder when no ladder item is in storage (the vanilla recipe)
+        private const int LadderIronCost = 5;      // resourceForgedIron for a metal ladder when no ladder item or wood is left (the vanilla recipe)
         private const int HatchIronCost = 5;       // resourceForgedIron for a manhole hatch when none is in storage (its vanilla repair cost; vanilla has no recipe)
         public static int LadderRotation = 0; // calibrate in game with "tbm ladder <n>"
         public static int PlateRotation = 0;  // 0 = plate lies on the bottom face of its cell (the vanilla default); calibrate with "tbm plate <0..23>"
@@ -1651,7 +1653,24 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var pos = new Vector3i(sx, GroundTop(world, sx, sz) + 1, sz);
+            // An open hole from an earlier run has no ground in its middle, so the column scan would stop at the bottom of the hole (or 24 cells down) and the new run would start underground.
+            // The ground just outside the shaft's ring is the surface: take the lowest of the four, and the centre only if it is higher (a slope).
+            var surface = GroundTop(world, sx, sz);
+            var rim = int.MaxValue;
+            foreach (var d in new[] { new Vector2Int(3, 0), new Vector2Int(-3, 0), new Vector2Int(0, 3), new Vector2Int(0, -3) })
+            {
+                if (world.GetChunkFromWorldPos(new Vector3i(sx + d.x, home.y, sz + d.y)) != null)
+                {
+                    rim = Math.Min(rim, GroundTop(world, sx + d.x, sz + d.y));
+                }
+            }
+
+            if (rim != int.MaxValue && rim > surface)
+            {
+                surface = rim;
+            }
+
+            var pos = new Vector3i(sx, surface + 1, sz);
             var already = FindJob(home, 0);
             if (already != null)
             {
@@ -1661,6 +1680,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                RigPipe.Return(world, already);
                 Jobs.Remove(already.Id); // a stopped program is replaced by the new one
             }
 
@@ -1676,9 +1696,22 @@ namespace TunnelBoringMod
                 var seg0 = program.Segments[0];
                 var needLadders = seg0.Length > 0 ? seg0.Length : 1;
                 var haveLadders = LaddersIn(digger.bag);
+                var needPipe = RigPipe.Needed(seg0.Length);
+                var havePipe = RigPipe.Held(digger.bag);
+                var lacks = new List<string>();
                 if (haveLadders < needLadders)
                 {
-                    Notify(ownerEntityId, "The digger's storage holds " + haveLadders + " of the " + needLadders + " ladders this shaft needs (a ladder item, or " + LadderWoodCost + " wood each). Open its Storage and add ladders or wood.");
+                    lacks.Add(haveLadders + " of the " + needLadders + " ladders (a ladder item, " + LadderWoodCost + " wood or " + LadderIronCost + " forged iron each)");
+                }
+
+                if (havePipe < needPipe)
+                {
+                    lacks.Add(havePipe + " of the " + needPipe + " lengths of metal pipe");
+                }
+
+                if (lacks.Count > 0)
+                {
+                    Notify(ownerEntityId, "The digger's storage holds " + string.Join(" and ", lacks.ToArray()) + " this shaft needs. Open its Storage and add them.");
                     return;
                 }
             }
@@ -2223,6 +2256,11 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (job.MachineEntityId != 0 && GameManager.Instance?.World != null)
+            {
+                RigPipe.Return(GameManager.Instance.World, job);
+            }
+
             Jobs.Remove(job.Id);
             AddEvent("Job " + job.Id + " cleared by player after " + job.Steps + " m");
             Tbm.Log.Out($"Job {job.Id} cleared by player");
@@ -2257,6 +2295,11 @@ namespace TunnelBoringMod
 
             if (job.ParentId != 0 || job.State == JobState.Stopped || job.State == JobState.Blocked)
             {
+                if (job.MachineEntityId != 0 && GameManager.Instance?.World != null)
+                {
+                    RigPipe.Return(GameManager.Instance.World, job); // clearing a stopped rig job draws its pipe up
+                }
+
                 Jobs.Remove(job.Id);
             }
             else
@@ -2267,10 +2310,15 @@ namespace TunnelBoringMod
                 job.WaitForId = 0;
             }
 
-            RemoveShaftMachine(job);
-            if (job.ManholeFace >= 0)
+            // A deployable rig's stopped job stays as it is, so Resume carries on: the hole stays open with the pipe in it and no lid, floor or ladder pass is built
+            // (that is the job's end; FinishShaft would also reset the shaft's state and break the resume). Clearing it leaves the open hole as it is.
+            if (job.MachineEntityId == 0)
             {
-                FinishShaft(job);
+                RemoveShaftMachine(job);
+                if (job.ManholeFace >= 0)
+                {
+                    FinishShaft(job);
+                }
             }
 
             foreach (var child in new List<BoreJob>(Jobs.Values))
@@ -2554,6 +2602,11 @@ namespace TunnelBoringMod
 
         private static void Finish(BoreJob job, JobState state, string reason)
         {
+            if (job.MachineEntityId != 0 && GameManager.Instance?.World != null)
+            {
+                RigPipe.Return(GameManager.Instance.World, job); // the pipe is drawn up again
+            }
+
             if (job.ParentId == 0)
             {
                 UndoHistory.Close(job.Id, state + ": " + reason);
@@ -2948,6 +3001,21 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (job.MachineEntityId != 0)
+            {
+                // one length of drill pipe for each metre the head is from where it started
+                if (!RigPipe.Pay(world, job, Math.Abs(next.y - job.StartPos.y)))
+                {
+                    WaitFor(job, "drill pipe (metal pipe)");
+                    return;
+                }
+
+                if (job.WaitingFor.StartsWith("drill pipe"))
+                {
+                    ClearWaiting(job);
+                }
+            }
+
             if (manhole && job.ManholeFace >= 0 && job.LadderPaidFor != next)
             {
                 var ladderCells = 0;
@@ -2973,7 +3041,7 @@ namespace TunnelBoringMod
 
                         if (paidKinds == null)
                         {
-                            WaitFor(job, "ladders (or " + LadderWoodCost + " wood each)");
+                            WaitFor(job, "ladders (or " + LadderWoodCost + " wood or " + LadderIronCost + " forged iron each)");
                             return;
                         }
 
@@ -7179,15 +7247,7 @@ namespace TunnelBoringMod
                 sb.Append(Light(torches, need, known)).Append("  Torches: ").Append(torches).Append(known ? " of ~" + need : "").Append("\n");
             }
 
-            var ladders = wood / LadderWoodCost;
-            foreach (var name in LadderKinds)
-            {
-                var item = ItemClass.GetItem(name);
-                if (item != null)
-                {
-                    ladders += bag.GetItemCount(item);
-                }
-            }
+            var ladders = LaddersIn(bag);
 
             var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
             var hatchItem = ItemClass.GetItem(HatchBlock);
@@ -7223,10 +7283,10 @@ namespace TunnelBoringMod
         /// doors its exits ask for, each against what <paramref name="bag"/> holds. A shaft with no depth of its own (to bedrock or the surface) has an
         /// unknown need, so the lights only show empty or stocked. Hallway lining and door materials are not counted.
         /// </summary>
-        /// <summary>Ladders this storage can supply: ladder items plus wood at LadderWoodCost each.</summary>
+        /// <summary>Ladders this storage can supply: ladder items, plus wood at LadderWoodCost each and forged iron at LadderIronCost each.</summary>
         private static long LaddersIn(Bag bag)
         {
-            var ladders = CountWithBundles(bag, ItemClass.GetItem("resourceWood")) / LadderWoodCost;
+            var ladders = CountWithBundles(bag, ItemClass.GetItem("resourceWood")) / LadderWoodCost + CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / LadderIronCost;
             foreach (var name in LadderKinds)
             {
                 var item = ItemClass.GetItem(name);
@@ -7239,7 +7299,7 @@ namespace TunnelBoringMod
             return ladders;
         }
 
-        public static string ShaftSupplies(Bag bag, BoreProgram prog, int lining, string source = "your backpack")
+        public static string ShaftSupplies(Bag bag, BoreProgram prog, int lining, string source = "your backpack", bool pipe = false)
         {
             if (bag == null)
             {
@@ -7250,15 +7310,7 @@ namespace TunnelBoringMod
             var known = seg != null && seg.Length > 0;
             var metres = known ? seg.Length : 0;
             var wood = CountWithBundles(bag, ItemClass.GetItem("resourceWood"));
-            var ladders = wood / LadderWoodCost;
-            foreach (var name in LadderKinds)
-            {
-                var item = ItemClass.GetItem(name);
-                if (item != null)
-                {
-                    ladders += bag.GetItemCount(item);
-                }
-            }
+            var ladders = LaddersIn(bag);
 
             var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
             var hatchItem = ItemClass.GetItem(HatchBlock);
@@ -7271,6 +7323,13 @@ namespace TunnelBoringMod
             sb.Append(known ? "Need is estimated for a shaft " + metres + " m deep.\n\n" : "No depth set (to bedrock or the surface): needs cannot be estimated.\n\n");
             sb.Append(Light(ladders, metres, known)).Append("  Ladders: ").Append(ladders).Append(known ? " of ~" + metres : "").Append("\n");
             sb.Append(Light(hatches, 1, true)).Append("  Hatches: ").Append(hatches).Append(" of 1\n");
+            if (pipe)
+            {
+                var pipes = RigPipe.Held(bag);
+                var pipeNeed = RigPipe.Needed(metres);
+                sb.Append(Light(pipes, pipeNeed, known)).Append("  Metal pipe: ").Append(pipes).Append(known ? " of " + pipeNeed : "").Append("\n");
+            }
+
             var torchItem = ItemClass.GetItem("meleeToolTorch");
             var torches = torchItem != null ? CountWithBundles(bag, torchItem) : 0;
             var torchNeed = (seg != null ? seg.Levels.Count : 0) + 1; // one per level and one under the hatch
@@ -7320,15 +7379,7 @@ namespace TunnelBoringMod
             var woodItem = ItemClass.GetItem("resourceWood");
             var wood = CountWithBundles(bag, woodItem);
             var torches = bag.GetItemCount(ItemClass.GetItem("meleeToolTorch"));
-            var ladders = wood / LadderWoodCost;
-            foreach (var name in LadderKinds)
-            {
-                var item = ItemClass.GetItem(name);
-                if (item != null)
-                {
-                    ladders += bag.GetItemCount(item);
-                }
-            }
+            var ladders = LaddersIn(bag);
 
             var hatches = CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / HatchIronCost;
             var hatchItem = ItemClass.GetItem(HatchBlock);
@@ -7662,12 +7713,13 @@ namespace TunnelBoringMod
         private static List<string> TakeLadders(Bag bag, int count, out bool changed)
         {
             changed = false;
-            var taken = new List<KeyValuePair<string, bool>>(); // ladder block name, made from raw wood
+            var taken = new List<KeyValuePair<string, string>>(); // ladder block name, the raw material it was made from (null for a ladder item)
             var wood = ItemClass.GetItem("resourceWood");
+            var iron = ItemClass.GetItem("resourceForgedIron");
             for (var i = 0; i < count; i++)
             {
                 string kind = null;
-                var fromWood = false;
+                string raw = null;
                 foreach (var name in LadderKinds)
                 {
                     var item = ItemClass.GetItem(name);
@@ -7681,21 +7733,28 @@ namespace TunnelBoringMod
                 if (kind == null && EnsureLoose(bag, wood, LadderWoodCost, ref changed) && Spend(bag, wood, LadderWoodCost) == LadderWoodCost)
                 {
                     kind = "ladderWood";
-                    fromWood = true;
+                    raw = "resourceWood";
+                }
+
+                if (kind == null && iron != null && EnsureLoose(bag, iron, LadderIronCost, ref changed) && Spend(bag, iron, LadderIronCost) == LadderIronCost)
+                {
+                    kind = "ladderMetal";
+                    raw = "resourceForgedIron";
                 }
 
                 if (kind == null)
                 {
                     foreach (var t in taken)
                     {
-                        bag.AddItem(t.Value ? new ItemStack(wood.Clone(), LadderWoodCost) : new ItemStack(ItemClass.GetItem(t.Key).Clone(), 1));
-                        UndoHistory.Record(t.Value ? wood.ItemClass.Name : t.Key, t.Value ? -LadderWoodCost : -1);
+                        var rawCost = t.Value == "resourceWood" ? LadderWoodCost : LadderIronCost;
+                        bag.AddItem(t.Value != null ? new ItemStack(ItemClass.GetItem(t.Value).Clone(), rawCost) : new ItemStack(ItemClass.GetItem(t.Key).Clone(), 1));
+                        UndoHistory.Record(t.Value ?? t.Key, t.Value != null ? -rawCost : -1);
                     }
 
                     return null;
                 }
 
-                taken.Add(new KeyValuePair<string, bool>(kind, fromWood));
+                taken.Add(new KeyValuePair<string, string>(kind, raw));
                 changed = true;
             }
 
