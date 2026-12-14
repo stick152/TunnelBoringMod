@@ -89,6 +89,8 @@ namespace TunnelBoringMod
         public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MachineEntityId;            // a deployable digger (EntityShaftDigger) that is the machine: it stays put, the job position (ConsolePos) is the drill head
+        public int CacheY = int.MinValue;      // an entity job with a buried cache: the layer the drill head has to reach (int.MinValue = none)
+        public bool Perfect;                   // an entity job placed within the tolerance of a marker's centre: it digs faster
         public Vector3i StartPos;              // an entity job: the first cell of its shaft (where the drill head started)
         public Vector3i HomePos;               // where that digger stands (its cell); the job is found by this, since ConsolePos moves
         public Vector3i Anchor { get { return MachineEntityId != 0 ? HomePos : ConsolePos; } }
@@ -166,7 +168,8 @@ namespace TunnelBoringMod
         private static float StepSeconds(BoreJob job)
         {
             int percent;
-            return StepInterval * 100f / (CarrierSpeed.TryGetValue(RootOf(job).CarrierId, out percent) ? percent : 100);
+            var root = RootOf(job);
+            return StepInterval * 100f / ((CarrierSpeed.TryGetValue(root.CarrierId, out percent) ? percent : 100) + (root.Perfect ? RigBonus.SpeedPercent : 0));
         }
         private const int MinY = 3;                  // stay clear of the bedrock layer
         /// <summary>Jobs keep running with no player near (the "Carriers work while you are away" setting): each running job holds a chunk observer at its machine, which keeps the chunks round it loaded, and counts as near.</summary>
@@ -1639,10 +1642,9 @@ namespace TunnelBoringMod
 
             var p = digger.position;
             var home = new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + 0.2f), Mathf.FloorToInt(p.z));
-            // The rig stands beside its hole: the shaft is dug RigShaftOffset cells in front of it (its facing, snapped to a compass side), from the ground there.
-            var side = ((Mathf.RoundToInt(digger.rotation.y / 90f) % 4) + 4) % 4;
-            var sx = home.x + (side == 1 ? RigShaftOffset : side == 3 ? -RigShaftOffset : 0);
-            var sz = home.z + (side == 0 ? RigShaftOffset : side == 2 ? -RigShaftOffset : 0);
+            // The rig stands beside its hole: the shaft is dug RigShaftOffset metres straight ahead of it (the cell that contains that point), from the ground there.
+            int sx, sz, side;
+            ShaftCentre(p, digger.rotation.y, out sx, out sz, out side);
             if (world.GetChunkFromWorldPos(new Vector3i(sx, home.y, sz)) == null)
             {
                 Notify(ownerEntityId, "The ground in front of the digger is not loaded.");
@@ -1686,10 +1688,26 @@ namespace TunnelBoringMod
             Jobs[job.Id] = job;
             UndoHistory.Begin(world, job);
             Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
-            NotifyInfo(ownerEntityId, "Boring started: " + program);
+            NotifyInfo(ownerEntityId, "Boring started: " + program + RigBonus.Roll(world, job, ShaftAim(p, digger.rotation.y)));
         }
 
-        private const int RigShaftOffset = 4; // cells from the rig to the centre of its shaft (the shaft's ring reaches 2 out, so 3 would touch the rig)
+        /// <summary>The cell the shaft of a rig standing at this position and facing this way is centred on, and the compass side it faces (0 N, 1 E, 2 S, 3 W).</summary>
+        public static void ShaftCentre(Vector3 rig, float rotY, out int sx, out int sz, out int side)
+        {
+            side = ((Mathf.RoundToInt(rotY / 90f) % 4) + 4) % 4;
+            var aim = ShaftAim(rig, rotY);
+            sx = Mathf.FloorToInt(aim.x);
+            sz = Mathf.FloorToInt(aim.y);
+        }
+
+        /// <summary>The exact point (x, z) the rig aims its shaft at: RigShaftOffset metres straight ahead of it, no snapping. The shaft is dug in the cell that contains it; the placement bonus measures from the point itself.</summary>
+        public static Vector2 ShaftAim(Vector3 rig, float rotY)
+        {
+            var a = rotY * Mathf.Deg2Rad;
+            return new Vector2(rig.x + Mathf.Sin(a) * RigShaftOffset, rig.z + Mathf.Cos(a) * RigShaftOffset);
+        }
+
+        private const float RigShaftOffset = 4.5f; // metres from the rig to the centre of its shaft (the shaft's ring reaches 2 out; 4.5 keeps it clear of the rig even on a diagonal)
 
         /// <summary>A deployable digger's job puts the cap on only when the dig is done (the drill pipe hangs through the hole until then): true while it still has to be built this tick.</summary>
         private static bool CapAtEnd(World world, BoreJob job)
@@ -3325,6 +3343,11 @@ namespace TunnelBoringMod
             Apply(job, list);
 
             job.ConsolePos = next;
+            if (job.MachineEntityId != 0)
+            {
+                RigBonus.Reached(world, job);
+            }
+
             job.Pending = null;
             job.LadderPaidFor = null;
             job.LadderKinds.Clear();
@@ -3517,7 +3540,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Layer of the topmost solid ground block in a column (skipping grass, plants, trees on top).</summary>
-        private static int GroundTop(World world, int x, int z)
+        internal static int GroundTop(World world, int x, int z)
         {
             var y = world.GetHeight(x, z);
             for (var n = 0; n < 24 && y > 1; n++, y--)
@@ -7752,7 +7775,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A routine message (started, resumed, undone, slope ended): left out when the messages setting is "problems only".</summary>
-        private static void NotifyInfo(int entityId, string text)
+        internal static void NotifyInfo(int entityId, string text)
         {
             GlobalSettings.EnsureLoaded();
             if (!GlobalSettings.ProblemsOnly)

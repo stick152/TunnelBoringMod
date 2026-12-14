@@ -49,7 +49,9 @@ namespace TunnelBoringMod
 
             var input = player.playerInput;
             var binding = input.Activate.GetBindingXuiMarkupString() + input.PermanentActions.Activate.GetBindingXuiMarkupString();
-            return string.Format(Localization.Get("tbmShaftDiggerPrompt"), binding, Localization.Get("tbmShaftDiggerUnit"));
+            var text = string.Format(Localization.Get("tbmShaftDiggerPrompt"), binding, Localization.Get("tbmShaftDiggerUnit"));
+            var placed = RigBonus.Text(position, rotation.y);
+            return placed.Length > 0 ? text + " (" + placed + ")" : text;
         }
 
         public override void OnAddedToWorld()

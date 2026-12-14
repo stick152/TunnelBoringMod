@@ -463,9 +463,13 @@ namespace TunnelBoringMod
                             {
                                 SurveyStations.CacheTolerance = v;
                             }
+                            else if (_params[wi].ToLowerInvariant() == "rigspeed")
+                            {
+                                RigBonus.SpeedPercent = (int)v;
+                            }
                         }
 
-                        Say("Survey stations read " + SurveyStations.Radius + " m round; along a lane they stand at most " + SurveyStations.Spacing.ToString("0.#") + " m apart (" + (int)(SurveyStations.Overlap * 100f) + "% of a disc read twice). Placement bonus: a station within " + SurveyStations.CacheTolerance.ToString("0.0") + " m of its marker's centre has a " + SurveyStations.CachePercent + "% chance of a buried cache. Usage: tbm survey stations [radius 4-64] [overlap 0-0.9] [cache 0-100] [tolerance 0.2-5]. Applies to the next SURVEY (the markers) and the next read.");
+                        Say("Survey stations read " + SurveyStations.Radius + " m round; along a lane they stand at most " + SurveyStations.Spacing.ToString("0.#") + " m apart (" + (int)(SurveyStations.Overlap * 100f) + "% of a disc read twice). Placement bonus: a station within " + SurveyStations.CacheTolerance.ToString("0.0") + " m of its marker's centre has a " + SurveyStations.CachePercent + "% chance of a buried cache. Usage: tbm survey stations [radius 4-64] [overlap 0-0.9] [cache 0-100] [tolerance 0.2-5] [rigspeed 0-200]. A perfectly placed shaft rig digs " + RigBonus.SpeedPercent + "% faster. Applies to the next SURVEY (the markers) and the next read.");
                         return;
                     }
                     else if (what2 == "blur" && (arg2 == "on" || arg2 == "off"))

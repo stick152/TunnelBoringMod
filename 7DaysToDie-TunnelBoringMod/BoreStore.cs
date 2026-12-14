@@ -71,6 +71,8 @@ namespace TunnelBoringMod
                         Field(sb, "stx", j.StartPos.x);
                         Field(sb, "sty", j.StartPos.y);
                         Field(sb, "stz", j.StartPos.z);
+                        Field(sb, "cachey", j.CacheY);
+                        Field(sb, "perfect", j.Perfect ? 1 : 0);
                     }
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
@@ -227,6 +229,8 @@ namespace TunnelBoringMod
                     if (f.TryGetValue("sty", out sv)) { sy = int.Parse(sv, Inv); }
                     if (f.TryGetValue("stz", out sv)) { sz = int.Parse(sv, Inv); }
                     job.StartPos = new Vector3i(sx, sy, sz);
+                    if (f.TryGetValue("cachey", out sv)) { job.CacheY = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("perfect", out sv)) { job.Perfect = sv == "1"; }
                 }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }

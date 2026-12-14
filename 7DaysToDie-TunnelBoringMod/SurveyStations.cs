@@ -186,11 +186,11 @@ namespace TunnelBoringMod
         /// to the read's message ("" when the station is not at a spot or the bonus is off). A placement outside the tolerance is told how far out and does not use up the spot's roll.
         /// </summary>
         /// <summary>The marker spot a station at this position belongs to: its number, and the distance from the spot's centre (where the marker stands now, else the spot on the line). -1 when no spot is near.</summary>
-        private static int SpotAt(Plan plan, Vector3 at, out float cx, out float cz, out float off, out IList<GateMath.Spot> spots)
+        internal static int SpotAt(Plan plan, Vector3 at, out float cx, out float cz, out float off, out IList<GateMath.Spot> spots, bool anyDistance = false)
         {
             spots = GateMath.StationSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.End.x + 0.5f, plan.End.z + 0.5f, Spacing);
             float d;
-            var index = PlacementBonus.Nearest(spots, at.x, at.z, Mathf.Max(Spacing / 2f, 4f), out d);
+            var index = PlacementBonus.Nearest(spots, at.x, at.z, anyDistance ? float.MaxValue : Mathf.Max(Spacing / 2f, 4f), out d);
             cx = cz = off = 0f;
             if (index < 0)
             {

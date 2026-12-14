@@ -36,7 +36,8 @@ namespace TunnelBoringMod
             }
 
             var poses = BoringJobs.RigPoses(world);
-            if (poses.Count == 0)
+            var previews = Previews(world);
+            if (poses.Count == 0 && previews.Count == 0)
             {
                 if (shown)
                 {
@@ -61,6 +62,11 @@ namespace TunnelBoringMod
                 Build(pose);
             }
 
+            foreach (var p in previews)
+            {
+                BuildPreview(p);
+            }
+
             mesh.Clear();
             mesh.SetVertices(verts);
             mesh.SetColors(cols);
@@ -68,6 +74,118 @@ namespace TunnelBoringMod
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200000f);
             renderer.enabled = true;
             shown = true;
+        }
+
+        private static string lastWhy = "";
+
+        private static void Why(string text)
+        {
+            var key = text.StartsWith("drawing") ? "drawing" : text;
+            if (key != lastWhy)
+            {
+                lastWhy = key;
+                Tbm.Log.Out("Rig preview: " + text);
+            }
+        }
+
+        private struct Preview
+        {
+            public Vector3 Rig;
+            public float Yaw;
+            public int Sx, Sz, GroundY;
+            public bool HasMarker, Used;
+            public float Cx, Cz, Off;
+        }
+
+        /// <summary>While the local player holds the digger and its placement preview is showing: where the rig would dig. It follows the game's own preview (same position and facing) and is gone once the rig is placed.</summary>
+        private static List<Preview> Previews(World world)
+        {
+            var list = new List<Preview>();
+            var me = world.GetPrimaryPlayer();
+            if (me == null || me.inventory == null || me.inventory.holdingItem == null || me.inventory.holdingItem.Name != "tbmShaftDiggerUnit")
+            {
+                Why("not holding the digger");
+                return list;
+            }
+
+            var actions = me.inventory.holdingItemData != null ? me.inventory.holdingItemData.actionData : null;
+            if (actions == null)
+            {
+                Why("no action data");
+                return list;
+            }
+
+            foreach (var a in actions)
+            {
+                var data = a as ItemActionSpawnTurret.ItemActionDataSpawnTurret;
+                if (data == null)
+                {
+                    continue;
+                }
+
+                if (data.TurretPreviewT == null || !data.TurretPreviewT.gameObject.activeSelf)
+                {
+                    Why("holding the digger, game preview not showing (Placing " + data.Placing + ")");
+                    continue;
+                }
+
+                var pos = data.Position;
+                var p = new Preview { Rig = pos, Yaw = me.rotation.y };
+                p.HasMarker = RigBonus.Locate(pos, me.rotation.y, out p.Sx, out p.Sz, out p.Cx, out p.Cz, out p.Off, out p.Used);
+                if (world.GetChunkFromWorldPos(new Vector3i(p.Sx, (int)pos.y, p.Sz)) == null)
+                {
+                    Why("shaft cell's chunk not loaded");
+                    continue;
+                }
+
+                p.GroundY = BoringJobs.GroundTop(world, p.Sx, p.Sz);
+                list.Add(p);
+                Why("drawing: shaft cell " + p.Sx + "," + p.Sz + ", marker " + (p.HasMarker ? p.Off.ToString("0.0") + " m" : "none"));
+                break;
+            }
+
+            return list;
+        }
+
+        /// <summary>A flat frame round the 5 x 5 footprint of the shaft ring, the centre cell filled, a line to it from the rig, and a cross on the marker's centre (green when the shaft is within the tolerance of it).</summary>
+        private static void BuildPreview(Preview p)
+        {
+            var off = Origin.position;
+            var y = p.GroundY + 1.06f - off.y;
+            var perfect = p.HasMarker && !p.Used && p.Off <= SurveyStations.CacheTolerance;
+            var col = perfect ? new Color(0.2f, 0.9f, 0.3f) : new Color(1f, 0.75f, 0.1f);
+            var aim = BoringJobs.ShaftAim(p.Rig, p.Yaw);
+            var cx = aim.x - off.x; // the exact aim point, which is what the bonus measures
+            var cz = aim.y - off.z;
+            var fx = p.Sx + 0.5f - off.x; // the cell that is dug
+            var fz = p.Sz + 0.5f - off.z;
+            const float t = 0.05f;
+            Box(new Vector3(fx, y, fz), new Vector3(0.5f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, 0.5f), col); // the cell that is dug
+            Box(new Vector3(fx - 2.5f, y, fz), new Vector3(t * 2f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, 2.5f), col);
+            Box(new Vector3(fx + 2.5f, y, fz), new Vector3(t * 2f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, 2.5f), col);
+            Box(new Vector3(fx, y, fz - 2.5f), new Vector3(2.5f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, t * 2f), col);
+            Box(new Vector3(fx, y, fz + 2.5f), new Vector3(2.5f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, t * 2f), col);
+
+            Box(new Vector3(cx, y + 3f, cz), new Vector3(0.07f, 0f, 0f), new Vector3(0f, 3f, 0f), new Vector3(0f, 0f, 0.07f), col); // a tall post: where the drill goes down
+
+            var rx = p.Rig.x - off.x;
+            var rz = p.Rig.z - off.z;
+            var along = new Vector3(cx - rx, 0f, cz - rz);
+            if (along.sqrMagnitude > 0.01f)
+            {
+                var across = Vector3.Cross(Vector3.up, along.normalized) * 0.06f;
+                Box(new Vector3((rx + cx) * 0.5f, y, (rz + cz) * 0.5f), along * 0.5f, new Vector3(0f, t, 0f), across, col);
+            }
+
+            if (p.HasMarker)
+            {
+                var mx = p.Cx - off.x;
+                var mz = p.Cz - off.z;
+                var cyan = new Color(0.2f, 0.85f, 1f);
+                Box(new Vector3(mx, y + 0.02f, mz), new Vector3(0.6f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, 0.06f), cyan);
+                Box(new Vector3(mx, y + 0.02f, mz), new Vector3(0.06f, 0f, 0f), new Vector3(0f, t, 0f), new Vector3(0f, 0f, 0.6f), cyan);
+                Box(new Vector3(mx, y + 3f, mz), new Vector3(0.07f, 0f, 0f), new Vector3(0f, 3f, 0f), new Vector3(0f, 0f, 0.07f), cyan); // a tall post on the marker: put the two posts together
+            }
         }
 
         private static bool Ensure()
