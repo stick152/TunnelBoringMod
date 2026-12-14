@@ -281,7 +281,7 @@ namespace TunnelBoringMod
             {
                 var pb = world.GetBlock(new Vector3i(centre.x, y - 1, centre.z));
                 var platform = y - 1 >= info.Bottom && !pb.isair && !IsLadder(pb);
-                var level = new ShaftLevel { Depth = info.Surface + 1 - y };
+                var level = new ShaftLevel { Depth = info.Surface + 1 - y, Layer = y };
                 for (var side = 0; side < 4; side++)
                 {
                     var open = 0;

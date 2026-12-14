@@ -29,6 +29,7 @@ namespace TunnelBoringMod
     public sealed class ShaftLevel
     {
         public int Depth;
+        public int Layer;        // set by the shaft scan only (not written to a program): the layer the level sits on
         public bool Bottom;      // the last level, at the far end of the shaft (bedrock or the surface, or the set length): written YB, Depth is then 0
         public readonly List<ShaftExit> Exits = new List<ShaftExit>();
 

@@ -1759,6 +1759,11 @@ namespace TunnelBoringMod
             };
             Jobs[job.Id] = job;
             UndoHistory.Begin(world, job);
+            if (refit)
+            {
+                RemoveLevels(world, job, found, LevelsToRemove(found, program));
+            }
+
             MarkOrClearStakes(world, job, pos, true); // up from the first dig: a stopped or cancelled run leaves a marked hole (a lined run takes them down at its finish)
             Tbm.Log.Out("Job " + job.Id + ": " + ShaftScan.Text(ShaftScan.FindNow(world, ShaftAim(p, digger.rotation.y))));
             Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
@@ -7639,6 +7644,135 @@ namespace TunnelBoringMod
         /// works only down to there: lining, platforms, hallways and torches of the plan, and a lined run's floor across the shaft (its ladder cell stays open). What lies below is left as it is, nothing is removed.
         /// Null when the plan reaches the bottom, runs to bedrock, or there is no shaft to refit.
         /// </summary>
+        /// <summary>The levels the shaft has in the world that the plan no longer lists (nothing when the plan has no levels, or ends in a bottom level that may stand for the deepest one).</summary>
+        internal static List<ShaftLevel> LevelsToRemove(ShaftInfo found, BoreProgram prog)
+        {
+            var gone = new List<ShaftLevel>();
+            var seg = prog != null && prog.Segments.Count > 0 ? prog.Segments[0] : null;
+            if (found == null || seg == null || seg.Dir != GoDir.ManholeDown || seg.Levels.Count == 0 || found.Levels.Count == 0)
+            {
+                return gone;
+            }
+
+            var deepest = int.MaxValue;
+            foreach (var f in found.Levels)
+            {
+                deepest = Math.Min(deepest, f.Layer);
+            }
+
+            foreach (var f in found.Levels)
+            {
+                var kept = false;
+                foreach (var p in seg.Levels)
+                {
+                    if (p.Bottom ? (f.Bottom || f.Layer == deepest) : (!f.Bottom && p.Depth == f.Depth))
+                    {
+                        kept = true;
+                    }
+                }
+
+                if (!kept)
+                {
+                    gone.Add(f);
+                }
+            }
+
+            return gone;
+        }
+
+        /// <summary>The Start warning for levels the plan leaves out of a shaft the rig snapped to.</summary>
+        public static string RemovalCheck(World world, Entity rig, BoreProgram prog)
+        {
+            if (world == null || rig == null)
+            {
+                return null;
+            }
+
+            var found = ShaftScan.FindNow(world, ShaftAim(rig.position, rig.rotation.y));
+            if (found == null || found.Off > ShaftScan.SnapReach || found.Face < 0 || found.HasLid)
+            {
+                return null;
+            }
+
+            var gone = LevelsToRemove(found, prog);
+            if (gone.Count == 0)
+            {
+                return null;
+            }
+
+            var names = gone.ConvertAll(l => l.Bottom ? "bottom" : l.Depth + " m");
+            return "The plan leaves out the " + string.Join(", ", names.ToArray()) + " level" + (gone.Count > 1 ? "s" : "") + ": " + (gone.Count > 1 ? "they are" : "it is") + " filled in and removed.";
+        }
+
+        /// <summary>
+        /// Takes a dug level out of the shaft: the platform over the interior (lining blocks only), the torch and the hallways on every exit (door included) are replaced by stone.
+        /// A ring that is lined later is lined over the stone again by the finish pass. Hallway length is bounded by what the scan measured, so a cave behind it is not filled.
+        /// </summary>
+        private static void RemoveLevels(World world, BoreJob job, ShaftInfo found, List<ShaftLevel> gone)
+        {
+            if (gone == null || gone.Count == 0)
+            {
+                return;
+            }
+
+            var stone = Block.GetBlockValue(SupportBlock);
+            var centre = new Vector3i(found.Cx, found.Surface, found.Cz);
+            var changes = new Dictionary<Vector3i, BlockChangeInfo>();
+            foreach (var lv in gone)
+            {
+                var y = lv.Layer;
+                for (var l = -1; l <= 1; l++)
+                {
+                    for (var u = -1; u <= 1; u++)
+                    {
+                        var pc = ShaftCell(centre, found.Face, l, u, y - 1);
+                        if (!(l == found.LadderL && u == 1) && world.GetChunkFromWorldPos(pc) != null && IsLiningBlock(world.GetBlock(pc)))
+                        {
+                            changes[pc] = new BlockChangeInfo(pc, BlockValue.Air, MarchingCubes.DensityAir);
+                        }
+                    }
+                }
+
+                var torch = ShaftCell(centre, found.Face, 1, 0, y + 2);
+                if (world.GetChunkFromWorldPos(torch) != null)
+                {
+                    var tbv = world.GetBlock(torch);
+                    if (!tbv.isair && tbv.Block.GetBlockName() == "wallTorchLightPlayer")
+                    {
+                        changes[torch] = new BlockChangeInfo(torch, BlockValue.Air, MarchingCubes.DensityAir);
+                    }
+                }
+
+                foreach (var ex in lv.Exits)
+                {
+                    for (var k = 2; k <= Math.Min(ex.Hall, BoreProgram.MaxHallway) + 2; k++)
+                    {
+                        for (var dy = 0; dy <= 1; dy++)
+                        {
+                            var c = ShaftCell(centre, ex.Side, 0, k, y + dy);
+                            if (world.GetChunkFromWorldPos(c) == null)
+                            {
+                                continue;
+                            }
+
+                            var bv = world.GetBlock(c);
+                            if (bv.isair || (!IsSolidGround(bv) && !IsBedrock(bv)))
+                            {
+                                changes[c] = new BlockChangeInfo(c, stone, MarchingCubes.DensityTerrain);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (changes.Count > 0)
+            {
+                Apply(job, new List<BlockChangeInfo>(changes.Values));
+            }
+
+            Tbm.Log.Out($"Job {job.Id}: {gone.Count} level(s) the plan leaves out taken out of the shaft ({changes.Count} cells): " + string.Join(", ", gone.ConvertAll(l => (l.Bottom ? "bottom" : l.Depth + " m") + " at layer " + l.Layer).ToArray()));
+        }
+
         public static string DepthCheck(World world, Entity rig, BoreProgram prog, int lining)
         {
             var seg = prog != null && prog.Segments.Count > 0 ? prog.Segments[0] : null;

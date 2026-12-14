@@ -51,8 +51,14 @@ $repo    = Split-Path -Parent $PSScriptRoot
 
 if (-not (Test-Path $exe)) { throw "Game not found: $exe" }
 
+# The links point at the deployed copies, which only a build puts there: if one is gone (mods removed from the game's Mods folder), build instead of linking to nothing.
+if (-not $Build) {
+    $gone = @($mods | Where-Object { $_ -ne 'FieldbookSample' -and -not (Test-Path (Join-Path (Join-Path $env:APPDATA '7DaysToDie\Mods') (Join-Path $_ 'ModInfo.xml'))) })
+    if ($gone.Count -gt 0) { Write-Host "Deployed copy missing ($($gone -join ', ')): building first."; $Build = [switch]::new($true) }
+}
+
 if ($Build) {
-    Push-Location (Join-Path $repo '7DaysToDie-TunnelBoringMod')
+    Push-Location $repo # the solution: the TBM mod, the core, the laptop mod and the sample each deploy their own folder
     try {
         dotnet build -c Release
         if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
