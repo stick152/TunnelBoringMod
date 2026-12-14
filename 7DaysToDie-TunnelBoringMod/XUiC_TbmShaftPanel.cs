@@ -1004,8 +1004,66 @@ namespace TunnelBoringMod
                     histRows.Refresh();
                 }
 
+                TryAdopt();
                 RefreshBindings(); // the live line follows the job
             }
+        }
+
+        /// <summary>
+        /// An idle rig whose aim snaps to a shaft that is already in the ground takes that shaft's levels and hallways as its plan, once per shaft
+        /// (remembered on the digger, so opening the panel again or moving the rig off and back keeps the player's edits; a different shaft is taken afresh). A shaft with no levels leaves the plan alone.
+        /// </summary>
+        private void TryAdopt()
+        {
+            var world = GameManager.Instance?.World;
+            if (carrierMode || digger == null || digger.Spawned || digger.EntityId == 0 || world == null || BoringJobs.RigButton(digger.Pos, digger.EntityId) != 0)
+            {
+                return;
+            }
+
+            var rig = world.GetEntity(digger.EntityId);
+            var found = rig != null ? ShaftScan.Find(world, BoringJobs.ShaftAim(rig.position, rig.rotation.y)) : null;
+            if (found == null || found.Off > ShaftScan.SnapReach)
+            {
+                return;
+            }
+
+            var key = found.Cx + "," + found.Cz;
+            if (key == digger.Adopted)
+            {
+                return;
+            }
+
+            ShaftDiggers.SetAdopted(digger, key);
+            if (found.Levels.Count == 0)
+            {
+                return;
+            }
+
+            var p = new BoreProgram();
+            var seg = new Segment { Kind = SegmentKind.Go, Dir = GoDir.ManholeDown, Length = 0 };
+            foreach (var l in found.Levels)
+            {
+                seg.Levels.Add(l.Copy());
+            }
+
+            p.Segments.Add(seg);
+            Normalise(seg);
+            BoreProgram parsed;
+            string error;
+            var text = p.ToString();
+            if (!BoreProgram.TryParse(text, out parsed, out error))
+            {
+                Tbm.Log.Out("Shaft panel: the levels found in the shaft could not be taken as a plan (" + error + "): " + text);
+                status = "Levels found in the shaft, but they do not fit a plan (" + error + ").";
+                return;
+            }
+
+            ShaftDiggers.SetProgram(digger, text);
+            levelSel = 0;
+            LoadLevel();
+            status = "Plan taken from the shaft: " + found.Levels.Count + " level(s).";
+            Tbm.Log.Out("Shaft panel: plan taken from the shaft at " + key + ": " + text);
         }
 
         /// <summary>The side view of the chosen manhole: the column, its levels, the ground when known; the text marks go onto labels at the rows they belong to.</summary>

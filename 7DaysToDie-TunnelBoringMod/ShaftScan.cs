@@ -15,7 +15,8 @@ namespace TunnelBoringMod
         public int Stakes;          // corner stakes standing (0 to 4)
         public int Layers, LinedLayers;
         public bool HasLid;
-        public float Off;           // metres from the point looked from to the shaft's centre
+        public readonly List<ShaftLevel> Levels = new List<ShaftLevel>();   // the levels found, shallowest first: depth from where a rig starts (Surface + 1), exits with their side, hallway length and door
+        public float Off;          // metres from the point looked from to the shaft's centre
         public int Depth { get { return Surface - Bottom + 1; } }
     }
 
@@ -247,7 +248,78 @@ namespace TunnelBoringMod
                 }
             }
 
+            FindLevels(world, info, centre);
             return info;
+        }
+
+        private static int DoorTier(BlockValue bv)
+        {
+            if (bv.isair)
+            {
+                return 0;
+            }
+
+            var name = bv.Block.GetBlockName();
+            return name == "oldWoodDoor" ? 1 : name == "ironDoorWhite" ? 2 : name == "vaultDoor01" ? 3 : 0;
+        }
+
+        /// <summary>
+        /// Levels, from the world. A level at layer y has a platform over the shaft interior at y - 1 (the ladder cell stays open) and/or hallways: on a side of the ring,
+        /// the doorway cells (l = 0) at y and y + 1 open from the ring outwards for at least the minimum hallway, ending in a door (or open). The platform is only built by the
+        /// finish pass, so a shaft that was only dug has hallways but no platforms, and an exit cut by hand counts too. The last level (on the lowest layer) is the bottom one.
+        /// </summary>
+        private static void FindLevels(World world, ShaftInfo info, Vector3i centre)
+        {
+            for (var y = info.Surface - 1; y >= info.Bottom; y--)
+            {
+                var pb = world.GetBlock(new Vector3i(centre.x, y - 1, centre.z));
+                var platform = y - 1 >= info.Bottom && !pb.isair && !IsLadder(pb);
+                var level = new ShaftLevel { Depth = info.Surface + 1 - y };
+                for (var side = 0; side < 4; side++)
+                {
+                    var open = 0;
+                    var door = 0;
+                    for (var k = 2; k <= BoreProgram.MaxHallway + 2; k++)
+                    {
+                        var lc = BoringJobs.ShaftCell(centre, side, 0, k, y);
+                        var uc = BoringJobs.ShaftCell(centre, side, 0, k, y + 1);
+                        if (world.GetChunkFromWorldPos(lc) == null || world.GetChunkFromWorldPos(uc) == null)
+                        {
+                            break;
+                        }
+
+                        if (world.GetBlock(lc).isair && world.GetBlock(uc).isair)
+                        {
+                            open = k;
+                            continue;
+                        }
+
+                        door = DoorTier(world.GetBlock(lc));
+                        break;
+                    }
+
+                    var hall = door > 0 ? open + 1 - 2 : open - 2;
+                    if (open >= 2 && hall >= BoreProgram.MinHallway)
+                    {
+                        level.Exits.Add(new ShaftExit { Side = side, Hall = Math.Min(hall, BoreProgram.MaxHallway), Door = door });
+                    }
+                }
+
+                if (!platform && level.Exits.Count == 0)
+                {
+                    continue;
+                }
+
+                // The bottom level (YB) is the one at the far end of a shaft that runs to bedrock. A set-depth shaft (Y16) also has its last level on the lowest layer, so bedrock must be right under the floor.
+                var onBedrock = BoringJobs.IsBedrock(world.GetBlock(new Vector3i(centre.x, info.Bottom - 1, centre.z))) || BoringJobs.IsBedrock(world.GetBlock(new Vector3i(centre.x, info.Bottom - 2, centre.z)));
+                if (onBedrock && (y == info.Bottom || y == info.Bottom + 1))
+                {
+                    level.Bottom = true;
+                    level.Depth = 0;
+                }
+
+                info.Levels.Add(level);
+            }
         }
 
         /// <summary>One line for the panel and the log.</summary>
@@ -259,7 +331,16 @@ namespace TunnelBoringMod
             }
 
             var lining = s.LinedLayers == 0 ? "unlined" : s.LinedLayers >= s.Layers ? "lined" : "lined " + s.LinedLayers + " of " + s.Layers + " layers";
-            return "Shaft found " + s.Off.ToString("0.0") + " m from the aim: " + s.Depth + " m deep, " + lining + ", " + (s.HasLid ? "lid on" : "no lid")
+            var halls = 0;
+            var depths = new List<string>();
+            foreach (var l in s.Levels)
+            {
+                halls += l.Exits.Count;
+                depths.Add(l.Bottom ? "bottom" : l.Depth + " m");
+            }
+
+            var levels = s.Levels.Count == 0 ? "no levels" : s.Levels.Count + (s.Levels.Count == 1 ? " level (" : " levels (") + string.Join(", ", depths.ToArray()) + "), " + halls + (halls == 1 ? " hallway" : " hallways");
+            return "Shaft found " + s.Off.ToString("0.0") + " m from the aim: " + s.Depth + " m deep, " + lining + ", " + levels + ", " + (s.HasLid ? "lid on" : "no lid")
                 + (s.Stakes > 0 ? ", " + s.Stakes + " of 4 stakes" : ", marked by its ladder only") + ".";
         }
     }

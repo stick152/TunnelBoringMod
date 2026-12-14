@@ -3653,7 +3653,7 @@ namespace TunnelBoringMod
             return !(shape != null && shape.IsTerrain()) && !IsDebris(bv);
         }
 
-        private static bool IsBedrock(BlockValue bv)
+        internal static bool IsBedrock(BlockValue bv)
         {
             return !bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock";
         }

@@ -15,6 +15,7 @@ namespace TunnelBoringMod
         public int ParentJob;        // the tunnel job that spawned it (0 = placed by hand, a stand-alone digger)
         public ulong Placed;         // world time
         public string Program = "";  // the shaft program set up in the laptop, in program text ("" = the default, MD*); a start sends it
+        public string Adopted = "";  // the shaft (centre cell, "x,z") whose levels were last taken as the plan; the plan is not taken again from the same shaft, so the player's edits stay
         public int EntityId;         // a deployable digger (EntityShaftDigger): its entity id (0 = a console block); Pos then follows the entity
 
         public bool Spawned { get { return ParentJob != 0; } }
@@ -134,6 +135,15 @@ namespace TunnelBoringMod
             }
         }
 
+        public static void SetAdopted(Digger d, string key)
+        {
+            if (d != null && d.Adopted != key)
+            {
+                d.Adopted = key;
+                Changed();
+            }
+        }
+
         public static void Unregister(Vector3i pos)
         {
             var d = All.Find(x => x.Pos == pos);
@@ -215,7 +225,7 @@ namespace TunnelBoringMod
                 foreach (var d in All)
                 {
                     sb.Append("digger\t").Append(d.Id.ToString(Inv)).Append('\t').Append(d.Pos.x).Append(',').Append(d.Pos.y).Append(',').Append(d.Pos.z)
-                        .Append('\t').Append(d.Owner.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.ParentJob.ToString(Inv)).Append('\t').Append(d.Placed.ToString(Inv)).Append('\t').Append(d.Program.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.EntityId.ToString(Inv)).Append('\n');
+                        .Append('\t').Append(d.Owner.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.ParentJob.ToString(Inv)).Append('\t').Append(d.Placed.ToString(Inv)).Append('\t').Append(d.Program.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.EntityId.ToString(Inv)).Append('\t').Append(d.Adopted).Append('\n');
                 }
 
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
@@ -258,7 +268,7 @@ namespace TunnelBoringMod
                                 && int.TryParse(p[1], NumberStyles.AllowLeadingSign, Inv, out y) && int.TryParse(p[2], NumberStyles.AllowLeadingSign, Inv, out z)
                                 && int.TryParse(f[4], NumberStyles.None, Inv, out parent) && ulong.TryParse(f[5], NumberStyles.None, Inv, out placed) && id > 0)
                             {
-                                fromFile.Add(new Digger { Id = id, Pos = new Vector3i(x, y, z), Owner = f[3], ParentJob = parent, Placed = placed, Program = f.Length > 6 ? f[6] : "", EntityId = f.Length > 7 ? ParseInt(f[7]) : 0 });
+                                fromFile.Add(new Digger { Id = id, Pos = new Vector3i(x, y, z), Owner = f[3], ParentJob = parent, Placed = placed, Program = f.Length > 6 ? f[6] : "", EntityId = f.Length > 7 ? ParseInt(f[7]) : 0, Adopted = f.Length > 8 ? f[8] : "" });
                             }
                         }
                     }
