@@ -68,6 +68,9 @@ namespace TunnelBoringMod
                         Field(sb, "homex", j.HomePos.x);
                         Field(sb, "homey", j.HomePos.y);
                         Field(sb, "homez", j.HomePos.z);
+                        Field(sb, "stx", j.StartPos.x);
+                        Field(sb, "sty", j.StartPos.y);
+                        Field(sb, "stz", j.StartPos.z);
                     }
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
@@ -219,6 +222,11 @@ namespace TunnelBoringMod
                     if (f.TryGetValue("homey", out sv)) { hy = int.Parse(sv, Inv); }
                     if (f.TryGetValue("homez", out sv)) { hz = int.Parse(sv, Inv); }
                     job.HomePos = new Vector3i(hx, hy, hz);
+                    int sx = hx, sy = hy, sz = hz;
+                    if (f.TryGetValue("stx", out sv)) { sx = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("sty", out sv)) { sy = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("stz", out sv)) { sz = int.Parse(sv, Inv); }
+                    job.StartPos = new Vector3i(sx, sy, sz);
                 }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }

@@ -89,6 +89,7 @@ namespace TunnelBoringMod
         public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
         public int MachineEntityId;            // a deployable digger (EntityShaftDigger) that is the machine: it stays put, the job position (ConsolePos) is the drill head
+        public Vector3i StartPos;              // an entity job: the first cell of its shaft (where the drill head started)
         public Vector3i HomePos;               // where that digger stands (its cell); the job is found by this, since ConsolePos moves
         public Vector3i Anchor { get { return MachineEntityId != 0 ? HomePos : ConsolePos; } }
         public int MissingTicks;
@@ -1673,6 +1674,7 @@ namespace TunnelBoringMod
                 OwnerEntityId = ownerEntityId,
                 ConsolePos = pos,
                 HomePos = home,
+                StartPos = pos,
                 MachineEntityId = entityId,
                 Program = program,
                 Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), side * 90.0),
@@ -1699,6 +1701,39 @@ namespace TunnelBoringMod
 
             BuildCapStage(world, job);
             return true;
+        }
+
+        /// <summary>One deployable digger's drill, for drawing (RigDraw): where its rig stands, the cell its drill head is in, and whether the head is turning.</summary>
+        public struct RigPose
+        {
+            public int EntityId;
+            public Vector3 Rig;
+            public Vector3i Head;
+            public Vector3i Start;
+            public bool Spinning;
+        }
+
+        /// <summary>The drills to draw: every deployable digger whose job is running, paused, blocked or stopped (a finished job has taken its pipe out again).</summary>
+        public static List<RigPose> RigPoses(World world)
+        {
+            var list = new List<RigPose>();
+            foreach (var j in Jobs.Values)
+            {
+                if (j.MachineEntityId == 0 || j.ParentId != 0 || j.State == JobState.Done || j.State == JobState.Aborted)
+                {
+                    continue;
+                }
+
+                var rig = world.GetEntity(j.MachineEntityId);
+                if (rig == null)
+                {
+                    continue;
+                }
+
+                list.Add(new RigPose { EntityId = j.MachineEntityId, Rig = rig.position, Head = j.ConsolePos, Start = j.StartPos, Spinning = j.State == JobState.Running && !j.UpCapping && j.CapStage == 0 });
+            }
+
+            return list;
         }
 
         /// <summary>True while a job is running or paused for this digger entity (it holds still then).</summary>
