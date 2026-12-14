@@ -165,6 +165,7 @@ namespace TunnelBoringMod
             var stage = owner.GetHighestPartyLootStage(0f, 0f);
             var stacks = container.Spawn(world.GetGameRandom(), container.size.x * container.size.y, stage, 0f, owner, FastTags<TagGroup.Global>.none, container.UniqueItems, container.IgnoreLootProb, false);
             var local = owner as EntityPlayerLocal;
+            var stored = 0;
             var bagged = 0;
             var dropped = 0;
             foreach (var stack in stacks)
@@ -174,7 +175,11 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                if (local != null && local.bag.AddItem(stack.Clone()))
+                if (rig.bag != null && rig.bag.AddItem(stack.Clone()))
+                {
+                    stored++;
+                }
+                else if (local != null && local.bag.AddItem(stack.Clone()))
                 {
                     bagged++;
                 }
@@ -188,8 +193,8 @@ namespace TunnelBoringMod
             Survey.Caches.Remove(new Vector3i(job.StartPos.x, job.CacheY, job.StartPos.z));
             Survey.Save();
             job.CacheY = int.MinValue;
-            Tbm.Log.Out($"Rig bonus: cache opened by job {job.Id}: {bagged} stack(s) to the backpack, {dropped} dropped beside the rig");
-            BoringJobs.NotifyInfo(job.OwnerEntityId, "The drill broke into a buried cache: " + bagged + " stack(s) in your backpack" + (dropped > 0 ? ", " + dropped + " dropped beside the rig (backpack full)." : "."));
+            Tbm.Log.Out($"Rig bonus: cache opened by job {job.Id}: {stored} stack(s) to the rig's storage, {bagged} to the backpack, {dropped} dropped beside the rig");
+            BoringJobs.NotifyInfo(job.OwnerEntityId, "The drill broke into a buried cache: " + stored + " stack(s) in the rig's storage" + (bagged > 0 ? ", " + bagged + " in your backpack (the storage is full)" : "") + (dropped > 0 ? ", " + dropped + " dropped beside the rig (both full)" : "") + ".");
         }
     }
 }

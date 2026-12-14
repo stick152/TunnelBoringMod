@@ -82,5 +82,7 @@ tbmSurveyStationPrompt,UI,HUD,,,Press {0} to operate {1}
 tbmSurveyStation,items,Item,,,"Survey Station"
 tbmSurveyStationDesc,items,Item,,,"Survey station (a stand-in until its real design): reads the ground round it, voids, water and every ore, into the survey of the nearest plan. Fit a battery mod before placing it; a read takes a part of the charge. Tap activate to read; hold it for the menu with Take."
 entitycommand_tbmStationRead,UI,Radial entitycommand,,,"Read"
+tbmDiggerProgram,UI,HUD,,,Program
+tbmDiggerStorage,UI,HUD,,,Storage
 tbmShaftDiggerUnit,items,Item,,,"Shaft Digger (deployable)"
 tbmShaftDiggerUnitDesc,items,Item,,,"Deployable shaft digger (first slice): place it anywhere; it shows in the laptop list and on the map and takes a shaft program, but cannot dig yet. Tap activate for its panel; hold it for the menu with Take."

@@ -1670,6 +1670,19 @@ namespace TunnelBoringMod
                 return;
             }
 
+            // Ladders are needed by every shaft, so the rig must hold them (or wood for them) before it starts, rather than idle at the surface until it runs out.
+            if (digger.bag != null)
+            {
+                var seg0 = program.Segments[0];
+                var needLadders = seg0.Length > 0 ? seg0.Length : 1;
+                var haveLadders = LaddersIn(digger.bag);
+                if (haveLadders < needLadders)
+                {
+                    Notify(ownerEntityId, "The digger's storage holds " + haveLadders + " of the " + needLadders + " ladders this shaft needs (a ladder item, or " + LadderWoodCost + " wood each). Open its Storage and add ladders or wood.");
+                    return;
+                }
+            }
+
             var job = new BoreJob
             {
                 Id = nextId++,
@@ -1748,7 +1761,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                list.Add(new RigPose { EntityId = j.MachineEntityId, Rig = rig.position, Head = j.ConsolePos, Start = j.StartPos, Spinning = j.State == JobState.Running && !j.UpCapping && j.CapStage == 0 });
+                list.Add(new RigPose { EntityId = j.MachineEntityId, Rig = rig.position, Head = j.ConsolePos, Start = j.StartPos, Spinning = j.State == JobState.Running && !j.UpCapping && j.CapStage == 0 && string.IsNullOrEmpty(j.WaitingFor) });
             }
 
             return list;
@@ -3294,7 +3307,9 @@ namespace TunnelBoringMod
             // No carrier storage (a stand-alone console / shaft drill): put the drops in the owner's backpack when the
             // owner is the local player (single-player or host); a remote player cannot be reached from here yet.
             var ownerLocal = storage == null ? world.GetEntity(job.OwnerEntityId) as EntityPlayerLocal : null;
-            var sinkBag = storage != null ? storage.bag : (ownerLocal != null ? ownerLocal.bag : null);
+            // A deployable rig has its own storage: the drops go there first, then to the owner's backpack, then to the ground.
+            var rigBag = storage == null && job.MachineEntityId != 0 ? world.GetEntity(job.MachineEntityId)?.bag : null;
+            var sinkBag = storage != null ? storage.bag : (rigBag ?? (ownerLocal != null ? ownerLocal.bag : null));
             var bagChanged = false;
             foreach (var drop in drops)
             {
@@ -3314,6 +3329,10 @@ namespace TunnelBoringMod
                         if (sinkBag.AddItem(stack.Clone()))
                         {
                             bagChanged = true;
+                        }
+                        else if (rigBag != null && ownerLocal != null && ownerLocal.bag.AddItem(stack.Clone()))
+                        {
+                            // the rig's storage is full: the owner's backpack takes it
                         }
                         else
                         {
@@ -7204,7 +7223,23 @@ namespace TunnelBoringMod
         /// doors its exits ask for, each against what <paramref name="bag"/> holds. A shaft with no depth of its own (to bedrock or the surface) has an
         /// unknown need, so the lights only show empty or stocked. Hallway lining and door materials are not counted.
         /// </summary>
-        public static string ShaftSupplies(Bag bag, BoreProgram prog, int lining)
+        /// <summary>Ladders this storage can supply: ladder items plus wood at LadderWoodCost each.</summary>
+        private static long LaddersIn(Bag bag)
+        {
+            var ladders = CountWithBundles(bag, ItemClass.GetItem("resourceWood")) / LadderWoodCost;
+            foreach (var name in LadderKinds)
+            {
+                var item = ItemClass.GetItem(name);
+                if (item != null)
+                {
+                    ladders += bag.GetItemCount(item);
+                }
+            }
+
+            return ladders;
+        }
+
+        public static string ShaftSupplies(Bag bag, BoreProgram prog, int lining, string source = "your backpack")
         {
             if (bag == null)
             {
@@ -7271,7 +7306,7 @@ namespace TunnelBoringMod
                 sb.Append("\n");
             }
 
-            sb.Append("\nSupplies come from your backpack.");
+            sb.Append("\nSupplies come from " + source + ".");
             return sb.ToString();
         }
 
@@ -7569,7 +7604,7 @@ namespace TunnelBoringMod
             return "Took " + string.Join(", ", parts.ToArray()) + (missing.Count > 0 ? " (short by " + string.Join(", ", missing.ToArray()) + ")" : "");
         }
 
-        /// <summary>The bag a job draws supplies from: its carrier's storage, the storage of the carrier that spawned a shaft drill, else the local owner's backpack (null: free).</summary>
+        /// <summary>The bag a job draws supplies from: its carrier's storage, the storage of the carrier that spawned a shaft drill, a deployable rig's own storage, else the local owner's backpack (null: free).</summary>
         private static Bag SupplyBag(World world, BoreJob job, out EntityVehicle vehicle)
         {
             UndoHistory.LedgerRoot = RootOf(job).Id;
@@ -7589,6 +7624,15 @@ namespace TunnelBoringMod
             if (vehicle != null)
             {
                 return vehicle.bag;
+            }
+
+            if (job.MachineEntityId != 0)
+            {
+                var rigBag = world.GetEntity(job.MachineEntityId)?.bag; // a deployable rig draws from its own storage, not the owner's backpack
+                if (rigBag != null)
+                {
+                    return rigBag;
+                }
             }
 
             var local = world.GetEntity(job.OwnerEntityId) as EntityPlayerLocal;

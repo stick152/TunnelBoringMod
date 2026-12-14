@@ -64,7 +64,8 @@ namespace TunnelBoringMod
     {
         public static bool Prepare(EntityVehicle carrier, EntityPlayerLocal player)
         {
-            var ok = PrepareContents(carrier, player);
+            var busy = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer && BoringJobs.CarrierBusy(carrier.entityId);
+            var ok = PrepareContents(carrier, carrier.GetVehicle().GetUpdatedItemValue, busy, "carrier", player);
             if (ok && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 MachineSettings.MarkPickedUp(carrier.entityId); // the carrier placed next takes over its machine settings
@@ -73,20 +74,27 @@ namespace TunnelBoringMod
             return ok;
         }
 
-        private static bool PrepareContents(EntityVehicle carrier, EntityPlayerLocal player)
+        /// <summary>The same for a deployable shaft digger: its storage moves into the player's backpack first, or the pick-up is refused.</summary>
+        public static bool PrepareRig(EntityShaftDigger rig, EntityPlayerLocal player)
+        {
+            var busy = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer && BoringJobs.EntityJobActive(rig.entityId);
+            return PrepareContents(rig, () => rig.OriginalItemValue, busy, "digger", player);
+        }
+
+        private static bool PrepareContents(Entity carrier, System.Func<ItemValue> itemOf, bool busy, string what, EntityPlayerLocal player)
         {
             if (carrier.bag == null || carrier.bag.IsEmpty() || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return true; // nothing to move (or not ours to move): the game's own pick-up decides
             }
 
-            if (BoringJobs.CarrierBusy(carrier.entityId))
+            if (busy)
             {
-                Refuse(player, "Stop the boring program before picking up the carrier.");
+                Refuse(player, "Stop the boring program before picking up the " + what + ".");
                 return false;
             }
 
-            var stacks = new List<ItemStack> { new ItemStack(carrier.GetVehicle().GetUpdatedItemValue(), 1) };
+            var stacks = new List<ItemStack> { new ItemStack(itemOf(), 1) };
             for (var i = 0; i < carrier.bag.SlotCount; i++)
             {
                 var s = carrier.bag.ItemGrid[i];
@@ -100,8 +108,8 @@ namespace TunnelBoringMod
             {
                 var freeNow = 0;
                 for (var i = 0; i < player.bag.SlotCount; i++) { if (player.bag.ItemGrid[i].IsEmpty()) { freeNow++; } }
-                Tbm.Log.Out("Carrier pick-up refused: " + stacks.Count + " stacks to move, " + slotsNeeded + " slots needed, " + freeNow + " of " + player.bag.SlotCount + " backpack slots empty.");
-                Refuse(player, "Not enough room in your backpack for the carrier and what it holds (about " + slotsNeeded + " free slots needed).");
+                Tbm.Log.Out("Pick-up of the " + what + " refused: " + stacks.Count + " stacks to move, " + slotsNeeded + " slots needed, " + freeNow + " of " + player.bag.SlotCount + " backpack slots empty.");
+                Refuse(player, "Not enough room in your backpack for the " + what + " and what it holds (about " + slotsNeeded + " free slots needed).");
                 return false;
             }
 
@@ -123,7 +131,7 @@ namespace TunnelBoringMod
                 carrier.bag.ItemGrid[i].Clear();
             }
 
-            carrier.SetBagModified();
+            (carrier as EntityVehicle)?.SetBagModified();
             return true;
         }
 

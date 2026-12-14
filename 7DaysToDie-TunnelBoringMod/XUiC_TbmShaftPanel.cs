@@ -820,9 +820,10 @@ namespace TunnelBoringMod
                 suppliesAt = Time.time;
                 var world = GameManager.Instance != null ? GameManager.Instance.World : null;
                 var player = Player;
+                var rigBag = world != null && digger != null && digger.EntityId != 0 ? world.GetEntity(digger.EntityId)?.bag : null; // a deployable digger counts its own storage
                 suppliesText = world == null || player == null || digger == null || digger.Spawned
                     ? ""
-                    : BoringJobs.ShaftSupplies(player.bag, Build(), (int)cbxLining.Value);
+                    : BoringJobs.ShaftSupplies(rigBag ?? player.bag, Build(), (int)cbxLining.Value, rigBag != null ? "the digger's storage" : "your backpack");
             }
 
             return suppliesText;
