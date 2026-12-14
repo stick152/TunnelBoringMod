@@ -3106,7 +3106,7 @@ namespace TunnelBoringMod
                     }
 
                     var rbv = world.GetBlock(rc);
-                    if (!rbv.isair && !rbv.Block.GetBlockName().StartsWith("ladder"))
+                    if (!rbv.isair && !KeepFixture(world, job, next, rc, rbv))
                     {
                         open = false;
                         break;
@@ -3229,6 +3229,11 @@ namespace TunnelBoringMod
                 if (bv.isair)
                 {
                     continue;
+                }
+
+                if (job.MachineEntityId != 0 && manhole && KeepFixture(world, job, next, cell, bv))
+                {
+                    continue; // a rig never digs up what a finish pass built in this shaft (ladders, torches, platforms): a refit keeps them, and pays for nothing twice
                 }
 
                 if (job.CarrierId != 0 && job.Steps < 8 && IsRampPiece(bv))
@@ -3653,6 +3658,38 @@ namespace TunnelBoringMod
             return !(shape != null && shape.IsTerrain()) && !IsDebris(bv);
         }
 
+        /// <summary>
+        /// A block of the shaft's own fit-out that a rig digging on must leave standing: the ladder, a shaft torch, the hatch, and a platform or lining block
+        /// over the interior while the ladder cell on its layer is open (a level's platform). A layer whose ladder cell is solid is a floor or plug and is dug through.
+        /// </summary>
+        private static bool KeepFixture(World world, BoreJob job, Vector3i centre, Vector3i cell, BlockValue bv)
+        {
+            if (bv.isair)
+            {
+                return false;
+            }
+
+            var n = bv.Block.GetBlockName();
+            if (n.StartsWith("ladder") || n == "wallTorchLightPlayer" || n == HatchBlock)
+            {
+                return true;
+            }
+
+            if (job.ManholeFace >= 0 && (IsLiningBlock(bv) || n == PlateBlock))
+            {
+                var lc = ShaftCell(centre, job.ManholeFace, job.LadderL, 1, cell.y);
+                if (world.GetChunkFromWorldPos(lc) == null)
+                {
+                    return false;
+                }
+
+                var lbv = world.GetBlock(lc);
+                return lbv.isair || lbv.Block.GetBlockName().StartsWith("ladder");
+            }
+
+            return false;
+        }
+
         internal static bool IsBedrock(BlockValue bv)
         {
             return !bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock";
@@ -3878,9 +3915,28 @@ namespace TunnelBoringMod
                 {
                     if (LiningAvailable(liningBag, job.Lining) < cells * LiningPerCell)
                     {
-                        job.CapStage = stage; // try this stage again once the machine is restocked
-                        WaitFor(job, LiningName(job.Lining));
-                        return;
+                        if (job.MachineEntityId == 0)
+                        {
+                            job.CapStage = stage; // try this stage again once the machine is restocked
+                            WaitFor(job, LiningName(job.Lining));
+                            return;
+                        }
+
+                        // A rig was warned at Start and went on: it lines as many cells as storage covers, from the bottom up, and leaves the rest bare instead of stalling the job.
+                        var affordable = LiningAvailable(liningBag, job.Lining) / LiningPerCell;
+                        var kept = 0;
+                        changes.RemoveAll(ch =>
+                        {
+                            if (!(IsLiningBlock(ch.blockValue) || ch.blockValue.Block.GetBlockName() == PlateBlock))
+                            {
+                                return false;
+                            }
+
+                            return ++kept > affordable;
+                        });
+                        Tbm.Log.Warning($"Job {job.Id}: only {affordable} of {cells} lining cells of the cap could be paid for ({LiningName(job.Lining)} ran short), the rest is left bare");
+                        AddEvent("Job " + job.Id + ": lining ran short at the cap, " + (cells - affordable) + " cells left bare");
+                        cells = affordable;
                     }
 
                     var liningChanged = false;
@@ -7496,6 +7552,60 @@ namespace TunnelBoringMod
             }
 
             return ladders;
+        }
+
+        /// <summary>
+        /// A rig's Start check: does its storage hold the lining the shaft will ask for? Null when it does (or the shaft is unlined), else a sentence for the panel.
+        /// The need is an estimate: 16 ring cells a layer for the layers still bare (a shaft it snaps to counts its lined layers as done), plus about 25 for the floor, the plates and the cap, 8 a platform and about 10 a metre of each hallway.
+        /// The finish pass lines bottom first, so a shortfall is left at the top.
+        /// </summary>
+        public static string LiningCheck(World world, Entity rig, BoreProgram prog, int lining)
+        {
+            var bag = rig != null ? rig.bag : null;
+            var seg = prog != null && prog.Segments.Count > 0 ? prog.Segments[0] : null;
+            if (world == null || bag == null || seg == null || lining <= 0)
+            {
+                return null;
+            }
+
+            var aim = ShaftAim(rig.position, rig.rotation.y);
+            var found = ShaftScan.FindNow(world, aim);
+            int sx, sz, side;
+            ShaftCentre(rig.position, rig.rotation.y, out sx, out sz, out side);
+            int surface;
+            var done = 0;
+            if (found != null && found.Off <= ShaftScan.SnapReach && found.Face >= 0 && !found.HasLid)
+            {
+                surface = found.Surface;
+                done = found.LinedLayers;
+            }
+            else
+            {
+                surface = ShaftSurface(world, sx, sz, world.GetHeight(sx, sz));
+            }
+
+            var layers = seg.Length > 0 ? seg.Length + 3 : surface + 1 - MinY + 1; // a set depth ends in a 3 m chamber; otherwise the shaft runs to the bedrock layer
+            layers = Math.Max(0, layers - done);
+            var need = layers * 16 + 25;
+            foreach (var l in seg.Levels)
+            {
+                need += l.Bottom ? 0 : 8; // the platform (the bottom level's is the floor, counted above)
+                foreach (var x in l.Exits)
+                {
+                    if (x.Lining != 0)
+                    {
+                        need += ((x.Hall > 0 ? Math.Max(x.Hall, BoreProgram.MinHallway) : BoreProgram.MinHallway) + 1) * 10; // the hallway's walls, floor and roof, a 3 x 4 frame round the walkway
+                    }
+                }
+            }
+            var have = LiningAvailable(bag, lining) / LiningPerCell;
+            if (have >= need)
+            {
+                return null;
+            }
+
+            var bare = (need - have + 15) / 16;
+            return "Storage holds " + have + " of about " + need + " " + LiningName(lining) + " lining cells; the top " + bare + " layers will be left bare.";
         }
 
         public static string ShaftSupplies(Bag bag, BoreProgram prog, int lining, string source = "your backpack", bool pipe = false)

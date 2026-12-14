@@ -245,6 +245,7 @@ namespace TunnelBoringMod
             v[3] = (int)cbxLining.Value;
             MachineSettings.SetForDigger(digger.Id, v);
             check = "";
+            lowLiningOk = false;
             RefreshBindings();
         }
 
@@ -920,6 +921,9 @@ namespace TunnelBoringMod
             return digger != null && LinkBlocked(digger.Pos.ToVector3(), "this digger");
         }
 
+        private bool lowLiningOk;
+        private float lowLiningUntil;
+
         private void OnStart()
         {
             if (digger == null || digger.Spawned)
@@ -937,6 +941,19 @@ namespace TunnelBoringMod
                 return;
             }
 
+            var world = GameManager.Instance?.World;
+            var rig = world != null && digger.EntityId != 0 ? world.GetEntity(digger.EntityId) : null;
+            var short1 = BoringJobs.LiningCheck(world, rig, parsed, (int)cbxLining.Value);
+            if (short1 != null && !(lowLiningOk && Time.time < lowLiningUntil))
+            {
+                lowLiningOk = true;
+                lowLiningUntil = Time.time + 8f; // always asked, whatever the confirm setting says: the shortfall is not something to find out afterwards
+                check = short1 + " Press Start again within 8 s to go on, or add lining to the storage.";
+                RefreshBindings();
+                return;
+            }
+
+            lowLiningOk = false;
             ShaftDiggers.SetProgram(digger, text);
             BoringService.RequestStart(digger.Pos, Player, parsed.ToString(), 0, 0, 0, (int)cbxLining.Value);
             check = "";
