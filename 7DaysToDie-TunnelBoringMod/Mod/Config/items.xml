@@ -187,6 +187,177 @@
 					</triggered_effect>
 			</effect_group>
 		</item>
+		<!-- The deployable shaft digger item: the same junk sledge turret item copy as the survey station (no battery tag), spawning EntityShaftDigger. -->
+		<item name="tbmShaftDiggerUnit">
+			<property name="Tags" value="turretMelee,melee,weapon,blunt,longShaft,attIntellect,perkTurrets,canHaveCosmetic,roboticsSkill,meleeIntellect"/>
+			<property name="DisplayType" value="meleeTurret"/>
+			<property name="Group" value="Ammo/Weapons,Robotics"/>
+			<property name="Meshfile" value="@:Other/Items/Weapons/Melee/Junk Sledge/junkSledgeHeld_Prefab.prefab"/>
+			<property name="DropMeshfile" value="@:Other/Items/Misc/sack_droppedPrefab.prefab"/>
+			<property name="HoldType" value="73"/>
+			<property name="Material" value="MJunkTurretParts"/>
+			<property name="TintColor" value="204, 122, 0"/>
+			<property name="Weight" value="1"/>
+			<property name="ScrapTimeOverride" value="10.0"/>
+			<property name="RepairTools" value="resourceRepairKit"/>
+			<property name="SoundDestroy" value="wooddestroy1"/>
+			<property name="RepairExpMultiplier" value="5.5"/>
+			<property name="EconomicBundleSize" value="1"/>
+			<property name="EconomicValue" value="1000"/>
+			<property name="ShowQuality" value="true"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="tbmShaftDiggerUnitDesc"/>
+			<property name="SoundUnholster" value="weapon_unholster"/>
+			<property name="SoundHolster" value="weapon_holster"/>
+			<property name="SoundPickup" value="robotic_sledge_grab"/>
+			<property name="SoundPlace" value="robotic_sledge_place"/>
+
+			<property class="Action0">
+				<property name="Class" value="Ranged"/>
+				<property name="Hitmask_override" value="Melee"/>
+				<property name="UseMeleeCrosshair" value="true"/>
+				<property name="Delay" value=".8"/> <!-- obsolete if rounds per minute exists -->
+				<property name="Sound_start" value="junksledge_fire"/>
+				<property name="Sound_loop" value="junksledge_fire"/>
+				<property name="Infinite_ammo" value="true"/>
+				<property name="Single_magazine_usage" value="true"/>
+				<property name="Sound_repeat" value=""/>
+				<property name="Sound_end" value=""/>
+				<property name="Sound_empty" value="dryfire"/>
+				<property name="Bullet_material" value="stone"/>
+				<!-- <property name="DamageBonus|head" value="3"/>
+				<property name="DamageBonus|wood" value="2.5"/>
+				<property name="DamageBonus|earth" value=".2"/> -->
+				<property name="ScopeOffset" value="0,0,0"/>
+				<property name="SideOffset" value="0,0,0"/>
+				<property name="BarrelOffset" value="0,0,0"/>
+				<property name="SupportHarvesting" value="true"/>
+				<property class="ToolCategory">
+					<property name="harvestingTools" value="1" param1="1"/>
+				</property>
+				<property name="triggerEffectTriggerPullDualsense" value="PistolTrigger"/>
+				<property name="triggerEffectTriggerPullXbox" value="PistolTrigger"/>
+				<property name="triggerEffectTriggerShootDualsense" value="PistolShoot"/>
+				<property name="triggerEffectTriggerShootXbox" value="PistolShoot"/>
+			</property>
+			<property class="Action1">
+				<property name="Class" value="SpawnTurret"/>
+				<property name="Turret" value="tbmShaftDiggerUnit"/>
+				<property name="PreviewSize" value="2,2,2"/>
+				<!--<requirement name="ProgressionLevel" progression_name="perkTurrets" operation="GTE" value="1"/>-->
+				<property name="zoomTriggerEffectTriggerPullDualsense" value="PistolZoom"/>
+				<property name="zoomTriggerEffectTriggerPullXbox" value="PistolZoom"/>
+			</property>
+	
+			<stats>
+				<!-- Base_Random_Roll -->
+				<stat name="EntityDamage"			value="0,0,1,0,.1"/>
+				<stat name="BlockDamage" 			value="0,0,1,0,.1"/>
+				<stat name="RoundsPerMinute" 		value="0,0,1,0,.02"/>
+				<stat name="DegradationMax" 		value="0,0,1,0,.1"/>
+				<!-- Q1_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="1,0,.3,.1,.5"/>
+				<stat name="BlockDamage" 			value="1,0,.3,.1,.5"/>
+				<stat name="RoundsPerMinute" 		value="1,0,.3,.02,.1"/>
+				<stat name="DegradationMax" 		value="1,0,.3,.1,.5"/>
+				<!-- Q2_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="2,10,.3,.1,.5"/>
+				<stat name="BlockDamage" 			value="2,10,.3,.1,.5"/>
+				<stat name="RoundsPerMinute" 		value="2,10,.3,.02,.1"/>
+				<stat name="DegradationMax" 		value="2,10,.3,.1,.5"/>
+				<!-- Q3_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="3,11,.3,.1,.5"/>
+				<stat name="BlockDamage" 			value="3,11,.3,.1,.5"/>
+				<stat name="RoundsPerMinute" 		value="3,11,.3,.02,.1"/>
+				<stat name="DegradationMax" 		value="3,11,.3,.1,.5"/>
+				<!-- Q4_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="4,12,.3,.1,.5"/>
+				<stat name="BlockDamage" 			value="4,12,.3,.1,.5"/>
+				<stat name="RoundsPerMinute" 		value="4,12,.3,.02,.1"/>
+				<stat name="DegradationMax" 		value="4,12,.3,.1,.5"/>
+				<!-- Q5_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="5,14,.3,.1,.5"/>
+				<stat name="BlockDamage" 			value="5,14,.3,.1,.5"/>
+				<stat name="RoundsPerMinute" 		value="5,14,.3,.02,.1"/>
+				<stat name="DegradationMax" 		value="5,14,.3,.1,.5"/>
+				<!-- Q6_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="6,16,.3,.1,.5"/>
+				<stat name="BlockDamage" 			value="6,16,.3,.1,.5"/>
+				<stat name="RoundsPerMinute" 		value="6,16,.3,.02,.1"/>
+				<stat name="DegradationMax" 		value="6,16,.3,.1,.5"/>
+				<!-- Q6_Boosted_Rolls -->
+				<stat name="EntityDamage" 			value="6,20,.3,.5,.7"/>
+				<stat name="BlockDamage" 			value="6,20,.3,.5,1"/>
+				<stat name="RoundsPerMinute" 		value="6,20,.3,.1,.3"/>
+				<stat name="DegradationMax" 		value="6,20,.3,.5,.7"/>
+			</stats>
+
+			<effect_group name="tbmShaftDiggerUnit">
+				<passive_effect name="DamageFalloffRange" operation="perc_add" value="-.2,.2" tier="1,6" tags="perkTurrets"/> <!-- random effective rng -->
+				<passive_effect name="MaxRange" operation="base_set" value="2" tags="perkTurrets"/>
+				<passive_effect name="BlockRange" operation="base_set" value="3.0" tags="perkTurrets"/>
+				<passive_effect name="EntityDamage" operation="base_set" value="11.5" tags="perkTurrets"/>
+				<passive_effect name="EntityDamage" operation="perc_add" value=".15,.75" tier="2,6" tags="perkTurrets"/> <!-- tier bonus -->
+				<passive_effect name="BlockDamage" operation="base_set" value="17" tags="turretMelee"/>
+				<passive_effect name="BlockDamage" operation="perc_add" value=".15,.75" tier="2,6" tags="turretMelee"/> <!-- tier bonus -->
+				<passive_effect name="WeaponHandling" operation="perc_add" value="-.08,.08" tags="perkTurrets"/> <!-- random WeaponHandling -->
+				<passive_effect name="SpreadDegreesVertical" operation="base_set" value="0" tags="perkTurrets"/>
+				<passive_effect name="SpreadDegreesHorizontal" operation="base_set" value="0" tags="perkTurrets"/>
+
+				<passive_effect name="MagazineSize" operation="base_set" value="-1" tags="turretMelee"/>
+				<passive_effect name="WeaponHandling" operation="perc_add" value="-.08,.08" tags="perkTurrets"/> <!-- random WeaponHandling -->
+				<passive_effect name="RoundsPerMinute" operation="base_set" value="30" tags="turretMelee"/>
+				<passive_effect name="BurstRoundCount" operation="base_set" value="1" tags="perkTurrets"/>
+
+				<passive_effect name="KickDegreesVerticalMin" operation="base_set" value="-2" tags="perkTurrets"/>
+				<passive_effect name="KickDegreesVerticalMax" operation="base_set" value="5" tags="perkTurrets"/>
+				<passive_effect name="KickDegreesHorizontalMin" operation="base_set" value="-2" tags="perkTurrets"/>
+				<passive_effect name="KickDegreesHorizontalMax" operation="base_set" value="5" tags="perkTurrets"/>
+
+				<passive_effect name="WeaponHandling" operation="base_set" value="1" tags="perkTurrets"/>
+				<passive_effect name="DegradationMax" operation="base_set" value="300,600" tier="1,6" tags="perkTurrets"/>
+				<passive_effect name="DegradationPerUse" operation="base_set" value="0.35" tags="perkTurrets"/>
+				<passive_effect name="ModSlots" operation="base_set" value="1,1,2,2,3,4" tier="1,2,3,4,5,6"/>
+				<passive_effect name="ModPowerBonus" operation="perc_add" value=".10" tags="EntityDamage"/>
+				<passive_effect name="ModPowerBonus" operation="base_add" value="300" tags="EconomicValue"/>
+
+				<!-- <passive_effect name="HarvestCount" operation="base_add" value="-.75" tags="allHarvest"/> -->
+				<passive_effect name="HarvestCount" operation="base_add" value="-.75" tags="allToolsHarvest"/>
+				<passive_effect name="HarvestCount" operation="base_add" value="-.75" tags="oreWoodHarvest"/>
+			</effect_group>
+			<!-- Ragdoll all entities except trader and infernal 100% of the time -->
+			<effect_group name="Junk Sledge pushback / knockdown">
+				<requirement name="ItemHasTags" tags="turretMelee"/>
+				<requirement name="!EntityTagCompare" target="other" tags="trader,infernal"/>
+				<requirement name="RandomRoll" seed_type="Random" min_max="0,100" operation="LTE" value="100"/>
+					<triggered_effect trigger="onSelfAttackedOther" action="Ragdoll" target="other" duration=".2" force="200"/>
+			</effect_group>
+			<!-- Infernal Zombies will only ragdoll 25% of the time -->
+			<effect_group name="Junk Sledge pushback / knockdown">
+				<requirement name="ItemHasTags" tags="turretMelee"/>
+				<requirement name="EntityTagCompare" target="other" tags="infernal"/>
+				<requirement name="RandomRoll" seed_type="Random" min_max="0,100" operation="LTE" value="25"/>
+					<triggered_effect trigger="onSelfAttackedOther" action="Ragdoll" target="other" duration=".2" force="200"/>
+			</effect_group>
+			<!-- Randomly increases the force with perkTurrets -->
+			<effect_group name="Junk Sledge pushback / knockdown">
+				<requirement name="ItemHasTags" tags="turretMelee"/>
+				<requirement name="!EntityTagCompare" target="other" tags="trader,infernal"/>
+					<triggered_effect trigger="onSelfAttackedOther" action="Ragdoll" target="other" duration=".2" force="200">
+						<requirement name="ProgressionLevel" progression_name="perkTurrets" operation="LTE" value="1"/>
+						<requirement name="RandomRoll" seed_type="Random" min_max="0,100" operation="LTE" value="30"/>
+					</triggered_effect>
+					<triggered_effect trigger="onSelfAttackedOther" action="Ragdoll" target="other" duration=".2" force="250">
+						<requirement name="ProgressionLevel" progression_name="perkTurrets" operation="GTE" value="2"/>
+						<requirement name="ProgressionLevel" progression_name="perkTurrets" operation="LTE" value="4"/>
+						<requirement name="RandomRoll" seed_type="Random" min_max="0,100" operation="LTE" value="35"/>
+					</triggered_effect>
+					<triggered_effect trigger="onSelfAttackedOther" action="Ragdoll" target="other" duration=".2" force="300">
+						<requirement name="ProgressionLevel" progression_name="perkTurrets" operation="GTE" value="5"/>
+						<requirement name="RandomRoll" seed_type="Random" min_max="0,100" operation="LTE" value="40"/>
+					</triggered_effect>
+			</effect_group>
+		</item>
 	</append>
 	<!-- Lets the gyrocopter take our own mods (the autopilot): vanilla mods are matched to an item by its tags. -->
 	<append xpath="/items/item[@name='vehicleGyrocopterPlaceable']/property[@name='Tags']/@value">,tbmGyro</append>

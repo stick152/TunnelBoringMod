@@ -15,6 +15,7 @@ namespace TunnelBoringMod
         public int ParentJob;        // the tunnel job that spawned it (0 = placed by hand, a stand-alone digger)
         public ulong Placed;         // world time
         public string Program = "";  // the shaft program set up in the laptop, in program text ("" = the default, MD*); a start sends it
+        public int EntityId;         // a deployable digger (EntityShaftDigger): its entity id (0 = a console block); Pos then follows the entity
 
         public bool Spawned { get { return ParentJob != 0; } }
     }
@@ -85,6 +86,38 @@ namespace TunnelBoringMod
             return d;
         }
 
+        /// <summary>A deployable digger entered the world (placed, or loaded again): find it by entity id, else add it. Unloading never removes it; only picking it up does.</summary>
+        public static Digger RegisterEntity(int entityId, Vector3i pos, string owner)
+        {
+            var d = All.Find(x => x.EntityId == entityId);
+            if (d != null)
+            {
+                if (d.Pos != pos)
+                {
+                    d.Pos = pos;
+                    Changed();
+                }
+
+                return d;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            d = new Digger { Id = loaded ? next++ : 0, Pos = pos, Owner = owner ?? "", EntityId = entityId, Placed = world != null ? world.worldTime : 0UL };
+            All.Add(d);
+            Tbm.Log.Out($"Shaft digger entity {entityId} {(d.Id == 0 ? "(id after load)" : "#" + d.Id)} registered at {pos}");
+            Changed();
+            return d;
+        }
+
+        public static void UnregisterEntity(int entityId)
+        {
+            var d = All.Find(x => x.EntityId == entityId);
+            if (d != null)
+            {
+                Unregister(d.Pos);
+            }
+        }
+
         /// <summary>A tunnel job placed a shaft drill here: register it (before or after the block's own hook) and note which job spawned it.</summary>
         public static void NoteSpawned(Vector3i pos, int parentJob)
         {
@@ -103,7 +136,7 @@ namespace TunnelBoringMod
 
         public static void Unregister(Vector3i pos)
         {
-            var d = At(pos);
+            var d = All.Find(x => x.Pos == pos);
             if (d == null)
             {
                 return;
@@ -147,11 +180,17 @@ namespace TunnelBoringMod
 
             foreach (var d in All.ToArray())
             {
-                if (world.GetChunkFromWorldPos(d.Pos) != null && !(world.GetBlock(d.Pos).Block is BlockShaftDigger))
+                if (d.EntityId == 0 && world.GetChunkFromWorldPos(d.Pos) != null && !(world.GetBlock(d.Pos).Block is BlockShaftDigger))
                 {
                     Unregister(d.Pos);
                 }
             }
+        }
+
+        private static int ParseInt(string t)
+        {
+            int n;
+            return int.TryParse(t, NumberStyles.None, Inv, out n) ? n : 0;
         }
 
         public static void Clear()
@@ -176,7 +215,7 @@ namespace TunnelBoringMod
                 foreach (var d in All)
                 {
                     sb.Append("digger\t").Append(d.Id.ToString(Inv)).Append('\t').Append(d.Pos.x).Append(',').Append(d.Pos.y).Append(',').Append(d.Pos.z)
-                        .Append('\t').Append(d.Owner.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.ParentJob.ToString(Inv)).Append('\t').Append(d.Placed.ToString(Inv)).Append('\t').Append(d.Program.Replace('\t', ' ').Replace('\n', ' ')).Append('\n');
+                        .Append('\t').Append(d.Owner.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.ParentJob.ToString(Inv)).Append('\t').Append(d.Placed.ToString(Inv)).Append('\t').Append(d.Program.Replace('\t', ' ').Replace('\n', ' ')).Append('\t').Append(d.EntityId.ToString(Inv)).Append('\n');
                 }
 
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
@@ -219,7 +258,7 @@ namespace TunnelBoringMod
                                 && int.TryParse(p[1], NumberStyles.AllowLeadingSign, Inv, out y) && int.TryParse(p[2], NumberStyles.AllowLeadingSign, Inv, out z)
                                 && int.TryParse(f[4], NumberStyles.None, Inv, out parent) && ulong.TryParse(f[5], NumberStyles.None, Inv, out placed) && id > 0)
                             {
-                                fromFile.Add(new Digger { Id = id, Pos = new Vector3i(x, y, z), Owner = f[3], ParentJob = parent, Placed = placed, Program = f.Length > 6 ? f[6] : "" });
+                                fromFile.Add(new Digger { Id = id, Pos = new Vector3i(x, y, z), Owner = f[3], ParentJob = parent, Placed = placed, Program = f.Length > 6 ? f[6] : "", EntityId = f.Length > 7 ? ParseInt(f[7]) : 0 });
                             }
                         }
                     }
@@ -239,7 +278,7 @@ namespace TunnelBoringMod
             loaded = true;
             foreach (var e in early)
             {
-                var known = At(e.Pos);
+                var known = e.EntityId != 0 ? All.Find(x => x.EntityId == e.EntityId) : At(e.Pos);
                 if (known != null)
                 {
                     known.ParentJob = Math.Max(known.ParentJob, e.ParentJob);

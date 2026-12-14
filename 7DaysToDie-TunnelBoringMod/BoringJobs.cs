@@ -1570,6 +1570,12 @@ namespace TunnelBoringMod
             if (!(world.GetBlock(pos).Block is BlockShaftDigger))
             {
                 Tbm.Log.Warning($"Start rejected: no console at {pos}");
+                var unit = ShaftDiggers.At(pos);
+                if (unit != null && unit.EntityId != 0)
+                {
+                    Notify(ownerEntityId, "The deployable digger cannot dig yet (the console digger still can).");
+                }
+
                 return;
             }
 
