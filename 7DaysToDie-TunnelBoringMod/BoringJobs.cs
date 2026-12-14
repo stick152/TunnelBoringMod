@@ -88,6 +88,9 @@ namespace TunnelBoringMod
         public int LastRiseStep = -100;         // the job step at which the path last climbed
         public int AirFloorSteps;              // consecutive steps with nothing but air under the centre of the new position
         public int CarrierId;                  // 0 = driven by a console block; else the entity id of the TBM carrier vehicle that is the machine
+        public int MachineEntityId;            // a deployable digger (EntityShaftDigger) that is the machine: it stays put, the job position (ConsolePos) is the drill head
+        public Vector3i HomePos;               // where that digger stands (its cell); the job is found by this, since ConsolePos moves
+        public Vector3i Anchor { get { return MachineEntityId != 0 ? HomePos : ConsolePos; } }
         public int MissingTicks;
         public int SupportEvery;               // carrier jobs: set a timber frame every N metres (0 = off), wood taken from the carrier's storage
         public int Nudged;                     // cells the tunnel was bored on past a manhole segment to get clear of a bend
@@ -1569,13 +1572,14 @@ namespace TunnelBoringMod
         {
             if (!(world.GetBlock(pos).Block is BlockShaftDigger))
             {
-                Tbm.Log.Warning($"Start rejected: no console at {pos}");
                 var unit = ShaftDiggers.At(pos);
                 if (unit != null && unit.EntityId != 0)
                 {
-                    Notify(ownerEntityId, "The deployable digger cannot dig yet (the console digger still can).");
+                    StartEntity(world, unit.EntityId, programText, ownerEntityId, lining);
+                    return;
                 }
 
+                Tbm.Log.Warning($"Start rejected: no console at {pos}");
                 return;
             }
 
@@ -1620,6 +1624,95 @@ namespace TunnelBoringMod
             Tbm.Log.Out($"Job {job.Id} started at {pos}, heading {yaw:0}, program '{program}'");
             Tbm.Log.Out($"Job {job.Id} settings: size {job.Size}, tunnel lining {job.TunnelLining}, frame material {job.FrameMat}, shaft lining {job.Lining}, frames every {job.SupportEvery} m, torches every {job.TorchEvery} m");
             NotifyInfo(ownerEntityId, "Boring started: " + program);
+        }
+
+        /// <summary>Start a shaft job whose machine is a deployable digger entity: it stays where it stands and the job position moves as the drill head (no console block is placed or moved).</summary>
+        private static void StartEntity(World world, int entityId, string programText, int ownerEntityId, int lining)
+        {
+            var digger = world.GetEntity(entityId) as EntityShaftDigger;
+            if (digger == null)
+            {
+                Notify(ownerEntityId, "The digger is not available.");
+                return;
+            }
+
+            var p = digger.position;
+            var home = new Vector3i(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + 0.2f), Mathf.FloorToInt(p.z));
+            // The rig stands beside its hole: the shaft is dug RigShaftOffset cells in front of it (its facing, snapped to a compass side), from the ground there.
+            var side = ((Mathf.RoundToInt(digger.rotation.y / 90f) % 4) + 4) % 4;
+            var sx = home.x + (side == 1 ? RigShaftOffset : side == 3 ? -RigShaftOffset : 0);
+            var sz = home.z + (side == 0 ? RigShaftOffset : side == 2 ? -RigShaftOffset : 0);
+            if (world.GetChunkFromWorldPos(new Vector3i(sx, home.y, sz)) == null)
+            {
+                Notify(ownerEntityId, "The ground in front of the digger is not loaded.");
+                return;
+            }
+
+            var pos = new Vector3i(sx, GroundTop(world, sx, sz) + 1, sz);
+            var already = FindJob(home, 0);
+            if (already != null)
+            {
+                if (!Halted(already))
+                {
+                    Notify(ownerEntityId, "The digger is already running.");
+                    return;
+                }
+
+                Jobs.Remove(already.Id); // a stopped program is replaced by the new one
+            }
+
+            if (!BoreProgram.TryParse(programText, out var program, out var error) || program.Segments.Count == 0 || !program.Segments[0].IsManhole)
+            {
+                Notify(ownerEntityId, "A deployable digger runs a shaft program only." + (error != null ? " " + error : ""));
+                return;
+            }
+
+            var job = new BoreJob
+            {
+                Id = nextId++,
+                OwnerEntityId = ownerEntityId,
+                ConsolePos = pos,
+                HomePos = home,
+                MachineEntityId = entityId,
+                Program = program,
+                Walker = new PathWalker(program, new Cell(pos.x, pos.y, pos.z), side * 90.0),
+                NextStep = Time.time,
+                Lining = Math.Max(0, Math.Min(lining, 2)),
+                BaseLining = Math.Max(0, Math.Min(lining, 2)),
+                Profile = BoreProfile.ForSize(0),
+            };
+            Jobs[job.Id] = job;
+            UndoHistory.Begin(world, job);
+            Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
+            NotifyInfo(ownerEntityId, "Boring started: " + program);
+        }
+
+        private const int RigShaftOffset = 4; // cells from the rig to the centre of its shaft (the shaft's ring reaches 2 out, so 3 would touch the rig)
+
+        /// <summary>A deployable digger's job puts the cap on only when the dig is done (the drill pipe hangs through the hole until then): true while it still has to be built this tick.</summary>
+        private static bool CapAtEnd(World world, BoreJob job)
+        {
+            if (job.MachineEntityId == 0 || job.ShaftCapY == int.MinValue || job.CapStage >= 3)
+            {
+                return false;
+            }
+
+            BuildCapStage(world, job);
+            return true;
+        }
+
+        /// <summary>True while a job is running or paused for this digger entity (it holds still then).</summary>
+        public static bool EntityJobActive(int entityId)
+        {
+            foreach (var j in Jobs.Values)
+            {
+                if (j.MachineEntityId == entityId && j.ParentId == 0 && (j.State == JobState.Running || j.State == JobState.Paused))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Start a boring job whose machine is a TBM carrier vehicle (no console block).</summary>
@@ -1753,7 +1846,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                var d = job.ConsolePos - pos;
+                var d = job.Anchor - pos;
                 var distSq = d.x * d.x + d.y * d.y + d.z * d.z;
                 if (job.CarrierId == 0 && distSq <= bestDistSq)
                 {
@@ -1885,7 +1978,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                if (carrierId != 0 ? job.CarrierId == carrierId : job.CarrierId == 0 && DistSq(job.ConsolePos, pos) <= NearestStopRange * NearestStopRange)
+                if (carrierId != 0 ? job.CarrierId == carrierId : job.CarrierId == 0 && DistSq(job.Anchor, pos) <= NearestStopRange * NearestStopRange)
                 {
                     found = job;
                     break;
@@ -2139,7 +2232,7 @@ namespace TunnelBoringMod
             var bestDistSq = range * range;
             foreach (var job in Jobs.Values)
             {
-                var d = job.ConsolePos - pos;
+                var d = job.Anchor - pos;
                 var distSq = d.x * d.x + d.y * d.y + d.z * d.z;
                 if (distSq == 0)
                 {
@@ -2478,6 +2571,22 @@ namespace TunnelBoringMod
                 job.MissingTicks = 0;
                 CarrierDrive.Bind(job, carrier);
             }
+            else if (job.MachineEntityId != 0)
+            {
+                var machine = world.GetEntity(job.MachineEntityId) as EntityShaftDigger;
+                if (machine == null)
+                {
+                    job.MissingTicks++;
+                    if (job.MissingTicks > 20)
+                    {
+                        Finish(job, JobState.Aborted, "the digger was removed");
+                    }
+
+                    return;
+                }
+
+                job.MissingTicks = 0;
+            }
             else if (!(consoleBv.Block is BlockShaftDigger))
             {
                 var belowPos = new Vector3i(pos.x, pos.y - 1, pos.z);
@@ -2529,6 +2638,11 @@ namespace TunnelBoringMod
                 {
                     if (job.Walker.Done)
                     {
+                        if (CapAtEnd(world, job))
+                        {
+                            return;
+                        }
+
                         Finish(job, JobState.Done, "program complete");
                         return;
                     }
@@ -2631,6 +2745,11 @@ namespace TunnelBoringMod
                         Notify(job.OwnerEntityId, "Bedrock is too close for a shaft here: finished as a lined chamber with its hallway and door.");
                     }
 
+                    if (CapAtEnd(world, job))
+                    {
+                        return;
+                    }
+
                     Finish(job, JobState.Done, "reached the bedrock layer");
                     return;
                 }
@@ -2674,7 +2793,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (manhole && down && job.ShaftCapY != int.MinValue && job.CapStage < 3 && pos.y <= job.ShaftCapY - 2)
+            if (manhole && down && job.ShaftCapY != int.MinValue && job.CapStage < 3 && job.MachineEntityId == 0 && pos.y <= job.ShaftCapY - 2)
             {
                 // The hole is open under the cover layer: build the cap now, one stage per tick (footings, edges, lid),
                 // before digging any deeper, so it never has to stand over rock that is still being removed.
@@ -2892,7 +3011,8 @@ namespace TunnelBoringMod
                 changes[pos] = new BlockChangeInfo(pos, BlockValue.Air, MarchingCubes.DensityAir);
             }
 
-            if (job.CarrierId == 0)
+            var entityMachine = job.MachineEntityId != 0; // the digger stays where it stands: no console block moves and no support voxels are needed
+            if (job.CarrierId == 0 && !entityMachine)
             {
                 if (!changes.ContainsKey(next))
                 {
@@ -2967,7 +3087,7 @@ namespace TunnelBoringMod
                 for (var dz = -reach; dz <= reach; dz++)
                 {
                     var below = new Vector3i(next.x + dx, next.y - 1, next.z + dz);
-                    if ((job.CarrierId != 0 && !carrierRise) || below.y < 1 || world.GetChunkFromWorldPos(below) == null)
+                    if ((job.CarrierId != 0 && !carrierRise) || entityMachine || below.y < 1 || world.GetChunkFromWorldPos(below) == null)
                     {
                         continue; // a carrier vehicle needs no support voxels
                     }
@@ -3023,7 +3143,7 @@ namespace TunnelBoringMod
             // A climbing machine stands on one terrain voxel with the shaft's air under it. Every up shaft whose ladder stood beside the machine kept it up; the ones with the ladder
             // in the corner (a doorway on the ladder's wall) lost the machine to the game's falling blocks after two steps. So the machine also gets a voxel against the wall behind it.
             Vector3i? newBridge = null;
-            if (manhole && vertical && !down && job.ManholeFace >= 0)
+            if (manhole && vertical && !down && job.ManholeFace >= 0 && !entityMachine)
             {
                 // the side whose wall (two cells out) is real ground: next to a tunnel one side of the shaft is open air, which holds nothing
                 Vector3i? found = null;

@@ -62,6 +62,13 @@ namespace TunnelBoringMod
                     Field(sb, "capst", j.CapStage);
                     Field(sb, "parent", j.ParentId);
                     Field(sb, "carrier", j.CarrierId);
+                    if (j.MachineEntityId != 0)
+                    {
+                        Field(sb, "mach", j.MachineEntityId);
+                        Field(sb, "homex", j.HomePos.x);
+                        Field(sb, "homey", j.HomePos.y);
+                        Field(sb, "homez", j.HomePos.z);
+                    }
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
                     Field(sb, "framemat", j.FrameMat);
@@ -204,6 +211,15 @@ namespace TunnelBoringMod
                 if (f.TryGetValue("capst", out sv)) { job.CapStage = int.Parse(sv, Inv); }
                 if (f.TryGetValue("parent", out sv)) { job.ParentId = int.Parse(sv, Inv); }
                 if (f.TryGetValue("carrier", out sv)) { job.CarrierId = int.Parse(sv, Inv); }
+                if (f.TryGetValue("mach", out sv)) { job.MachineEntityId = int.Parse(sv, Inv); }
+                if (job.MachineEntityId != 0)
+                {
+                    int hx = 0, hy = 0, hz = 0;
+                    if (f.TryGetValue("homex", out sv)) { hx = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("homey", out sv)) { hy = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("homez", out sv)) { hz = int.Parse(sv, Inv); }
+                    job.HomePos = new Vector3i(hx, hy, hz);
+                }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("framemat", out sv)) { job.FrameMat = int.Parse(sv, Inv); }

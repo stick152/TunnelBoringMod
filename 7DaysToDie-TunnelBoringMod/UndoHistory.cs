@@ -221,7 +221,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var e = new Entry { RootId = job.Id, Number = ++orderCounter, Started = world.worldTime, CarrierId = job.CarrierId, Console = job.ConsolePos, Program = job.Program.ToString(), OwnerId = job.OwnerEntityId };
+            var e = new Entry { RootId = job.Id, Number = ++orderCounter, Started = world.worldTime, CarrierId = job.CarrierId, Console = job.Anchor, Program = job.Program.ToString(), OwnerId = job.OwnerEntityId };
             var carrier = job.CarrierId != 0 ? world.GetEntity(job.CarrierId) : null;
             if (carrier != null)
             {
