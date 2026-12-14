@@ -77,7 +77,13 @@ namespace TunnelBoringMod
         /// <summary>The same for a deployable shaft digger: its storage moves into the player's backpack first, or the pick-up is refused.</summary>
         public static bool PrepareRig(EntityShaftDigger rig, EntityPlayerLocal player)
         {
-            var busy = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer && BoringJobs.EntityJobActive(rig.entityId);
+            var server = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer;
+            var busy = server && BoringJobs.EntityJobActive(rig.entityId);
+            if (server && !busy)
+            {
+                BoringJobs.DiscardHaltedForRig(rig.entityId); // a stopped job goes: its pipe comes up into the storage first, so it travels with the rest
+            }
+
             return PrepareContents(rig, () => rig.OriginalItemValue, busy, "digger", player);
         }
 

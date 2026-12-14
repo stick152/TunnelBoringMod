@@ -1759,6 +1759,7 @@ namespace TunnelBoringMod
             };
             Jobs[job.Id] = job;
             UndoHistory.Begin(world, job);
+            MarkOrClearStakes(world, job, pos, true); // up from the first dig: a stopped or cancelled run leaves a marked hole (a lined run takes them down at its finish)
             Tbm.Log.Out("Job " + job.Id + ": " + ShaftScan.Text(ShaftScan.FindNow(world, ShaftAim(p, digger.rotation.y))));
             Tbm.Log.Out($"Job {job.Id} started by digger entity {entityId} at {home}, shaft at {pos}, program '{program}'");
             NotifyInfo(ownerEntityId, refit ? "Refitting the shaft found here (" + found.Depth + " m deep): " + program : "Boring started: " + program + RigBonus.Roll(world, job, ShaftAim(p, digger.rotation.y)));
@@ -2314,6 +2315,31 @@ namespace TunnelBoringMod
             AddEvent("Job " + job.Id + " resumed by player at " + job.Steps + " m");
             Tbm.Log.Out($"Job {job.Id} resumed by player after {job.Steps} steps");
             NotifyInfo(ownerEntityId, "Boring resumed.");
+        }
+
+        /// <summary>Picking a rig up: its stopped or blocked job is discarded (the pipe goes back into the rig's storage, the hole stays as it is). Returns how many jobs went.</summary>
+        public static int DiscardHaltedForRig(int entityId)
+        {
+            var n = 0;
+            foreach (var job in new List<BoreJob>(Jobs.Values))
+            {
+                if (job.MachineEntityId != entityId || job.ParentId != 0 || !Halted(job))
+                {
+                    continue;
+                }
+
+                if (GameManager.Instance?.World != null)
+                {
+                    RigPipe.Return(GameManager.Instance.World, job);
+                }
+
+                Jobs.Remove(job.Id);
+                AddEvent("Job " + job.Id + " discarded when the rig was picked up, after " + job.Steps + " m");
+                Tbm.Log.Out($"Job {job.Id} discarded: the rig was picked up while it was stopped");
+                n++;
+            }
+
+            return n;
         }
 
         /// <summary>Throw away a stopped or blocked program.</summary>
