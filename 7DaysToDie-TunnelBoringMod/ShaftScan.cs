@@ -167,18 +167,25 @@ namespace TunnelBoringMod
             info.Surface = BoringJobs.ShaftSurface(world, cx, cz, y0);
             var centre = new Vector3i(cx, info.Surface, cz);
 
-            // the ladder: any of the twelve cells on the middle row of a wall, a little below the ground
-            for (var y = info.Surface - 1; y >= Math.Max(1, info.Surface - 4) && info.Face < 0; y--)
+            // the ladder: any of the twelve cells on the middle row of a wall, a little below the ground.
+            // A corner cell belongs to two walls (north wall, right column is also east wall, left column), so the cell alone does not say which wall the ladder is on.
+            // The ladder block does: it is placed with the rotation of its own wall, and a refit has to continue with that wall (the new ladders, and the hatch, follow it).
+            // First pass: the wall whose rotation the ladder has; second pass (a ladder placed some other way): the first wall that has a ladder cell there.
+            for (var strict = 1; strict >= 0 && info.Face < 0; strict--)
             {
-                for (var f = 0; f < 4 && info.Face < 0; f++)
+                for (var y = info.Surface - 1; y >= Math.Max(1, info.Surface - 4) && info.Face < 0; y--)
                 {
-                    for (var l = -1; l <= 1; l++)
+                    for (var f = 0; f < 4 && info.Face < 0; f++)
                     {
-                        if (IsLadder(world.GetBlock(BoringJobs.ShaftCell(centre, f, l, 1, y))))
+                        for (var l = -1; l <= 1; l++)
                         {
-                            info.Face = f;
-                            info.LadderL = l;
-                            break;
+                            var lb = world.GetBlock(BoringJobs.ShaftCell(centre, f, l, 1, y));
+                            if (IsLadder(lb) && (strict == 0 || lb.rotation == BoringJobs.LadderRot(f)))
+                            {
+                                info.Face = f;
+                                info.LadderL = l;
+                                break;
+                            }
                         }
                     }
                 }
@@ -341,7 +348,7 @@ namespace TunnelBoringMod
 
             var levels = s.Levels.Count == 0 ? "no levels" : s.Levels.Count + (s.Levels.Count == 1 ? " level (" : " levels (") + string.Join(", ", depths.ToArray()) + "), " + halls + (halls == 1 ? " hallway" : " hallways");
             return "Shaft found " + s.Off.ToString("0.0") + " m from the aim: " + s.Depth + " m deep, " + lining + ", " + levels + ", " + (s.HasLid ? "lid on" : "no lid")
-                + (s.Stakes > 0 ? ", " + s.Stakes + " of 4 stakes" : ", marked by its ladder only") + ".";
+                + (s.Stakes > 0 ? ", " + s.Stakes + " of 4 stakes" : ", marked by its ladder only") + (s.Face >= 0 ? ", ladder on the " + "NESW"[s.Face] + " wall, column " + s.LadderL : "") + ".";
         }
     }
 }

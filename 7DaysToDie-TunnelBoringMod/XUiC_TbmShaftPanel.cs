@@ -943,12 +943,13 @@ namespace TunnelBoringMod
 
             var world = GameManager.Instance?.World;
             var rig = world != null && digger.EntityId != 0 ? world.GetEntity(digger.EntityId) : null;
-            var short1 = BoringJobs.LiningCheck(world, rig, parsed, (int)cbxLining.Value);
-            if (short1 != null && !(lowLiningOk && Time.time < lowLiningUntil))
+            var warns = new[] { BoringJobs.DepthCheck(world, rig, parsed, (int)cbxLining.Value), BoringJobs.LiningCheck(world, rig, parsed, (int)cbxLining.Value) };
+            var short1 = string.Join(" ", System.Array.FindAll(warns, w => w != null));
+            if (short1.Length > 0 && !(lowLiningOk && Time.time < lowLiningUntil))
             {
                 lowLiningOk = true;
-                lowLiningUntil = Time.time + 8f; // always asked, whatever the confirm setting says: the shortfall is not something to find out afterwards
-                check = short1 + " Press Start again within 8 s to go on, or add lining to the storage.";
+                lowLiningUntil = Time.time + 8f; // always asked, whatever the confirm setting says: these are not things to find out afterwards
+                check = short1 + " Press Start again within 8 s to go on.";
                 RefreshBindings();
                 return;
             }

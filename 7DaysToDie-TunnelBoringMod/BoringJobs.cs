@@ -3737,7 +3737,7 @@ namespace TunnelBoringMod
             changes[cell] = new BlockChangeInfo(cell, torch, MarchingCubes.DensityAir);
         }
 
-        private static byte LadderRot(int face)
+        internal static byte LadderRot(int face)
         {
             return (byte)(((face + 2 + LadderRotation) % 4 + 4) % 4); // faces the interior, back flat against the wall block
         }
@@ -7605,7 +7605,29 @@ namespace TunnelBoringMod
             }
 
             var bare = (need - have + 15) / 16;
-            return "Storage holds " + have + " of about " + need + " " + LiningName(lining) + " lining cells; the top " + bare + " layers will be left bare.";
+            return "Storage holds " + have + " of ~" + need + " lining cells: the top " + bare + " layers stay bare.";
+        }
+
+        /// <summary>
+        /// A rig's Start check for a plan that ends above the bottom of the shaft it would refit (a level deleted from the plan, or a shorter depth set). The refit stops at the plan's depth and the finish pass
+        /// works only down to there: lining, platforms, hallways and torches of the plan, and a lined run's floor across the shaft (its ladder cell stays open). What lies below is left as it is, nothing is removed.
+        /// Null when the plan reaches the bottom, runs to bedrock, or there is no shaft to refit.
+        /// </summary>
+        public static string DepthCheck(World world, Entity rig, BoreProgram prog, int lining)
+        {
+            var seg = prog != null && prog.Segments.Count > 0 ? prog.Segments[0] : null;
+            if (world == null || rig == null || seg == null || seg.Length <= 0)
+            {
+                return null;
+            }
+
+            var found = ShaftScan.FindNow(world, ShaftAim(rig.position, rig.rotation.y));
+            if (found == null || found.Off > ShaftScan.SnapReach || found.Face < 0 || found.HasLid || seg.Length >= found.Depth)
+            {
+                return null;
+            }
+
+            return "Plan ends at " + seg.Length + " m, shaft is " + found.Depth + " m: the lower " + (found.Depth - seg.Length) + " m stay as they are.";
         }
 
         public static string ShaftSupplies(Bag bag, BoreProgram prog, int lining, string source = "your backpack", bool pipe = false)
