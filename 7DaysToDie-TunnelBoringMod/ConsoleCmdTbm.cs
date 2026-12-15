@@ -903,6 +903,25 @@ namespace TunnelBoringMod
                     }
                 }
 
+                if (i == 0)
+                {
+                    // cross-section of the first row for the log: offsets across, height down; T terrain, . air, # other block; then the density
+                    Eligible(row + side * lo, out var cf, out _, out _);
+                    for (var y = cf.y + 3; y >= cf.y - 1; y--)
+                    {
+                        var line = new System.Text.StringBuilder("smoothfloor: section y" + y + ":");
+                        for (var o = lo - 3; o <= hi + 3; o++)
+                        {
+                            var cp = row + side * o;
+                            cp.y = y;
+                            var cb = w.GetBlock(cp);
+                            line.Append(' ').Append(cb.isair ? '.' : cb.Block.shape.IsTerrain() ? 'T' : '#').Append(w.GetDensity(cp.x, cp.y, cp.z));
+                        }
+
+                        Tbm.Log.Out(line.ToString());
+                    }
+                }
+
                 rows.Add("row " + (i + 1) + ": " + (hi - lo + 1) + " wide, offsets " + lo + ".." + hi + " from the middle, d" + d + " s=" + s.ToString("0.00"));
             }
 
