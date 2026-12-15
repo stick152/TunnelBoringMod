@@ -59,7 +59,7 @@ namespace TunnelBoringMod
         /// <summary>Whether a flight started now would be made by a drone of the player's (and which); null when the player would fly it or there is none.</summary>
         public static bool DroneAvailable(EntityPlayerLocal who)
         {
-            return Drone && !Gyro && who != null && DroneLane.Nearest(who) != null;
+            return Drone && !Gyro && who != null && Fleet.Drone(who) != null;
         }
 
         /// <summary>When the gyrocopter is the flier: what stops it (null when nothing does). Asked before the survey is paid for.</summary>
@@ -149,7 +149,7 @@ namespace TunnelBoringMod
                 return null;
             }
 
-            var useDrone = Drone ? DroneLane.Nearest(who) : null;
+            var useDrone = Drone ? Fleet.Drone(who) : null;
             if (Drone && useDrone == null)
             {
                 if (DroneLane.Unloaded(who) != null)

@@ -172,7 +172,7 @@ namespace TunnelBoringMod
 
             if (SurveyFlight.Enabled)
             {
-                var flier =SurveyFlight.DroneAvailable(player as EntityPlayerLocal) ? DroneLane.Nearest(player as EntityPlayerLocal) : null;
+                var flier =SurveyFlight.DroneAvailable(player as EntityPlayerLocal) ? Fleet.Drone(player as EntityPlayerLocal) : null;
                 if (flier != null && NoLink(player, flier.position, "your drone")) // checked before paying
                 {
                     return;
