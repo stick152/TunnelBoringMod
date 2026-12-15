@@ -28,6 +28,7 @@ namespace TunnelBoringMod
             host.Setting("cbxFollow", v => (v / 10f).ToString("0.0") + " m", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = v / 10f);
             host.Setting("cbxTenderFull", v => "when the carrier's storage is " + v + "% full", () => Tender.FullPercent, v => Tender.FullPercent = v);
             host.Setting("cbxTenderKeep", v => v + " of each lining stone in the carrier", () => Tender.Reserve, v => Tender.Reserve = v);
+            host.Setting("cbxMaxDrones", v => v + (v == 1 ? " drone (as the game)" : " drones") + " at most", () => Fleet.MaxDrones, v => Fleet.MaxDrones = v);
             host.Setting("cbxDronePick", PickText, PickIndex, PickSet);
             host.Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
             btnDroneView = (XUiC_SimpleButton)host.Controller.GetChildById("btnDroneView");

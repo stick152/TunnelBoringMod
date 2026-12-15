@@ -63,6 +63,7 @@ namespace TunnelBoringMod
             f.Add("droneView", () => DroneCam.ViewChunks, v => DroneCam.ViewChunks = Math.Max(2, Math.Min(v, 8)));
             f.Add("droneFollow", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = Math.Max(DroneCam.MinFollow, Math.Min(v / 10f, DroneCam.MaxFollow)));
             f.Add("dronePicture", () => DroneCam.PictureWidth, v => DroneCam.PictureWidth = Math.Max(256, Math.Min(v, 1024)));
+            f.Add("maxDrones", () => Fleet.MaxDrones, v => Fleet.MaxDrones = Math.Max(1, Math.Min(v, 8)));
             f.Add("fleetSelected", () => Fleet.Selected, v => Fleet.Selected = v);
             f.Add("tenderFull", () => Tender.FullPercent, v => Tender.FullPercent = Math.Max(0, Math.Min(v, 100)));
             f.Add("tenderReserve", () => Tender.Reserve, v => Tender.Reserve = Math.Max(0, Math.Min(v, 6000)));

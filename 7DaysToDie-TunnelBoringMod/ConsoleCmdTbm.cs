@@ -353,6 +353,17 @@ namespace TunnelBoringMod
                             Say(DroneCam.Show(flyer) ?? "Drone cam on, top right of the screen (tbm drone cam off).");
                         }
                     }
+                    else if (verb == "max")
+                    {
+                        int cap;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out cap))
+                        {
+                            Fleet.MaxDrones = Mathf.Clamp(cap, 1, 8);
+                            GlobalSettings.Save();
+                        }
+
+                        Say("You may own up to " + Fleet.MaxDrones + " drones (the game allows 1). Change it: tbm drone max <1-8>");
+                    }
                     else if (verb == "fleet")
                     {
                         int pick;

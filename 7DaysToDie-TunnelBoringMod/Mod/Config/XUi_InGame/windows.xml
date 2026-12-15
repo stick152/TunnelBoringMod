@@ -228,6 +228,8 @@
 					<combobox depth="4" name="cbxTenderKeep" pos="176,-267" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="6000" value_increment="250" value_wrap="false" />
 					<label depth="4" pos="0,-298" width="170" height="28" font_size="19" text="Drone in use" />
 					<combobox depth="4" name="cbxDronePick" pos="176,-297" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="8" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-328" width="170" height="28" font_size="19" text="Drones allowed" />
+					<combobox depth="4" name="cbxMaxDrones" pos="176,-327" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
 				</rect>
 			</rect>
 		</window>

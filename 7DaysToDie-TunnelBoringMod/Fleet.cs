@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 
 namespace TunnelBoringMod
 {
@@ -21,6 +22,9 @@ namespace TunnelBoringMod
     /// </summary>
     public static class Fleet
     {
+        /// <summary>How many drones one player may own (vanilla allows 1). Saved with the settings. The game's own rule is lifted by <see cref="DroneLimitPatch"/>.</summary>
+        public static int MaxDrones = 3;
+
         /// <summary>The entity id of the flier the player picked (0 = none: the nearest drone is used). Saved with the settings.</summary>
         public static int Selected;
 
@@ -85,6 +89,35 @@ namespace TunnelBoringMod
         {
             var f = Current(who);
             return f != null && !f.IsGyro ? f.Entity as EntityDrone : DroneLane.Nearest(who);
+        }
+    }
+
+    /// <summary>
+    /// The game lets a player own one junk drone: <c>EntityDrone.isValidForPlayer(EntityAlive)</c> is false once they own the vanilla drone class. Both the placing client
+    /// (<c>ItemActionSpawnTurret</c>) and the server (<c>NetPackageTurretSpawn</c>) ask it, so a dedicated server needs the mod too. This lets it through while the player
+    /// owns fewer than <see cref="Fleet.MaxDrones"/>.
+    /// </summary>
+    [HarmonyPatch(typeof(EntityDrone), "isValidForPlayer", typeof(EntityAlive))]
+    internal static class DroneLimitPatch
+    {
+        private static void Postfix(EntityAlive entityAlive, ref bool __result)
+        {
+            if (__result || entityAlive == null)
+            {
+                return;
+            }
+
+            GlobalSettings.EnsureLoaded();
+            var owned = 0;
+            foreach (var o in entityAlive.ownedEntities)
+            {
+                if (o.ClassId == EntityClass.junkDroneClass)
+                {
+                    owned++;
+                }
+            }
+
+            __result = owned < Fleet.MaxDrones;
         }
     }
 }

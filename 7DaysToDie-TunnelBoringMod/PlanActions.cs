@@ -117,7 +117,8 @@ namespace TunnelBoringMod
                 }
                 else
                 {
-                    GameManager.ShowTooltip(player, "The survey drone is busy with another plan.");
+                    var onPlan = ProjectRecords.Plans.Find(q => q.Id == Survey.PlanId);
+                    GameManager.ShowTooltip(player, SurveyFlight.FlierName + " is surveying " + (onPlan != null ? onPlan.Name : "another plan") + ". One survey flies at a time: cancel it first (SURVEY on that plan, or CANCEL in the Drones app).");
                     Manager.PlayInsidePlayerHead("ui_denied");
                 }
 

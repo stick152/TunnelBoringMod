@@ -30,6 +30,9 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Who is flying the survey now, for messages: "drone 123", "your gyrocopter" or "you" (reading on foot).</summary>
+        public static string FlierName => ByGyro ? "your gyrocopter" : ByDrone && craft != null ? "drone " + craft.entityId : "you";
+
         public static bool Gyro = false;   // the flight is the player's gyrocopter (tier 6 autopilot), the player sitting in it
 
         /// <summary>The flight is being made by the player's drone, and the player stays where they are.</summary>
