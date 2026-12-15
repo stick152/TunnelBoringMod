@@ -28,6 +28,7 @@ namespace TunnelBoringMod
             host.Setting("cbxFollow", v => (v / 10f).ToString("0.0") + " m", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = v / 10f);
             host.Setting("cbxTenderFull", v => "when the carrier's storage is " + v + "% full", () => Tender.FullPercent, v => Tender.FullPercent = v);
             host.Setting("cbxTenderKeep", v => v + " of each lining stone in the carrier", () => Tender.Reserve, v => Tender.Reserve = v);
+            host.Setting("cbxDronePick", PickText, PickIndex, PickSet);
             host.Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
             btnDroneView = (XUiC_SimpleButton)host.Controller.GetChildById("btnDroneView");
             btnDroneMap = (XUiC_SimpleButton)host.Controller.GetChildById("btnDroneMap");
@@ -49,6 +50,42 @@ namespace TunnelBoringMod
                 }
             });
             host.Press("btnDroneHome", () => host.Say(DroneLane.Home(host.Player)));
+        }
+
+        /// <summary>The drones of the player's that are loaded, in the order Fleet lists them.</summary>
+        private List<Flier> Drones()
+        {
+            return Fleet.List(host != null ? host.Player : null).FindAll(f => !f.IsGyro);
+        }
+
+        private string PickText(long v)
+        {
+            var list = Drones();
+            if (v == 0 || v > list.Count)
+            {
+                return "the nearest drone";
+            }
+
+            var d = list[(int)v - 1].Entity as EntityDrone;
+            return "drone " + list[(int)v - 1].Id + (d != null && host.Player != null ? ", " + Mathf.RoundToInt(Vector3.Distance(d.position, host.Player.position)) + " m away" : "");
+        }
+
+        private int PickIndex()
+        {
+            var list = Drones();
+            var box = host.Controller.GetChildById("cbxDronePick") as XUiC_ComboBoxInt;
+            if (box != null)
+            {
+                box.Max = list.Count;
+            }
+
+            return Fleet.Selected == 0 ? 0 : Mathf.Max(0, list.FindIndex(f => f.Id == Fleet.Selected) + 1);
+        }
+
+        private void PickSet(int v)
+        {
+            var list = Drones();
+            Fleet.Selected = v > 0 && v <= list.Count ? list[v - 1].Id : 0;
         }
 
         public override void Captions()
@@ -126,7 +163,7 @@ namespace TunnelBoringMod
         public override void AddItems(List<LaptopItem> all)
         {
             var me = host.Player;
-            var d = me != null ? DroneLane.Nearest(me) : null;
+            var d = me != null ? Fleet.Drone(me) : null;
             var gone = d == null ? DroneLane.Unloaded(me) : null;
             if (gone != null)
             {
@@ -143,7 +180,7 @@ namespace TunnelBoringMod
         private string DroneStatus()
         {
             var me = host != null ? host.Player : null; // read while the window XML is parsed, before Init gives us the host
-            var d = me != null ? DroneLane.Nearest(me) : null;
+            var d = me != null ? Fleet.Drone(me) : null;
             if (d == null)
             {
                 var gone = DroneLane.Unloaded(me);
@@ -156,7 +193,7 @@ namespace TunnelBoringMod
         private string DronesText()
         {
             var me = host != null ? host.Player : null;
-            var d = me != null ? DroneLane.Nearest(me) : null;
+            var d = me != null ? Fleet.Drone(me) : null;
             var s = new StringBuilder();
             var gone = d == null ? DroneLane.Unloaded(me) : null;
             if (gone != null)

@@ -1144,7 +1144,7 @@ namespace TunnelBoringMod
             Tbm.Log.Out($"terminal map menu: plan {(plan != null ? plan.Name : "-")}, carrier {(carrier != null ? carrier.entityId.ToString() : "-")}, reach {reach:0.0}");
 
             var me = world.GetPrimaryPlayer() as EntityPlayerLocal;
-            var drone = me != null ? DroneLane.Nearest(me) : null;
+            var drone = me != null ? Fleet.Drone(me) : null;
             if (drone != null && Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) > DronePx * scale)
             {
                 drone = null;
@@ -2182,7 +2182,7 @@ namespace TunnelBoringMod
             if (me != null)
             {
                 var local = me as EntityPlayerLocal;
-                var drone = local != null ? DroneLane.Nearest(local) : null;
+                var drone = local != null ? Fleet.Drone(local) : null;
                 if (drone != null)
                 {
                     // the player's drone: a yellow square with a dark centre and a cross through it (the player is the red square)
@@ -2300,7 +2300,7 @@ namespace TunnelBoringMod
             }
 
             var local = me as EntityPlayerLocal;
-            var drone = local != null ? DroneLane.Nearest(local) : null;
+            var drone = local != null ? Fleet.Drone(local) : null;
             if (drone != null)
             {
                 var d = Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) / scale;

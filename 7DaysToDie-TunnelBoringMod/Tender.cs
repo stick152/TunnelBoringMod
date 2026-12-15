@@ -174,7 +174,7 @@ namespace TunnelBoringMod
                 return "Set the drop-off first: aim at a storage crate and run tbm drone tender crate.";
             }
 
-            var d = DroneLane.Nearest(who);
+            var d = Fleet.Drone(who);
             if (d == null)
             {
                 return "No drone of yours in the loaded world.";

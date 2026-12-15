@@ -39,7 +39,7 @@ namespace TunnelBoringMod
                 return "A drone lane is already being flown (tbm drone stop).";
             }
 
-            var found = Nearest(who);
+            var found = Fleet.Drone(who);
             if (found == null)
             {
                 return "No drone of yours in the world. Deploy one (the junk drone) near you first.";
@@ -109,7 +109,7 @@ namespace TunnelBoringMod
         public static string Home(EntityPlayerLocal who)
         {
             Stop("called home");
-            var d = Nearest(who);
+            var d = Fleet.Drone(who);
             if (d == null)
             {
                 // a drone left where nothing keeps its chunks loaded is saved by the DroneManager as an unloaded one; the game's own recovery makes it again, beside the player

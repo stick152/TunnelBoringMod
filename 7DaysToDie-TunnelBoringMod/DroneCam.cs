@@ -73,7 +73,7 @@ namespace TunnelBoringMod
         public static string Show(EntityPlayerLocal who)
         {
             Hide();
-            var d = DroneLane.Nearest(who);
+            var d = Fleet.Drone(who);
             if (d == null)
             {
                 return "No drone of yours in the world.";
