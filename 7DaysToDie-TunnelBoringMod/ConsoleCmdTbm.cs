@@ -353,6 +353,24 @@ namespace TunnelBoringMod
                             Say(DroneCam.Show(flyer) ?? "Drone cam on, top right of the screen (tbm drone cam off).");
                         }
                     }
+                    else if (verb == "fleet")
+                    {
+                        int pick;
+                        if (_params.Count > 2 && (_params[2] == "none" || int.TryParse(_params[2], out pick) && (Fleet.Selected = pick) >= 0))
+                        {
+                            if (_params[2] == "none") Fleet.Selected = 0;
+                        }
+
+                        var all = Fleet.List(flyer);
+                        var cur = Fleet.Current(flyer);
+                        if (all.Count == 0) Say("No drone or gyrocopter of yours is in the world.");
+                        foreach (var f in all)
+                        {
+                            Say((cur != null && cur.Id == f.Id ? "> " : "  ") + f.Id + " " + f.Name + ": " + f.Loadout.Name + ", tier " + f.Loadout.MaxTier + (f.Available ? ", ready" : ", " + f.Unavailable));
+                        }
+
+                        Say("Pick one: tbm drone fleet <id>, or tbm drone fleet none (the nearest drone).");
+                    }
                     else if (verb == "tender")
                     {
                         var tenderVerb = _params.Count > 2 ? _params[2].ToLowerInvariant() : "";
