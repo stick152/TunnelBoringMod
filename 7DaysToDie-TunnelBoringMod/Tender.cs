@@ -840,13 +840,22 @@ namespace TunnelBoringMod
             return grid.Length == 0 ? 0 : carrier.bag.GetUsedSlotCount() * 100 / grid.Length;
         }
 
-        /// <summary>Lining stone piling up: a bundled stack of stone takes one slot, so slots alone never show it. True when the carrier holds at least twice the reserve (at least 1000) of one of the lining stones.</summary>
+        /// <summary>Lining stone piling up: a bundled stack of stone takes one slot, so slots alone never show it. True when the stone above the reserve would fill at least FullPercent of the drone's storage (counted in stacks of the raw item) and is at least 1000.</summary>
         private static bool HasSurplus()
         {
-            var limit = Mathf.Max(1000, Reserve * 2);
+            var slots = drone != null && drone.bag != null ? drone.bag.ItemGrid.Length : 0;
+            var needSlots = Mathf.Max(1, Mathf.CeilToInt(slots * FullPercent / 100f));
             foreach (var name in ReserveItems)
             {
-                if (BoringJobs.CountWithBundles(carrier.bag, ItemClass.GetItem(name)) >= limit)
+                var item = ItemClass.GetItem(name);
+                var spare = BoringJobs.CountWithBundles(carrier.bag, item) - Reserve;
+                if (spare < 1000)
+                {
+                    continue;
+                }
+
+                var stack = Mathf.Max(1, item.ItemClass.Stacknumber.Value);
+                if (spare / stack >= needSlots)
                 {
                     return true;
                 }
