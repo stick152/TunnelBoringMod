@@ -2182,31 +2182,38 @@ namespace TunnelBoringMod
             if (me != null)
             {
                 var local = me as EntityPlayerLocal;
-                var drone = local != null ? Fleet.Drone(local) : null;
-                if (drone != null)
+                var picked = local != null ? Fleet.Drone(local) : null;
+                var yellow = new Color32(255, 220, 40, 255);
+                var dim = new Color32(130, 115, 30, 255);
+                if (local != null)
                 {
-                    // the player's drone: a yellow square with a dark centre and a cross through it (the player is the red square)
-                    var yellow = new Color32(255, 220, 40, 255);
-                    Dot(drone.position.x, drone.position.z, ox, oz, yellow, 6);
-                    Dot(drone.position.x, drone.position.z, ox, oz, new Color32(20, 20, 20, 255), 3);
-                    Line(drone.position.x - 9f * scale, drone.position.z, drone.position.x + 9f * scale, drone.position.z, ox, oz, yellow, 0);
-                    Line(drone.position.x, drone.position.z - 9f * scale, drone.position.x, drone.position.z + 9f * scale, ox, oz, yellow, 0);
-                }
-                else
-                {
-                    var gone = DroneLane.Unloaded(local); // not loaded: the same icon, dim, at its last known position
-                    if (gone != null)
+                    // every drone of the player's: a yellow square with a dark centre and a cross through it (the player is the red square); the picked one is full size
+                    foreach (var f in Fleet.List(local))
                     {
-                        var dim = new Color32(130, 115, 30, 255);
-                        Dot(gone.pos.x, gone.pos.z, ox, oz, dim, 6);
-                        Dot(gone.pos.x, gone.pos.z, ox, oz, new Color32(20, 20, 20, 255), 3);
-                        Line(gone.pos.x - 9f * scale, gone.pos.z, gone.pos.x + 9f * scale, gone.pos.z, ox, oz, dim, 0);
-                        Line(gone.pos.x, gone.pos.z - 9f * scale, gone.pos.x, gone.pos.z + 9f * scale, ox, oz, dim, 0);
+                        var d = f.Entity as EntityDrone;
+                        if (d != null)
+                        {
+                            DroneIcon(d.position.x, d.position.z, ox, oz, yellow, d == picked ? 6 : 4);
+                        }
+                    }
+
+                    // not loaded: the same icon, dim, at its last known position
+                    foreach (var gone in DroneLane.UnloadedAll(local))
+                    {
+                        DroneIcon(gone.pos.x, gone.pos.z, ox, oz, dim, 6);
                     }
                 }
 
                 Dot(me.position.x, me.position.z, ox, oz, new Color32(255, 60, 60, 255), 5);
             }
+        }
+
+        private void DroneIcon(float wx, float wz, float ox, float oz, Color32 c, int r)
+        {
+            Dot(wx, wz, ox, oz, c, r);
+            Dot(wx, wz, ox, oz, new Color32(20, 20, 20, 255), r / 2);
+            Line(wx - 9f * scale, wz, wx + 9f * scale, wz, ox, oz, c, 0);
+            Line(wx, wz - 9f * scale, wx, wz + 9f * scale, ox, oz, c, 0);
         }
 
         private void Dot(float wx, float wz, float ox, float oz, Color32 c, int r)
@@ -2300,21 +2307,33 @@ namespace TunnelBoringMod
             }
 
             var local = me as EntityPlayerLocal;
-            var drone = local != null ? Fleet.Drone(local) : null;
-            if (drone != null)
+            if (local != null)
             {
-                var d = Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) / scale;
-                if (d <= DronePx && d < best)
+                var picked = Fleet.Drone(local);
+                foreach (var f in Fleet.List(local))
                 {
-                    text = "YOUR DRONE   " + drone.GetState().ToString().ToUpper() + (SurveyFlight.Flying ? ", SURVEYING" : "") + metres(drone.position.x, drone.position.z) + "   (RIGHT CLICK: MENU)";
+                    var drone = f.Entity as EntityDrone;
+                    if (drone == null)
+                    {
+                        continue;
+                    }
+
+                    var d = Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) / scale;
+                    if (d <= DronePx && d < best)
+                    {
+                        best = d;
+                        text = "DRONE " + drone.entityId + (drone == picked ? " (IN USE)" : "") + "   " + drone.GetState().ToString().ToUpper() + (drone == picked && SurveyFlight.Flying ? ", SURVEYING" : "") + metres(drone.position.x, drone.position.z) + "   (RIGHT CLICK: MENU)";
+                    }
                 }
-            }
-            else
-            {
-                var gone = DroneLane.Unloaded(local);
-                if (gone != null && Vector2.Distance(new Vector2(gone.pos.x, gone.pos.z), at) / scale <= DronePx)
+
+                foreach (var gone in DroneLane.UnloadedAll(local))
                 {
-                    text = "YOUR DRONE   NOT LOADED, LAST KNOWN POSITION" + metres(gone.pos.x, gone.pos.z) + "   (RIGHT CLICK: MENU)";
+                    var d = Vector2.Distance(new Vector2(gone.pos.x, gone.pos.z), at) / scale;
+                    if (d <= DronePx && d < best)
+                    {
+                        best = d;
+                        text = "DRONE " + gone.id + "   NOT LOADED, LAST KNOWN POSITION" + metres(gone.pos.x, gone.pos.z) + "   (RIGHT CLICK: MENU)";
+                    }
                 }
             }
 
