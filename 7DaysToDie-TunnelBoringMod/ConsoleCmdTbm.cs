@@ -25,6 +25,7 @@ namespace TunnelBoringMod
                    "tbm survey cost on|off / tier 1|2 - survey costs paper (and gunpowder for the deep one); free for testing / the deepest survey on offer\n" +
                    "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
                    "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
+                   "tbm smoothfloor [run] [rise 0..1] [width, 0 = whole open floor] | undo - test: ramp the unlined terrain floor ahead of you by changing densities\n" +
                    "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
                    "tbm vehiclefp on|off|up|down|fwd|back <m>|reset - experiment: zooming fully in while driving puts the camera at the eyes (player stays third person)\n" +
                    "tbm list             - show presets\n" +
@@ -164,6 +165,10 @@ namespace TunnelBoringMod
                     var placed = BoringJobs.BuildFrame(tw, spot, alongX, test, false);
                     GameManager.Instance.SetBlocksRPC(test);
                     Say("Test frame: " + placed + " pieces at " + spot + (alongX ? " (tunnel along X)" : " (tunnel along Z)") + "; needs air there.");
+                    return;
+
+                case "smoothfloor":
+                    SmoothFloorTest(_params);
                     return;
 
                 case "plate":
@@ -763,6 +768,164 @@ namespace TunnelBoringMod
                     Say("Selected: " + BoringService.SelectedName + "\n(tbm help for usage)");
                     return;
             }
+        }
+
+        private static List<BlockChangeInfo> lastSmoothUndo;
+
+        /// <summary>Test for smoothing an unlined floor into a ramp: "tbm smoothfloor [run] [rise] [width]" ramps the floor ahead of the
+        /// player (axis-snapped) over run columns, rising rise blocks (0..1), width columns wide; "tbm smoothfloor undo" restores it.
+        /// Logs every density before, requested and read back, so the mesher arithmetic can be checked against the real game.</summary>
+        private static void SmoothFloorTest(List<string> p)
+        {
+            var w = GameManager.Instance.World;
+            var me = w?.GetPrimaryPlayer();
+            if (me == null)
+            {
+                return;
+            }
+
+            if (p.Count > 1 && p[1].ToLowerInvariant() == "undo")
+            {
+                if (lastSmoothUndo == null)
+                {
+                    Say("Nothing to undo.");
+                    return;
+                }
+
+                GameManager.Instance.SetBlocksRPC(lastSmoothUndo);
+                lastSmoothUndo = null;
+                Say("Floor restored.");
+                return;
+            }
+
+            int run = 4, width = 0;
+            double rise = 1.0;
+            if (p.Count > 1) int.TryParse(p[1], out run);
+            if (p.Count > 2) double.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rise);
+            if (p.Count > 3) int.TryParse(p[3], out width);
+            run = System.Math.Max(1, System.Math.Min(32, run));
+            width = System.Math.Max(0, System.Math.Min(15, width)); // 0 = the whole open floor
+            rise = System.Math.Max(0.0, System.Math.Min(1.0, rise));
+
+            var fwd = me.GetForwardVector();
+            var alongX = System.Math.Abs(fwd.x) >= System.Math.Abs(fwd.z);
+            var dir = alongX ? new Vector3i(fwd.x >= 0 ? 1 : -1, 0, 0) : new Vector3i(0, 0, fwd.z >= 0 ? 1 : -1);
+            var side = alongX ? new Vector3i(0, 0, 1) : new Vector3i(1, 0, 0);
+            var origin = new Vector3i(me.position);
+            var changes = new List<BlockChangeInfo>();
+            var undo = new List<BlockChangeInfo>();
+            var rows = new List<string>();
+            var occupiedCount = 0;
+
+            // Air or a small piece (upright, wall torch, ladder): not terrain and not a full cube.
+            bool Small(BlockValue bv) => bv.isair || (!bv.Block.shape.IsTerrain() && !bv.Block.shape.IsSolidCube);
+
+            // The floor cell of a column (first non-air cell going down from the player's height) when it is terrain with two air cells above it.
+            bool Eligible(Vector3i col, out Vector3i floor, out string why, out bool occupied)
+            {
+                floor = col;
+                while (floor.y > 1 && Small(w.GetBlock(floor)))
+                {
+                    floor.y--; // air and small pieces (torches, uprights) are looked through to the floor below
+                }
+
+                var fbv = w.GetBlock(floor);
+                var abv = w.GetBlock(floor + Vector3i.up);
+                var bbv = w.GetBlock(floor + Vector3i.up * 2);
+                why = "floor y" + floor.y + " " + fbv.Block.GetBlockName() + ", above " + abv.Block.GetBlockName() + " / " + bbv.Block.GetBlockName();
+                // A frame upright, torch or other small piece may stand in the cell above the floor: the floor under it is still raised (density only, the piece stays)
+                occupied = !abv.isair;
+                return floor.y >= origin.y - 3 && fbv.Block.shape.IsTerrain() && Small(abv) && Small(bbv);
+            }
+
+            for (var i = 0; i < run; i++)
+            {
+                var s = FloorSmoothMath.ColumnHeight(i, run, rise);
+                var d = FloorSmoothMath.DensityAbove(s, out var solid);
+                var row = origin + dir * (i + 1);
+                var start = 0;
+                var found = false;
+                foreach (var cand in new[] { 0, 1, -1, 2, -2 })
+                {
+                    if (Eligible(row + side * cand, out _, out _, out _))
+                    {
+                        start = cand;
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    Eligible(row, out _, out var whyRow, out _);
+                    Say("Row " + (i + 1) + ": no open terrain floor near the middle (" + whyRow + ").");
+                    continue;
+                }
+
+                // grow outward from the first open column while the floor stays open, up to the width given (0 = no limit but 15)
+                var lo = start;
+                var hi = start;
+                var cap = width == 0 ? 15 : width;
+                while (hi - lo + 1 < cap)
+                {
+                    var grew = false;
+                    if (Eligible(row + side * (hi + 1), out _, out _, out _))
+                    {
+                        hi++;
+                        grew = true;
+                    }
+
+                    if (hi - lo + 1 < cap && Eligible(row + side * (lo - 1), out _, out _, out _))
+                    {
+                        lo--;
+                        grew = true;
+                    }
+
+                    if (!grew)
+                    {
+                        break;
+                    }
+                }
+
+                for (var j = lo; j <= hi; j++)
+                {
+                    Eligible(row + side * j, out var f, out _, out var occ);
+                    var a = f + Vector3i.up;
+                    undo.Add(occ ? new BlockChangeInfo(a, w.GetDensity(a.x, a.y, a.z), true) : new BlockChangeInfo(a, w.GetBlock(a), w.GetDensity(a.x, a.y, a.z)));
+                    if (occ)
+                    {
+                        changes.Add(new BlockChangeInfo(a, d, true)); // density only, forced past the clamp for non-terrain cells
+                        occupiedCount++;
+                    }
+                    else
+                    {
+                        changes.Add(new BlockChangeInfo(a, solid ? w.GetBlock(f) : BlockValue.Air, d));
+                    }
+                }
+
+                rows.Add("row " + (i + 1) + ": " + (hi - lo + 1) + " wide, offsets " + lo + ".." + hi + " from the middle, d" + d + " s=" + s.ToString("0.00"));
+            }
+
+            foreach (var r in rows)
+            {
+                Tbm.Log.Out("smoothfloor: " + r);
+            }
+
+            if (changes.Count == 0)
+            {
+                Say("No columns could be smoothed; stand on an unlined floor facing along the tunnel.");
+                return;
+            }
+
+            lastSmoothUndo = undo;
+            GameManager.Instance.SetBlocksRPC(changes);
+            foreach (var c in changes)
+            {
+                var q = c.blockValueRef.BlockPosition;
+                Tbm.Log.Out("smoothfloor: " + q + " wanted d" + c.density + " read back d" + w.GetDensity(q.x, q.y, q.z));
+            }
+
+            Say("Smoothed " + changes.Count + " columns (" + occupiedCount + " under uprights or torches), run " + run + ", rise " + rise.ToString("0.00") + ". See the log lines 'smoothfloor:'. Undo: tbm smoothfloor undo.");
         }
 
         private static void Say(string line)
