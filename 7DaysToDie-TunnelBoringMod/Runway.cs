@@ -34,6 +34,32 @@ namespace TunnelBoringMod
             return string.IsNullOrEmpty(s.Name) ? "Runway #" + s.Id : s.Name + " (#" + s.Id + ")";
         }
 
+        /// <summary>A read-only copy of one strip, for the laptop and the map (they never touch <see cref="Strip"/> itself).</summary>
+        internal struct RunwayInfo
+        {
+            public int Id;
+            public string Label, Name;
+            public float X, Z, Heading, Length, Width;
+            public int Level;
+            public bool Home;
+        }
+
+        /// <summary>Every strip of this save, as copies. Empty when there are none.</summary>
+        internal static List<RunwayInfo> List()
+        {
+            var list = new List<RunwayInfo>();
+            foreach (var s in All())
+            {
+                list.Add(new RunwayInfo
+                {
+                    Id = s.Id, Label = Label(s), Name = s.Name ?? "", X = s.X, Z = s.Z, Heading = s.Heading,
+                    Length = s.Length, Width = s.Width, Level = s.Level, Home = s.Home
+                });
+            }
+
+            return list;
+        }
+
         private static List<Strip> strips;
         private static string loadedFrom;
 
@@ -199,6 +225,11 @@ namespace TunnelBoringMod
             return found;
         }
 
+        internal static int SurfaceOf(World world, int x, int z, out int top)
+        {
+            return Surface(world, x, z, out top);
+        }
+
         /// <summary>The top terrain cell of a column (what the ground is, under plants, trees and the like) and the highest block of anything; -1 when the column is not loaded or has no terrain.</summary>
         private static int Surface(World world, int x, int z, out int top)
         {
@@ -258,7 +289,9 @@ namespace TunnelBoringMod
                     }
 
                     var stand = height - (world.GetHeightAt(x, z) - level);
-                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = DroneAvoid.RealTop(world, Mathf.FloorToInt(x), Mathf.FloorToInt(z)) + 1f, Out = d, Across = a, Height = height, Stand = stand, Excess = height - ceiling, Surface = surface });
+                    var topName = "";
+                    var kind = stand < 2f ? 'G' : DroneAvoid.TopKind(world, Mathf.FloorToInt(x), Mathf.FloorToInt(z), out topName);
+                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = DroneAvoid.RealTop(world, Mathf.FloorToInt(x), Mathf.FloorToInt(z)) + 1f, Out = d, Across = a, Height = height, Stand = stand, Excess = height - ceiling, Surface = surface, Kind = kind, Name = topName });
                 }
             }
 
@@ -339,7 +372,9 @@ namespace TunnelBoringMod
                         continue; // rising ground, not a tree
                     }
 
-                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = top, Out = along, Across = across, Height = height, Stand = stand, Excess = height - ObstacleMath.SafeTree, Surface = 'P' });
+                    string pName;
+                    var pKind = DroneAvoid.TopKind(world, ix, iz, out pName);
+                    cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = top, Out = along, Across = across, Height = height, Stand = stand, Excess = height - ObstacleMath.SafeTree, Surface = 'P', Kind = pKind, Name = pName });
                 }
             }
 
@@ -479,7 +514,7 @@ namespace TunnelBoringMod
                     nav.name = "Obstruction";
                     nav.IsActive = true;
                     marks[kv.Key] = nav;
-                    Tbm.Log.Out($"Marked an obstruction ({o.Stand:0} m tall) at {o.X:0} {o.Z:0}, {o.Out:0} m out from a strip end");
+                    Tbm.Log.Out($"Marked {(o.Kind == 'S' ? "a STRUCTURE " + o.Name : "a tree")} ({o.Stand:0} m tall) at {o.X:0} {o.Z:0}, {o.Out:0} m out from a strip end");
                 }
             }
         }
@@ -518,6 +553,7 @@ namespace TunnelBoringMod
                 nextMarks = Time.time + 2f;
                 try
                 {
+                    RunwayLayouts.Tick();
                     SyncMarks();
                 }
                 catch (System.Exception e)
@@ -536,6 +572,77 @@ namespace TunnelBoringMod
 
                 watchers.Clear();
             }
+        }
+
+        /// <summary>The report of <c>tbm runway profile [number]</c>: every 10 m along a strip, the paving's level and the top terrain cell now at seven places across it (the falloff's outer edge, the margin's, the strip's edge, the centre line and the same on the right), as heights relative to the paving. Zero is level with it. Also in the log.</summary>
+        private static string Profile(World world, string which)
+        {
+            int id;
+            var only = int.TryParse(which, out id);
+            var text = "";
+            foreach (var s in All())
+            {
+                if (only && s.Id != id)
+                {
+                    continue;
+                }
+
+                var h = s.Heading * Mathf.Deg2Rad;
+                float ax = Mathf.Sin(h), az = Mathf.Cos(h), rx = az, rz = -ax;
+                var offs = new[] { -(s.Width / 2f + RunwayMath.Margin + RunwayMath.FalloffWidth), -(s.Width / 2f + RunwayMath.Margin), -s.Width / 2f, 0f, s.Width / 2f, s.Width / 2f + RunwayMath.Margin, s.Width / 2f + RunwayMath.Margin + RunwayMath.FalloffWidth };
+                var head = Label(s) + ": heights of the top terrain cell relative to the paving (0 = level), across at " + string.Join(" ", System.Array.ConvertAll(offs, o => o.ToString("0.#"))) + " m from the centre line (left of the heading first)";
+                text += (text == "" ? "" : "\n") + head;
+                Tbm.Log.Out("Runway profile: " + head);
+                for (var along = -20f; along <= s.Length + 20f; along += 10f)
+                {
+                    var level = RunwayMath.LevelAt(s.Base, s.Slope, Mathf.Clamp(along, 0f, s.Length));
+                    var line = along.ToString("0").PadLeft(4) + " m  paving y " + level + " :";
+                    foreach (var o in offs)
+                    {
+                        int x = Mathf.FloorToInt(s.X + ax * along + rx * o), z = Mathf.FloorToInt(s.Z + az * along + rz * o);
+                        int top;
+                        var surf = Surface(world, x, z, out top);
+                        line += " " + (surf < 0 ? "  ?" : (surf - level).ToString("+0;-0;0").PadLeft(3));
+                    }
+
+                    text += "\n" + line;
+                    Tbm.Log.Out("Runway profile: " + line);
+                }
+
+                // the surface as it is drawn (a ray down onto the terrain mesh, so densities count, not only whole cells): metres over the paving's own surface, every 3 m across, every 20 m along; a tree or rock hit shows as a spike
+                var fineHead = Label(s) + ": drawn surface minus the paving surface, metres, across from -24 to +24 m in 3 m steps (left of the heading first)";
+                text += "\n" + fineHead;
+                Tbm.Log.Out("Runway profile: " + fineHead);
+                for (var along = 0f; along <= s.Length; along += 20f)
+                {
+                    var paveY = s.Base + s.Slope * along + 0.5f;
+                    var fine = along.ToString("0").PadLeft(4) + " m :";
+                    for (var o = -24f; o <= 24.01f; o += 3f)
+                    {
+                        float fx = s.X + ax * along + rx * o, fz = s.Z + az * along + rz * o;
+                        if (world.GetChunkFromWorldPos(new Vector3i(Mathf.FloorToInt(fx), 64, Mathf.FloorToInt(fz))) == null)
+                        {
+                            fine += "    ?";
+                            continue;
+                        }
+
+                        RaycastHit hit;
+                        if (Physics.Raycast(new Vector3(fx, paveY + 40f, fz) - Origin.position, Vector3.down, out hit, 80f))
+                        {
+                            fine += " " + (hit.point.y + Origin.position.y - paveY).ToString("+0.0;-0.0;0.0").PadLeft(4);
+                        }
+                        else
+                        {
+                            fine += "    -";
+                        }
+                    }
+
+                    text += "\n" + fine;
+                    Tbm.Log.Out("Runway profile: " + fine);
+                }
+            }
+
+            return text == "" ? "No such runway." : text;
         }
 
         /// <summary>The report of <c>tbm runway obstacles [number]</c>: what stands in the approach and departure lane past each end of each strip (or of one strip).</summary>
@@ -576,12 +683,13 @@ namespace TunnelBoringMod
                             break;
                         }
 
-                        var kind = o.Stand < 2f ? "rising ground" : "tree or building " + o.Stand.ToString("0") + " m tall";
+                        var kind = o.Kind == 'G' || o.Stand < 2f ? "rising ground" : o.Kind == 'T' ? "tree " + o.Stand.ToString("0") + " m tall (can be felled)" : o.Kind == 'V' ? "plant " + o.Name + " (cleared with the trees)" : "STRUCTURE " + o.Stand.ToString("0") + " m tall, " + o.Name + " (cannot be felled)";
                         text += "\n    " + o.Out.ToString("0") + " m out, " + Mathf.Abs(o.Across).ToString("0") + " m " + (o.Across < 0f ? "left" : "right") + " of the line (looking out): " + o.Height.ToString("0.0") + " m over the strip, " + kind +
                             ", " + o.Excess.ToString("0.0") + " m through the " + (o.Surface == 'A' ? "approach" : "departure") + " surface, at " + o.X.ToString("0") + " " + o.Z.ToString("0");
                     }
 
-                    text += "\n    " + found.Count + " obstacle" + (found.Count == 1 ? "" : "s") + " in this lane.";
+                    var fixedCount = found.FindAll(q => q.Kind == 'S').Count;
+                    text += "\n    " + found.Count + " obstacle" + (found.Count == 1 ? "" : "s") + " in this lane" + (fixedCount > 0 ? ", " + fixedCount + " of them structures that cannot be felled" : "") + ".";
                 }
             }
 
@@ -616,6 +724,11 @@ namespace TunnelBoringMod
             if (verb == "obstacles" || verb == "obstructions")
             {
                 return Obstacles(world, p.Count > 2 ? p[2] : "");
+            }
+
+            if (verb == "profile")
+            {
+                return Profile(world, p.Count > 2 ? p[2] : "");
             }
 
             if (verb == "mark" || verb == "marks")
@@ -675,7 +788,7 @@ namespace TunnelBoringMod
                 return "The most grade is 0 (dead flat) to " + (RunwayMath.MostSlope * 100f).ToString("0") + " percent.";
             }
 
-            return Build(world, player, at.x, at.z, heading, length, width, slopePercent / 100f);
+            return Build(world, player, at.x, at.z, heading, length, width, slopePercent / 100f, RunwayMath.FalloffWidth);
         }
 
         /// <summary>The airport beacon: <c>tbm runway name [number] text</c> names a runway (the last one built when no number is given; "tbm runway name 2" with no text clears the name), <c>tbm runway home [number]</c> makes it the home airport (the one flights return to when they did not start from a runway).</summary>
@@ -722,21 +835,114 @@ namespace TunnelBoringMod
             return name == "" ? "Runway #" + target.Id + " has no name now." : "Runway #" + target.Id + " is called " + name + ".";
         }
 
-        private static string Build(World world, EntityPlayer player, float sx, float sz, float heading, float length, float width, float maxSlope)
+        /// <summary>Builds a strip from one point to another (the map's two clicks): the heading and length come from the points, the width is given. Refuses when the length is outside 30 to 200 m or a structure (a building, pole, sign, billboard: things the tool will not clear) stands on the strip or in either lane; trees are cleared as always.</summary>
+        internal static string BuildBetween(float x0, float z0, float x1, float z1, float width)
         {
-            var cols = RunwayMath.Footprint(sx, sz, heading, length, width);
+            var world = GameManager.Instance.World;
+            var player = world == null ? null : world.GetPrimaryPlayer();
+            if (player == null)
+            {
+                return "No player.";
+            }
+
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return "The runway tool works on the host's world.";
+            }
+
+            float dx = x1 - x0, dz = z1 - z0;
+            var length = Mathf.Sqrt(dx * dx + dz * dz);
+            if (length < 30f || length > 200f)
+            {
+                return "The runway is " + length.ToString("0") + " m long: it has to be 30 to 200 m.";
+            }
+
+            var heading = Mathf.Repeat(Mathf.Atan2(dx, dz) * Mathf.Rad2Deg, 360f);
+            var blocked = Blocked(world, x0, z0, heading, length, width);
+            if (blocked != null)
+            {
+                return blocked;
+            }
+
+            return Build(world, player, x0, z0, heading, length, width, RunwayMath.DefaultSlope, RunwayMath.FalloffWidth);
+        }
+
+        /// <summary>What the tool will not clear, standing where a strip would go: structures on the strip and its 3 m margin, and in the approach and departure lanes beyond both ends (read against the ground at the start, as the paving level is not known yet). Null when there are none. Columns that are not loaded are not read: the build itself refuses those.</summary>
+        private static string Blocked(World world, float sx, float sz, float heading, float length, float width)
+        {
+            var found = new Dictionary<string, int>();
+            string first = null;
+            foreach (var c in RunwayMath.Footprint(sx, sz, heading, length, width))
+            {
+                int top;
+                var ground = Surface(world, c.X, c.Z, out top);
+                if (ground < 0 || top - ground < 2)
+                {
+                    continue;
+                }
+
+                string name;
+                if (DroneAvoid.TopKind(world, c.X, c.Z, out name) == 'S')
+                {
+                    int n;
+                    found.TryGetValue(name, out n);
+                    found[name] = n + 1;
+                    first = first ?? c.X + " " + c.Z;
+                }
+            }
+
+            var text = "";
+            foreach (var kv in found)
+            {
+                text += (text == "" ? "" : ", ") + kv.Key + " (" + kv.Value + " columns)";
+            }
+
+            if (text != "")
+            {
+                Tbm.Log.Out($"Runway placement refused: structures at the site, first at {first}: {text}");
+                return "A structure stands on the strip or within 3 m of it (first at " + first + "): " + text + ". The tool does not clear buildings, poles, signs or billboards. Move or shorten the strip.";
+            }
+
+            var probe = new Strip { Id = 0, X = sx, Z = sz, Heading = heading, Length = length, Width = width, Base = world.GetHeightAt(sx, sz), Slope = 0f };
+            for (var end = 0; end < 2; end++)
+            {
+                int unloaded, total;
+                foreach (var o in ScanLane(world, probe, end, out unloaded, out total))
+                {
+                    if (o.Kind == 'S' && o.Excess > 0f)
+                    {
+                        return "A structure stands in the " + (end == 0 ? "start" : "far") + " end's approach and departure lane, " + o.Out.ToString("0") + " m out at " + o.X.ToString("0") + " " + o.Z.ToString("0") + ": " + o.Name + ", " + o.Stand.ToString("0") + " m tall. It cannot be felled. Move or shorten the strip, or move that end.";
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static string Build(World world, EntityPlayer player, float sx, float sz, float heading, float length, float width, float maxSlope, float falloff = 0f)
+        {
+            var cols = RunwayMath.Footprint(sx, sz, heading, length, width, falloff);
             var surfaces = new Dictionary<long, int>();
             var tops = new Dictionary<long, int>();
             var onStrip = new List<int>();
             var stripAlong = new List<float>();
             int unloaded = 0, wet = 0;
+            var farUnloaded = new List<RunwayMath.Column>(); // not loaded, out in the falloff: only matter if the falloff turns out to reach them
             foreach (var c in cols)
             {
                 int top;
                 var s = Surface(world, c.X, c.Z, out top);
                 if (s < 0)
                 {
-                    unloaded++;
+                    if (falloff > 0f && !c.OnStrip && c.Dist > RunwayMath.Margin + 2f)
+                    {
+                        farUnloaded.Add(c);
+                    }
+                    else
+                    {
+                        unloaded++;
+                    }
+
                     continue;
                 }
 
@@ -784,6 +990,49 @@ namespace TunnelBoringMod
                 return "The ground is too uneven here: " + deep + " columns need more than " + RunwayMath.MaxCut + " blocks of cutting or filling to reach the paving (grade up to " + (maxSlope * 100f).ToString("0.0") + " %). Try another spot or heading, or allow more grade.";
             }
 
+            // the falloff is as wide as the ground beside the strip needs for a gentle slope (12 to 40 m): how far off the paving's level it is at the margin's edge decides
+            var natural = new Dictionary<long, float>(); // the ground's own height in each column, with its fraction (from the density of the top cell)
+            foreach (var c in cols)
+            {
+                long k = Key(c.X, c.Z);
+                if (surfaces.ContainsKey(k))
+                {
+                    natural[k] = NaturalHeight(world, c.X, c.Z, surfaces[k]);
+                }
+            }
+
+            var fall = 0f;
+            if (falloff > 0f)
+            {
+                var delta = 0f;
+                foreach (var c in cols)
+                {
+                    float nat;
+                    if (!c.OnStrip && c.Dist <= RunwayMath.Margin + 2f && natural.TryGetValue(Key(c.X, c.Z), out nat))
+                    {
+                        delta = Mathf.Max(delta, Mathf.Abs(baseLevel + slope * c.Edge - nat));
+                    }
+                }
+
+                fall = RunwayMath.FalloffFor(delta, falloff);
+                cols = cols.FindAll(c => c.OnStrip || c.Dist <= RunwayMath.Margin + fall);
+                var reach = 0;
+                foreach (var c in farUnloaded)
+                {
+                    if (c.Dist <= RunwayMath.Margin + fall)
+                    {
+                        reach++;
+                    }
+                }
+
+                if (reach > 0)
+                {
+                    return "Part of the strip's surroundings (" + reach + " columns, the ground beside it needs a falloff " + fall.ToString("0") + " m wide) is not loaded: stand nearer, or aim along loaded ground.";
+                }
+
+                Tbm.Log.Out($"Runway falloff: ground beside the strip is up to {delta:0.0} blocks off the paving, so the falloff is {fall:0} m wide ({RunwayMath.FalloffSlope * 100f:0} % average slope)");
+            }
+
             var owner = GameManager.Instance.GetPersistentPlayerList()?.GetPlayerDataFromEntityID(player.entityId);
             var dirt = Block.GetBlockValue(Fill);
             var asphalt = Block.GetBlockValue(Paving);
@@ -809,6 +1058,64 @@ namespace TunnelBoringMod
                     }
 
                     continue; // a column in a trader area or a land claim is left alone (on the strip itself that stops the whole job)
+                }
+
+                if (!c.OnStrip && fall > 0f)
+                {
+                    // the shoulder and falloff: the ground blends from the paving's height back to the natural height; structures, water and the like are left as they are
+                    string standing;
+                    if ((top - surface >= 2 && DroneAvoid.TopKind(world, c.X, c.Z, out standing) == 'S') || world.IsWater(new Vector3i(c.X, surface + 1, c.Z)) || world.IsWater(new Vector3i(c.X, surface, c.Z)))
+                    {
+                        continue;
+                    }
+
+                    var nat = natural[key];
+                    var target = RunwayMath.FalloffSurface(nat, baseLevel + slope * c.Edge, c.Dist, fall);
+                    int tcell;
+                    sbyte topDensity, overDensity;
+                    RunwayMath.Densities(target, out tcell, out topDensity, out overDensity);
+                    if (Mathf.Abs(target - nat) >= 0.03f)
+                    {
+                        var topBlock = world.GetBlock(new Vector3i(c.X, surface, c.Z));
+                        if (tcell > surface)
+                        {
+                            for (var y = surface; y < tcell; y++)
+                            {
+                                var fc = new Vector3i(c.X, y, c.Z);
+                                changes[fc] = new BlockChangeInfo(fc, dirt, MarchingCubes.DensityTerrain);
+                                if (y > surface)
+                                {
+                                    filled++;
+                                }
+                            }
+                        }
+
+                        var tc = new Vector3i(c.X, tcell, c.Z);
+                        var keep = world.GetBlock(tc);
+                        // the new top keeps the ground's own surface block (so the slope looks like the ground it blends into, not a patch of bare dirt)
+                        var topValue = tcell > surface ? (topBlock.isair ? dirt : topBlock) : (keep.isair ? dirt : keep);
+                        changes[tc] = new BlockChangeInfo(tc, topValue, topDensity);
+                        var over = new Vector3i(c.X, tcell + 1, c.Z);
+                        changes[over] = new BlockChangeInfo(over, BlockValue.Air, overDensity);
+                        for (var y = tcell + 2; y <= Math.Max(top, surface); y++)
+                        {
+                            var cell = new Vector3i(c.X, y, c.Z);
+                            if (!world.GetBlock(cell).isair)
+                            {
+                                changes[cell] = new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir);
+                                if (y <= surface)
+                                {
+                                    cut++;
+                                }
+                                else
+                                {
+                                    cleared++;
+                                }
+                            }
+                        }
+
+                        continue;
+                    }
                 }
 
                 if (!c.OnStrip)
@@ -887,6 +1194,14 @@ namespace TunnelBoringMod
             Save();
             Tbm.Log.Out($"Runway #{id}: {length:0} x {width:0} m from {sx:0} {sz:0}, heading {heading:0}, paved from y {level} at {slope * 100f:0.0} %; {filled} blocks filled, {cut} cut, {cleared} cleared, {list.Count} changed");
             return "Runway #" + id + " built: " + length.ToString("0") + " x " + width.ToString("0") + " m, paved from y " + level + " rising " + (slope * 100f).ToString("0.0") + " % along it (" + (RunwayMath.LevelAt(baseLevel, slope, length) - level) + " blocks over its length). " + filled + " blocks filled, " + cut + " cut, " + cleared + " cleared (trees and the like). tbm runway undo puts the ground back.";
+        }
+
+        /// <summary>The ground's own height in a column as <see cref="RunwayMath.Densities"/> takes it (the surface parameter): the top terrain cell plus how far into it the surface reaches, from the density of that cell (the generator stores -128 times the fraction), less a half so that writing it back reproduces the same densities.</summary>
+        private static float NaturalHeight(World world, int x, int z, int surfaceCell)
+        {
+            var d = world.GetDensity(x, surfaceCell, z);
+            var f = Mathf.Clamp01(-d / 128f);
+            return surfaceCell + f - 0.5f;
         }
 
         private static long Key(int x, int z)

@@ -11,6 +11,8 @@ namespace TunnelBoringMod
             public int X, Z;
             public float Along, Across; // metres from the start along the heading, and to its right
             public bool OnStrip;        // inside the strip itself (else only in the clearing margin round it)
+            public float Dist;          // metres outside the strip's rectangle (0 on it)
+            public float Edge;          // the along distance clamped to the strip's length: where on the strip the nearest point is
         }
 
         public const float Margin = 3f;   // trees and the like are cleared this far out from the strip's edges and ends
@@ -18,12 +20,28 @@ namespace TunnelBoringMod
         public const int Clearance = 24;  // blocks of air over the strip
 
         /// <summary>The columns of a strip that starts at (sx, sz) and runs <paramref name="length"/> metres along a compass heading (degrees, 0 = +Z, 90 = +X), <paramref name="width"/> wide, with the margin round it.</summary>
+        public const float FalloffWidth = 40f;  // the widest the falloff band beyond the margin can be (the ground that is read and loaded for a build covers this much)
+        public const float FalloffMin = 12f;    // and the narrowest
+        public const float FalloffSlope = 0.22f; // the falloff is made wide enough that the ground blends back at this much rise per metre on average (about 1 in 4.5; the steepest part of the smooth blend is 1.5 times that)
+
+        /// <summary>How wide the falloff is for a site where the ground beside the strip is <paramref name="delta"/> blocks off the paving's level at the worst: just wide enough for <see cref="FalloffSlope"/>, between <see cref="FalloffMin"/> and <paramref name="max"/>.</summary>
+        public static float FalloffFor(float delta, float max)
+        {
+            return Math.Min(max, Math.Max(FalloffMin, delta / FalloffSlope));
+        }
+
         public static List<Column> Footprint(float sx, float sz, float heading, float length, float width)
+        {
+            return Footprint(sx, sz, heading, length, width, 0f);
+        }
+
+        /// <summary>The same with a falloff: columns out to <see cref="Margin"/> + <paramref name="falloff"/> metres from the strip's rectangle (rounded at the corners). With no falloff the margin is the old square one.</summary>
+        public static List<Column> Footprint(float sx, float sz, float heading, float length, float width, float falloff)
         {
             var r = heading * (float)Math.PI / 180f;
             float ax = (float)Math.Sin(r), az = (float)Math.Cos(r);   // along
             float cx = az, cz = -ax;                                   // across: to the right of the heading
-            var reach = length + Margin + width / 2f + Margin;
+            var reach = length + Margin + falloff + width / 2f + Margin + falloff;
             var list = new List<Column>();
             for (var x = (int)Math.Floor(sx - reach); x <= (int)Math.Ceiling(sx + reach); x++)
             {
@@ -33,15 +51,31 @@ namespace TunnelBoringMod
                     var along = dx * ax + dz * az;
                     var across = dx * cx + dz * cz;
                     var onStrip = along >= 0f && along < length && Math.Abs(across) <= width / 2f;
-                    var near = along >= -Margin && along < length + Margin && Math.Abs(across) <= width / 2f + Margin;
+                    var outAlong = Math.Max(0f, Math.Max(-along, along - length));
+                    var outAcross = Math.Max(0f, Math.Abs(across) - width / 2f);
+                    var dist = (float)Math.Sqrt(outAlong * outAlong + outAcross * outAcross);
+                    var near = falloff > 0f ? dist <= Margin + falloff : along >= -Margin && along < length + Margin && Math.Abs(across) <= width / 2f + Margin;
                     if (near)
                     {
-                        list.Add(new Column { X = x, Z = z, Along = along, Across = across, OnStrip = onStrip });
+                        list.Add(new Column { X = x, Z = z, Along = along, Across = across, OnStrip = onStrip, Dist = onStrip ? 0f : dist, Edge = Math.Max(0f, Math.Min(length, along)) });
                     }
                 }
             }
 
             return list;
+        }
+
+        /// <summary>The height the ground is brought to this far outside the strip: the paving's own height out to the margin (a level shoulder), then a smooth blend (zero slope at both ends) back to the natural height over <paramref name="falloff"/> metres.</summary>
+        public static float FalloffSurface(float natural, float pave, float dist, float falloff)
+        {
+            if (dist <= Margin || falloff <= 0f)
+            {
+                return pave;
+            }
+
+            var t = Math.Min(1f, (dist - Margin) / falloff);
+            var w = 1f - t * t * (3f - 2f * t);
+            return natural + (pave - natural) * w;
         }
 
         /// <summary>The level the strip is made to: the middle value of the surfaces under it (a flat strip needs the least cutting and filling when it sits at the median).</summary>

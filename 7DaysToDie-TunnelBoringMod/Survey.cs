@@ -1050,7 +1050,7 @@ namespace TunnelBoringMod
                     {
                         Rolled.Add(f[1]);
                     }
-                    else if (f[0] == "C" && f.Length >= 4)
+                    else if (f[0] == "C" && f.Length == 4 && f[3].IndexOf(':') < 0)
                     {
                         Caches.Add(new Vector3i(int.Parse(f[1]), int.Parse(f[2]), int.Parse(f[3])));
                     }

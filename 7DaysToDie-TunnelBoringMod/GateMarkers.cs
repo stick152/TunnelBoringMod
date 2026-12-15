@@ -20,6 +20,11 @@ namespace TunnelBoringMod
             public float Progress01;       // how far the station in the ring has read, 0 to 1
             public bool Stationed, Reading; // a survey station stands in the marker's ring: not started yet / reading now (the marker stays until the read is finished)
             public bool Settled;         // a marker moved off whatever stood on the spot once its chunks loaded (ClearSpot)
+            public bool Spot;            // a runway plan's survey spot: done by standing in the ring for RunwayLayouts.StandSeconds, not by a station
+            public string SpotPlan = "";
+            public int SpotIndex, SpotCount;
+            public string SpotName = "";
+            public float Dwell;          // seconds stood in the ring so far
         }
 
         private static readonly List<Placed> Gates = new List<Placed>();
@@ -54,6 +59,132 @@ namespace TunnelBoringMod
         private sealed class Draw : MonoBehaviour
         {
             private void LateUpdate() { GateMarkers.Rebuild(); }
+        }
+
+        /// <summary>The runway survey spot the player is standing in, with the seconds left (for the map's read-out); empty when none.</summary>
+        public static string SpotStanding = "";
+
+        /// <summary>A survey spot of a runway plan that should be on show.</summary>
+        internal sealed class SpotWant
+        {
+            public string Plan, Name;
+            public int Index, Count;
+            public float X, Z;
+        }
+
+        /// <summary>
+        /// The survey chain of a runway plan: its unread spots, made into the same chain of ground markers the survey tool makes for a tunnel plan, nearer end first (first one green, the next blue,
+        /// the three after it amber and fainter, the last red, the rest hidden until their turn; only the next one counts). The difference is how a marker is done: by standing in the ring for
+        /// <see cref="RunwayLayouts.StandSeconds"/>, not by a station finishing its read. Made when there is none for this plan, and again when the spots left differ from the chain's.
+        /// </summary>
+        internal static void SyncSpots(IList<SpotWant> wanted, Vector3 from)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                return;
+            }
+
+            var planId = wanted.Count > 0 ? wanted[0].Plan : "";
+            var left = new HashSet<int>();
+            foreach (var w in wanted)
+            {
+                left.Add(w.Index);
+            }
+
+            var have = new HashSet<int>();
+            var stale = false;
+            foreach (var g in Gates)
+            {
+                if (g.Spot && g.PassedAt < 0f)
+                {
+                    have.Add(g.SpotIndex);
+                    stale |= g.SpotPlan != planId || !left.Contains(g.SpotIndex);
+                }
+            }
+
+            if (wanted.Count == 0 || Gates.Exists(g => g.Chain && !g.Spot))
+            {
+                if (have.Count > 0)
+                {
+                    Gates.RemoveAll(g => g.Spot && g.PassedAt < 0f); // none to read any more, or the survey tool's own chain is on show
+                }
+
+                return;
+            }
+
+            if (!stale && have.Count == left.Count)
+            {
+                return;
+            }
+
+            // the chain: from the end of the plan nearer the player
+            var ordered = new List<SpotWant>(wanted);
+            ordered.Sort((x, y) => x.Index.CompareTo(y.Index));
+            var first = ordered[0];
+            var last = ordered[ordered.Count - 1];
+            if ((last.X - from.x) * (last.X - from.x) + (last.Z - from.z) * (last.Z - from.z) < (first.X - from.x) * (first.X - from.x) + (first.Z - from.z) * (first.Z - from.z))
+            {
+                ordered.Reverse();
+            }
+
+            Gates.RemoveAll(g => g.Chain);
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var w = ordered[i];
+                var gate = new GateMath.Gate { X = w.X, Z = w.Z, Y = world.GetHeightAt(w.X, w.Z) + 1f, Radius = 3f };
+                Gates.Add(new Placed { Gate = gate, Chain = true, Index = i + 1, Settled = true, Spot = true, SpotPlan = w.Plan, SpotIndex = w.Index, SpotCount = w.Count, SpotName = w.Name });
+            }
+
+            chainPlanId = planId;
+            chainFirst = new Vector3(ordered[0].X, 0f, ordered[0].Z);
+            chainLast = new Vector3(ordered[ordered.Count - 1].X, 0f, ordered[ordered.Count - 1].Z);
+            chainTotal = ordered.Count;
+            chainHits = 0;
+            chainMisses = 0;
+            chainOffsets = 0f;
+            EnsureDrawer();
+            Tbm.Log.Out($"Runway survey chain: {ordered.Count} markers for plan {planId}, from the end nearer the player");
+        }
+
+        /// <summary>A survey spot: standing in the ring fills the read; when it is full the spot is done.</summary>
+        private static void SpotTick(Placed gt, EntityPlayerLocal me)
+        {
+            var g = gt.Gate;
+            var now = me.position;
+            if ((new Vector3(g.X, 0f, g.Z) - new Vector3(now.x, 0f, now.z)).sqrMagnitude < 150f * 150f)
+            {
+                RaycastHit hit;
+                if (Physics.Raycast(new Vector3(g.X, g.Y + 3f, g.Z) - Origin.position, Vector3.down, out hit, 8f))
+                {
+                    g.Y = hit.point.y + Origin.position.y; // onto the real ground, trees and roofs included
+                    gt.Gate = g;
+                }
+            }
+
+            if (GateMath.InsideGround(g, now.x, now.y, now.z))
+            {
+                gt.Dwell += Mathf.Min(Time.deltaTime, 0.25f);
+                gt.Reading = true;
+                gt.Progress01 = Mathf.Clamp01(gt.Dwell / RunwayLayouts.StandSeconds);
+                if (gt.Dwell >= RunwayLayouts.StandSeconds)
+                {
+                    gt.PassedAt = Time.time;
+                    gt.Reading = false;
+                    Tbm.Log.Out($"Runway survey spot {gt.SpotIndex + 1} of {gt.SpotCount} read at {g.X:0.0} {g.Z:0.0}");
+                    RunwayLayouts.SpotRead(gt.SpotPlan, gt.SpotIndex);
+                }
+                else
+                {
+                    SpotStanding = gt.SpotName.ToUpper() + " SPOT " + (gt.SpotIndex + 1) + " OF " + gt.SpotCount + ": STAND STILL, " + Mathf.CeilToInt(RunwayLayouts.StandSeconds - gt.Dwell) + " S";
+                }
+            }
+            else
+            {
+                gt.Dwell = 0f; // it has to be one stay
+                gt.Reading = false;
+                gt.Progress01 = 0f;
+            }
         }
 
         public static string Command(List<string> p)
@@ -398,6 +529,7 @@ namespace TunnelBoringMod
         /// <summary>Called every frame: test the player's move since the last frame against every gate that is waiting.</summary>
         public static void Tick()
         {
+            SpotStanding = "";
             if (Gates.Count == 0)
             {
                 hasPrev = false;
@@ -453,6 +585,16 @@ namespace TunnelBoringMod
                     if (Time.time - gt.PassedAt > KeepAfterPass)
                     {
                         Gates.RemoveAt(i);
+                    }
+
+                    continue;
+                }
+
+                if (gt.Spot)
+                {
+                    if (gt == Active())
+                    {
+                        SpotTick(gt, me); // only the next marker of the chain counts
                     }
 
                     continue;

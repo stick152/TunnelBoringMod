@@ -232,7 +232,11 @@ namespace TunnelBoringMod
                 var name = string.IsNullOrEmpty(p.Name) ? p.Id : p.Name;
                 var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
                 var info = p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
-                all.Add(new LaptopItem { App = TbmApps.Plans, Data = p, Text = "[ffc828]Plan[-]  " + name + "  " + info, Find = "plan " + name + " " + info });
+                if (RunwayLayouts.Open(p))
+                {
+                    info += ", " + Mathf.FloorToInt(RunwayLayouts.Info(p).Fraction * 100f) + " % read";
+                }
+                all.Add(new LaptopItem { App = TbmApps.Plans, Data = p, Text = "[ffc828]" + (p.IsRunway ? "Runway" : "Plan") + "[-]  " + name + "  " + info, Find = (p.IsRunway ? "runway airstrip plan " : "plan ") + name + " " + info });
             }
         }
 

@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using FieldbookCore;
+using UnityEngine;
 
 namespace TunnelBoringMod
 {
@@ -76,6 +78,38 @@ namespace TunnelBoringMod
             }
 
             Laptop.ZoomBlocked = shown && map.Hovered; // the terminal map zooms itself with the wheel
+        }
+
+        /// <summary>Each runway of this save, for the Everything list: GO TO opens the map centred on it.</summary>
+        public override void AddItems(List<LaptopItem> all)
+        {
+            var me = host.Player;
+            foreach (var rw in Runway.List())
+            {
+                var away = me != null ? Mathf.RoundToInt(Vector2.Distance(new Vector2(rw.X, rw.Z), new Vector2(me.position.x, me.position.z))) + " m away, " : "";
+                all.Add(new LaptopItem
+                {
+                    App = TbmApps.Map, Data = rw.Id,
+                    Text = "[ffc828]" + (rw.Home ? "Home airport " : "Runway ") + rw.Label + "[-]  " + away + Mathf.RoundToInt(rw.Length) + " x " + Mathf.RoundToInt(rw.Width) + " m, heading " + Mathf.RoundToInt(rw.Heading),
+                    Find = "runway airport airstrip " + rw.Label + (rw.Home ? " home" : "")
+                });
+            }
+        }
+
+        public override void GoTo(LaptopItem it)
+        {
+            if (it.App == TbmApps.Map && it.Data is int)
+            {
+                var id = (int)it.Data;
+                foreach (var rw in Runway.List())
+                {
+                    if (rw.Id == id)
+                    {
+                        var r = rw.Heading * Mathf.Deg2Rad;
+                        CenterOn(rw.X + Mathf.Sin(r) * rw.Length / 2f, rw.Z + Mathf.Cos(r) * rw.Length / 2f, Mathf.Max(300f, rw.Length * 3f));
+                    }
+                }
+            }
         }
 
         public override bool Binding(string name, ref string value)

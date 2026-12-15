@@ -575,6 +575,15 @@ namespace TunnelBoringMod
             {
                 placeAt = Aim(placePlan.Start);
                 overlay = true; // the line follows the cursor
+                if (placePlan.IsRunway)
+                {
+                    note = RunwayReadout(placePlan.Start, placeAt) + " Click to lay the runway out. Shift snaps, Backspace or right click cancels.";
+                }
+            }
+            else if ((placing == 3 || placing == 4) && placePlan != null && placePlan.IsRunway)
+            {
+                placeAt = Aim(placing == 3 ? placePlan.End : placePlan.Start);
+                note = RunwayReadout(placing == 3 ? placeAt : placePlan.Start, placing == 3 ? placePlan.End : placeAt) + " Click to move it there.";
             }
 
             if (MenuOpen && (TbmKey.BackspacePressed() || Input.GetKeyDown(KeyCode.Backspace) || Input.GetKeyDown(KeyCode.Escape)))
@@ -609,6 +618,7 @@ namespace TunnelBoringMod
             var plan = ProjectRecords.ActivePlan;
             var plans = ProjectRecords.Plans.Count;
             var ready = plan != null && plan.HasEnd;
+            var runway = plan != null && plan.IsRunway;
             var started = PlanActions.Started(plan);
             var alts = RoutePreview.Proposal ? RoutePreview.Alts.Count : 0;
             var assigned = ready && !started && !string.IsNullOrEmpty(plan.Route);
@@ -621,16 +631,16 @@ namespace TunnelBoringMod
             Set(deleteBtn, plan != null, "DELETE", "Delete the selected plan with its survey and routes.", "There is no plan to delete.");
             Set(planPrevBtn, plans > 1, null, "Select the previous plan.", onlyOne);
             Set(planNextBtn, plans > 1, null, "Select the next plan.", onlyOne);
-            Set(proposeBtn, ready && !started && placing == 0, alts > 0 || assigned ? "PLAN AGAIN" : "PLAN ROUTE",
+            Set(proposeBtn, ready && !started && placing == 0 && !runway, alts > 0 || assigned ? "PLAN AGAIN" : "PLAN ROUTE",
                 "Work out the fastest, safest, level and richest routes between the START and the END.",
-                placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
+                placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : runway ? "A runway has no route: walk its outline, then right click it and choose Build it." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
             Set(routePrevBtn, alts > 1, null, "Show the previous route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             Set(routeNextBtn, alts > 1, null, "Show the next route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE", // once chosen, only a new PLAN ROUTE brings the choice back
                 "Choose the route on show: it goes to the carrier at the START.", placing != 0 ? "Finish placing the point first." : noRoutes);
             Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW", side ? "Back to the map." : "The route seen from the side, with the ground above it.", "There is no route to show yet. " + noRoutes);
             Set(surveyBtn, ready || flying, flying ? "CANCEL SURVEY" : "SURVEY",
-                flying ? "Call the survey flight off." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
+                flying ? "Call the survey flight off." : runway ? "Fly the drone along the runway to read its ground. Or stand in its markers on foot." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
 
             planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans;
             routeSelText = alts > 0 ? RoutePreview.ActiveName.ToUpper() + "  " + (RoutePreview.Active + 1) + "/" + alts
@@ -1201,6 +1211,18 @@ namespace TunnelBoringMod
                 }
             }
 
+            Runway.RunwayInfo? strip = null;
+            var stripD = AssetPx * scale;
+            foreach (var rw in Runway.List())
+            {
+                var rd = RunwayDistance(rw, at);
+                if (rd <= stripD)
+                {
+                    stripD = rd;
+                    strip = rw;
+                }
+            }
+
             var block = Aim(default(Vector3i));
             var target = plan ?? line;
             // a carrier parked on a plan point: both sets of rows are offered (the plan's first), so neither hides the other
@@ -1219,7 +1241,27 @@ namespace TunnelBoringMod
                     AddItem("Select " + name, () => { SelectPlan(target); note = name + " selected."; });
                 }
 
-                if (target.HasEnd)
+                if (target.IsRunway)
+                {
+                    if (target.Status == "built")
+                    {
+                        AddItem("Reopen it (after tbm runway undo)", () => { ProjectRecords.ReopenPlan(target); note = target.Name + " reopened: Build it builds it again."; overlay = true; dirty = true; });
+                    }
+
+                    if (target.HasEnd && target.Status != "built")
+                    {
+                        var info = RunwayLayouts.Info(target);
+                        AddItem(Mathf.FloorToInt(info.Fraction * 100f) + " % read" + (info.Fraction >= 1f ? ", ready" : ""), () => { });
+                        var flownRunway = PlanActions.FlyingFor(target);
+                        if (flownRunway || !SurveyFlight.Flying)
+                        {
+                            AddItem(flownRunway ? "Cancel survey" : "Survey it with the drone", () => { SelectPlan(target); Survey_(); });
+                        }
+
+                        AddItem("Build it" + (info.Fraction >= 1f ? "" : " (not fully read yet)"), () => { SelectPlan(target); note = RunwayLayouts.Build(target); overlay = true; dirty = true; });
+                    }
+                }
+                else if (target.HasEnd)
                 {
                     AddItem("Plan route", () => { SelectPlan(target); Run(() => PlanActions.Propose(xui)); });
                     // the one flight belongs to one plan; with more drones this becomes a lookup by plan
@@ -1287,6 +1329,18 @@ namespace TunnelBoringMod
                 AddItem(FarLook.Pending(f.id) ? "Your drone: loading..." : "Your drone: not loaded, load it", () => FarLook.Request(f.id, f.pos));
                 AddItem("Centre the map on it", () => CenterOn(f.pos.x, f.pos.z, scale * H * 0.9f));
             }
+            else if (strip.HasValue)
+            {
+                var rw = strip.Value;
+                AddItem((rw.Home ? "Home airport: " : "Runway: ") + rw.Label, () => { });
+                if (!rw.Home)
+                {
+                    AddItem("Make it the home airport", () => { note = Runway.Command(new List<string> { "runway", "home", rw.Id.ToString() }); overlay = true; });
+                }
+
+                AddItem("Centre the map on it", () => CenterOn(rw.X, rw.Z, Mathf.Max(scale * H * 0.9f, rw.Length * 3f)));
+                AddItem("Undo it (puts the ground back)", () => { note = Runway.Command(new List<string> { "runway", "undo", rw.Id.ToString() }); overlay = true; });
+            }
             else if (shaftHit)
             {
                 AddItem("Manhole shaft", () => { });
@@ -1305,6 +1359,18 @@ namespace TunnelBoringMod
                     placePlan = ProjectRecords.NewPlan(block);
                     placing = 2;
                     note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
+                });
+                AddItem("New runway: START here", () =>
+                {
+                    CancelPlacing();
+                    if (RoutePreview.Proposal)
+                    {
+                        RoutePreview.Clear();
+                    }
+
+                    placePlan = ProjectRecords.NewPlan(block, "runway");
+                    placing = 2;
+                    note = "Move the cursor and click the far end of the runway (30 to 200 m). Anywhere will do: the ground is read later. Shift snaps, Backspace or right click cancels.";
                 });
                 AddItem("Centre the map here", () => CenterOn(at.x, at.y, scale * H * 0.9f));
                 if (me != null)
@@ -1526,6 +1592,14 @@ namespace TunnelBoringMod
             }
             else if ((placing == 3 || placing == 4) && placePlan != null)
             {
+                var moveProblem = placePlan.IsRunway ? RunwayLayouts.Problem(placing == 3 ? at : placePlan.Start, placing == 3 ? placePlan.End : at) : null;
+                if (moveProblem != null)
+                {
+                    note = moveProblem;
+                    overlay = true;
+                    return;
+                }
+
                 if (placing == 3)
                 {
                     ProjectRecords.SetPlanStart(placePlan, at);
@@ -1549,8 +1623,16 @@ namespace TunnelBoringMod
             }
             else if (placing == 2 && placePlan != null)
             {
+                var endProblem = placePlan.IsRunway ? RunwayLayouts.Problem(placePlan.Start, at) : null;
+                if (endProblem != null)
+                {
+                    note = endProblem;
+                    overlay = true;
+                    return;
+                }
+
                 ProjectRecords.SetPlanEnd(placePlan, at);
-                note = placePlan.Name + " placed. PLAN ROUTE works out the routes.";
+                note = placePlan.IsRunway ? placePlan.Name + " laid out. Stand in each marker for a few seconds (or survey it with the drone) to read the ground, then right click it and choose Build it." : placePlan.Name + " placed. PLAN ROUTE works out the routes.";
                 placing = 0;
                 placePlan = null;
                 overlay = true;
@@ -1950,7 +2032,7 @@ namespace TunnelBoringMod
             var active = ProjectRecords.ActivePlan;
             foreach (var p in ProjectRecords.Plans)
             {
-                if (p.HasEnd)
+                if (p.HasEnd && !(p.IsRunway && p.Status != "built")) // an open runway plan is drawn as its outline instead
                 {
                     Line(p.Start.x + 0.5f, p.Start.z + 0.5f, p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, p == active ? new Color32(255, 190, 40, 255) : new Color32(150, 112, 30, 255), 0, true);
                 }
@@ -2121,6 +2203,37 @@ namespace TunnelBoringMod
                 Dot(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, ox, oz, new Color32(255, 240, 120, 255), 4);
             }
 
+            if (placing == 2 && placePlan != null && placePlan.IsRunway)
+            {
+                // the strip being placed: its outline from the first click to the cursor, at the real width
+                float sx = placePlan.Start.x + 0.5f, sz = placePlan.Start.z + 0.5f, ex = placeAt.x + 0.5f, ez = placeAt.z + 0.5f;
+                var len = Mathf.Sqrt((ex - sx) * (ex - sx) + (ez - sz) * (ez - sz));
+                var ok = len >= 30f && len <= 200f;
+                var edge = ok ? new Color32(255, 255, 255, 255) : new Color32(255, 110, 110, 255);
+                if (len > 0.1f)
+                {
+                    float ux = (ex - sx) / len, uz = (ez - sz) / len, hw = Runway.DefaultWidth / 2f;
+                    float lx = uz * hw, lz = -ux * hw;
+                    Line(sx + lx, sz + lz, ex + lx, ez + lz, ox, oz, edge, 0);
+                    Line(sx - lx, sz - lz, ex - lx, ez - lz, ox, oz, edge, 0);
+                    Line(sx + lx, sz + lz, sx - lx, sz - lz, ox, oz, edge, 0);
+                    Line(ex + lx, ez + lz, ex - lx, ez - lz, ox, oz, edge, 0);
+                    Line(sx, sz, ex, ez, ox, oz, edge, 0);
+
+                    // the falloff: the outer outline, where the ground has blended back (dim)
+                    float fo = RunwayMath.Margin + RunwayMath.FalloffWidth, fw = hw + fo;
+                    float flx = uz * fw, flz = -ux * fw;
+                    var outer = new Color32(120, 120, 130, 255);
+                    Line(sx - ux * fo + flx, sz - uz * fo + flz, ex + ux * fo + flx, ez + uz * fo + flz, ox, oz, outer, 0);
+                    Line(sx - ux * fo - flx, sz - uz * fo - flz, ex + ux * fo - flx, ez + uz * fo - flz, ox, oz, outer, 0);
+                    Line(sx - ux * fo + flx, sz - uz * fo + flz, sx - ux * fo - flx, sz - uz * fo - flz, ox, oz, outer, 0);
+                    Line(ex + ux * fo + flx, ez + uz * fo + flz, ex + ux * fo - flx, ez + uz * fo - flz, ox, oz, outer, 0);
+                }
+
+                Dot(sx, sz, ox, oz, new Color32(255, 240, 120, 255), 4);
+                Dot(ex, ez, ox, oz, edge, 3);
+            }
+
             foreach (var e in world.Entities.list)
             {
                 var v = e as EntityVehicle;
@@ -2164,6 +2277,24 @@ namespace TunnelBoringMod
                 var violet = st.Reading ? new Color32(255, 120, 255, 255) : new Color32(170, 90, 230, 255);
                 Dot(st.Pos.x + 0.5f, st.Pos.z + 0.5f, ox, oz, violet, 4);
                 Dot(st.Pos.x + 0.5f, st.Pos.z + 0.5f, ox, oz, new Color32(30, 15, 40, 255), 2);
+            }
+
+            DrawLayouts(ox, oz);
+
+            // a runway: the paved strip in grey (green for the home airport), a bright dot at its start end
+            foreach (var rw in Runway.List())
+            {
+                var rr = rw.Heading * Mathf.Deg2Rad;
+                float ax = Mathf.Sin(rr), az = Mathf.Cos(rr);
+                var paint = rw.Home ? new Color32(110, 220, 130, 255) : new Color32(190, 190, 200, 255);
+                var step = Mathf.Max(scale, 1f);
+                for (var off = -rw.Width / 2f; off <= rw.Width / 2f + 0.01f; off += step)
+                {
+                    float px = rw.X + az * off, pz = rw.Z - ax * off;
+                    Line(px, pz, px + ax * rw.Length, pz + az * rw.Length, ox, oz, paint, 0);
+                }
+
+                Dot(rw.X, rw.Z, ox, oz, new Color32(255, 255, 255, 255), 2);
             }
 
             var vm = VehicleManager.Instance;
@@ -2232,6 +2363,79 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The live read-out while placing or moving a runway's end: length, heading and how far outside 30 to 200 m it is.</summary>
+        private static string RunwayReadout(Vector3i start, Vector3i end)
+        {
+            float h, l;
+            LayoutMath.Geometry(start.x + 0.5f, start.z + 0.5f, end.x + 0.5f, end.z + 0.5f, out h, out l);
+            var lp = LayoutMath.LengthProblem(l);
+            return "Runway " + l.ToString("0") + " m, heading " + h.ToString("0") + (lp != null ? " (" + lp + ")" : "") + ".";
+        }
+
+        private static readonly Color32 LayoutColour = new Color32(255, 190, 60, 255);
+
+        /// <summary>One edge of a layout's outline: solid where the ground under it has been read, dashed where not.</summary>
+        private void LayoutEdge(Plan plan, float ax, float az, float bx, float bz, float ox, float oz)
+        {
+            var len = Mathf.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+            if (len < 0.1f)
+            {
+                return;
+            }
+
+            float ux = (bx - ax) / len, uz = (bz - az) / len;
+            for (var d = 0f; d < len; d += 4f)
+            {
+                var end = Mathf.Min(d + 4f, len);
+                var mid = (d + end) / 2f;
+                var read = RunwayLayouts.CellRead(plan, LayoutMath.CellOf(ax + ux * mid), LayoutMath.CellOf(az + uz * mid));
+                var stop = read ? end : Mathf.Min(d + 2f, len);
+                Line(ax + ux * d, az + uz * d, ax + ux * stop, az + uz * stop, ox, oz, LayoutColour, 0);
+            }
+        }
+
+        private void DrawLayouts(float ox, float oz)
+        {
+            foreach (var lo in RunwayLayouts.List())
+            {
+                var r = lo.Heading * Mathf.Deg2Rad;
+                float hw = lo.Width / 2f, rx = Mathf.Cos(r) * hw, rz = -Mathf.Sin(r) * hw;
+                float ax = lo.X0 - rx, az = lo.Z0 - rz, bx = lo.X0 + rx, bz = lo.Z0 + rz, cx = lo.X1 + rx, cz = lo.Z1 + rz, dx = lo.X1 - rx, dz = lo.Z1 - rz;
+                LayoutEdge(lo.Plan, ax, az, dx, dz, ox, oz);
+                LayoutEdge(lo.Plan, bx, bz, cx, cz, ox, oz);
+                LayoutEdge(lo.Plan, ax, az, bx, bz, ox, oz);
+                LayoutEdge(lo.Plan, dx, dz, cx, cz, ox, oz);
+                foreach (var spot in RunwayLayouts.SpotsOf(lo.Plan))
+                {
+                    // a survey spot on the centre line: a ring until it has been stood in, a green dot after
+                    if (spot.Value)
+                    {
+                        Dot(spot.Key.x, spot.Key.y, ox, oz, new Color32(90, 230, 110, 255), 2);
+                    }
+                    else
+                    {
+                        Dot(spot.Key.x, spot.Key.y, ox, oz, LayoutColour, 3);
+                        Dot(spot.Key.x, spot.Key.y, ox, oz, new Color32(18, 16, 14, 255), 1);
+                    }
+                }
+
+                foreach (var corner in new[] { new Vector2(ax, az), new Vector2(bx, bz), new Vector2(cx, cz), new Vector2(dx, dz) })
+                {
+                    Dot(corner.x, corner.y, ox, oz, LayoutColour, 1); // a stake at each corner
+                }
+            }
+        }
+
+        /// <summary>How far a world point is from a runway's paved strip, in metres (0 on it).</summary>
+        private static float RunwayDistance(Runway.RunwayInfo rw, Vector2 at)
+        {
+            var rr = rw.Heading * Mathf.Deg2Rad;
+            var dir = new Vector2(Mathf.Sin(rr), Mathf.Cos(rr));
+            var rel = at - new Vector2(rw.X, rw.Z);
+            var along = Mathf.Clamp(Vector2.Dot(rel, dir), 0f, rw.Length);
+            return Mathf.Max(0f, (rel - dir * along).magnitude - rw.Width / 2f);
+        }
+
         private const float AssetPx = 6f, DronePx = 8f; // how close the cursor has to be to an asset's icon, in map pixels (the icons are 9 and 13 wide, and can sit close together)
 
         /// <summary>The line for the asset (carrier, carrier not loaded, shaft digger, your drone) nearest the cursor within its icon, or null.</summary>
@@ -2292,6 +2496,30 @@ namespace TunnelBoringMod
                 {
                     best = d;
                     text = "BURIED CACHE   FOUND BY A PERFECT PLACEMENT, DIG DOWN ABOUT " + PlacementBonus.Depth + " M   Y " + c.y + metres(c.x + 0.5f, c.z + 0.5f);
+                }
+            }
+
+            foreach (var lo in RunwayLayouts.List())
+            {
+                var lr = lo.Heading * Mathf.Deg2Rad;
+                var ldir = new Vector2(Mathf.Sin(lr), Mathf.Cos(lr));
+                var lrel = at - new Vector2(lo.X0, lo.Z0);
+                var lalong = Mathf.Clamp(Vector2.Dot(lrel, ldir), 0f, lo.Length);
+                var d = Mathf.Max(0f, (lrel - ldir * lalong).magnitude - lo.Width / 2f) / scale;
+                if (d <= AssetPx && d < best)
+                {
+                    best = d;
+                    text = "RUNWAY PLAN " + lo.Plan.Name.ToUpper() + "   " + Mathf.RoundToInt(lo.Length) + " X " + Mathf.RoundToInt(lo.Width) + " M   HEADING " + Mathf.RoundToInt(lo.Heading) + "   " + Mathf.FloorToInt(lo.Fraction * 100f) + " % READ" + (lo.Fraction >= 1f ? ", READY TO BUILD" : "") + metres(lo.X0, lo.Z0) + "   (RIGHT CLICK: MENU)";
+                }
+            }
+
+            foreach (var rw in Runway.List())
+            {
+                var d = RunwayDistance(rw, at) / scale;
+                if (d <= AssetPx && d < best)
+                {
+                    best = d;
+                    text = (rw.Home ? "HOME AIRPORT   " : "RUNWAY   ") + rw.Label.ToUpper() + "   HEADING " + Mathf.RoundToInt(rw.Heading) + "   " + Mathf.RoundToInt(rw.Length) + " X " + Mathf.RoundToInt(rw.Width) + " M   PAVED AT Y " + rw.Level + metres(rw.X, rw.Z) + "   (RIGHT CLICK: MENU)";
                 }
             }
 
@@ -2363,6 +2591,17 @@ namespace TunnelBoringMod
                 return "PRESS NEW TO SET THE END";
             }
 
+            if (plan.IsRunway)
+            {
+                if (plan.Status == "built")
+                {
+                    return "BUILT";
+                }
+
+                var info = RunwayLayouts.Info(plan);
+                return info.Fraction >= 1f ? "RIGHT CLICK IT, THEN BUILD IT" : "STAND IN THE MARKERS OR SURVEY IT (" + Mathf.FloorToInt(info.Fraction * 100f) + " % READ)";
+            }
+
             if (PlanActions.Started(plan))
             {
                 return "BEING DUG";
@@ -2415,6 +2654,15 @@ namespace TunnelBoringMod
                 if (plan.HasEnd)
                 {
                     s.Append(MapShared.Describe("", plan.Start, plan.End)).Append('\n');
+                    if (RunwayLayouts.Open(plan))
+                    {
+                        var info = RunwayLayouts.Info(plan);
+                        s.Append("RUNWAY ").Append(Mathf.RoundToInt(info.Width)).Append(" M WIDE, ").Append(Mathf.FloorToInt(info.Fraction * 100f)).Append(" % READ\n");
+                        if (RunwayLayouts.StandingText.Length > 0)
+                        {
+                            s.Append(RunwayLayouts.StandingText).Append('\n');
+                        }
+                    }
                 }
 
                 if (RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count)

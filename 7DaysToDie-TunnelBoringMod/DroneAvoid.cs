@@ -69,6 +69,32 @@ namespace TunnelBoringMod
             return Mathf.Max(0f, baseY + metres - y);
         }
 
+        /// <summary>What stands at the top of a column: 'T' a tree (a block named tree..., which the runway tool fells), 'V' a plant (a crop, flower or shrub, cleared as well), 'S' anything else built or placed (a building, utility pole, sign, billboard). <paramref name="name"/> is the top block's name.</summary>
+        public static char TopKind(World world, int x, int z, out string name)
+        {
+            int top = world.GetHeight(x, z);
+            for (var y = top; y >= top - 1 && y > 0; y--)
+            {
+                var b = world.GetBlock(new Vector3i(x, y, z));
+                if (b.isair || b.Block == null)
+                {
+                    continue;
+                }
+
+                name = b.Block.GetBlockName();
+                if (name != null && name.StartsWith("tree"))
+                {
+                    return 'T';
+                }
+
+                // crops, flowers, shrubs and the like: cleared with the trees, never a structure (a planted chrysanthemum refused a strip)
+                return b.Block.IsPlant() || b.Block.IsTerrainDecoration || (name != null && name.StartsWith("planted")) ? 'V' : 'S';
+            }
+
+            name = "";
+            return 'S';
+        }
+
         /// <summary>The highest block in a column, with a tree's model counted to its real top: see <see cref="TreeExtra"/>. Unloaded reads as 0.</summary>
         public static float RealTop(World world, int x, int z)
         {

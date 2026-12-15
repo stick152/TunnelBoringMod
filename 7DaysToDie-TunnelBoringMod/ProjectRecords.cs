@@ -30,6 +30,9 @@ namespace TunnelBoringMod
         public string Id, Project, Name, Status = "draft"; // draft, chosen, bored
         public Vector3i Start, End;
         public bool HasEnd;
+        public string Kind = "tunnel"; // "tunnel" (a route for the boring machine) or "runway" (a strip laid out for the runway tool: no route, the ground under it is read by walking it)
+        public float Width;            // a runway's width in metres (0 for a tunnel)
+        public bool IsRunway { get { return Kind == "runway"; } }
         public string Route = "";   // the program of the route chosen for this plan with USE ROUTE (until it is dug, a new PLAN ROUTE replaces it)
         public string Program = ""; // the route chosen with USE ROUTE while no carrier stood at the START: it goes onto the first carrier placed there
     }
@@ -72,6 +75,9 @@ namespace TunnelBoringMod
         public static readonly List<Shaft> Shafts = new List<Shaft>();
         public static readonly List<Plan> Plans = new List<Plan>();
         private static Plan activePlan;
+
+        /// <summary>The plans, loaded first if need be.</summary>
+        internal static List<Plan> AllPlans { get { EnsureLoaded(); return Plans; } }
 
         /// <summary>The plan the map menu is working on: the last one made, still a draft.</summary>
         public static Plan ActivePlan
@@ -116,8 +122,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A new plan in the current project (named Plan 1, Plan 2, ...) starting at a place on the ground.</summary>
-        public static Plan NewPlan(Vector3i start)
+        public static Plan NewPlan(Vector3i start, string kind = "tunnel")
         {
+            var runway = kind == "runway";
+            var prefix = runway ? "Runway " : "Plan ";
             var project = Current;
             if (project == null)
             {
@@ -131,13 +139,13 @@ namespace TunnelBoringMod
             foreach (var p in Plans)
             {
                 int n;
-                if (p.Project == code && p.Name.StartsWith("Plan ") && int.TryParse(p.Name.Substring(5), out n) && n >= number)
+                if (p.Project == code && p.Name.StartsWith(prefix) && int.TryParse(p.Name.Substring(prefix.Length), out n) && n >= number)
                 {
                     number = n + 1;
                 }
             }
 
-            var plan = new Plan { Id = code + "-P" + number.ToString("00"), Project = code, Name = "Plan " + number, Start = start };
+            var plan = new Plan { Id = code + (runway ? "-R" : "-P") + number.ToString("00"), Project = code, Name = prefix + number, Start = start, Kind = kind, Width = runway ? Runway.DefaultWidth : 0f };
             Plans.Add(plan);
             activePlan = plan;
             dirty = true;
@@ -346,6 +354,23 @@ namespace TunnelBoringMod
             Save();
         }
 
+        /// <summary>A built runway plan is made a draft again (its strip was undone): what was read for it is kept, so it can be built at once.</summary>
+        public static void ReopenPlan(Plan plan)
+        {
+            plan.Status = "draft";
+            activePlan = plan;
+            dirty = true;
+            Save();
+        }
+
+        /// <summary>A runway plan was built: it is kept as a record, no longer a draft.</summary>
+        public static void MarkPlanBuilt(Plan plan)
+        {
+            plan.Status = "built";
+            dirty = true;
+            Save();
+        }
+
         /// <summary>The plan's route went to a carrier: it is no longer a draft.</summary>
         public static void ChoosePlan(Plan plan)
         {
@@ -426,7 +451,9 @@ namespace TunnelBoringMod
                             Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), HasEnd = f[8] == "1",
                             End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
                             Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : "",
-                            Route = f.Length > 13 ? f[13].Replace("\\n", "\n") : ""
+                            Route = f.Length > 13 ? f[13].Replace("\\n", "\n") : "",
+                            Kind = f.Length > 14 && f[14] == "runway" ? "runway" : "tunnel",
+                            Width = f.Length > 15 ? float.Parse(f[15], System.Globalization.CultureInfo.InvariantCulture) : 0f
                         });
                     }
                     else if (f[0] == "H" && f.Length >= 14)
@@ -598,7 +625,8 @@ namespace TunnelBoringMod
                         .Append(pl.Start.x).Append('\t').Append(pl.Start.y).Append('\t').Append(pl.Start.z).Append('\t').Append(pl.HasEnd ? 1 : 0).Append('\t')
                         .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z)
                         .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
-                        .Append('\t').Append((pl.Route ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n")).Append('\n');
+                        .Append('\t').Append((pl.Route ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
+                        .Append('\t').Append(pl.Kind).Append('\t').Append(pl.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
                 }
 
                 foreach (var h in Shafts)

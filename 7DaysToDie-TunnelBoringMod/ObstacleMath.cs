@@ -28,12 +28,15 @@ namespace TunnelBoringMod
             public float Stand;     // and how much of that is the thing itself, above the ground it stands on (under 2 is the ground)
             public float Excess;    // above the ceiling
             public char Surface;    // 'A' the approach path is the lower surface there, 'D' the departure climb
+            public char Kind;       // what the top is: 'T' a tree (can be felled), 'V' a plant (cleared too), 'S' a structure (a building, pole, sign or billboard: cannot), 'G' rising ground
+            public string Name;     // the top block's name, for reports
         }
 
         public sealed class Obstacle
         {
             public float X, Z, Y, Out, Across, Height, Stand, Excess;
-            public char Surface;
+            public char Surface, Kind;
+            public string Name;
             public int Columns;
         }
 
@@ -105,7 +108,7 @@ namespace TunnelBoringMod
 
                 if (top)
                 {
-                    result.Add(new Obstacle { X = c.X, Z = c.Z, Y = c.Y, Out = c.Out, Across = c.Across, Height = c.Height, Stand = c.Stand, Excess = c.Excess, Surface = c.Surface, Columns = columns });
+                    result.Add(new Obstacle { X = c.X, Z = c.Z, Y = c.Y, Out = c.Out, Across = c.Across, Height = c.Height, Stand = c.Stand, Excess = c.Excess, Surface = c.Surface, Kind = c.Kind, Name = c.Name, Columns = columns });
                 }
             }
 

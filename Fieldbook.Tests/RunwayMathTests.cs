@@ -19,6 +19,43 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void TheFalloffReachesMarginPlusFalloffAndNoFurther()
+        {
+            var cols = RunwayMath.Footprint(0.5f, 0.5f, 90f, 40f, 8f, RunwayMath.FalloffWidth);
+            var reach = RunwayMath.Margin + RunwayMath.FalloffWidth;
+            Assert.All(cols, c => Assert.True(c.Dist <= reach + 0.001f));
+            Assert.Contains(cols, c => c.Dist > reach - 1f);
+            Assert.All(cols.Where(c => c.OnStrip), c => Assert.Equal(0f, c.Dist));
+            Assert.Equal(RunwayMath.Footprint(0.5f, 0.5f, 90f, 40f, 8f).Count, RunwayMath.Footprint(0.5f, 0.5f, 90f, 40f, 8f, 0f).Count);
+        }
+
+        [Fact]
+        public void TheFalloffIsAsWideAsTheDropNeedsAndNoWiderThanTheMost()
+        {
+            Assert.Equal(RunwayMath.FalloffMin, RunwayMath.FalloffFor(0f, 40f));
+            Assert.Equal(RunwayMath.FalloffMin, RunwayMath.FalloffFor(2f, 40f));         // a small drop: the narrowest
+            Assert.Equal(5f / RunwayMath.FalloffSlope, RunwayMath.FalloffFor(5f, 40f), 3); // five blocks: 23 m
+            Assert.Equal(40f, RunwayMath.FalloffFor(20f, 40f));                          // a cliff: the most it can be
+        }
+
+        [Fact]
+        public void TheFalloffSurfaceHoldsLevelThenBlendsToTheNaturalGround()
+        {
+            Assert.Equal(70f, RunwayMath.FalloffSurface(64f, 70f, 0f, 16f));
+            Assert.Equal(70f, RunwayMath.FalloffSurface(64f, 70f, RunwayMath.Margin, 16f));
+            Assert.Equal(64f, RunwayMath.FalloffSurface(64f, 70f, RunwayMath.Margin + 16f, 16f), 3);
+            var mid = RunwayMath.FalloffSurface(64f, 70f, RunwayMath.Margin + 8f, 16f);
+            Assert.Equal(67f, mid, 3);                                       // halfway out, halfway down
+            var last = 70f;
+            for (var d = RunwayMath.Margin; d <= RunwayMath.Margin + 16f; d += 1f)
+            {
+                var h = RunwayMath.FalloffSurface(64f, 70f, d, 16f);
+                Assert.True(h <= last + 0.0001f);                            // never rises going out
+                last = h;
+            }
+        }
+
+        [Fact]
         public void TheMarginIsOnlyThreeMetresOut()
         {
             var cols = RunwayMath.Footprint(0.5f, 0.5f, 90f, 40f, 8f);       // heading 90 = +X
