@@ -16,7 +16,9 @@ namespace TunnelBoringMod
     /// </summary>
     public static class Survey
     {
-        public static int AvailableTier = 2; // the deepest survey on offer: 1 basic (voids, structures), 2 deep (adds water and ore); a progression or cost gate will lower it
+        public static int TierCap = 2; // a ceiling the player or a progression gate can put under the drone (1 basic, 2 deep)
+        /// <summary>The deepest survey on offer: what the drone's instruments can read (1 basic: voids, structures; 2 deep: adds water and ore), held down by <see cref="TierCap"/>. Setting it sets the cap.</summary>
+        public static int AvailableTier { get { return System.Math.Min(TierCap, SurveyDrone.Current.MaxTier); } set { TierCap = value; } }
         public static bool Charge = false; // a survey is paid for in items when on (tbm survey cost on); off until the cost is scaled to a flown survey
         private const int FloorY = 4;      // the bedrock layers are below this
 

@@ -222,6 +222,10 @@
 					<combobox depth="4" name="cbxPic" pos="176,-177" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-208" width="170" height="28" font_size="19" text="Follow distance" />
 					<combobox depth="4" name="cbxFollow" pos="176,-207" width="460" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-238" width="170" height="28" font_size="19" text="Tender goes at" />
+					<combobox depth="4" name="cbxTenderFull" pos="176,-237" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-268" width="170" height="28" font_size="19" text="Tender leaves" />
+					<combobox depth="4" name="cbxTenderKeep" pos="176,-267" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="6000" value_increment="250" value_wrap="false" />
 				</rect>
 			</rect>
 		</window>

@@ -31,8 +31,35 @@ namespace TunnelBoringMod
         public float PitchDown;      // the furthest the camera may look down (negative: -90 is straight down)
         public float PitchUp;        // and up (0 is the horizon: a drone's camera sits on its underside and cannot look above it); left and right are free all round
 
-        public static readonly SurveyDrone Lidar = new SurveyDrone { Name = "lidar drone", Instruments = Instrument.Surface | Instrument.Gpr, MaxTier = 1, Speed = 30f, Above = 45f, LookAhead = 40f, Pitch = -35f, TurnRate = 60f, Smoothing = 0.8f, PitchDown = -90f, PitchUp = 0f };
-        public static readonly SurveyDrone Survey = new SurveyDrone { Name = "survey drone", Instruments = Instrument.Surface | Instrument.Gpr | Instrument.Magnetometer | Instrument.Em, MaxTier = 2, Speed = 24f, Above = 45f, LookAhead = 40f, Pitch = -35f, TurnRate = 45f, Smoothing = 1.0f, PitchDown = -90f, PitchUp = 0f };
+        // Drone modules: what a drone is made of decides what it can do. Each fitted instrument costs a little speed, turning and settling time (weight and drag), so the
+        // two stand-in drones are only two loadouts: the numbers below reproduce them (lidar 30 m/s, 60 deg/s, 0.8 s; survey 24 m/s, 45 deg/s, 1.0 s).
+        // Surface (the LiDAR) is the airframe's own and costs nothing. Seismic is a ground station, never carried by a drone.
+        const float BaseSpeed = 32f, BaseTurnRate = 64f, BaseSmoothing = 0.7f;
+        static readonly Instrument[] Carried = { Instrument.Gpr, Instrument.Magnetometer, Instrument.Em };
+        static readonly float[] SpeedCost = { 2f, 3f, 3f };       // m/s each takes off the top speed
+        static readonly float[] TurnCost = { 4f, 9f, 6f };        // deg/s each takes off the camera swing
+        static readonly float[] SettleCost = { 0.1f, 0.1f, 0.1f }; // seconds each adds to rounding a corner
+
+        /// <summary>The instruments the airborne modules can bring, in the order they are fitted.</summary>
+        public const Instrument Airborne = Instrument.Gpr | Instrument.Magnetometer | Instrument.Em;
+
+        /// <summary>A drone built from the modules fitted (Surface is always there; anything not airborne is ignored). Speed, turning and settling follow from the modules, and the deepest tier follows from what they read (ore or water from the air needs the magnetometer or EM: tier 2).</summary>
+        public static SurveyDrone Build(Instrument modules)
+        {
+            var fitted = Instrument.Surface | (modules & Airborne);
+            float speed = BaseSpeed, turn = BaseTurnRate, settle = BaseSmoothing;
+            for (var i = 0; i < Carried.Length; i++)
+            {
+                if ((fitted & Carried[i]) == 0) continue;
+                speed -= SpeedCost[i]; turn -= TurnCost[i]; settle += SettleCost[i];
+            }
+            var deep = (fitted & (Instrument.Magnetometer | Instrument.Em)) != 0;
+            return new SurveyDrone { Name = deep ? "survey drone" : "lidar drone", Instruments = fitted, MaxTier = deep ? 2 : 1, Speed = speed, Above = 45f, LookAhead = 40f, Pitch = -35f, TurnRate = turn, Smoothing = settle, PitchDown = -90f, PitchUp = 0f };
+        }
+
+        // The two loadouts the console picks between until drone items carry the modules.
+        public static readonly SurveyDrone Lidar = Build(Instrument.Gpr);
+        public static readonly SurveyDrone Survey = Build(Airborne);
 
         /// <summary>The one in use (no item to choose by yet: tbm survey drone lidar|survey).</summary>
         public static SurveyDrone Current = Survey;

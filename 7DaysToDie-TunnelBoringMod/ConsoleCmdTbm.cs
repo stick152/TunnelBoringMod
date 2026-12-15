@@ -353,8 +353,50 @@ namespace TunnelBoringMod
                             Say(DroneCam.Show(flyer) ?? "Drone cam on, top right of the screen (tbm drone cam off).");
                         }
                     }
+                    else if (verb == "tender")
+                    {
+                        var tenderVerb = _params.Count > 2 ? _params[2].ToLowerInvariant() : "";
+                        if (tenderVerb == "stop")
+                        {
+                            Tender.Stop("stopped");
+                            Say("Tender stopped.");
+                        }
+                        else if (tenderVerb == "status")
+                        {
+                            Say(Tender.Status());
+                        }
+                        else if (tenderVerb == "crate")
+                        {
+                            Say(Tender.SetCrate(flyer) ?? "That crate is the drop-off.");
+                        }
+                        else if (tenderVerb == "full")
+                        {
+                            int pct;
+                            if (_params.Count > 3 && int.TryParse(_params[3], out pct) && pct >= 0 && pct <= 100)
+                            {
+                                Tender.FullPercent = pct;
+                            }
+
+                            Say("The tender sets off when the carrier's storage is " + Tender.FullPercent + "% full (slots in use). Change it: tbm drone tender full <0-100>");
+                        }
+                        else if (tenderVerb == "reserve")
+                        {
+                            int keep;
+                            if (_params.Count > 3 && int.TryParse(_params[3], out keep) && keep >= 0)
+                            {
+                                Tender.Reserve = keep;
+                            }
+
+                            Say("The tender leaves " + Tender.Reserve + " units of each lining stock (cobblestones, clay, small rocks, concrete mix) in the carrier. Change it: tbm drone tender reserve <n>");
+                        }
+                        else
+                        {
+                            Say(Tender.Start(flyer) ?? "Your drone sets off down the recorded tunnel line with what is in its storage (tbm drone tender stop).");
+                        }
+                    }
                     else if (verb == "stop")
                     {
+                        Tender.Stop("stopped");
                         DroneLane.Stop("stopped");
                         Say("Stopped.");
                     }
@@ -394,7 +436,7 @@ namespace TunnelBoringMod
                     else if (what2 == "drone" && (arg2 == "lidar" || arg2 == "survey"))
                     {
                         SurveyDrone.Current = arg2 == "lidar" ? SurveyDrone.Lidar : SurveyDrone.Survey;
-                        Survey.AvailableTier = SurveyDrone.Current.MaxTier;
+                        Survey.TierCap = 2; // the drone now sets the depth; lift any cap
                     }
                     else if (what2 == "ore")
                     {

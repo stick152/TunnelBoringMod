@@ -34,8 +34,8 @@ namespace TunnelBoringMod
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
-            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); Runway.Tick(); ShaftDiggers.Tick(); RigDraw.Tick(); SurveyStations.Tick(); DroneLane.Tick(); GlobalSettings.Tick(); StartMarker.Tick(); GateMarkers.Tick(); SurveyMarks.Tick(); FarLook.Tick(); });
-            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ShaftDiggers.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); DroneLane.Stop("the world is closing"); DroneCam.Hide(); Survey.Clear(); RoutePreview.Clear(); });
+            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); Runway.Tick(); ShaftDiggers.Tick(); RigDraw.Tick(); SurveyStations.Tick(); DroneLane.Tick(); Tender.Tick(); GlobalSettings.Tick(); StartMarker.Tick(); GateMarkers.Tick(); SurveyMarks.Tick(); FarLook.Tick(); });
+            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ShaftDiggers.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); DroneLane.Stop("the world is closing"); Tender.Clear(); DroneCam.Hide(); Survey.Clear(); RoutePreview.Clear(); });
             ModEvents.GameStartDone.RegisterHandler((ref ModEvents.SGameStartDoneData _) => BoringJobs.Load());
 
             Log.Out($"[{ModId}] Loaded. Harmony patches applied.");

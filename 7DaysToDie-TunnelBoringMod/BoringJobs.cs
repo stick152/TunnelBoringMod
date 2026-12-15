@@ -4088,6 +4088,30 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>If the item is one of the game's bundle ("pallet") items: the raw item it packs and how many of it one bundle holds.</summary>
+        internal static bool BundleInfo(ItemValue bundle, out ItemValue raw, out int units)
+        {
+            raw = null;
+            units = 0;
+            if (bundle == null)
+            {
+                return false;
+            }
+
+            LoadBundleRecipes();
+            foreach (var r in bundleRecipes)
+            {
+                if (r.itemValueType == bundle.type)
+                {
+                    raw = r.ingredients[0].itemValue;
+                    units = r.ingredients[0].count;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// Make sure the bag holds at least <paramref name="need"/> of an item, unpacking bundles of it when the loose stock is
         /// short (vanilla only ever packs bundles, it never reads from them). Returns true when enough is available.
@@ -4132,7 +4156,7 @@ namespace TunnelBoringMod
             return bag.GetItemCount(item) >= need;
         }
 
-        private static bool BundleUp(Bag bag, EntityPlayer owner)
+        internal static bool BundleUp(Bag bag, EntityPlayer owner)
         {
             if (bag == null || owner == null)
             {
@@ -7457,7 +7481,7 @@ namespace TunnelBoringMod
             return taken + player.bag.DecItem(item, rest);
         }
 
-        private static int CountWithBundles(Bag bag, ItemValue item)
+        internal static int CountWithBundles(Bag bag, ItemValue item)
         {
             if (item == null)
             {
@@ -8552,7 +8576,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Notify(int entityId, string text)
+        internal static void Notify(int entityId, string text)
         {
             var world = GameManager.Instance?.World;
             var player = world?.GetEntity(entityId) as EntityPlayer;
