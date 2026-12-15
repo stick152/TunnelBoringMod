@@ -5588,6 +5588,25 @@ namespace TunnelBoringMod
                 }
             }
 
+            else if (job.CarrierId != 0 && job.TunnelLining == 0 && SmoothUnlinedSlopes && to.y != from.y && cardinal)
+            {
+                // An unlined slope: the same floor and ceiling ramp orders, shaped by densities (BuildDensityRamp) for any grade.
+                var seg = job.Walker.StepSegment;
+                if (seg != null && seg.Kind == SegmentKind.Slope && seg.Rise >= 1 && seg.Run % seg.Rise == 0)
+                {
+                    var effRun = seg.Run / seg.Rise;
+                    var hx = dir.x;
+                    var hz = dir.z;
+                    var ascend = to.y > from.y;
+                    var hw = job.Profile.HalfWidth;
+                    var first = new Vector3i(to.x - hw * hx, ascend ? from.y : to.y, to.z - hw * hz);
+                    var release = job.Steps + LiningLag + (ascend ? 0 : effRun);
+                    InsertByRelease(job, new SupplyOrder { Cell = first, FloorRamp = true, RampRun = effRun, RampAscend = ascend, Step = new Vector3i(hx, 0, hz), ReleaseStep = release });
+                    var lowY = ascend ? from.y : to.y;
+                    InsertByRelease(job, new SupplyOrder { Cell = new Vector3i(first.x, lowY + job.Profile.Height, first.z), FloorRamp = true, RampCeiling = true, RampRun = effRun, RampAscend = ascend, Step = new Vector3i(hx, 0, hz), ReleaseStep = release });
+                }
+            }
+
             var alongX = dx != 0;
             if (job.SupportEvery > 0 && job.Steps % job.SupportEvery == 0)
             {
@@ -6830,12 +6849,124 @@ namespace TunnelBoringMod
             return best;
         }
 
+        /// <summary>Unlined tunnels: smooth each step of a slope into a ramp by changing terrain densities (see FloorSmoothMath). On by default; "tbm smoothslopes off".</summary>
+        public static bool SmoothUnlinedSlopes = true;
+
+        private static bool IsSmallPiece(BlockValue bv)
+        {
+            return bv.isair || (!bv.Block.shape.IsTerrain() && !bv.Block.shape.IsSolidCube);
+        }
+
+        /// <summary>A density-only change that still carries the cell's block, so the undo journal can tell what the cell held.</summary>
+        private static BlockChangeInfo DensityOnly(Vector3i pos, BlockValue bv, sbyte density, bool force)
+        {
+            var info = new BlockChangeInfo(pos, density, force);
+            info.blockValue = bv;
+            return info;
+        }
+
+        /// <summary>
+        /// The unlined counterpart of <see cref="BuildFloorRamp"/>: the same columns on the low side of the step, but the floor (or ceiling, over it) is
+        /// shaped by densities instead of placed pieces, so any grade works and nothing is consumed. Column k of the ramp lies k/run of the rise
+        /// above the low floor (the ceiling follows it so the headroom stays whole). Cells that hold small pieces (uprights, torches) get a density
+        /// change only. Returns 0: nothing is paid for.
+        /// </summary>
+        private static int BuildDensityRamp(World world, BoreJob job, SupplyOrder order, List<BlockChangeInfo> changes)
+        {
+            var h = order.Step;
+            var hw = job.Profile.HalfWidth;
+            var run = order.RampRun;
+            var perp = new Vector3i(-h.z, 0, h.x);
+            var ceiling = order.RampCeiling;
+            var shaped = 0;
+            for (var k = 1; k <= run; k++)
+            {
+                var s = FloorSmoothMath.ColumnHeight(k - 1, run, 1.0);
+                bool solid;
+                var d = ceiling ? FloorSmoothMath.DensityLowered(s, out solid) : FloorSmoothMath.DensityAbove(s, out solid);
+                var along = order.RampAscend ? -(run - k + 1) : run - k;
+                for (var l = -hw; l <= hw; l++)
+                {
+                    var c = new Vector3i(order.Cell.x + along * h.x + l * perp.x, order.Cell.y, order.Cell.z + along * h.z + l * perp.z);
+                    var below = c + Vector3i.down;
+                    var above = c + Vector3i.up;
+                    if (world.GetChunkFromWorldPos(c) == null || world.GetChunkFromWorldPos(below) == null || world.GetChunkFromWorldPos(above) == null)
+                    {
+                        continue;
+                    }
+
+                    var there = world.GetBlock(c);
+                    if (ceiling)
+                    {
+                        // the first rock cell over the bore, with rock over it too (a thin roof or an open cut is left alone)
+                        if (there.isair || !there.Block.shape.IsTerrain() || !world.GetBlock(above).Block.shape.IsTerrain() || world.GetBlock(below).Block.shape.IsTerrain())
+                        {
+                            continue;
+                        }
+
+                        changes.Add(solid ? DensityOnly(c, there, d, false) : new BlockChangeInfo(c, BlockValue.Air, d));
+                        shaped++;
+                        continue;
+                    }
+
+                    var floor = world.GetBlock(below);
+                    if (!floor.Block.shape.IsTerrain() || !IsSmallPiece(there))
+                    {
+                        continue;
+                    }
+
+                    if (there.isair)
+                    {
+                        changes.Add(new BlockChangeInfo(c, solid ? floor : BlockValue.Air, d));
+                    }
+                    else
+                    {
+                        changes.Add(DensityOnly(c, there, d, true));
+                    }
+
+                    shaped++;
+                }
+            }
+
+            // The top of a climb: the old level's bore reached into the columns of the new level, leaving a pit one block deep under the new floor.
+            if (!ceiling && order.RampAscend)
+            {
+                for (var n = 0; n <= hw; n++)
+                {
+                    for (var l = -hw; l <= hw; l++)
+                    {
+                        var f = new Vector3i(order.Cell.x + n * h.x + l * perp.x, order.Cell.y, order.Cell.z + n * h.z + l * perp.z);
+                        var below = f + Vector3i.down;
+                        if (world.GetChunkFromWorldPos(f) == null || world.GetChunkFromWorldPos(below) == null || !world.GetBlock(f).isair)
+                        {
+                            continue;
+                        }
+
+                        var floor = world.GetBlock(below);
+                        if (floor.Block.shape.IsTerrain())
+                        {
+                            changes.Add(new BlockChangeInfo(f, floor, MarchingCubes.DensityTerrain));
+                            shaped++;
+                        }
+                    }
+                }
+            }
+
+            Diag.Out($"[{Tbm.Tag}] Smooth ramp {(ceiling ? "ceiling" : "floor")} at {order.Cell}: run {run}, {(order.RampAscend ? "ascending" : "descending")}, heading {h}, {shaped} cells shaped");
+            return 0;
+        }
+
         /// <summary>
         /// The floor ramp of a rail-grade step: RampRun pieces (ramp6m01..06 or ramp8m01..08), each rising 1/RampRun, across the bore width
         /// on the low side of the step, the tallest piece against the step so the ramp meets the upper floor flush. Returns the pieces placed.
         /// </summary>
         private static int BuildFloorRamp(World world, BoreJob job, SupplyOrder order, List<BlockChangeInfo> changes)
         {
+            if (job.TunnelLining == 0)
+            {
+                return BuildDensityRamp(world, job, order, changes);
+            }
+
             var h = order.Step;
             var hw = job.Profile.HalfWidth;
             var run = order.RampRun;

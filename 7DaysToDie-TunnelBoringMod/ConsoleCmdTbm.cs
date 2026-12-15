@@ -25,6 +25,7 @@ namespace TunnelBoringMod
                    "tbm survey cost on|off / tier 1|2 - survey costs paper (and gunpowder for the deep one); free for testing / the deepest survey on offer\n" +
                    "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
                    "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
+                   "tbm smoothslopes on|off - smooth the steps of unlined slopes into floor and ceiling ramps (on by default; carrier jobs)\n" +
                    "tbm smoothfloor [run] [rise 0..1] [width, 0 = whole open floor] | undo - test: ramp the unlined terrain floor ahead of you by changing densities\n" +
                    "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
                    "tbm vehiclefp on|off|up|down|fwd|back <m>|reset - experiment: zooming fully in while driving puts the camera at the eyes (player stays third person)\n" +
@@ -165,6 +166,15 @@ namespace TunnelBoringMod
                     var placed = BoringJobs.BuildFrame(tw, spot, alongX, test, false);
                     GameManager.Instance.SetBlocksRPC(test);
                     Say("Test frame: " + placed + " pieces at " + spot + (alongX ? " (tunnel along X)" : " (tunnel along Z)") + "; needs air there.");
+                    return;
+
+                case "smoothslopes":
+                    if (_params.Count > 1)
+                    {
+                        BoringJobs.SmoothUnlinedSlopes = _params[1].ToLowerInvariant() != "off";
+                    }
+
+                    Say("Smoothing of unlined slopes (floor and ceiling ramps shaped by densities): " + (BoringJobs.SmoothUnlinedSlopes ? "on" : "off") + ". Usage: tbm smoothslopes on|off");
                     return;
 
                 case "smoothfloor":

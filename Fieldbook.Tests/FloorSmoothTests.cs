@@ -39,5 +39,19 @@ namespace Fieldbook.Tests
                 last = h;
             }
         }
+        [Theory]
+        [InlineData(0.1)]
+        [InlineData(0.25)]
+        [InlineData(0.5)]
+        [InlineData(0.6)]
+        [InlineData(0.75)]
+        [InlineData(0.9)]
+        [InlineData(1.0)]
+        public void CeilingDropMatchesRequestedHeight(double s)
+        {
+            var d = FloorSmoothMath.DensityLowered(s, out var solid);
+            Assert.Equal(solid, d < 0);
+            Assert.InRange(FloorSmoothMath.SurfaceDrop(d), s - 0.02, s + 0.02);
+        }
     }
 }

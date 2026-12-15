@@ -80,6 +80,59 @@ namespace TunnelBoringMod
             return double.NaN;
         }
 
+        /// <summary>The mirror image, for a ceiling: density for the first rock cell above the bore so the roof surface lies s blocks higher than the
+        /// flat roof (0..1). Terrain with density -127..-1 for the first half block (<paramref name="solid"/> true), air with 1..127 for the second,
+        /// the cell above it staying solid.</summary>
+        public static sbyte DensityLowered(double s, out bool solid)
+        {
+            if (s < 0)
+            {
+                s = 0;
+            }
+
+            if (s > 1)
+            {
+                s = 1;
+            }
+
+            if (s <= 0)
+            {
+                solid = true;
+                return Solid;
+            }
+
+            if (s <= 0.5)
+            {
+                var t = 0.5 - s; // the surface above the cell's centre, in blocks
+                solid = true;
+                var d = (int)Math.Round(-127.0 * t / (1.0 - t));
+                return (sbyte)Math.Max(-127, Math.Min(-1, d));
+            }
+
+            var u = 1.5 - s; // above the centre of the solid cell under this one
+            solid = false;
+            var da = (int)Math.Round(128.0 / u - 128.0);
+            return (sbyte)Math.Max(1, Math.Min(Air, da));
+        }
+
+        /// <summary>How far the surface lies below the top of the cell (a floor cell or the flat roof's rock cell) for density <paramref name="d"/>,
+        /// with air on the open side and solid rock beyond the cell: the inverse of <see cref="DensityLowered"/>.</summary>
+        public static double SurfaceDrop(sbyte d)
+        {
+            if (d < 0)
+            {
+                var t = (double)(-d) / (Air - d);
+                return 0.5 - t;
+            }
+
+            if (d == 0)
+            {
+                d = 1;
+            }
+
+            return 1.5 - 128.0 / (128 + d);
+        }
+
         /// <summary>Heights (blocks above the original floor) for the columns of a ramp of <paramref name="run"/> columns rising <paramref name="rise"/> blocks (0..1).
         /// Column i ends at (i + 1) / run of the rise, so the last column reaches the full rise.</summary>
         public static double ColumnHeight(int i, int run, double rise)
