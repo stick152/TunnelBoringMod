@@ -187,49 +187,61 @@
 			<tbmLaptopChrome settings="true" />
 			<rect name="body" pos="0,-46" height="498" depth="1" visible="{tbmwin}">
 				<rect name="grpDrone" depth="3" pos="24,-24" width="672" height="448" visible="{tbmpage}">
-					<sprite globalopacitymod="0" depth="3" pos="0,0" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
-					<texture name="droneWinView" depth="4" pos="0,0" width="480" height="270" visible="{tbmhaspic}" />
-					<label depth="5" pos="10,-115" width="460" height="40" font_size="20" color="150,144,132,255" justify="center" text="No drone view. Press OPEN VIEW." visible="{tbmnopic}" />
-					<sprite globalopacitymod="0" depth="3" pos="496,-270" width="176" height="176" sprite="menu_empty" color="0,0,0,255" type="sliced" />
-					<texture name="droneWinMap" depth="4" pos="496,-270" width="176" height="176" visible="{tbmhasmap}" />
-					<label depth="5" pos="500,-345" width="168" height="30" font_size="17" color="150,144,132,255" justify="center" text="Minimap off" visible="{tbmnomap}" />
-					<label depth="4" pos="0,-282" width="480" height="64" font_size="17" text="{tbmdronestat}" />
-					<label depth="4" pos="0,-354" width="230" height="24" font_size="17" color="214,160,40,255" text="{tbmfollow}" />
-					<simplebutton name="btnFolMinus" depth="4" pos="0,-382" width="112" height="36" caption="CLOSER" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnFolPlus" depth="4" pos="118,-382" width="112" height="36" caption="FURTHER" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<label depth="4" pos="246,-354" width="234" height="24" font_size="17" color="214,160,40,255" text="{tbmzoom}" />
-					<simplebutton name="btnZoomIn" depth="4" pos="246,-382" width="112" height="36" caption="ZOOM IN" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnZoomOut" depth="4" pos="364,-382" width="112" height="36" caption="ZOOM OUT" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnDroneView" depth="4" pos="496,0" width="176" height="38" caption="OPEN VIEW" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnDroneMap" depth="4" pos="496,-44" width="176" height="38" caption="MINIMAP OFF" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnDronePerson" depth="4" pos="496,-88" width="176" height="38" caption="THIRD PERSON" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnDroneHome" depth="4" pos="496,-132" width="176" height="38" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnCancelSurvey" depth="4" pos="496,-176" width="176" height="38" caption="CANCEL SURVEY" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPickPrev" depth="4" pos="0,0" width="40" height="36" caption="&lt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="46,-4" width="392" height="30" font_size="19" text="{tbmpicker}" />
+					<simplebutton name="btnPickNext" depth="4" pos="444,0" width="40" height="36" caption="&gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnPickAuto" depth="4" pos="496,0" width="176" height="36" caption="AUTO: NEAREST" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="3" pos="0,-48" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+					<texture name="droneWinView" depth="4" pos="0,-48" width="480" height="270" visible="{tbmhaspic}" />
+					<label depth="5" pos="10,-150" width="460" height="80" font_size="20" color="150,144,132,255" justify="center" visible="{tbmnopic}" text="{tbmpicmsg}" />
+					<label depth="4" pos="0,-328" width="480" height="64" font_size="17" text="{tbmdronestat}" />
+					<label depth="4" pos="0,-394" width="230" height="24" font_size="17" color="214,160,40,255" visible="{tbmchase}" text="{tbmfollow}" />
+					<simplebutton name="btnFolMinus" depth="4" pos="236,-388" width="112" height="34" visible="{tbmchase}" caption="CLOSER" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnFolPlus" depth="4" pos="354,-388" width="112" height="34" visible="{tbmchase}" caption="FURTHER" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDroneView" depth="4" pos="496,-48" width="176" height="40" caption="OPEN VIEW" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCamEye" depth="4" pos="496,-94" width="86" height="32" caption="EYE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCamChase" depth="4" pos="586,-94" width="86" height="32" caption="CHASE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnMapOn" depth="4" pos="496,-130" width="86" height="32" caption="MAP ON" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnMapOff" depth="4" pos="586,-130" width="86" height="32" caption="MAP OFF" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDroneHome" depth="4" pos="496,-170" width="176" height="34" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCancelSurvey" depth="4" pos="496,-208" width="176" height="34" visible="{tbmsurveying}" caption="CANCEL SURVEY" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="3" pos="509,-250" width="150" height="150" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+					<texture name="droneWinMap" depth="4" pos="509,-250" width="150" height="150" visible="{tbmhasmap}" />
+					<label depth="5" pos="500,-306" width="168" height="30" font_size="17" color="150,144,132,255" justify="center" visible="{tbmnomap}" text="{tbmmapmsg}" />
+					<simplebutton name="btnZoomOut" depth="4" pos="496,-406" width="44" height="34" caption="-" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="542,-410" width="92" height="26" font_size="17" color="214,160,40,255" justify="center" text="{tbmzoom}" />
+					<simplebutton name="btnZoomIn" depth="4" pos="636,-406" width="36" height="34" caption="+" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
-				<rect name="grpSetDrone" depth="3" pos="24,-56" width="672" height="380" visible="{tbmset}">
-					<label depth="4" pos="0,0" width="644" height="26" font_size="21" color="214,160,40,255" text="Drone view settings" />
+				<rect name="grpSetDrone" depth="3" pos="24,-30" width="672" height="440" visible="{tbmset}">
+					<label depth="4" pos="0,0" width="170" height="26" font_size="20" color="214,160,40,255" text="VIEW" />
+					<label depth="4" pos="176,-3" width="460" height="24" font_size="16" color="150,144,132,255" text="Defaults when the view opens" />
+					<simplebutton name="btnDroneReset" depth="4" pos="500,0" width="172" height="26" caption="RESET ALL" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Starts in" />
 					<combobox depth="4" name="cbxPerson" pos="176,-27" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-58" width="170" height="28" font_size="19" text="Minimap" />
-					<combobox depth="4" name="cbxMiniOn" pos="176,-57" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-88" width="170" height="28" font_size="19" text="Minimap zoom" />
-					<combobox depth="4" name="cbxZoom" pos="176,-87" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-118" width="170" height="28" font_size="19" text="Drone altitude" />
-					<combobox depth="4" name="cbxAlt" pos="176,-117" width="460" height="28" type="ComboBoxInt" value_min="10" value_max="150" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-148" width="170" height="28" font_size="19" text="View distance" />
-					<combobox depth="4" name="cbxView" pos="176,-147" width="460" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-56" width="170" height="28" font_size="19" text="Minimap" />
+					<combobox depth="4" name="cbxMiniOn" pos="176,-55" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-84" width="170" height="28" font_size="19" text="Minimap zoom" />
+					<combobox depth="4" name="cbxZoom" pos="176,-83" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-112" width="170" height="28" font_size="19" text="Chase distance" />
+					<combobox depth="4" name="cbxFollow" pos="176,-111" width="460" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-150" width="170" height="26" font_size="20" color="214,160,40,255" text="QUALITY" />
+					<label depth="4" pos="176,-153" width="460" height="24" font_size="16" color="150,144,132,255" text="Sharper and farther looks better but costs frame rate" />
 					<label depth="4" pos="0,-178" width="170" height="28" font_size="19" text="Picture size" />
 					<combobox depth="4" name="cbxPic" pos="176,-177" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-208" width="170" height="28" font_size="19" text="Follow distance" />
-					<combobox depth="4" name="cbxFollow" pos="176,-207" width="460" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-238" width="170" height="28" font_size="19" text="Tender goes at" />
-					<combobox depth="4" name="cbxTenderFull" pos="176,-237" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-268" width="170" height="28" font_size="19" text="Tender leaves" />
-					<combobox depth="4" name="cbxTenderKeep" pos="176,-267" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="6000" value_increment="250" value_wrap="false" />
-					<label depth="4" pos="0,-298" width="170" height="28" font_size="19" text="Drone in use" />
-					<combobox depth="4" name="cbxDronePick" pos="176,-297" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="8" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-328" width="170" height="28" font_size="19" text="Drones allowed" />
-					<combobox depth="4" name="cbxMaxDrones" pos="176,-327" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-206" width="170" height="28" font_size="19" text="View distance" />
+					<combobox depth="4" name="cbxView" pos="176,-205" width="460" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-244" width="170" height="26" font_size="20" color="214,160,40,255" text="FLIGHT" />
+					<label depth="4" pos="176,-247" width="460" height="24" font_size="16" color="150,144,132,255" text="How high the drone flies along a route" />
+					<label depth="4" pos="0,-272" width="170" height="28" font_size="19" text="Altitude" />
+					<combobox depth="4" name="cbxAlt" pos="176,-271" width="460" height="28" type="ComboBoxInt" value_min="10" value_max="150" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-310" width="170" height="26" font_size="20" color="214,160,40,255" text="FLEET AND TENDER" />
+					<label depth="4" pos="176,-313" width="460" height="24" font_size="16" color="150,144,132,255" text="The tender is the drone that ferries stone to the carrier" />
+					<label depth="4" pos="0,-338" width="170" height="28" font_size="19" text="Drones allowed" />
+					<combobox depth="4" name="cbxMaxDrones" pos="176,-337" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-366" width="170" height="28" font_size="19" text="Tender departs" />
+					<combobox depth="4" name="cbxTenderFull" pos="176,-365" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="5" value_wrap="false" />
+					<label depth="4" pos="0,-394" width="170" height="28" font_size="19" text="Tender reserve" />
+					<combobox depth="4" name="cbxTenderKeep" pos="176,-393" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="6000" value_increment="250" value_wrap="false" />
 				</rect>
 			</rect>
 		</window>
