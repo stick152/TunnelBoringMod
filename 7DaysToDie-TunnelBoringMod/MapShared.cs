@@ -117,7 +117,7 @@ namespace TunnelBoringMod
                 return "";
             }
 
-            var s = new StringBuilder("[ffc828]Survey[-] the whole map (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
+            var s = new StringBuilder("[ffc828]Survey[-] (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
             var age = Survey.AgeText();
             if (age.Length > 0)
             {
@@ -136,19 +136,31 @@ namespace TunnelBoringMod
                 s.Append("\n" + Survey.Covered.Count * 256 + " columns read");
             }
 
-            HazardLine(s, HazardKind.Void);
-            HazardLine(s, HazardKind.Structure);
+            // the counts are those of the plan's own corridor when it has been read, else of the whole survey
+            int[] counts = Survey.Counts, ores = Survey.OreCounts;
+            if (plan != null && plan.HasEnd)
+            {
+                int[] c, o;
+                if (Survey.CorridorCounts(plan, out c, out o))
+                {
+                    counts = c;
+                    ores = o;
+                }
+            }
+
+            HazardLine(s, HazardKind.Void, counts);
+            HazardLine(s, HazardKind.Structure, counts);
             if (Survey.Tier >= 2)
             {
-                HazardLine(s, HazardKind.Water);
+                HazardLine(s, HazardKind.Water, counts);
                 for (var i = 0; i < Survey.OreNames.Length; i++)
                 {
-                    if (Survey.OreCounts[i] > 0)
+                    if (ores[i] > 0)
                     {
                         var oc = Survey.OreColors[i];
                         var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
                         var hex = on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060";
-                        s.Append("\n[" + hex + "]" + (Survey.OreFilter == i ? "> " : "") + Survey.OreNames[i] + "[-]  " + Survey.OreCounts[i]);
+                        s.Append("\n[" + hex + "]" + (Survey.OreFilter == i ? "> " : "") + Survey.OreNames[i] + "[-]  " + ores[i]);
                     }
                 }
             }
@@ -156,10 +168,10 @@ namespace TunnelBoringMod
             return s.ToString();
         }
 
-        private static void HazardLine(StringBuilder s, HazardKind k)
+        private static void HazardLine(StringBuilder s, HazardKind k, int[] counts)
         {
             var c = Survey.ColorOf(k);
-            s.Append("\n[" + c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") + "]" + Survey.Name(k) + "[-]  " + Survey.Counts[(int)k]);
+            s.Append("\n[" + c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") + "]" + Survey.Name(k) + "[-]  " + counts[(int)k]);
         }
     }
 }

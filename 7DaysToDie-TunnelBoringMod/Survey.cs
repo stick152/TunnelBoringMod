@@ -499,6 +499,8 @@ namespace TunnelBoringMod
         private sealed class Summed
         {
             public int Version, Count, Tier, Columns;
+            public readonly int[] Counts = new int[5];
+            public readonly int[] Ore = new int[6];
         }
 
         private static readonly Dictionary<string, Summed> summed = new Dictionary<string, Summed>();
@@ -528,6 +530,27 @@ namespace TunnelBoringMod
                     {
                         s.Columns += 256;
                         min = Math.Min(min, t);
+                        for (var x = c.Key * 16; x < c.Key * 16 + 16; x++)
+                        {
+                            for (var z = c.Value * 16; z < c.Value * 16 + 16; z++)
+                            {
+                                List<Run> runs;
+                                if (!Hazards.TryGetValue(new Vector3i(x, 0, z), out runs))
+                                {
+                                    continue;
+                                }
+
+                                foreach (var r in runs)
+                                {
+                                    var n = r.Y1 - r.Y0 + 1;
+                                    s.Counts[Math.Min((int)r.Kind, 4)] += n;
+                                    if (r.Kind == HazardKind.Ore)
+                                    {
+                                        s.Ore[Math.Min((int)r.Ore, 5)] += n;
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -553,6 +576,33 @@ namespace TunnelBoringMod
             tier = s.Tier;
             columns = s.Columns;
             return columns > 0;
+        }
+
+        /// <summary>What the survey found within the chunks read along the plan's corridor: blocks of each kind of hazard (index HazardKind) and of each ore (index of OreNames). Null when nothing of it is read.</summary>
+        public static bool CorridorCounts(Plan plan, out int[] counts, out int[] ore)
+        {
+            counts = null;
+            ore = null;
+            int tier, columns;
+            ulong time;
+            if (!Summary(plan, out tier, out columns, out time))
+            {
+                return false;
+            }
+
+            Summed s;
+            foreach (var kv in summed)
+            {
+                if (kv.Key.StartsWith(plan.Id + "|") && kv.Value.Version == Version)
+                {
+                    s = kv.Value;
+                    counts = s.Counts;
+                    ore = s.Ore;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>The survey holds something of this plan's ground.</summary>
