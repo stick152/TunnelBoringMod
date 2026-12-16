@@ -1214,7 +1214,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The ground's own height in a column as <see cref="RunwayMath.Densities"/> takes it (the surface parameter): the top terrain cell plus how far into it the surface reaches, from the density of that cell (the generator stores -128 times the fraction), less a half so that writing it back reproduces the same densities.</summary>
-        private static float NaturalHeight(World world, int x, int z, int surfaceCell)
+        internal static float NaturalHeight(World world, int x, int z, int surfaceCell)
         {
             var d = world.GetDensity(x, surfaceCell, z);
             var f = Mathf.Clamp01(-d / 128f);

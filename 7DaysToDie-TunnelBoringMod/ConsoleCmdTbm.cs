@@ -681,13 +681,21 @@ namespace TunnelBoringMod
                     {
                         Say(ProjectRecords.SetPlanMode(target, _params[3]) ?? target.Name + " is now a " + _params[3] + ".");
                     }
+                    else if (planVerb == "roadbuild")
+                    {
+                        Say(RoadBuild.Build(target));
+                    }
+                    else if (planVerb == "roadundo")
+                    {
+                        Say(RoadBuild.Undo(target));
+                    }
                     else if (planVerb == "road")
                     {
                         Say(RoadPlanner.Plan(target));
                     }
                     else
                     {
-                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway|road> | road <plan> | site <x> <z> [radius] [purpose]");
+                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway|road> | road <plan> | roadbuild <plan> | roadundo <plan> | site <x> <z> [radius] [purpose]");
                     }
 
                     return;
