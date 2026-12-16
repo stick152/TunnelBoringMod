@@ -323,18 +323,208 @@ namespace TunnelBoringMod
             }
 
             var list = new List<BlockChangeInfo>(changes.Values);
+            list.Sort((p, q) => p.blockValueRef.BlockPosition.y.CompareTo(q.blockValueRef.BlockPosition.y)); // bottom up, as the undo does
             UndoJournal.Record(world, JournalBase + id, list);
-            for (var i = 0; i < list.Count; i += Batch)
-            {
-                GameManager.Instance.SetBlocksRPC(list.GetRange(i, Math.Min(Batch, list.Count - i)));
-            }
-
+            Apply(list, "build #" + id);
             UndoJournal.SaveDirty();
             built[plan.Id] = id;
             Save();
             ProjectRecords.MarkPlanBuilt(plan);
             Tbm.Log.Out($"Road #{id} ({plan.Name}): {(int)length} m, {paved} paved columns, {filled} filled, {cut} cut, {cleared} cleared, {list.Count} changed");
             return plan.Name + " built: " + (int)length + " m, " + paved + " columns of paving, " + filled + " blocks filled, " + cut + " cut, " + cleared + " cleared. tbm plan roadundo " + plan.Id + " puts the ground back.";
+        }
+
+        // The game turns some cells set in a big batch into something else a moment after the call (about one cell in sixty of a built road, all at the paving's level, came back as air or
+        // destroyed stone; read straight back they were right; setting them again held). So the cells are kept and read back a little later, and the ones that differ are set again.
+        private static List<BlockChangeInfo> watched;
+        private static string watchedLabel;
+        private static float watchNext;
+        private static int watchPasses;
+        private static int watchFixed;
+
+        private static bool stabilityHeld;
+        private static bool stabilityWas;
+
+        private static void Hold()
+        {
+            if (!stabilityHeld)
+            {
+                stabilityWas = GameStats.GetBool(EnumGameStats.ChunkStabilityEnabled);
+                stabilityHeld = true;
+                GameStats.Set(EnumGameStats.ChunkStabilityEnabled, false);
+            }
+        }
+
+        private static void Release(List<BlockChangeInfo> touched)
+        {
+            if (stabilityHeld)
+            {
+                // the stability check was held back while the cells were set; what it had queued for the road's chunks is dropped, because it would take the new paving cells for unsupported ones and drop them
+                if (touched != null)
+                {
+                    var cluster = GameManager.Instance.World.ChunkCache;
+                    var chunks = new HashSetLong();
+                    foreach (var c in touched)
+                    {
+                        var p = c.blockValueRef.BlockPosition;
+                        chunks.Add(WorldChunkCache.MakeChunkKey(World.toChunkXZ(p.x), World.toChunkXZ(p.z)));
+                    }
+
+                    if (cluster != null && cluster.stabilityCalcMainThread != null)
+                    {
+                        cluster.stabilityCalcMainThread.ClearChunkStabilityQueues(chunks);
+                    }
+                }
+
+                stabilityHeld = false;
+                GameStats.Set(EnumGameStats.ChunkStabilityEnabled, stabilityWas);
+            }
+        }
+
+        // Cause of the paving breaking into rubble on a crest (seen 2026-12-16): the game's stability check (StabilityCalculator) queues every cell set and every neighbour of a cell that became air,
+        // and a moment later takes some of the new paving cells for unsupported ones and drops them (falling-block entities; rubble 75 % of the time, else nothing). So the check is switched off
+        // (ChunkStabilityEnabled) while the cells are set, what it had queued for the road's chunks is dropped when it is switched on again, and the cells are read back and set again if any differ.
+        private static void Apply(List<BlockChangeInfo> all, string label)
+        {
+            Hold();
+            Send(all);
+            Watch(all, label);
+        }
+
+        private static void Send(List<BlockChangeInfo> list)
+        {
+            for (var i = 0; i < list.Count; i += Batch)
+            {
+                GameManager.Instance.SetBlocksRPC(list.GetRange(i, Math.Min(Batch, list.Count - i)));
+            }
+        }
+
+        private static void Watch(List<BlockChangeInfo> wanted, string label)
+        {
+            watched = wanted;
+            watchedLabel = label;
+            watchNext = Time.time + 2f;
+            watchPasses = 4;
+            watchFixed = 0;
+        }
+
+        public static void Tick()
+        {
+            if (watched == null || Time.time < watchNext)
+            {
+                return;
+            }
+
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                watched = null;
+                Release(null);
+                return;
+            }
+
+            var fix = new List<BlockChangeInfo>();
+            foreach (var c in watched)
+            {
+                var p = c.blockValueRef.BlockPosition;
+                if (world.GetChunkFromWorldPos(p) != null && world.GetBlock(p).rawData != c.blockValue.rawData)
+                {
+                    fix.Add(c);
+                }
+            }
+
+            watchFixed += fix.Count;
+            watchPasses--;
+            if (fix.Count > 0)
+            {
+                for (var i = 0; i < fix.Count; i += Batch)
+                {
+                    GameManager.Instance.SetBlocksRPC(fix.GetRange(i, Math.Min(Batch, fix.Count - i)));
+                }
+            }
+
+            if (fix.Count == 0 || watchPasses <= 0)
+            {
+                Tbm.Log.Out($"Road {watchedLabel}: {watchFixed} cells set again after the game changed them ({fix.Count} still differ on the last look)");
+                Release(watched);
+                watched = null;
+                return;
+            }
+
+            watchNext = Time.time + 2f;
+        }
+
+        /// <summary>Counts the cells of a built road that no longer hold what the build placed (a diagnostic).</summary>
+        public static string Check(Plan plan)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            Load();
+            int id;
+            if (world == null || plan == null || !built.TryGetValue(plan.Id, out id))
+            {
+                return "No built road.";
+            }
+
+            int same = 0, blockChanged = 0, densityChanged = 0;
+            var map = UndoJournal.Get(JournalBase + id);
+            Func<Vector3i, string> show = p =>
+            {
+                UndoJournal.Entry e;
+                return map.TryGetValue(p, out e) ? (e.PlacedRaw == 0 ? "air" : "blk") + e.PlacedDensity + "(was " + e.OldDensity + ")" : "-";
+            };
+            foreach (var kv in map)
+            {
+                var b = world.GetBlock(kv.Key);
+                if (b.rawData != kv.Value.PlacedRaw)
+                {
+                    blockChanged++;
+                    if (blockChanged <= 6)
+                    {
+                        var k = kv.Key;
+                        Tbm.Log.Out($"Road check mismatch at {k}: placed {(kv.Value.PlacedRaw == 0 ? "air" : "blk")}{kv.Value.PlacedDensity}, now raw {b.rawData:X} density {world.GetDensity(k.x, k.y, k.z)}; same level +x {show(new Vector3i(k.x + 1, k.y, k.z))} -x {show(new Vector3i(k.x - 1, k.y, k.z))} +z {show(new Vector3i(k.x, k.y, k.z + 1))} -z {show(new Vector3i(k.x, k.y, k.z - 1))}; above {show(k + Vector3i.up)} 2 above {show(k + Vector3i.up * 2)} below {show(k + Vector3i.down)}");
+                    }
+
+                }
+                else if (world.GetDensity(kv.Key.x, kv.Key.y, kv.Key.z) != kv.Value.PlacedDensity)
+                {
+                    densityChanged++;
+                }
+                else
+                {
+                    same++;
+                }
+            }
+
+            return "Road check: " + same + " as placed, " + blockChanged + " with another block, " + densityChanged + " with another density.";
+        }
+
+        /// <summary>Puts back the cells of a built road that hold another block than the build placed (a diagnostic).</summary>
+        public static string Repair(Plan plan)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            Load();
+            int id;
+            if (world == null || plan == null || !built.TryGetValue(plan.Id, out id))
+            {
+                return "No built road.";
+            }
+
+            var fix = new List<BlockChangeInfo>();
+            foreach (var kv in UndoJournal.Get(JournalBase + id))
+            {
+                if (world.GetBlock(kv.Key).rawData != kv.Value.PlacedRaw)
+                {
+                    var bv = new BlockValue(kv.Value.PlacedRaw);
+                    fix.Add(new BlockChangeInfo(kv.Key, bv, kv.Value.PlacedDensity));
+                }
+            }
+
+            if (fix.Count > 0)
+            {
+                GameManager.Instance.SetBlocksRPC(fix);
+            }
+
+            return "Road repair: " + fix.Count + " cells set again.";
         }
 
         public static string Undo(Plan plan)
@@ -357,6 +547,7 @@ namespace TunnelBoringMod
             cells.Sort((x, y) => x.Key.y.CompareTo(y.Key.y)); // bottom up: the ground comes back first, then what stood on it
             int restored = 0, changedSince = 0, unloaded = 0;
             var batch = new List<BlockChangeInfo>();
+            var restoredList = new List<BlockChangeInfo>();
             foreach (var kv in cells)
             {
                 if (world.GetChunkFromWorldPos(kv.Key) == null)
@@ -365,28 +556,33 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (world.GetBlock(kv.Key).rawData == kv.Value.OldRaw && world.GetBlock(kv.Key).rawData != kv.Value.PlacedRaw)
+                {
+                    restored++; // the game put it back itself (the rest of a tree comes with its trunk)
+                    continue;
+                }
+
                 if (world.GetBlock(kv.Key).rawData != kv.Value.PlacedRaw)
                 {
                     changedSince++;
+                    if (changedSince <= 12)
+                    {
+                        var now = world.GetBlock(kv.Key);
+                        var then = new BlockValue(kv.Value.PlacedRaw);
+                        Tbm.Log.Out($"Road undo, changed since at {kv.Key}: placed {then.Block.GetBlockName()} (raw {kv.Value.PlacedRaw:X}), now {now.Block.GetBlockName()} (raw {now.rawData:X}), was raw {kv.Value.OldRaw:X}; density placed {kv.Value.PlacedDensity}, now {world.GetDensity(kv.Key.x, kv.Key.y, kv.Key.z)}, was {kv.Value.OldDensity}; cell below now {world.GetBlock(kv.Key + Vector3i.down).Block.GetBlockName()} density {world.GetDensity(kv.Key.x, kv.Key.y - 1, kv.Key.z)}");
+                    }
+
                     continue;
                 }
 
                 var bv = new BlockValue(kv.Value.OldRaw);
                 bv.damage = kv.Value.OldDamage;
-                batch.Add(new BlockChangeInfo(kv.Key, bv, kv.Value.OldDensity));
+                var info = new BlockChangeInfo(kv.Key, bv, kv.Value.OldDensity);
+                restoredList.Add(info);
                 restored++;
-                if (batch.Count >= Batch)
-                {
-                    GameManager.Instance.SetBlocksRPC(batch);
-                    batch = new List<BlockChangeInfo>();
-                }
             }
 
-            if (batch.Count > 0)
-            {
-                GameManager.Instance.SetBlocksRPC(batch);
-            }
-
+            Apply(restoredList, "undo #" + id);
             built.Remove(plan.Id);
             Save();
             UndoJournal.Discard(JournalBase + id);

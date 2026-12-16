@@ -685,6 +685,14 @@ namespace TunnelBoringMod
                     {
                         Say(RoadBuild.Build(target));
                     }
+                    else if (planVerb == "roadcheck")
+                    {
+                        Say(RoadBuild.Check(target));
+                    }
+                    else if (planVerb == "roadrepair")
+                    {
+                        Say(RoadBuild.Repair(target));
+                    }
                     else if (planVerb == "roadundo")
                     {
                         Say(RoadBuild.Undo(target));
