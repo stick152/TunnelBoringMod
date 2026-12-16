@@ -13,6 +13,35 @@ namespace TunnelBoringMod
         public const double MaxChange = 0.03;   // the most the grade may change from one 4 m station to the next
         public const double ViaTolerance = 6;
 
+        public const double DefaultBias = 1.0;
+
+        /// <summary>The survey keeps the lowest height of each 8 x 8 cell, which sits below the true ground (about a block on the one plan measured); a road that runs from loaded chunks onto survey-only ground would
+        /// see a step there. Measured here as the average of (world minus survey) over the loaded columns round the plan, and the default when too few pairs are found.</summary>
+        private static double SurveyBias(World world, Plan plan)
+        {
+            var x0 = Math.Min(plan.Start.x, plan.End.x) - 64;
+            var x1 = Math.Max(plan.Start.x, plan.End.x) + 64;
+            var z0 = Math.Min(plan.Start.z, plan.End.z) - 64;
+            var z1 = Math.Max(plan.Start.z, plan.End.z) + 64;
+            var stride = Math.Max(8, (int)Math.Ceiling(Math.Sqrt((double)(x1 - x0) * (z1 - z0) / 3000.0)));
+            double sum = 0;
+            var pairs = 0;
+            for (var x = x0; x <= x1; x += stride)
+            {
+                for (var z = z0; z <= z1; z += stride)
+                {
+                    int h;
+                    if (Survey.GroundAt(x, z, out h) && world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) != null)
+                    {
+                        sum += world.GetHeightAt(x + 0.5f, z + 0.5f) - h;
+                        pairs++;
+                    }
+                }
+            }
+
+            return pairs >= 20 ? Math.Max(0, Math.Min(3, sum / pairs)) : DefaultBias;
+        }
+
         public static string Plan(Plan plan)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -27,6 +56,7 @@ namespace TunnelBoringMod
             }
 
             var legIndex = plan.CurrentLegIndex;
+            var bias = SurveyBias(world, plan);
             var q = new RoadQuery
             {
                 StartX = plan.Start.x,
@@ -43,7 +73,7 @@ namespace TunnelBoringMod
                         return world.GetHeightAt(x + 0.5f, z + 0.5f);
                     }
 
-                    return Survey.GroundAt(x, z, out h) ? h : double.NaN;
+                    return Survey.GroundAt(x, z, out h) ? h + bias : double.NaN;
                 },
                 Extra = (x, z) =>
                 {
@@ -108,10 +138,11 @@ namespace TunnelBoringMod
                     var t = k / (double)n;
                     var sx = (float)(a.X + (b.X - a.X) * t);
                     var sz = (float)(a.Z + (b.Z - a.Z) * t);
-                    ground.Add(Survey.GroundHeight(world, sx, sz));
                     var bx = UnityEngine.Mathf.FloorToInt(sx);
                     var bz = UnityEngine.Mathf.FloorToInt(sz);
                     int sh;
+                    var loaded = world.GetChunkFromWorldPos(new Vector3i(bx, 64, bz)) != null;
+                    ground.Add(!loaded && Survey.GroundAt(bx, bz, out sh) ? sh + bias : Survey.GroundHeight(world, sx, sz));
                     if (world.GetChunkFromWorldPos(new Vector3i(bx, 64, bz)) != null)
                     {
                         loadedSamples++;
@@ -135,7 +166,7 @@ namespace TunnelBoringMod
                 rough += Math.Abs(g[i] - g[i - 1]);
             }
 
-            Tbm.Log.Out("Road ground: " + g.Length + " samples, " + loadedSamples + " from loaded chunks, " + surveySamples + " from the survey; where both exist the world is " + (bothSamples > 0 ? (biasSum / bothSamples).ToString("0.00") : "n/a") + " blocks above the survey's lowest of 8 x 8 (" + bothSamples + " pairs); mean step between samples " + (g.Length > 1 ? (rough / (g.Length - 1)).ToString("0.00") : "0") + " blocks.");
+            Tbm.Log.Out("Road ground: " + g.Length + " samples, " + loadedSamples + " from loaded chunks, " + surveySamples + " from the survey; where both exist the world is " + (bothSamples > 0 ? (biasSum / bothSamples).ToString("0.00") : "n/a") + " blocks above the survey's lowest of 8 x 8 (" + bothSamples + " pairs on the road; " + bias.ToString("0.00") + " added to survey-only heights); mean step between samples " + (g.Length > 1 ? (rough / (g.Length - 1)).ToString("0.00") : "0") + " blocks.");
             var design = RoadMath.SolveProfile(g, Spacing, MaxGrade, MaxChange, 1, 1.5) ?? RoadMath.DesignProfile(g, Spacing, MaxGrade);
             double cut, fill;
             RoadMath.CutFill(g, design, Spacing, plan.Width > 0 ? plan.Width : 6, out cut, out fill);
