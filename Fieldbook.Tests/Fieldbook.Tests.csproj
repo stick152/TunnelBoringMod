@@ -29,6 +29,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyCover.cs" Link="SurveyCover.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveySpec.cs" Link="SurveySpec.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SitePurposes.cs" Link="SitePurposes.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadMath.cs" Link="RoadMath.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
