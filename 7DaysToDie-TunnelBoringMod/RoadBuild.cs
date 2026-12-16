@@ -384,7 +384,7 @@ namespace TunnelBoringMod
         // Cause of the paving breaking into rubble on a crest (seen 2026-12-16): the game's stability check (StabilityCalculator) queues every cell set and every neighbour of a cell that became air,
         // and a moment later takes some of the new paving cells for unsupported ones and drops them (falling-block entities; rubble 75 % of the time, else nothing). So the check is switched off
         // (ChunkStabilityEnabled) while the cells are set, what it had queued for the road's chunks is dropped when it is switched on again, and the cells are read back and set again if any differ.
-        private static void Apply(List<BlockChangeInfo> all, string label)
+        internal static void Apply(List<BlockChangeInfo> all, string label)
         {
             Hold();
             Send(all);

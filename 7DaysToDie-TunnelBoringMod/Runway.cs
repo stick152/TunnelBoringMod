@@ -1201,11 +1201,7 @@ namespace TunnelBoringMod
 
             var list = new List<BlockChangeInfo>(changes.Values);
             UndoJournal.Record(world, JournalBase + id, list);
-            for (var i = 0; i < list.Count; i += Batch)
-            {
-                GameManager.Instance.SetBlocksRPC(list.GetRange(i, Math.Min(Batch, list.Count - i)));
-            }
-
+            RoadBuild.Apply(list, "runway #" + id); // holds the game's stability check while the cells are set (see RoadBuild.Apply)
             UndoJournal.SaveDirty();
             All().Add(new Strip { Id = id, X = sx, Z = sz, Heading = heading, Length = length, Width = width, Base = baseLevel, Slope = slope });
             Save();
@@ -1281,17 +1277,9 @@ namespace TunnelBoringMod
                 bv.damage = kv.Value.OldDamage;
                 batch.Add(new BlockChangeInfo(pos, bv, kv.Value.OldDensity));
                 restored++;
-                if (batch.Count >= Batch)
-                {
-                    GameManager.Instance.SetBlocksRPC(batch);
-                    batch = new List<BlockChangeInfo>();
-                }
             }
 
-            if (batch.Count > 0)
-            {
-                GameManager.Instance.SetBlocksRPC(batch);
-            }
+            RoadBuild.Apply(batch, "runway undo #" + target.Id);
 
             list.Remove(target);
             Save();
