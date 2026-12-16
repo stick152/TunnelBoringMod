@@ -16,6 +16,7 @@ namespace Fieldbook
         private void Segmented(string key, char id, int count, System.Func<int> get, System.Action<int> set)
         {
             setters[key] = set;
+            getters[key] = get;
             segments[id] = get;
             for (var i = 0; i < count; i++)
             {
@@ -27,9 +28,36 @@ namespace Fieldbook
         /// <summary>Every setting by its <see cref="SettingDefaults"/> key, so a page or everything can be put back to the factory value.</summary>
         private readonly System.Collections.Generic.Dictionary<string, System.Action<int>> setters = new System.Collections.Generic.Dictionary<string, System.Action<int>>();
 
+        private readonly System.Collections.Generic.Dictionary<string, System.Func<int>> getters = new System.Collections.Generic.Dictionary<string, System.Func<int>>();
+
+        /// <summary>Is the setting at its factory value (the per-row reset button shows only when it is not).</summary>
+        private bool Changed(int index)
+        {
+            var d = SettingDefaults.All[index];
+            System.Func<int> get;
+            return getters.TryGetValue(d.Key, out get) && get() != d.Value;
+        }
+
+        private void ResetOne(int index)
+        {
+            var d = SettingDefaults.All[index];
+            System.Action<int> set;
+            if (setters.TryGetValue(d.Key, out set))
+            {
+                set(d.Value);
+            }
+
+            var win = host as AppWindowHost;
+            if (win != null)
+            {
+                win.ReloadSettings();
+            }
+        }
+
         private void Num(string key, string name, string unit, System.Func<int> get, System.Action<int> set)
         {
             setters[key] = set;
+            getters[key] = get;
             host.Setting(name, v => v + unit, get, set);
         }
 
@@ -119,6 +147,13 @@ namespace Fieldbook
 
         public override bool Binding(string name, ref string value)
         {
+            if (name.Length == 7 && name.StartsWith("tbmsr"))
+            {
+                int index;
+                value = int.TryParse(name.Substring(5), out index) && index < SettingDefaults.All.Length && Changed(index) ? "true" : "false";
+                return true;
+            }
+
             if (name.Length == 7 && name.StartsWith("tbmsg"))
             {
                 System.Func<int> get;
@@ -157,6 +192,7 @@ namespace Fieldbook
             }
 
             setters["attackAt"] = v => ShellSettings.AttackAt = v;
+            getters["attackAt"] = () => ShellSettings.AttackAt;
             host.Setting("cbxAttackAt", v => v >= 100 ? "any damage" : "health at " + v + "% or lower", () => ShellSettings.AttackAt, v => ShellSettings.AttackAt = v);
             host.Press("btnResetWin", LaptopWindows.ForgetAll);
             host.Press("btnSnapBar", () =>
@@ -174,6 +210,13 @@ namespace Fieldbook
             });
             Segmented("preview", 'P', 2, () => previewClosed ? 1 : 0, v => previewClosed = v != 0);
             setters.Remove("preview"); // a view choice, not a setting: Reset leaves it alone
+            getters.Remove("preview");
+            for (var i = 0; i < SettingDefaults.All.Length; i++)
+            {
+                var row = i;
+                host.Press("btnRs" + i.ToString("00"), () => ResetOne(row));
+            }
+
             host.Press("btnResetOpen", () => ResetPage(SettingDefaults.PageHeld, "op"));
             host.Press("btnResetClosed", () => ResetPage(SettingDefaults.PageHeld, "cl"));
             host.Press("btnResetPage", () => ResetPage(page));
@@ -208,6 +251,7 @@ namespace Fieldbook
             Num("clRoll", "cbxClRoll", " deg", () => LaptopLayout.ClRoll, v => LaptopLayout.ClRoll = v);
             Num("clScale", "cbxClScale", " %", () => LaptopLayout.ClScale, v => LaptopLayout.ClScale = v);
             setters["winAlpha"] = v => LaptopDesktop.WinAlpha = v;
+            getters["winAlpha"] = () => LaptopDesktop.WinAlpha;
             host.Setting("cbxTrans", v => v >= 10 ? "solid" : (v * 10) + "% solid (" + (100 - v * 10) + "% see-through)", () => LaptopDesktop.WinAlpha, v => LaptopDesktop.WinAlpha = v);
         }
     }

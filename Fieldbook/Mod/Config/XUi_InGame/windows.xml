@@ -507,31 +507,35 @@
 				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="Snap icons to grid" />
 				<label depth="4" pos="0,-60" width="200" height="40" font_size="14" color="150,144,132,255" text="Icons jump to the nearest cell" />
-				<simplebutton name="btnSgA0" depth="5" pos="210,-34" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-34" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgA0}" />
-				<label depth="7" pos="210,-39" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
-				<simplebutton name="btnSgA1" depth="5" pos="357,-34" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="357,-34" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgA1}" />
-				<label depth="7" pos="357,-39" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnSgA0" depth="5" pos="210,-34" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-34" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgA0}" />
+				<label depth="7" pos="210,-39" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
+				<simplebutton name="btnSgA1" depth="5" pos="341,-34" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="341,-34" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgA1}" />
+				<label depth="7" pos="341,-39" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnRs00" depth="5" pos="472,-34" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr00}" />
 				<label depth="4" pos="0,-94" width="200" height="26" font_size="19" text="Window solidity" />
 				<label depth="4" pos="0,-120" width="200" height="40" font_size="14" color="150,144,132,255" text="How see-through app windows are" />
-				<combobox depth="4" name="cbxTrans" pos="210,-94" width="290" height="28" type="ComboBoxInt" value_min="2" value_max="10" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxTrans" pos="210,-94" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="2" value_max="10" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs01" depth="5" pos="472,-94" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr01}" />
 				<label depth="4" pos="0,-154" width="200" height="26" font_size="19" text="Press twice to confirm" />
 				<label depth="4" pos="0,-180" width="200" height="40" font_size="14" color="150,144,132,255" text="Second press before discarding" />
-				<simplebutton name="btnSgB0" depth="5" pos="210,-154" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-154" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB0}" />
-				<label depth="7" pos="210,-159" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
-				<simplebutton name="btnSgB1" depth="5" pos="357,-154" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="357,-154" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB1}" />
-				<label depth="7" pos="357,-159" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnSgB0" depth="5" pos="210,-154" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-154" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB0}" />
+				<label depth="7" pos="210,-159" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
+				<simplebutton name="btnSgB1" depth="5" pos="341,-154" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="341,-154" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB1}" />
+				<label depth="7" pos="341,-159" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnRs02" depth="5" pos="472,-154" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr02}" />
 				<label depth="4" pos="0,-214" width="200" height="26" font_size="19" text="Show icon grid" />
 				<label depth="4" pos="0,-240" width="200" height="40" font_size="14" color="150,144,132,255" text="Dashed outline of every icon cell" />
-				<simplebutton name="btnSgC0" depth="5" pos="210,-214" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-214" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC0}" />
-				<label depth="7" pos="210,-219" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
-				<simplebutton name="btnSgC1" depth="5" pos="357,-214" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="357,-214" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC1}" />
-				<label depth="7" pos="357,-219" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnSgC0" depth="5" pos="210,-214" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-214" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC0}" />
+				<label depth="7" pos="210,-219" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
+				<simplebutton name="btnSgC1" depth="5" pos="341,-214" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="341,-214" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC1}" />
+				<label depth="7" pos="341,-219" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnRs03" depth="5" pos="472,-214" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr03}" />
 				<label depth="4" pos="0,-274" width="200" height="26" font_size="19" text="Window places" />
 				<label depth="4" pos="0,-300" width="200" height="40" font_size="14" color="150,144,132,255" text="Windows reopen where you left them" />
 				<simplebutton name="btnResetWin" depth="5" pos="210,-274" width="290" height="32" caption="Reset window positions" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -540,41 +544,51 @@
 				<label depth="4" pos="0,0" width="500" height="26" font_size="21" color="214,160,40,255" text="When you are hurt with the laptop open" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="The laptop" />
 				<label depth="4" pos="0,-60" width="200" height="40" font_size="14" color="150,144,132,255" text="What it does when you take damage" />
-				<simplebutton name="btnSgD0" depth="5" pos="210,-34" width="69" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-34" width="69" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD0}" />
-				<label depth="7" pos="210,-39" width="69" height="26" font_size="16" color="255,246,224,255" justify="center" text="Nothing" />
-				<simplebutton name="btnSgD1" depth="5" pos="283,-34" width="69" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="283,-34" width="69" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD1}" />
-				<label depth="7" pos="283,-39" width="69" height="26" font_size="16" color="255,246,224,255" justify="center" text="Alert" />
-				<simplebutton name="btnSgD2" depth="5" pos="356,-34" width="69" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="356,-34" width="69" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD2}" />
-				<label depth="7" pos="356,-39" width="69" height="26" font_size="16" color="255,246,224,255" justify="center" text="Lower" />
-				<simplebutton name="btnSgD3" depth="5" pos="429,-34" width="69" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="429,-34" width="69" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD3}" />
-				<label depth="7" pos="429,-39" width="69" height="26" font_size="16" color="255,246,224,255" justify="center" text="Shut down" />
+				<simplebutton name="btnSgD0" depth="5" pos="210,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD0}" />
+				<label depth="7" pos="210,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Nothing" />
+				<simplebutton name="btnSgD1" depth="5" pos="275,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="275,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD1}" />
+				<label depth="7" pos="275,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Alert" />
+				<simplebutton name="btnSgD2" depth="5" pos="340,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="340,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD2}" />
+				<label depth="7" pos="340,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Lower" />
+				<simplebutton name="btnSgD3" depth="5" pos="405,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="405,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD3}" />
+				<label depth="7" pos="405,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Shut down" />
+				<simplebutton name="btnRs04" depth="5" pos="472,-34" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr04}" />
 				<label depth="4" pos="0,-94" width="200" height="26" font_size="19" text="Reacts at" />
 				<label depth="4" pos="0,-120" width="200" height="40" font_size="14" color="150,144,132,255" text="Lower and Shut down wait for this" />
-				<combobox depth="4" name="cbxAttackAt" pos="210,-94" width="290" height="28" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
+				<combobox depth="4" name="cbxAttackAt" pos="210,-94" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
+				<simplebutton name="btnRs05" depth="5" pos="472,-94" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr05}" />
 			</rect>
 			<rect name="grpSetScr" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp2}">
 				<label depth="4" pos="0,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
-				<label depth="4" pos="0,-30" width="70" height="28" font_size="17" text="Left" />
-				<combobox depth="4" name="cbxDeskX" pos="72,-29" width="170" height="28" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-66" width="70" height="28" font_size="17" text="Top" />
-				<combobox depth="4" name="cbxDeskY" pos="72,-65" width="170" height="28" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-102" width="70" height="28" font_size="17" text="Width" />
-				<combobox depth="4" name="cbxDeskW" pos="72,-101" width="170" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-138" width="70" height="28" font_size="17" text="Height" />
-				<combobox depth="4" name="cbxDeskH" pos="72,-137" width="170" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-30" width="58" height="28" font_size="17" text="Left" />
+				<combobox depth="4" name="cbxDeskX" pos="58,-29" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs06" depth="5" pos="212,-30" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr06}" />
+				<label depth="4" pos="0,-66" width="58" height="28" font_size="17" text="Top" />
+				<combobox depth="4" name="cbxDeskY" pos="58,-65" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs07" depth="5" pos="212,-66" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr07}" />
+				<label depth="4" pos="0,-102" width="58" height="28" font_size="17" text="Width" />
+				<combobox depth="4" name="cbxDeskW" pos="58,-101" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs08" depth="5" pos="212,-102" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr08}" />
+				<label depth="4" pos="0,-138" width="58" height="28" font_size="17" text="Height" />
+				<combobox depth="4" name="cbxDeskH" pos="58,-137" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs09" depth="5" pos="212,-138" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr09}" />
 				<label depth="4" pos="258,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Taskbar" />
-				<label depth="4" pos="258,-30" width="70" height="28" font_size="17" text="Left" />
-				<combobox depth="4" name="cbxBarX" pos="330,-29" width="170" height="28" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-66" width="70" height="28" font_size="17" text="Top" />
-				<combobox depth="4" name="cbxBarY" pos="330,-65" width="170" height="28" type="ComboBoxInt" value_min="-1000" value_max="0" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-102" width="70" height="28" font_size="17" text="Width" />
-				<combobox depth="4" name="cbxBarW" pos="330,-101" width="170" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-138" width="70" height="28" font_size="17" text="Height" />
-				<combobox depth="4" name="cbxBarH" pos="330,-137" width="170" height="28" type="ComboBoxInt" value_min="12" value_max="80" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="258,-30" width="58" height="28" font_size="17" text="Left" />
+				<combobox depth="4" name="cbxBarX" pos="316,-29" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs10" depth="5" pos="470,-30" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr10}" />
+				<label depth="4" pos="258,-66" width="58" height="28" font_size="17" text="Top" />
+				<combobox depth="4" name="cbxBarY" pos="316,-65" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-1000" value_max="0" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs11" depth="5" pos="470,-66" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr11}" />
+				<label depth="4" pos="258,-102" width="58" height="28" font_size="17" text="Width" />
+				<combobox depth="4" name="cbxBarW" pos="316,-101" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs12" depth="5" pos="470,-102" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr12}" />
+				<label depth="4" pos="258,-138" width="58" height="28" font_size="17" text="Height" />
+				<combobox depth="4" name="cbxBarH" pos="316,-137" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="12" value_max="80" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs13" depth="5" pos="470,-138" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr13}" />
 				<simplebutton name="btnSnapBar" depth="5" pos="258,-172" width="232" height="28" caption="Snap taskbar to bottom" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite globalopacitymod="0" name="dgBack" depth="3" pos="0,-208" width="490" height="140" sprite="menu_empty" color="18,16,13,255" type="sliced" />
 				<sprite globalopacitymod="0" name="dgRef" depth="4" pos="0,-208" width="10" height="10" sprite="menu_empty3px" color="150,144,132,255" type="sliced" fillcenter="false" />
@@ -589,37 +603,51 @@
 				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Held laptop" />
 				<label depth="4" pos="0,-30" width="200" height="26" font_size="19" text="Show on the laptop" />
 				<label depth="4" pos="0,-56" width="200" height="22" font_size="14" color="150,144,132,255" text="The pose you are tuning" />
-				<simplebutton name="btnSgP0" depth="5" pos="210,-30" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-30" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgP0}" />
-				<label depth="7" pos="210,-35" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Open" />
-				<simplebutton name="btnSgP1" depth="5" pos="357,-30" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="357,-30" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgP1}" />
-				<label depth="7" pos="357,-35" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Closed" />
-				<label depth="4" pos="134,-84" width="170" height="24" font_size="18" color="214,160,40,255" justify="center" text="Open" />
-				<label depth="4" pos="316,-84" width="170" height="24" font_size="18" color="214,160,40,255" justify="center" text="Closed" />
-				<label depth="4" pos="0,-110" width="130" height="28" font_size="17" text="Right (cm)" />
-				<combobox depth="4" name="cbxOpX" pos="134,-109" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClX" pos="316,-109" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-143" width="130" height="28" font_size="17" text="Up (cm)" />
-				<combobox depth="4" name="cbxOpY" pos="134,-142" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClY" pos="316,-142" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-176" width="130" height="28" font_size="17" text="Forward (cm)" />
-				<combobox depth="4" name="cbxOpZ" pos="134,-175" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClZ" pos="316,-175" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-209" width="130" height="28" font_size="17" text="Pitch" />
-				<combobox depth="4" name="cbxOpPitch" pos="134,-208" width="170" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClPitch" pos="316,-208" width="170" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-242" width="130" height="28" font_size="17" text="Turn" />
-				<combobox depth="4" name="cbxOpYaw" pos="134,-241" width="170" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClYaw" pos="316,-241" width="170" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-275" width="130" height="28" font_size="17" text="Roll" />
-				<combobox depth="4" name="cbxOpRoll" pos="134,-274" width="170" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClRoll" pos="316,-274" width="170" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-308" width="130" height="28" font_size="17" text="Size %" />
-				<combobox depth="4" name="cbxOpTrim" pos="134,-307" width="170" height="28" type="ComboBoxInt" value_min="50" value_max="200" value_increment="1" value_wrap="false" />
-				<combobox depth="4" name="cbxClScale" pos="316,-307" width="170" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="1" value_wrap="false" />
-				<simplebutton name="btnResetOpen" depth="5" pos="134,-346" width="170" height="28" caption="Reset open" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnResetClosed" depth="5" pos="316,-346" width="170" height="28" caption="Reset closed" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnSgP0" depth="5" pos="210,-30" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-30" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgP0}" />
+				<label depth="7" pos="210,-35" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Open" />
+				<simplebutton name="btnSgP1" depth="5" pos="341,-30" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="341,-30" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgP1}" />
+				<label depth="7" pos="341,-35" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Closed" />
+				<label depth="4" pos="106,-84" width="150" height="24" font_size="18" color="214,160,40,255" justify="center" text="Open" />
+				<label depth="4" pos="296,-84" width="150" height="24" font_size="18" color="214,160,40,255" justify="center" text="Closed" />
+				<label depth="4" pos="0,-110" width="104" height="28" font_size="17" text="Right (cm)" />
+				<combobox depth="4" name="cbxOpX" pos="106,-109" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs14" depth="5" pos="260,-110" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr14}" />
+				<combobox depth="4" name="cbxClX" pos="296,-109" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs21" depth="5" pos="450,-110" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr21}" />
+				<label depth="4" pos="0,-143" width="104" height="28" font_size="17" text="Up (cm)" />
+				<combobox depth="4" name="cbxOpY" pos="106,-142" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs15" depth="5" pos="260,-143" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr15}" />
+				<combobox depth="4" name="cbxClY" pos="296,-142" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs22" depth="5" pos="450,-143" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr22}" />
+				<label depth="4" pos="0,-176" width="104" height="28" font_size="17" text="Forward (cm)" />
+				<combobox depth="4" name="cbxOpZ" pos="106,-175" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs16" depth="5" pos="260,-176" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr16}" />
+				<combobox depth="4" name="cbxClZ" pos="296,-175" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs23" depth="5" pos="450,-176" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr23}" />
+				<label depth="4" pos="0,-209" width="104" height="28" font_size="17" text="Pitch" />
+				<combobox depth="4" name="cbxOpPitch" pos="106,-208" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs17" depth="5" pos="260,-209" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr17}" />
+				<combobox depth="4" name="cbxClPitch" pos="296,-208" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs24" depth="5" pos="450,-209" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr24}" />
+				<label depth="4" pos="0,-242" width="104" height="28" font_size="17" text="Turn" />
+				<combobox depth="4" name="cbxOpYaw" pos="106,-241" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs18" depth="5" pos="260,-242" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr18}" />
+				<combobox depth="4" name="cbxClYaw" pos="296,-241" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs25" depth="5" pos="450,-242" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr25}" />
+				<label depth="4" pos="0,-275" width="104" height="28" font_size="17" text="Roll" />
+				<combobox depth="4" name="cbxOpRoll" pos="106,-274" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs19" depth="5" pos="260,-275" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr19}" />
+				<combobox depth="4" name="cbxClRoll" pos="296,-274" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs26" depth="5" pos="450,-275" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr26}" />
+				<label depth="4" pos="0,-308" width="104" height="28" font_size="17" text="Size %" />
+				<combobox depth="4" name="cbxOpTrim" pos="106,-307" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="50" value_max="200" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs20" depth="5" pos="260,-308" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr20}" />
+				<combobox depth="4" name="cbxClScale" pos="296,-307" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="10" value_max="200" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs27" depth="5" pos="450,-308" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr27}" />
+				<simplebutton name="btnResetOpen" depth="5" pos="106,-346" width="150" height="28" caption="Reset open" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnResetClosed" depth="5" pos="296,-346" width="150" height="28" caption="Reset closed" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 				<sprite globalopacitymod="0" depth="2" pos="190,-428" width="506" height="2" sprite="menu_empty" color="64,60,52,255" type="sliced" />
 				<simplebutton name="btnResetPage" depth="5" pos="190,-440" width="246" height="34" caption="Reset this page" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
