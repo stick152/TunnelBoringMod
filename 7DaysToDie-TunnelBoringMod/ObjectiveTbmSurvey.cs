@@ -1,42 +1,58 @@
+using System;
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.Scripting;
 
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// SPIKE (2026-12-13): a quest objective of ours, named in quests.xml as the assembly-qualified type "TunnelBoringMod.TbmSurvey, TunnelBoringMod" (the game adds the
-    /// prefix "Objective" to the class name). It only proves that the game loads an objective from a mod assembly and runs it; it completes after the quest has been in
-    /// progress for a few seconds. The real one will count surveyed columns inside the quest's POI.
+    /// The trader's well-survey job, named in quests.xml as the assembly-qualified type "TunnelBoringMod.TbmSurvey, TunnelBoringMod" (the game adds the prefix "Objective"
+    /// to the class name; the 2026-12-13 spike proved that lookup works). It is the game's own go-to objective (a random point a set distance away, with the compass pin and the
+    /// distance on the tracker) except that arriving does not finish it: at the point it makes a Site (purpose "well survey") and finishes when the survey holds the site's
+    /// ground deep. Host and single player only: the survey and the plan records live on the host, so a client's copy of the job never finishes.
     /// </summary>
     [Preserve]
-    public class ObjectiveTbmSurvey : BaseObjective
+    public class ObjectiveTbmSurvey : ObjectiveRandomGoto
     {
-        private float elapsed;
-        private const float Needed = 10f;
+        /// <summary>Metres round the point that must be read.</summary>
+        public const int SiteRadius = 40;
 
-        public override bool useUpdateLoop { get { return true; } }
+        /// <summary>The share of the site's ground that must be read deep (the disc is sampled; a station disc cannot tile it exactly).</summary>
+        public const double Needed = 0.9;
 
-        public override ObjectiveValueTypes ObjectiveValueType { get { return ObjectiveValueTypes.Number; } }
+        private double deepRead;
+        private float nextCheck;
 
-        public override bool UpdateUI { get { return true; } }
+        public override bool UpdateUI { get { return ObjectiveState != ObjectiveStates.Failed; } }
 
         public override string StatusText
         {
-            get { return ObjectiveState == ObjectiveStates.Complete ? "done" : (int)elapsed + "/" + (int)Needed; }
+            get
+            {
+                if (OwnerQuest.CurrentState == Quest.QuestState.InProgress)
+                {
+                    return positionSet ? ValueDisplayFormatters.Distance(distance) + ", " + (int)Math.Round(deepRead * 100) + "% read" : "--";
+                }
+
+                if (OwnerQuest.CurrentState == Quest.QuestState.NotStarted)
+                {
+                    return "";
+                }
+
+                return ObjectiveState == ObjectiveStates.Failed ? Localization.Get("failed") : Localization.Get("completed");
+            }
         }
 
-        /// <summary>
-        /// The trader only offers a quest when one of its objectives says it found its position (Quest.SetupPosition; the base answer is false, and the vanilla
-        /// ReturnToNPC and InteractWithNPC do not override it). The spike has no place to go, so it just says yes; the real one will pick the POI here.
-        /// </summary>
-        public override bool SetupPosition(EntityNPC ownerNPC = null, EntityPlayer player = null, List<UnityEngine.Vector2> usedPOILocations = null, int entityIDforQuests = -1)
+        /// <summary>The trader only offers a quest when one of its objectives says it found its position (Quest.SetupPosition; the base answer is false). The point itself is picked when the job is accepted.</summary>
+        public override bool SetupPosition(EntityNPC ownerNPC = null, EntityPlayer player = null, List<Vector2> usedPOILocations = null, int entityIDforQuests = -1)
         {
             return true;
         }
 
         public override void SetupObjective()
         {
-            keyword = "Survey the area (spike)";
+            base.SetupObjective();
+            keyword = "Read the ground at the marked site, deep";
         }
 
         public override void SetupDisplay()
@@ -44,69 +60,60 @@ namespace TunnelBoringMod
             Description = keyword;
         }
 
-        public override void AddHooks()
+        /// <summary>The Site at the job's point, made when there is none (host only).</summary>
+        private Plan SiteHere(bool create)
         {
-            QuestEventManager.Current.AddObjectiveToBeUpdated(this);
-            Tbm.Log.Out("TbmSurvey objective: hooks added");
-        }
-
-        public override void RemoveHooks()
-        {
-            QuestEventManager.Current.RemoveObjectiveToBeUpdated(this);
-        }
-
-        public override void Refresh()
-        {
-            SetupDisplay();
-            if (elapsed >= Needed)
+            ProjectRecords.EnsureLoadedPublic();
+            var x = (int)Math.Round(position.x);
+            var z = (int)Math.Round(position.z);
+            var found = ProjectRecords.Plans.Find(p => p.IsSite && p.Purpose == "well survey" && Math.Abs(p.Start.x - x) <= 1 && Math.Abs(p.Start.z - z) <= 1);
+            if (found != null || !create)
             {
-                Complete = true;
-                // what every finished objective does (see ObjectiveTime): without this the quest never looks at its phases again, so it stays in this one and is never turned in
-                OwnerQuest.RefreshQuestCompletion();
+                return found;
             }
+
+            var previous = ProjectRecords.ActivePlan; // making a site selects it; the player's own selection stays
+            var site = ProjectRecords.NewSite(new Vector3i(x, (int)position.y, z), SiteRadius, "well survey");
+            if (previous != null)
+            {
+                ProjectRecords.SelectPlan(previous);
+            }
+
+            Tbm.Log.Out($"Well survey job: {site.Name} made at {x}, {z}, radius {SiteRadius} m");
+            return site;
         }
 
         public override void Update(float deltaTime)
         {
-            if (OwnerQuest.CurrentState != Quest.QuestState.InProgress || ObjectiveState == ObjectiveStates.Complete)
+            base.Update(deltaTime);
+            if (!positionSet || CurrentValue >= 3 || UnityEngine.Time.time < nextCheck || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return;
             }
 
-            elapsed += deltaTime;
-            if (elapsed >= Needed)
+            nextCheck = UnityEngine.Time.time + 1f;
+            var site = SiteHere(true);
+            double basic, deep;
+            Survey.Fractions(site, out basic, out deep);
+            deepRead = deep;
+            if (deep >= Needed)
             {
-                Tbm.Log.Out("TbmSurvey objective: complete");
-                QuestEventManager.Current.RemoveObjectiveToBeUpdated(this);
+                Tbm.Log.Out($"Well survey job: {site.Name} read {Math.Round(deep * 100)}% deep, done");
+                CurrentValue = 3;
                 Refresh();
             }
-        }
-
-        public override void Read(PooledBinaryReader _br)
-        {
-            elapsed = _br.ReadSingle();
-        }
-
-        public override void Write(PooledBinaryWriter _bw)
-        {
-            ((System.IO.BinaryWriter)_bw).Write(elapsed); // cast: avoids the PooledBinaryWriter overloads that need System.Memory types
-        }
-
-        public override void CopyValues(BaseObjective objective)
-        {
-            base.CopyValues(objective);
-            ((ObjectiveTbmSurvey)objective).elapsed = elapsed;
         }
 
         public override BaseObjective Clone()
         {
             var o = new ObjectiveTbmSurvey();
             CopyValues(o);
+            o.position = position;
+            o.positionSet = positionSet;
+            o.completionDistance = completionDistance;
+            o.biomeFilter = biomeFilter;
+            o.biomeFilterType = biomeFilterType;
             return o;
-        }
-
-        public override void InternalToParametersDictionary(ref Dictionary<string, object> parameters)
-        {
         }
     }
 }

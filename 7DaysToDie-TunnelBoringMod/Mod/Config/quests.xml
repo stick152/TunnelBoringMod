@@ -1,25 +1,28 @@
 <configs>
-	<!-- SPIKE 2026-12-13: does the game load a quest objective from our assembly, and does a trader offer a quest we add? The objective type is assembly-qualified
-	     because the game's own lookup only searches its own assembly otherwise. -->
-	<!-- The quest is prepended because QuestEntry looks its quest up when each quest_list is parsed: a quest defined after the lists is null and PopulateQuestList throws. -->
+	<!-- Trader well-survey job (2026-12-16; the 2026-12-13 spike proved the assembly-qualified objective type resolves, the quest is offered, accepted and turned in).
+	     The objective is the game's go-to objective with a different finish: see ObjectiveTbmSurvey.cs. It must be prepended: a quest_list entry looks its quest up when the list is parsed. -->
 	<prepend xpath="/quests">
-		<quest id="tbm_survey_spike">
-			<property name="name_key" value="TBM survey (spike)" param1="name"/>
-			<property name="subtitle_key" value="TBM survey (spike)" param1="subtitle"/>
-			<property name="description_key" value="Test quest from the tunnel boring mod: wait ten seconds, then report back."/>
+		<quest id="tbm_well_survey">
+			<property name="name_key" value="Well survey" param1="name"/>
+			<property name="subtitle_key" value="Well survey" param1="subtitle"/>
+			<property name="description_key" value="Go to the marked ground and read what lies under it, water and ore, with a survey drone or a survey station. The laptop's Map and Surveys apps show how much is read."/>
 			<property name="icon" value="ui_game_symbol_quest"/>
 			<property name="repeatable" value="true"/>
 			<property name="category_key" value="quest"/>
 			<property name="difficulty_tier" value="1" param1="difficulty"/>
-			<property name="offer_key" value="Survey job (spike): accept, wait ten seconds, return." param1="offer"/>
-			<property name="statement_key" value="Survey job"/>
-			<property name="response_key" value="Survey job"/>
+			<property name="offer_key" value="I need the ground out there read, deep: water and ore. Survey it and come back." param1="offer"/>
+			<property name="statement_key" value="Well survey"/>
+			<property name="response_key" value="Well survey"/>
 			<property name="reward_choices_count" value="1"/>
 			<property name="completiontype" value="TurnIn"/>
 			<property name="completion_key" value="Good work. Here is your pay."/>
 
 			<objective type="TunnelBoringMod.TbmSurvey, TunnelBoringMod">
 				<property name="phase" value="1"/>
+				<property name="distance" value="250-600"/>
+				<property name="completion_distance" value="0"/>
+				<property name="biome_filter_type" value="AnyBiome"/>
+				<property name="nav_object" value="quest"/>
 			</objective>
 
 			<objective type="ReturnToNPC">
@@ -32,15 +35,15 @@
 				<property name="nav_object" value="return_to_trader"/>
 			</objective>
 
-			<reward type="Exp" value="100"/>
-			<reward type="Item" id="casinoCoin" value="10"/>
+			<reward type="Exp" value="800"/>
+			<reward type="Item" id="casinoCoin" value="60"/>
 			<reward type="LootItem" id="groupQuestResourcesT0" ischosen="true" value="1"/>
 		</quest>
 	</prepend>
 	<append xpath="/quests/quest_list[@id='trader_jen_quests']">
-		<quest id="tbm_survey_spike"/>
+		<quest id="tbm_well_survey"/>
 	</append>
 	<append xpath="/quests/quest_list[@id='trader_rekt_quests']">
-		<quest id="tbm_survey_spike"/>
+		<quest id="tbm_well_survey"/>
 	</append>
 </configs>

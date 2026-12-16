@@ -29,7 +29,8 @@ $script:vk = @{ ' '=0x20; '-'=0xBD; '.'=0xBE; ','=0xBC; '*'=0x6A; '/'=0xBF; ':'=
 function Type-Text([string]$s) {
   foreach ($c in $s.ToCharArray()) {
     $k = [string]$c
-    if ($script:vk.ContainsKey($k)) { [A]::Tap([byte]$script:vk[$k]) }
+    if ($k -eq '_') { [A]::Down(0x10); [A]::Tap(0xBD); [A]::Up(0x10) }
+    elseif ($script:vk.ContainsKey($k)) { [A]::Tap([byte]$script:vk[$k]) }
     elseif ($c -match '[0-9]') { [A]::Tap([byte][char]$c) }
     elseif ($c -match '[A-Za-z]') {
       if ([char]::IsUpper($c)) { [A]::Down(0x10); [A]::Tap([byte][char]$c); [A]::Up(0x10) } else { [A]::Tap([byte][char]::ToUpper($c)) }
