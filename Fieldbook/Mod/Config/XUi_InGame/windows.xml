@@ -575,7 +575,15 @@
 				<combobox depth="4" name="cbxBarW" pos="330,-101" width="170" height="28" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
 				<label depth="4" pos="258,-138" width="70" height="28" font_size="17" text="Height" />
 				<combobox depth="4" name="cbxBarH" pos="330,-137" width="170" height="28" type="ComboBoxInt" value_min="12" value_max="80" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-190" width="490" height="60" font_size="15" color="150,144,132,255" text="Units are the laptop screen&apos;s own (the window is 720 wide). Left/Top give the corner of the desktop and the taskbar; icons move with the desktop." />
+				<simplebutton name="btnSnapBar" depth="5" pos="258,-172" width="232" height="28" caption="Snap taskbar to bottom" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" name="dgBack" depth="3" pos="0,-208" width="490" height="140" sprite="menu_empty" color="18,16,13,255" type="sliced" />
+				<sprite globalopacitymod="0" name="dgRef" depth="4" pos="0,-208" width="10" height="10" sprite="menu_empty3px" color="150,144,132,255" type="sliced" fillcenter="false" />
+				<sprite globalopacitymod="0" name="dgDesk" depth="5" pos="0,-208" width="10" height="10" sprite="menu_empty" color="0,120,220,150" type="sliced" />
+				<sprite globalopacitymod="0" name="dgBar" depth="6" pos="0,-208" width="10" height="10" sprite="menu_empty" color="214,160,40,230" type="sliced" />
+				<label depth="4" pos="0,-352" width="170" height="18" font_size="13" color="150,144,132,255" text="grey outline: laptop screen" />
+				<label depth="4" pos="180,-352" width="140" height="18" font_size="13" color="70,160,255,255" text="blue: desktop" />
+				<label depth="4" pos="330,-352" width="140" height="18" font_size="13" color="214,160,40,255" text="amber: taskbar" />
+				<label depth="4" pos="0,-374" width="490" height="30" font_size="14" color="150,144,132,255" text="Units are the laptop screen&apos;s own. Left/Top give the corner of each; icons move with the desktop." />
 			</rect>
 			<rect name="grpSetHeld" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp3}">
 				<label depth="4" pos="0,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Held, open" />

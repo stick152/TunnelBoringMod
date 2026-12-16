@@ -66,6 +66,46 @@ namespace Fieldbook
             }
         }
 
+        private const int DgX = 0, DgY = -208, DgW = 490, DgH = 140; // the picture's place in the Screen group, as in the window XML
+        private int diagramSig = int.MinValue;
+
+        /// <summary>The Screen tab's picture: the laptop screen, the desktop and the taskbar, drawn to scale from the numbers.</summary>
+        public override void Update()
+        {
+            if (host == null || page != 2 || !LaptopWindows.Open[App.Index] || LaptopWindows.Settings[App.Index])
+            {
+                return;
+            }
+
+            var sig = ((((((LaptopLayout.DeskX * 31 + LaptopLayout.DeskY) * 31 + LaptopLayout.DeskW) * 31 + LaptopLayout.DeskH) * 31 + LaptopLayout.BarX) * 31 + LaptopLayout.BarY) * 31 + LaptopLayout.BarW) * 31 + LaptopLayout.BarH;
+            if (sig == diagramSig)
+            {
+                return;
+            }
+
+            var boxes = ScreenDiagram.Fit(DgW, DgH, new[]
+            {
+                new ScreenDiagram.Box(-26, 20, 774, 658), // the glass of the laptop (fitRef in the laptop window)
+                new ScreenDiagram.Box(LaptopLayout.DeskX, LaptopLayout.DeskY, LaptopLayout.DeskW, LaptopLayout.DeskH),
+                new ScreenDiagram.Box(LaptopLayout.BarX, LaptopLayout.BarY, LaptopLayout.BarW, LaptopLayout.BarH),
+            });
+            var names = new[] { "dgRef", "dgDesk", "dgBar" };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var c = host.Controller.GetChildById(names[i]);
+                var v = c != null ? c.ViewComponent : null;
+                if (v == null)
+                {
+                    return;
+                }
+
+                v.Position = new Vector2i(DgX + boxes[i].X, DgY - boxes[i].Y);
+                v.Size = new Vector2i(boxes[i].W, boxes[i].H);
+            }
+
+            diagramSig = sig;
+        }
+
         public override bool Binding(string name, ref string value)
         {
             if (name.Length == 7 && name.StartsWith("tbmsg"))
@@ -108,6 +148,19 @@ namespace Fieldbook
             setters["attackAt"] = v => ShellSettings.AttackAt = v;
             host.Setting("cbxAttackAt", v => v >= 100 ? "any damage" : "health at " + v + "% or lower", () => ShellSettings.AttackAt, v => ShellSettings.AttackAt = v);
             host.Press("btnResetWin", LaptopWindows.ForgetAll);
+            host.Press("btnSnapBar", () =>
+            {
+                int x, y, w;
+                ScreenDiagram.SnapBarToBottom(LaptopLayout.DeskX, LaptopLayout.DeskY, LaptopLayout.DeskW, LaptopLayout.DeskH, LaptopLayout.BarH, out x, out y, out w);
+                LaptopLayout.BarX = LaptopLayout.Clamp(x, -200, 200);
+                LaptopLayout.BarY = LaptopLayout.Clamp(y, -1000, 0);
+                LaptopLayout.BarW = LaptopLayout.Clamp(w, 300, 1000);
+                var win = host as AppWindowHost;
+                if (win != null)
+                {
+                    win.ReloadSettings();
+                }
+            });
             host.Press("btnResetPage", () => ResetPage(page));
             host.Press("btnResetAll", () =>
             {

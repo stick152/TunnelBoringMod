@@ -12,6 +12,7 @@
         <Compile Include="..\Fieldbook\AlertLog.cs" Link="AlertLog.cs" />
         <Compile Include="..\Fieldbook\AttackRule.cs" Link="AttackRule.cs" />
         <Compile Include="..\Fieldbook\SettingDefaults.cs" Link="SettingDefaults.cs" />
+        <Compile Include="..\Fieldbook\ScreenDiagram.cs" Link="ScreenDiagram.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyCorridor.cs" Link="SurveyCorridor.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyBox.cs" Link="SurveyBox.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\GyroMath.cs" Link="GyroMath.cs" />
