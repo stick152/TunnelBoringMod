@@ -25,13 +25,13 @@ namespace FieldbookCore
         {
             return Shown[i] && Available(i);
         }
-        public static bool Snap = true;
+        public static bool Snap = true; // SettingDefaults.Snap (that file is in the Fieldbook mod; the core cannot see it)
         /// <summary>The laptop is shut down: the screen is dark and nothing shows until it is switched on again (not saved; the laptop opens switched on).</summary>
         public static bool Off;
         /// <summary>Apps pinned to the taskbar: shown there even when closed (only the first six apps, the ones that open in a window).</summary>
         public static readonly bool[] Pinned = new bool[Count];
         /// <summary>How solid the app windows are, in tens of percent (2..10).</summary>
-        public static int WinAlpha = 10;
+        public static int WinAlpha = 10; // SettingDefaults.WinAlpha
 
         /// <summary>The start menu is dropped down.</summary>
         public static bool StartOpen;

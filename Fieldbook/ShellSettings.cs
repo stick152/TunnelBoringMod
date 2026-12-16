@@ -10,13 +10,13 @@ namespace Fieldbook
         private const string FileName = "Fieldbook-settings.txt";
 
         /// <summary>Ask for a second press before something the apps think is destructive (clearing a route, discarding a job).</summary>
-        public static bool Confirm;
+        public static bool Confirm = SettingDefaults.Confirm != 0;
 
         /// <summary>What the laptop does when the player is hurt while it is open (an <see cref="AttackMode"/>): alert only by default.</summary>
-        public static int Attack = (int)AttackMode.Alert;
+        public static int Attack = SettingDefaults.Attack;
 
         /// <summary>Lower or shut down only once health has fallen to this percent of the maximum or below (100 = any damage).</summary>
-        public static int AttackAt = 100;
+        public static int AttackAt = SettingDefaults.AttackAt;
 
         private static readonly SettingsFile Store = Build();
 

@@ -11,8 +11,8 @@ namespace Fieldbook
     /// </summary>
     internal static class LaptopLayout
     {
-        public static int DeskX = -24, DeskY = 12, DeskW = 771, DeskH = 660;
-        public static int BarX = -24, BarY = -619, BarW = 771, BarH = 29; // flush with the desktop: same left and width, bottom on the desktop's bottom edge (12 - 660 = -648)
+        public static int DeskX = SettingDefaults.DeskX, DeskY = SettingDefaults.DeskY, DeskW = SettingDefaults.DeskW, DeskH = SettingDefaults.DeskH;
+        public static int BarX = SettingDefaults.BarX, BarY = SettingDefaults.BarY, BarW = SettingDefaults.BarW, BarH = SettingDefaults.BarH;
         public static bool Grid;
 
         private const int OriginDeskX = -26, OriginDeskY = 20;

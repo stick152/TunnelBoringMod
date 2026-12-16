@@ -17,13 +17,13 @@ namespace Fieldbook
     public static class HeldLaptop
     {
         public static Vector3 Pos = new Vector3(0f, -0.12f, 0.7f); // right, up, forward of the camera, to the middle of the screen, in metres
-        public static Vector3 Rot = new Vector3(0f, 0f, 12f);       // the carried (closed) laptop's extra turn in the camera's frame, degrees: z rolls its right side up, as the palm does
-        public static Vector3 Hand = new Vector3(0f, 0.01f, 0.05f); // where the base's underside rests, from the hand (camera's right, up, forward), in metres
-        public static float OpenTrim = 1f;                             // the open laptop's size against the fit to the window (1 = as fitted)
-        public static Vector3 OpenRot = new Vector3(-7f, 0f, 0f);             // the open laptop's turn in the camera's frame, degrees (x pitch, y turn, z roll)
-        public static Vector2 OpenShift = Vector2.zero;             // the open laptop moved right and up from the window's middle, in metres at the fit depth
+        public static Vector3 Rot = new Vector3(SettingDefaults.ClPitch, SettingDefaults.ClYaw, SettingDefaults.ClRoll);       // the carried (closed) laptop's extra turn in the camera's frame, degrees: z rolls its right side up, as the palm does
+        public static Vector3 Hand = new Vector3(SettingDefaults.ClX / 100f, SettingDefaults.ClY / 100f, SettingDefaults.ClZ / 100f); // where the base's underside rests, from the hand (camera's right, up, forward), in metres
+        public static float OpenTrim = SettingDefaults.OpTrim / 100f;                             // the open laptop's size against the fit to the window (1 = as fitted)
+        public static Vector3 OpenRot = new Vector3(SettingDefaults.OpPitch, SettingDefaults.OpYaw, SettingDefaults.OpRoll);             // the open laptop's turn in the camera's frame, degrees (x pitch, y turn, z roll)
+        public static Vector2 OpenShift = new Vector2(SettingDefaults.OpX / 100f, SettingDefaults.OpY / 100f);             // the open laptop moved right and up from the window's middle, in metres at the fit depth
         public static bool OnHand = true;                           // rest on the hand; off = float at Pos
-        public static float Scale = 0.6f;                          // 1 = the model's own size (its screen is 0.54 m wide, a desktop monitor); 0.45 is a 0.24 m screen
+        public static float Scale = SettingDefaults.ClScale / 100f;                          // 1 = the model's own size (its screen is 0.54 m wide, a desktop monitor); 0.45 is a 0.24 m screen
 
         private static Transform held;
         private static Vector3 screenCentre, screenUp, screenNormal, baseBottom; // in the model's own space
