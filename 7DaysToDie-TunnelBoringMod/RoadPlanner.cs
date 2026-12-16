@@ -10,6 +10,7 @@ namespace TunnelBoringMod
     {
         public const double MaxGrade = 0.12;
         public const double MinRadius = 30;
+        public const double MaxChange = 0.03;   // the most the grade may change from one 4 m station to the next
         public const double ViaTolerance = 6;
 
         public static string Plan(Plan plan)
@@ -108,7 +109,7 @@ namespace TunnelBoringMod
             }
 
             var g = ground.ToArray();
-            var design = RoadMath.DesignProfile(g, Spacing, MaxGrade);
+            var design = RoadMath.SolveProfile(g, Spacing, MaxGrade, MaxChange, 1, 1.5) ?? RoadMath.DesignProfile(g, Spacing, MaxGrade);
             double cut, fill;
             RoadMath.CutFill(g, design, Spacing, plan.Width > 0 ? plan.Width : 6, out cut, out fill);
 
@@ -116,7 +117,7 @@ namespace TunnelBoringMod
             sb.Append(plan.Name).Append(": road of ").Append((int)Math.Round(found.Length)).Append(" m with ").Append(simple.Count - 2).Append(" bends (").Append(vias.Count).Append(" via points); cut ")
                 .Append((int)Math.Round(cut)).Append(" and fill ").Append((int)Math.Round(fill)).Append(" blocks (grade limit ").Append((int)(MaxGrade * 100)).Append(" %).");
             sb.Append(" Corners rounded to ").Append((int)MinRadius).Append(" m arcs");
-            sb.Append(tight > 0 ? "; " + tight + " had no room and are tighter." : ".");
+            sb.Append(tight > 0 ? "; " + tight + (tight == 1 ? " corner had no room and is tighter." : " corners had no room and are tighter.") : ".");
 
             return sb.ToString();
         }

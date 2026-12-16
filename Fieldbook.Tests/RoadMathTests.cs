@@ -71,4 +71,62 @@ public class RoadMathTests
         Assert.True(fill > 0);
         Assert.Equal(0, cut, 6);
     }
+
+    private static void Obeys(double[] design, double spacing, double maxGrade, double maxChange)
+    {
+        for (var i = 1; i < design.Length; i++)
+        {
+            Assert.True(Math.Abs(design[i] - design[i - 1]) / spacing <= maxGrade + 1e-6, "grade at " + i);
+        }
+
+        for (var i = 2; i < design.Length; i++)
+        {
+            var g1 = (design[i - 1] - design[i - 2]) / spacing;
+            var g2 = (design[i] - design[i - 1]) / spacing;
+            Assert.True(Math.Abs(g2 - g1) <= maxChange + 1e-6, "change of grade at " + i);
+        }
+    }
+
+    [Fact]
+    public void SolveProfileFollowsAnEasySlopeExactly()
+    {
+        var ground = new double[40];
+        for (var i = 0; i < 40; i++) ground[i] = 10 + i * 4 * 0.05;
+        var d = RoadMath.SolveProfile(ground, 4, 0.12, 0.03, 1, 1);
+        Assert.NotNull(d);
+        for (var i = 0; i < 40; i++) Assert.Equal(ground[i], d[i], 1);
+    }
+
+    [Fact]
+    public void SolveProfileCutsThroughABumpWithinTheLimits()
+    {
+        var ground = new double[60];
+        for (var i = 0; i < 60; i++) ground[i] = 20;
+        for (var i = 25; i < 32; i++) ground[i] = 24;       // a 4 m hump, 28 m long
+        var d = RoadMath.SolveProfile(ground, 4, 0.12, 0.03, 1, 1);
+        Assert.NotNull(d);
+        Obeys(d, 4, 0.12, 0.03);
+        Assert.Equal(20, d[0], 6);
+        Assert.Equal(20, d[59], 6);
+        Assert.True(d[28] < 24 && d[28] > 20, "the road crosses between hump and flat: " + d[28]);
+    }
+
+    [Fact]
+    public void SolveProfileKeepsToTheGradeOnARollingGround()
+    {
+        var ground = new double[100];
+        for (var i = 0; i < 100; i++) ground[i] = 30 + 6 * Math.Sin(i / 6.0) + (i % 2) * 0.5;
+        ground[0] = 30; ground[99] = 30;
+        var d = RoadMath.SolveProfile(ground, 4, 0.10, 0.025, 1, 1.5);
+        Assert.NotNull(d);
+        Obeys(d, 4, 0.10, 0.025);
+    }
+
+    [Fact]
+    public void SolveProfileSaysNoWhenTheEndsAreTooFarApart()
+    {
+        var ground = new double[11];
+        for (var i = 0; i < 11; i++) ground[i] = i * 4 * 0.2;   // a 20 % ground against a 12 % limit
+        Assert.Null(RoadMath.SolveProfile(ground, 4, 0.12, 0.03, 1, 1));
+    }
 }

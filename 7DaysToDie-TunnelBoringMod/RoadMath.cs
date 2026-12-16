@@ -124,6 +124,129 @@ namespace TunnelBoringMod
             return d;
         }
 
+        /// <summary>
+        /// The road's heights along evenly spaced stations that cost the least cut and fill while keeping to a maximum grade and a maximum change of grade from one station to the next (so
+        /// the long profile has gentle vertical curves, not kinks). A dynamic programme over (height in 5 cm steps, grade in steps of 5 cm per station); the two ends are held at the ground.
+        /// Returns null when no profile fits (the ends are too far apart in height for the grade limit, or the problem is too big): use <see cref="DesignProfile"/> then, which only clamps.
+        /// </summary>
+        public static double[] SolveProfile(double[] ground, double spacing, double maxGrade, double maxChange, double cutWeight, double fillWeight)
+        {
+            const double Q = 0.05;
+            var n = ground.Length;
+            if (n < 2 || spacing <= 0)
+            {
+                return null;
+            }
+
+            var kmax = (int)Math.Floor(maxGrade * spacing / Q + 1e-9);
+            var dk = Math.Max(1, (int)Math.Floor(maxChange * spacing / Q + 1e-9));
+            if (kmax < 1 || kmax > 60)
+            {
+                return null;
+            }
+
+            double lo = double.MaxValue, hi = double.MinValue;
+            foreach (var g in ground)
+            {
+                lo = Math.Min(lo, g);
+                hi = Math.Max(hi, g);
+            }
+
+            var baseH = Math.Floor(lo - 3);
+            var levels = (int)Math.Ceiling((hi + 3 - baseH) / Q) + 1;
+            var kn = 2 * kmax + 1;
+            if ((long)n * levels * kn > 20000000L)
+            {
+                return null;
+            }
+
+            var cost = new float[n * levels * kn];
+            var prev = new sbyte[n * levels * kn];
+            for (var i = 0; i < cost.Length; i++)
+            {
+                cost[i] = float.MaxValue;
+            }
+
+            var l0 = (int)Math.Round((ground[0] - baseH) / Q);
+            for (var k = 0; k < kn; k++)
+            {
+                cost[(l0) * kn + k] = 0;
+            }
+
+            for (var i = 0; i < n - 1; i++)
+            {
+                for (var l = 0; l < levels; l++)
+                {
+                    var here = (i * levels + l) * kn;
+                    for (var k = 0; k < kn; k++)
+                    {
+                        var c = cost[here + k];
+                        if (c == float.MaxValue)
+                        {
+                            continue;
+                        }
+
+                        var grade = k - kmax;
+                        for (var g2 = Math.Max(-kmax, grade - dk); g2 <= Math.Min(kmax, grade + dk); g2++)
+                        {
+                            var l2 = l + g2;
+                            if (l2 < 0 || l2 >= levels)
+                            {
+                                continue;
+                            }
+
+                            var diff = baseH + l2 * Q - ground[i + 1];
+                            var total = c + (float)(diff > 0 ? diff * fillWeight : -diff * cutWeight);
+                            var slot = ((i + 1) * levels + l2) * kn + g2 + kmax;
+                            if (total < cost[slot])
+                            {
+                                cost[slot] = total;
+                                prev[slot] = (sbyte)k;
+                            }
+                        }
+                    }
+                }
+            }
+
+            var lend = (int)Math.Round((ground[n - 1] - baseH) / Q);
+            var bestK = -1;
+            var best = float.MaxValue;
+            for (var k = 0; k < kn; k++)
+            {
+                var c = cost[((n - 1) * levels + lend) * kn + k];
+                if (c < best)
+                {
+                    best = c;
+                    bestK = k;
+                }
+            }
+
+            if (bestK < 0)
+            {
+                return null;
+            }
+
+            var result = new double[n];
+            var lv = lend;
+            var kk = bestK;
+            for (var i = n - 1; i >= 0; i--)
+            {
+                result[i] = baseH + lv * Q;
+                if (i == 0)
+                {
+                    break;
+                }
+
+                var pk = prev[(i * levels + lv) * kn + kk];
+                lv -= kk - kmax;
+                kk = pk;
+            }
+
+            result[0] = ground[0];
+            result[n - 1] = ground[n - 1];
+            return result;
+        }
+
         /// <summary>Cubic metres of ground to take away (design below the ground) and to bring (design above it), for a flat-topped road of this width, a station every spacing metres, before side slopes.</summary>
         public static void CutFill(double[] ground, double[] design, double spacing, double width, out double cut, out double fill)
         {
