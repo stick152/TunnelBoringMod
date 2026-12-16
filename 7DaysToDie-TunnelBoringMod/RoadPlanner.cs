@@ -69,10 +69,14 @@ namespace TunnelBoringMod
             }
 
             var simple = RoadSearch.Simplify(found.Path, ViaTolerance);
+            int tight;
+            var rounded = RoadSearch.Fillet(simple, MinRadius, 22.5, out tight);
             var vias = new List<Vector3i>();
-            for (var i = 1; i < simple.Count - 1; i++)
+            for (var i = 1; i < rounded.Count - 1; i++)
             {
-                vias.Add(new Vector3i((int)Math.Round(simple[i].X), (int)Math.Round(simple[i].Y), (int)Math.Round(simple[i].Z)));
+                var vx = (int)Math.Round(rounded[i].X);
+                var vz = (int)Math.Round(rounded[i].Z);
+                vias.Add(new Vector3i(vx, Survey.GroundHeight(world, vx + 0.5f, vz + 0.5f), vz));
             }
 
             if (!ProjectRecords.SetPlanVias(plan, legIndex, vias))
@@ -107,15 +111,12 @@ namespace TunnelBoringMod
             var design = RoadMath.DesignProfile(g, Spacing, MaxGrade);
             double cut, fill;
             RoadMath.CutFill(g, design, Spacing, plan.Width > 0 ? plan.Width : 6, out cut, out fill);
-            var problems = RoadMath.Check(simple, MaxGrade * 1.6, MinRadius);
 
             var sb = new StringBuilder();
-            sb.Append(plan.Name).Append(": road of ").Append((int)Math.Round(found.Length)).Append(" m with ").Append(vias.Count).Append(" bends; cut ")
+            sb.Append(plan.Name).Append(": road of ").Append((int)Math.Round(found.Length)).Append(" m with ").Append(simple.Count - 2).Append(" bends (").Append(vias.Count).Append(" via points); cut ")
                 .Append((int)Math.Round(cut)).Append(" and fill ").Append((int)Math.Round(fill)).Append(" blocks (grade limit ").Append((int)(MaxGrade * 100)).Append(" %).");
-            if (problems.Count > 0)
-            {
-                sb.Append(" Corners to round later: ").Append(problems.Count).Append(".");
-            }
+            sb.Append(" Corners rounded to ").Append((int)MinRadius).Append(" m arcs");
+            sb.Append(tight > 0 ? "; " + tight + " had no room and are tighter." : ".");
 
             return sb.ToString();
         }

@@ -128,4 +128,58 @@ public class RoadSearchTests
         Assert.True(RoadSearch.TurnGap(60, 8) > RoadSearch.TurnGap(20, 8));
         Assert.Equal(1, RoadSearch.TurnGap(1, 8));
     }
+
+    [Fact]
+    public void ARightAngleBecomesAnArcOfTheRadius()
+    {
+        var path = new List<RoadPoint> { new RoadPoint(0, 0, 0), new RoadPoint(100, 0, 0), new RoadPoint(100, 0, 100) };
+        int tight;
+        var arc = RoadSearch.Fillet(path, 20, 22.5, out tight);
+        Assert.Equal(0, tight);
+        Assert.Equal(0, arc[0].X);
+        Assert.Equal(100, arc[arc.Count - 1].Z);
+        Assert.Equal(80, arc[1].X, 6);
+        Assert.Equal(20, arc[arc.Count - 2].Z, 6);
+        for (var i = 1; i < arc.Count - 1; i++)
+        {
+            var d = Math.Sqrt((arc[i].X - 80) * (arc[i].X - 80) + (arc[i].Z - 20) * (arc[i].Z - 20));
+            Assert.Equal(20, d, 6);
+        }
+
+        for (var i = 2; i < arc.Count - 2; i++)
+        {
+            Assert.Equal(20, RoadMath.TurnRadius(arc[i - 1], arc[i], arc[i + 1]), 3);
+        }
+    }
+
+    [Fact]
+    public void ACornerWithoutRoomGetsASmallerArcAndIsCounted()
+    {
+        var path = new List<RoadPoint> { new RoadPoint(0, 0, 0), new RoadPoint(30, 0, 0), new RoadPoint(30, 0, 30), new RoadPoint(60, 0, 30) };
+        int tight;
+        RoadSearch.Fillet(path, 40, 22.5, out tight);
+        Assert.Equal(2, tight);
+    }
+
+    [Fact]
+    public void AStraightPathIsUnchanged()
+    {
+        var path = new List<RoadPoint> { new RoadPoint(0, 0, 0), new RoadPoint(50, 0, 0), new RoadPoint(100, 0, 0) };
+        int tight;
+        Assert.Equal(3, RoadSearch.Fillet(path, 30, 22.5, out tight).Count);
+    }
+
+    [Fact]
+    public void TheRoadKeepsItsClearanceFromAForbiddenColumn()
+    {
+        var q = Flat(240, 0);
+        q.Clearance = 16;
+        q.Extra = (x, z) => (x == 120 && z == 0) ? double.PositiveInfinity : 0;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        foreach (var p in r.Path)
+        {
+            Assert.True(Math.Sqrt((p.X - 120) * (p.X - 120) + p.Z * p.Z) >= 16, "point " + p.X + "," + p.Z);
+        }
+    }
 }

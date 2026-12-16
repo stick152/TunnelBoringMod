@@ -13,6 +13,7 @@ namespace TunnelBoringMod
         public int MarginCells = 12;         // how far outside the box round START and END the search may wander
         public Func<int, int, double> Ground;      // height of the ground at a column; NaN when not known
         public Func<int, int, double> Extra;       // extra cost per metre at a column (0 none, 1 doubles it); infinity forbids the column; may be null
+        public double Clearance = 8;               // blocks kept clear round a forbidden column (the START and END cells are exempt)
     }
 
     internal sealed class RoadResult
@@ -82,6 +83,47 @@ namespace TunnelBoringMod
                     heights[k] = known[k] ? h : 0;
                     extra[k] = q.Extra == null ? 0 : q.Extra(wx, wz);
                 }
+            }
+
+            // keep the road clear of what is forbidden: block every cell within the clearance of a blocked one, except at the two ends
+            var reach = (int)Math.Ceiling(q.Clearance / step);
+            if (reach > 0)
+            {
+                var grown = new bool[nx * nz];
+                for (var iz = 0; iz < nz; iz++)
+                {
+                    for (var ix = 0; ix < nx; ix++)
+                    {
+                        if (!double.IsPositiveInfinity(extra[iz * nx + ix]))
+                        {
+                            continue;
+                        }
+
+                        for (var dz = -reach; dz <= reach; dz++)
+                        {
+                            for (var dx = -reach; dx <= reach; dx++)
+                            {
+                                var jx = ix + dx;
+                                var jz = iz + dz;
+                                if (jx >= 0 && jz >= 0 && jx < nx && jz < nz && dx * dx + dz * dz <= reach * reach + 1)
+                                {
+                                    grown[jz * nx + jx] = true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                for (var k = 0; k < grown.Length; k++)
+                {
+                    if (grown[k])
+                    {
+                        extra[k] = double.PositiveInfinity;
+                    }
+                }
+
+                extra[sz * nx + sx] = 0;
+                extra[gz * nx + gx] = 0;
             }
 
             if (!known[sz * nx + sx] || !known[gz * nx + gx])
@@ -209,6 +251,88 @@ namespace TunnelBoringMod
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Rounds each corner of a polyline into an arc of this radius (a corner that lacks room, with less than half of each neighbouring side to spare, gets the largest arc that fits and is
+        /// counted in <paramref name="tight"/>). The ends are kept. Arc points are placed no further apart than <paramref name="stepDegrees"/> of turn, so a 45 degree corner gets three points.
+        /// </summary>
+        public static List<RoadPoint> Fillet(IList<RoadPoint> p, double radius, double stepDegrees, out int tight)
+        {
+            tight = 0;
+            var result = new List<RoadPoint>();
+            if (p.Count < 3)
+            {
+                result.AddRange(p);
+                return result;
+            }
+
+            result.Add(p[0]);
+            for (var i = 1; i < p.Count - 1; i++)
+            {
+                var a = p[i - 1];
+                var b = p[i];
+                var c = p[i + 1];
+                double l1 = Dist(a, b), l2 = Dist(b, c);
+                if (l1 < 1e-6 || l2 < 1e-6)
+                {
+                    continue;
+                }
+
+                double d1x = (a.X - b.X) / l1, d1z = (a.Z - b.Z) / l1, d2x = (c.X - b.X) / l2, d2z = (c.Z - b.Z) / l2;
+                var cos = Math.Max(-1, Math.Min(1, d1x * d2x + d1z * d2z));
+                var phi = Math.Acos(cos);            // the angle inside the corner
+                var turn = Math.PI - phi;            // how far the road turns
+                if (turn < 0.02)
+                {
+                    result.Add(b);                   // straight enough
+                    continue;
+                }
+
+                var tan = Math.Tan(phi / 2);
+                var t = radius / tan;
+                var avail = Math.Min(i == 1 ? l1 : l1 / 2, i == p.Count - 2 ? l2 : l2 / 2);
+                var r = radius;
+                if (t > avail)
+                {
+                    t = avail;
+                    r = t * tan;
+                    if (r < radius * 0.98)
+                    {
+                        tight++;
+                    }
+                }
+
+                var bx = d1x + d2x;
+                var bz = d1z + d2z;
+                var bl = Math.Sqrt(bx * bx + bz * bz);
+                var dc = r / Math.Sin(phi / 2);
+                var cx = b.X + bx / bl * dc;
+                var cz = b.Z + bz / bl * dc;
+                var t1x = b.X + d1x * t;
+                var t1z = b.Z + d1z * t;
+                var t2x = b.X + d2x * t;
+                var t2z = b.Z + d2z * t;
+                var a1 = Math.Atan2(t1z - cz, t1x - cx);
+                var a2 = Math.Atan2(t2z - cz, t2x - cx);
+                var delta = a2 - a1;
+                while (delta > Math.PI) delta -= 2 * Math.PI;
+                while (delta < -Math.PI) delta += 2 * Math.PI;
+                var n = Math.Max(2, (int)Math.Ceiling(Math.Abs(delta) / (stepDegrees * Math.PI / 180)));
+                for (var k = 0; k <= n; k++)
+                {
+                    var ang = a1 + delta * k / n;
+                    result.Add(new RoadPoint(k == 0 ? t1x : k == n ? t2x : cx + r * Math.Cos(ang), b.Y, k == 0 ? t1z : k == n ? t2z : cz + r * Math.Sin(ang)));
+                }
+            }
+
+            result.Add(p[p.Count - 1]);
+            return result;
+        }
+
+        private static double Dist(RoadPoint a, RoadPoint b)
+        {
+            return Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
         }
 
         private static int State(int ix, int iz, int heading, int since, int nx, int per)
