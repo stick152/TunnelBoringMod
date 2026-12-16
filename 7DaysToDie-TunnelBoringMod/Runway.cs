@@ -717,6 +717,27 @@ namespace TunnelBoringMod
             }
 
             var verb = p.Count > 1 ? p[1].ToLowerInvariant() : "";
+            if (verb == "between" && p.Count >= 6)
+            {
+                float bx0, bz0, bx1, bz1, bw = 9f;
+                if (float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out bx0) && float.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out bz0)
+                    && float.TryParse(p[4], NumberStyles.Float, CultureInfo.InvariantCulture, out bx1) && float.TryParse(p[5], NumberStyles.Float, CultureInfo.InvariantCulture, out bz1))
+                {
+                    if (p.Count > 6)
+                    {
+                        float.TryParse(p[6], NumberStyles.Float, CultureInfo.InvariantCulture, out bw);
+                    }
+
+                    return BuildBetween(bx0, bz0, bx1, bz1, bw);
+                }
+            }
+
+            if (verb == "hold" && p.Count >= 3)
+            {
+                RoadBuild.HoldEnabled = p[2] != "off";
+                return "The stability check is " + (RoadBuild.HoldEnabled ? "held while cells are set (default)." : "NOT held while cells are set (a test setting).");
+            }
+
             if (verb == "undo")
             {
                 return Undo(world, p.Count > 2 ? p[2] : "");

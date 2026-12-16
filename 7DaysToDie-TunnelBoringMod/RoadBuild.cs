@@ -342,12 +342,15 @@ namespace TunnelBoringMod
         private static int watchPasses;
         private static int watchFixed;
 
+        /// <summary>A test setting (tbm runway hold off): when false the stability check is left running while cells are set.</summary>
+        internal static bool HoldEnabled = true;
+
         private static bool stabilityHeld;
         private static bool stabilityWas;
 
         private static void Hold()
         {
-            if (!stabilityHeld)
+            if (!stabilityHeld && HoldEnabled)
             {
                 stabilityWas = GameStats.GetBool(EnumGameStats.ChunkStabilityEnabled);
                 stabilityHeld = true;
