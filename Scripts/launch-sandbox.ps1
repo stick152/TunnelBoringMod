@@ -17,6 +17,8 @@
   First run: the sandbox has no save, so quick-continue is dropped. Start a game by hand,
   quit, and every later run auto-loads that save.
 
+.PARAMETER World     World folder of the save to continue (Saves\<World>\<Save>), e.g. 'West Jikonu Valley'. Default: Scripts\sandbox-save.txt, else the most recently saved sandbox save.
+.PARAMETER Save      Save name to continue, e.g. 'TBM 01'.
 .PARAMETER Sandbox   Sandbox folder (default: %USERPROFILE%\TbmSandbox).
 .PARAMETER Build     Run `dotnet build -c Release` first.
 .PARAMETER NoContinue  Do not pass -quick-continue (stop at the main menu).
@@ -35,6 +37,8 @@ param(
     [switch]$Build,
     [switch]$NoContinue,
     [switch]$AutoSpawn,
+    [string]$World = '',
+    [string]$Save = '',
     [string[]]$Extra = @(),
     [string[]]$ExtraMods = @(),
     [string[]]$Only = @()
@@ -107,7 +111,29 @@ $hasSave = [bool](Get-ChildItem $Sandbox -Recurse -Filter gameOptions.sdf -Error
 $root = ($Sandbox -replace '\\', '/').TrimEnd('/') + '/'
 $gameArgs = @("-UserDataFolder=$root", '-skipintro')
 if (-not $NoContinue) {
-    if ($hasSave) { $gameArgs += '-quick-continue' }
+    if ($hasSave) {
+        $gameArgs += '-quick-continue'
+        # Which save quick-continue loads is the game's "last played" preference, which the normal game also writes (it shares it), so name the save here.
+        # Order: -World/-Save, then Scripts\sandbox-save.txt (line 1 world, line 2 save name), then the sandbox save written most recently (new worlds are followed on their own).
+        $saveWorld = $World; $saveName = $Save
+        $pin = Join-Path $PSScriptRoot 'sandbox-save.txt'
+        if (-not $saveWorld -and -not $saveName -and (Test-Path $pin)) {
+            $lines = @(Get-Content $pin | Where-Object { $_.Trim() })
+            if ($lines.Count -ge 2) { $saveWorld = $lines[0].Trim(); $saveName = $lines[1].Trim() }
+        }
+        if (-not $saveWorld -or -not $saveName) {
+            $newest = Get-ChildItem (Join-Path $Sandbox 'Saves') -Recurse -Filter gameOptions.sdf -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($newest) {
+                if (-not $saveWorld) { $saveWorld = $newest.Directory.Parent.Name }
+                if (-not $saveName)  { $saveName  = $newest.Directory.Name }
+            }
+        }
+        if ($saveWorld -and $saveName) {
+            # quoted: Start-Process does not quote array items, and the unquoted game would see -GameWorld=West and a stray 'Jikonu'
+            $gameArgs += "-GameWorld=`"$saveWorld`"", "-GameName=`"$saveName`""
+            Write-Host "Save: $saveWorld / $saveName"
+        }
+    }
     else { Write-Host 'No save in the sandbox yet: starting at the menu. Create one, quit, and the next run auto-loads it.' }
 }
 # Write the log where every other session's log goes (without -logfile the game writes LocalLow\The Fun Pimps\7 Days To Die\Player.log, overwritten each run).

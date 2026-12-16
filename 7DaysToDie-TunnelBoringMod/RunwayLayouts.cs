@@ -32,10 +32,12 @@ namespace TunnelBoringMod
             public HashSet<long> Read = new HashSet<long>();   // site cells read
             public HashSet<int> Done = new HashSet<int>();     // spots stood in
             public HashSet<int> Staked = new HashSet<int>();   // stakes laid (two for each spot: 2 n and 2 n + 1)
+            public List<int[]> Cones = new List<int[]>();      // where each cone stands (x, y, z), so it can be picked up again
             public List<long> Cells;                      // the site's cells
             public List<float[]> Spots;
         }
 
+        private static readonly List<int[]> orphans = new List<int[]>(); // cones of plans that were moved or deleted, waiting for their ground to load so they can be picked up
         private static Dictionary<string, State> states;
         private static string loadedFrom;
         private static bool dirty;
@@ -63,8 +65,15 @@ namespace TunnelBoringMod
             {
                 if (File.Exists(path))
                 {
+                    orphans.Clear();
                     foreach (var line in File.ReadAllLines(path))
                     {
+                        if (line.StartsWith("#"))
+                        {
+                            orphans.AddRange(ParseCones(line.Substring(1).Trim()));
+                            continue;
+                        }
+
                         var f = line.Split(' ');
                         if (f.Length < 5)
                         {
@@ -88,6 +97,11 @@ namespace TunnelBoringMod
                             st.Staked.Add(int.Parse(d, CultureInfo.InvariantCulture));
                         }
 
+                        if (f.Length > 5)
+                        {
+                            st.Cones.AddRange(ParseCones(f[5]));
+                        }
+
                         states[f[0]] = st;
                     }
                 }
@@ -98,6 +112,33 @@ namespace TunnelBoringMod
             }
 
             return states;
+        }
+
+        private static List<int[]> ParseCones(string field)
+        {
+            var list = new List<int[]>();
+            foreach (var c in Items(field))
+            {
+                var v = c.Split(':');
+                int x, y, z;
+                if (v.Length == 3 && int.TryParse(v[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x) && int.TryParse(v[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out y) && int.TryParse(v[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out z))
+                {
+                    list.Add(new[] { x, y, z });
+                }
+            }
+
+            return list;
+        }
+
+        private static string ConesText(List<int[]> cones)
+        {
+            var items = new List<string>();
+            foreach (var c in cones)
+            {
+                items.Add(c[0] + ":" + c[1] + ":" + c[2]);
+            }
+
+            return Join(items);
         }
 
         private static IEnumerable<string> Items(string field)
@@ -136,7 +177,12 @@ namespace TunnelBoringMod
                         staked.Add(d.ToString(CultureInfo.InvariantCulture));
                     }
 
-                    lines.Add(kv.Key + " " + kv.Value.Key + " " + Join(cells) + " " + Join(done) + " " + Join(staked));
+                    lines.Add(kv.Key + " " + kv.Value.Key + " " + Join(cells) + " " + Join(done) + " " + Join(staked) + " " + ConesText(kv.Value.Cones));
+                }
+
+                if (orphans.Count > 0)
+                {
+                    lines.Add("# " + ConesText(orphans));
                 }
 
                 File.WriteAllLines(PathFor(), lines.ToArray());
@@ -160,6 +206,11 @@ namespace TunnelBoringMod
             State st;
             if (!All().TryGetValue(p.Id, out st) || st.Key != key)
             {
+                if (st != null)
+                {
+                    orphans.AddRange(st.Cones); // an end was moved: the old stakes are no longer on the strip
+                }
+
                 st = new State { Key = key };
                 All()[p.Id] = st;
                 dirty = true;
@@ -296,6 +347,39 @@ namespace TunnelBoringMod
             }
         }
 
+        private static bool Matches(Plan p, float x, float z)
+        {
+            var dx = p.Start.x + 0.5f - x;
+            var dz = p.Start.z + 0.5f - z;
+            return dx * dx + dz * dz <= 9f; // the strip starts at the plan's START
+        }
+
+        /// <summary>The number of the built strip this plan made, or -1 when it has none.</summary>
+        public static int StripOf(Plan p)
+        {
+            foreach (var s in Runway.List())
+            {
+                if (Matches(p, s.X, s.Z))
+                {
+                    return s.Id;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>A strip starting at x, z was undone: the built plan that made it is a draft again (what was read is kept).</summary>
+        public static void StripGone(float x, float z)
+        {
+            foreach (var p in ProjectRecords.AllPlans)
+            {
+                if (p.IsRunway && p.Status == "built" && Matches(p, x, z))
+                {
+                    ProjectRecords.ReopenPlan(p);
+                }
+            }
+        }
+
         private static void TryPending()
         {
             if (pending == null || Time.time < pendingNext)
@@ -395,6 +479,18 @@ namespace TunnelBoringMod
                     }
                 }
 
+                if (st.Done.Count < st.Spots.Count && Info(p).Fraction >= 1f)
+                {
+                    // the survey flight (or the survey tool's stations) read all of it: no spot is left to stand in, and the stakes are laid for every spot
+                    for (var i = 0; i < st.Spots.Count; i++)
+                    {
+                        st.Done.Add(i);
+                    }
+
+                    dirty = true;
+                    Tell(p.Name + " is fully read. Right click the runway on the map and choose Build it.");
+                }
+
                 PlaceStakes(p, st, world);
             }
 
@@ -402,15 +498,52 @@ namespace TunnelBoringMod
             {
                 if (!live.Contains(id))
                 {
+                    orphans.AddRange(All()[id].Cones); // the plan was deleted
                     All().Remove(id);
                     dirty = true;
                 }
             }
 
+            PickUpOrphans(world);
             SyncSpots(world);
             if (dirty)
             {
                 Save();
+            }
+        }
+
+        /// <summary>Takes up the cones left by plans that were moved or deleted, wherever their ground is loaded (the rest wait). Only a block that is still a construction cone is touched.</summary>
+        private static void PickUpOrphans(World world)
+        {
+            if (orphans.Count == 0 || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return;
+            }
+
+            var changes = new List<BlockChangeInfo>();
+            for (var i = orphans.Count - 1; i >= 0; i--)
+            {
+                var c = orphans[i];
+                if (world.GetChunkFromWorldPos(new Vector3i(c[0], 64, c[2])) == null)
+                {
+                    continue;
+                }
+
+                var at = new Vector3i(c[0], c[1], c[2]);
+                var here = world.GetBlock(at);
+                if (!here.isair && here.Block != null && here.Block.GetBlockName() == StakeBlock)
+                {
+                    changes.Add(new BlockChangeInfo(at, BlockValue.Air, MarchingCubes.DensityAir));
+                }
+
+                orphans.RemoveAt(i);
+                dirty = true;
+            }
+
+            if (changes.Count > 0)
+            {
+                GameManager.Instance.SetBlocksRPC(changes);
+                Tbm.Log.Out("Runway: picked up " + changes.Count + " stake" + (changes.Count == 1 ? "" : "s") + " left by a moved or deleted plan");
             }
         }
 
@@ -460,6 +593,7 @@ namespace TunnelBoringMod
                     if (here.isair || (here.Block.shape != null && !here.Block.shape.IsTerrain() && here.Block.GetBlockName() != StakeBlock))
                     {
                         changes.Add(new BlockChangeInfo(at, cone, MarchingCubes.DensityAir));
+                        st.Cones.Add(new[] { at.x, at.y, at.z });
                     }
 
                     laid.Add(id);

@@ -135,6 +135,12 @@ namespace TunnelBoringMod
             // From the ground, SURVEY reads nothing and costs nothing: it puts out the gates along the route, and the ground is read by survey stations (or by a flight)
             if (!SurveyFlight.Enabled)
             {
+                if (plan.IsRunway)
+                {
+                    GameManager.ShowTooltip(player, plan.Name + ": walk the one line of survey markers, green first (the spots of the strip).");
+                    return;
+                }
+
                 var laneGates = player is EntityPlayerLocal ? GateMarkers.ForSurvey((EntityPlayerLocal)player, plan) : null;
                 GameManager.ShowTooltip(player, (laneGates ?? "Survey route for " + plan.Name + ": nothing to mark.") + " Read the ground with survey stations placed along it, or fly a survey.");
                 return;
@@ -192,7 +198,7 @@ namespace TunnelBoringMod
             Survey.Chunks(plan, out chunks, out missing);
             var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
             var failed = local != null ? SurveyFlight.Start(local, plan, tier) : "Only the player at the map can fly a survey.";
-            var gates = failed == null && SurveyFlight.Gyro && local != null ? GateMarkers.ForSurvey(local, plan) : null;
+            var gates = failed == null && SurveyFlight.Gyro && local != null && !plan.IsRunway ? GateMarkers.ForSurvey(local, plan) : null;
             GameManager.ShowTooltip(player, failed ?? "Surveying " + plan.Name + " from the air." + carryOn + cost + " Backspace cancels." + (gates != null ? " " + gates : ""));
             return;
         }

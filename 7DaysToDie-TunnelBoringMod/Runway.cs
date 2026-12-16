@@ -374,6 +374,11 @@ namespace TunnelBoringMod
 
                     string pName;
                     var pKind = DroneAvoid.TopKind(world, ix, iz, out pName);
+                    if (pKind == 'G')
+                    {
+                        continue; // ground, not something to fell or mark
+                    }
+
                     cells.Add(new ObstacleMath.Cell { X = x, Z = z, Y = top, Out = along, Across = across, Height = height, Stand = stand, Excess = height - ObstacleMath.SafeTree, Surface = 'P', Kind = pKind, Name = pName });
                 }
             }
@@ -486,7 +491,7 @@ namespace TunnelBoringMod
 
                         foreach (var o in list)
                         {
-                            if (o.Stand >= ObstacleMath.MinTree && Standing(world, o))
+                            if (o.Kind != 'G' && o.Stand >= ObstacleMath.MinTree && Standing(world, o))
                             {
                                 wanted[Mathf.FloorToInt(o.X) + "_" + Mathf.FloorToInt(o.Z)] = o;
                             }
@@ -1152,6 +1157,8 @@ namespace TunnelBoringMod
                 sbyte paveDensity, airDensity;
                 RunwayMath.Densities(baseLevel + slope * c.Along, out paveCell, out paveDensity, out airDensity);
                 changes[new Vector3i(c.X, here, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here, c.Z), asphalt, paveDensity);
+                // the cell under it is paving too: where the surface sits low in the top cell, the mesh takes its texture from the cell below, and that was dirt (it showed as grass)
+                changes[new Vector3i(c.X, here - 1, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here - 1, c.Z), asphalt, MarchingCubes.DensityTerrain);
                 changes[new Vector3i(c.X, here + 1, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here + 1, c.Z), BlockValue.Air, airDensity);
                 for (var y = clearFrom + 1; y <= clearTo; y++)
                 {
@@ -1207,6 +1214,13 @@ namespace TunnelBoringMod
         private static long Key(int x, int z)
         {
             return ((long)x << 32) ^ (uint)z;
+        }
+
+        /// <summary>Undoes one built strip by its number (the map's "Undo the strip" row).</summary>
+        internal static string UndoStrip(int id)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            return world == null ? "No world." : Undo(world, id.ToString());
         }
 
         private static string Undo(World world, string which)
@@ -1272,6 +1286,7 @@ namespace TunnelBoringMod
             list.Remove(target);
             Save();
             UndoJournal.Discard(JournalBase + target.Id);
+            RunwayLayouts.StripGone(target.X, target.Z); // its plan becomes a draft again, whichever way the strip was undone
             Tbm.Log.Out($"Runway #{target.Id} undone: {restored} blocks restored, {changedSince} changed since, {unloaded} not loaded");
             return "Runway #" + target.Id + " undone: " + restored + " blocks put back" + (changedSince > 0 ? ", " + changedSince + " left as they are (changed since)" : "") + (unloaded > 0 ? ", " + unloaded + " not loaded (left as they are)" : "") + ".";
         }

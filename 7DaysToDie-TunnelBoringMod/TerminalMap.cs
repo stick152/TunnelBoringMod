@@ -1245,7 +1245,15 @@ namespace TunnelBoringMod
                 {
                     if (target.Status == "built")
                     {
-                        AddItem("Reopen it (after tbm runway undo)", () => { ProjectRecords.ReopenPlan(target); note = target.Name + " reopened: Build it builds it again."; overlay = true; dirty = true; });
+                        var stripId = RunwayLayouts.StripOf(target);
+                        if (stripId >= 0)
+                        {
+                            AddItem("Undo the strip (put the ground back)", () => { note = Runway.UndoStrip(stripId) + " " + target.Name + " is a draft again."; overlay = true; dirty = true; });
+                        }
+                        else
+                        {
+                            AddItem("Reopen it (its strip is gone)", () => { ProjectRecords.ReopenPlan(target); note = target.Name + " reopened: Build it builds it again."; overlay = true; dirty = true; });
+                        }
                     }
 
                     if (target.HasEnd && target.Status != "built")

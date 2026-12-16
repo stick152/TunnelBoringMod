@@ -87,6 +87,12 @@ namespace TunnelBoringMod
                     return 'T';
                 }
 
+                // terrain blocks (terrDirt, terrStone...) are the ground itself, a hill and not a structure: the runway refused a strip for a 5 m terrDirt nobody could see
+                if (name != null && name.StartsWith("terr"))
+                {
+                    return 'G';
+                }
+
                 // crops, flowers, shrubs and the like: cleared with the trees, never a structure (a planted chrysanthemum refused a strip)
                 return b.Block.IsPlant() || b.Block.IsTerrainDecoration || (name != null && name.StartsWith("planted")) ? 'V' : 'S';
             }
