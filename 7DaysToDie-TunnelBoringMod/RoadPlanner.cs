@@ -17,7 +17,7 @@ namespace TunnelBoringMod
 
         /// <summary>The survey keeps the lowest height of each 8 x 8 cell, which sits below the true ground (about a block on the one plan measured); a road that runs from loaded chunks onto survey-only ground would
         /// see a step there. Measured here as the average of (world minus survey) over the loaded columns round the plan, and the default when too few pairs are found.</summary>
-        private static double SurveyBias(World world, Plan plan)
+        internal static double SurveyBias(World world, Plan plan)
         {
             var x0 = Math.Min(plan.Start.x, plan.End.x) - 64;
             var x1 = Math.Max(plan.Start.x, plan.End.x) + 64;

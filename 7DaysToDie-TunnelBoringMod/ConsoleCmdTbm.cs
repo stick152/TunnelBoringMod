@@ -697,6 +697,14 @@ namespace TunnelBoringMod
                     {
                         Say(RoadBuild.Undo(target));
                     }
+                    else if (planVerb == "ridge")
+                    {
+                        double ridgeLength = 120, ridgeWidth = 9, ridgeDrop = 2;
+                        if (_params.Count > 3) { double.TryParse(_params[3], out ridgeLength); }
+                        if (_params.Count > 4) { double.TryParse(_params[4], out ridgeWidth); }
+                        if (_params.Count > 5) { double.TryParse(_params[5], out ridgeDrop); }
+                        Say(RidgeScan.Run(target, ridgeLength, ridgeWidth, ridgeDrop));
+                    }
                     else if (planVerb == "road")
                     {
                         Say(RoadPlanner.Plan(target));
