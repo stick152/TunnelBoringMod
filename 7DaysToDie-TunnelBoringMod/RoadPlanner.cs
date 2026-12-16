@@ -94,6 +94,8 @@ namespace TunnelBoringMod
 
             line.Add(new RoadPoint(plan.End.x, 0, plan.End.z));
             var ground = new List<double>();
+            int loadedSamples = 0, surveySamples = 0, bothSamples = 0;
+            double biasSum = 0;
             const double Spacing = 4;
             for (var i = 1; i < line.Count; i++)
             {
@@ -104,11 +106,36 @@ namespace TunnelBoringMod
                 for (var k = (i == 1 ? 0 : 1); k <= n; k++)
                 {
                     var t = k / (double)n;
-                    ground.Add(Survey.GroundHeight(world, (float)(a.X + (b.X - a.X) * t), (float)(a.Z + (b.Z - a.Z) * t)));
+                    var sx = (float)(a.X + (b.X - a.X) * t);
+                    var sz = (float)(a.Z + (b.Z - a.Z) * t);
+                    ground.Add(Survey.GroundHeight(world, sx, sz));
+                    var bx = UnityEngine.Mathf.FloorToInt(sx);
+                    var bz = UnityEngine.Mathf.FloorToInt(sz);
+                    int sh;
+                    if (world.GetChunkFromWorldPos(new Vector3i(bx, 64, bz)) != null)
+                    {
+                        loadedSamples++;
+                        if (Survey.GroundAt(bx, bz, out sh))
+                        {
+                            bothSamples++;
+                            biasSum += world.GetHeightAt(sx, sz) - sh;
+                        }
+                    }
+                    else
+                    {
+                        surveySamples++;
+                    }
                 }
             }
 
             var g = ground.ToArray();
+            double rough = 0;
+            for (var i = 1; i < g.Length; i++)
+            {
+                rough += Math.Abs(g[i] - g[i - 1]);
+            }
+
+            Tbm.Log.Out("Road ground: " + g.Length + " samples, " + loadedSamples + " from loaded chunks, " + surveySamples + " from the survey; where both exist the world is " + (bothSamples > 0 ? (biasSum / bothSamples).ToString("0.00") : "n/a") + " blocks above the survey's lowest of 8 x 8 (" + bothSamples + " pairs); mean step between samples " + (g.Length > 1 ? (rough / (g.Length - 1)).ToString("0.00") : "0") + " blocks.");
             var design = RoadMath.SolveProfile(g, Spacing, MaxGrade, MaxChange, 1, 1.5) ?? RoadMath.DesignProfile(g, Spacing, MaxGrade);
             double cut, fill;
             RoadMath.CutFill(g, design, Spacing, plan.Width > 0 ? plan.Width : 6, out cut, out fill);
