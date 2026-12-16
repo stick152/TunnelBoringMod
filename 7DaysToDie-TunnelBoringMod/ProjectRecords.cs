@@ -665,6 +665,30 @@ namespace TunnelBoringMod
             return ok;
         }
 
+        /// <summary>Replaces the vias of a leg with these, in order; false when the leg is built.</summary>
+        public static bool SetPlanVias(Plan plan, int leg, List<Vector3i> vias)
+        {
+            if (leg < 0 || leg >= plan.LegCount || plan.Chain.Legs[leg].IsBuilt)
+            {
+                return false;
+            }
+
+            var count = plan.Chain.Legs[leg].Vias.Count;
+            for (var i = count - 1; i >= 0; i--)
+            {
+                plan.Chain.DeleteVia(leg, i);
+            }
+
+            for (var i = 0; i < vias.Count; i++)
+            {
+                plan.Chain.InsertVia(leg, i, Pt(vias[i]));
+            }
+
+            dirty = true;
+            Save();
+            return true;
+        }
+
         /// <summary>Switches the plan's current leg to another mode (tunnel or runway), or says why not (null when it was done). Refused when the leg is built or dug, and for a runway when the plan has other legs, vias or an unsuitable length.</summary>
         public static string SetPlanMode(Plan plan, string mode)
         {
@@ -697,13 +721,14 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (!plan.Chain.SetMode(plan.CurrentLegIndex, mode, mode == ChainLeg.Runway ? Runway.DefaultWidth : 0f))
+            var width = mode == ChainLeg.Runway ? Runway.DefaultWidth : mode == ChainLeg.Road ? 6f : 0f;
+            if (!plan.Chain.SetMode(plan.CurrentLegIndex, mode, width))
             {
                 return "That leg is built.";
             }
 
             plan.Kind = mode;
-            plan.Width = mode == ChainLeg.Runway ? Runway.DefaultWidth : 0f;
+            plan.Width = width;
             dirty = true;
             Save();
             return null;

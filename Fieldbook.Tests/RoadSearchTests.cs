@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using TunnelBoringMod;
+using Xunit;
+
+public class RoadSearchTests
+{
+    private static RoadQuery Flat(int ex, int ez)
+    {
+        return new RoadQuery { StartX = 0, StartZ = 0, EndX = ex, EndZ = ez, Ground = (x, z) => 10.0 };
+    }
+
+    private static double Length(List<RoadPoint> path)
+    {
+        double len = 0;
+        for (var i = 1; i < path.Count; i++)
+        {
+            len += Math.Sqrt((path[i].X - path[i - 1].X) * (path[i].X - path[i - 1].X) + (path[i].Z - path[i - 1].Z) * (path[i].Z - path[i - 1].Z));
+        }
+
+        return len;
+    }
+
+    [Fact]
+    public void AcrossFlatGroundTheRoadIsNearlyStraight()
+    {
+        var r = RoadSearch.Find(Flat(400, 160));
+        Assert.Null(r.Failure);
+        var direct = Math.Sqrt(400 * 400 + 160 * 160);
+        Assert.True(r.Length < direct * 1.09, "length " + r.Length + " direct " + direct);
+        Assert.Equal(0, r.Path[0].X);
+        Assert.Equal(400, r.Path[r.Path.Count - 1].X);
+    }
+
+    [Fact]
+    public void ARoadGoesThroughTheGapInAWall()
+    {
+        var q = Flat(240, 0);
+        q.Extra = (x, z) => (x >= 112 && x <= 128 && Math.Abs(z - 40) > 16) ? double.PositiveInfinity : 0; // a wall across the way with a gap near z = 40
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        var cross = r.Path.FindAll(p => p.X >= 112 && p.X <= 128);
+        Assert.NotEmpty(cross);
+        Assert.All(cross, p => Assert.True(Math.Abs(p.Z - 40) <= 16));
+    }
+
+    [Fact]
+    public void ASteepRidgeIsCrossedWhereItIsLow()
+    {
+        var q = Flat(240, 0);
+        // a ridge 30 blocks high along x = 120 (slopes steeper than the limit), except a pass near z = -48 where it is only 4 high
+        q.Ground = (x, z) =>
+        {
+            var d = Math.Abs(x - 120);
+            if (d > 24) return 10.0;
+            var top = Math.Abs(z + 48) < 16 ? 4.0 : 30.0;
+            return 10.0 + top * (1 - d / 24.0);
+        };
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        var atRidge = r.Path.FindAll(p => Math.Abs(p.X - 120) < 6);
+        Assert.NotEmpty(atRidge);
+        Assert.True(atRidge[0].Z < -20, "crossed at z " + atRidge[0].Z);
+        Assert.Empty(RoadMath.Check(r.Path, 0.12 * 1.7, 0));
+    }
+
+    [Fact]
+    public void UnknownGroundAtTheEndsFailsPlainly()
+    {
+        var q = Flat(200, 0);
+        q.Ground = (x, z) => x > 100 ? double.NaN : 10.0;
+        var r = RoadSearch.Find(q);
+        Assert.NotNull(r.Failure);
+        Assert.Contains("not known", r.Failure);
+    }
+
+    [Fact]
+    public void NoWayThroughIsReported()
+    {
+        var q = Flat(240, 0);
+        q.Extra = (x, z) => (x >= 112 && x <= 128) ? double.PositiveInfinity : 0; // a wall with no gap, wider than the search window
+        q.MarginCells = 2;
+        var r = RoadSearch.Find(q);
+        Assert.NotNull(r.Failure);
+    }
+
+    [Fact]
+    public void TurnsAreSpacedSoCornersCanBeRounded()
+    {
+        var q = Flat(400, 100);
+        q.MinRadius = 40;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        var gap = RoadSearch.TurnGap(40, 8);
+        // heading of each lattice step; between two changes there must be at least gap straight steps
+        var heads = new List<int>();
+        for (var i = 1; i < r.Path.Count; i++)
+        {
+            heads.Add(Math.Sign(r.Path[i].X - r.Path[i - 1].X) * 3 + Math.Sign(r.Path[i].Z - r.Path[i - 1].Z));
+        }
+
+        var last = -1000;
+        for (var i = 1; i < heads.Count; i++)
+        {
+            if (heads[i] != heads[i - 1])
+            {
+                Assert.True(i - last > gap, "turns at steps " + last + " and " + i + ", gap " + gap);
+                last = i;
+            }
+        }
+    }
+
+    [Fact]
+    public void SimplifyKeepsTheShapeWithinTolerance()
+    {
+        var path = new List<RoadPoint>();
+        for (var i = 0; i <= 10; i++) path.Add(new RoadPoint(i * 8, 0, 0));
+        for (var i = 1; i <= 10; i++) path.Add(new RoadPoint(80, 0, i * 8));
+        var s = RoadSearch.Simplify(path, 3);
+        Assert.Equal(3, s.Count);
+        Assert.Equal(80, s[1].X);
+        Assert.Equal(0, s[1].Z);
+    }
+
+    [Fact]
+    public void TurnGapGrowsWithTheRadius()
+    {
+        Assert.True(RoadSearch.TurnGap(60, 8) > RoadSearch.TurnGap(20, 8));
+        Assert.Equal(1, RoadSearch.TurnGap(1, 8));
+    }
+}

@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+
+namespace TunnelBoringMod
+{
+    /// <summary>What a road search is asked: from where to where, over what ground, within what limits. Game-free: the ground comes in as functions.</summary>
+    internal sealed class RoadQuery
+    {
+        public int StartX, StartZ, EndX, EndZ;
+        public int Step = 8;                 // lattice spacing in blocks
+        public double MaxGrade = 0.12;       // rise over run a road may climb (the search allows 1.6 x this on the raw ground between lattice points: the build levels the bumps)
+        public double MinRadius = 30;        // tightest bend, blocks
+        public int MarginCells = 12;         // how far outside the box round START and END the search may wander
+        public Func<int, int, double> Ground;      // height of the ground at a column; NaN when not known
+        public Func<int, int, double> Extra;       // extra cost per metre at a column (0 none, 1 doubles it); infinity forbids the column; may be null
+    }
+
+    internal sealed class RoadResult
+    {
+        public List<RoadPoint> Path = new List<RoadPoint>();   // the lattice path, first point the START and last the END
+        public string Failure;                                  // why not, or null
+        public double Cost, Length;
+        public int Expanded;
+    }
+
+    /// <summary>
+    /// The surface route search for a road leg (Slice 4): least cost over a lattice of columns, eight headings, a turn of 45 degrees only after enough straight steps that the
+    /// corner can be rounded to the minimum radius, a cost for length, for the hazard on the way and for steepness, and ground steeper than the limit forbidden. The tunnel search
+    /// (RouteGrid) works the same way but also in depth, which a road does not have. Game-free, so it is unit-tested.
+    /// </summary>
+    internal static class RoadSearch
+    {
+        private static readonly int[] Dx = { 0, 1, 1, 1, 0, -1, -1, -1 };
+        private static readonly int[] Dz = { -1, -1, 0, 1, 1, 1, 0, -1 };
+
+        /// <summary>Lattice steps that must be straight between two 45 degree turns so that each corner can be rounded to this radius: a corner of 45 degrees cuts off 0.414 x radius of each side.</summary>
+        public static int TurnGap(double minRadius, int step)
+        {
+            return Math.Max(1, (int)Math.Ceiling(2 * 0.4142 * minRadius / step - 1e-9));
+        }
+
+        public static RoadResult Find(RoadQuery q)
+        {
+            var result = new RoadResult();
+            var step = Math.Max(2, q.Step);
+            var spanX = Math.Abs(q.EndX - q.StartX);
+            var spanZ = Math.Abs(q.EndZ - q.StartZ);
+            if (spanX + spanZ < step)
+            {
+                result.Failure = "START and END are on the same spot.";
+                return result;
+            }
+
+            // a window of at most about 250 x 250 lattice points: a longer road gets a wider lattice
+            while ((spanX / step + 2 * q.MarginCells + 1) > 250 || (spanZ / step + 2 * q.MarginCells + 1) > 250)
+            {
+                step *= 2;
+            }
+
+            var gap = TurnGap(q.MinRadius, step);
+            var minX = Math.Min(q.StartX, q.EndX) - q.MarginCells * step;
+            var minZ = Math.Min(q.StartZ, q.EndZ) - q.MarginCells * step;
+            var nx = (Math.Max(q.StartX, q.EndX) - minX) / step + q.MarginCells + 2;
+            var nz = (Math.Max(q.StartZ, q.EndZ) - minZ) / step + q.MarginCells + 2;
+            var sx = (int)Math.Round((q.StartX - minX) / (double)step);
+            var sz = (int)Math.Round((q.StartZ - minZ) / (double)step);
+            var gx = (int)Math.Round((q.EndX - minX) / (double)step);
+            var gz = (int)Math.Round((q.EndZ - minZ) / (double)step);
+
+            var heights = new double[nx * nz];
+            var known = new bool[nx * nz];
+            var extra = new double[nx * nz];
+            for (var iz = 0; iz < nz; iz++)
+            {
+                for (var ix = 0; ix < nx; ix++)
+                {
+                    var wx = minX + ix * step;
+                    var wz = minZ + iz * step;
+                    var h = q.Ground(wx, wz);
+                    var k = iz * nx + ix;
+                    known[k] = !double.IsNaN(h);
+                    heights[k] = known[k] ? h : 0;
+                    extra[k] = q.Extra == null ? 0 : q.Extra(wx, wz);
+                }
+            }
+
+            if (!known[sz * nx + sx] || !known[gz * nx + gx])
+            {
+                result.Failure = "The ground at the START or the END is not known: survey it first.";
+                return result;
+            }
+
+            var per = gap + 1;                      // 'since' runs 0..gap
+            var states = nx * nz * 8 * per;
+            var cost = new double[states];
+            var parent = new int[states];
+            for (var i = 0; i < states; i++)
+            {
+                cost[i] = double.MaxValue;
+                parent[i] = -1;
+            }
+
+            var heap = new Heap();
+            Func<int, int, double> heuristic = (ix, iz) => Math.Sqrt((double)(gx - ix) * (gx - ix) + (double)(gz - iz) * (gz - iz)) * step;
+            for (var h = 0; h < 8; h++)
+            {
+                var s = State(sx, sz, h, gap, nx, per);
+                cost[s] = 0;
+                heap.Push(heuristic(sx, sz), s);
+            }
+
+            var goal = -1;
+            var expanded = 0;
+            while (heap.Count > 0)
+            {
+                int cur;
+                double f;
+                heap.Pop(out f, out cur);
+                var since = cur % per;
+                var rest = cur / per;
+                var head = rest % 8;
+                rest /= 8;
+                var cx = rest % nx;
+                var cz = rest / nx;
+                if (f - heuristic(cx, cz) > cost[cur] + 1e-6)
+                {
+                    continue; // a stale entry
+                }
+
+                if (cx == gx && cz == gz)
+                {
+                    goal = cur;
+                    break;
+                }
+
+                expanded++;
+                for (var turn = -1; turn <= 1; turn++)
+                {
+                    if (turn != 0 && since < gap)
+                    {
+                        continue;
+                    }
+
+                    var nh = (head + turn + 8) % 8;
+                    var tx = cx + Dx[nh];
+                    var tz = cz + Dz[nh];
+                    if (tx < 0 || tz < 0 || tx >= nx || tz >= nz)
+                    {
+                        continue;
+                    }
+
+                    var ck = cz * nx + cx;
+                    var tk = tz * nx + tx;
+                    if (!known[tk] || double.IsPositiveInfinity(extra[tk]))
+                    {
+                        continue;
+                    }
+
+                    var len = step * (Dx[nh] != 0 && Dz[nh] != 0 ? 1.41421356 : 1.0);
+                    var grade = Math.Abs(heights[tk] - heights[ck]) / len;
+                    if (grade > q.MaxGrade * 1.6)
+                    {
+                        continue;
+                    }
+
+                    var ratio = grade / q.MaxGrade;
+                    var edge = len * (1 + (extra[ck] + extra[tk]) / 2) + len * 2 * ratio * ratio + (turn != 0 ? 0.5 * step : 0);
+                    var ns = State(tx, tz, nh, turn != 0 ? 0 : Math.Min(gap, since + 1), nx, per);
+                    var total = cost[cur] + edge;
+                    if (total < cost[ns])
+                    {
+                        cost[ns] = total;
+                        parent[ns] = cur;
+                        heap.Push(total + heuristic(tx, tz), ns);
+                    }
+                }
+            }
+
+            result.Expanded = expanded;
+            if (goal < 0)
+            {
+                result.Failure = "No road fits between the START and END within the grade limit (" + Math.Round(q.MaxGrade * 100) + " %) over the ground that is known.";
+                return result;
+            }
+
+            var cells = new List<int>();
+            for (var s = goal; s >= 0; s = parent[s])
+            {
+                cells.Add(s / (per * 8));
+            }
+
+            cells.Reverse();
+            foreach (var cell in cells)
+            {
+                var cx = cell % nx;
+                var cz = cell / nx;
+                result.Path.Add(new RoadPoint(minX + cx * step, heights[cell], minZ + cz * step));
+            }
+
+            // the ends are the real START and END, not the lattice points nearest them
+            result.Path[0] = new RoadPoint(q.StartX, result.Path[0].Y, q.StartZ);
+            result.Path[result.Path.Count - 1] = new RoadPoint(q.EndX, result.Path[result.Path.Count - 1].Y, q.EndZ);
+            result.Cost = cost[goal];
+            for (var i = 1; i < result.Path.Count; i++)
+            {
+                var a = result.Path[i - 1];
+                var b = result.Path[i];
+                result.Length += Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
+            }
+
+            return result;
+        }
+
+        private static int State(int ix, int iz, int heading, int since, int nx, int per)
+        {
+            return ((iz * nx + ix) * 8 + heading) * per + since;
+        }
+
+        /// <summary>Douglas-Peucker: the fewest points of a path that stay within this many blocks of it, seen from above. The first and last are kept.</summary>
+        public static List<RoadPoint> Simplify(IList<RoadPoint> path, double tolerance)
+        {
+            var keep = new bool[path.Count];
+            if (path.Count > 0)
+            {
+                keep[0] = keep[path.Count - 1] = true;
+                Reduce(path, 0, path.Count - 1, tolerance, keep);
+            }
+
+            var result = new List<RoadPoint>();
+            for (var i = 0; i < path.Count; i++)
+            {
+                if (keep[i])
+                {
+                    result.Add(path[i]);
+                }
+            }
+
+            return result;
+        }
+
+        private static void Reduce(IList<RoadPoint> p, int from, int to, double tol, bool[] keep)
+        {
+            if (to <= from + 1)
+            {
+                return;
+            }
+
+            var far = -1;
+            var best = tol;
+            var ax = p[from].X;
+            var az = p[from].Z;
+            var bx = p[to].X;
+            var bz = p[to].Z;
+            var len = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+            for (var i = from + 1; i < to; i++)
+            {
+                var d = len < 1e-9
+                    ? Math.Sqrt((p[i].X - ax) * (p[i].X - ax) + (p[i].Z - az) * (p[i].Z - az))
+                    : Math.Abs((bx - ax) * (az - p[i].Z) - (ax - p[i].X) * (bz - az)) / len;
+                if (d > best)
+                {
+                    best = d;
+                    far = i;
+                }
+            }
+
+            if (far >= 0)
+            {
+                keep[far] = true;
+                Reduce(p, from, far, tol, keep);
+                Reduce(p, far, to, tol, keep);
+            }
+        }
+
+        /// <summary>A binary min-heap of (priority, item): .NET Framework 4.8 has no PriorityQueue.</summary>
+        private sealed class Heap
+        {
+            private readonly List<double> keys = new List<double>();
+            private readonly List<int> items = new List<int>();
+
+            public int Count { get { return keys.Count; } }
+
+            public void Push(double key, int item)
+            {
+                keys.Add(key);
+                items.Add(item);
+                var i = keys.Count - 1;
+                while (i > 0)
+                {
+                    var p = (i - 1) / 2;
+                    if (keys[p] <= keys[i])
+                    {
+                        break;
+                    }
+
+                    Swap(i, p);
+                    i = p;
+                }
+            }
+
+            public void Pop(out double key, out int item)
+            {
+                key = keys[0];
+                item = items[0];
+                var last = keys.Count - 1;
+                keys[0] = keys[last];
+                items[0] = items[last];
+                keys.RemoveAt(last);
+                items.RemoveAt(last);
+                var i = 0;
+                while (true)
+                {
+                    var l = 2 * i + 1;
+                    var r = l + 1;
+                    var m = i;
+                    if (l < keys.Count && keys[l] < keys[m])
+                    {
+                        m = l;
+                    }
+
+                    if (r < keys.Count && keys[r] < keys[m])
+                    {
+                        m = r;
+                    }
+
+                    if (m == i)
+                    {
+                        break;
+                    }
+
+                    Swap(i, m);
+                    i = m;
+                }
+            }
+
+            private void Swap(int a, int b)
+            {
+                var k = keys[a];
+                keys[a] = keys[b];
+                keys[b] = k;
+                var t = items[a];
+                items[a] = items[b];
+                items[b] = t;
+            }
+        }
+    }
+}
