@@ -37,6 +37,12 @@ namespace Fieldbook
             previewClosedUntil = Time.time + 0.4f;
         }
 
+        /// <summary>The closed preview is on: the desktop backdrop turns nearly clear so the carried laptop shows through it.</summary>
+        public static bool PreviewingClosed
+        {
+            get { return Time.time < previewClosedUntil; }
+        }
+
         private static Transform held;
         private static Vector3 screenCentre, screenUp, screenNormal, baseBottom; // in the model's own space
         private static bool oriented;

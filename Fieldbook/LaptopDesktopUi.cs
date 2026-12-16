@@ -403,7 +403,7 @@ namespace Fieldbook
             var deskSprite = back != null ? back.ViewComponent as XUiV_Sprite : null;
             if (deskSprite != null)
             {
-                deskSprite.Color = LaptopDesktop.Off ? new Color32(0, 0, 0, 255) : new Color32(0, 160, 255, 255);
+                deskSprite.Color = LaptopDesktop.Off ? new Color32(0, 0, 0, 255) : new Color32(0, 160, 255, HeldLaptop.PreviewingClosed ? (byte)30 : (byte)255);
             }
             if (dragApp >= 0)
             {
