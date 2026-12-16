@@ -236,6 +236,7 @@ namespace TunnelBoringMod
         public struct DiscRead
         {
             public int X, Z, Radius;
+            public int Tier;      // the depth the station read at (1 basic, 2 deep)
             public ulong Time;
         }
 
@@ -512,11 +513,13 @@ namespace TunnelBoringMod
         private sealed class Summed
         {
             public int Version, Count, Tier, Columns, Total, Deep;
+            public double BasicFrac, DeepFrac;
             public readonly int[] Counts = new int[5];
             public readonly int[] Ore = new int[6];
         }
 
         private static readonly Dictionary<string, Summed> summed = new Dictionary<string, Summed>();
+        private static readonly Dictionary<string, Summed> lastSummed = new Dictionary<string, Summed>();
 
         /// <summary>What the survey holds of this plan's corridor: the shallowest depth read in it, and the columns read. The survey is of the ground, so any plan asks it about its own ground.</summary>
         public static bool Summary(Plan plan, out int tier, out int columns, out ulong time)
@@ -589,9 +592,61 @@ namespace TunnelBoringMod
                     }
                 }
 
+                s.BasicFrac = s.Total > 0 ? s.Columns / 256.0 / s.Total : 0;
+                s.DeepFrac = s.Total > 0 ? s.Deep / (double)s.Total : 0;
+                if (plan.IsSite)
+                {
+                    // a site is its disc: sample it every 4 m; a point is read when its chunk was, or a station's disc holds it
+                    var c0 = plan.Start;
+                    var rad = plan.SiteRadius;
+                    int samples = 0, readN = 0, deepN = 0;
+                    for (var dx = -rad; dx <= rad; dx += 4)
+                    {
+                        for (var dz = -rad; dz <= rad; dz += 4)
+                        {
+                            if (dx * dx + dz * dz > rad * rad)
+                            {
+                                continue;
+                            }
+
+                            samples++;
+                            var wx = c0.x + dx;
+                            var wz = c0.z + dz;
+                            var t = Covered.TierOf(Key(wx >> 4, wz >> 4));
+                            foreach (var d in Reads)
+                            {
+                                var ex = wx - d.X;
+                                var ez = wz - d.Z;
+                                if (ex * ex + ez * ez <= d.Radius * d.Radius)
+                                {
+                                    t = Math.Max(t, d.Tier);
+                                }
+                            }
+
+                            if (t > 0)
+                            {
+                                readN++;
+                                if (t >= 2)
+                                {
+                                    deepN++;
+                                }
+                            }
+                        }
+                    }
+
+                    if (samples > 0)
+                    {
+                        s.BasicFrac = readN / (double)samples;
+                        s.DeepFrac = deepN / (double)samples;
+                        s.Columns = readN * 16;
+                        s.Tier = readN == 0 ? 0 : deepN == readN ? 2 : 1;
+                    }
+                }
+
                 summed[key] = s;
             }
 
+            lastSummed[plan.Id] = s; // the entry for the plan as it is now (the cache may hold older ones for its earlier shapes)
             tier = s.Tier;
             columns = s.Columns;
             return columns > 0;
@@ -610,18 +665,14 @@ namespace TunnelBoringMod
             }
 
             Summed s;
-            foreach (var kv in summed)
+            if (!lastSummed.TryGetValue(plan.Id, out s))
             {
-                if (kv.Key.StartsWith(plan.Id + "|") && kv.Value.Version == Version)
-                {
-                    s = kv.Value;
-                    counts = s.Counts;
-                    ore = s.Ore;
-                    return true;
-                }
+                return false;
             }
 
-            return false;
+            counts = s.Counts;
+            ore = s.Ore;
+            return true;
         }
 
         /// <summary>The fractions of the plan's corridor (chunks) read at least basic, and read deep.</summary>
@@ -635,14 +686,11 @@ namespace TunnelBoringMod
                 return;
             }
 
-            foreach (var kv in summed)
+            Summed now;
+            if (lastSummed.TryGetValue(plan.Id, out now))
             {
-                if (kv.Key.StartsWith(plan.Id + "|") && kv.Value.Version == Version && kv.Value.Total > 0)
-                {
-                    basic = kv.Value.Columns / 256.0 / kv.Value.Total;
-                    deep = kv.Value.Deep / (double)kv.Value.Total;
-                    return;
-                }
+                basic = now.BasicFrac;
+                deep = now.DeepFrac;
             }
         }
 
@@ -962,7 +1010,7 @@ namespace TunnelBoringMod
             }
 
             Reads.RemoveAll(r => r.X == (int)Math.Floor(centre.x) && r.Z == (int)Math.Floor(centre.z));
-            Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Time = world.worldTime });
+            Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Tier = tier, Time = world.worldTime });
             CountAll();
             Version++;
             Save();
@@ -999,7 +1047,7 @@ namespace TunnelBoringMod
 
                 foreach (var r in Reads)
                 {
-                    sb.Append("R\t").Append(r.X).Append('\t').Append(r.Z).Append('\t').Append(r.Radius).Append('\t').Append(r.Time).Append('\n');
+                    sb.Append("R\t").Append(r.X).Append('\t').Append(r.Z).Append('\t').Append(r.Radius).Append('\t').Append(r.Time).Append('\t').Append(r.Tier).Append('\n');
                 }
 
                 foreach (var key in Rolled)
@@ -1112,7 +1160,7 @@ namespace TunnelBoringMod
                     var rx = int.Parse(f[1]);
                     var rz = int.Parse(f[2]);
                     Reads.RemoveAll(r => r.X == rx && r.Z == rz);
-                    Reads.Add(new DiscRead { X = rx, Z = rz, Radius = int.Parse(f[3]), Time = ulong.Parse(f[4]) });
+                    Reads.Add(new DiscRead { X = rx, Z = rz, Radius = int.Parse(f[3]), Time = ulong.Parse(f[4]), Tier = f.Length >= 6 ? int.Parse(f[5]) : Math.Max(1, fileTier) });
                 }
                 else if (f[0] == "T" && f.Length >= 2)
                 {
