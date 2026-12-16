@@ -284,9 +284,8 @@ namespace TunnelBoringMod
             }
 
             interest.Clear();
-            foreach (var lo in RunwayLayouts.List())
+            foreach (var r in Sites())
             {
-                var r = Check(lo.X0, lo.Z0, lo.X1, lo.Z1, lo.Width, 1.5f);
                 foreach (var set in r.Chunks.Values)
                 {
                     interest.UnionWith(set);
@@ -504,13 +503,37 @@ namespace TunnelBoringMod
             return r;
         }
 
-        /// <summary>The blockers to mark: those of every runway laid out and not built, and of the strip being placed.</summary>
+        /// <summary>The check of a built strip (its start to its far end).</summary>
+        internal static Report Check(Runway.RunwayInfo rw, float maxAge = 1.5f)
+        {
+            var h = rw.Heading * Mathf.Deg2Rad;
+            return Check(rw.X, rw.Z, rw.X + Mathf.Sin(h) * rw.Length, rw.Z + Mathf.Cos(h) * rw.Length, rw.Width, maxAge);
+        }
+
+        /// <summary>The reports of every runway: laid out and not built, and built.</summary>
+        private static List<Report> Sites()
+        {
+            var list = new List<Report>();
+            foreach (var lo in RunwayLayouts.List())
+            {
+                list.Add(Check(lo.X0, lo.Z0, lo.X1, lo.Z1, lo.Width, 1.5f));
+            }
+
+            foreach (var rw in Runway.List())
+            {
+                list.Add(Check(rw));
+            }
+
+            return list;
+        }
+
+        /// <summary>The blockers to mark: those of every runway (laid out or built), and of the strip being placed.</summary>
         public static List<SiteMath.Blocker> MarkedBlockers()
         {
             var list = new List<SiteMath.Blocker>();
-            foreach (var lo in RunwayLayouts.List())
+            foreach (var r in Sites())
             {
-                list.AddRange(Check(lo.X0, lo.Z0, lo.X1, lo.Z1, lo.Width, 1.5f).Blockers);
+                list.AddRange(r.Blockers);
             }
 
             if (placingReport != null && Time.realtimeSinceStartup < placingUntil)

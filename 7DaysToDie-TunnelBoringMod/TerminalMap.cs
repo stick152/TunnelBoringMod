@@ -2301,6 +2301,11 @@ namespace TunnelBoringMod
             // a runway: the paved strip in grey (green for the home airport), a bright dot at its start end
             foreach (var rw in Runway.List())
             {
+                DrawSite(RunwaySite.Check(rw), ox, oz);
+            }
+
+            foreach (var rw in Runway.List())
+            {
                 var rr = rw.Heading * Mathf.Deg2Rad;
                 float ax = Mathf.Sin(rr), az = Mathf.Cos(rr);
                 var paint = rw.Home ? new Color32(110, 220, 130, 255) : new Color32(190, 190, 200, 255);
