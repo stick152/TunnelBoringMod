@@ -413,6 +413,11 @@ namespace TunnelBoringMod
                         {
                             Say(Tender.SetCrate(flyer) ?? "That crate is the drop-off.");
                         }
+                        else if (tenderVerb == "vehicle")
+                        {
+                            var arg = _params.Count > 3 ? _params[3].ToLowerInvariant() : "";
+                            Say(arg == "clear" || arg == "none" ? Tender.ClearVehicle() : Tender.SetVehicle(flyer));
+                        }
                         else if (tenderVerb == "full")
                         {
                             int pct;

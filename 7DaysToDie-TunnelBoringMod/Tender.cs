@@ -47,6 +47,7 @@ namespace TunnelBoringMod
 
         private static EntityDrone drone;
         private static EntityVehicle carrier;
+        private static int chosenId;            // a vehicle the player picked (tbm drone tender vehicle); 0 = the carrier with the newest recorded route
         private static EntityPlayer owner;      // whose recipes decide which bundles the drone may pack
         private static ChunkManager.ChunkObserver observer;
         private static List<Vector3> route;
@@ -108,9 +109,68 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>A vehicle with no recorded tunnel line (not a bore carrier): the drone flies straight to it and takes everything, and it keeps nothing back for a machine.</summary>
+        private static bool Plain()
+        {
+            List<Vector3> list;
+            return !Crumbs.TryGetValue(carrier.entityId, out list) || list.Count < 2;
+        }
+
+        /// <summary>The vehicle the player looks at (within 20 m, closest to the line of sight), else the nearest within 6 m, becomes the one the tender serves. Its storage then works like the carrier's.</summary>
+        public static string SetVehicle(EntityPlayerLocal who)
+        {
+            if (who == null)
+            {
+                return "No player.";
+            }
+
+            var world = GameManager.Instance.World;
+            var look = who.cameraTransform != null ? who.cameraTransform.forward : who.GetLookVector();
+            EntityVehicle best = null;
+            var bestDot = 0.97f;
+            EntityVehicle near = null;
+            foreach (var e in world.Entities.list)
+            {
+                var v = e as EntityVehicle;
+                if (v == null || v.IsDead() || v.bag == null)
+                {
+                    continue;
+                }
+
+                var d = v.position - who.position;
+                if (d.magnitude <= 6f && (near == null || d.sqrMagnitude < (near.position - who.position).sqrMagnitude))
+                {
+                    near = v;
+                }
+
+                var to = (v.position + Vector3.up - who.getHeadPosition());
+                if (to.magnitude <= 20f && Vector3.Dot(to.normalized, look.normalized) > bestDot)
+                {
+                    bestDot = Vector3.Dot(to.normalized, look.normalized);
+                    best = v;
+                }
+            }
+
+            var pick = best ?? near;
+            if (pick == null)
+            {
+                return "No vehicle with storage in sight (look at it within 20 m, or stand within 6 m).";
+            }
+
+            chosenId = pick.entityId;
+            return "Tender vehicle: " + pick.EntityName + " " + pick.entityId + " (" + pick.bag.ItemGrid.Length + " slots). Set the crate and start: tbm drone tender";
+        }
+
+        public static string ClearVehicle()
+        {
+            chosenId = 0;
+            return "Tender vehicle cleared: the carrier with the newest recorded route is used.";
+        }
+
         public static string Status()
         {
             var s = Active ? "A tender run is on (" + phase + ", waypoint " + next + " of " + (route != null ? route.Count : 0) + ", " + trips + " trips, " + stacks + " stacks moved). " : "No tender run. ";
+            s += chosenId != 0 ? "Chosen vehicle " + chosenId + ". " : "";
             s += hasCrate ? "Crate at " + crate + ". " : "No crate set (aim at one, tbm drone tender crate). ";
             s += "Lining reserve " + Reserve + ", sets off at " + FullPercent + "% full" + (carrier != null && carrier.bag != null ? " (carrier now " + Percent() + "%)" : "") + ". ";
             foreach (var kv in Crumbs)
@@ -181,10 +241,19 @@ namespace TunnelBoringMod
             }
 
             EntityVehicle best = null;
+            if (chosenId != 0)
+            {
+                best = world.GetEntity(chosenId) as EntityVehicle;
+                if (best == null || best.IsDead() || best.bag == null)
+                {
+                    return "The chosen vehicle is gone (tbm drone tender vehicle clear, or choose another).";
+                }
+            }
+
             foreach (var kv in Crumbs)
             {
                 var v = world.GetEntity(kv.Key) as EntityVehicle;
-                if (v != null && kv.Value.Count >= 2 && (best == null || (v.position - who.position).sqrMagnitude < (best.position - who.position).sqrMagnitude))
+                if (chosenId == 0 && v != null && kv.Value.Count >= 2 && (best == null || (v.position - who.position).sqrMagnitude < (best.position - who.position).sqrMagnitude))
                 {
                     best = v;
                 }
@@ -192,7 +261,7 @@ namespace TunnelBoringMod
 
             if (best == null)
             {
-                return "No carrier route recorded yet. Crumbs are laid only while a carrier digs, in this session: start a bore first.";
+                return "No carrier route recorded yet. Crumbs are laid only while a carrier digs, in this session: start a bore first, or pick a vehicle (tbm drone tender vehicle).";
             }
 
             drone = d;
@@ -227,7 +296,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Tbm.Log.Out($"Tender: drone {drone.entityId} at {drone.position}, carrier {carrier.entityId} at {carrier.position}, crate {crate}, lining reserve {Reserve}, first leg {phase} with {route.Count} waypoints");
+            Tbm.Log.Out($"Tender: drone {drone.entityId} at {drone.position}, {(Plain() ? "plain vehicle" : "carrier")} {carrier.entityId} at {carrier.position}, crate {crate}, lining reserve {Reserve}, first leg {phase} with {route.Count} waypoints");
             return null;
         }
 
@@ -271,6 +340,15 @@ namespace TunnelBoringMod
         /// <summary>The leg's waypoints: out joins the carrier's line at the crumb nearest the drone and follows it to the carrier; back follows it from the carrier's end to the crumb nearest the crate.</summary>
         private static void BuildRoute(bool toCarrier)
         {
+            if (Plain())
+            {
+                // no tunnel line: straight there (the drone is in no-clip, so terrain does not stop it)
+                route = new List<Vector3> { toCarrier ? carrier.position : CratePoint() };
+                crumbsUsed = 0;
+                next = 0;
+                return;
+            }
+
             var crumbs = Crumbs[carrier.entityId];
             if (toCarrier)
             {
@@ -378,7 +456,11 @@ namespace TunnelBoringMod
             }
             else
             {
-                if (phase == Phase.ToCarrier)
+                if (phase == Phase.ToCarrier && Plain())
+                {
+                    route[route.Count - 1] = carrier.position; // a driven vehicle moves: aim at where it is now
+                }
+                else if (phase == Phase.ToCarrier)
                 {
                     // the carrier digs on while the drone flies: follow the newer crumbs, and aim the last waypoint at the machine itself
                     var crumbs = Crumbs[carrier.entityId];
@@ -479,13 +561,13 @@ namespace TunnelBoringMod
             for (var i = 0; i < grid.Length; i++)
             {
                 var s = grid[i];
-                if (s == null || s.IsEmpty() || !(IsSupply(s) || IsStock(s)))
+                if (s == null || s.IsEmpty() || grid.IsSlotLocked(i) || !(IsSupply(s) || IsStock(s)))
                 {
                     continue;
                 }
 
                 var label = s.count + " x " + s.itemValue.ItemClass.GetItemName();
-                if (carrier.bag.AddItem(s.Clone()))
+                if (Put(carrier.bag.ItemGrid, s.Clone()))
                 {
                     drone.bag.SetSlot(i, ItemStack.Empty.Clone());
                     moved++;
@@ -533,6 +615,11 @@ namespace TunnelBoringMod
         /// <summary>Lining stock (cobblestones, clay, small rocks, concrete mix, or a bundle of them). The drone carries it out as a load, but what is in its bag when it sits idle at the crate was put there by the player, for the carrier.</summary>
         private static bool IsStock(ItemStack s)
         {
+            if (Plain())
+            {
+                return false;
+            }
+
             var cls = s.itemValue.ItemClass;
             if (cls == null)
             {
@@ -556,7 +643,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < grid.Length; i++)
             {
                 var s = grid[i];
-                if (s != null && !s.IsEmpty() && !IsSupply(s) && !IsStock(s))
+                if (s != null && !s.IsEmpty() && !grid.IsSlotLocked(i) && !IsSupply(s) && !IsStock(s))
                 {
                     return true;
                 }
@@ -571,7 +658,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < grid.Length; i++)
             {
                 var s = grid[i];
-                if (s != null && !s.IsEmpty() && (IsSupply(s) || IsStock(s)))
+                if (s != null && !s.IsEmpty() && !grid.IsSlotLocked(i) && (IsSupply(s) || IsStock(s)))
                 {
                     return true;
                 }
@@ -588,9 +675,9 @@ namespace TunnelBoringMod
             for (var i = 0; i < grid.Length; i++)
             {
                 var s = grid[i];
-                if (s == null || s.IsEmpty())
+                if (s == null || s.IsEmpty() || grid.IsSlotLocked(i))
                 {
-                    continue;
+                    continue; // a locked slot is the player's: left alone
                 }
 
                 var n = Takeable(s);
@@ -602,7 +689,7 @@ namespace TunnelBoringMod
                 var part = new ItemStack(s.itemValue.Clone(), n);
                 var itemName = s.itemValue.ItemClass.GetItemName(); // before the slot is cleared: a cleared stack has no item class
                 var label = n + " x " + itemName;
-                var fitted = drone.bag.AddItem(part);
+                var fitted = Put(drone.bag.ItemGrid, part);
                 var added = fitted ? n : Mathf.Max(0, n - part.count);
                 if (added > 0)
                 {
@@ -742,7 +829,7 @@ namespace TunnelBoringMod
                     for (var i = 0; i < grid.Length && !found; i++)
                     {
                         int u;
-                        found = !grid[i].IsEmpty() && RawName(grid[i], out u) == item;
+                        found = !grid[i].IsEmpty() && !grid.IsSlotLocked(i) && RawName(grid[i], out u) == item;
                     }
 
                     covered = ordered ? covered || found : covered && found;
@@ -778,14 +865,14 @@ namespace TunnelBoringMod
                     {
                         var s = grid[i];
                         int u;
-                        if (s.IsEmpty() || RawName(s, out u) != item)
+                        if (s.IsEmpty() || grid.IsSlotLocked(i) || RawName(s, out u) != item)
                         {
                             continue;
                         }
 
                         var n = Mathf.Min(s.count, Mathf.Max(1, want / u));
                         var part = new ItemStack(s.itemValue.Clone(), n);
-                        if (!drone.bag.AddItem(part))
+                        if (!Put(drone.bag.ItemGrid, part))
                         {
                             Tbm.Log.Out("Tender: the drone's storage is full, took no more " + item);
                             full = true;
@@ -837,7 +924,21 @@ namespace TunnelBoringMod
         private static int Percent()
         {
             var grid = carrier.bag.ItemGrid;
-            return grid.Length == 0 ? 0 : carrier.bag.GetUsedSlotCount() * 100 / grid.Length;
+            if (grid.Length == 0)
+            {
+                return 0;
+            }
+
+            var used = 0;
+            for (var i = 0; i < grid.Length; i++)
+            {
+                if (!grid[i].IsEmpty() || grid.IsSlotLocked(i))
+                {
+                    used++; // a locked empty slot cannot be filled, so it counts as taken
+                }
+            }
+
+            return used * 100 / grid.Length;
         }
 
         /// <summary>Lining stone piling up: a bundled stack of stone takes one slot, so slots alone never show it. True when the stone above the reserve would fill at least FullPercent of the drone's storage (counted in stacks of the raw item) and is at least 1000.</summary>
@@ -867,6 +968,11 @@ namespace TunnelBoringMod
         /// <summary>The carrier's storage is full enough and holds something the drone may take.</summary>
         private static bool Ready()
         {
+            if (Locked())
+            {
+                return false;
+            }
+
             if (Percent() < FullPercent && !HasSurplus())
             {
                 return false;
@@ -876,7 +982,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < grid.Length; i++)
             {
                 var s = grid[i];
-                if (s != null && !s.IsEmpty() && Takeable(s) > 0)
+                if (s != null && !s.IsEmpty() && !grid.IsSlotLocked(i) && Takeable(s) > 0)
                 {
                     return true;
                 }
@@ -885,8 +991,49 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>Like ItemStackGrid.AddItem (whole stack or nothing; merges into a stack with room, else the first empty slot), but never touches a slot the player has locked. True if it went in.</summary>
+        private static bool Put(ItemStackGrid grid, ItemStack add)
+        {
+            if (!add.CanMoveTo(grid.StackLocation))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < grid.Length; i++)
+            {
+                if (!grid.IsSlotLocked(i) && grid[i].CanStackWith(add))
+                {
+                    grid[i].count += add.count;
+                    add.count = 0;
+                    return true;
+                }
+            }
+
+            for (var i = 0; i < grid.Length; i++)
+            {
+                if (!grid.IsSlotLocked(i) && grid[i].IsEmpty())
+                {
+                    grid[i].Set(add.itemValue.Clone(), add.count);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The vehicle's storage is open in a player's window (or the vehicle is being collected): leave it alone.</summary>
+        private static bool Locked()
+        {
+            return LockManager.Instance != null && LockManager.Instance.IsLockedServer(carrier, 0);
+        }
+
         private static bool IsHeld(string name)
         {
+            if (Plain())
+            {
+                return false; // not a machine: nothing is kept back
+            }
+
             return Array.IndexOf(Held, name) >= 0 || name.StartsWith("ladder") || name.StartsWith("tbm") || BoringJobs.IsHatchName(name);
         }
 
@@ -915,7 +1062,7 @@ namespace TunnelBoringMod
                 return 0;
             }
 
-            if (Array.IndexOf(ReserveItems, rawName) < 0)
+            if (Plain() || Array.IndexOf(ReserveItems, rawName) < 0)
             {
                 return s.count;
             }
@@ -953,7 +1100,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < from.Length; i++)
             {
                 var s = from[i];
-                if (s == null || s.IsEmpty())
+                if (s == null || s.IsEmpty() || from.IsSlotLocked(i))
                 {
                     continue;
                 }
@@ -964,7 +1111,7 @@ namespace TunnelBoringMod
                 }
 
                 var label = s.count + " x " + s.itemValue.ItemClass.GetItemName();
-                if (storage.ItemGrid.AddItem(s.Clone()) >= 0)
+                if (Put(storage.ItemGrid, s.Clone()))
                 {
                     drone.bag.SetSlot(i, ItemStack.Empty.Clone());
                     stacks++;
