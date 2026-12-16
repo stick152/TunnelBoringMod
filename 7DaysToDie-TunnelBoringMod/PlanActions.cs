@@ -248,6 +248,18 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (plan.IsRunway)
+            {
+                // a runway has no route: the button looks through the plan's survey area for the best strips of its own size
+                var dx = plan.End.x - plan.Start.x;
+                var dz = plan.End.z - plan.Start.z;
+                var len = Math.Sqrt((double)dx * dx + (double)dz * dz);
+                var text = RidgeScan.Run(plan, len >= 60 && len <= 400 ? Math.Round(len) : 120, plan.Width > 0f ? plan.Width : Runway.DefaultWidth, 2);
+                var nl = text.IndexOf('\n');
+                GameManager.ShowTooltip(player, RidgeScan.Sites.Count > 0 ? RidgeScan.Sites.Count + " runway sites shown on the map, best first. Hover one for its numbers." : (nl > 0 ? text.Substring(0, nl) : text));
+                return;
+            }
+
             if (plan.Kind == ChainLeg.Road)
             {
                 RoutePreview.Clear();

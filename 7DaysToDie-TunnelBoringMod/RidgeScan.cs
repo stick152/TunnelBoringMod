@@ -8,7 +8,15 @@ namespace TunnelBoringMod
     /// water and structure columns as no-go. A first cut: wind and approach lanes are not counted.</summary>
     internal static class RidgeScan
     {
-        public const int MaxCells = 4000000; // search area limit, square metres / 256 grid cells x headings stays quick
+        /// <summary>The sites the last search found, shown on the terminal map while their plan is selected.</summary>
+        public static readonly List<RidgeSite> Sites = new List<RidgeSite>();
+        public static string SitesPlanId = "";
+
+        public static void Clear()
+        {
+            Sites.Clear();
+            SitesPlanId = "";
+        }
 
         public static string Run(Plan plan, double length, double width, double minDrop)
         {
@@ -61,6 +69,9 @@ namespace TunnelBoringMod
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var sites = RidgeFinder.Find(q);
+            Sites.Clear();
+            Sites.AddRange(sites);
+            SitesPlanId = plan.Id;
             var sb = new StringBuilder();
             sb.Append("Runway sites in " + plan.Name + "'s survey area (" + (maxX - minX) + " x " + (maxZ - minZ) + " m, ground bias " + bias.ToString("0.0") + ", a " + length + " x " + width + " m strip, ridge at least "
                 + q.MinDrop + " m above the ground 16 and 32 m to each side, grade up to " + (q.MaxGrade * 100) + " %), " + sw.ElapsedMilliseconds + " ms:");

@@ -268,6 +268,7 @@ namespace TunnelBoringMod
         /// <summary>The plan's shape changed: what was worked out for the old shape (the routes on show) goes. The survey stays: it is of the ground.</summary>
         private void ShapeChanged(Plan p, bool forgetSurvey)
         {
+            RidgeScan.Clear();
             if (RoutePreview.Proposal)
             {
                 RoutePreview.Clear();
@@ -695,9 +696,10 @@ namespace TunnelBoringMod
             Set(deleteBtn, plan != null, "DELETE", "Delete the selected plan with its survey and routes.", "There is no plan to delete.");
             Set(planPrevBtn, plans > 1, null, "Select the previous plan.", onlyOne);
             Set(planNextBtn, plans > 1, null, "Select the next plan.", onlyOne);
-            Set(proposeBtn, ready && !started && placing == 0 && !runway, alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
-                "Work out the fastest, safest, level and richest routes between the START and the END.",
-                placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : runway ? "A runway has no route: walk its outline, then right click it and choose Build it." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
+            var builtStrip = runway && plan.Status == "built";
+            Set(proposeBtn, ready && !started && placing == 0 && !builtStrip, runway ? "FIND SITES" : alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
+                runway ? "Look through the survey area for the best strips of this runway's size: gentle along it, a crest running down it, little earth to move. They are drawn on the map." : "Work out the fastest, safest, level and richest routes between the START and the END.",
+                placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : builtStrip ? "A built runway has no sites to find: undo it first." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
             Set(routePrevBtn, alts > 1, null, "Show the previous route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             Set(routeNextBtn, alts > 1, null, "Show the next route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE", // once chosen, only a new PLAN ROUTE brings the choice back
@@ -2577,6 +2579,7 @@ namespace TunnelBoringMod
             }
 
             DrawLayouts(ox, oz);
+            DrawRunwaySites(ox, oz);
 
             // a runway: the paved strip in grey (green for the home airport), a bright dot at its start end
             foreach (var rw in Runway.List())
@@ -2808,6 +2811,56 @@ namespace TunnelBoringMod
         private const float AssetPx = 6f, DronePx = 8f; // how close the cursor has to be to an asset's icon, in map pixels (the icons are 9 and 13 wide, and can sit close together)
 
         /// <summary>The line for the asset (carrier, carrier not loaded, shaft digger, your drone) nearest the cursor within its icon, or null.</summary>
+        /// <summary>The strips the last search found for the selected plan: an amber outline at the paving width, the best brightest, a dot at the middle.</summary>
+        private void DrawRunwaySites(float ox, float oz)
+        {
+            var active = ProjectRecords.ActivePlan;
+            if (active == null || active.Id != RidgeScan.SitesPlanId)
+            {
+                return;
+            }
+
+            for (var k = RidgeScan.Sites.Count - 1; k >= 0; k--)
+            {
+                var s = RidgeScan.Sites[k];
+                var fade = Mathf.Lerp(255f, 120f, RidgeScan.Sites.Count > 1 ? (float)k / (RidgeScan.Sites.Count - 1) : 0f);
+                var c = new Color32((byte)fade, (byte)(fade * 0.7f), (byte)(fade * 0.15f), 255);
+                var hr = (float)s.Heading * Mathf.Deg2Rad;
+                float ux = Mathf.Sin(hr), uz = Mathf.Cos(hr), hl = (float)s.Length / 2f, hw = (float)s.Width / 2f;
+                float cx = (float)s.X, cz = (float)s.Z, lx = uz * hw, lz = -ux * hw;
+                Line(cx - ux * hl + lx, cz - uz * hl + lz, cx + ux * hl + lx, cz + uz * hl + lz, ox, oz, c, 0);
+                Line(cx - ux * hl - lx, cz - uz * hl - lz, cx + ux * hl - lx, cz + uz * hl - lz, ox, oz, c, 0);
+                Line(cx - ux * hl + lx, cz - uz * hl + lz, cx - ux * hl - lx, cz - uz * hl - lz, ox, oz, c, 0);
+                Line(cx + ux * hl + lx, cz + uz * hl + lz, cx + ux * hl - lx, cz + uz * hl - lz, ox, oz, c, 0);
+                Dot(cx, cz, ox, oz, c, k == 0 ? 4 : 3);
+            }
+        }
+
+        private string SiteHover(Vector2 at)
+        {
+            var active = ProjectRecords.ActivePlan;
+            if (active == null || active.Id != RidgeScan.SitesPlanId)
+            {
+                return null;
+            }
+
+            for (var k = 0; k < RidgeScan.Sites.Count; k++)
+            {
+                var s = RidgeScan.Sites[k];
+                var hr = (float)s.Heading * Mathf.Deg2Rad;
+                float ux = Mathf.Sin(hr), uz = Mathf.Cos(hr);
+                float rx = at.x - (float)s.X, rz = at.y - (float)s.Z;
+                var along = rx * ux + rz * uz;
+                var across = rx * uz - rz * ux;
+                if (Mathf.Abs(along) <= (float)s.Length / 2f && Mathf.Abs(across) <= (float)s.Width / 2f + 4f * scale)
+                {
+                    return "RUNWAY SITE " + (k + 1) + "   HEADING " + Mathf.RoundToInt((float)s.Heading) + "   " + Mathf.RoundToInt((float)s.Length) + " M   PAVED AT " + ((float)s.DesignY).ToString("0.0") + "   GRADE " + ((float)s.Grade * 100f).ToString("0.0") + " %   RIDGE " + ((float)s.Drop).ToString("0.0") + " M   CUT " + Mathf.RoundToInt((float)s.Cut) + "  FILL " + Mathf.RoundToInt((float)s.Fill) + " M3";
+                }
+            }
+
+            return null;
+        }
+
         private string AssetHover(Vector2 at, EntityPlayer me)
         {
             string text = null;
@@ -3036,7 +3089,7 @@ namespace TunnelBoringMod
                 cursorText = "X " + Mathf.RoundToInt(at.x) + "   Z " + Mathf.RoundToInt(at.y) + "   GROUND " + ground + "   " + away;
 
                 // an asset under the cursor (the nearest, measured in icon sizes): its state replaces the position line
-                var hoverAsset = AssetHover(at, me);
+                var hoverAsset = AssetHover(at, me) ?? SiteHover(at);
                 if (hoverAsset != null)
                 {
                     cursorText = hoverAsset;
