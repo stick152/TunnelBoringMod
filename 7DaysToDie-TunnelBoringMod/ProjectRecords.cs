@@ -628,6 +628,50 @@ namespace TunnelBoringMod
             return ok;
         }
 
+        /// <summary>Switches the plan's current leg to another mode (tunnel or runway), or says why not (null when it was done). Refused when the leg is built or dug, and for a runway when the plan has other legs, vias or an unsuitable length.</summary>
+        public static string SetPlanMode(Plan plan, string mode)
+        {
+            if (plan == null || !plan.HasEnd)
+            {
+                return "The plan needs an END first.";
+            }
+
+            if (plan.Kind == mode)
+            {
+                return plan.Name + " is a " + mode + " already.";
+            }
+
+            if (plan.Status == "built" || PlanActions.Started(plan))
+            {
+                return plan.Name + " is built or being dug: its mode cannot change now.";
+            }
+
+            if (mode == ChainLeg.Runway)
+            {
+                if (plan.LegCount > 1 || plan.LegVias.Count > 0)
+                {
+                    return "A runway is one straight leg: remove the other legs and the vias first.";
+                }
+
+                var problem = RunwayLayouts.Problem(plan.Start, plan.End);
+                if (problem != null)
+                {
+                    return problem;
+                }
+            }
+
+            if (!plan.Chain.SetMode(plan.CurrentLegIndex, mode, mode == ChainLeg.Runway ? Runway.DefaultWidth : 0f))
+            {
+                return "That leg is built.";
+            }
+
+            plan.Kind = mode;
+            plan.Width = mode == ChainLeg.Runway ? Runway.DefaultWidth : 0f;
+            dirty = true;
+            Save();
+            return null;
+        }
+
         /// <summary>Deletes a node (an end takes its leg, a middle one joins its two legs); false when a built leg ends there or it is the plan's only node.</summary>
         public static bool DeletePlanNode(Plan plan, int nodeId)
         {

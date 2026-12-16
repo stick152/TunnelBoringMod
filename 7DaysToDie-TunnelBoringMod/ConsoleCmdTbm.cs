@@ -668,9 +668,13 @@ namespace TunnelBoringMod
                     {
                         Say(ProjectRecords.DeletePlanNode(target, a1) ? "Node deleted." : "Could not delete it.");
                     }
+                    else if (planVerb == "mode" && _params.Count > 3 && (_params[3] == "tunnel" || _params[3] == "runway"))
+                    {
+                        Say(ProjectRecords.SetPlanMode(target, _params[3]) ?? target.Name + " is now a " + _params[3] + ".");
+                    }
                     else
                     {
-                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id>");
+                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway>");
                     }
 
                     return;

@@ -259,6 +259,12 @@ namespace TunnelBoringMod
             RefreshSide();
         }
 
+        /// <summary>What to do after a plan's shape changed, by its mode.</summary>
+        private static string Again(Plan p)
+        {
+            return p.IsRunway ? "Stand in its markers or fly the drone along it to read the new ground." : "PLAN ROUTE works out the routes again.";
+        }
+
         /// <summary>The plan's shape changed: what was worked out for the old shape (the routes on show) goes. The survey stays: it is of the ground.</summary>
         private void ShapeChanged(Plan p, bool forgetSurvey)
         {
@@ -1360,6 +1366,19 @@ namespace TunnelBoringMod
                     }
                 }
 
+                if (target.HasEnd && target.Status != "built" && !PlanActions.Started(target))
+                {
+                    var asMode = target.IsRunway ? ChainLeg.Tunnel : ChainLeg.Runway;
+                    AddItem("Use as " + (asMode == ChainLeg.Runway ? "a runway" : "a tunnel"), () =>
+                    {
+                        var why = ProjectRecords.SetPlanMode(target, asMode);
+                        note = why ?? name + " is now " + (asMode == ChainLeg.Runway ? "a runway: stand in its markers or fly the drone along it to read the ground." : "a tunnel: PLAN ROUTE works out the routes.");
+                        ShapeChanged(target, why == null);
+                        overlay = true;
+                        dirty = true;
+                    });
+                }
+
                 if (target.IsRunway)
                 {
                     if (target.Status == "built")
@@ -1620,7 +1639,7 @@ namespace TunnelBoringMod
                 RoutePreview.Clear();
             }
 
-            note = plan.Name + " " + (dragStart ? "START" : "END") + " moved. PLAN ROUTE works out the routes again.";
+            note = plan.Name + " " + (dragStart ? "START" : "END") + " moved. " + Again(plan);
             overlay = true;
         }
 
@@ -1732,7 +1751,7 @@ namespace TunnelBoringMod
             else if (placing == 6 && placePlan != null)
             {
                 var moved = ProjectRecords.MovePlanVia(placePlan, placeLeg, placeVia, at);
-                note = moved ? "Via moved. PLAN ROUTE works out the routes again." : "That leg is built; its vias cannot move.";
+                note = moved ? "Via moved. " + Again(placePlan) : "That leg is built; its vias cannot move.";
                 ShapeChanged(placePlan, moved);
                 placing = 0;
                 placePlan = null;
@@ -1761,7 +1780,7 @@ namespace TunnelBoringMod
                     RoutePreview.Clear();
                 }
 
-                note = placePlan.Name + " moved. PLAN ROUTE works out the routes again.";
+                note = placePlan.Name + " moved. " + Again(placePlan);
                 placing = 0;
                 placePlan = null;
                 overlay = true;
