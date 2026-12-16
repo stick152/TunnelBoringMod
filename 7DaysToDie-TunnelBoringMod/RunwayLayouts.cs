@@ -308,6 +308,14 @@ namespace TunnelBoringMod
                 return msg;
             }
 
+            var site = RunwaySite.Check(info.X0, info.Z0, info.X1, info.Z1, info.Width, 0f);
+            if (site.Problem != null)
+            {
+                var msg = p.Name + " cannot be built: " + site.Problem + " They are marked on the map and in the world. Move the runway or clear them (trees are not the problem; buildings, poles and signs are).";
+                Tbm.Log.Out("Runway build of " + p.Name + " refused: " + site.Problem);
+                return msg;
+            }
+
             Release();
             var spots = LayoutMath.Spots(info.X0, info.Z0, info.X1, info.Z1);
             for (var i = 0; i < spots.Count; i += 2)

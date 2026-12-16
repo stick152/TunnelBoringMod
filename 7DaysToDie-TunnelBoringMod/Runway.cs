@@ -559,6 +559,7 @@ namespace TunnelBoringMod
                 try
                 {
                     RunwayLayouts.Tick();
+                    RunwaySite.Tick();
                     SyncMarks();
                 }
                 catch (System.Exception e)

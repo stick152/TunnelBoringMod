@@ -48,5 +48,16 @@
 				<property name="text_type" value="Distance"/>
 			</onscreen_settings>
 		</nav_object_class>
+		<!-- a yellow exclamation mark over a thing that blocks a runway site (a building, pole, sign: it cannot be cleared); on the screen only -->
+		<nav_object_class name="tbmBlocker">
+			<onscreen_settings>
+				<property name="sprite_name" value="ui_game_symbol_quest"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="-1"/>
+				<property name="color" value="255,225,0,255"/>
+				<property name="has_pulse" value="true"/>
+				<property name="text_type" value="Distance"/>
+			</onscreen_settings>
+		</nav_object_class>
 	</append>
 </configs>

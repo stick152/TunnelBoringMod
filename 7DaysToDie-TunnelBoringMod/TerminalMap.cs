@@ -577,13 +577,14 @@ namespace TunnelBoringMod
                 overlay = true; // the line follows the cursor
                 if (placePlan.IsRunway)
                 {
-                    note = RunwayReadout(placePlan.Start, placeAt) + " Click to lay the runway out. Shift snaps, Backspace or right click cancels.";
+                    note = RunwayReadout(placePlan.Start, placeAt, placePlan.Width) + " Click to lay the runway out. Shift snaps, Backspace or right click cancels.";
                 }
             }
             else if ((placing == 3 || placing == 4) && placePlan != null && placePlan.IsRunway)
             {
                 placeAt = Aim(placing == 3 ? placePlan.End : placePlan.Start);
-                note = RunwayReadout(placing == 3 ? placeAt : placePlan.Start, placing == 3 ? placePlan.End : placeAt) + " Click to move it there.";
+                note = RunwayReadout(placing == 3 ? placeAt : placePlan.Start, placing == 3 ? placePlan.End : placeAt, placePlan.Width) + " Click to move it there.";
+                overlay = true;
             }
 
             if (MenuOpen && (TbmKey.BackspacePressed() || Input.GetKeyDown(KeyCode.Backspace) || Input.GetKeyDown(KeyCode.Escape)))
@@ -2242,6 +2243,14 @@ namespace TunnelBoringMod
                 Dot(ex, ez, ox, oz, edge, 3);
             }
 
+            if ((placing == 2 || placing == 3 || placing == 4) && placePlan != null && placePlan.IsRunway)
+            {
+                var from = placing == 3 ? placeAt : placePlan.Start;
+                var to = placing == 3 ? placePlan.End : placing == 4 ? placeAt : placeAt;
+                var pw = placePlan.Width > 0f ? placePlan.Width : Runway.DefaultWidth;
+                DrawSite(RunwaySite.Placing(from.x + 0.5f, from.z + 0.5f, to.x + 0.5f, to.z + 0.5f, pw), ox, oz);
+            }
+
             foreach (var e in world.Entities.list)
             {
                 var v = e as EntityVehicle;
@@ -2372,12 +2381,13 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The live read-out while placing or moving a runway's end: length, heading and how far outside 30 to 1000 m it is.</summary>
-        private static string RunwayReadout(Vector3i start, Vector3i end)
+        private static string RunwayReadout(Vector3i start, Vector3i end, float width = 0f)
         {
             float h, l;
             LayoutMath.Geometry(start.x + 0.5f, start.z + 0.5f, end.x + 0.5f, end.z + 0.5f, out h, out l);
             var lp = LayoutMath.LengthProblem(l);
-            return "Runway " + l.ToString("0") + " m, heading " + h.ToString("0") + (lp != null ? " (" + lp + ")" : "") + ".";
+            var site = RunwaySite.Placing(start.x + 0.5f, start.z + 0.5f, end.x + 0.5f, end.z + 0.5f, width > 0f ? width : Runway.DefaultWidth);
+            return "Runway " + l.ToString("0") + " m, heading " + h.ToString("0") + (lp != null ? " (" + lp + ")" : "") + ". " + (site.Problem ?? "Nothing in the way.") + " " + site.CoverageText;
         }
 
         private static readonly Color32 LayoutColour = new Color32(255, 190, 60, 255);
@@ -2405,10 +2415,73 @@ namespace TunnelBoringMod
             }
         }
 
+        private static readonly Color32 SiteBlocked = new Color32(255, 70, 70, 255);
+        private static readonly Color32 SiteYellow = new Color32(255, 225, 0, 255);
+
+        private static Color32 ZoneColour(SiteMath.Zone z)
+        {
+            switch (z)
+            {
+                case SiteMath.Zone.Strip: return new Color32(255, 255, 255, 255);
+                case SiteMath.Zone.Left:
+                case SiteMath.Zone.Right: return new Color32(120, 170, 235, 255);
+                default: return new Color32(90, 205, 200, 255);
+            }
+        }
+
+        /// <summary>The five zones of a runway site (the runway box, a box each side, a fan past each end): each outline is its zone's colour, red when something that cannot be cleared stands in it, dashed where nothing has been seen of the ground yet. Then a yellow exclamation mark on each blocking thing.</summary>
+        private void DrawSite(RunwaySite.Report rep, float ox, float oz)
+        {
+            foreach (var zone in SiteMath.All)
+            {
+                var pts = SiteMath.Outline(rep.Frame, zone);
+                var colour = rep.IsBlocked(zone) ? SiteBlocked : ZoneColour(zone);
+                var weight = rep.IsBlocked(zone) ? 1 : 0;
+                for (var i = 0; i < pts.Count; i++)
+                {
+                    var a = pts[i];
+                    var b = pts[(i + 1) % pts.Count];
+                    float dx = b[0] - a[0], dz = b[1] - a[1];
+                    var len = Mathf.Sqrt(dx * dx + dz * dz);
+                    var step = Mathf.Max(6f, len / 40f);
+                    for (var d = 0f; d < len; d += step)
+                    {
+                        var e = Mathf.Min(d + step, len);
+                        var mid = (d + e) / 2f;
+                        var open = rep.Unchecked.Contains(SiteMath.ChunkKey(a[0] + dx / len * mid, a[1] + dz / len * mid));
+                        Line(a[0] + dx / len * d, a[1] + dz / len * d, a[0] + dx / len * e, a[1] + dz / len * e, ox, oz, colour, weight, open);
+                    }
+                }
+            }
+
+            foreach (var b in rep.Blockers)
+            {
+                Blocker(b.X, b.Z, ox, oz);
+            }
+        }
+
+        /// <summary>A yellow square with a dark exclamation mark: something standing where the runway cannot be built.</summary>
+        private void Blocker(float wx, float wz, float ox, float oz)
+        {
+            Dot(wx, wz, ox, oz, SiteYellow, 5);
+            var dark = new Color32(30, 24, 0, 255);
+            for (var k = 0; k < 4; k++)
+            {
+                Dot(wx, wz + (k - 0.5f) * scale, ox, oz, dark, 0);
+            }
+
+            Dot(wx, wz - 3f * scale, ox, oz, dark, 0);
+        }
+
         private void DrawLayouts(float ox, float oz)
         {
             foreach (var lo in RunwayLayouts.List())
             {
+                if (!(placing >= 3 && placePlan != null && placePlan.Id == lo.Plan.Id))
+                {
+                    DrawSite(RunwaySite.Check(lo.X0, lo.Z0, lo.X1, lo.Z1, lo.Width, 1.5f), ox, oz);
+                }
+
                 var r = lo.Heading * Mathf.Deg2Rad;
                 float hw = lo.Width / 2f, rx = Mathf.Cos(r) * hw, rz = -Mathf.Sin(r) * hw;
                 float ax = lo.X0 - rx, az = lo.Z0 - rz, bx = lo.X0 + rx, bz = lo.Z0 + rz, cx = lo.X1 + rx, cz = lo.Z1 + rz, dx = lo.X1 - rx, dz = lo.Z1 - rz;
@@ -2507,6 +2580,16 @@ namespace TunnelBoringMod
                 {
                     best = d;
                     text = "BURIED CACHE   FOUND BY A PERFECT PLACEMENT, DIG DOWN ABOUT " + PlacementBonus.Depth + " M   Y " + c.y + metres(c.x + 0.5f, c.z + 0.5f);
+                }
+            }
+
+            foreach (var b in RunwaySite.MarkedBlockers())
+            {
+                var d = Vector2.Distance(new Vector2(b.X, b.Z), at) / scale;
+                if (d <= AssetPx && d < best)
+                {
+                    best = d;
+                    text = "BLOCKS THE RUNWAY   " + b.Name.ToUpper() + (b.Poi ? " (POI, FROM THE MAP)" : "") + "   " + Mathf.RoundToInt(b.Stand) + " M TALL   IN THE " + SiteMath.Name(b.Zone).ToUpper() + "   CANNOT BE CLEARED" + metres(b.X, b.Z);
                 }
             }
 
