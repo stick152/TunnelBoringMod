@@ -168,6 +168,28 @@ namespace TunnelBoringMod
             return s.ToString();
         }
 
+        /// <summary>The current leg's survey checklist: what its mode needs, what is read of it, and whether it is ready to build.</summary>
+        public static string SurveyChecklistText(Plan plan)
+        {
+            if (plan == null || !plan.HasEnd)
+            {
+                return "";
+            }
+
+            double basic, deep;
+            Survey.Fractions(plan, out basic, out deep);
+            var items = SurveySpec.For(plan.Kind, basic, deep);
+            var s = new StringBuilder("[ffc828]Needed for a " + plan.Kind + "[-]");
+            foreach (var i in items)
+            {
+                var col = i.Met ? "50e050" : i.Required ? "ff6a50" : "a0a0a0";
+                s.Append("\n[" + col + "]" + (i.Met ? "[x] " : "[ ] ") + i.Label + (i.Required ? "" : " (optional)") + "[-]  " + SurveySpec.Bar(i.Have, 10) + " " + Math.Round(100 * i.Have) + "%");
+            }
+
+            s.Append(SurveySpec.Ready(items) ? "\n[50e050]Survey is enough to build.[-]" : "\n[ff6a50]Survey more before building.[-]");
+            return s.ToString();
+        }
+
         private static void HazardLine(StringBuilder s, HazardKind k, int[] counts)
         {
             var c = Survey.ColorOf(k);

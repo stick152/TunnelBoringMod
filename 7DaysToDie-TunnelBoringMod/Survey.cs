@@ -498,7 +498,7 @@ namespace TunnelBoringMod
 
         private sealed class Summed
         {
-            public int Version, Count, Tier, Columns;
+            public int Version, Count, Tier, Columns, Total, Deep;
             public readonly int[] Counts = new int[5];
             public readonly int[] Ore = new int[6];
         }
@@ -526,6 +526,12 @@ namespace TunnelBoringMod
                 foreach (var c in ChunksOf(area))
                 {
                     var t = Covered.TierOf(Key(c.Key, c.Value));
+                    s.Total++;
+                    if (t >= 2)
+                    {
+                        s.Deep++;
+                    }
+
                     if (t > 0)
                     {
                         s.Columns += 256;
@@ -603,6 +609,28 @@ namespace TunnelBoringMod
             }
 
             return false;
+        }
+
+        /// <summary>The fractions of the plan's corridor (chunks) read at least basic, and read deep.</summary>
+        public static void Fractions(Plan plan, out double basic, out double deep)
+        {
+            basic = deep = 0;
+            int tier, columns;
+            ulong time;
+            if (!Summary(plan, out tier, out columns, out time))
+            {
+                return;
+            }
+
+            foreach (var kv in summed)
+            {
+                if (kv.Key.StartsWith(plan.Id + "|") && kv.Value.Version == Version && kv.Value.Total > 0)
+                {
+                    basic = kv.Value.Columns / 256.0 / kv.Value.Total;
+                    deep = kv.Value.Deep / (double)kv.Value.Total;
+                    return;
+                }
+            }
         }
 
         /// <summary>The survey holds something of this plan's ground.</summary>

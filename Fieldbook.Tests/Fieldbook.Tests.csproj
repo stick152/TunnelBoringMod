@@ -27,6 +27,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\FloorSmoothMath.cs" Link="FloorSmoothMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\PlanChain.cs" Link="PlanChain.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyCover.cs" Link="SurveyCover.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveySpec.cs" Link="SurveySpec.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

@@ -227,7 +227,8 @@ namespace TunnelBoringMod
             var card = MapShared.SurveyCardText();
             if (card.Length == 0)
             {
-                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY.";
+                var none = MapShared.SurveyChecklistText(ProjectRecords.ActivePlan);
+                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY." + (none.Length > 0 ? "\n\n" + none : "");
             }
 
             // the window is short: the three heading lines stay, the counts go two to a line (the ORE button names the filter)
@@ -250,7 +251,8 @@ namespace TunnelBoringMod
                 }
             }
 
-            return sb.ToString().TrimEnd('\n');
+            var check = MapShared.SurveyChecklistText(SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId) : ProjectRecords.ActivePlan);
+            return sb.ToString().TrimEnd('\n') + (check.Length > 0 ? "\n\n" + check : "");
         }
     }
 }
