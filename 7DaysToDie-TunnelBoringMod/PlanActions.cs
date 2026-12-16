@@ -195,7 +195,7 @@ namespace TunnelBoringMod
             }
 
             int chunks, missing;
-            Survey.Chunks(plan, out chunks, out missing);
+            Survey.Chunks(plan, tier, out chunks, out missing);
             var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
             var failed = local != null ? SurveyFlight.Start(local, plan, tier) : "Only the player at the map can fly a survey.";
             var gates = failed == null && SurveyFlight.Gyro && local != null && !plan.IsRunway ? GateMarkers.ForSurvey(local, plan) : null;
@@ -210,8 +210,6 @@ namespace TunnelBoringMod
             {
                 RoutePreview.Clear();
             }
-
-            Survey.Clear();
         }
 
         private static Vector3i OnGround(World world, Vector3i p)

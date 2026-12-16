@@ -521,7 +521,7 @@ namespace TunnelBoringMod
                 }
 
                 var st = Of(p);
-                if (Survey.Has && Survey.PlanId == p.Id)
+                if (Survey.Has && Survey.HasFor(p))
                 {
                     int h;
                     foreach (var key in st.Cells)

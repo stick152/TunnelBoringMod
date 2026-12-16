@@ -117,17 +117,23 @@ namespace TunnelBoringMod
                 return "";
             }
 
-            var s = new StringBuilder("[ffc828]Survey[-] " + Survey.PlanName + " (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
+            var s = new StringBuilder("[ffc828]Survey[-] the whole map (" + (Survey.Tier >= 2 ? "deep" : "basic") + ")");
             var age = Survey.AgeText();
             if (age.Length > 0)
             {
                 s.Append("\n" + age);
             }
 
-            s.Append("\n" + (Survey.Columns - Survey.Unreadable) + " of " + Survey.Columns + " columns read");
-            if (Survey.Unreadable > 0)
+            var plan = SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId) : ProjectRecords.ActivePlan;
+            if (plan != null && plan.HasEnd)
             {
-                s.Append(", " + (100 * Survey.Unreadable / Math.Max(1, Survey.Columns)) + "% not loaded");
+                int chunks, missing;
+                Survey.Chunks(plan, out chunks, out missing);
+                s.Append("\n" + plan.Name + ": " + (chunks - missing) * 256 + " of " + chunks * 256 + " columns read");
+            }
+            else
+            {
+                s.Append("\n" + Survey.Covered.Count * 256 + " columns read");
             }
 
             HazardLine(s, HazardKind.Void);

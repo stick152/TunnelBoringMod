@@ -122,15 +122,14 @@ namespace TunnelBoringMod
             host.Press("btnSurveyDelete", () =>
             {
                 var plan = ProjectRecords.ActivePlan;
-                if (plan == null || !Survey.HasFile(plan) && !(Survey.Has && Survey.PlanId == plan.Id))
+                if (plan == null || !Survey.HasFor(plan))
                 {
                     host.Say("Pick a survey first.");
                 }
-                else if (host.Confirmed("delSurvey" + plan.Id, "delete the survey of " + plan.Name))
+                else if (host.Confirmed("delSurvey" + plan.Id, "forget the survey along " + plan.Name + " (ground it shares with other plans goes too)"))
                 {
-                    Survey.Forget(plan);
-                    Survey.DropEarlier(plan.Id);
-                    host.Say("Survey of " + plan.Name + " deleted.");
+                    var forgotten = Survey.ForgetArea(plan);
+                    host.Say("Survey along " + plan.Name + " forgotten (" + forgotten + " chunks).");
                     ProjectsApp.RereadActive();
                     surveyRows.Refresh();
                     host.RefreshBindings();
@@ -139,7 +138,7 @@ namespace TunnelBoringMod
             host.Press("btnSurveyMap", () =>
             {
                 var plan = ProjectRecords.ActivePlan;
-                if (plan == null || !Survey.HasFile(plan) && !(Survey.Has && Survey.PlanId == plan.Id))
+                if (plan == null || !Survey.HasFor(plan))
                 {
                     host.Say("Pick a survey first.");
                     return;
@@ -193,17 +192,15 @@ namespace TunnelBoringMod
         {
             if (Survey.Has)
             {
-                var plan = ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId);
-                var name = plan != null ? plan.Name : "a plan";
                 var depth = Survey.Tier >= 2 ? "deep" : "basic";
-                all.Add(new LaptopItem { App = TbmApps.Surveys, Data = plan, Text = "[ffc828]Survey[-]  " + name + ", " + depth, Find = "survey " + name + " " + depth });
+                all.Add(new LaptopItem { App = TbmApps.Surveys, Data = ProjectRecords.ActivePlan, Text = "[ffc828]Survey[-]  the whole map, " + depth, Find = "survey map " + depth });
             }
         }
 
         /// <summary>The plans that have a survey (on file, or the one in memory).</summary>
         private static List<Plan> SurveyedPlans()
         {
-            return ProjectRecords.Plans.FindAll(p => Survey.HasFile(p) || Survey.Has && Survey.PlanId == p.Id);
+            return ProjectRecords.Plans.FindAll(p => Survey.HasFor(p) || SurveyFlight.Flying && Survey.PlanId == p.Id);
         }
 
         /// <summary>The rows of the Surveys app: one per surveyed plan, with how deep it is, how many columns and how old.</summary>
@@ -213,7 +210,7 @@ namespace TunnelBoringMod
             {
                 int tier, columns;
                 ulong time;
-                var info = Survey.Peek(p, out tier, out columns, out time)
+                var info = Survey.Summary(p, out tier, out columns, out time)
                     ? (tier >= 2 ? "deep" : "basic") + ", " + columns + " columns" + (time > 0 ? ", read day " + GameUtils.WorldTimeToDays(time) : "")
                     : "being read";
                 return new RowList.Row { Text = "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + info, Progress = -1f };

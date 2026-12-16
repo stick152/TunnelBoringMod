@@ -713,7 +713,7 @@ namespace TunnelBoringMod
                 }
 
                 var forPlan = s.PlanId == chainPlanId || (s.PlanId.Length == 0 && Survey.PlanId == chainPlanId);
-                if ((!s.Reading && s.Done && forPlan) || (!s.Reading && Survey.PlanId == chainPlanId && Survey.WasReadAt(s.Pos.x, s.Pos.z)))
+                if ((!s.Reading && s.Done && forPlan) || (!s.Reading && Survey.WasReadAt(s.Pos.x, s.Pos.z)))
                 {
                     gt.PassedAt = Time.time;
                     Tbm.Log.Out($"Gate reached: station read finished at {s.Pos.x} {s.Pos.z} for marker {gt.Index} of {chainTotal}");

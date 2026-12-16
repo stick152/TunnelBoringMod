@@ -131,8 +131,7 @@ namespace TunnelBoringMod
 
                 if (stop != null)
                 {
-                    Survey.Finish(p); // the survey was only begun: close it and put the earlier one back
-                    Survey.RestoreEarlier(p);
+                    Survey.Finish(p); // the survey was only begun: close it
                     return stop;
                 }
 
@@ -786,13 +785,9 @@ namespace TunnelBoringMod
                 ByGyro = false;
                 Survey.ReadUpTo(along + 8, 1e9);
                 var result = Survey.Finish(plan);
-                if (complete)
+                if (!complete)
                 {
-                    Survey.DropEarlier(plan.Id);
-                }
-                else if (Survey.RestoreEarlier(plan))
-                {
-                    result = "The survey on file before this flight is kept.";
+                    result += " What was read stays in the survey.";
                 }
 
                 if (observer != null)
@@ -826,13 +821,9 @@ namespace TunnelBoringMod
                 ByDrone = false;
                 Survey.ReadUpTo(along + 8, 1e9);
                 var summary = Survey.Finish(plan);
-                if (complete)
+                if (!complete)
                 {
-                    Survey.DropEarlier(plan.Id);
-                }
-                else if (Survey.RestoreEarlier(plan))
-                {
-                    summary = "The survey on file before this flight is kept.";
+                    summary += " What was read stays in the survey.";
                 }
 
                 // home while its chunks are still loaded: the game brings a following drone to its owner from beyond 32 m (and recovers one that was left unloaded)
@@ -851,13 +842,9 @@ namespace TunnelBoringMod
             UnlimitCamera();
             Survey.ReadUpTo(along + 8, 1e9); // what the reading was behind with, before it is counted
             var text = Survey.Finish(plan);
-            if (complete)
+            if (!complete)
             {
-                Survey.DropEarlier(plan.Id);
-            }
-            else if (Survey.RestoreEarlier(plan))
-            {
-                text = "The survey on file before this flight is kept.";
+                text += " What was read stays in the survey.";
             }
 
             player.IsGodMode.Value = wasGod;

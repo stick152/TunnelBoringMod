@@ -151,6 +151,30 @@ namespace TunnelBoringMod
             return new Color32((byte)(c.r * 0.5f), (byte)(c.g * 0.5f), (byte)(c.b * 0.5f), c.a);
         }
 
+        private static int Delta(HazardKind k)
+        {
+            return Counts[(int)k] - countsAtBegin[(int)k];
+        }
+
+        /// <summary>Count every kind of hazard and ore in what is held (exact: after a column is read again the running counts would be too high).</summary>
+        private static void CountAll()
+        {
+            Array.Clear(Counts, 0, Counts.Length);
+            Array.Clear(OreCounts, 0, OreCounts.Length);
+            foreach (var kv in Hazards)
+            {
+                foreach (var r in kv.Value)
+                {
+                    var n = r.Y1 - r.Y0 + 1;
+                    Counts[Math.Min((int)r.Kind, Counts.Length - 1)] += n;
+                    if (r.Kind == HazardKind.Ore)
+                    {
+                        OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] += n;
+                    }
+                }
+            }
+        }
+
         private static void CountOre()
         {
             Array.Clear(OreCounts, 0, OreCounts.Length);
@@ -169,7 +193,9 @@ namespace TunnelBoringMod
         public static string PlanName = "";
         public static string PlanId = "";
         public static ulong Time;          // the world time the survey was read
-        private static string followed = ""; // the plan whose file was last looked for
+        private const string Loaded = "*";
+        private static string followed = ""; // Loaded once the save's survey file has been read; empty until then
+        private static int[] countsAtBegin = new int[5];
         public static int Tier;
         public static int Version;
         public static int Columns, Unreadable;
@@ -204,7 +230,7 @@ namespace TunnelBoringMod
             return (int)world.GetHeightAt(x, z);
         }
 
-        public static bool Has { get { return Hazards.Count > 0 || Columns > 0; } }
+        public static bool Has { get { return Hazards.Count > 0 || Columns > 0 || Covered.Count > 0; } }
 
         /// <summary>A disc a station has read into this survey (centre block, radius, world time), saved with it: the map draws a ring for each.</summary>
         public struct DiscRead
@@ -296,7 +322,7 @@ namespace TunnelBoringMod
         private static float nextRetry;
 
         /// <summary>The chunks (x >> 4, z >> 4) whose every column has been read: kept with the survey, so a later flight only flies what is missing.</summary>
-        public static readonly HashSet<long> Covered = new HashSet<long>();
+        internal static readonly CoverMap Covered = new CoverMap();
 
         private static long Key(int cx, int cz)
         {
@@ -451,25 +477,96 @@ namespace TunnelBoringMod
             Box(AreaOf(plan), out minX, out maxX, out minZ, out maxZ);
         }
 
-        /// <summary>Chunks of the plan's corridor, and how many of them are not covered yet by the survey that is loaded for it.</summary>
-        public static void Chunks(Plan plan, out int total, out int missing)
+        /// <summary>Chunks of the plan's corridor, and how many of them the survey has not read yet (at this depth or deeper).</summary>
+        public static void Chunks(Plan plan, int tier, out int total, out int missing)
         {
             total = missing = 0;
-            var loaded = Has && PlanId == plan.Id;
             foreach (var c in ChunksOf(AreaOf(plan)))
             {
                 total++;
-                if (!loaded || !Covered.Contains(Key(c.Key, c.Value)))
+                if (!Covered.Has(Key(c.Key, c.Value), tier))
                 {
                     missing++;
                 }
             }
         }
 
-        /// <summary>A survey of this plan is loaded, at least as deep, and only part of its region has been read: the flight can carry on from there.</summary>
+        public static void Chunks(Plan plan, out int total, out int missing)
+        {
+            Chunks(plan, 1, out total, out missing);
+        }
+
+        private sealed class Summed
+        {
+            public int Version, Count, Tier, Columns;
+        }
+
+        private static readonly Dictionary<string, Summed> summed = new Dictionary<string, Summed>();
+
+        /// <summary>What the survey holds of this plan's corridor: the shallowest depth read in it, and the columns read. The survey is of the ground, so any plan asks it about its own ground.</summary>
+        public static bool Summary(Plan plan, out int tier, out int columns, out ulong time)
+        {
+            tier = columns = 0;
+            time = Time;
+            if (plan == null || !plan.HasEnd)
+            {
+                return false;
+            }
+
+            Follow(plan);
+            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway;
+            Summed s;
+            if (!summed.TryGetValue(key, out s) || s.Version != Version || s.Count != Covered.Count + Reads.Count)
+            {
+                s = new Summed { Version = Version, Count = Covered.Count + Reads.Count };
+                var area = AreaOf(plan);
+                var min = int.MaxValue;
+                foreach (var c in ChunksOf(area))
+                {
+                    var t = Covered.TierOf(Key(c.Key, c.Value));
+                    if (t > 0)
+                    {
+                        s.Columns += 256;
+                        min = Math.Min(min, t);
+                    }
+                }
+
+                if (s.Columns > 0)
+                {
+                    s.Tier = min;
+                }
+                else
+                {
+                    foreach (var r in Reads) // a station's disc inside the corridor, where no chunk is read whole
+                    {
+                        if (area.Contains(r.X + 0.5, r.Z + 0.5, 0))
+                        {
+                            s.Columns += (int)(Math.PI * r.Radius * r.Radius);
+                            s.Tier = Math.Max(1, Tier);
+                        }
+                    }
+                }
+
+                summed[key] = s;
+            }
+
+            tier = s.Tier;
+            columns = s.Columns;
+            return columns > 0;
+        }
+
+        /// <summary>The survey holds something of this plan's ground.</summary>
+        public static bool HasFor(Plan plan)
+        {
+            int tier, columns;
+            ulong time;
+            return Summary(plan, out tier, out columns, out time);
+        }
+
+        /// <summary>A survey is loaded, at least as deep, and only part of the plan's corridor has been read: the flight can carry on from there.</summary>
         public static bool Resumable(Plan plan, int tier)
         {
-            if (!Has || PlanId != plan.Id || Tier < tier || Covered.Count == 0)
+            if (!Has || Covered.Count == 0)
             {
                 return false;
             }
@@ -480,7 +577,7 @@ namespace TunnelBoringMod
             }
 
             int total, missing;
-            Chunks(plan, out total, out missing);
+            Chunks(plan, tier, out total, out missing);
             return missing > 0 && missing < total;
         }
 
@@ -488,7 +585,7 @@ namespace TunnelBoringMod
         public static double RegionArea(Plan plan, int tier)
         {
             int total, missing;
-            Chunks(plan, out total, out missing);
+            Chunks(plan, tier, out total, out missing);
             return (Resumable(plan, tier) ? missing : total) * 256.0;
         }
 
@@ -502,9 +599,7 @@ namespace TunnelBoringMod
             }
 
             ReadUpTo(double.MaxValue, 1e9);
-            var text = Finish(plan);
-            DropEarlier(plan.Id);
-            return text;
+            return Finish(plan);
         }
 
         /// <summary>Set up a read of the corridor along the plan's line from START to END (null), or say why not. When part of it is already surveyed, only the rest is read.</summary>
@@ -527,34 +622,16 @@ namespace TunnelBoringMod
                 return "START and END are on the same spot.";
             }
 
+            Follow(plan); // the survey is of the ground: one file for the world, read once
             var resume = Resumable(plan, tier);
             var groundPass = resume && GroundMin.Count == 0;
-            KeepEarlier(plan.Id, resume);
-            if (!resume)
-            {
-                // a new survey of the plan already held keeps what is known (a station's exact readings, an aerial blur): each column read again keeps what the new instruments cannot
-                // see (ReadColumn); another plan starts empty
-                var keep = Has && PlanId == plan.Id;
-                if (!keep)
-                {
-                    Hazards.Clear();
-                    Array.Clear(Counts, 0, Counts.Length);
-                    Array.Clear(OreCounts, 0, OreCounts.Length);
-                    GroundMin.Clear();
-                    Reads.Clear();
-                    Rolled.Clear();
-                    Caches.Clear();
-                }
-
-                Covered.Clear();
-                Time = world.worldTime;
-                Tier = keep ? Math.Max(Tier, tier) : tier;
-            }
+            Time = world.worldTime;
+            Tier = Math.Max(Tier, tier);
+            countsAtBegin = (int[])Counts.Clone();
 
             PlanName = plan.Name;
             PlanId = plan.Id;
-            followed = plan.Id;
-            tierNow = Tier;
+            tierNow = tier;
             instrumentsNow = flier.HasValue ? SurveyDrone.Current.Instruments : Instrument.Ground; // a flight reads with the drone's instruments, a read from the ground with everything (until stations exist)
             pending = new List<Pending>();
             scan = 0;
@@ -563,16 +640,18 @@ namespace TunnelBoringMod
             LaneWidth = LaneWidthNow();
             flown = flier.HasValue ? AreaOf(plan, flier.Value) : AreaOf(plan);
             var region = 0;
-            foreach (var c in ChunksOf(flown))
+            var wanted = new List<KeyValuePair<int, int>>(ChunksOf(flown));
+            var refresh = !groundPass && wanted.TrueForAll(c => Covered.Has(Key(c.Key, c.Value), tier)); // all of it read already: read it again
+            foreach (var c in wanted)
             {
                 region++;
-                var done = Covered.Contains(Key(c.Key, c.Value));
-                if (done && !groundPass)
+                var done = Covered.Has(Key(c.Key, c.Value), tier);
+                if (done && !groundPass && !refresh)
                 {
                     continue;
                 }
 
-                pending.Add(new Pending { Cx = c.Key, Cz = c.Value, GroundOnly = done, Along = flown.ArcOf(c.Key * 16 + 8, c.Value * 16 + 8) });
+                pending.Add(new Pending { Cx = c.Key, Cz = c.Value, GroundOnly = done && groundPass, Along = flown.ArcOf(c.Key * 16 + 8, c.Value * 16 + 8) });
             }
 
             pending.Sort((m, n) => m.Along.CompareTo(n.Along));
@@ -612,7 +691,11 @@ namespace TunnelBoringMod
                 chunkCoarse.Clear();
             }
 
-            Covered.Add(Key(c.Cx, c.Cz));
+            if (!c.GroundOnly)
+            {
+                Covered.Set(Key(c.Cx, c.Cz), tierNow);
+            }
+
             return true;
         }
 
@@ -666,15 +749,16 @@ namespace TunnelBoringMod
             pending = new List<Pending>();
             scan = 0;
             missed.Clear();
+            CountAll();
             Version++;
             var tier = tierNow;
             var readable = Columns - Unreadable;
             var text = plan.Name + " surveyed (" + (tier >= 2 ? "deep" : "basic") + "): " + readable + " of " + Columns + " columns read"
                 + (Unreadable > 0 ? " (" + (100 * Unreadable / Math.Max(1, Columns)) + "% out of reach, not loaded)" : "")
-                + ". Voids " + Counts[(int)HazardKind.Void] + ", structures " + Counts[(int)HazardKind.Structure];
+                + ". Found voids " + Delta(HazardKind.Void) + ", structures " + Delta(HazardKind.Structure);
             if (tier >= 2)
             {
-                text += ", water " + Counts[(int)HazardKind.Water] + ", ore " + Counts[(int)HazardKind.Ore];
+                text += ", water " + Delta(HazardKind.Water) + ", ore " + Delta(HazardKind.Ore);
             }
 
             Tbm.Log.Out($"Survey: {text}");
@@ -682,128 +766,52 @@ namespace TunnelBoringMod
             return text + ".";
         }
 
-        // ---- kept with the save game: one file per plan, next to the project records ----
+        // ---- kept with the save game: one file for the whole world, next to the project records ----
+        // (before this, one file per plan: TunnelBoringMod.survey.<plan>.txt; those are merged in the first time and set aside as .migrated)
 
-        /// <summary>Is there a survey on file for the plan.</summary>
-        public static bool HasFile(Plan plan)
+        private static string WorldFile()
         {
-            try
-            {
-                return plan != null && File.Exists(FileFor(plan.Id));
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey.txt");
         }
 
-        private static readonly Dictionary<string, string[]> headerCache = new Dictionary<string, string[]>();
-        private static readonly Dictionary<string, long> headerStamp = new Dictionary<string, long>();
-
-        /// <summary>The depth, the number of columns and the world time of a plan's survey on file, read from the first line only (the header), without loading it.</summary>
-        public static bool Peek(Plan plan, out int tier, out int columns, out ulong time)
+        /// <summary>Forget what the survey holds of this plan's corridor (the player asked): the chunks read, their hazards and ground heights, and the station discs. Ground the corridor shares with another plan is forgotten for it too. Returns the chunks forgotten.</summary>
+        public static int ForgetArea(Plan plan)
         {
-            tier = columns = 0;
-            time = 0;
-            try
+            Follow(plan);
+            var area = AreaOf(plan);
+            var forgotten = 0;
+            foreach (var c in new List<KeyValuePair<int, int>>(ChunksOf(area)))
             {
-                var path = FileFor(plan.Id);
-                if (!File.Exists(path))
+                var key = Key(c.Key, c.Value);
+                if (!Covered.Contains(key))
                 {
-                    return false;
+                    continue;
                 }
 
-                var stamp = File.GetLastWriteTimeUtc(path).Ticks;
-                long seen;
-                string[] f;
-                if (!headerStamp.TryGetValue(plan.Id, out seen) || seen != stamp || !headerCache.TryGetValue(plan.Id, out f))
+                Covered.Remove(key);
+                forgotten++;
+                for (var x = c.Key * 16; x < c.Key * 16 + 16; x++)
                 {
-                    using (var r = new StreamReader(path, Encoding.UTF8))
+                    for (var z = c.Value * 16; z < c.Value * 16 + 16; z++)
                     {
-                        f = (r.ReadLine() ?? "").Split('\t');
+                        Hazards.Remove(new Vector3i(x, 0, z));
                     }
-
-                    headerCache[plan.Id] = f;
-                    headerStamp[plan.Id] = stamp;
                 }
 
-                return f.Length >= 7 && f[0] == "H" && int.TryParse(f[3], out tier) && int.TryParse(f[4], out columns) && ulong.TryParse(f[6], out time);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        private static string FileFor(string planId)
-        {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey." + planId + ".txt");
-        }
-
-        // A fresh survey of a plan replaces the one on file as it is flown, so the earlier one is put by until the new one is complete (a cancelled flight gives it back).
-        private static string EarlierFor(string planId)
-        {
-            return FileFor(planId) + ".prev";
-        }
-
-        private static void KeepEarlier(string planId, bool resume)
-        {
-            try
-            {
-                var file = FileFor(planId);
-                if (!resume && File.Exists(file))
+                for (var gx = c.Key * 2; gx < c.Key * 2 + 2; gx++)
                 {
-                    File.Copy(file, EarlierFor(planId), true);
-                }
-                else if (File.Exists(EarlierFor(planId)))
-                {
-                    File.Delete(EarlierFor(planId)); // carrying on from what is on file: the one put by is older than that
+                    for (var gz = c.Value * 2; gz < c.Value * 2 + 2; gz++)
+                    {
+                        GroundMin.Remove(GroundKey(gx, gz));
+                    }
                 }
             }
-            catch (Exception e)
-            {
-                Tbm.Log.Warning($"Could not put the earlier survey by: {e.Message}");
-            }
-        }
 
-        /// <summary>The fresh survey is complete: the earlier one is not needed.</summary>
-        public static void DropEarlier(string planId)
-        {
-            try
-            {
-                if (File.Exists(EarlierFor(planId)))
-                {
-                    File.Delete(EarlierFor(planId));
-                }
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        /// <summary>The fresh survey was given up part way: put the earlier one back, on file and in memory. Returns whether there was one.</summary>
-        public static bool RestoreEarlier(Plan plan)
-        {
-            try
-            {
-                var prev = EarlierFor(plan.Id);
-                if (!File.Exists(prev))
-                {
-                    return false;
-                }
-
-                File.Copy(prev, FileFor(plan.Id), true);
-                File.Delete(prev);
-                followed = "";
-                Follow(plan);
-                Version++;
-                return true;
-            }
-            catch (Exception e)
-            {
-                Tbm.Log.Warning($"Could not put the earlier survey back: {e.Message}");
-                return false;
-            }
+            Reads.RemoveAll(r => area.Contains(r.X + 0.5, r.Z + 0.5, 0));
+            CountAll();
+            Version++;
+            Save();
+            return forgotten;
         }
 
         /// <summary>A station reads the ground within a radius of a point, with its instruments, into the survey of a plan (kept and saved; the chunks it touches are not marked as
@@ -817,17 +825,11 @@ namespace TunnelBoringMod
             }
 
             Follow(plan);
-            if (PlanId != plan.Id)
-            {
-                PlanId = plan.Id;
-                PlanName = plan.Name;
-                Time = world.worldTime;
-                Tier = tier;
-                followed = plan.Id;
-            }
-
+            PlanId = plan.Id;
+            PlanName = plan.Name;
+            Time = world.worldTime;
             Tier = Math.Max(Tier, tier);
-            tierNow = Tier;
+            tierNow = tier;
             instrumentsNow = instruments;
             var before = (int[])Counts.Clone();
             var columns = 0;
@@ -870,6 +872,7 @@ namespace TunnelBoringMod
 
             Reads.RemoveAll(r => r.X == (int)Math.Floor(centre.x) && r.Z == (int)Math.Floor(centre.z));
             Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Time = world.worldTime });
+            CountAll();
             Version++;
             Save();
             var text = columns + " columns read within " + radius + " m" + (unloaded > 0 ? " (" + unloaded + " chunks not loaded)" : "")
@@ -918,38 +921,10 @@ namespace TunnelBoringMod
                     sb.Append("C\t").Append(c.x).Append('\t').Append(c.y).Append('\t').Append(c.z).Append('\n');
                 }
 
-                // the chunks fully read, as runs down each column of chunks: K <cx> <cz0>-<cz1> ...
-                var byX = new SortedDictionary<int, List<int>>();
-                foreach (var key in Covered)
+                // the chunks read and how deep: Q <depth> <cx> <cz0>-<cz1> ...
+                foreach (var line in Covered.ToLines())
                 {
-                    var kx = (int)(key >> 32);
-                    var kz = (int)(key & 0xFFFFFFFFL);
-                    List<int> zs;
-                    if (!byX.TryGetValue(kx, out zs))
-                    {
-                        byX[kx] = zs = new List<int>();
-                    }
-
-                    zs.Add(kz);
-                }
-
-                foreach (var kv in byX)
-                {
-                    kv.Value.Sort();
-                    sb.Append("K\t").Append(kv.Key);
-                    for (var i = 0; i < kv.Value.Count;)
-                    {
-                        var j = i;
-                        while (j + 1 < kv.Value.Count && kv.Value[j + 1] == kv.Value[j] + 1)
-                        {
-                            j++;
-                        }
-
-                        sb.Append('\t').Append(kv.Value[i]).Append('-').Append(kv.Value[j]);
-                        i = j + 1;
-                    }
-
-                    sb.Append('\n');
+                    sb.Append(line).Append('\n');
                 }
 
                 // the ground: G <gx> <gz0> h,h,h ... for each run of cells down a column of cells
@@ -1000,7 +975,10 @@ namespace TunnelBoringMod
                     }
                 }
 
-                File.WriteAllText(FileFor(PlanId), sb.ToString(), Encoding.UTF8);
+                var path = WorldFile();
+                File.WriteAllText(path + ".tmp", sb.ToString(), Encoding.UTF8); // whole or not at all: this file holds every survey of the world
+                File.Copy(path + ".tmp", path, true);
+                File.Delete(path + ".tmp");
             }
             catch (Exception e)
             {
@@ -1008,127 +986,157 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Keep the survey in memory the one of the plan on show: load its file when the plan changes, drop the survey of another plan.</summary>
+        private static int HeaderTier(string path)
+        {
+            try
+            {
+                using (var r = new StreamReader(path, Encoding.UTF8))
+                {
+                    var f = (r.ReadLine() ?? "").Split('\t');
+                    int t;
+                    return f.Length >= 4 && f[0] == "H" && int.TryParse(f[3], out t) ? t : 1;
+                }
+            }
+            catch (Exception)
+            {
+                return 1;
+            }
+        }
+
+        /// <summary>Take in one survey file (the world's, or an old per-plan one); a column in it replaces the one held.</summary>
+        private static void LoadFile(string path)
+        {
+            var fileTier = 1;
+            foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                var f = line.Split('\t');
+                if (f[0] == "H" && f.Length >= 8)
+                {
+                    fileTier = int.Parse(f[3]);
+                    Tier = Math.Max(Tier, fileTier);
+                    Time = Math.Max(Time, ulong.Parse(f[6]));
+                }
+                else if (f[0] == "R" && f.Length >= 5)
+                {
+                    var rx = int.Parse(f[1]);
+                    var rz = int.Parse(f[2]);
+                    Reads.RemoveAll(r => r.X == rx && r.Z == rz);
+                    Reads.Add(new DiscRead { X = rx, Z = rz, Radius = int.Parse(f[3]), Time = ulong.Parse(f[4]) });
+                }
+                else if (f[0] == "T" && f.Length >= 2)
+                {
+                    Rolled.Add(f[1]);
+                }
+                else if (f[0] == "C" && f.Length == 4 && f[3].IndexOf(':') < 0)
+                {
+                    var cache = new Vector3i(int.Parse(f[1]), int.Parse(f[2]), int.Parse(f[3]));
+                    if (!Caches.Contains(cache))
+                    {
+                        Caches.Add(cache);
+                    }
+                }
+                else if (f[0] == "G" && f.Length >= 4)
+                {
+                    var gx = int.Parse(f[1]);
+                    var gz = int.Parse(f[2]);
+                    foreach (var h in f[3].Split(','))
+                    {
+                        var height = int.Parse(h);
+                        int held;
+                        var gk = GroundKey(gx, gz++);
+                        if (!GroundMin.TryGetValue(gk, out held) || height < held)
+                        {
+                            GroundMin[gk] = height;
+                        }
+                    }
+                }
+                else if (f[0] == "K" || f[0] == "Q")
+                {
+                    if (!Covered.AddLine(f, fileTier))
+                    {
+                        Tbm.Log.Warning("Survey: a coverage line was not read");
+                    }
+                }
+                else if (f[0] == "C" && f.Length >= 4)
+                {
+                    var runs = new List<Run>();
+                    for (var i = 3; i < f.Length; i++)
+                    {
+                        var kind = f[i].Split(':');
+                        var span = kind[1].Split('-');
+                        var kindParts = kind[0].Split('.');
+                        runs.Add(new Run { Kind = (HazardKind)int.Parse(kindParts[0]), Ore = kindParts.Length > 1 ? byte.Parse(kindParts[1]) : (byte)0, Probable = kindParts.Length > 2 && kindParts[2] == "1", Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
+                    }
+
+                    Hazards[new Vector3i(int.Parse(f[1]), 0, int.Parse(f[2]))] = runs;
+                }
+            }
+        }
+
+        /// <summary>Have the world's survey in memory: read its file the first time (and merge in the per-plan files of before). The plan is not used: the survey is of the ground.</summary>
         public static void Follow(Plan plan)
         {
-            var id = plan != null ? plan.Id : "";
-            if (id == followed)
+            if (followed == Loaded || GameManager.Instance == null || GameManager.Instance.World == null)
             {
                 return;
             }
 
             Clear();
-            followed = id;
-            if (plan == null)
-            {
-                return;
-            }
-
+            followed = Loaded;
             try
             {
-                var path = FileFor(plan.Id);
-                if (!File.Exists(path))
+                var world = WorldFile();
+                if (File.Exists(world))
                 {
-                    return;
+                    LoadFile(world);
                 }
 
-                foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
+                var old = new List<KeyValuePair<int, string>>();
+                foreach (var path in Directory.GetFiles(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey.*.txt"))
                 {
-                    var f = line.Split('\t');
-                    if (f[0] == "H" && f.Length >= 8)
-                    {
-                        PlanId = f[1];
-                        PlanName = f[2];
-                        Tier = int.Parse(f[3]);
-                        Columns = int.Parse(f[4]);
-                        Unreadable = int.Parse(f[5]);
-                        Time = ulong.Parse(f[6]);
-                        var counts = f[7].Split(',');
-                        for (var i = 0; i < 4 && i < counts.Length; i++)
-                        {
-                            Counts[i + 1] = int.Parse(counts[i]);
-                        }
-                    }
-                    else if (f[0] == "R" && f.Length >= 5)
-                    {
-                        Reads.Add(new DiscRead { X = int.Parse(f[1]), Z = int.Parse(f[2]), Radius = int.Parse(f[3]), Time = ulong.Parse(f[4]) });
-                    }
-                    else if (f[0] == "T" && f.Length >= 2)
-                    {
-                        Rolled.Add(f[1]);
-                    }
-                    else if (f[0] == "C" && f.Length == 4 && f[3].IndexOf(':') < 0)
-                    {
-                        Caches.Add(new Vector3i(int.Parse(f[1]), int.Parse(f[2]), int.Parse(f[3])));
-                    }
-                    else if (f[0] == "G" && f.Length >= 4)
-                    {
-                        var gx = int.Parse(f[1]);
-                        var gz = int.Parse(f[2]);
-                        foreach (var h in f[3].Split(','))
-                        {
-                            GroundMin[GroundKey(gx, gz++)] = int.Parse(h);
-                        }
-                    }
-                    else if (f[0] == "K" && f.Length >= 3)
-                    {
-                        var cx = int.Parse(f[1]);
-                        for (var i = 2; i < f.Length; i++)
-                        {
-                            var dash = f[i].IndexOf('-', 1); // chunk numbers can be negative: "-201--190"
-                            var span = new[] { f[i].Substring(0, dash), f[i].Substring(dash + 1) };
-                            var from = int.Parse(span[0]);
-                            var to = int.Parse(span[1]);
-                            for (var cz = from; cz <= to; cz++)
-                            {
-                                Covered.Add(Key(cx, cz));
-                            }
-                        }
-                    }
-                    else if (f[0] == "C" && f.Length >= 4)
-                    {
-                        var runs = new List<Run>();
-                        for (var i = 3; i < f.Length; i++)
-                        {
-                            var kind = f[i].Split(':');
-                            var span = kind[1].Split('-');
-                            var kindParts = kind[0].Split('.');
-                            runs.Add(new Run { Kind = (HazardKind)int.Parse(kindParts[0]), Ore = kindParts.Length > 1 ? byte.Parse(kindParts[1]) : (byte)0, Probable = kindParts.Length > 2 && kindParts[2] == "1", Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
-                        }
+                    old.Add(new KeyValuePair<int, string>(HeaderTier(path), path));
+                }
 
-                        Hazards[new Vector3i(int.Parse(f[1]), 0, int.Parse(f[2]))] = runs;
+                old.Sort((m, n) => m.Key != n.Key ? m.Key.CompareTo(n.Key) : string.CompareOrdinal(m.Value, n.Value)); // the deepest last, so its columns win
+                var merged = new List<string>();
+                foreach (var o in old)
+                {
+                    try
+                    {
+                        LoadFile(o.Value);
+                        merged.Add(o.Value);
+                    }
+                    catch (Exception e)
+                    {
+                        Tbm.Log.Warning($"Old survey file {Path.GetFileName(o.Value)} not read, left where it is: {e.Message}");
                     }
                 }
 
-                CountOre();
+                CountAll();
                 Version++;
-                Tbm.Log.Out($"Survey of {plan.Name} loaded: {Hazards.Count} columns with something in them");
+                if (merged.Count > 0)
+                {
+                    Save();
+                    if (File.Exists(world) && new FileInfo(world).Length > 0)
+                    {
+                        foreach (var path in merged)
+                        {
+                            File.Delete(path + ".migrated");
+                            File.Move(path, path + ".migrated");
+                        }
+
+                        Tbm.Log.Out($"Survey: {merged.Count} per-plan file(s) merged into the world's survey (kept as .migrated)");
+                    }
+                }
+
+                Tbm.Log.Out($"Survey of the world loaded: {Covered.Count} chunks, {Hazards.Count} columns with something in them");
             }
             catch (Exception e)
             {
-                Tbm.Log.Warning($"Survey file for {plan.Name} not read: {e.Message}");
+                Tbm.Log.Warning($"Survey file not read: {e.Message}");
                 Clear();
-                followed = id;
+                followed = Loaded; // do not try again every frame; what was read stays in memory and is saved by the next read
             }
-        }
-
-        /// <summary>A plan is gone: its survey goes with it.</summary>
-        public static void Forget(Plan plan)
-        {
-            try
-            {
-                File.Delete(FileFor(plan.Id));
-            }
-            catch (Exception)
-            {
-            }
-
-            if (PlanId == plan.Id)
-            {
-                Clear();
-            }
-
-            followed = "";
         }
 
         /// <summary>How long ago the survey was read, in game days (the ground changes: caves are dug, tunnels bored), for the survey card.</summary>

@@ -259,15 +259,9 @@ namespace TunnelBoringMod
             RefreshSide();
         }
 
-        /// <summary>The plan's shape changed: what was worked out for the old shape (its survey, the routes on show) goes.</summary>
+        /// <summary>The plan's shape changed: what was worked out for the old shape (the routes on show) goes. The survey stays: it is of the ground.</summary>
         private void ShapeChanged(Plan p, bool forgetSurvey)
         {
-            if (forgetSurvey)
-            {
-                Survey.Forget(p);
-                Survey.Clear();
-            }
-
             if (RoutePreview.Proposal)
             {
                 RoutePreview.Clear();
@@ -323,14 +317,11 @@ namespace TunnelBoringMod
         /// <summary>Takes a plan away with its survey and any routes shown for it.</summary>
         public static void Remove(Plan plan)
         {
-            Survey.Forget(plan);
             ProjectRecords.RemovePlan(plan);
             if (RoutePreview.Proposal)
             {
                 RoutePreview.Clear();
             }
-
-            Survey.Clear();
         }
 
         /// <summary>The next click on the map sets a new START (or END) for a plan that is already there. Its routes and survey are for the old place, so they go.</summary>
@@ -1624,13 +1615,11 @@ namespace TunnelBoringMod
                 ProjectRecords.SetPlanEnd(plan, now);
             }
 
-            Survey.Forget(plan);
             if (RoutePreview.Proposal)
             {
                 RoutePreview.Clear();
             }
 
-            Survey.Clear();
             note = plan.Name + " " + (dragStart ? "START" : "END") + " moved. PLAN ROUTE works out the routes again.";
             overlay = true;
         }
@@ -1767,13 +1756,11 @@ namespace TunnelBoringMod
                     ProjectRecords.SetPlanEnd(placePlan, at);
                 }
 
-                Survey.Forget(placePlan);
                 if (RoutePreview.Proposal)
                 {
                     RoutePreview.Clear();
                 }
 
-                Survey.Clear();
                 note = placePlan.Name + " moved. PLAN ROUTE works out the routes again.";
                 placing = 0;
                 placePlan = null;

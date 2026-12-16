@@ -335,7 +335,7 @@ namespace TunnelBoringMod
             }
 
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var scored = Survey.Hazards.Count > 0 && Survey.PlanId == plan.Id;
+            var scored = Survey.Hazards.Count > 0 && Survey.HasFor(plan);
             var q = new Search { Plan = plan, P = For(mode), Height = Math.Max(2, height), StartX = plan.Start.x, StartZ = plan.Start.z, EndX = plan.End.x, EndZ = plan.End.z };
             q.Weight = q.P.OreOn > 0 ? 0.1 : 1.0;
             BlockCache.Clear();
