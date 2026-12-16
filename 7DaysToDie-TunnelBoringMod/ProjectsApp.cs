@@ -299,15 +299,15 @@ namespace TunnelBoringMod
 
                 foreach (var plan in ProjectRecords.PlansOf(p))
                 {
+                    if (plan.LegCount > 1 && legsSeen.Add(plan.Id))
+                    {
+                        open.Add(PlanKey(plan)); // a plan that has just grown a second leg shows its legs
+                    }
+
                     list.Add(new Node { Kind = 1, Proj = p, Plan = plan, Key = PlanKey(plan), Depth = 1 });
                     if (!open.Contains(PlanKey(plan)))
                     {
                         continue;
-                    }
-
-                    if (plan.LegCount > 1 && legsSeen.Add(plan.Id))
-                    {
-                        open.Add(PlanKey(plan)); // a plan that has just grown a second leg shows its legs
                     }
 
                     if (plan.LegCount > 1)

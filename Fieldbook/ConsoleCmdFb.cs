@@ -30,6 +30,14 @@ namespace Fieldbook
                 return;
             }
 
+            if (_params.Count > 0 && _params[0].ToLowerInvariant() == "open")
+            {
+                // opens the laptop window without the held item (for testing and for driving the game from outside)
+                var me = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
+                SdtdConsole.Instance.Output(me != null && FieldbookCore.Laptop.OpenWindow(me.PlayerUI) ? "Laptop opened." : "Could not open the laptop.");
+                return;
+            }
+
             if (_params.Count > 0 && _params[0].ToLowerInvariant() == "battery")
             {
                 SdtdConsole.Instance.Output(LaptopPower.Console(_params.ToArray()));
