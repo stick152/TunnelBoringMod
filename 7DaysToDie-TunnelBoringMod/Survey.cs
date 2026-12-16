@@ -343,24 +343,28 @@ namespace TunnelBoringMod
         /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END, 2 a single pass along the line.</summary>
         public static ISurveyArea AreaOf(Plan plan)
         {
-            return AreaOf(plan.Start, plan.End);
+            return AreaOf(plan.Start, plan.End, plan.IsRunway);
         }
 
-        private static ISurveyArea AreaOf(Vector3i start, Vector3i end)
+        /// <summary>The lane of a runway survey: a single pass of this width (56 m either side) reads the whole site (about 48 m either side of the line, 43 m past each end), which the usual lane of the map's reveal may not. The box pattern is too narrow for a runway, so it is flown as the corridor.</summary>
+        private const int RunwayLane = 112;
+
+        private static ISurveyArea AreaOf(Vector3i start, Vector3i end, bool runway)
         {
-            if (Pattern == 1)
+            var pattern = runway && Pattern == 1 ? 0 : Pattern;
+            if (pattern == 1)
             {
                 return new SurveyBox(start.x, start.z, end.x, end.z, LaneWidthNow());
             }
 
-            return new SurveyCorridor(start.x + 0.5, start.z + 0.5, end.x + 0.5, end.z + 0.5, LaneWidthNow(), Pattern == 2 ? 0 : SideLanes);
+            return new SurveyCorridor(start.x + 0.5, start.z + 0.5, end.x + 0.5, end.z + 0.5, runway ? Math.Max(LaneWidthNow(), RunwayLane) : LaneWidthNow(), pattern == 2 ? 0 : SideLanes);
         }
 
         /// <summary>The same ground, flown from whichever end is nearer the flier: the path begins at the START end, or at the END end when the flier is nearer that (the ground covered is the same either way).</summary>
         public static ISurveyArea AreaOf(Plan plan, Vector3 flier)
         {
-            var normal = AreaOf(plan.Start, plan.End);
-            var reversed = AreaOf(plan.End, plan.Start);
+            var normal = AreaOf(plan.Start, plan.End, plan.IsRunway);
+            var reversed = AreaOf(plan.End, plan.Start, plan.IsRunway);
             double nx, nz, rx, rz;
             normal.PathPoint(0, out nx, out nz);
             reversed.PathPoint(0, out rx, out rz);
@@ -369,7 +373,10 @@ namespace TunnelBoringMod
             return dr < dn ? reversed : normal;
         }
 
-        /// <summary>The chunks of a corridor: those whose middle is in it.</summary>
+        /// <summary>How far outside the corridor a chunk's middle may be and the chunk still be read: the half diagonal of a chunk (11.3 m) plus a little, so that every chunk touching the corridor or the runway site beyond its ends (43 m, where the end margin is 40) is read. (A slack of 8 left the corner chunks of a diagonal runway site unread, stalling it at 99 %.)</summary>
+        private const double ChunkSlack = 15;
+
+        /// <summary>The chunks of a corridor: those that touch it (whose middle is within a half diagonal of it).</summary>
         private static IEnumerable<KeyValuePair<int, int>> ChunksOf(ISurveyArea c)
         {
             int minX, maxX, minZ, maxZ;
@@ -378,7 +385,7 @@ namespace TunnelBoringMod
             {
                 for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
                 {
-                    if (c.Contains(cx * 16 + 8, cz * 16 + 8, 8))
+                    if (c.Contains(cx * 16 + 8, cz * 16 + 8, ChunkSlack))
                     {
                         yield return new KeyValuePair<int, int>(cx, cz);
                     }
