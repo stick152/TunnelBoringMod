@@ -586,34 +586,40 @@
 				<label depth="4" pos="0,-374" width="490" height="30" font_size="14" color="150,144,132,255" text="Units are the laptop screen&apos;s own. Left/Top give the corner of each; icons move with the desktop." />
 			</rect>
 			<rect name="grpSetHeld" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp3}">
-				<label depth="4" pos="0,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Held, open" />
-				<label depth="4" pos="0,-30" width="100" height="28" font_size="16" text="Right (cm)" />
-				<combobox depth="4" name="cbxOpX" pos="102,-29" width="144" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-66" width="100" height="28" font_size="16" text="Up (cm)" />
-				<combobox depth="4" name="cbxOpY" pos="102,-65" width="144" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-102" width="100" height="28" font_size="16" text="Pitch" />
-				<combobox depth="4" name="cbxOpPitch" pos="102,-101" width="144" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-138" width="100" height="28" font_size="16" text="Turn" />
-				<combobox depth="4" name="cbxOpYaw" pos="102,-137" width="144" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-174" width="100" height="28" font_size="16" text="Roll" />
-				<combobox depth="4" name="cbxOpRoll" pos="102,-173" width="144" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="0,-210" width="100" height="28" font_size="16" text="Size %" />
-				<combobox depth="4" name="cbxOpTrim" pos="102,-209" width="144" height="28" type="ComboBoxInt" value_min="50" value_max="200" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Held, closed" />
-				<label depth="4" pos="258,-30" width="100" height="28" font_size="16" text="Right (cm)" />
-				<combobox depth="4" name="cbxClX" pos="360,-29" width="144" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-66" width="100" height="28" font_size="16" text="Up (cm)" />
-				<combobox depth="4" name="cbxClY" pos="360,-65" width="144" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-102" width="100" height="28" font_size="16" text="Forward (cm)" />
-				<combobox depth="4" name="cbxClZ" pos="360,-101" width="144" height="28" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-138" width="100" height="28" font_size="16" text="Pitch" />
-				<combobox depth="4" name="cbxClPitch" pos="360,-137" width="144" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-174" width="100" height="28" font_size="16" text="Turn" />
-				<combobox depth="4" name="cbxClYaw" pos="360,-173" width="144" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-210" width="100" height="28" font_size="16" text="Roll" />
-				<combobox depth="4" name="cbxClRoll" pos="360,-209" width="144" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
-				<label depth="4" pos="258,-246" width="100" height="28" font_size="16" text="Size %" />
-				<combobox depth="4" name="cbxClScale" pos="360,-245" width="144" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Held laptop" />
+				<label depth="4" pos="0,-30" width="200" height="26" font_size="19" text="Show on the laptop" />
+				<label depth="4" pos="0,-56" width="200" height="22" font_size="14" color="150,144,132,255" text="The pose you are tuning" />
+				<simplebutton name="btnSgP0" depth="5" pos="210,-30" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-30" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgP0}" />
+				<label depth="7" pos="210,-35" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Open" />
+				<simplebutton name="btnSgP1" depth="5" pos="357,-30" width="143" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="357,-30" width="143" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgP1}" />
+				<label depth="7" pos="357,-35" width="143" height="26" font_size="16" color="255,246,224,255" justify="center" text="Closed" />
+				<label depth="4" pos="134,-84" width="170" height="24" font_size="18" color="214,160,40,255" justify="center" text="Open" />
+				<label depth="4" pos="316,-84" width="170" height="24" font_size="18" color="214,160,40,255" justify="center" text="Closed" />
+				<label depth="4" pos="0,-110" width="130" height="28" font_size="17" text="Right (cm)" />
+				<combobox depth="4" name="cbxOpX" pos="134,-109" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClX" pos="316,-109" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-143" width="130" height="28" font_size="17" text="Up (cm)" />
+				<combobox depth="4" name="cbxOpY" pos="134,-142" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClY" pos="316,-142" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="50" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-176" width="130" height="28" font_size="17" text="Forward (cm)" />
+				<combobox depth="4" name="cbxOpZ" pos="134,-175" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClZ" pos="316,-175" width="170" height="28" type="ComboBoxInt" value_min="-50" value_max="100" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-209" width="130" height="28" font_size="17" text="Pitch" />
+				<combobox depth="4" name="cbxOpPitch" pos="134,-208" width="170" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClPitch" pos="316,-208" width="170" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-242" width="130" height="28" font_size="17" text="Turn" />
+				<combobox depth="4" name="cbxOpYaw" pos="134,-241" width="170" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClYaw" pos="316,-241" width="170" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-275" width="130" height="28" font_size="17" text="Roll" />
+				<combobox depth="4" name="cbxOpRoll" pos="134,-274" width="170" height="28" type="ComboBoxInt" value_min="-90" value_max="90" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClRoll" pos="316,-274" width="170" height="28" type="ComboBoxInt" value_min="-180" value_max="180" value_increment="1" value_wrap="false" />
+				<label depth="4" pos="0,-308" width="130" height="28" font_size="17" text="Size %" />
+				<combobox depth="4" name="cbxOpTrim" pos="134,-307" width="170" height="28" type="ComboBoxInt" value_min="50" value_max="200" value_increment="1" value_wrap="false" />
+				<combobox depth="4" name="cbxClScale" pos="316,-307" width="170" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnResetOpen" depth="5" pos="134,-346" width="170" height="28" caption="Reset open" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnResetClosed" depth="5" pos="316,-346" width="170" height="28" caption="Reset closed" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 				<sprite globalopacitymod="0" depth="2" pos="190,-428" width="506" height="2" sprite="menu_empty" color="64,60,52,255" type="sliced" />
 				<simplebutton name="btnResetPage" depth="5" pos="190,-440" width="246" height="34" caption="Reset this page" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />

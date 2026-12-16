@@ -31,6 +31,7 @@ namespace Fieldbook
         // held, open: shift right/up in cm, pitch/turn/roll in degrees, size in per cent
         public static int OpX { get { return Cm(HeldLaptop.OpenShift.x); } set { HeldLaptop.OpenShift = new Vector2(Clamp(value, -50, 50) / 100f, HeldLaptop.OpenShift.y); } }
         public static int OpY { get { return Cm(HeldLaptop.OpenShift.y); } set { HeldLaptop.OpenShift = new Vector2(HeldLaptop.OpenShift.x, Clamp(value, -50, 50) / 100f); } }
+        public static int OpZ { get { return Cm(HeldLaptop.OpenForward); } set { HeldLaptop.OpenForward = Clamp(value, -50, 100) / 100f; } }
         public static int OpPitch { get { return Mathf.RoundToInt(HeldLaptop.OpenRot.x); } set { HeldLaptop.OpenRot = new Vector3(Clamp(value, -90, 90), HeldLaptop.OpenRot.y, HeldLaptop.OpenRot.z); } }
         public static int OpYaw { get { return Mathf.RoundToInt(HeldLaptop.OpenRot.y); } set { HeldLaptop.OpenRot = new Vector3(HeldLaptop.OpenRot.x, Clamp(value, -90, 90), HeldLaptop.OpenRot.z); } }
         public static int OpRoll { get { return Mathf.RoundToInt(HeldLaptop.OpenRot.z); } set { HeldLaptop.OpenRot = new Vector3(HeldLaptop.OpenRot.x, HeldLaptop.OpenRot.y, Clamp(value, -90, 90)); } }
@@ -58,6 +59,7 @@ namespace Fieldbook
             f.Add("deskGrid", () => Grid, v => Grid = v);
             f.Add("openRight", () => OpX, v => OpX = v);
             f.Add("openUp", () => OpY, v => OpY = v);
+            f.Add("openForward", () => OpZ, v => OpZ = v);
             f.Add("openPitch", () => OpPitch, v => OpPitch = v);
             f.Add("openTurn", () => OpYaw, v => OpYaw = v);
             f.Add("openRoll", () => OpRoll, v => OpRoll = v);
@@ -76,7 +78,7 @@ namespace Fieldbook
             var sb = new StringBuilder("Laptop layout: desk ").Append(DeskX).Append(',').Append(DeskY).Append(' ').Append(DeskW).Append('x').Append(DeskH)
                 .Append(", bar ").Append(BarX).Append(',').Append(BarY).Append(' ').Append(BarW).Append('x').Append(BarH)
                 .Append(", grid ").Append(Grid ? "on" : "off")
-                .Append("; open: right ").Append(OpX).Append(" up ").Append(OpY).Append(" pitch ").Append(OpPitch).Append(" turn ").Append(OpYaw).Append(" roll ").Append(OpRoll).Append(" size ").Append(OpTrim)
+                .Append("; open: right ").Append(OpX).Append(" up ").Append(OpY).Append(" forward ").Append(OpZ).Append(" pitch ").Append(OpPitch).Append(" turn ").Append(OpYaw).Append(" roll ").Append(OpRoll).Append(" size ").Append(OpTrim)
                 .Append("; closed: right ").Append(ClX).Append(" up ").Append(ClY).Append(" forward ").Append(ClZ).Append(" pitch ").Append(ClPitch).Append(" turn ").Append(ClYaw).Append(" roll ").Append(ClRoll).Append(" size ").Append(ClScale);
             return sb.ToString();
         }

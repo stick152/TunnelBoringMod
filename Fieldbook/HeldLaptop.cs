@@ -22,8 +22,20 @@ namespace Fieldbook
         public static float OpenTrim = SettingDefaults.OpTrim / 100f;                             // the open laptop's size against the fit to the window (1 = as fitted)
         public static Vector3 OpenRot = new Vector3(SettingDefaults.OpPitch, SettingDefaults.OpYaw, SettingDefaults.OpRoll);             // the open laptop's turn in the camera's frame, degrees (x pitch, y turn, z roll)
         public static Vector2 OpenShift = new Vector2(SettingDefaults.OpX / 100f, SettingDefaults.OpY / 100f);             // the open laptop moved right and up from the window's middle, in metres at the fit depth
+        public static float OpenForward = SettingDefaults.OpZ / 100f; // the open laptop moved toward (positive) or away from the eye, in metres
         public static bool OnHand = true;                           // rest on the hand; off = float at Pos
         public static float Scale = SettingDefaults.ClScale / 100f;                          // 1 = the model's own size (its screen is 0.54 m wide, a desktop monitor); 0.45 is a 0.24 m screen
+
+        private static float previewClosedUntil;
+
+        /// <summary>
+        /// The Settings app asks, every frame it is on the Held laptop tab with Closed chosen, for the laptop to be shown as carried although its window is open,
+        /// so the closed pose can be tuned. It lapses a moment after the asking stops (the window closed, another tab), so nothing needs switching off.
+        /// </summary>
+        public static void PreviewClosed()
+        {
+            previewClosedUntil = Time.time + 0.4f;
+        }
 
         private static Transform held;
         private static Vector3 screenCentre, screenUp, screenNormal, baseBottom; // in the model's own space
@@ -86,7 +98,7 @@ namespace Fieldbook
             }
 
             var wm = me.PlayerUI != null ? me.PlayerUI.windowManager : null;
-            viewing = wm != null && wm.IsWindowOpen(XUiC_FbLaptop.Group);
+            viewing = wm != null && wm.IsWindowOpen(XUiC_FbLaptop.Group) && Time.time >= previewClosedUntil;
 
             hasFit = false;
             if (viewing)
@@ -238,7 +250,7 @@ namespace Fieldbook
                     var halfW = halfH * c.aspect;
                     var nx = (fit.x + fit.z) * 0.5f / c.pixelWidth * 2f - 1f;
                     var ny = (fit.y + fit.w) * 0.5f / c.pixelHeight * 2f - 1f;
-                    fitTarget = cam.position + cam.forward * FitDepth + cam.right * (nx * halfW + OpenShift.x) + cam.up * (ny * halfH + OpenShift.y);
+                    fitTarget = cam.position + cam.forward * FitDepth + cam.right * (nx * halfW + OpenShift.x) + cam.up * (ny * halfH + OpenShift.y) + cam.forward * OpenForward;
                     var sw = FitCal * OpenTrim * (fit.z - fit.x) / c.pixelWidth * 2f * halfW / glassW;
                     var sh = FitCal * OpenTrim * (fit.w - fit.y) / c.pixelHeight * 2f * halfH / glassH;
                     var sn = Mathf.Min(sw, sh);

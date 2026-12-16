@@ -47,6 +47,15 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void HeldPageSplitsIntoSevenOpenAndSevenClosedSettings()
+        {
+            var held = SettingDefaults.On(SettingDefaults.PageHeld);
+            Assert.Equal(7, held.FindAll(d => d.Key.StartsWith("op")).Count);
+            Assert.Equal(7, held.FindAll(d => d.Key.StartsWith("cl")).Count);
+            Assert.Equal(14, held.Count);
+        }
+
+        [Fact]
         public void AttackDefaultIsAlertOnly()
         {
             Assert.Equal((int)AttackMode.Alert, SettingDefaults.Attack);

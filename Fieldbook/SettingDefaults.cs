@@ -19,8 +19,8 @@ namespace Fieldbook
         public const int DeskX = -24, DeskY = 12, DeskW = 771, DeskH = 660;
         public const int BarX = -24, BarY = -619, BarW = 771, BarH = 29;
 
-        // Held laptop, open: shift right/up in cm, pitch/turn/roll in degrees, size in per cent
-        public const int OpX = 0, OpY = 0, OpPitch = -7, OpYaw = 0, OpRoll = 0, OpTrim = 100;
+        // Held laptop, open: shift right/up/forward in cm, pitch/turn/roll in degrees, size in per cent
+        public const int OpX = 0, OpY = 0, OpZ = 0, OpPitch = -7, OpYaw = 0, OpRoll = 0, OpTrim = 100;
 
         // Held laptop, closed: from the hand in cm, turn in degrees, size in per cent
         public const int ClX = 0, ClY = 1, ClZ = 5, ClPitch = 0, ClYaw = 0, ClRoll = 12, ClScale = 60;
@@ -54,6 +54,7 @@ namespace Fieldbook
             D("barH", PageScreen, BarH, 12, 80),
             D("opX", PageHeld, OpX, -50, 50),
             D("opY", PageHeld, OpY, -50, 50),
+            D("opZ", PageHeld, OpZ, -50, 100),
             D("opPitch", PageHeld, OpPitch, -90, 90),
             D("opYaw", PageHeld, OpYaw, -90, 90),
             D("opRoll", PageHeld, OpRoll, -90, 90),

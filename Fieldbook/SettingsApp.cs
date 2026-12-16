@@ -33,10 +33,15 @@ namespace Fieldbook
             host.Setting(name, v => v + unit, get, set);
         }
 
-        private void ResetPage(int p)
+        private void ResetPage(int p, string keyPrefix = null)
         {
             foreach (var d in SettingDefaults.On(p))
             {
+                if (keyPrefix != null && !d.Key.StartsWith(keyPrefix))
+                {
+                    continue;
+                }
+
                 System.Action<int> set;
                 if (setters.TryGetValue(d.Key, out set))
                 {
@@ -68,10 +73,16 @@ namespace Fieldbook
 
         private const int DgX = 0, DgY = -208, DgW = 490, DgH = 140; // the picture's place in the Screen group, as in the window XML
         private int diagramSig = int.MinValue;
+        private bool previewClosed;
 
         /// <summary>The Screen tab's picture: the laptop screen, the desktop and the taskbar, drawn to scale from the numbers.</summary>
         public override void Update()
         {
+            if (host != null && page == 3 && previewClosed && LaptopWindows.Open[App.Index] && !LaptopWindows.Settings[App.Index])
+            {
+                HeldLaptop.PreviewClosed(); // the held laptop is shown closed while its closed pose is being tuned
+            }
+
             if (host == null || page != 2 || !LaptopWindows.Open[App.Index] || LaptopWindows.Settings[App.Index])
             {
                 return;
@@ -161,6 +172,10 @@ namespace Fieldbook
                     win.ReloadSettings();
                 }
             });
+            Segmented("preview", 'P', 2, () => previewClosed ? 1 : 0, v => previewClosed = v != 0);
+            setters.Remove("preview"); // a view choice, not a setting: Reset leaves it alone
+            host.Press("btnResetOpen", () => ResetPage(SettingDefaults.PageHeld, "op"));
+            host.Press("btnResetClosed", () => ResetPage(SettingDefaults.PageHeld, "cl"));
             host.Press("btnResetPage", () => ResetPage(page));
             host.Press("btnResetAll", () =>
             {
@@ -180,6 +195,7 @@ namespace Fieldbook
             Num("barH", "cbxBarH", " units", () => LaptopLayout.BarH, v => LaptopLayout.BarH = v);
             Num("opX", "cbxOpX", " cm", () => LaptopLayout.OpX, v => LaptopLayout.OpX = v);
             Num("opY", "cbxOpY", " cm", () => LaptopLayout.OpY, v => LaptopLayout.OpY = v);
+            Num("opZ", "cbxOpZ", " cm", () => LaptopLayout.OpZ, v => LaptopLayout.OpZ = v);
             Num("opPitch", "cbxOpPitch", " deg", () => LaptopLayout.OpPitch, v => LaptopLayout.OpPitch = v);
             Num("opYaw", "cbxOpYaw", " deg", () => LaptopLayout.OpYaw, v => LaptopLayout.OpYaw = v);
             Num("opRoll", "cbxOpRoll", " deg", () => LaptopLayout.OpRoll, v => LaptopLayout.OpRoll = v);
