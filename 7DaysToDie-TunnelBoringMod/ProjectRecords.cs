@@ -24,17 +24,197 @@ namespace TunnelBoringMod
     }
 
     /// <summary>One program segment as built: a stretch of an alignment between two chainages.</summary>
-    /// <summary>A tunnelling plan: where it starts and where it is to end (the START and END waypoints), and later its nodes and the chosen proposal.</summary>
+    /// <summary>
+    /// A plan: a chain of nodes joined by legs (<see cref="PlanChain"/>). The fields every caller already uses (Start, End, HasEnd, Kind, Width, Status, Route, Program) are
+    /// kept as properties on top of the chain: Start and End are the first and last node, Kind, Width, Route and Program are those of the current leg (the first leg
+    /// not built yet), Status is the legs' together. A plan of one START and one END is one leg, as before.
+    /// </summary>
     public sealed class Plan
     {
-        public string Id, Project, Name, Status = "draft"; // draft, chosen, bored
-        public Vector3i Start, End;
-        public bool HasEnd;
-        public string Kind = "tunnel"; // "tunnel" (a route for the boring machine) or "runway" (a strip laid out for the runway tool: no route, the ground under it is read by walking it)
-        public float Width;            // a runway's width in metres (0 for a tunnel)
-        public bool IsRunway { get { return Kind == "runway"; } }
-        public string Route = "";   // the program of the route chosen for this plan with USE ROUTE (until it is dug, a new PLAN ROUTE replaces it)
-        public string Program = ""; // the route chosen with USE ROUTE while no carrier stood at the START: it goes onto the first carrier placed there
+        public string Id, Project, Name;
+
+        private PlanChain chain = new PlanChain();
+        private readonly ChainLeg template = new ChainLeg(); // a leg's values while the plan has no leg yet (a runway plan is made before its END is placed)
+        private Vector3i pendingEnd;                         // the END while there is no end node (it is kept, and saved, as before)
+
+        internal PlanChain Chain { get { return chain; } }
+
+        /// <summary>The leg the leg-level fields act on; -1 means the first leg not built yet (else the last).</summary>
+        public int CurrentLeg = -1;
+
+        internal void ReplaceChain(PlanChain c)
+        {
+            chain = c;
+        }
+
+        private static ChainPoint ToPoint(Vector3i v)
+        {
+            return new ChainPoint(v.x, v.y, v.z);
+        }
+
+        private static Vector3i ToVec(ChainPoint p)
+        {
+            return new Vector3i(p.X, p.Y, p.Z);
+        }
+
+        private ChainLeg Current
+        {
+            get
+            {
+                if (chain.Legs.Count == 0)
+                {
+                    return template;
+                }
+
+                var i = CurrentLeg;
+                if (i < 0 || i >= chain.Legs.Count)
+                {
+                    i = chain.NextOpenLeg();
+                    if (i < 0)
+                    {
+                        i = chain.Legs.Count - 1;
+                    }
+                }
+
+                return chain.Legs[i];
+            }
+        }
+
+        public int CurrentLegIndex
+        {
+            get { return chain.Legs.Count == 0 ? -1 : chain.Legs.IndexOf(Current); }
+        }
+
+        private static string StatusOf(string s)
+        {
+            return s == "built" || s == "bored" ? ChainLeg.Built : s == ChainLeg.Chosen ? ChainLeg.Chosen : ChainLeg.Draft;
+        }
+
+        /// <summary>draft, chosen or built (building while only some legs are built). Setting it sets every leg.</summary>
+        public string Status
+        {
+            get { return chain.Legs.Count == 0 ? template.Status : chain.Status; }
+            set
+            {
+                var s = StatusOf(value);
+                template.Status = s;
+                foreach (var l in chain.Legs)
+                {
+                    l.Status = s;
+                }
+            }
+        }
+
+        public Vector3i Start
+        {
+            get { return chain.Nodes.Count > 0 ? ToVec(chain.First.At) : default(Vector3i); }
+            set
+            {
+                if (chain.Nodes.Count == 0)
+                {
+                    chain.AddNode(ToPoint(value));
+                }
+                else
+                {
+                    chain.First.At = ToPoint(value);
+                }
+            }
+        }
+
+        public Vector3i End
+        {
+            get { return chain.HasEnd ? ToVec(chain.Last.At) : pendingEnd; }
+            set
+            {
+                if (chain.HasEnd)
+                {
+                    chain.Last.At = ToPoint(value);
+                }
+                else
+                {
+                    pendingEnd = value;
+                }
+            }
+        }
+
+        public bool HasEnd
+        {
+            get { return chain.HasEnd; }
+            set
+            {
+                if (value && !chain.HasEnd)
+                {
+                    if (chain.Nodes.Count == 0)
+                    {
+                        chain.AddNode(new ChainPoint());
+                    }
+
+                    chain.AddNode(ToPoint(pendingEnd), template.Mode, template.Width);
+                    var leg = chain.Legs[chain.Legs.Count - 1];
+                    leg.Status = template.Status;
+                    leg.Route = template.Route;
+                    leg.Program = template.Program;
+                }
+                else if (!value && chain.HasEnd)
+                {
+                    var cur = Current;
+                    template.Mode = cur.Mode;
+                    template.Width = cur.Width;
+                    template.Status = chain.Status == "building" ? ChainLeg.Draft : chain.Status;
+                    template.Route = cur.Route;
+                    template.Program = cur.Program;
+                    pendingEnd = ToVec(chain.Last.At);
+                    var first = chain.First;
+                    chain.Nodes.Clear();
+                    chain.Legs.Clear();
+                    chain.Nodes.Add(first);
+                }
+            }
+        }
+
+        /// <summary>"tunnel" or "runway" (later "road"): the current leg's mode. Setting it sets every leg.</summary>
+        public string Kind
+        {
+            get { return Current.Mode; }
+            set
+            {
+                template.Mode = value;
+                foreach (var l in chain.Legs)
+                {
+                    l.Mode = value;
+                }
+            }
+        }
+
+        /// <summary>The current leg's width in metres (0 for a tunnel). Setting it sets every leg.</summary>
+        public float Width
+        {
+            get { return Current.Width; }
+            set
+            {
+                template.Width = value;
+                foreach (var l in chain.Legs)
+                {
+                    l.Width = value;
+                }
+            }
+        }
+
+        public bool IsRunway { get { return Kind == ChainLeg.Runway; } }
+
+        /// <summary>The program of the route chosen for the current leg with USE ROUTE (until it is dug, a new PLAN ROUTE replaces it).</summary>
+        public string Route
+        {
+            get { return Current.Route; }
+            set { Current.Route = value ?? ""; }
+        }
+
+        /// <summary>The route chosen with USE ROUTE while no carrier stood at the START: it goes onto the first carrier placed there.</summary>
+        public string Program
+        {
+            get { return Current.Program; }
+            set { Current.Program = value ?? ""; }
+        }
     }
 
     /// <summary>A manhole shaft: where along the route it leaves the tunnel, the shaft's own position beside the tunnel, and how far up and down it runs.</summary>
@@ -432,6 +612,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                var chainLines = new Dictionary<string, List<string[]>>(); // a plan's nodes and legs (PN, PL, PC lines), put on the plan once all lines are read
                 foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
                 {
                     var f = line.Split('\t');
@@ -445,16 +626,28 @@ namespace TunnelBoringMod
                     }
                     else if (f[0] == "P" && f.Length >= 12)
                     {
+                        // the properties are set in this order on purpose: the legs' values wait on the plan until the END makes a leg
                         Plans.Add(new Plan
                         {
                             Id = f[1], Project = f[2], Name = f[3], Status = f[4],
-                            Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])), HasEnd = f[8] == "1",
+                            Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])),
                             End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
                             Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : "",
                             Route = f.Length > 13 ? f[13].Replace("\\n", "\n") : "",
                             Kind = f.Length > 14 && f[14] == "runway" ? "runway" : "tunnel",
-                            Width = f.Length > 15 ? float.Parse(f[15], System.Globalization.CultureInfo.InvariantCulture) : 0f
+                            Width = f.Length > 15 ? float.Parse(f[15], System.Globalization.CultureInfo.InvariantCulture) : 0f,
+                            HasEnd = f[8] == "1"
                         });
+                    }
+                    else if ((f[0] == "PN" || f[0] == "PL" || f[0] == "PC") && f.Length >= 3)
+                    {
+                        List<string[]> mine;
+                        if (!chainLines.TryGetValue(f[1], out mine))
+                        {
+                            chainLines[f[1]] = mine = new List<string[]>();
+                        }
+
+                        mine.Add(f);
                     }
                     else if (f[0] == "H" && f.Length >= 14)
                     {
@@ -487,6 +680,24 @@ namespace TunnelBoringMod
                             int height;
                             int.TryParse(f[15], out height);
                             Sections[Sections.Count - 1].Height = height;
+                        }
+                    }
+                }
+
+                // a plan saved with its chain takes it whole; one without (a file from before legs) keeps the one leg its P line made
+                foreach (var plan in Plans)
+                {
+                    List<string[]> mine;
+                    if (chainLines.TryGetValue(plan.Id, out mine))
+                    {
+                        var c = PlanChain.FromLines(mine);
+                        if (c != null)
+                        {
+                            plan.ReplaceChain(c);
+                        }
+                        else
+                        {
+                            Tbm.Log.Warning("The nodes and legs saved for plan " + plan.Id + " could not be read; its start and end are used instead.");
                         }
                     }
                 }
@@ -627,6 +838,10 @@ namespace TunnelBoringMod
                         .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
                         .Append('\t').Append((pl.Route ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
                         .Append('\t').Append(pl.Kind).Append('\t').Append(pl.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+                    foreach (var chainLine in pl.Chain.ToLines(pl.Id))
+                    {
+                        sb.Append(chainLine).Append('\n');
+                    }
                 }
 
                 foreach (var h in Shafts)
