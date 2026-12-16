@@ -695,7 +695,7 @@ namespace TunnelBoringMod
             Set(deleteBtn, plan != null, "DELETE", "Delete the selected plan with its survey and routes.", "There is no plan to delete.");
             Set(planPrevBtn, plans > 1, null, "Select the previous plan.", onlyOne);
             Set(planNextBtn, plans > 1, null, "Select the next plan.", onlyOne);
-            Set(proposeBtn, ready && !started && placing == 0 && !runway, alts > 0 || assigned ? "PLAN AGAIN" : "PLAN ROUTE",
+            Set(proposeBtn, ready && !started && placing == 0 && !runway, alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
                 "Work out the fastest, safest, level and richest routes between the START and the END.",
                 placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : runway ? "A runway has no route: walk its outline, then right click it and choose Build it." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
             Set(routePrevBtn, alts > 1, null, "Show the previous route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
@@ -1403,15 +1403,23 @@ namespace TunnelBoringMod
 
                 if (target.HasEnd && target.Status != "built" && !PlanActions.Started(target))
                 {
-                    var asMode = target.IsRunway ? ChainLeg.Tunnel : ChainLeg.Runway;
-                    AddItem("Use as " + (asMode == ChainLeg.Runway ? "a runway" : "a tunnel"), () =>
+                    foreach (var asMode in new[] { ChainLeg.Tunnel, ChainLeg.Runway, ChainLeg.Road })
                     {
-                        var why = ProjectRecords.SetPlanMode(target, asMode);
-                        note = why ?? name + " is now " + (asMode == ChainLeg.Runway ? "a runway: stand in its markers or fly the drone along it to read the ground." : "a tunnel: PLAN ROUTE works out the routes.");
-                        ShapeChanged(target, why == null);
-                        overlay = true;
-                        dirty = true;
-                    });
+                        if (target.Kind == asMode)
+                        {
+                            continue;
+                        }
+
+                        var modeTo = asMode;
+                        AddItem("Use as " + (modeTo == ChainLeg.Runway ? "a runway" : modeTo == ChainLeg.Road ? "a road" : "a tunnel"), () =>
+                        {
+                            var why = ProjectRecords.SetPlanMode(target, modeTo);
+                            note = why ?? name + " is now " + (modeTo == ChainLeg.Runway ? "a runway: stand in its markers or fly the drone along it to read the ground." : modeTo == ChainLeg.Road ? "a road: PLAN ROUTE lays it over the ground that is surveyed." : "a tunnel: PLAN ROUTE works out the routes.");
+                            ShapeChanged(target, why == null);
+                            overlay = true;
+                            dirty = true;
+                        });
+                    }
                 }
 
                 if (target.IsRunway)
@@ -2993,6 +3001,11 @@ namespace TunnelBoringMod
             if (PlanActions.Started(plan))
             {
                 return "BEING DUG";
+            }
+
+            if (plan.Kind == ChainLeg.Road)
+            {
+                return plan.LegVias.Count > 0 ? "ROAD LAID: DRAG A VIA TO BEND IT, OR PLAN AGAIN" : "PRESS PLAN ROUTE TO LAY THE ROAD";
             }
 
             if (RoutePreview.Proposal && RoutePreview.Alts.Count > 0)

@@ -248,6 +248,13 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (plan.Kind == ChainLeg.Road)
+            {
+                RoutePreview.Clear();
+                GameManager.ShowTooltip(player, RoadPlanner.Plan(plan));
+                return;
+            }
+
             // a point placed beyond the loaded chunks may have been given the player's height: put it on the ground the survey knows
             var world = GameManager.Instance.World;
             plan.Start = OnGround(world, plan.Start);
