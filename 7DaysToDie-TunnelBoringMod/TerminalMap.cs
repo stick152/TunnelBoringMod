@@ -1322,6 +1322,14 @@ namespace TunnelBoringMod
                     if (target.IsSite)
                     {
                         AddItem("Move this site", () => MoveEnd(target, true));
+                        AddItem("Purpose: " + (target.Purpose.Length > 0 ? target.Purpose : "none") + " (next)", () =>
+                        {
+                            target.Purpose = SitePurposes.Next(target.Purpose);
+                            ProjectRecords.Touch();
+                            note = target.Name + (target.Purpose.Length > 0 ? " is for a " + target.Purpose + "." : " has no purpose set.");
+                            overlay = true;
+                            dirty = true;
+                        });
                         AddItem("Radius " + target.SiteRadius + " m (next size)", () =>
                         {
                             var sizes = new[] { 16, 32, 48, 64, 96, 128 };

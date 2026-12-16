@@ -129,7 +129,17 @@ namespace TunnelBoringMod
             {
                 int chunks, missing;
                 Survey.Chunks(plan, out chunks, out missing);
-                s.Append("\n" + plan.Name + ": " + (chunks - missing) * 256 + " of " + chunks * 256 + " columns read");
+                if (plan.IsSite)
+                {
+                    int siteTier, siteColumns;
+                    ulong siteTime;
+                    Survey.Summary(plan, out siteTier, out siteColumns, out siteTime);
+                    s.Append("\n" + plan.Name + ": " + siteColumns + " of " + (int)(Math.PI * plan.SiteRadius * plan.SiteRadius) + " columns read");
+                }
+                else
+                {
+                    s.Append("\n" + plan.Name + ": " + (chunks - missing) * 256 + " of " + chunks * 256 + " columns read");
+                }
             }
             else
             {
@@ -145,6 +155,11 @@ namespace TunnelBoringMod
                 {
                     counts = c;
                     ores = o;
+                }
+                else
+                {
+                    counts = new int[5]; // nothing of this plan's ground is read yet: nothing found
+                    ores = new int[6];
                 }
             }
 
@@ -179,8 +194,8 @@ namespace TunnelBoringMod
             double basic, deep;
             Survey.Fractions(plan, out basic, out deep);
             var what = plan.IsSite ? "site" : plan.Kind;
-            var items = SurveySpec.For(what, basic, deep);
-            var s = new StringBuilder("[ffc828]Needed for a " + what + "[-]");
+            var items = SurveySpec.For(what, basic, deep, plan.Purpose);
+            var s = new StringBuilder("[ffc828]Needed for a " + what + (plan.IsSite && plan.Purpose.Length > 0 ? " (" + plan.Purpose + ")" : "") + "[-]");
             foreach (var i in items)
             {
                 var col = i.Met ? "50e050" : i.Required ? "ff6a50" : "a0a0a0";

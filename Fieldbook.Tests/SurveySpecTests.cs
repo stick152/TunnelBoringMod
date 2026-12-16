@@ -42,4 +42,28 @@ public class SurveySpecTests
         Assert.False(SurveySpec.Ready(SurveySpec.For("site", 1.0, 0.0)));
         Assert.True(SurveySpec.Ready(SurveySpec.For("site", 0.0, 1.0)));
     }
+
+    [Fact]
+    public void ABaseSiteNeedsOnlyTheGround()
+    {
+        Assert.True(SurveySpec.Ready(SurveySpec.For("site", 1.0, 0.0, "base")));
+        Assert.False(SurveySpec.Ready(SurveySpec.For("site", 1.0, 0.0, "well survey")));
+        Assert.False(SurveySpec.Ready(SurveySpec.For("site", 0.5, 0.0, "base")));
+    }
+
+    [Fact]
+    public void PurposesStepThroughTheListAndBackToNone()
+    {
+        var p = "";
+        var seen = new System.Collections.Generic.List<string>();
+        for (var i = 0; i < SitePurposes.All.Length; i++)
+        {
+            p = SitePurposes.Next(p);
+            seen.Add(p);
+        }
+
+        Assert.Equal(SitePurposes.All, seen.ToArray());
+        Assert.Equal("", SitePurposes.Next(p));
+        Assert.Equal("well survey", SitePurposes.Next("something typed at the console"));
+    }
 }

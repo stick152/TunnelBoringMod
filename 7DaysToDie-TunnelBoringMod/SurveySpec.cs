@@ -18,13 +18,14 @@ namespace TunnelBoringMod
     /// </summary>
     internal static class SurveySpec
     {
-        public static List<SpecItem> For(string mode, double basicRead, double deepRead)
+        public static List<SpecItem> For(string mode, double basicRead, double deepRead, string purpose = "")
         {
             var items = new List<SpecItem>();
             if (mode == "site")
             {
-                items.Add(new SpecItem { Label = "Water and ore under the site (deep)", Required = true, Have = deepRead });
-                items.Add(new SpecItem { Label = "Ground heights across it", Required = false, Have = basicRead });
+                var deepNeeded = SitePurposes.NeedsDeep(purpose);
+                items.Add(new SpecItem { Label = "Water and ore under the site (deep)", Required = deepNeeded, Have = deepRead });
+                items.Add(new SpecItem { Label = "Ground heights across it", Required = !deepNeeded, Have = basicRead });
             }
             else if (mode == ChainLeg.Runway)
             {
