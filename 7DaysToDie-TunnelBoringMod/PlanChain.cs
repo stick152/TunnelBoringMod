@@ -37,6 +37,8 @@ namespace TunnelBoringMod
         public ChainPoint At;
         public string Kind = Site;
         public string Name = "";
+        public int Radius;            // above 0, a plan of this one node is a Site: the ground within this many metres is what it is about
+        public string Purpose = "";   // what the site is for (a well survey, a base, a shaft head)
     }
 
     /// <summary>
@@ -409,7 +411,7 @@ namespace TunnelBoringMod
             var lines = new List<string> { "PC\t" + planId + "\t" + nextNodeId };
             foreach (var n in Nodes)
             {
-                lines.Add("PN\t" + planId + "\t" + n.Id + "\t" + n.At.X + "\t" + n.At.Y + "\t" + n.At.Z + "\t" + n.Kind + "\t" + Esc(n.Name));
+                lines.Add("PN\t" + planId + "\t" + n.Id + "\t" + n.At.X + "\t" + n.At.Y + "\t" + n.At.Z + "\t" + n.Kind + "\t" + Esc(n.Name) + "\t" + n.Radius + "\t" + Esc(n.Purpose));
             }
 
             foreach (var l in Legs)
@@ -444,7 +446,7 @@ namespace TunnelBoringMod
                     }
                     else if (f[0] == "PN" && f.Length >= 8)
                     {
-                        chain.Nodes.Add(new ChainNode { Id = int.Parse(f[2]), At = new ChainPoint(int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5])), Kind = f[6], Name = Unesc(f[7]) });
+                        chain.Nodes.Add(new ChainNode { Id = int.Parse(f[2]), At = new ChainPoint(int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5])), Kind = f[6], Name = Unesc(f[7]), Radius = f.Length >= 10 ? int.Parse(f[8]) : 0, Purpose = f.Length >= 10 ? Unesc(f[9]) : "" });
                     }
                     else if (f[0] == "PL" && f.Length >= 10)
                     {

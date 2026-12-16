@@ -369,7 +369,15 @@ namespace TunnelBoringMod
         /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END, 2 a single pass along the line.</summary>
         public static ISurveyArea AreaOf(Plan plan)
         {
-            return AreaOf(plan.Start, plan.End, plan.IsRunway);
+            return plan.IsSite ? SiteArea(plan) : AreaOf(plan.Start, plan.End, plan.IsRunway);
+        }
+
+        /// <summary>A site's ground: the square round its point that holds its disc, in whole chunks.</summary>
+        private static ISurveyArea SiteArea(Plan plan)
+        {
+            var s = plan.Start;
+            var reach = Math.Max(0, plan.SiteRadius - SurveyBox.Margin);
+            return new SurveyBox(s.x - reach, s.z - reach, s.x + reach, s.z + reach, LaneWidthNow());
         }
 
         /// <summary>The lane of a runway survey: a single pass of this width (56 m either side) reads the whole site (about 48 m either side of the line, 43 m past each end), which the usual lane of the map's reveal may not. The box pattern is too narrow for a runway, so it is flown as the corridor.</summary>
@@ -389,6 +397,11 @@ namespace TunnelBoringMod
         /// <summary>The same ground, flown from whichever end is nearer the flier: the path begins at the START end, or at the END end when the flier is nearer that (the ground covered is the same either way).</summary>
         public static ISurveyArea AreaOf(Plan plan, Vector3 flier)
         {
+            if (plan.IsSite)
+            {
+                return SiteArea(plan);
+            }
+
             var normal = AreaOf(plan.Start, plan.End, plan.IsRunway);
             var reversed = AreaOf(plan.End, plan.Start, plan.IsRunway);
             double nx, nz, rx, rz;
@@ -510,13 +523,13 @@ namespace TunnelBoringMod
         {
             tier = columns = 0;
             time = Time;
-            if (plan == null || !plan.HasEnd)
+            if (plan == null || !plan.Surveyable)
             {
                 return false;
             }
 
             Follow(plan);
-            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway;
+            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius;
             Summed s;
             if (!summed.TryGetValue(key, out s) || s.Version != Version || s.Count != Covered.Count + Reads.Count)
             {
@@ -695,7 +708,7 @@ namespace TunnelBoringMod
                 return "The survey needs the host's world.";
             }
 
-            if (Math.Abs(plan.End.x - plan.Start.x) + Math.Abs(plan.End.z - plan.Start.z) < 1)
+            if (!plan.IsSite && Math.Abs(plan.End.x - plan.Start.x) + Math.Abs(plan.End.z - plan.Start.z) < 1)
             {
                 return "START and END are on the same spot.";
             }

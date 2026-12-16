@@ -21,7 +21,12 @@ namespace TunnelBoringMod
         public static List<SpecItem> For(string mode, double basicRead, double deepRead)
         {
             var items = new List<SpecItem>();
-            if (mode == ChainLeg.Runway)
+            if (mode == "site")
+            {
+                items.Add(new SpecItem { Label = "Water and ore under the site (deep)", Required = true, Have = deepRead });
+                items.Add(new SpecItem { Label = "Ground heights across it", Required = false, Have = basicRead });
+            }
+            else if (mode == ChainLeg.Runway)
             {
                 items.Add(new SpecItem { Label = "Ground heights across the site", Required = true, Have = basicRead });
                 items.Add(new SpecItem { Label = "Water and ore under it (deep)", Required = false, Have = deepRead });

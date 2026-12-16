@@ -125,7 +125,7 @@ namespace TunnelBoringMod
             }
 
             var plan = SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId) : ProjectRecords.ActivePlan;
-            if (plan != null && plan.HasEnd)
+            if (plan != null && plan.Surveyable)
             {
                 int chunks, missing;
                 Survey.Chunks(plan, out chunks, out missing);
@@ -138,7 +138,7 @@ namespace TunnelBoringMod
 
             // the counts are those of the plan's own corridor when it has been read, else of the whole survey
             int[] counts = Survey.Counts, ores = Survey.OreCounts;
-            if (plan != null && plan.HasEnd)
+            if (plan != null && plan.Surveyable)
             {
                 int[] c, o;
                 if (Survey.CorridorCounts(plan, out c, out o))
@@ -171,15 +171,16 @@ namespace TunnelBoringMod
         /// <summary>The current leg's survey checklist: what its mode needs, what is read of it, and whether it is ready to build.</summary>
         public static string SurveyChecklistText(Plan plan)
         {
-            if (plan == null || !plan.HasEnd)
+            if (plan == null || !plan.Surveyable)
             {
                 return "";
             }
 
             double basic, deep;
             Survey.Fractions(plan, out basic, out deep);
-            var items = SurveySpec.For(plan.Kind, basic, deep);
-            var s = new StringBuilder("[ffc828]Needed for a " + plan.Kind + "[-]");
+            var what = plan.IsSite ? "site" : plan.Kind;
+            var items = SurveySpec.For(what, basic, deep);
+            var s = new StringBuilder("[ffc828]Needed for a " + what + "[-]");
             foreach (var i in items)
             {
                 var col = i.Met ? "50e050" : i.Required ? "ff6a50" : "a0a0a0";

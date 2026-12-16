@@ -35,4 +35,11 @@ public class SurveySpecTests
         Assert.Equal("----------", SurveySpec.Bar(0, 10));
         Assert.Equal("##########", SurveySpec.Bar(1, 10));
     }
+
+    [Fact]
+    public void ASiteNeedsTheDeepReading()
+    {
+        Assert.False(SurveySpec.Ready(SurveySpec.For("site", 1.0, 0.0)));
+        Assert.True(SurveySpec.Ready(SurveySpec.For("site", 0.0, 1.0)));
+    }
 }

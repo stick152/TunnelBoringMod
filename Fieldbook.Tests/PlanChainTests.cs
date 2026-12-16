@@ -234,4 +234,28 @@ public class PlanChainTests
         // two nodes but no leg joining them
         Assert.Null(PlanChain.FromLines(new[] { "PN\tX\t1\t0\t0\t0\tsite\t".Split('\t'), "PN\tX\t2\t5\t0\t5\tsite\t".Split('\t') }));
     }
+
+    [Fact]
+    public void ASiteKeepsItsRadiusAndPurposeThroughTheSaveLines()
+    {
+        var c = new PlanChain();
+        c.AddNode(P(10, 20));
+        c.First.Radius = 48;
+        c.First.Purpose = "well survey";
+        var fields = new System.Collections.Generic.List<string[]>();
+        foreach (var l in c.ToLines("BD-S01")) fields.Add(l.Split((char)9));
+        var back = PlanChain.FromLines(fields);
+        Assert.NotNull(back);
+        Assert.Equal(48, back.First.Radius);
+        Assert.Equal("well survey", back.First.Purpose);
+        Assert.Empty(back.Legs);
+    }
+
+    [Fact]
+    public void OldNodeLinesLoadWithoutARadius()
+    {
+        var back = PlanChain.FromLines(new[] { "PC\tBD-P01\t2".Split((char)9), "PN\tBD-P01\t1\t5\t64\t6\tsite\t".Split((char)9) });
+        Assert.NotNull(back);
+        Assert.Equal(0, back.First.Radius);
+    }
 }

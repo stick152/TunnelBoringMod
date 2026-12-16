@@ -703,7 +703,7 @@ namespace TunnelBoringMod
             Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE", // once chosen, only a new PLAN ROUTE brings the choice back
                 "Choose the route on show: it goes to the carrier at the START.", placing != 0 ? "Finish placing the point first." : noRoutes);
             Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW", side ? "Back to the map." : "The route seen from the side, with the ground above it.", "There is no route to show yet. " + noRoutes);
-            Set(surveyBtn, ready || flying, flying ? "CANCEL SURVEY" : "SURVEY",
+            Set(surveyBtn, ready || flying || plan != null && plan.IsSite, flying ? "CANCEL SURVEY" : "SURVEY",
                 flying ? "Call the survey flight off." : runway ? "Fly the drone along the runway to read its ground. Or stand in its markers on foot." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
 
             planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans;
@@ -1319,7 +1319,34 @@ namespace TunnelBoringMod
                 {
                     AddItem("Select " + name, () => { SelectPlan(target); note = name + " selected."; });
                     var start = isStart;
-                    AddItem("Move this " + (start ? "START" : "END"), () => MoveEnd(target, start));
+                    if (target.IsSite)
+                    {
+                        AddItem("Move this site", () => MoveEnd(target, true));
+                        AddItem("Radius " + target.SiteRadius + " m (next size)", () =>
+                        {
+                            var sizes = new[] { 16, 32, 48, 64, 96, 128 };
+                            var next = sizes[0];
+                            foreach (var sz in sizes)
+                            {
+                                if (sz > target.SiteRadius)
+                                {
+                                    next = sz;
+                                    break;
+                                }
+                            }
+
+                            target.SiteRadius = next;
+                            ProjectRecords.Touch();
+                            note = target.Name + " now covers " + next + " m round it.";
+                            overlay = true;
+                            dirty = true;
+                        });
+                    }
+                    else
+                    {
+                        AddItem("Move this " + (start ? "START" : "END"), () => MoveEnd(target, start));
+                    }
+
                     if (!target.IsRunway && target.HasEnd)
                     {
                         if (!start && target.CurrentLegIndex == target.LegCount - 1)
@@ -1505,6 +1532,14 @@ namespace TunnelBoringMod
                     placePlan = ProjectRecords.NewPlan(block);
                     placing = 2;
                     note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
+                });
+                AddItem("Mark a site here", () =>
+                {
+                    CancelPlacing();
+                    var site = ProjectRecords.NewSite(block, 32, "");
+                    note = site.Name + " marked: 32 m round it. Right click it to change the radius, then SURVEY or set a survey station on it.";
+                    overlay = true;
+                    dirty = true;
                 });
                 AddItem("New runway: START here", () =>
                 {
@@ -2243,6 +2278,20 @@ namespace TunnelBoringMod
                 {
                     var n = nodeList[ni];
                     var rim = ni == 0 ? new Color32(90, 230, 110, 255) : ni == nodeList.Count - 1 ? new Color32(240, 70, 60, 255) : new Color32(250, 215, 60, 255);
+                    if (n.Radius > 0 && nodeList.Count == 1)
+                    {
+                        // a site: the disc its survey is about, round its point
+                        var ring = new Color32(255, 170, 60, 255);
+                        for (var k = 0; k < 48; k++)
+                        {
+                            var a0 = k * Mathf.PI * 2f / 48f;
+                            var a1 = (k + 1) * Mathf.PI * 2f / 48f;
+                            Line(n.At.X + 0.5f + n.Radius * Mathf.Cos(a0), n.At.Z + 0.5f + n.Radius * Mathf.Sin(a0), n.At.X + 0.5f + n.Radius * Mathf.Cos(a1), n.At.Z + 0.5f + n.Radius * Mathf.Sin(a1), ox, oz, ring, 0, true);
+                        }
+
+                        rim = ring;
+                    }
+
                     Dot(n.At.X + 0.5f, n.At.Z + 0.5f, ox, oz, rim, r);
                     Dot(n.At.X + 0.5f, n.At.Z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), r - 3);
                 }
@@ -2257,9 +2306,9 @@ namespace TunnelBoringMod
             }
 
             // the survey region (as on the game map): its blue outline, and during a flight the lanes, read so far bright and to come dim, with where the survey is now
-            var boxPlan = Survey.Has || SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId && p.HasEnd) : null;
+            var boxPlan = Survey.Has || SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId && p.Surveyable) : null;
             var stationPlan = !SurveyFlight.Enabled ? ProjectRecords.ActivePlan : null;
-            if (boxPlan == null && stationPlan != null && stationPlan.HasEnd)
+            if (boxPlan == null && stationPlan != null && stationPlan.Surveyable)
             {
                 boxPlan = stationPlan; // from the ground the region is shown too, before anything is read
             }
@@ -2908,6 +2957,13 @@ namespace TunnelBoringMod
             if (plan == null)
             {
                 return "PRESS NEW, THEN CLICK THE MAP";
+            }
+
+            if (plan.IsSite)
+            {
+                double sb, sd;
+                Survey.Fractions(plan, out sb, out sd);
+                return sd >= 0.999 ? "SITE SURVEYED DEEP" : "SURVEY IT: " + Mathf.FloorToInt((float)sd * 100f) + " % READ DEEP";
             }
 
             if (!plan.HasEnd)

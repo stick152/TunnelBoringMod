@@ -125,9 +125,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (plan == null || !plan.HasEnd)
+            if (plan == null || !plan.Surveyable)
             {
-                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW).");
+                GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW), or mark a site.");
                 Manager.PlayInsidePlayerHead("ui_denied");
                 return;
             }
@@ -135,6 +135,12 @@ namespace TunnelBoringMod
             // From the ground, SURVEY reads nothing and costs nothing: it puts out the gates along the route, and the ground is read by survey stations (or by a flight)
             if (!SurveyFlight.Enabled)
             {
+                if (plan.IsSite)
+                {
+                    GameManager.ShowTooltip(player, plan.Name + ": read the ground within " + plan.SiteRadius + " m with a survey station set at the site, or fly a survey.");
+                    return;
+                }
+
                 if (plan.IsRunway)
                 {
                     GameManager.ShowTooltip(player, plan.Name + ": walk the one line of survey markers, green first (the spots of the strip).");

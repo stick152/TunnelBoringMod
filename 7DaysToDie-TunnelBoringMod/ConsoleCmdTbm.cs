@@ -648,6 +648,15 @@ namespace TunnelBoringMod
                         return;
                     }
 
+                    int sx, sz, sr;
+                    if (planVerb == "site" && _params.Count > 3 && int.TryParse(_params[2], out sx) && int.TryParse(_params[3], out sz))
+                    {
+                        var siteWorld = GameManager.Instance != null ? GameManager.Instance.World : null;
+                        var site = ProjectRecords.NewSite(new Vector3i(sx, siteWorld != null ? (int)siteWorld.GetHeightAt(sx, sz) : 64, sz), _params.Count > 4 && int.TryParse(_params[4], out sr) ? sr : 32, _params.Count > 5 ? string.Join(" ", _params.GetRange(5, _params.Count - 5).ToArray()) : "");
+                        Say(site.Name + " (" + site.Id + ") marked at " + sx + ", " + sz + ", radius " + site.SiteRadius + " m.");
+                        return;
+                    }
+
                     var target = _params.Count > 2 ? ProjectRecords.Plans.Find(x => x.Id.ToLowerInvariant() == _params[2].ToLowerInvariant() || x.Name.ToLowerInvariant().Replace(" ", "") == _params[2].ToLowerInvariant()) : null;
                     if (target == null)
                     {
@@ -674,7 +683,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway>");
+                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway> | site <x> <z> [radius] [purpose]");
                     }
 
                     return;

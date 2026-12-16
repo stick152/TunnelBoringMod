@@ -236,6 +236,24 @@ namespace TunnelBoringMod
 
         public bool IsRunway { get { return Kind == ChainLeg.Runway; } }
 
+        /// <summary>A plan of one point and no legs, with a radius: a place to read the ground around (a well survey, a base), not a line.</summary>
+        public bool IsSite { get { return chain.Nodes.Count == 1 && chain.Legs.Count == 0 && chain.First.Radius > 0; } }
+
+        /// <summary>There is ground to survey: a line with both ends, or a site.</summary>
+        public bool Surveyable { get { return HasEnd || IsSite; } }
+
+        public int SiteRadius
+        {
+            get { return chain.Nodes.Count > 0 ? chain.First.Radius : 0; }
+            set { if (chain.Nodes.Count > 0) { chain.First.Radius = value; } }
+        }
+
+        public string Purpose
+        {
+            get { return chain.Nodes.Count > 0 ? chain.First.Purpose : ""; }
+            set { if (chain.Nodes.Count > 0) { chain.First.Purpose = value ?? ""; } }
+        }
+
         /// <summary>The program of the route chosen for the current leg with USE ROUTE (until it is dug, a new PLAN ROUTE replaces it).</summary>
         public string Route
         {
@@ -339,7 +357,8 @@ namespace TunnelBoringMod
         public static Plan NewPlan(Vector3i start, string kind = "tunnel")
         {
             var runway = kind == "runway";
-            var prefix = runway ? "Runway " : "Plan ";
+            var site = kind == "site";
+            var prefix = runway ? "Runway " : site ? "Site " : "Plan ";
             var project = Current;
             if (project == null)
             {
@@ -359,12 +378,30 @@ namespace TunnelBoringMod
                 }
             }
 
-            var plan = new Plan { Id = code + (runway ? "-R" : "-P") + number.ToString("00"), Project = code, Name = prefix + number, Start = start, Kind = kind, Width = runway ? Runway.DefaultWidth : 0f };
+            var plan = new Plan { Id = code + (runway ? "-R" : site ? "-S" : "-P") + number.ToString("00"), Project = code, Name = prefix + number, Start = start, Kind = site ? "tunnel" : kind, Width = runway ? Runway.DefaultWidth : 0f };
             Plans.Add(plan);
             activePlan = plan;
             dirty = true;
             Save();
             return plan;
+        }
+
+        /// <summary>A new Site (Site 1, Site 2, ...): one point and a radius, with what it is for. The ground within the radius is what a survey of it reads.</summary>
+        public static Plan NewSite(Vector3i at, int radius, string purpose)
+        {
+            var plan = NewPlan(at, "site");
+            plan.SiteRadius = Math.Max(8, Math.Min(200, radius));
+            plan.Purpose = purpose ?? "";
+            dirty = true;
+            Save();
+            return plan;
+        }
+
+        /// <summary>A plan was changed in place (its radius, its purpose): keep the records.</summary>
+        public static void Touch()
+        {
+            dirty = true;
+            Save();
         }
 
         public static void RemovePlan(Plan plan)
