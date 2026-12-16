@@ -26,8 +26,9 @@ namespace TunnelBoringMod
     /// <summary>One program segment as built: a stretch of an alignment between two chainages.</summary>
     /// <summary>
     /// A plan: a chain of nodes joined by legs (<see cref="PlanChain"/>). The fields every caller already uses (Start, End, HasEnd, Kind, Width, Status, Route, Program) are
-    /// kept as properties on top of the chain: Start and End are the first and last node, Kind, Width, Route and Program are those of the current leg (the first leg
-    /// not built yet), Status is the legs' together. A plan of one START and one END is one leg, as before.
+    /// kept as properties on top of the chain, and all of them are those of the CURRENT leg (the one chosen with <see cref="CurrentLeg"/>, else the first leg not built yet,
+    /// else the last): Start and End are that leg's two nodes, so planning, surveying, the START marker and the map's point editing act on one leg at a time without
+    /// knowing about the others. <see cref="Chain"/> is the whole plan, <see cref="PlanStatus"/> its status. A plan of one START and one END is one leg, as before.
     /// </summary>
     public sealed class Plan
     {
@@ -90,29 +91,44 @@ namespace TunnelBoringMod
             return s == "built" || s == "bored" ? ChainLeg.Built : s == ChainLeg.Chosen ? ChainLeg.Chosen : ChainLeg.Draft;
         }
 
-        /// <summary>draft, chosen or built (building while only some legs are built). Setting it sets every leg.</summary>
+        /// <summary>draft, chosen or built: the current leg's status.</summary>
         public string Status
         {
-            get { return chain.Legs.Count == 0 ? template.Status : chain.Status; }
-            set
-            {
-                var s = StatusOf(value);
-                template.Status = s;
-                foreach (var l in chain.Legs)
-                {
-                    l.Status = s;
-                }
-            }
+            get { return Current.Status; }
+            set { Current.Status = StatusOf(value); }
         }
+
+        /// <summary>The whole plan's status from its legs: draft, chosen, building (some legs built) or built.</summary>
+        public string PlanStatus
+        {
+            get { return chain.Legs.Count == 0 ? template.Status : chain.Status; }
+        }
+
+        /// <summary>Metres along the straight lines of every leg (flat); the START-to-END distance of an old plan.</summary>
+        public double ChainLength { get { return chain.Length; } }
+
+        public int LegCount { get { return chain.Legs.Count; } }
 
         public Vector3i Start
         {
-            get { return chain.Nodes.Count > 0 ? ToVec(chain.First.At) : default(Vector3i); }
+            get
+            {
+                if (chain.Legs.Count > 0)
+                {
+                    return ToVec(chain.NodeById(Current.From).At);
+                }
+
+                return chain.Nodes.Count > 0 ? ToVec(chain.First.At) : default(Vector3i);
+            }
             set
             {
                 if (chain.Nodes.Count == 0)
                 {
                     chain.AddNode(ToPoint(value));
+                }
+                else if (chain.Legs.Count > 0)
+                {
+                    chain.NodeById(Current.From).At = ToPoint(value);
                 }
                 else
                 {
@@ -123,17 +139,41 @@ namespace TunnelBoringMod
 
         public Vector3i End
         {
-            get { return chain.HasEnd ? ToVec(chain.Last.At) : pendingEnd; }
+            get { return chain.HasEnd ? ToVec(chain.NodeById(Current.To).At) : pendingEnd; }
             set
             {
                 if (chain.HasEnd)
                 {
-                    chain.Last.At = ToPoint(value);
+                    chain.NodeById(Current.To).At = ToPoint(value);
                 }
                 else
                 {
                     pendingEnd = value;
                 }
+            }
+        }
+
+        /// <summary>The id of the current leg's first (start true) or second node.</summary>
+        public int NodeIdOf(bool start)
+        {
+            return chain.Legs.Count == 0 ? (chain.Nodes.Count > 0 ? chain.First.Id : 0) : (start ? Current.From : Current.To);
+        }
+
+        /// <summary>The vias of the current leg, in order (they bend its route; not used by the route search yet).</summary>
+        public List<Vector3i> LegVias
+        {
+            get
+            {
+                var list = new List<Vector3i>();
+                if (chain.Legs.Count > 0)
+                {
+                    foreach (var v in Current.Vias)
+                    {
+                        list.Add(ToVec(v));
+                    }
+                }
+
+                return list;
             }
         }
 
@@ -155,12 +195,12 @@ namespace TunnelBoringMod
                     leg.Route = template.Route;
                     leg.Program = template.Program;
                 }
-                else if (!value && chain.HasEnd)
+                else if (!value && chain.Legs.Count == 1)
                 {
                     var cur = Current;
                     template.Mode = cur.Mode;
                     template.Width = cur.Width;
-                    template.Status = chain.Status == "building" ? ChainLeg.Draft : chain.Status;
+                    template.Status = cur.Status;
                     template.Route = cur.Route;
                     template.Program = cur.Program;
                     pendingEnd = ToVec(chain.Last.At);
@@ -172,31 +212,25 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>"tunnel" or "runway" (later "road"): the current leg's mode. Setting it sets every leg.</summary>
+        /// <summary>"tunnel" or "runway" (later "road"): the current leg's mode. A new leg is made in the mode last set.</summary>
         public string Kind
         {
             get { return Current.Mode; }
             set
             {
                 template.Mode = value;
-                foreach (var l in chain.Legs)
-                {
-                    l.Mode = value;
-                }
+                Current.Mode = value;
             }
         }
 
-        /// <summary>The current leg's width in metres (0 for a tunnel). Setting it sets every leg.</summary>
+        /// <summary>The current leg's width in metres (0 for a tunnel).</summary>
         public float Width
         {
             get { return Current.Width; }
             set
             {
                 template.Width = value;
-                foreach (var l in chain.Legs)
-                {
-                    l.Width = value;
-                }
+                Current.Width = value;
             }
         }
 
@@ -525,6 +559,89 @@ namespace TunnelBoringMod
             Save();
         }
 
+        private static ChainPoint Pt(Vector3i v)
+        {
+            return new ChainPoint(v.x, v.y, v.z);
+        }
+
+        /// <summary>Makes a leg the plan's current one (the one the START, END, route and survey fields act on) and the plan the chosen one.</summary>
+        public static void SelectLeg(Plan plan, int leg)
+        {
+            if (leg >= 0 && leg < plan.LegCount)
+            {
+                plan.CurrentLeg = leg;
+            }
+
+            activePlan = plan;
+        }
+
+        /// <summary>Adds a node at the end of the plan: a new leg runs to it from the old END (in the mode of the last leg), and it becomes the current leg.</summary>
+        public static bool ExtendPlan(Plan plan, Vector3i at)
+        {
+            if (!plan.HasEnd)
+            {
+                return false;
+            }
+
+            plan.Chain.AddNode(Pt(at));
+            plan.CurrentLeg = plan.LegCount - 1;
+            activePlan = plan;
+            dirty = true;
+            Save();
+            return true;
+        }
+
+        /// <summary>Drops a via on a leg at the nearest place in its order; false when the leg is built.</summary>
+        public static bool InsertPlanVia(Plan plan, int leg, Vector3i at)
+        {
+            var ok = leg >= 0 && leg < plan.LegCount && plan.Chain.InsertVia(leg, plan.Chain.ViaPlace(leg, Pt(at)), Pt(at));
+            if (ok)
+            {
+                dirty = true;
+                Save();
+            }
+
+            return ok;
+        }
+
+        public static bool MovePlanVia(Plan plan, int leg, int index, Vector3i at)
+        {
+            var ok = plan.Chain.MoveVia(leg, index, Pt(at));
+            if (ok)
+            {
+                dirty = true;
+                Save();
+            }
+
+            return ok;
+        }
+
+        public static bool DeletePlanVia(Plan plan, int leg, int index)
+        {
+            var ok = plan.Chain.DeleteVia(leg, index);
+            if (ok)
+            {
+                dirty = true;
+                Save();
+            }
+
+            return ok;
+        }
+
+        /// <summary>Deletes a node (an end takes its leg, a middle one joins its two legs); false when a built leg ends there or it is the plan's only node.</summary>
+        public static bool DeletePlanNode(Plan plan, int nodeId)
+        {
+            if (plan.Chain.Nodes.Count <= 1 || !plan.Chain.DeleteNode(nodeId))
+            {
+                return false;
+            }
+
+            plan.CurrentLeg = -1;
+            dirty = true;
+            Save();
+            return true;
+        }
+
         /// <summary>The route chosen for the plan (and, when no carrier stands at the START, the program that waits for one); empty strings take them away.</summary>
         public static void SetPlanRoute(Plan plan, string route, string waiting)
         {
@@ -584,6 +701,12 @@ namespace TunnelBoringMod
             ShaftOfJob.Clear();
             loadedFor = null;
             dirty = false;
+        }
+
+        /// <summary>Loads the records of this save if they are not yet (for the console).</summary>
+        public static void EnsureLoadedPublic()
+        {
+            EnsureLoaded();
         }
 
         private static void EnsureLoaded()

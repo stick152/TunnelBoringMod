@@ -617,6 +617,64 @@ namespace TunnelBoringMod
 
                     return;
 
+                case "plan":
+                    // a way to build and read back multi-leg plans without the map: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id>
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    {
+                        Say("The project records live on the host.");
+                        return;
+                    }
+
+                    ProjectRecords.EnsureLoadedPublic();
+                    var planVerb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "list";
+                    if (planVerb == "list")
+                    {
+                        foreach (var pl in ProjectRecords.Plans)
+                        {
+                            Say(pl.Id + " " + pl.Name + " " + pl.PlanStatus + ", " + pl.LegCount + " legs, current " + (pl.CurrentLegIndex + 1) + ", " + (int)pl.ChainLength + " m");
+                            for (var ni = 0; ni < pl.Chain.Nodes.Count; ni++)
+                            {
+                                var nd = pl.Chain.Nodes[ni];
+                                Say("    node " + nd.Id + " at " + nd.At.X + ", " + nd.At.Z);
+                            }
+
+                            for (var li = 0; li < pl.LegCount; li++)
+                            {
+                                var lg = pl.Chain.Legs[li];
+                                Say("    leg " + (li + 1) + " " + lg.From + "->" + lg.To + " " + lg.Mode + " " + lg.Status + ", " + lg.Vias.Count + " vias");
+                            }
+                        }
+
+                        return;
+                    }
+
+                    var target = _params.Count > 2 ? ProjectRecords.Plans.Find(x => x.Id.ToLowerInvariant() == _params[2].ToLowerInvariant() || x.Name.ToLowerInvariant().Replace(" ", "") == _params[2].ToLowerInvariant()) : null;
+                    if (target == null)
+                    {
+                        Say("Name a plan by its id (tbm plan list), for example BD-P01.");
+                        return;
+                    }
+
+                    int a1, a2, a3;
+                    if (planVerb == "extend" && _params.Count > 4 && int.TryParse(_params[3], out a1) && int.TryParse(_params[4], out a2))
+                    {
+                        Say(ProjectRecords.ExtendPlan(target, new Vector3i(a1, target.End.y, a2)) ? "Extended; " + target.Name + " has " + target.LegCount + " legs." : "Could not extend it.");
+                    }
+                    else if (planVerb == "via" && _params.Count > 5 && int.TryParse(_params[3], out a1) && int.TryParse(_params[4], out a2) && int.TryParse(_params[5], out a3))
+                    {
+                        Say(ProjectRecords.InsertPlanVia(target, a1 - 1, new Vector3i(a2, target.End.y, a3)) ? "Via added." : "Could not add it (built leg or no such leg).");
+                    }
+                    else if (planVerb == "delnode" && _params.Count > 3 && int.TryParse(_params[3], out a1))
+                    {
+                        Say(ProjectRecords.DeletePlanNode(target, a1) ? "Node deleted." : "Could not delete it.");
+                    }
+                    else
+                    {
+                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id>");
+                    }
+
+                    return;
+
                 case "project":
                     if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
                     {

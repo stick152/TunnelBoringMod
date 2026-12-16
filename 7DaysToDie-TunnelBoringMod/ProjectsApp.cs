@@ -15,7 +15,8 @@ namespace TunnelBoringMod
         /// <summary>One row of the tree: a project, a plan in it, or a dug route (of a plan, or loose in the project).</summary>
         private sealed class Node
         {
-            public int Kind;                    // 0 project, 1 plan, 2 route
+            public int Kind;                    // 0 project, 1 plan, 2 route, 3 a leg of a plan with more than one
+            public int Leg;
             public Project Proj;
             public Plan Plan;
             public Alignment Route;
@@ -25,6 +26,7 @@ namespace TunnelBoringMod
 
         private List<Node> nodes = new List<Node>();
         private readonly HashSet<string> open = new HashSet<string>(); // keys of the folded-open projects and plans
+        private readonly HashSet<string> legsSeen = new HashSet<string>(); // plans whose legs were first shown: they open by themselves once
         private string selKey = "";             // key of the chosen row
         private Plan seenActive;                // the active plan when the tree was last built: a change from elsewhere (the map) moves the choice
         private bool seeded;
@@ -135,7 +137,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                if (n != null && n.Kind == 1)
+                if (n != null && (n.Kind == 1 || n.Kind == 3))
                 {
                     var pl = n.Plan;
                     var end = pl.HasEnd ? pl.End : pl.Start;
@@ -188,11 +190,11 @@ namespace TunnelBoringMod
         public override void Captions()
         {
             var n = SelNode();
-            var thing = n == null ? null : n.Kind == 0 ? (object)n.Proj : n.Kind == 1 ? n.Plan : (object)n.Route;
+            var thing = n == null ? null : n.Kind == 0 ? (object)n.Proj : n.Kind == 1 || n.Kind == 3 ? n.Plan : (object)n.Route;
             if (txtPlanName != null && thing != namedPlan)
             {
                 namedPlan = thing;
-                txtPlanName.Text = n == null ? "" : n.Kind == 0 ? n.Proj.Name : n.Kind == 1 ? n.Plan.Name : n.Route.Id;
+                txtPlanName.Text = n == null ? "" : n.Kind == 0 ? n.Proj.Name : n.Kind == 1 || n.Kind == 3 ? n.Plan.Name : n.Route.Id;
             }
         }
 
@@ -217,7 +219,7 @@ namespace TunnelBoringMod
                 case "tbmnotplan":
                 case "tbmnewproj":
                     var node = SelNode();
-                    var kind = node == null ? -1 : node.Kind;
+                    var kind = node == null ? -1 : node.Kind == 3 ? 1 : node.Kind; // a leg row has the plan's buttons
                     value = (name == "tbmnproj" ? kind == 0 : name == "tbmnplan" ? kind == 1 : name == "tbmnroute" ? kind == 2 : name == "tbmnotroute" ? kind != 2 : name == "tbmnewproj" ? kind <= 0 : kind != 1) ? "true" : "false";
                     return true;
             }
@@ -230,8 +232,8 @@ namespace TunnelBoringMod
             foreach (var p in ProjectRecords.Plans)
             {
                 var name = string.IsNullOrEmpty(p.Name) ? p.Id : p.Name;
-                var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
-                var info = p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
+                var len = p.HasEnd ? Mathf.RoundToInt((float)p.ChainLength) : 0;
+                var info = p.PlanStatus + (p.LegCount > 1 ? ", " + p.LegCount + " legs" : "") + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
                 if (RunwayLayouts.Open(p))
                 {
                     info += ", " + Mathf.FloorToInt(RunwayLayouts.Info(p).Fraction * 100f) + " % read";
@@ -303,6 +305,19 @@ namespace TunnelBoringMod
                         continue;
                     }
 
+                    if (plan.LegCount > 1 && legsSeen.Add(plan.Id))
+                    {
+                        open.Add(PlanKey(plan)); // a plan that has just grown a second leg shows its legs
+                    }
+
+                    if (plan.LegCount > 1)
+                    {
+                        for (var li = 0; li < plan.LegCount; li++)
+                        {
+                            list.Add(new Node { Kind = 3, Proj = p, Plan = plan, Leg = li, Key = "G:" + plan.Id + ":" + li, Depth = 2 });
+                        }
+                    }
+
                     foreach (var a in ProjectRecords.RoutesOfPlan(plan))
                     {
                         list.Add(new Node { Kind = 2, Proj = p, Plan = plan, Route = a, Key = "R:" + a.Id, Depth = 2 });
@@ -325,7 +340,7 @@ namespace TunnelBoringMod
             foreach (var n in nodes)
             {
                 var indent = new string(' ', n.Depth * 6);
-                var fold = n.Kind == 2 ? "   " : (open.Contains(n.Key) ? "-  " : "+  ");
+                var fold = n.Kind >= 2 ? "   " : (open.Contains(n.Key) ? "-  " : "+  ");
                 string text;
                 if (n.Kind == 0)
                 {
@@ -335,6 +350,10 @@ namespace TunnelBoringMod
                 else if (n.Kind == 1)
                 {
                     text = PlanLine(n.Plan);
+                }
+                else if (n.Kind == 3)
+                {
+                    text = LegLine(n.Plan, n.Leg);
                 }
                 else
                 {
@@ -376,7 +395,7 @@ namespace TunnelBoringMod
             }
 
             var n = nodes[at];
-            if (n.Key == selKey && n.Kind != 2)
+            if (n.Key == selKey && n.Kind <= 1)
             {
                 if (!open.Remove(n.Key))
                 {
@@ -387,9 +406,15 @@ namespace TunnelBoringMod
             }
 
             selKey = n.Key;
-            if (n.Plan != null && n.Plan != ProjectRecords.ActivePlan)
+            var legChanged = n.Kind == 3 && n.Leg != n.Plan.CurrentLegIndex;
+            if (n.Plan != null && (n.Plan != ProjectRecords.ActivePlan || legChanged))
             {
                 ProjectRecords.SelectPlan(n.Plan);
+                if (n.Kind == 3)
+                {
+                    ProjectRecords.SelectLeg(n.Plan, n.Leg);
+                }
+
                 seenActive = n.Plan;
                 RoutePreview.Clear(); // the proposals on show belonged to the plan before
                 PlanActions.ShowAssigned(n.Plan); // the route already chosen for this plan comes back on the map
@@ -418,6 +443,10 @@ namespace TunnelBoringMod
                     selKey = "";
                     Reread();
                 }
+            }
+            else if (n.Kind == 3)
+            {
+                Say("Pick the plan's own row to delete the whole plan; delete a point of it from the map's menu.");
             }
             else if (n.Kind == 1)
             {
@@ -459,8 +488,16 @@ namespace TunnelBoringMod
 
         private static string PlanLine(Plan p)
         {
-            var len = p.HasEnd ? Mathf.RoundToInt(Vector3.Distance(new Vector3(p.Start.x, 0, p.Start.z), new Vector3(p.End.x, 0, p.End.z))) : 0;
-            return "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + p.Status + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
+            var len = p.HasEnd ? Mathf.RoundToInt((float)p.ChainLength) : 0;
+            return "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + p.PlanStatus + (p.LegCount > 1 ? ", " + p.LegCount + " legs" : "") + (p.HasEnd ? ", " + len + " m" : ", no end yet") + (p.Id == Survey.PlanId && Survey.Has ? ", surveyed" : "");
+        }
+
+        /// <summary>One leg of a plan: its number, mode, status and flat length; the current leg (the one the map's buttons act on) is marked.</summary>
+        private static string LegLine(Plan p, int leg)
+        {
+            var l = p.Chain.Legs[leg];
+            var mark = p == ProjectRecords.ActivePlan && leg == p.CurrentLegIndex ? "[ffc828]>[-] " : "  ";
+            return mark + "Leg " + (leg + 1) + "   " + l.Mode + ", " + l.Status + ", " + Mathf.RoundToInt((float)p.Chain.LegLength(leg)) + " m" + (l.Vias.Count > 0 ? ", " + l.Vias.Count + (l.Vias.Count == 1 ? " via" : " vias") : "");
         }
 
         /// <summary>The rows of the Projects app: one per plan.</summary>
@@ -491,7 +528,13 @@ namespace TunnelBoringMod
             var chosen = node.Plan;
 
             var s = new StringBuilder();
-            s.Append(PlanLine(chosen) + "\nfrom " + chosen.Start.x + ", " + chosen.Start.z + (chosen.HasEnd ? " to " + chosen.End.x + ", " + chosen.End.z : ""));
+            s.Append(PlanLine(chosen));
+            if (chosen.LegCount > 1)
+            {
+                s.Append("\nThe buttons and the map act on " + (node.Kind == 3 ? "this" : "the marked") + " leg:\n" + LegLine(chosen, node.Kind == 3 ? node.Leg : chosen.CurrentLegIndex).Replace("[ffc828]>[-] ", "").Trim());
+            }
+
+            s.Append("\nfrom " + chosen.Start.x + ", " + chosen.Start.z + (chosen.HasEnd ? " to " + chosen.End.x + ", " + chosen.End.z : ""));
             if (chosen.HasEnd)
             {
                 s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes: " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : (!string.IsNullOrEmpty(chosen.Route) ? "Route chosen" + (PlanActions.Started(chosen) ? " (being dug)." : ", not dug yet.") : "No route chosen yet. Plan one on the Map.")));

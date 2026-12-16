@@ -48,8 +48,9 @@ namespace TunnelBoringMod
         private string cursorText = "", readText = "", statusText = "", legendText = "";
         private Color32[] basePixels;           // the ground and grid; the plans, routes and placing line are drawn over a copy each time
         private bool overlay;                   // the marks need redrawing (the ground has not changed)
-        private int placing;                    // 0 not placing, 1 waiting for the START click, 2 waiting for the END click, 3 or 4 waiting for the new START or END of an existing plan
+        private int placing;                    // 0 not placing, 1 waiting for the START click, 2 waiting for the END click, 3 or 4 waiting for the new START or END of an existing plan, 5 the next point of a plan (it is extended), 6 the new place of a via
         private Plan placePlan;
+        private int placeLeg, placeVia;         // placing 6: which via of which leg
         private Vector3i placeAt;
         private Vector2 downAt;
         private int downButton = -1;
@@ -237,6 +238,66 @@ namespace TunnelBoringMod
             PlanActions.ShowAssigned(p); // a plan with a route chosen shows that route only
             overlay = true;
             RefreshSide();
+        }
+
+        /// <summary>Makes a leg of a plan the current one (the plan becomes the chosen one too): the START, END, routes and survey the buttons act on are that leg's.</summary>
+        private void SelectLegOf(Plan p, int leg)
+        {
+            if (p == ProjectRecords.ActivePlan && leg == p.CurrentLegIndex)
+            {
+                return;
+            }
+
+            ProjectRecords.SelectLeg(p, leg);
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            PlanActions.ShowAssigned(p);
+            overlay = true;
+            RefreshSide();
+        }
+
+        /// <summary>The plan's shape changed: what was worked out for the old shape (its survey, the routes on show) goes.</summary>
+        private void ShapeChanged(Plan p, bool forgetSurvey)
+        {
+            if (forgetSurvey)
+            {
+                Survey.Forget(p);
+                Survey.Clear();
+            }
+
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            overlay = true;
+            dirty = true;
+        }
+
+        /// <summary>The next click adds a point to the end of a plan: a new leg runs to it from the plan's END.</summary>
+        private void BeginExtend(Plan plan)
+        {
+            CancelPlacing();
+            ProjectRecords.SelectPlan(plan);
+            placePlan = plan;
+            placing = 5;
+            note = "Click the map to add the next point of " + plan.Name + ". Right click or Backspace cancels.";
+            overlay = true;
+        }
+
+        private void BeginMoveVia(Plan plan, int leg, int index)
+        {
+            CancelPlacing();
+            ProjectRecords.SelectPlan(plan);
+            placePlan = plan;
+            placeLeg = leg;
+            placeVia = index;
+            placing = 6;
+            note = "Click the map to place the via again. Right click or Backspace cancels.";
+            overlay = true;
         }
 
         private void DeletePlan()
@@ -579,6 +640,11 @@ namespace TunnelBoringMod
                 {
                     note = RunwayReadout(placePlan.Start, placeAt, placePlan.Width) + " Click to lay the runway out. Shift snaps, Backspace or right click cancels.";
                 }
+            }
+            else if ((placing == 5 || placing == 6) && placePlan != null)
+            {
+                placeAt = Aim(placePlan.End);
+                overlay = true; // the line follows the cursor
             }
             else if ((placing == 3 || placing == 4) && placePlan != null && placePlan.IsRunway)
             {
@@ -1190,24 +1256,45 @@ namespace TunnelBoringMod
             }
 
             Plan line = null;
+            var lineLeg = -1;
+            var viaIdx = -1;
             if (plan == null)
             {
                 var lineD = reach;
+                var viaD = reach;
                 foreach (var p in ProjectRecords.Plans)
                 {
-                    if (!p.HasEnd)
+                    for (var li = 0; li < p.Chain.Legs.Count; li++)
                     {
-                        continue;
-                    }
+                        var pts = p.Chain.Anchors(li);
+                        for (var k = 1; k < pts.Count; k++)
+                        {
+                            var a = new Vector2(pts[k - 1].X + 0.5f, pts[k - 1].Z + 0.5f);
+                            var ab = new Vector2(pts[k].X + 0.5f, pts[k].Z + 0.5f) - a;
+                            var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(at - a, ab) / ab.sqrMagnitude) : 0f;
+                            var d = Vector2.Distance(a + ab * t, at);
+                            if (d <= lineD)
+                            {
+                                lineD = d;
+                                line = p;
+                                lineLeg = li;
+                                viaIdx = -1;
+                            }
+                        }
 
-                    var a = new Vector2(p.Start.x + 0.5f, p.Start.z + 0.5f);
-                    var ab = new Vector2(p.End.x + 0.5f, p.End.z + 0.5f) - a;
-                    var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(at - a, ab) / ab.sqrMagnitude) : 0f;
-                    var d = Vector2.Distance(a + ab * t, at);
-                    if (d <= lineD)
-                    {
-                        lineD = d;
-                        line = p;
+                        for (var vi = 0; vi < p.Chain.Legs[li].Vias.Count; vi++)
+                        {
+                            var v = p.Chain.Legs[li].Vias[vi];
+                            var dv = Vector2.Distance(new Vector2(v.X + 0.5f, v.Z + 0.5f), at);
+                            if (dv <= viaD)
+                            {
+                                viaD = dv;
+                                line = p;
+                                lineLeg = li;
+                                viaIdx = vi;
+                                lineD = Mathf.Min(lineD, dv);
+                            }
+                        }
                     }
                 }
             }
@@ -1236,10 +1323,50 @@ namespace TunnelBoringMod
                     AddItem("Select " + name, () => { SelectPlan(target); note = name + " selected."; });
                     var start = isStart;
                     AddItem("Move this " + (start ? "START" : "END"), () => MoveEnd(target, start));
+                    if (!target.IsRunway && target.HasEnd)
+                    {
+                        if (!start && target.CurrentLegIndex == target.LegCount - 1)
+                        {
+                            AddItem("Extend " + name + " from here", () => BeginExtend(target));
+                        }
+
+                        if (target.LegCount > 1)
+                        {
+                            var nodeId = target.NodeIdOf(start);
+                            AddItem("Delete this point", () =>
+                            {
+                                var gone = ProjectRecords.DeletePlanNode(target, nodeId);
+                                note = gone ? "Point deleted." : "A built leg ends at that point.";
+                                ShapeChanged(target, gone);
+                            });
+                        }
+                    }
                 }
                 else
                 {
-                    AddItem("Select " + name, () => { SelectPlan(target); note = name + " selected."; });
+                    var legAt = lineLeg;
+                    var viaAt = viaIdx;
+                    AddItem("Select " + name + (target.LegCount > 1 ? ", leg " + (legAt + 1) : ""), () => { SelectPlan(target); SelectLegOf(target, legAt); note = name + (target.LegCount > 1 ? ", leg " + (legAt + 1) : "") + " selected."; });
+                    if (!target.IsRunway && viaAt >= 0)
+                    {
+                        AddItem("Move this via", () => BeginMoveVia(target, legAt, viaAt));
+                        AddItem("Delete this via", () =>
+                        {
+                            var gone = ProjectRecords.DeletePlanVia(target, legAt, viaAt);
+                            note = gone ? "Via deleted." : "That leg is built.";
+                            ShapeChanged(target, gone);
+                        });
+                    }
+                    else if (!target.IsRunway)
+                    {
+                        var where = GroundPoint(at.x, at.y);
+                        AddItem("Add a via here", () =>
+                        {
+                            var ok = ProjectRecords.InsertPlanVia(target, legAt, where);
+                            note = ok ? "Via added to leg " + (legAt + 1) + ". Drag it or use its menu to move it." : "That leg is built.";
+                            ShapeChanged(target, ok);
+                        });
+                    }
                 }
 
                 if (target.IsRunway)
@@ -1523,6 +1650,12 @@ namespace TunnelBoringMod
                 z = from.z + Math.Cos(heading) * dist;
             }
 
+            return GroundPoint(x, z);
+        }
+
+        /// <summary>The block column at a world place, with the ground's height (the loaded chunk's, else what a survey read, else the player's).</summary>
+        private static Vector3i GroundPoint(double x, double z)
+        {
             var world = GameManager.Instance.World;
             var ix = (int)Math.Floor(x);
             var iz = (int)Math.Floor(z);
@@ -1599,6 +1732,22 @@ namespace TunnelBoringMod
                 note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
                 overlay = true;
             }
+            else if (placing == 5 && placePlan != null)
+            {
+                var added = ProjectRecords.ExtendPlan(placePlan, at);
+                note = added ? placePlan.Name + " now has " + placePlan.LegCount + " legs; the new one is selected. PLAN ROUTE works on the selected leg." : "That plan cannot be extended.";
+                ShapeChanged(placePlan, false);
+                placing = 0;
+                placePlan = null;
+            }
+            else if (placing == 6 && placePlan != null)
+            {
+                var moved = ProjectRecords.MovePlanVia(placePlan, placeLeg, placeVia, at);
+                note = moved ? "Via moved. PLAN ROUTE works out the routes again." : "That leg is built; its vias cannot move.";
+                ShapeChanged(placePlan, moved);
+                placing = 0;
+                placePlan = null;
+            }
             else if ((placing == 3 || placing == 4) && placePlan != null)
             {
                 var moveProblem = placePlan.IsRunway ? RunwayLayouts.Problem(placing == 3 ? at : placePlan.Start, placing == 3 ? placePlan.End : at) : null;
@@ -1656,30 +1805,51 @@ namespace TunnelBoringMod
         private void PickAt(Vector2 world)
         {
             Plan best = null;
+            var bestLeg = -1;
             var bestD = 10f * scale;
             foreach (var p in ProjectRecords.Plans)
             {
-                var a = new Vector2(p.Start.x + 0.5f, p.Start.z + 0.5f);
-                var d = Vector2.Distance(a, world);
-                if (p.HasEnd)
+                if (!p.HasEnd)
                 {
-                    var b = new Vector2(p.End.x + 0.5f, p.End.z + 0.5f);
-                    var ab = b - a;
-                    var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(world - a, ab) / ab.sqrMagnitude) : 0f;
-                    d = Vector2.Distance(a + ab * t, world);
+                    var only = new Vector2(p.Start.x + 0.5f, p.Start.z + 0.5f);
+                    if (Vector2.Distance(only, world) < bestD)
+                    {
+                        bestD = Vector2.Distance(only, world);
+                        best = p;
+                        bestLeg = -1;
+                    }
+
+                    continue;
                 }
 
-                if (d < bestD)
+                for (var li = 0; li < p.Chain.Legs.Count; li++)
                 {
-                    bestD = d;
-                    best = p;
+                    var pts = p.Chain.Anchors(li);
+                    for (var k = 1; k < pts.Count; k++)
+                    {
+                        var a = new Vector2(pts[k - 1].X + 0.5f, pts[k - 1].Z + 0.5f);
+                        var ab = new Vector2(pts[k].X + 0.5f, pts[k].Z + 0.5f) - a;
+                        var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(world - a, ab) / ab.sqrMagnitude) : 0f;
+                        var d = Vector2.Distance(a + ab * t, world);
+                        if (d < bestD)
+                        {
+                            bestD = d;
+                            best = p;
+                            bestLeg = li;
+                        }
+                    }
                 }
             }
 
             if (best != null)
             {
                 SelectPlan(best);
-                note = best.Name + " selected.";
+                if (bestLeg >= 0)
+                {
+                    SelectLegOf(best, bestLeg);
+                }
+
+                note = best.Name + (best.LegCount > 1 ? ", leg " + (best.CurrentLegIndex + 1) + " of " + best.LegCount : "") + " selected.";
             }
         }
 
@@ -2037,25 +2207,46 @@ namespace TunnelBoringMod
                 Dot(sh.Centre.x + 0.5f, sh.Centre.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), 1);
             }
 
-            // a plan's guide: a dashed amber line from START to END; the points are START green and END red, each with a dark centre (the active plan is the bigger one)
+            // a plan's guide: its legs as lines through their vias (dashed amber, solid once built; the current leg of the chosen plan brightest), the points START green, END red and
+            // the ones between yellow, each with a dark centre (the active plan is the bigger one), vias small and pale
             var active = ProjectRecords.ActivePlan;
             foreach (var p in ProjectRecords.Plans)
             {
-                if (p.HasEnd && !(p.IsRunway && p.Status != "built")) // an open runway plan is drawn as its outline instead
+                for (var li = 0; li < p.Chain.Legs.Count; li++)
                 {
-                    Line(p.Start.x + 0.5f, p.Start.z + 0.5f, p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, p == active ? new Color32(255, 190, 40, 255) : new Color32(150, 112, 30, 255), 0, true);
+                    var leg = p.Chain.Legs[li];
+                    if (leg.Mode == ChainLeg.Runway && !leg.IsBuilt) // an open runway plan is drawn as its outline instead
+                    {
+                        continue;
+                    }
+
+                    var guide = p != active ? new Color32(150, 112, 30, 255) : li == p.CurrentLegIndex ? new Color32(255, 190, 40, 255) : new Color32(205, 150, 35, 255);
+                    var pts = p.Chain.Anchors(li);
+                    for (var k = 1; k < pts.Count; k++)
+                    {
+                        Line(pts[k - 1].X + 0.5f, pts[k - 1].Z + 0.5f, pts[k].X + 0.5f, pts[k].Z + 0.5f, ox, oz, guide, 0, !leg.IsBuilt);
+                    }
                 }
             }
 
             foreach (var p in ProjectRecords.Plans)
             {
                 var r = p == active ? 5 : 4;
-                Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, new Color32(90, 230, 110, 255), r);
-                Dot(p.Start.x + 0.5f, p.Start.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), r - 3);
-                if (p.HasEnd)
+                var nodeList = p.Chain.Nodes;
+                for (var ni = 0; ni < nodeList.Count; ni++)
                 {
-                    Dot(p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, new Color32(240, 70, 60, 255), r);
-                    Dot(p.End.x + 0.5f, p.End.z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), r - 3);
+                    var n = nodeList[ni];
+                    var rim = ni == 0 ? new Color32(90, 230, 110, 255) : ni == nodeList.Count - 1 ? new Color32(240, 70, 60, 255) : new Color32(250, 215, 60, 255);
+                    Dot(n.At.X + 0.5f, n.At.Z + 0.5f, ox, oz, rim, r);
+                    Dot(n.At.X + 0.5f, n.At.Z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), r - 3);
+                }
+
+                foreach (var leg in p.Chain.Legs)
+                {
+                    foreach (var v in leg.Vias)
+                    {
+                        Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(235, 225, 190, 255), 2);
+                    }
                 }
             }
 
@@ -2210,6 +2401,24 @@ namespace TunnelBoringMod
                 Line(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 0);
                 Dot(placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 3);
                 Dot(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, ox, oz, new Color32(255, 240, 120, 255), 4);
+            }
+
+            if (placing == 5 && placePlan != null)
+            {
+                var white = new Color32(255, 255, 255, 255);
+                Line(placePlan.Chain.Last.At.X + 0.5f, placePlan.Chain.Last.At.Z + 0.5f, placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, white, 0);
+                Dot(placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, white, 3);
+            }
+
+            if (placing == 6 && placePlan != null && placeLeg < placePlan.Chain.Legs.Count)
+            {
+                var white = new Color32(255, 255, 255, 255);
+                var anchors = placePlan.Chain.Anchors(placeLeg);
+                var before = anchors[placeVia];     // the anchor before this via (the From node is anchor 0)
+                var after = anchors[placeVia + 2];
+                Line(before.X + 0.5f, before.Z + 0.5f, placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, white, 0);
+                Line(placeAt.x + 0.5f, placeAt.z + 0.5f, after.X + 0.5f, after.Z + 0.5f, ox, oz, white, 0);
+                Dot(placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, white, 3);
             }
 
             if (placing == 2 && placePlan != null && placePlan.IsRunway)
@@ -2678,6 +2887,16 @@ namespace TunnelBoringMod
             if (placing == 2 || placing == 4)
             {
                 return "CLICK THE MAP FOR THE END";
+            }
+
+            if (placing == 5)
+            {
+                return "CLICK THE MAP FOR THE NEXT POINT";
+            }
+
+            if (placing == 6)
+            {
+                return "CLICK THE MAP FOR THE VIA";
             }
 
             if (plan == null)

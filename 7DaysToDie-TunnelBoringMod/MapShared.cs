@@ -39,10 +39,17 @@ namespace TunnelBoringMod
             };
             foreach (var plan in ProjectRecords.PlansOf(project))
             {
-                see(plan.Start); // a project with only plans still has somewhere to show
-                if (plan.HasEnd)
+                foreach (var node in plan.Chain.Nodes) // a project with only plans still has somewhere to show
                 {
-                    see(plan.End);
+                    see(new Vector3i(node.At.X, node.At.Y, node.At.Z));
+                }
+
+                foreach (var leg in plan.Chain.Legs)
+                {
+                    foreach (var v in leg.Vias)
+                    {
+                        see(new Vector3i(v.X, v.Y, v.Z));
+                    }
                 }
             }
 
