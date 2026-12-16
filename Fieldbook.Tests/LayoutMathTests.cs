@@ -25,9 +25,9 @@ namespace Fieldbook.Tests
         {
             Assert.Null(LayoutMath.LengthProblem(80f));
             Assert.Null(LayoutMath.LengthProblem(30f));
-            Assert.Null(LayoutMath.LengthProblem(200f));
+            Assert.Null(LayoutMath.LengthProblem(1000f));
             Assert.Equal("short by 6 m", LayoutMath.LengthProblem(24f));
-            Assert.Equal("over by 11 m", LayoutMath.LengthProblem(210.5f));
+            Assert.Equal("over by 11 m", LayoutMath.LengthProblem(1010.5f));
         }
 
         [Fact]

@@ -772,14 +772,23 @@ namespace TunnelBoringMod
                 var ph = world.GetHeight(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
                 var pb = world.GetBlock(new Vector3i(Mathf.FloorToInt(at.x), ph, Mathf.FloorToInt(at.z)));
                 var treeNote = " Highest block there: " + (pb.isair ? "air" : pb.Block.GetBlockName() + (pb.ischild ? " (child, parent " + pb.parenty + " y)" : "")) + " at y " + ph + "; counted to the model's top: " + DroneAvoid.RealTop(world, Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z)).ToString("0") + ".";
+                // the cells themselves, top down: the height map can disagree with them
+                int cx = Mathf.FloorToInt(at.x), cz = Mathf.FloorToInt(at.z);
+                var cells = " Column (y block density):";
+                for (var y = ph + 6; y >= ph - 6 && y > 0; y--)
+                {
+                    var cb = world.GetBlock(new Vector3i(cx, y, cz));
+                    cells += " " + y + " " + (cb.isair ? "air" : cb.Block.GetBlockName()) + " " + world.GetDensity(cx, y, cz) + ";";
+                }
+
                 return "Here (" + at.x.ToString("0.0") + " " + at.z.ToString("0.0") + "): top terrain cell y " + surface + ", highest block y " + top + ", the generator's height " + world.GetHeightAt(at.x, at.z).ToString("0.00")
-                    + (TryGround(at.x, at.z, out paved) ? ", on a runway (read as " + paved.ToString("0.0") + ")" : ", not on a runway") + ", you are at y " + at.y.ToString("0.0") + ". Heading " + heading.ToString("0") + "." + treeNote;
+                    + (TryGround(at.x, at.z, out paved) ? ", on a runway (read as " + paved.ToString("0.0") + ")" : ", not on a runway") + ", you are at y " + at.y.ToString("0.0") + ". Heading " + heading.ToString("0") + "." + treeNote + cells;
             }
 
             float length = DefaultLength, width = DefaultWidth;
-            if (verb != "" && (!float.TryParse(verb, NumberStyles.Float, CultureInfo.InvariantCulture, out length) || length < 30f || length > 200f))
+            if (verb != "" && (!float.TryParse(verb, NumberStyles.Float, CultureInfo.InvariantCulture, out length) || length < 30f || length > 1000f))
             {
-                return "Usage: tbm runway [length 30-200, default 80] [width 5-21, default 9] [most grade 0-3 percent, default 1.5; 0 is dead flat], tbm runway undo [number], tbm runway list, tbm runway obstacles [number], tbm runway mark [off], tbm runway probe, tbm runway name [number] text, tbm runway home [number].";
+                return "Usage: tbm runway [length 30-1000, default 80] [width 5-21, default 9] [most grade 0-3 percent, default 1.5; 0 is dead flat], tbm runway undo [number], tbm runway list, tbm runway obstacles [number], tbm runway mark [off], tbm runway probe, tbm runway name [number] text, tbm runway home [number].";
             }
 
             if (p.Count > 2 && (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out width) || width < 5f || width > 21f))
@@ -840,7 +849,7 @@ namespace TunnelBoringMod
             return name == "" ? "Runway #" + target.Id + " has no name now." : "Runway #" + target.Id + " is called " + name + ".";
         }
 
-        /// <summary>Builds a strip from one point to another (the map's two clicks): the heading and length come from the points, the width is given. Refuses when the length is outside 30 to 200 m or a structure (a building, pole, sign, billboard: things the tool will not clear) stands on the strip or in either lane; trees are cleared as always.</summary>
+        /// <summary>Builds a strip from one point to another (the map's two clicks): the heading and length come from the points, the width is given. Refuses when the length is outside 30 to 1000 m or a structure (a building, pole, sign, billboard: things the tool will not clear) stands on the strip or in either lane; trees are cleared as always.</summary>
         internal static string BuildBetween(float x0, float z0, float x1, float z1, float width)
         {
             var world = GameManager.Instance.World;
@@ -857,9 +866,9 @@ namespace TunnelBoringMod
 
             float dx = x1 - x0, dz = z1 - z0;
             var length = Mathf.Sqrt(dx * dx + dz * dz);
-            if (length < 30f || length > 200f)
+            if (length < 30f || length > 1000f)
             {
-                return "The runway is " + length.ToString("0") + " m long: it has to be 30 to 200 m.";
+                return "The runway is " + length.ToString("0") + " m long: it has to be 30 to 1000 m.";
             }
 
             var heading = Mathf.Repeat(Mathf.Atan2(dx, dz) * Mathf.Rad2Deg, 360f);

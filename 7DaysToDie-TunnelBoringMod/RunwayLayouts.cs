@@ -283,7 +283,7 @@ namespace TunnelBoringMod
             float heading, length;
             LayoutMath.Geometry(start.x + 0.5f, start.z + 0.5f, end.x + 0.5f, end.z + 0.5f, out heading, out length);
             var problem = LayoutMath.LengthProblem(length);
-            return problem == null ? null : "The runway is " + length.ToString("0") + " m long, " + problem + " (30 to 200 m).";
+            return problem == null ? null : "The runway is " + length.ToString("0") + " m long, " + problem + " (30 to 1000 m).";
         }
 
         // ---- the build ----
@@ -321,6 +321,40 @@ namespace TunnelBoringMod
             pendingNext = Time.time + 3f;
             Tbm.Log.Out("Runway build of " + p.Name + " asked: loading the site, " + holders.Count + " chunk holders");
             return "Loading the ground of " + p.Name + ". It is built as soon as it is all in (up to three minutes: stay within sight of it).";
+        }
+
+        private static readonly HashSet<long> siteLoaded = new HashSet<long>();
+        private static float siteLoadedFraction;
+
+        /// <summary>Whether this plan's build is waiting for the ground to load (it builds as soon as all of it is in).</summary>
+        public static bool Building(Plan p)
+        {
+            return pending != null && p != null && pending.Id == p.Id;
+        }
+
+        /// <summary>How much of the site has loaded while the build waits, 0 to 1.</summary>
+        public static float LoadedFraction { get { return siteLoadedFraction; } }
+
+        /// <summary>Whether a cell (8 x 8 blocks, by cell numbers) of the site being built has loaded.</summary>
+        public static bool CellLoaded(int gx, int gz)
+        {
+            return siteLoaded.Contains(LayoutMath.Key(gx, gz));
+        }
+
+        private static void CountLoaded(Plan p, World world)
+        {
+            var st = Of(p);
+            siteLoaded.Clear();
+            foreach (var key in st.Cells)
+            {
+                int x = ((int)(key >> 32) << 3) + 4, z = ((int)(key & 0xFFFFFFFFL) << 3) + 4;
+                if (world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) != null)
+                {
+                    siteLoaded.Add(key);
+                }
+            }
+
+            siteLoadedFraction = st.Cells.Count == 0 ? 0f : (float)siteLoaded.Count / st.Cells.Count;
         }
 
         private static void Release()
@@ -397,6 +431,12 @@ namespace TunnelBoringMod
             }
 
             var info = Info(p);
+            var w = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (w != null)
+            {
+                CountLoaded(p, w);
+            }
+
             var made = Runway.BuildBetween(info.X0, info.Z0, info.X1, info.Z1, info.Width);
             var waiting = made.Contains("not loaded");
             if (waiting && Time.time < pendingUntil)
@@ -405,9 +445,16 @@ namespace TunnelBoringMod
             }
 
             pending = null;
+            siteLoaded.Clear();
+            siteLoadedFraction = 0f;
             Release();
             if (made.StartsWith("Runway #"))
             {
+                var st = Of(p);
+                orphans.AddRange(st.Cones); // the strip is there now: the cones outlining it are picked up
+                st.Cones.Clear();
+                st.Staked.Clear(); // so a reopened plan (strip undone) lays its outline again
+                dirty = true;
                 ProjectRecords.MarkPlanBuilt(p);
             }
 

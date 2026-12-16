@@ -1378,7 +1378,7 @@ namespace TunnelBoringMod
 
                     placePlan = ProjectRecords.NewPlan(block, "runway");
                     placing = 2;
-                    note = "Move the cursor and click the far end of the runway (30 to 200 m). Anywhere will do: the ground is read later. Shift snaps, Backspace or right click cancels.";
+                    note = "Move the cursor and click the far end of the runway (30 to 1000 m). Anywhere will do: the ground is read later. Shift snaps, Backspace or right click cancels.";
                 });
                 AddItem("Centre the map here", () => CenterOn(at.x, at.y, scale * H * 0.9f));
                 if (me != null)
@@ -2216,7 +2216,7 @@ namespace TunnelBoringMod
                 // the strip being placed: its outline from the first click to the cursor, at the real width
                 float sx = placePlan.Start.x + 0.5f, sz = placePlan.Start.z + 0.5f, ex = placeAt.x + 0.5f, ez = placeAt.z + 0.5f;
                 var len = Mathf.Sqrt((ex - sx) * (ex - sx) + (ez - sz) * (ez - sz));
-                var ok = len >= 30f && len <= 200f;
+                var ok = len >= 30f && len <= LayoutMath.MaxLength;
                 var edge = ok ? new Color32(255, 255, 255, 255) : new Color32(255, 110, 110, 255);
                 if (len > 0.1f)
                 {
@@ -2371,7 +2371,7 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>The live read-out while placing or moving a runway's end: length, heading and how far outside 30 to 200 m it is.</summary>
+        /// <summary>The live read-out while placing or moving a runway's end: length, heading and how far outside 30 to 1000 m it is.</summary>
         private static string RunwayReadout(Vector3i start, Vector3i end)
         {
             float h, l;
@@ -2396,9 +2396,12 @@ namespace TunnelBoringMod
             {
                 var end = Mathf.Min(d + 4f, len);
                 var mid = (d + end) / 2f;
-                var read = RunwayLayouts.CellRead(plan, LayoutMath.CellOf(ax + ux * mid), LayoutMath.CellOf(az + uz * mid));
+                int gx = LayoutMath.CellOf(ax + ux * mid), gz = LayoutMath.CellOf(az + uz * mid);
+                // while the build waits for the ground, the outline fills in blue as the site loads; otherwise solid where the ground has been read
+                var building = RunwayLayouts.Building(plan);
+                var read = building ? RunwayLayouts.CellLoaded(gx, gz) : RunwayLayouts.CellRead(plan, gx, gz);
                 var stop = read ? end : Mathf.Min(d + 2f, len);
-                Line(ax + ux * d, az + uz * d, ax + ux * stop, az + uz * stop, ox, oz, LayoutColour, 0);
+                Line(ax + ux * d, az + uz * d, ax + ux * stop, az + uz * stop, ox, oz, building && read ? new Color32(80, 200, 255, 255) : LayoutColour, 0);
             }
         }
 
@@ -2666,6 +2669,11 @@ namespace TunnelBoringMod
                     {
                         var info = RunwayLayouts.Info(plan);
                         s.Append("RUNWAY ").Append(Mathf.RoundToInt(info.Width)).Append(" M WIDE, ").Append(Mathf.FloorToInt(info.Fraction * 100f)).Append(" % READ\n");
+                        if (RunwayLayouts.Building(plan))
+                        {
+                            s.Append("BUILDING: LOADING THE SITE, ").Append(Mathf.FloorToInt(RunwayLayouts.LoadedFraction * 100f)).Append(" % IN\n");
+                        }
+
                         if (RunwayLayouts.StandingText.Length > 0)
                         {
                             s.Append(RunwayLayouts.StandingText).Append('\n');

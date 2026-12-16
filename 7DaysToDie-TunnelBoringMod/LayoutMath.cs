@@ -7,7 +7,7 @@ namespace TunnelBoringMod
     internal static class LayoutMath
     {
         public const int Cell = 8;               // the ground is read in cells of this many blocks a side, aligned to the world grid (a cell never straddles a chunk)
-        public const float MinLength = 30f, MaxLength = 200f;
+        public const float MinLength = 30f, MaxLength = 1000f;
 
         public static long Key(int gx, int gz)
         {
