@@ -1591,6 +1591,32 @@ namespace TunnelBoringMod
             return kept;
         }
 
+        /// <summary>True when the survey found a structure or water at the surface of the 8 x 8 block that holds this column (from a little below the ground to a few blocks above it): a road must go round it.</summary>
+        public static bool SurfaceHazard(int x, int z, int ground)
+        {
+            for (var dx = 0; dx < 8; dx += 4)
+            {
+                for (var dz = 0; dz < 8; dz += 4)
+                {
+                    List<Run> runs;
+                    if (!Hazards.TryGetValue(new Vector3i((x & ~7) + dx, 0, (z & ~7) + dz), out runs))
+                    {
+                        continue;
+                    }
+
+                    foreach (var r in runs)
+                    {
+                        if ((r.Kind == HazardKind.Structure || r.Kind == HazardKind.Water) && r.Y1 >= ground - 1 && r.Y0 <= ground + 8)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>What a column holds, as text for the cursor line, or null.</summary>
         public static string Describe(int x, int z)
         {

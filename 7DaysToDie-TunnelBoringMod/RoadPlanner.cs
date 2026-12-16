@@ -48,10 +48,16 @@ namespace TunnelBoringMod
                 {
                     if (world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) == null)
                     {
-                        return 0;
+                        int sg;
+                        return Survey.GroundAt(x, z, out sg) && Survey.SurfaceHazard(x, z, sg) ? double.PositiveInfinity : 0;
                     }
 
                     var top = (int)world.GetHeightAt(x + 0.5f, z + 0.5f);
+                    if (Survey.SurfaceHazard(x, z, top))
+                    {
+                        return double.PositiveInfinity;
+                    }
+
                     return world.IsWater(new Vector3i(x, top, z)) || world.IsWater(new Vector3i(x, top + 1, z)) ? double.PositiveInfinity : 0;
                 },
             };
