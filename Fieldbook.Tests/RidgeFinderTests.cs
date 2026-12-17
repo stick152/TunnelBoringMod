@@ -93,4 +93,64 @@ public class RidgeFinderTests
         Assert.NotNull(s);
         Assert.True(s.Cut > 0 && s.Fill > 0);
     }
+
+    [Fact]
+    public void WhenTheFullSizeDoesNotFitShorterStripsAreOfferedAndMarked()
+    {
+        var q = new RidgeQuery { MinX = -50, MaxX = 50, MinZ = -50, MaxZ = 50, Length = 120, MinDrop = 0, Ground = (x, z) => 40, Count = 4 };
+        Assert.Empty(RidgeFinder.Find(q));
+        var sites = RidgeFinder.FindFitting(q);
+        Assert.NotEmpty(sites);
+        Assert.All(sites, s => Assert.True(s.Fraction < 1 && Math.Abs(s.Length - 120 * s.Fraction) < 1e-6));
+    }
+
+    [Fact]
+    public void TheFullSizeComesFirstWhenItFits()
+    {
+        var q = Box((x, z) => 40);
+        q.MinDrop = 0;
+        q.Count = 3;
+        var sites = RidgeFinder.FindFitting(q);
+        Assert.Equal(3, sites.Count);
+        Assert.All(sites, s => Assert.Equal(1.0, s.Fraction));
+    }
+
+    [Fact]
+    public void ShorterSizesStopAtTheMinimumFraction()
+    {
+        var q = new RidgeQuery { MinX = -50, MaxX = 50, MinZ = -50, MaxZ = 50, Length = 120, MinDrop = 0, Ground = (x, z) => 40, MinFraction = 0.8 };
+        Assert.Empty(RidgeFinder.FindFitting(q));
+    }
+
+    [Fact]
+    public void RunwayRulesRefuseAStripThatNeedsMoreThanTheCutLimit()
+    {
+        // a 12 m hump under the middle of the strip: the middle line is within the old test's reach, but the runway tool would cut 12 blocks
+        var q = new RidgeQuery { MinX = -100, MaxX = 100, MinZ = -100, MaxZ = 100, MinDrop = 0, Count = 1000, ClearOf = 1, Ground = (x, z) => 40 + 12 * Math.Exp(-(x * x + z * z) / 400) };
+        q.MaxGrade = 0.5;
+        var at = RidgeFinder.Find(q).FindAll(s => Math.Abs(s.X) < 8 && Math.Abs(s.Z) < 8);
+        Assert.NotEmpty(at);
+        q.MaxGrade = 0.015;
+        q.MaxDepth = 6;
+        Assert.DoesNotContain(RidgeFinder.Find(q), s => Math.Abs(s.X) < 8 && Math.Abs(s.Z) < 8 && Math.Abs(s.Heading - 90) < 1);
+    }
+
+    [Fact]
+    public void RunwayRulesFollowTheLandUpToTheGradeLimitInsteadOfRefusingASlope()
+    {
+        // 8 % climb along the strip: refused by the plain test at 3 %, accepted by the runway rules (the paving takes 1.5 %, the rest is cut and fill under the 6 block limit)
+        Func<double, double, double> ground = (x, z) => 50 + 0.08 * x;
+        var plain = Box(ground);
+        plain.MinDrop = 0;
+        Assert.DoesNotContain(RidgeFinder.Find(plain), s => Math.Abs(s.Heading - 90) < 1);
+        var rules = Box(ground);
+        rules.MinDrop = 0;
+        rules.MaxGrade = 0.015;
+        rules.MaxDepth = 6;
+        rules.Count = 1000;
+        rules.ClearOf = 1;
+        var sites = RidgeFinder.Find(rules);
+        Assert.Contains(sites, s => Math.Abs(s.Heading - 90) < 1);
+        Assert.All(sites, s => Assert.True(Math.Abs(s.Grade) <= 0.015 + 1e-9));
+    }
 }

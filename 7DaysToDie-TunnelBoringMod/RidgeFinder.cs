@@ -17,6 +17,8 @@ namespace TunnelBoringMod
         public double Reach = 30;              // how far past the paving the earthwork is counted
         public double ClearOf = 0;             // strips keep this far from the strips already chosen (0 = half the length)
         public int Count = 8;                  // how many sites to return
+        public int MaxDepth = 0;               // runway rules when above 0: the slope follows the land up to MaxGrade (clamped, not refused), and no column of the paving (the middle and both edges, every 8 m) may need more than this many blocks of cut or fill to reach it
+        public double MinFraction = 0.55;      // FindFitting: the shortest strip tried, as a share of Length
         public Func<double, double, double> Ground; // height at a point (NaN where unknown)
         public Func<double, double, bool> Blocked;  // water or structure at a point (null = nothing blocks)
     }
@@ -33,6 +35,7 @@ namespace TunnelBoringMod
         public double Drop;       // how much higher the centre is than the sides (the ridge measure; negative in a valley)
         public double Cut, Fill;  // cubic metres, counted per 4 x 4 m cell
         public double Earthwork { get { return Cut + Fill; } }
+        public double Fraction = 1;  // length as a share of the length asked for (1 = the full size)
     }
 
     /// <summary>
@@ -44,6 +47,52 @@ namespace TunnelBoringMod
     {
         private const double Cell = 4;
         private const double Along = 8; // the survey's own resolution
+
+        /// <summary>Sites as close to the asked size as the ground allows: the full length first, then 85, 70 and 55 % of it (not below <see cref="RidgeQuery.MinFraction"/>), each shorter size only filling what the longer
+        /// ones left (a strip must keep clear of those already chosen). The width stays as asked. Best first within each size; longer sizes come before shorter ones whatever their earthwork, because the size is what was asked for.</summary>
+        public static List<RidgeSite> FindFitting(RidgeQuery q)
+        {
+            var all = new List<RidgeSite>();
+            foreach (var fraction in new[] { 1.0, 0.85, 0.7, 0.55 })
+            {
+                if (fraction < q.MinFraction - 1e-9 || all.Count >= q.Count)
+                {
+                    continue;
+                }
+
+                var sub = new RidgeQuery
+                {
+                    MinX = q.MinX, MaxX = q.MaxX, MinZ = q.MinZ, MaxZ = q.MaxZ, Length = q.Length * fraction, Width = q.Width, Step = q.Step, HeadingStep = q.HeadingStep, MaxGrade = q.MaxGrade, MaxDepth = q.MaxDepth,
+                    MinDrop = q.MinDrop, SideSlope = q.SideSlope, Reach = q.Reach, ClearOf = q.ClearOf, Count = q.Count * 4, Ground = q.Ground, Blocked = q.Blocked,
+                };
+                var apart = q.ClearOf > 0 ? q.ClearOf : sub.Length / 2;
+                foreach (var s in Find(sub))
+                {
+                    if (all.Count >= q.Count)
+                    {
+                        break;
+                    }
+
+                    var clash = false;
+                    foreach (var c in all)
+                    {
+                        if ((c.X - s.X) * (c.X - s.X) + (c.Z - s.Z) * (c.Z - s.Z) < apart * apart)
+                        {
+                            clash = true;
+                            break;
+                        }
+                    }
+
+                    if (!clash)
+                    {
+                        s.Fraction = fraction;
+                        all.Add(s);
+                    }
+                }
+            }
+
+            return all;
+        }
 
         public static List<RidgeSite> Find(RidgeQuery q)
         {
@@ -133,7 +182,40 @@ namespace TunnelBoringMod
 
             var b = sumTH / sumTT;
             var design0 = sumH / n;
-            if (Math.Abs(b) > q.MaxGrade)
+            if (q.MaxDepth > 0)
+            {
+                // the runway tool's own rule (RunwayMath.Profile and TooDeep): the whole paving, not only its middle line
+                var alongs = new List<float>();
+                var surfaces = new List<int>();
+                for (var i = 0; i < n; i++)
+                {
+                    foreach (var off in new[] { -halfW, 0.0, halfW })
+                    {
+                        var h = q.Ground(x + dx * ts[i] + px * off, z + dz * ts[i] + pz * off);
+                        if (double.IsNaN(h))
+                        {
+                            return null;
+                        }
+
+                        alongs.Add((float)ts[i]);
+                        surfaces.Add((int)Math.Floor(h));
+                    }
+                }
+
+                float baseLevel, slope;
+                RunwayMath.Profile(alongs, surfaces, (float)q.MaxGrade, out baseLevel, out slope);
+                for (var i = 0; i < surfaces.Count; i++)
+                {
+                    if (Math.Abs(RunwayMath.LevelAt(baseLevel, slope, alongs[i]) - surfaces[i]) > q.MaxDepth)
+                    {
+                        return null;
+                    }
+                }
+
+                b = slope;
+                design0 = baseLevel;
+            }
+            else if (Math.Abs(b) > q.MaxGrade)
             {
                 return null;
             }

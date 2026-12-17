@@ -27,14 +27,26 @@ namespace TunnelBoringMod
             }
 
             Survey.Follow(plan);
-            if (!Survey.Has)
-            {
-                return plan.Name + " has no survey yet: survey it first, then look for a site.";
-            }
-
             int minX, maxX, minZ, maxZ;
             Survey.Box(plan, out minX, out maxX, out minZ, out maxZ);
             var bias = RoadPlanner.SurveyBias(world, plan);
+            var built = Runway.List(); // the strips already built are ground to keep off: a new strip over one would dig up its paving
+            Func<double, double, bool> onBuilt = (x, z) =>
+            {
+                foreach (var rw in built)
+                {
+                    var h = rw.Heading * Math.PI / 180;
+                    double ux = Math.Sin(h), uz = Math.Cos(h), rx = x - rw.X, rz = z - rw.Z;
+                    var along = rx * ux + rz * uz;
+                    var across = rx * uz - rz * ux;
+                    if (along > -20 && along < rw.Length + 20 && Math.Abs(across) < rw.Width / 2 + 20)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            };
             var q = new RidgeQuery
             {
                 MinX = minX,
@@ -44,6 +56,8 @@ namespace TunnelBoringMod
                 Length = length,
                 Width = width,
                 MinDrop = minDrop,
+                MaxGrade = RunwayMath.DefaultSlope,  // the runway tool's own default grade and its cut and fill limit, less 2 blocks for the 8 m survey cells and the bias
+                MaxDepth = RunwayMath.MaxCut - 2,
                 Ground = (x, z) =>
                 {
                     int bx = (int)Math.Floor(x), bz = (int)Math.Floor(z), h;
@@ -56,6 +70,11 @@ namespace TunnelBoringMod
                 },
                 Blocked = (x, z) =>
                 {
+                    if (onBuilt(x, z))
+                    {
+                        return true;
+                    }
+
                     int bx = (int)Math.Floor(x), bz = (int)Math.Floor(z), sg;
                     if (world.GetChunkFromWorldPos(new Vector3i(bx, 64, bz)) == null)
                     {
@@ -68,22 +87,22 @@ namespace TunnelBoringMod
             };
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var sites = RidgeFinder.Find(q);
+            var sites = RidgeFinder.FindFitting(q);
             Sites.Clear();
             Sites.AddRange(sites);
             SitesPlanId = plan.Id;
             var sb = new StringBuilder();
             sb.Append("Runway sites in " + plan.Name + "'s survey area (" + (maxX - minX) + " x " + (maxZ - minZ) + " m, ground bias " + bias.ToString("0.0") + ", a " + length + " x " + width + " m strip, ridge at least "
-                + q.MinDrop + " m above the ground 16 and 32 m to each side, grade up to " + (q.MaxGrade * 100) + " %), " + sw.ElapsedMilliseconds + " ms:");
+                + q.MinDrop + " m above the ground 16 and 32 m to each side, grade up to " + (q.MaxGrade * 100).ToString("0.#") + " %, no column more than " + q.MaxDepth + " blocks off the paving), " + sw.ElapsedMilliseconds + " ms:");
             if (sites.Count == 0)
             {
-                sb.Append(" none found.");
+                sb.Append(" none found." + (Survey.Has ? "" : " There is no survey of it yet: only the loaded chunks were read, so survey it first."));
             }
 
             for (var i = 0; i < sites.Count; i++)
             {
                 var s = sites[i];
-                sb.Append("\n  " + (i + 1) + ". x " + s.X.ToString("0") + " z " + s.Z.ToString("0") + " heading " + s.Heading.ToString("0") + ", top " + s.Top.ToString("0.0") + ", paved at " + s.DesignY.ToString("0.0")
+                sb.Append("\n  " + (i + 1) + ". " + (s.Fraction < 1 ? Math.Round(s.Length) + " m (" + Math.Round(s.Fraction * 100) + " % of the length asked) " : "") + "x " + s.X.ToString("0") + " z " + s.Z.ToString("0") + " heading " + s.Heading.ToString("0") + ", top " + s.Top.ToString("0.0") + ", paved at " + s.DesignY.ToString("0.0")
                     + " (grade " + (s.Grade * 100).ToString("0.0") + " %), ridge " + s.Drop.ToString("0.0") + " m, cut " + s.Cut.ToString("0") + " fill " + s.Fill.ToString("0") + " m3");
             }
 

@@ -58,8 +58,15 @@ namespace TunnelBoringMod
             var legIndex = plan.CurrentLegIndex;
             Survey.Follow(plan);
             var bias = SurveyBias(world, plan);
+            int bx0, bx1, bz0, bz1;
+            Survey.Box(plan, out bx0, out bx1, out bz0, out bz1);
             var q = new RoadQuery
             {
+                HasWindow = true,
+                WindowMinX = bx0,
+                WindowMaxX = bx1,
+                WindowMinZ = bz0,
+                WindowMaxZ = bz1,
                 StartX = plan.Start.x,
                 StartZ = plan.Start.z,
                 EndX = plan.End.x,

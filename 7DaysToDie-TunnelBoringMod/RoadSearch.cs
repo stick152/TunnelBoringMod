@@ -11,6 +11,8 @@ namespace TunnelBoringMod
         public double MaxGrade = 0.12;       // rise over run a road may climb (the search allows 1.6 x this on the raw ground between lattice points: the build levels the bumps)
         public double MinRadius = 30;        // tightest bend, blocks
         public int MarginCells = 12;         // how far outside the box round START and END the search may wander
+        public bool HasWindow;               // a wider area the search may use (the survey area): the lattice covers this too, so a road can go round a hill instead of over it
+        public int WindowMinX, WindowMaxX, WindowMinZ, WindowMaxZ;
         public Func<int, int, double> Ground;      // height of the ground at a column; NaN when not known
         public Func<int, int, double> Extra;       // extra cost per metre at a column (0 none, 1 doubles it); infinity forbids the column; may be null
         public double Clearance = 8;               // blocks kept clear round a forbidden column (the START and END cells are exempt)
@@ -52,17 +54,30 @@ namespace TunnelBoringMod
                 return result;
             }
 
-            // a window of at most about 250 x 250 lattice points: a longer road gets a wider lattice
-            while ((spanX / step + 2 * q.MarginCells + 1) > 250 || (spanZ / step + 2 * q.MarginCells + 1) > 250)
+            // the area searched: the box round START and END plus the margin, and the survey window when one is given
+            var loX = Math.Min(q.StartX, q.EndX);
+            var hiX = Math.Max(q.StartX, q.EndX);
+            var loZ = Math.Min(q.StartZ, q.EndZ);
+            var hiZ = Math.Max(q.StartZ, q.EndZ);
+            if (q.HasWindow)
+            {
+                loX = Math.Min(loX, q.WindowMinX);
+                hiX = Math.Max(hiX, q.WindowMaxX);
+                loZ = Math.Min(loZ, q.WindowMinZ);
+                hiZ = Math.Max(hiZ, q.WindowMaxZ);
+            }
+
+            // at most about 250 x 250 lattice points: a wider area gets a wider lattice
+            while (((hiX - loX) / step + 2 * q.MarginCells + 1) > 250 || ((hiZ - loZ) / step + 2 * q.MarginCells + 1) > 250)
             {
                 step *= 2;
             }
 
             var gap = TurnGap(q.MinRadius, step);
-            var minX = Math.Min(q.StartX, q.EndX) - q.MarginCells * step;
-            var minZ = Math.Min(q.StartZ, q.EndZ) - q.MarginCells * step;
-            var nx = (Math.Max(q.StartX, q.EndX) - minX) / step + q.MarginCells + 2;
-            var nz = (Math.Max(q.StartZ, q.EndZ) - minZ) / step + q.MarginCells + 2;
+            var minX = loX - q.MarginCells * step;
+            var minZ = loZ - q.MarginCells * step;
+            var nx = (hiX - minX) / step + q.MarginCells + 2;
+            var nz = (hiZ - minZ) / step + q.MarginCells + 2;
             var sx = (int)Math.Round((q.StartX - minX) / (double)step);
             var sz = (int)Math.Round((q.StartZ - minZ) / (double)step);
             var gx = (int)Math.Round((q.EndX - minX) / (double)step);

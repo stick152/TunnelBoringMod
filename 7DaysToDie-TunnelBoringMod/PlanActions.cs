@@ -11,6 +11,12 @@ namespace TunnelBoringMod
         {
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
+            if (plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd && !plan.IsSite)
+            {
+                GameManager.ShowTooltip(player, plan.Status == "built" ? RoadBuild.Undo(plan) : RoadBuild.Build(plan));
+                return;
+            }
+
             var chosen = RoutePreview.Proposal && RoutePreview.Active < RoutePreview.Alts.Count ? RoutePreview.Alts[RoutePreview.Active] : null;
             var program = chosen != null ? chosen.Program : plan != null && plan.HasEnd && !Started(plan) && !string.IsNullOrEmpty(plan.Route) ? plan.Route : null; // else the route the plan already has
             var chosenName = chosen != null ? chosen.Name : plan != null ? plan.Name : "";
@@ -234,6 +240,17 @@ namespace TunnelBoringMod
         {
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
+            if (plan != null && plan.IsSite && SitePurposes.IsAirport(plan.Purpose))
+            {
+                // an airport site: look through the ground read within its radius for strips of the size it asks for
+                double siteLength, siteWidth;
+                SitePurposes.Size(plan.Purpose, out siteLength, out siteWidth);
+                var siteText = RidgeScan.Run(plan, siteLength, siteWidth, 2);
+                var siteBreak = siteText.IndexOf('\n');
+                GameManager.ShowTooltip(player, RidgeScan.Sites.Count > 0 ? RidgeScan.Sites.Count + " runway sites shown on the map, best first. Right click one to put a runway plan on it." : (siteBreak > 0 ? siteText.Substring(0, siteBreak) : siteText));
+                return;
+            }
+
             if (plan == null || !plan.HasEnd)
             {
                 GameManager.ShowTooltip(player, "Make a plan with a START and an END first (NEW).");

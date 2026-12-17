@@ -182,4 +182,32 @@ public class RoadSearchTests
             Assert.True(Math.Sqrt((p.X - 120) * (p.X - 120) + p.Z * p.Z) >= 16, "point " + p.X + "," + p.Z);
         }
     }
+
+    // a steep wall across the way with a low pass 400 blocks to the side: far outside the box round START and END
+    private static RoadQuery WallWithPass()
+    {
+        var q = Flat(200, 0);
+        q.Ground = (x, z) => (x >= 96 && x <= 112 && z > -400 && z < 380) ? 200.0 : 10.0;
+        return q;
+    }
+
+    [Fact]
+    public void WithoutTheSurveyWindowTheSearchCannotReachTheFarPass()
+    {
+        Assert.NotNull(RoadSearch.Find(WallWithPass()).Failure);
+    }
+
+    [Fact]
+    public void TheSurveyWindowLetsTheRoadGoRoundTheWall()
+    {
+        var q = WallWithPass();
+        q.HasWindow = true;
+        q.WindowMinX = -50;
+        q.WindowMaxX = 250;
+        q.WindowMinZ = -450;
+        q.WindowMaxZ = 450;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.True(r.Length > 800, "length " + r.Length);
+    }
 }

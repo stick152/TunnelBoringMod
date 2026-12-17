@@ -697,13 +697,27 @@ namespace TunnelBoringMod
             Set(planPrevBtn, plans > 1, null, "Select the previous plan.", onlyOne);
             Set(planNextBtn, plans > 1, null, "Select the next plan.", onlyOne);
             var builtStrip = runway && plan.Status == "built";
-            Set(proposeBtn, ready && !started && placing == 0 && !builtStrip, runway ? "FIND SITES" : alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
-                runway ? "Look through the survey area for the best strips of this runway's size: gentle along it, a crest running down it, little earth to move. They are drawn on the map." : "Work out the fastest, safest, level and richest routes between the START and the END.",
+            var airportSite = plan != null && plan.IsSite && SitePurposes.IsAirport(plan.Purpose);
+            runway = runway || airportSite;
+            Set(proposeBtn, (ready || airportSite) && !started && placing == 0 && !builtStrip, runway ? "FIND SITES" : alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
+                runway ? "Look through the surveyed ground for the best strips of the size asked for: gentle along it, a crest running down it, little earth to move. They are drawn on the map." : "Work out the fastest, safest, level and richest routes between the START and the END.",
                 placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : builtStrip ? "A built runway has no sites to find: undo it first." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
             Set(routePrevBtn, alts > 1, null, "Show the previous route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             Set(routeNextBtn, alts > 1, null, "Show the next route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
-            Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE", // once chosen, only a new PLAN ROUTE brings the choice back
-                "Choose the route on show: it goes to the carrier at the START.", placing != 0 ? "Finish placing the point first." : noRoutes);
+            var roadPlan = plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd && !plan.IsSite;
+            var roadBuilt = roadPlan && plan.Status == "built";
+            if (roadPlan)
+            {
+                // a road has no route to choose: the button builds the road PLAN ROUTE laid (up to 300 m, every column loaded: stand near), or undoes it
+                Set(useBtn, placing == 0 && (roadBuilt || plan.LegVias.Count > 0), roadBuilt ? "UNDO ROAD" : "BUILD ROAD",
+                    roadBuilt ? "Put the ground back where the road was built." : "Build the road PLAN ROUTE laid: paving, banks and cuts, from the ground that is loaded round you. Up to 300 m at a time.",
+                    placing != 0 ? "Finish placing the point first." : "Press PLAN ROUTE to lay the road first.");
+            }
+            else
+            {
+                Set(useBtn, alts > 0 && placing == 0, assigned && alts == 0 ? "ROUTE CHOSEN" : "USE ROUTE", // once chosen, only a new PLAN ROUTE brings the choice back
+                    "Choose the route on show: it goes to the carrier at the START.", placing != 0 ? "Finish placing the point first." : noRoutes);
+            }
             Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW", side ? "Back to the map." : "The route seen from the side, with the ground above it.", "There is no route to show yet. " + noRoutes);
             Set(surveyBtn, ready || flying || plan != null && plan.IsSite, flying ? "CANCEL SURVEY" : "SURVEY",
                 flying ? "Call the survey flight off." : runway ? "Fly the drone along the runway to read its ground. Or stand in its markers on foot." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
@@ -1314,7 +1328,19 @@ namespace TunnelBoringMod
             var target = plan ?? line;
             // a carrier parked on a plan point: both sets of rows are offered (the plan's first), so neither hides the other
             var planRows = plan != null || line != null && carrier == null && drone == null && !shaftHit && digger == null;
-            if (planRows)
+            var siteAt = SiteIndexAt(at);
+            if (siteAt >= 0)
+            {
+                // a site of the selected plan's search is under the cursor: its rows stand alone (the plan's own menu is back once the sites are hidden)
+                var site = siteAt;
+                var sp = ProjectRecords.ActivePlan;
+                var ss = RidgeScan.Sites[site];
+                AddItem("Runway site " + (site + 1) + ": heading " + Mathf.RoundToInt((float)ss.Heading) + ", cut " + Mathf.RoundToInt((float)ss.Cut) + " fill " + Mathf.RoundToInt((float)ss.Fill) + " m3", () => { });
+                AddItem(sp.IsSite ? "Make a runway plan here" : "Move " + sp.Name + " onto it", () => SnapToSite(sp, site));
+                AddItem("Centre the map on it", () => CenterOn((float)ss.X, (float)ss.Z, scale * H * 0.9f));
+                AddItem("Hide the sites", () => { RidgeScan.Clear(); note = "Runway sites hidden."; overlay = true; });
+            }
+            else if (planRows)
             {
                 var name = string.IsNullOrEmpty(target.Name) ? target.Id : target.Name;
                 if (plan != null)
@@ -1332,19 +1358,31 @@ namespace TunnelBoringMod
                             overlay = true;
                             dirty = true;
                         });
-                        AddItem("Radius " + target.SiteRadius + " m (next size)", () =>
+                        if (SitePurposes.IsAirport(target.Purpose))
                         {
-                            var sizes = new[] { 16, 32, 48, 64, 96, 128 };
-                            var next = sizes[0];
-                            foreach (var sz in sizes)
+                            double wantL, wantW;
+                            SitePurposes.Size(target.Purpose, out wantL, out wantW);
+                            var sizes = StripSizes();
+                            var cur = sizes.FindIndex(s => Math.Abs(s[0] - wantL) < 0.5 && Math.Abs(s[1] - wantW) < 0.5);
+                            var nextAt = (cur + 1) % sizes.Count;
+                            var prevAt = (cur - 1 + sizes.Count) % sizes.Count;
+                            Func<double[], string> sizeText = s => Mathf.RoundToInt((float)s[0]) + " x " + Mathf.RoundToInt((float)s[1]) + " m";
+                            Action<int> pickSize = at =>
                             {
-                                if (sz > target.SiteRadius)
-                                {
-                                    next = sz;
-                                    break;
-                                }
-                            }
+                                target.Purpose = SitePurposes.WithSize(sizes[at][0], sizes[at][1]);
+                                RidgeScan.Clear();
+                                ProjectRecords.Touch();
+                                note = target.Name + " looks for a " + sizeText(sizes[at]) + " strip.";
+                                overlay = true;
+                                dirty = true;
+                            };
+                            AddItem("Strip " + Mathf.RoundToInt((float)wantL) + " x " + Mathf.RoundToInt((float)wantW) + " m: bigger (" + sizeText(sizes[nextAt]) + ")", () => pickSize(nextAt));
+                            AddItem("Strip: smaller (" + sizeText(sizes[prevAt]) + ")", () => pickSize(prevAt));
+                        }
 
+                        AddItem("Radius " + target.SiteRadius + " m (next: " + NextRadius(target.SiteRadius) + (NextRadius(target.SiteRadius) < target.SiteRadius ? ", the smallest" : "") + ")", () =>
+                        {
+                            var next = NextRadius(target.SiteRadius);
                             target.SiteRadius = next;
                             ProjectRecords.Touch();
                             note = target.Name + " now covers " + next + " m round it.";
@@ -2836,12 +2874,13 @@ namespace TunnelBoringMod
             }
         }
 
-        private string SiteHover(Vector2 at)
+        /// <summary>The site under the cursor (the best one when they overlap), or -1; only while the selected plan's sites are on show.</summary>
+        private int SiteIndexAt(Vector2 at)
         {
             var active = ProjectRecords.ActivePlan;
             if (active == null || active.Id != RidgeScan.SitesPlanId)
             {
-                return null;
+                return -1;
             }
 
             for (var k = 0; k < RidgeScan.Sites.Count; k++)
@@ -2854,8 +2893,108 @@ namespace TunnelBoringMod
                 var across = rx * uz - rz * ux;
                 if (Mathf.Abs(along) <= (float)s.Length / 2f && Mathf.Abs(across) <= (float)s.Width / 2f + 4f * scale)
                 {
-                    return "RUNWAY SITE " + (k + 1) + "   HEADING " + Mathf.RoundToInt((float)s.Heading) + "   " + Mathf.RoundToInt((float)s.Length) + " M   PAVED AT " + ((float)s.DesignY).ToString("0.0") + "   GRADE " + ((float)s.Grade * 100f).ToString("0.0") + " %   RIDGE " + ((float)s.Drop).ToString("0.0") + " M   CUT " + Mathf.RoundToInt((float)s.Cut) + "  FILL " + Mathf.RoundToInt((float)s.Fill) + " M3";
+                    return k;
                 }
+            }
+
+            return -1;
+        }
+
+        /// <summary>Put the selected plan's START and END on the ends of a site (heights from the ground the survey or the world knows).</summary>
+        /// <summary>The strip sizes an airport site can ask for: each runway plan's own, then a few set sizes.</summary>
+        private static readonly int[] RadiusSizes = { 16, 32, 48, 64, 96, 128, 160, 192 };
+
+        /// <summary>The next site radius up from this one; after the largest, the smallest.</summary>
+        private static int NextRadius(int now)
+        {
+            foreach (var sz in RadiusSizes)
+            {
+                if (sz > now)
+                {
+                    return sz;
+                }
+            }
+
+            return RadiusSizes[0];
+        }
+
+        private static List<double[]> StripSizes()
+        {
+            var sizes = new List<double[]>();
+            Action<double, double> add = (l, w) =>
+            {
+                l = Math.Round(l);
+                w = Math.Round(w);
+                if (l >= 20 && l <= 600 && !sizes.Exists(s => s[0] == l && s[1] == w))
+                {
+                    sizes.Add(new[] { l, w });
+                }
+            };
+            foreach (var p in ProjectRecords.Plans)
+            {
+                if (p.IsRunway && p.HasEnd)
+                {
+                    double dx = p.End.x - p.Start.x, dz = p.End.z - p.Start.z;
+                    add(Math.Sqrt(dx * dx + dz * dz), p.Width > 0f ? p.Width : Runway.DefaultWidth);
+                }
+            }
+
+            add(80, 9);
+            add(120, 9);
+            add(200, 9);
+            add(300, 12);
+            return sizes;
+        }
+
+        private void SnapToSite(Plan plan, int k)
+        {
+            var s = RidgeScan.Sites[k];
+            var hr = (float)s.Heading * Mathf.Deg2Rad;
+            float ux = Mathf.Sin(hr), uz = Mathf.Cos(hr), hl = (float)s.Length / 2f;
+            var world = GameManager.Instance.World;
+            Func<float, float, Vector3i> at = (x, z) => new Vector3i(Mathf.FloorToInt(x), Survey.GroundHeight(world, x, z), Mathf.FloorToInt(z));
+            var a = at((float)s.X - ux * hl, (float)s.Z - uz * hl);
+            var b = at((float)s.X + ux * hl, (float)s.Z + uz * hl);
+            var problem = RunwayLayouts.Problem(a, b);
+            if (problem != null)
+            {
+                note = "Site " + (k + 1) + " cannot be used: " + problem;
+                overlay = true;
+                return;
+            }
+
+            if (plan.IsSite)
+            {
+                // an airport site: the runway plan is new, and the site stays selected with its sites on show
+                var made = ProjectRecords.NewPlan(a, "runway");
+                ProjectRecords.SetPlanEnd(made, b);
+                made.Width = (float)s.Width;
+                ProjectRecords.SelectPlan(plan);
+                note = made.Name + " made on site " + (k + 1) + ": heading " + Mathf.RoundToInt((float)s.Heading) + ", " + Mathf.RoundToInt((float)s.Length) + " m. Stand in its markers or survey it to read the ground there.";
+                overlay = true;
+                dirty = true;
+                return;
+            }
+
+            ProjectRecords.SetPlanStart(plan, a);
+            ProjectRecords.SetPlanEnd(plan, b);
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            note = plan.Name + " moved onto site " + (k + 1) + ": heading " + Mathf.RoundToInt((float)s.Heading) + ", " + Mathf.RoundToInt((float)s.Length) + " m. Stand in its markers or survey it to read the ground there.";
+            overlay = true;
+            dirty = true;
+        }
+
+        private string SiteHover(Vector2 at)
+        {
+            var k = SiteIndexAt(at);
+            var s = k >= 0 ? RidgeScan.Sites[k] : null;
+            if (s != null)
+            {
+                return "RUNWAY SITE " + (k + 1) + "   HEADING " + Mathf.RoundToInt((float)s.Heading) + "   " + Mathf.RoundToInt((float)s.Length) + " M" + (s.Fraction < 1 ? " (" + Mathf.RoundToInt((float)s.Fraction * 100f) + " % OF THE LENGTH ASKED)" : "") + "   PAVED AT " + ((float)s.DesignY).ToString("0.0") + "   GRADE " + ((float)s.Grade * 100f).ToString("0.0") + " %   RIDGE " + ((float)s.Drop).ToString("0.0") + " M   CUT " + Mathf.RoundToInt((float)s.Cut) + "  FILL " + Mathf.RoundToInt((float)s.Fill) + " M3";
             }
 
             return null;
