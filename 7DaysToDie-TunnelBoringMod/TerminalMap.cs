@@ -1685,6 +1685,21 @@ namespace TunnelBoringMod
                 }
             }
 
+            // dev mode (the game's debug menu pref, F1 console: debugmenu) only: jump the player to the spot under the cursor
+            if (me != null && GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled) && siteAt < 0 && menuText.Count < MenuRows)
+            {
+                var dest = block;
+                AddItem("Teleport here (dev mode)", () =>
+                {
+                    // loaded ground: the top block there (roofs included). Not loaded: the terrain generator's height still answers, so land just above it (a POI there may stand taller, so a little spare)
+                    var w = GameManager.Instance.World;
+                    var loaded = w.GetChunkSync(World.toChunkXZ(dest.x), World.toChunkXZ(dest.z)) != null;
+                    var top = loaded ? w.GetHeight(dest.x, dest.z) + 2f : w.GetHeightAt(dest.x + 0.5f, dest.z + 0.5f) + 8f;
+                    me.TeleportToPosition(new Vector3(dest.x + 0.5f, top, dest.z + 0.5f), false);
+                    note = loaded ? "Teleported." : "Teleported to just above the terrain: the ground there is not loaded yet, so you may drop a little.";
+                });
+            }
+
             if (Survey.Has && Survey.Tier >= 2 && Array.Exists(Survey.OreCounts, n => n > 0))
             {
                 AddItem("Ore shown: " + Survey.OreFilterName().ToLowerInvariant() + " (next)", () => { Survey.NextOre(); overlay = true; });
