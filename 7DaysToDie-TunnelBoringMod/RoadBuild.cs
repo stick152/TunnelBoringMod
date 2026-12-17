@@ -19,6 +19,7 @@ namespace TunnelBoringMod
         private const double SideReach = 10;      // how far past the paving's edge the side slope may reach
         private const double WindowLength = 250;   // metres built in one press: the ground of a window must be loaded
         private const double MinWindow = 12;        // a window shorter than this is not worth a press: go nearer instead
+        private const double KeepWithin = 1.0;      // an existing road column whose surface is this close to the design height is left alone
         private const string Fill = "terrDirt";
         private const string Paving = "terrAsphalt";
 
@@ -345,7 +346,10 @@ namespace TunnelBoringMod
                 return "The blocks " + Fill + " / " + Paving + " were not found in this game.";
             }
 
+            var haveRoads = RoadLayer.Load();
+            var kept = 0;
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
+            var finalTop = new Dictionary<long, int>();   // the paving or ground cell each column ends at, for the guard rails
             int filled = 0, cut = 0, cleared = 0, protectedCols = 0, wet = 0, deep = 0, paved = 0;
             foreach (var c in cols)
             {
@@ -362,6 +366,13 @@ namespace TunnelBoringMod
                 var hi = Math.Min(design.Length - 1, lo + 1);
                 var dz = (float)(design[lo] + (design[hi] - design[lo]) * (pos - lo));
                 var onRoad = c.Offset <= halfWidth;
+                if (onRoad && haveRoads && RoadLayer.IsRoad(c.X, c.Z) && Math.Abs(dz - natural[key]) <= KeepWithin)
+                {
+                    kept++; // an existing road within a block of the design: it is the road, leave it (and what stands on it) as it is
+                    finalTop[key] = (int)Math.Floor(natural[key] + 0.5f);
+                    continue;
+                }
+
                 var probe = new Vector3i(c.X, onRoad ? (int)Math.Round(dz) : surface + 1, c.Z);
                 if (world.IsWithinTraderArea(probe) || (owner != null && !world.CanPlaceBlockAt(probe, owner)))
                 {
@@ -396,6 +407,7 @@ namespace TunnelBoringMod
                 int tcell;
                 sbyte topDensity, overDensity;
                 RunwayMath.Densities(target, out tcell, out topDensity, out overDensity);
+                finalTop[key] = tcell;
                 if (!onRoad && Mathf.Abs(target - natural[key]) < 0.03f)
                 {
                     for (var y = surface + 1; y <= top; y++)
@@ -474,6 +486,7 @@ namespace TunnelBoringMod
                 return "The ground is too uneven here: " + deep + " columns need more than " + RunwayMath.MaxCut + " blocks of cutting or filling. Nothing was changed.";
             }
 
+            var rails = Rails ? PlaceRails(changes, cols, finalTop, surfaces, stations, stationStep, halfWidth) : 0;
             var id = 1;
             foreach (var ids in built.Values)
             {
@@ -513,8 +526,8 @@ namespace TunnelBoringMod
                 ProjectRecords.MarkPlanBuilt(plan);
             }
 
-            Tbm.Log.Out($"Road #{id} ({plan.Name}): {(int)c0} to {(int)Math.Min(cEnd, walked)} of {(int)length} m, {paved} paved columns, {filled} filled, {cut} cut, {cleared} cleared, {list.Count} changed");
-            var stats = paved + " columns of paving, " + filled + " blocks filled, " + cut + " cut, " + cleared + " cleared.";
+            Tbm.Log.Out($"Road #{id} ({plan.Name}): {(int)c0} to {(int)Math.Min(cEnd, walked)} of {(int)length} m, {paved} paved columns, {kept} existing road columns left alone, {rails} guard rails, {filled} filled, {cut} cut, {cleared} cleared, {list.Count} changed");
+            var stats = paved + " columns of paving, " + filled + " blocks filled, " + cut + " cut, " + cleared + " cleared" + (kept > 0 ? ", " + kept + " existing road columns left as they were" : "") + (rails > 0 ? ", " + rails + " guard rails." : ".");
             if (finished)
             {
                 return plan.Name + " built: " + (int)length + " m, " + stats + " tbm plan roadundo " + plan.Id + " puts the ground back.";
@@ -522,6 +535,72 @@ namespace TunnelBoringMod
 
             var next = stations[Math.Min(stations.Count - 1, (int)(cEnd / stationStep))];
             return plan.Name + ": " + (int)cEnd + " of " + (int)length + " m built (" + stats + ") Go on to " + (int)next.X + ", " + (int)next.Z + " and press BUILD ROAD again.";
+        }
+
+        /// <summary>A test setting (tbm runway rails off): guard rails are put along the paving where the ground beside it drops away.</summary>
+        internal static bool Rails = true;
+
+        // Guard rails: a one-metre rail on the paving's edge cell wherever the ground beside it is RoadRails.MinDrop or more blocks lower, laid along the road. They go into the same change list
+        // as the paving, so the journal records them and the undo takes them away.
+        private static int PlaceRails(Dictionary<Vector3i, BlockChangeInfo> changes, List<RoadColumn> cols, Dictionary<long, int> finalTop, Dictionary<long, int> surfaces,
+            List<RoadPoint> stations, double stationStep, double halfWidth)
+        {
+            var rail = Block.GetBlockValue(RoadRails.BlockName);
+            if (rail.isair)
+            {
+                return 0;
+            }
+
+            var offsets = new Dictionary<long, double>();
+            foreach (var c in cols)
+            {
+                offsets[Key(c.X, c.Z)] = c.Offset;
+            }
+
+            var placed = 0;
+            foreach (var c in cols)
+            {
+                int level;
+                if (c.Offset > halfWidth || c.Offset <= halfWidth - 1 || !finalTop.TryGetValue(Key(c.X, c.Z), out level))
+                {
+                    continue;
+                }
+
+                var lowest = int.MaxValue;
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    for (var dz = -1; dz <= 1; dz++)
+                    {
+                        double off;
+                        var nk = Key(c.X + dx, c.Z + dz);
+                        if ((dx == 0 && dz == 0) || !offsets.TryGetValue(nk, out off) || off <= halfWidth)
+                        {
+                            continue;
+                        }
+
+                        int h;
+                        if (!finalTop.TryGetValue(nk, out h) && !surfaces.TryGetValue(nk, out h))
+                        {
+                            continue;
+                        }
+
+                        lowest = Math.Min(lowest, h);
+                    }
+                }
+
+                if (lowest == int.MaxValue || !RoadRails.Needed(level, lowest))
+                {
+                    continue;
+                }
+
+                var i = Math.Max(0, Math.Min(stations.Count - 2, (int)(c.Chainage / stationStep)));
+                var cell = new Vector3i(c.X, level + 1, c.Z);
+                rail.rotation = (byte)RoadRails.Rotation(stations[i + 1].X - stations[i].X, stations[i + 1].Z - stations[i].Z);
+                changes[cell] = new BlockChangeInfo(cell, rail, MarchingCubes.DensityAir);
+                placed++;
+            }
+
+            return placed;
         }
 
         // The game turns some cells set in a big batch into something else a moment after the call (about one cell in sixty of a built road, all at the paving's level, came back as air or

@@ -738,6 +738,12 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (verb == "rails" && p.Count >= 3)
+            {
+                RoadBuild.Rails = p[2] != "off";
+                return "Guard rails along built roads are " + (RoadBuild.Rails ? "on (default)." : "off.");
+            }
+
             if (verb == "hold" && p.Count >= 3)
             {
                 RoadBuild.HoldEnabled = p[2] != "off";
