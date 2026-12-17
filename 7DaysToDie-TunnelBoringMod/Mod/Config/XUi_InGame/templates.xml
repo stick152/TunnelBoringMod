@@ -31,11 +31,11 @@
 		</tbmCompass>
 		<!-- The carrier panel as a shared block (spike): the laptop's Carriers app and the on-device terminal each instantiate it. Params: pos, depth. -->
 		<tbmCarrierPanel pos="0,0" depth="1">
-									<rect name="pnlCarrier" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" pos="${pos}" width="640" height="650" depth="${depth}">
-										<sprite depth="0" pos="0,0" width="640" height="650" sprite="menu_empty" color="37,34,30,255" type="sliced" />
-										<sprite depth="9" pos="0,0" width="640" height="650" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+									<rect name="pnlCarrier" controller="TunnelBoringMod.TbmWindow, TunnelBoringMod" pos="${pos}" width="640" height="608" depth="${depth}">
+										<sprite depth="0" pos="0,0" width="640" height="608" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+										<sprite depth="9" pos="0,0" width="640" height="608" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
 
-										<sprite depth="1" pos="0,0" width="640" height="70" sprite="menu_empty" color="20,14,8,40" type="sliced" /><sprite depth="1" pos="0,-560" width="640" height="90" sprite="menu_empty" color="20,14,8,46" type="sliced" /><sprite depth="1" pos="560,-120" width="80" height="300" sprite="menu_empty" color="20,14,8,26" type="sliced" /><sprite depth="1" pos="0,-300" width="50" height="200" sprite="menu_empty" color="20,14,8,24" type="sliced" />
+										<sprite depth="1" pos="0,0" width="640" height="70" sprite="menu_empty" color="20,14,8,40" type="sliced" /><sprite depth="1" pos="0,-556" width="640" height="52" sprite="menu_empty" color="20,14,8,46" type="sliced" /><sprite depth="1" pos="560,-120" width="80" height="300" sprite="menu_empty" color="20,14,8,26" type="sliced" /><sprite depth="1" pos="0,-300" width="50" height="200" sprite="menu_empty" color="20,14,8,24" type="sliced" />
 
 										<!-- tabs -->
 										<simplebutton name="btnTab0" depth="3" pos="12,-8" width="98" height="38" caption="ROUTE" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab0" />
