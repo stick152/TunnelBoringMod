@@ -1,13 +1,13 @@
 <configs>
 	<append xpath="/windows">
-		<window name="windowTbmHelp" width="660" height="560" pos="-330, 300" controller="TunnelBoringMod.TbmHelp, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
+		<window name="windowTbmHelp" width="660" height="590" pos="-330, 300" controller="TunnelBoringMod.TbmHelp, TunnelBoringMod" anchor="Center" depth="15" cursor_area="true">
 			<rect name="header" height="43" depth="1">
 				<sprite depth="1" pos="0,0" width="660" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
 				<label depth="3" pos="14,-6" width="630" height="32" font_size="30" color="30,27,22,255" text="TUNNEL BORING MACHINE - HELP" />
 			</rect>
-			<rect name="content" pos="0,-46" height="514" depth="1">
-				<sprite depth="0" pos="0,0" width="660" height="514" sprite="menu_empty" color="37,34,30,255" type="sliced" />
-				<sprite depth="9" pos="0,0" width="660" height="514" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
+			<rect name="content" pos="0,-46" height="544" depth="1">
+				<sprite depth="0" pos="0,0" width="660" height="544" sprite="menu_empty" color="37,34,30,255" type="sliced" />
+				<sprite depth="9" pos="0,0" width="660" height="544" sprite="menu_empty3px" color="214,160,40,255" type="sliced" fillcenter="false" />
 				<sprite depth="4" pos="8,-12" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon0}" />
 				<simplebutton name="btnTopic0" depth="3" pos="16,-12" width="196" height="42" caption="Overview" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-62" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon1}" />
@@ -26,10 +26,10 @@
 				<simplebutton name="btnTopic7" depth="3" pos="16,-362" width="196" height="42" caption="Tips" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite depth="4" pos="8,-412" width="5" height="42" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmhelpon8}" />
 				<simplebutton name="btnTopic8" depth="3" pos="16,-412" width="196" height="42" caption="Settings" font_size="22" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite depth="2" pos="224,-12" width="424" height="440" sprite="menu_empty" color="25,23,20,255" type="sliced" />
+				<sprite depth="2" pos="224,-12" width="424" height="470" sprite="menu_empty" color="25,23,20,255" type="sliced" />
 				<label depth="3" name="lblHelpTitle" pos="236,-18" width="400" height="32" font_size="26" color="214,160,40,255" text="{tbmhelptitle}" />
 				<label depth="3" name="lblHelpText" pos="236,-56" width="404" height="390" font_size="19" text="{tbmhelptext}" visible="{tbmhelptxt}" />
-				<rect name="grpSettings" depth="3" pos="236,-56" width="404" height="390" visible="{tbmhelpset}">
+				<rect name="grpSettings" depth="3" pos="236,-56" width="404" height="420" visible="{tbmhelpset}">
 					<label depth="4" pos="0,0" width="404" height="26" font_size="21" color="214,160,40,255" text="General" />
 					<label depth="4" pos="0,-27" width="150" height="28" font_size="19" text="Messages" />
 					<combobox depth="4" name="cbxSetMsg" pos="156,-26" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
@@ -39,23 +39,25 @@
 					<combobox depth="4" name="cbxSetConfirm" pos="156,-86" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-117" width="150" height="28" font_size="19" text="Speed cap" />
 					<combobox depth="4" name="cbxSetCap" pos="156,-116" width="244" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="10" value_wrap="false" />
-					<label depth="4" pos="0,-146" width="404" height="26" font_size="21" color="214,160,40,255" text="New carrier defaults" />
-					<label depth="4" pos="0,-173" width="150" height="28" font_size="19" text="Size" />
-					<combobox depth="4" name="cbxDefSize" pos="156,-172" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-203" width="150" height="28" font_size="19" text="Tunnel lining" />
-					<combobox depth="4" name="cbxDefTunnel" pos="156,-202" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-233" width="150" height="28" font_size="19" text="Frame material" />
-					<combobox depth="4" name="cbxDefFrame" pos="156,-232" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-263" width="150" height="28" font_size="19" text="Shaft lining" />
-					<combobox depth="4" name="cbxDefLining" pos="156,-262" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-293" width="150" height="28" font_size="19" text="Frames every" />
-					<combobox depth="4" name="cbxDefSupport" pos="156,-292" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-323" width="150" height="28" font_size="19" text="Torches every" />
-					<combobox depth="4" name="cbxDefTorch" pos="156,-322" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-353" width="150" height="28" font_size="19" text="Speed" />
-					<combobox depth="4" name="cbxDefSpeed" pos="156,-352" width="244" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="10" value_wrap="false" />
+					<label depth="4" pos="0,-147" width="150" height="28" font_size="19" text="Vehicle eye view" />
+					<combobox depth="4" name="cbxSetVehEye" pos="156,-146" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-176" width="404" height="26" font_size="21" color="214,160,40,255" text="New carrier defaults" />
+					<label depth="4" pos="0,-203" width="150" height="28" font_size="19" text="Size" />
+					<combobox depth="4" name="cbxDefSize" pos="156,-202" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-233" width="150" height="28" font_size="19" text="Tunnel lining" />
+					<combobox depth="4" name="cbxDefTunnel" pos="156,-232" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-263" width="150" height="28" font_size="19" text="Frame material" />
+					<combobox depth="4" name="cbxDefFrame" pos="156,-262" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="3" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-293" width="150" height="28" font_size="19" text="Shaft lining" />
+					<combobox depth="4" name="cbxDefLining" pos="156,-292" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+					<label depth="4" pos="0,-323" width="150" height="28" font_size="19" text="Frames every" />
+					<combobox depth="4" name="cbxDefSupport" pos="156,-322" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-353" width="150" height="28" font_size="19" text="Torches every" />
+					<combobox depth="4" name="cbxDefTorch" pos="156,-352" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="0,-383" width="150" height="28" font_size="19" text="Speed" />
+					<combobox depth="4" name="cbxDefSpeed" pos="156,-382" width="244" height="28" type="ComboBoxInt" value_min="10" value_max="200" value_increment="10" value_wrap="false" />
 				</rect>
-				<simplebutton name="btnClose" depth="3" pos="224,-460" width="424" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnClose" depth="3" pos="224,-490" width="424" height="40" caption="CLOSE" font_size="24" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
 		<window name="windowTbmPlans" width="720" height="544" pos="-360, 300" controller="TunnelBoringMod.TbmProjects, TunnelBoringMod" anchor="Center" depth="16" cursor_area="true">

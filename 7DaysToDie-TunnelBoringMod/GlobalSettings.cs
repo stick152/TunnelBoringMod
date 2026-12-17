@@ -67,6 +67,7 @@ namespace TunnelBoringMod
             f.Add("fleetSelected", () => Fleet.Selected, v => Fleet.Selected = v);
             f.Add("tenderFull", () => Tender.FullPercent, v => Tender.FullPercent = Math.Max(0, Math.Min(v, 100)));
             f.Add("tenderReserve", () => Tender.Reserve, v => Tender.Reserve = Math.Max(0, Math.Min(v, 6000)));
+            f.Add("vehicleEye", () => VehicleView.Enabled, v => VehicleView.Enabled = v);
             f.Add("workAway", () => BoringJobs.KeepRunningAway, v => BoringJobs.KeepRunningAway = v);
             return f;
         }
