@@ -289,6 +289,9 @@ namespace TunnelBoringMod
                     }
                 }
 
+                // an end that meets an existing road takes that road's height, eased in over RoadBlend.Length metres
+                var meetsStart = RoadLayer.Load() && RoadLayer.IsRoad((int)Math.Floor(stations[0].X), (int)Math.Floor(stations[0].Z));
+                var meetsEnd = RoadLayer.Ready && RoadLayer.IsRoad((int)Math.Floor(stations[stations.Count - 1].X), (int)Math.Floor(stations[stations.Count - 1].Z));
                 var solved = RoadMath.SolveProfile(ground, stationStep, RoadPlanner.MaxGrade, RoadPlanner.MaxChange, 1, 1.5);
                 if (solved == null && stations.Count > 80)
                 {
@@ -298,6 +301,11 @@ namespace TunnelBoringMod
                 if (solved == null)
                 {
                     return "No profile fits within the grade limit (" + (int)(RoadPlanner.MaxGrade * 100) + " %): the ends are too far apart in height.";
+                }
+
+                if (meetsStart || meetsEnd)
+                {
+                    RoadBlend.Ease(solved, ground, stationStep, meetsStart, meetsEnd);
                 }
 
                 st = new Stage { Sig = sig, Step = stationStep, Done = 0, Total = walked, Design = solved };

@@ -36,3 +36,31 @@ public class RoadRailsTests
         RoadRails.ModelAlongZ = true;
     }
 }
+
+public class RoadBlendTests
+{
+    [Fact]
+    public void The_end_takes_the_ground_height_and_the_middle_is_untouched()
+    {
+        var design = new double[20];
+        var ground = new double[20];
+        for (var i = 0; i < 20; i++) { design[i] = 50; ground[i] = 51; }
+        RoadBlend.Ease(design, ground, 4, false, true);
+        Assert.Equal(51, design[19], 6);
+        Assert.Equal(50, design[0], 6);
+        Assert.Equal(50, design[12], 6);   // 7 stations = 28 m from the end: outside the 24 m
+        Assert.True(design[17] > 50 && design[17] < 51);
+        Assert.True(design[18] > design[17]);
+    }
+
+    [Fact]
+    public void Both_ends_can_be_eased()
+    {
+        var design = new double[20];
+        var ground = new double[20];
+        for (var i = 0; i < 20; i++) { design[i] = 50; ground[i] = 49; }
+        RoadBlend.Ease(design, ground, 4, true, true);
+        Assert.Equal(49, design[0], 6);
+        Assert.Equal(49, design[19], 6);
+    }
+}
