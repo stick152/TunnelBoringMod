@@ -53,6 +53,9 @@ namespace TunnelBoringMod
         /// <summary>Which ore the map and the side view show: -1 is all of them, otherwise an index into OreNames (the other ores are left out; the rest of the survey stays).</summary>
         public static int OreFilter = -1;
 
+        /// <summary>Quick toggle: the survey overlays (map dots, legend, side view bands) are hidden while on. The data stays; routing still uses it.</summary>
+        public static bool Hidden;
+
         public static bool OreShown(Run r)
         {
             return OreFilter < 0 || r.Kind != HazardKind.Ore || Math.Min((int)r.Ore, OreNames.Length - 1) == OreFilter;

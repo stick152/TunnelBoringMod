@@ -441,7 +441,7 @@ namespace TunnelBoringMod
             }
 
             // the survey, where there is one: what lies in the ground straight under each chainage (ore, then voids, water, structures over it)
-            if (Survey.Hazards.Count > 0)
+            if (Survey.Hazards.Count > 0 && !Survey.Hidden)
             {
                 var order = new[] { HazardKind.Ore, HazardKind.Void, HazardKind.Water, HazardKind.Structure };
                 foreach (var kind in order)

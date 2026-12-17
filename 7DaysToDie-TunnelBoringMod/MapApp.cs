@@ -131,6 +131,12 @@ namespace TunnelBoringMod
                 case "tbmmaproutesel":
                     value = map != null ? map.RouteSelText : "";
                     return true;
+                case "tbmmapsurveytog":
+                    value = map != null && map.SurveyToggleShown ? "true" : "false";
+                    return true;
+                case "tbmmapsurveychk":
+                    value = Survey.Hidden ? "[ ] SURVEY" : "[x] SURVEY";
+                    return true;
                 case "tbmmaplegend":
                     value = map != null ? map.LegendText : "";
                     return true;

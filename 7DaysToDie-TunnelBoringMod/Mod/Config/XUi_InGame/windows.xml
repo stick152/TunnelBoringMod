@@ -407,6 +407,11 @@
 					<simplebutton name="btnMapSide" depth="4" pos="594,-374" width="170" height="32" caption="SIDE VIEW" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="8,22,16,255" disabled_font_color="36,84,60,255" bordercolor="40,200,120,255" />
 					<label depth="3" pos="594,-416" width="170" height="16" font_size="13" color="40,170,100,255" text="GROUND" />
 					<simplebutton name="btnMapSurvey" depth="4" pos="594,-432" width="170" height="32" caption="SURVEY" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="8,22,16,255" disabled_font_color="36,84,60,255" bordercolor="40,200,120,255" />
+				<rect name="grpMapSurveyTog" depth="6" pos="480,-24" width="96" height="24" visible="{tbmmapsurveytog}">
+					<sprite depth="0" pos="0,0" width="96" height="24" sprite="menu_empty" color="0,0,0,160" type="sliced" />
+					<label depth="2" pos="6,-2" width="90" height="20" font_size="14" color="60,230,140,255" effect="outline" effect_color="0,0,0,255" text="{tbmmapsurveychk}" />
+					<sprite globalopacitymod="0" name="hitMapSurveyTog" depth="3" pos="0,0" width="96" height="24" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
+				</rect>
 				<label depth="5" pos="26,-24" width="400" height="70" font_size="13" color="230,230,230,255" effect="outline" effect_color="0,0,0,255" text="{tbmmaplegend}" />
 				<label depth="3" pos="20,-428" width="560" height="30" font_size="22" color="255,200,40,255" text="{tbmmapcursor}" />
 				<label depth="3" pos="20,-460" width="560" height="40" font_size="14" color="40,170,100,255" text="{tbmmapstatus}" />

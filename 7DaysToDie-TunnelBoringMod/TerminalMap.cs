@@ -26,6 +26,8 @@ namespace TunnelBoringMod
         public string CursorText { get { return cursorText; } }
         public string ReadText { get { return readText; } }
 
+        public bool SurveyToggleShown { get { return Survey.Has; } }
+
         public string LegendText { get { return side ? "" : legendText; } }
         public string StatusText { get { return statusText; } }
         public string PlanSelText { get { return planSelText; } }
@@ -107,6 +109,17 @@ namespace TunnelBoringMod
             };
 
             WireMenu();
+            var surveyTog = root.GetChildById("hitMapSurveyTog");
+            if (surveyTog != null)
+            {
+                surveyTog.OnPress += (_, b) =>
+                {
+                    Survey.Hidden = !Survey.Hidden;
+                    Survey.Version++; // the map and the side view repaint
+                    dirty = true; // the base picture too: the brighter surveyed ground is part of it
+                };
+            }
+
             var swatchController = root.GetChildById("sprMapRouteSwatch");
             swatch = swatchController != null ? swatchController.ViewComponent as XUiV_Sprite : null;
             newBtn = Button("btnMapNew", NewPlanPressed);
@@ -1702,7 +1715,7 @@ namespace TunnelBoringMod
                 });
             }
 
-            if (Survey.Has && Survey.Tier >= 2 && Array.Exists(Survey.OreCounts, n => n > 0))
+            if (Survey.Has && !Survey.Hidden && Survey.Tier >= 2 && Array.Exists(Survey.OreCounts, n => n > 0))
             {
                 AddItem("Ore shown: " + Survey.OreFilterName().ToLowerInvariant() + " (next)", () => { Survey.NextOre(); overlay = true; });
             }
@@ -2113,7 +2126,7 @@ namespace TunnelBoringMod
                     {
                         key = k;
                         colours = db != null && db.Contains(k) ? db.GetMapColors(k) : null;
-                        surveyed = colours != null && Survey.Has && Survey.Covered.Contains(((long)(wx >> 4) << 32) ^ (uint)(wz >> 4));
+                        surveyed = colours != null && Survey.Has && !Survey.Hidden && Survey.Covered.Contains(((long)(wx >> 4) << 32) ^ (uint)(wz >> 4));
                     }
 
                     if (colours == null)
@@ -2372,7 +2385,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (Survey.Has)
+            if (Survey.Has && !Survey.Hidden)
             {
                 s.Append('\n');
                 foreach (var k in new[] { HazardKind.Void, HazardKind.Structure, HazardKind.Water })
@@ -2410,7 +2423,11 @@ namespace TunnelBoringMod
 
         private void Marks(World world, EntityPlayer me, float ox, float oz)
         {
-            SurveyDots(ox, oz);
+            if (!Survey.Hidden)
+            {
+                SurveyDots(ox, oz);
+            }
+
             Tunnels(ox, oz);
             // manhole shafts: a line from the tunnel to the shaft and a teal ring where it is
             foreach (var sh in ProjectRecords.Shafts)
