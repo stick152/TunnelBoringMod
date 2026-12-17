@@ -37,6 +37,24 @@ namespace TunnelBoringMod
         public static int Active;
         public static RoadCostWeights Standard;
 
+        /// <summary>The plan's chain as the switching sees it: nodes, modes, widths and vias; not the status or program of a leg, which change as it is dug.</summary>
+        public static string Sig(Plan plan)
+        {
+            var parts = new List<string>();
+            foreach (var line in plan.Chain.ToLines(plan.Id))
+            {
+                var f = line.Split('\t');
+                if (f[0] == "PL" && f.Length >= 10)
+                {
+                    f[6] = f[7] = f[8] = "";
+                }
+
+                parts.Add(string.Join("\t", f));
+            }
+
+            return string.Join("\n", parts.ToArray());
+        }
+
         public static bool For(Plan plan)
         {
             return plan != null && Alts.Count > 0 && PlanId == plan.Id;

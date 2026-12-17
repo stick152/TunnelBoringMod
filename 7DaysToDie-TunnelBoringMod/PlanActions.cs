@@ -13,6 +13,14 @@ namespace TunnelBoringMod
             var plan = ProjectRecords.ActivePlan;
             if (plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd && !plan.IsSite)
             {
+                var nextOpen = plan.Chain.NextOpenLeg();
+                if (plan.Status == "built" && nextOpen >= 0)
+                {
+                    ProjectRecords.SelectLeg(plan, nextOpen); // the road is done: the button goes on to the next leg
+                    GameManager.ShowTooltip(player, plan.Name + ": leg " + (nextOpen + 1) + " of " + plan.LegCount + " selected.");
+                    return;
+                }
+
                 GameManager.ShowTooltip(player, plan.Status == "built" ? RoadBuild.Undo(plan) : RoadBuild.Build(plan));
                 return;
             }
@@ -92,6 +100,71 @@ namespace TunnelBoringMod
         internal static bool Started(Plan p)
         {
             return p != null && ProjectRecords.Alignments.Exists(a => ProjectRecords.Sections.Exists(s => s.Alignment == a.Id) && ProjectRecords.RouteOfPlan(a, p));
+        }
+
+        /// <summary>How far the carrier has got along the current leg's route: -1 when nothing is dug for it, 0 when the dig reached the leg's END (within 4 m), else the metres still to go in a straight line from where it stopped. Running is true while a carrier is still boring it.</summary>
+        internal static int DigRemaining(Plan p, out bool running)
+        {
+            running = false;
+            if (p == null || !p.HasEnd)
+            {
+                return -1;
+            }
+
+            Alignment best = null;
+            foreach (var a in ProjectRecords.RoutesOfPlan(p))
+            {
+                if (ProjectRecords.LiveMetres(a) > 0 && (best == null || a.Length > best.Length))
+                {
+                    best = a;
+                }
+            }
+
+            if (best == null)
+            {
+                return -1;
+            }
+
+            running = best.Carrier != 0 && BoringJobs.CarrierHasJob(best.Carrier);
+            var dx = best.EndCell.x - p.End.x;
+            var dz = best.EndCell.z - p.End.z;
+            var d = Math.Sqrt(dx * dx + dz * dz);
+            return d <= 4 ? 0 : (int)Math.Round(d);
+        }
+
+        /// <summary>A tunnel leg whose dig reached its END is marked dug (a built leg), so the next leg becomes the one to work on. True when that was done now.</summary>
+        internal static bool SyncDug(Plan p)
+        {
+            if (p == null || !p.HasEnd || p.Kind != ChainLeg.Tunnel || p.Chain.Legs[p.CurrentLegIndex].IsBuilt)
+            {
+                return false;
+            }
+
+            bool running;
+            if (DigRemaining(p, out running) != 0 || running)
+            {
+                return false;
+            }
+
+            return ProjectRecords.MarkLegDug(p);
+        }
+
+        /// <summary>What the next-step line and the route selector say of a leg being dug or dug.</summary>
+        internal static string DigText(Plan p)
+        {
+            bool running;
+            var left = DigRemaining(p, out running);
+            if (left < 0)
+            {
+                return "";
+            }
+
+            if (left == 0)
+            {
+                return running ? "BEING DUG: NEARLY AT THE END" : "DUG: THE TUNNEL REACHES THE END";
+            }
+
+            return running ? "BEING DUG: " + left + " M TO GO" : "DIG STOPPED " + left + " M SHORT OF THE END (SLOPE OR OBSTACLE)";
         }
 
         /// <summary>Show the route assigned to a plan (not yet dug) as the one ghost, unless something else is already on show.</summary>

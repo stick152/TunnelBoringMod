@@ -192,10 +192,15 @@ namespace TunnelBoringMod
                 return "No routes worked out for this plan: press PLAN ROUTE.";
             }
 
-            if (string.Join("\n", plan.Chain.ToLines(plan.Id).ToArray()) != RoadAlts.AppliedSig)
+            if (RoadAlts.Sig(plan) != RoadAlts.AppliedSig)
             {
                 RoadAlts.Clear();
                 return "The plan was changed since the routes were worked out: press PLAN AGAIN.";
+            }
+
+            if (plan.Chain.Legs.Exists(l => l.Status != ChainLeg.Draft) || PlanActions.Started(plan))
+            {
+                return "Part of " + plan.Name + " is already chosen, being dug or built: undo it before laying another route.";
             }
 
             var fields = new List<string[]>();
@@ -218,8 +223,8 @@ namespace TunnelBoringMod
             }
 
             RoadAlts.Active = index;
-            RoadAlts.AppliedSig = string.Join("\n", plan.Chain.ToLines(plan.Id).ToArray());
-            return Describe(plan, RoadAlts.LegIndex, index);
+            RoadAlts.AppliedSig = RoadAlts.Sig(plan);
+            return "LAID. " + Describe(plan, RoadAlts.LegIndex, index);
         }
 
         /// <summary>The ways a road is searched for: what each weighs, as a change to the standard prices.</summary>
@@ -507,7 +512,7 @@ namespace TunnelBoringMod
             RoadAlts.Alts.AddRange(alts);
             RoadAlts.Active = 0;
             RoadAlts.Standard = standard;
-            RoadAlts.AppliedSig = string.Join("\n", plan.Chain.ToLines(plan.Id).ToArray());
+            RoadAlts.AppliedSig = RoadAlts.Sig(plan);
             return Describe(plan, legIndex, 0);
         }
     }

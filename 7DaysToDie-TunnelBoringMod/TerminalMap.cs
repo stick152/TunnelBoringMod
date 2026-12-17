@@ -695,6 +695,12 @@ namespace TunnelBoringMod
         private void UpdateButtons()
         {
             var plan = ProjectRecords.ActivePlan;
+            if (PlanActions.SyncDug(plan))
+            {
+                note = plan.Name + ": the tunnel was dug right to its end. Leg " + (plan.CurrentLegIndex + 1) + " of " + plan.LegCount + " is selected next.";
+                overlay = true;
+            }
+
             var plans = ProjectRecords.Plans.Count;
             var ready = plan != null && plan.HasEnd;
             var runway = plan != null && plan.IsRunway;
@@ -725,8 +731,9 @@ namespace TunnelBoringMod
             {
                 // a road has no route to choose: the button builds the road PLAN ROUTE laid (up to 300 m, every column loaded: stand near), or undoes it
                 var partDone = roadBuilt ? null : RoadBuild.ProgressText(plan);
-                Set(useBtn, placing == 0 && (roadBuilt || plan.LegVias.Count > 0), roadBuilt ? "UNDO ROAD" : partDone != null ? "BUILD NEXT PART" : "BUILD ROAD",
-                    roadBuilt ? "Put the ground back where the road was built." : partDone != null ? partDone + " of the road is built. Go on along it, stay where the ground is loaded, and press again. The right-click menu on the plan undoes what is built." : "Build the road PLAN ROUTE laid: paving, banks and cuts, from the ground that is loaded round you. About 250 m at a time: a longer road is built in parts, walking or flying along it.",
+                var nextLeg = roadBuilt ? plan.Chain.NextOpenLeg() : -1;
+                Set(useBtn, placing == 0 && (roadBuilt || plan.LegVias.Count > 0), roadBuilt ? (nextLeg >= 0 ? "NEXT LEG" : "UNDO ROAD") : partDone != null ? "BUILD NEXT PART" : "BUILD ROAD",
+                    roadBuilt ? (nextLeg >= 0 ? "This leg of the road is built. Go on to leg " + (nextLeg + 1) + " of " + plan.LegCount + ". The right-click menu on the leg undoes it." : "Put the ground back where the road was built.") : partDone != null ? partDone + " of the road is built. Go on along it, stay where the ground is loaded, and press again. The right-click menu on the plan undoes what is built." : "Build the road PLAN ROUTE laid: paving, banks and cuts, from the ground that is loaded round you. About 250 m at a time: a longer road is built in parts, walking or flying along it.",
                     placing != 0 ? "Finish placing the point first." : "Press PLAN ROUTE to lay the road first.");
             }
             else
@@ -738,10 +745,10 @@ namespace TunnelBoringMod
             Set(surveyBtn, ready || flying || plan != null && plan.IsSite, flying ? "CANCEL SURVEY" : "SURVEY",
                 flying ? "Call the survey flight off." : runway ? "Fly the drone along the runway to read its ground. Or stand in its markers on foot." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
 
-            planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans;
+            planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans + (plan.LegCount > 1 ? "  LEG " + (plan.CurrentLegIndex + 1) + "/" + plan.LegCount : "");
             routeSelText = roadAlts > 0 ? RoadAlts.Alts[RoadAlts.Active].Name.ToUpper() + "  " + (RoadAlts.Active + 1) + "/" + roadAlts
                 : alts > 0 ? RoutePreview.ActiveName.ToUpper() + "  " + (RoutePreview.Active + 1) + "/" + alts
-                : started ? "BEING DUG"
+                : started ? (plan.Chain.Legs[plan.CurrentLegIndex].IsBuilt ? "DUG" : "BEING DUG")
                 : assigned ? "CHOSEN"
                 : "NO ROUTES";
 
@@ -1493,6 +1500,11 @@ namespace TunnelBoringMod
                     AddItem("Repair the surface (grass showing through)", () => { note = RoadBuild.Repair(target) + " Stand near each part: only the loaded ground is repaired."; overlay = true; dirty = true; });
                 }
 
+                if (target.Kind == ChainLeg.Road && !target.IsSite && target.Status == "built" && target.Chain.NextOpenLeg() >= 0)
+                {
+                    AddItem("Undo the road of this leg", () => { note = RoadBuild.Undo(target); overlay = true; dirty = true; });
+                }
+
                 if (target.Kind == ChainLeg.Road && RoadBuild.Partial(target))
                 {
                     AddItem("Undo the part of the road built", () => { note = RoadBuild.Undo(target); overlay = true; dirty = true; });
@@ -1992,6 +2004,42 @@ namespace TunnelBoringMod
                             bestLeg = li;
                         }
                     }
+                }
+            }
+
+            var altPlan = ProjectRecords.ActivePlan;
+            if (altPlan != null && RoadAlts.CountFor(altPlan) > 1)
+            {
+                var altBest = bestD;
+                var altIndex = -1;
+                for (var ai = 0; ai < RoadAlts.Alts.Count; ai++)
+                {
+                    if (ai == RoadAlts.Active)
+                    {
+                        continue;
+                    }
+
+                    var shown = RoadAlts.Alts[ai].Shown;
+                    for (var k = 1; k < shown.Count; k++)
+                    {
+                        var a = new Vector2((float)shown[k - 1].X + 0.5f, (float)shown[k - 1].Z + 0.5f);
+                        var ab = new Vector2((float)shown[k].X + 0.5f, (float)shown[k].Z + 0.5f) - a;
+                        var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(world - a, ab) / ab.sqrMagnitude) : 0f;
+                        var d = Vector2.Distance(a + ab * t, world);
+                        if (d < altBest)
+                        {
+                            altBest = d;
+                            altIndex = ai;
+                        }
+                    }
+                }
+
+                if (altIndex >= 0)
+                {
+                    note = RoadPlanner.Select(altPlan, altIndex);
+                    overlay = true;
+                    dirty = true;
+                    return;
                 }
             }
 
@@ -3279,9 +3327,16 @@ namespace TunnelBoringMod
                 return info.Fraction >= 1f ? "RIGHT CLICK IT, THEN BUILD IT" : "STAND IN THE MARKERS OR SURVEY IT (" + Mathf.FloorToInt(info.Fraction * 100f) + " % READ)";
             }
 
+            if (plan.Kind == ChainLeg.Road && plan.Status == "built" && plan.Chain.NextOpenLeg() >= 0)
+            {
+                return "ROAD BUILT: PRESS NEXT LEG (LEG " + (plan.Chain.NextOpenLeg() + 1) + " OF " + plan.LegCount + ")";
+            }
+
             if (PlanActions.Started(plan))
             {
-                return "BEING DUG";
+                var dig = PlanActions.DigText(plan);
+                var more = plan.Chain.NextOpenLeg();
+                return (dig.Length > 0 ? dig : "BEING DUG") + (plan.Chain.Legs[plan.CurrentLegIndex].IsBuilt && more >= 0 ? ". NEXT: LEG " + (more + 1) : "");
             }
 
             if (plan.Kind == ChainLeg.Road)

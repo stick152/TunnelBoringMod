@@ -785,6 +785,23 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>The current tunnel leg was dug right to its END: it is marked built, and the next leg not built becomes the current one.</summary>
+        public static bool MarkLegDug(Plan plan)
+        {
+            var leg = plan.CurrentLegIndex;
+            if (leg < 0 || plan.Chain.Legs[leg].IsBuilt)
+            {
+                return false;
+            }
+
+            plan.Chain.Legs[leg].Status = ChainLeg.Built;
+            var next = plan.Chain.NextOpenLeg();
+            plan.CurrentLeg = next >= 0 ? next : leg;
+            dirty = true;
+            Save();
+            return true;
+        }
+
         /// <summary>The route chosen for the plan (and, when no carrier stands at the START, the program that waits for one); empty strings take them away.</summary>
         public static void SetPlanRoute(Plan plan, string route, string waiting)
         {
