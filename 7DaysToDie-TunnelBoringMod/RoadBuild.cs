@@ -150,6 +150,29 @@ namespace TunnelBoringMod
             return stages.ContainsKey(LegKey(plan)) && built.ContainsKey(LegKey(plan));
         }
 
+        /// <summary>True when a road is recorded as built (or part built) under this plan id. A plan taken away leaves its road in the world and in this record, so a new plan must not be given the same id.</summary>
+        public static bool IdInUse(string planId)
+        {
+            Load();
+            foreach (var k in built.Keys)
+            {
+                if (k == planId || k.StartsWith(planId + "@"))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var k in stages.Keys)
+            {
+                if (k == planId || k.StartsWith(planId + "@"))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>How much of the road is built, for a button's hover text (null when none of it is).</summary>
         public static string ProgressText(Plan plan)
         {

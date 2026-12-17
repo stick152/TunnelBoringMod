@@ -378,6 +378,11 @@ namespace TunnelBoringMod
                 }
             }
 
+            while (GameManager.Instance != null && GameManager.Instance.World != null && RoadBuild.IdInUse(code + (runway ? "-R" : site ? "-S" : "-P") + number.ToString("00")))
+            {
+                number++; // a road built for a plan taken away is still recorded under its id: that id is not used again
+            }
+
             var plan = new Plan { Id = code + (runway ? "-R" : site ? "-S" : "-P") + number.ToString("00"), Project = code, Name = prefix + number, Start = start, Kind = site ? "tunnel" : kind, Width = runway ? Runway.DefaultWidth : 0f };
             Plans.Add(plan);
             activePlan = plan;
