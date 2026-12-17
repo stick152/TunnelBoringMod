@@ -391,6 +391,158 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>The shortest stretch a hand-marked section, or what is left over either side of it, may be: a leftover shorter than this is absorbed into the section.</summary>
+        public const double MinSection = 16;
+
+        /// <summary>The distance along a leg's anchor line of the point on it nearest to (x, z), and that point.</summary>
+        private double Project(IList<ChainPoint> anchors, double x, double z, out double px, out double pz)
+        {
+            double best = double.MaxValue, bestArc = 0, run = 0;
+            px = anchors[0].X;
+            pz = anchors[0].Z;
+            for (var i = 1; i < anchors.Count; i++)
+            {
+                double ax = anchors[i - 1].X, az = anchors[i - 1].Z, bx = anchors[i].X - ax, bz = anchors[i].Z - az;
+                var len2 = bx * bx + bz * bz;
+                var t = len2 > 0 ? Math.Max(0, Math.Min(1, ((x - ax) * bx + (z - az) * bz) / len2)) : 0;
+                var cx = ax + bx * t;
+                var cz = az + bz * t;
+                var d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+                var seg = Math.Sqrt(len2);
+                if (d < best)
+                {
+                    best = d;
+                    bestArc = run + seg * t;
+                    px = cx;
+                    pz = cz;
+                }
+
+                run += seg;
+            }
+
+            return bestArc;
+        }
+
+        /// <summary>
+        /// Marks a stretch of a leg, between the points on it nearest to a and b, as another mode (a tunnel through a road, or a road along a tunnel): the leg is cut into up to three
+        /// parts with a node at each end of the stretch, the outer parts keeping the leg's own mode and width. A leftover shorter than <see cref="MinSection"/> is absorbed. Returns the index
+        /// of the marked part, or -1 with the reason. yAt gives the ground height for a new node (null: interpolated along the leg).
+        /// </summary>
+        public int MarkSection(int legIndex, ChainPoint a, ChainPoint b, string mode, float width, Func<int, int, int> yAt, out string why)
+        {
+            why = null;
+            if (legIndex < 0 || legIndex >= Legs.Count)
+            {
+                why = "No such leg.";
+                return -1;
+            }
+
+            var leg = Legs[legIndex];
+            if (leg.IsBuilt)
+            {
+                why = "That leg is built.";
+                return -1;
+            }
+
+            var anchors = Anchors(legIndex);
+            var arcs = new double[anchors.Count];
+            for (var i = 1; i < anchors.Count; i++)
+            {
+                arcs[i] = arcs[i - 1] + anchors[i - 1].FlatDistanceTo(anchors[i]);
+            }
+
+            var total = arcs[anchors.Count - 1];
+            double ax, az, bx, bz;
+            var sa = Project(anchors, a.X, a.Z, out ax, out az);
+            var sb = Project(anchors, b.X, b.Z, out bx, out bz);
+            if (sa > sb)
+            {
+                var s = sa; sa = sb; sb = s;
+                var tx = ax; ax = bx; bx = tx;
+                var tz = az; az = bz; bz = tz;
+            }
+
+            if (sb - sa < MinSection)
+            {
+                why = "The marked stretch is too short (under " + (int)MinSection + " m).";
+                return -1;
+            }
+
+            var lead = sa >= MinSection;
+            var tail = total - sb >= MinSection;
+            var cuts = new List<double>();
+            var points = new List<ChainPoint>();
+            if (lead)
+            {
+                cuts.Add(sa);
+                points.Add(Node((int)Math.Round(ax), (int)Math.Round(az), anchors, arcs, sa, yAt));
+            }
+
+            if (tail)
+            {
+                cuts.Add(sb);
+                points.Add(Node((int)Math.Round(bx), (int)Math.Round(bz), anchors, arcs, sb, yAt));
+            }
+
+            var parts = new List<LegSpec>();
+            var lo = 0.0;
+            var markedIndex = -1;
+            for (var i = 0; i <= cuts.Count; i++)
+            {
+                var hi = i < cuts.Count ? cuts[i] : total;
+                var marked = (lead && i == 1) || (!lead && i == 0);
+                var spec = new LegSpec { Mode = marked ? mode : leg.Mode, Width = marked ? width : leg.Width };
+                for (var k = 1; k < anchors.Count - 1; k++)
+                {
+                    if (arcs[k] > lo && arcs[k] <= hi)
+                    {
+                        spec.Vias.Add(anchors[k]);
+                    }
+                }
+
+                if (i < cuts.Count)
+                {
+                    spec.To = points[i];
+                }
+
+                if (marked)
+                {
+                    markedIndex = i;
+                }
+
+                parts.Add(spec);
+                lo = hi;
+            }
+
+            if (!ReplaceLeg(legIndex, parts))
+            {
+                why = "That leg is built.";
+                return -1;
+            }
+
+            return legIndex + markedIndex;
+        }
+
+        private static ChainPoint Node(int x, int z, IList<ChainPoint> anchors, double[] arcs, double arc, Func<int, int, int> yAt)
+        {
+            if (yAt != null)
+            {
+                return new ChainPoint(x, yAt(x, z), z);
+            }
+
+            for (var i = 1; i < anchors.Count; i++)
+            {
+                if (arc <= arcs[i] + 1e-9)
+                {
+                    var span = arcs[i] - arcs[i - 1];
+                    var f = span > 0 ? (arc - arcs[i - 1]) / span : 0;
+                    return new ChainPoint(x, (int)Math.Round(anchors[i - 1].Y + (anchors[i].Y - anchors[i - 1].Y) * f), z);
+                }
+            }
+
+            return new ChainPoint(x, anchors[anchors.Count - 1].Y, z);
+        }
+
         /// <summary>Switches a leg's mode (and width) while it is a draft or has only a route chosen; the route goes, since another mode finds another route. Refused when built.</summary>
         public bool SetMode(int legIndex, string mode, float width)
         {

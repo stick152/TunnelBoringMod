@@ -55,6 +55,10 @@ namespace TunnelBoringMod
         private Vector2 downAt;
         private int downButton = -1;
         private string note = "";
+        private Plan markPlan;                  // a section being marked by hand: the plan, its leg, where it starts and what it becomes
+        private int markLeg = -1;
+        private Vector3i markAt;
+        private string markMode;
         private XUiC_SimpleButton newBtn, sideBtn, planPrevBtn, planNextBtn, deleteBtn, proposeBtn, routePrevBtn, routeNextBtn, useBtn, surveyBtn;
         private string planSelText = "", routeSelText = "";
         private XUiV_Sprite swatch;
@@ -1438,6 +1442,36 @@ namespace TunnelBoringMod
                             var ok = ProjectRecords.InsertPlanVia(target, legAt, where);
                             note = ok ? "Via added to leg " + (legAt + 1) + ". Drag it or use its menu to move it." : "That leg is built.";
                             ShapeChanged(target, ok);
+                        });
+                    }
+
+                    var legMode = target.Chain.Legs[legAt].Mode;
+                    var legBuilt = target.Chain.Legs[legAt].IsBuilt || (legAt == target.CurrentLegIndex && (RoadBuild.Partial(target) || PlanActions.Started(target)));
+                    if (!target.IsRunway && !legBuilt && target.HasEnd && (legMode == ChainLeg.Road || legMode == ChainLeg.Tunnel))
+                    {
+                        var otherMode = legMode == ChainLeg.Road ? ChainLeg.Tunnel : ChainLeg.Road;
+                        var word = otherMode == ChainLeg.Tunnel ? "Tunnel" : "Road";
+                        var here = GroundPoint(at.x, at.y);
+                        if (markPlan == target && markLeg == legAt)
+                        {
+                            var from = markAt;
+                            var toMode = markMode;
+                            AddItem(char.ToUpper(toMode[0]) + toMode.Substring(1) + " section ends here", () =>
+                            {
+                                var why = ProjectRecords.MarkSection(target, legAt, from, here, toMode);
+                                markPlan = null;
+                                note = why ?? "Marked as " + toMode + ": it is now its own leg (" + (target.CurrentLegIndex + 1) + "); the rest of the plan keeps its mode. PLAN ROUTE works out a tunnel leg.";
+                                ShapeChanged(target, why == null);
+                            });
+                        }
+
+                        AddItem(word + " section starts here", () =>
+                        {
+                            markPlan = target;
+                            markLeg = legAt;
+                            markAt = here;
+                            markMode = otherMode;
+                            note = word + " section starts at " + here.x + ", " + here.z + ". Right-click the leg where it ends.";
                         });
                     }
                 }

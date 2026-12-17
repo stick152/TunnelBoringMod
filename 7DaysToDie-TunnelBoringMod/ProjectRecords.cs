@@ -689,6 +689,29 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>Marks the stretch of the plan's leg between two map points as a tunnel (or a road along a tunnel): the leg is cut at both ends. Returns null when done, else why not. The marked part becomes the current leg.</summary>
+        public static string MarkSection(Plan plan, int leg, Vector3i a, Vector3i b, string mode)
+        {
+            if (plan == null || leg < 0 || leg >= plan.LegCount)
+            {
+                return "No such leg.";
+            }
+
+            var width = mode == ChainLeg.Tunnel ? 0f : (plan.Width > 0f ? plan.Width : 6f);
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            string why;
+            var marked = plan.Chain.MarkSection(leg, Pt(a), Pt(b), mode, width, world == null ? (Func<int, int, int>)null : (x, z) => Survey.GroundHeight(world, x + 0.5f, z + 0.5f), out why);
+            if (marked < 0)
+            {
+                return why;
+            }
+
+            plan.CurrentLeg = marked;
+            dirty = true;
+            Save();
+            return null;
+        }
+
         /// <summary>Cuts a leg into road and tunnel parts (the road search found where the ground has to be bored through); false when the leg is built.</summary>
         internal static bool SplitLeg(Plan plan, int leg, List<PlanChain.LegSpec> parts)
         {

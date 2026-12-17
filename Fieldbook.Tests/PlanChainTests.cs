@@ -293,4 +293,68 @@ public class PlanChainTests
         Assert.False(c.ReplaceLeg(0, parts));
         Assert.Equal(3, c.Nodes.Count);
     }
+
+    private static PlanChain RoadOf(params ChainPoint[] vias)
+    {
+        var c = new PlanChain();
+        c.AddNode(P(0, 0));
+        c.AddNode(P(300, 0), ChainLeg.Road, 6f);
+        c.Legs[0].Vias.AddRange(vias);
+        return c;
+    }
+
+    [Fact]
+    public void MarkSectionCutsARoadIntoRoadTunnelRoad()
+    {
+        var c = RoadOf();
+        string why;
+        var i = c.MarkSection(0, P(100, 5), P(200, -5), ChainLeg.Tunnel, 0f, null, out why);
+        Assert.Null(why);
+        Assert.Equal(1, i);
+        Assert.Equal(3, c.Legs.Count);
+        Assert.Equal(new[] { ChainLeg.Road, ChainLeg.Tunnel, ChainLeg.Road }, new[] { c.Legs[0].Mode, c.Legs[1].Mode, c.Legs[2].Mode });
+        Assert.Equal(0f, c.Legs[1].Width);
+        Assert.Equal(6f, c.Legs[2].Width);
+        Assert.Equal(100, c.Nodes[1].At.X);
+        Assert.Equal(200, c.Nodes[2].At.X);
+        Assert.Equal("", c.Check());
+    }
+
+    [Fact]
+    public void MarkSectionGivesEachPartItsOwnVias()
+    {
+        var c = RoadOf(P(50, 0), P(150, 0), P(250, 0));
+        string why;
+        c.MarkSection(0, P(200, 0), P(100, 0), ChainLeg.Tunnel, 0f, null, out why);   // the ends may come in either order
+        Assert.Equal(1, c.Legs[0].Vias.Count);
+        Assert.Equal(1, c.Legs[1].Vias.Count);
+        Assert.Equal(150, c.Legs[1].Vias[0].X);
+        Assert.Equal(1, c.Legs[2].Vias.Count);
+        Assert.Equal(250, c.Legs[2].Vias[0].X);
+    }
+
+    [Fact]
+    public void MarkSectionNearAnEndAbsorbsTheLeftover()
+    {
+        var c = RoadOf();
+        string why;
+        var i = c.MarkSection(0, P(5, 0), P(200, 0), ChainLeg.Tunnel, 0f, null, out why);
+        Assert.Equal(0, i);
+        Assert.Equal(2, c.Legs.Count);
+        Assert.Equal(ChainLeg.Tunnel, c.Legs[0].Mode);
+        Assert.Equal(ChainLeg.Road, c.Legs[1].Mode);
+    }
+
+    [Fact]
+    public void MarkSectionRefusesATooShortStretchAndABuiltLeg()
+    {
+        var c = RoadOf();
+        string why;
+        Assert.Equal(-1, c.MarkSection(0, P(100, 0), P(105, 0), ChainLeg.Tunnel, 0f, null, out why));
+        Assert.NotNull(why);
+        Assert.Single(c.Legs);
+        c.Legs[0].Status = ChainLeg.Built;
+        Assert.Equal(-1, c.MarkSection(0, P(100, 0), P(200, 0), ChainLeg.Tunnel, 0f, null, out why));
+        Assert.Single(c.Legs);
+    }
 }
