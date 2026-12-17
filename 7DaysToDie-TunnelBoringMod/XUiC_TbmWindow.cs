@@ -1543,6 +1543,15 @@ namespace TunnelBoringMod
             var s = Current;
             switch (bindingName)
             {
+                case "tbmcbtn0":
+                case "tbmcbtn1":
+                case "tbmcbtn2":
+                {
+                    // START when idle, STOP while it runs, RESUME and DISCARD when it is stopped part way; a client cannot see the host's jobs, so it gets them all
+                    var state = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? BoringJobs.RigButton(consolePos, carrierId) : -1;
+                    value = state < 0 || state == bindingName[7] - '0' ? "true" : "false";
+                    return true;
+                }
                 case "tbmtitle":
                     value = carrierId != 0 ? "TUNNEL BORING MACHINE   CARRIER " + carrierId : "TUNNEL BORING MACHINE";
                     return true;

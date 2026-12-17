@@ -13,9 +13,14 @@ namespace TunnelBoringMod
         public static readonly LaptopApp Shafts = new LaptopApp("shafts", "SHAFTS", "SHAFT DIGGERS", 880f, 704f, true) { Software = "tbmSoftware", Icon = "ui_game_symbol_map_cave", WindowName = "windowTbmShafts", GroupName = "tbmShafts" };
         /// <summary>The desktop icon that opens the game's own map: no window of its own.</summary>
 
+        /// <summary>The window scale of an app that has nothing to show (the usual one is 0.8 for these apps).</summary>
+        private const float EmptyScale = 0.5f;
+
         /// <summary>Registers TBM's apps, and the shell's two, in the desktop order the window XML still expects.</summary>
         public static void Register()
         {
+            Carriers.ScaleHint = () => CarriersApp.HasCarrier() ? 0f : EmptyScale;   // a small window while there is nothing to show
+            Shafts.ScaleHint = () => ShaftDiggers.List.Count > 0 ? 0f : EmptyScale;
             Carriers.OnOpen = id => CarriersApp.Choose((int)id);
             Shafts.OnOpen = id => ShaftsApp.Choose((int)id);
             Map.OnOpen = target =>

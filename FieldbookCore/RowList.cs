@@ -131,7 +131,7 @@ namespace FieldbookCore
             {
                 if (data.Count <= Rows)
                 {
-                    return data.Count + (data.Count == 1 ? " row" : " rows");
+                    return ""; // everything is showing: no "N rows" line
                 }
 
                 return (first + 1) + " to " + Math.Min(data.Count, first + Rows) + " of " + data.Count;
@@ -151,6 +151,14 @@ namespace FieldbookCore
             {
                 var rid = FromKey(name[8]);
                 value = rid >= 0 && rid < lists.Length && lists[rid] != null ? lists[rid].Range : "";
+                return true;
+            }
+
+            if (name.Length == 7 && name.StartsWith("tbmscr", StringComparison.Ordinal))
+            {
+                // the up and down buttons: only with two rows or more (they choose the row above and below)
+                var sid = FromKey(name[6]);
+                value = sid >= 0 && sid < lists.Length && lists[sid] != null && lists[sid].data.Count > 1 ? "true" : "false";
                 return true;
             }
 

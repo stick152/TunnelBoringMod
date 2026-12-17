@@ -52,9 +52,9 @@ namespace TunnelBoringMod
 
         public override bool Binding(string name, ref string value)
         {
-            if (name == "tbmcarhas")
+            if (name == "tbmcarhas" || name == "tbmcarnone")
             {
-                value = SelectedCarrier() != null ? "true" : "false";
+                value = (SelectedCarrier() != null) == (name == "tbmcarhas") ? "true" : "false";
                 return true;
             }
 
@@ -116,6 +116,21 @@ namespace TunnelBoringMod
             }
         }
 
+        private static int hasCarrierFrame = -1;
+        private static bool hasCarrier;
+
+        /// <summary>Whether any carrier is loaded (worked out once a frame: the window scale asks every frame).</summary>
+        internal static bool HasCarrier()
+        {
+            if (hasCarrierFrame != Time.frameCount)
+            {
+                hasCarrierFrame = Time.frameCount;
+                hasCarrier = Carriers().Count > 0;
+            }
+
+            return hasCarrier;
+        }
+
         internal static List<EntityVehicle> Carriers()
         {
             var list = new List<EntityVehicle>();
@@ -163,11 +178,6 @@ namespace TunnelBoringMod
         private string CarriersText()
         {
             var s = new StringBuilder();
-            if (Carriers().Count == 0)
-            {
-                s.Append("No carrier is loaded near you.");
-            }
-
             var unloaded = 0;
             var vm = VehicleManager.Instance;
             if (vm != null)

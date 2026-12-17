@@ -39,6 +39,12 @@ namespace FieldbookCore
 
         public bool HasWindow { get; }
 
+        /// <summary>
+        /// A window scale to use right now instead of the usual one, or 0 (or no function) for the usual: an app with nothing to show (no carrier, no digger) asks for a small window.
+        /// Read every frame while the window is open, so it must be cheap.
+        /// </summary>
+        public Func<float> ScaleHint { get; set; }
+
         /// <summary>The name of the app's own top-level window (in the XUi windows file), or null when the app is drawn inside the laptop window. An app window holds its own frame and body.</summary>
         /// <summary>The sprite on the desktop icon, the start menu and the taskbar button (a game UI atlas sprite name).</summary>
         public string Icon { get; set; } = "ui_game_symbol_computer";

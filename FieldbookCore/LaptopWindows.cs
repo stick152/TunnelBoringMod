@@ -68,12 +68,20 @@ namespace FieldbookCore
 
         public static float ScaleX(int a)
         {
-            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : (Laptop.All[a].BigScale ? MapWinScale : WinScale) * Fit[a];
+            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : OpenScale(a) * Fit[a];
         }
 
         public static float ScaleY(int a)
         {
-            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : (Laptop.All[a].BigScale ? MapWinScale : WinScale) * Fit[a];
+            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : OpenScale(a) * Fit[a];
+        }
+
+        /// <summary>The scale of a window that is not maximized: the app's own hint (a small window while it has nothing to show), else the usual one.</summary>
+        private static float OpenScale(int a)
+        {
+            var app = Laptop.All[a];
+            var hint = app.ScaleHint != null ? app.ScaleHint() : 0f;
+            return hint > 0f ? hint : (app.BigScale ? MapWinScale : WinScale);
         }
 
         /// <summary>Per window: 1, or less when the window at its usual scale is bigger than the work area (set when it opens, like Windows shrinking a window that does not fit).</summary>
