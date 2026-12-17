@@ -357,9 +357,12 @@
 								<rect name="pnlShaft" controller="TunnelBoringMod.TbmShaftPanel, TunnelBoringMod" depth="${depth}" pos="${pos}" width="616" height="620">
 									<label depth="4" pos="10,-8" width="596" height="30" font_size="24" color="214,160,40,255" text="{tbmshhead}" />
 									<label depth="4" pos="-100,-180" width="600" height="200" font_size="32" justify="center" color="176,170,156,255" visible="{tbmshnone}" text="No shaft digger yet.&#10;Place one in the world and it shows up here." />
-									<simplebutton name="btnShTab1" depth="3" pos="10,-40" width="140" height="30" caption="LEVELS" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-									<simplebutton name="btnShTab2" depth="3" pos="156,-40" width="140" height="30" caption="SUPPLIES" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-									<simplebutton name="btnShTab3" depth="3" pos="302,-40" width="140" height="30" caption="HISTORY" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
+									<simplebutton name="btnShTab1" depth="3" pos="10,-40" width="140" height="30" caption="LEVELS" font_size="18" defaultcolor="56,51,45,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
+									<sprite depth="4" pos="10,-65" width="140" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmshpage1}" />
+									<simplebutton name="btnShTab2" depth="3" pos="156,-40" width="140" height="30" caption="SUPPLIES" font_size="18" defaultcolor="56,51,45,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
+									<sprite depth="4" pos="156,-65" width="140" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmshpage2}" />
+									<simplebutton name="btnShTab3" depth="3" pos="302,-40" width="140" height="30" caption="HISTORY" font_size="18" defaultcolor="56,51,45,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
+									<sprite depth="4" pos="302,-65" width="140" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmshpage3}" />
 									<rect name="grpShLevels" depth="3" pos="0,-56" width="616" height="440" visible="{tbmshpage1}">
 																				<texture name="shaftDiagram" depth="4" pos="200,-56" width="60" height="300" />
 																				<label name="lblDg0" depth="5" pos="264,-56" width="130" height="30" font_size="13" color="214,208,192,255" text="{tbmdg0}" />
