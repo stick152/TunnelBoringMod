@@ -743,6 +743,11 @@ namespace TunnelBoringMod
                 return Undo(world, p.Count > 2 ? p[2] : "");
             }
 
+            if (verb == "repair")
+            {
+                return Repair(world, p.Count > 2 ? p[2] : "");
+            }
+
             if (verb == "name" || verb == "home")
             {
                 return Beacon(verb, p);
@@ -1250,6 +1255,43 @@ namespace TunnelBoringMod
             return world == null ? "No world." : Undo(world, id.ToString());
         }
 
+        /// <summary>Repairs one built strip by its number (the map's "Repair the surface" row).</summary>
+        internal static string RepairStrip(int id)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            return world == null ? "No world." : Repair(world, id.ToString());
+        }
+
+        /// <summary>Sets every cell the build placed again (in the loaded ground), which also breaks the top soil of the strip's columns: a strip built before that was done shows grass through the paving.</summary>
+        private static string Repair(World world, string which)
+        {
+            var list = All();
+            int wanted;
+            var target = int.TryParse(which, out wanted) ? list.Find(s => s.Id == wanted) : list.Count > 0 ? list[list.Count - 1] : null;
+            if (target == null)
+            {
+                return "No runway" + (which.Length > 0 ? " #" + which : "") + " to repair.";
+            }
+
+            var fix = new List<BlockChangeInfo>();
+            var unloaded = 0;
+            foreach (var kv in UndoJournal.Get(JournalBase + target.Id))
+            {
+                if (world.GetChunkFromWorldPos(kv.Key) == null)
+                {
+                    unloaded++;
+                    continue;
+                }
+
+                fix.Add(new BlockChangeInfo(kv.Key, new BlockValue(kv.Value.PlacedRaw), kv.Value.PlacedDensity));
+            }
+
+            fix.Sort((a, b) => a.blockValueRef.BlockPosition.y.CompareTo(b.blockValueRef.BlockPosition.y));
+            RoadBuild.Apply(fix, "runway repair #" + target.Id);
+            Tbm.Log.Out($"Runway #{target.Id} repaired: {fix.Count} cells set again, {unloaded} not loaded");
+            return "Runway #" + target.Id + " repaired: " + fix.Count + " cells set again" + (unloaded > 0 ? ", " + unloaded + " not loaded (stand along the whole strip and repair again)" : "") + ".";
+        }
+
         private static string Undo(World world, string which)
         {
             var list = All();
@@ -1279,15 +1321,23 @@ namespace TunnelBoringMod
             cells.Sort((x, y) => x.Key.y.CompareTo(y.Key.y)); // bottom up: the ground comes back first, then what stood on it
             int restored = 0, changedSince = 0, unloaded = 0;
             var batch = new List<BlockChangeInfo>();
+            var handled = new List<Vector3i>();
+            string firstUnloaded = null;
             foreach (var kv in cells)
             {
                 var pos = kv.Key;
                 if (world.GetChunkFromWorldPos(pos) == null)
                 {
                     unloaded++;
+                    if (firstUnloaded == null)
+                    {
+                        firstUnloaded = pos.x + ", " + pos.z;
+                    }
+
                     continue;
                 }
 
+                handled.Add(pos);
                 if (world.GetBlock(pos).rawData != kv.Value.PlacedRaw)
                 {
                     changedSince++;
@@ -1300,7 +1350,22 @@ namespace TunnelBoringMod
                 restored++;
             }
 
-            RoadBuild.Apply(batch, "runway undo #" + target.Id);
+            RoadBuild.Apply(batch, "runway undo #" + target.Id, false);
+
+            if (unloaded > 0)
+            {
+                // part of the strip's ground is not loaded: what could be put back is put back and dropped from the journal, and the strip and the rest of the journal stay for the next try
+                // (undoing it all at once, as this did, lost the journal of a strip whose ground was not near: 2026-12-17)
+                foreach (var pos in handled)
+                {
+                    map.Remove(pos);
+                }
+
+                UndoJournal.MarkDirty(JournalBase + target.Id);
+                UndoJournal.SaveDirty();
+                Tbm.Log.Out($"Runway #{target.Id} undone in part: {restored} blocks restored, {changedSince} changed since, {unloaded} not loaded (kept)");
+                return "Runway #" + target.Id + ": " + restored + " blocks put back, " + unloaded + " cells not loaded, so the strip stays. Go to " + firstUnloaded + " (or along the strip) and undo again.";
+            }
 
             list.Remove(target);
             Save();

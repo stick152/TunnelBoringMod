@@ -709,8 +709,9 @@ namespace TunnelBoringMod
             if (roadPlan)
             {
                 // a road has no route to choose: the button builds the road PLAN ROUTE laid (up to 300 m, every column loaded: stand near), or undoes it
-                Set(useBtn, placing == 0 && (roadBuilt || plan.LegVias.Count > 0), roadBuilt ? "UNDO ROAD" : "BUILD ROAD",
-                    roadBuilt ? "Put the ground back where the road was built." : "Build the road PLAN ROUTE laid: paving, banks and cuts, from the ground that is loaded round you. Up to 300 m at a time.",
+                var partDone = roadBuilt ? null : RoadBuild.ProgressText(plan);
+                Set(useBtn, placing == 0 && (roadBuilt || plan.LegVias.Count > 0), roadBuilt ? "UNDO ROAD" : partDone != null ? "BUILD NEXT PART" : "BUILD ROAD",
+                    roadBuilt ? "Put the ground back where the road was built." : partDone != null ? partDone + " of the road is built. Go on along it, stay where the ground is loaded, and press again. The right-click menu on the plan undoes what is built." : "Build the road PLAN ROUTE laid: paving, banks and cuts, from the ground that is loaded round you. About 250 m at a time: a longer road is built in parts, walking or flying along it.",
                     placing != 0 ? "Finish placing the point first." : "Press PLAN ROUTE to lay the road first.");
             }
             else
@@ -1441,7 +1442,16 @@ namespace TunnelBoringMod
                     }
                 }
 
-                if (target.HasEnd && target.Status != "built" && !PlanActions.Started(target))
+                if (target.Kind == ChainLeg.Road && !target.IsSite && (target.Status == "built" || RoadBuild.Partial(target)))
+                {
+                    AddItem("Repair the surface (grass showing through)", () => { note = RoadBuild.Repair(target) + " Stand near each part: only the loaded ground is repaired."; overlay = true; dirty = true; });
+                }
+
+                if (target.Kind == ChainLeg.Road && RoadBuild.Partial(target))
+                {
+                    AddItem("Undo the part of the road built", () => { note = RoadBuild.Undo(target); overlay = true; dirty = true; });
+                }
+                else if (target.HasEnd && target.Status != "built" && !PlanActions.Started(target))
                 {
                     foreach (var asMode in new[] { ChainLeg.Tunnel, ChainLeg.Runway, ChainLeg.Road })
                     {
@@ -1469,6 +1479,7 @@ namespace TunnelBoringMod
                         var stripId = RunwayLayouts.StripOf(target);
                         if (stripId >= 0)
                         {
+                            AddItem("Repair the surface (grass showing through)", () => { note = Runway.RepairStrip(stripId); overlay = true; dirty = true; });
                             AddItem("Undo the strip (put the ground back)", () => { note = Runway.UndoStrip(stripId) + " " + target.Name + " is a draft again."; overlay = true; dirty = true; });
                         }
                         else

@@ -657,6 +657,16 @@ namespace TunnelBoringMod
                         return;
                     }
 
+                    int nr0, nr1, nr2, nr3;
+                    if (planVerb == "newroad" && _params.Count > 5 && int.TryParse(_params[2], out nr0) && int.TryParse(_params[3], out nr1) && int.TryParse(_params[4], out nr2) && int.TryParse(_params[5], out nr3))
+                    {
+                        // a test verb: a straight road plan between two columns, with no vias (the build follows the plan's own survey, so copy one to TunnelBoringMod.survey.<id>.txt to test it)
+                        var rp = ProjectRecords.NewPlan(new Vector3i(nr0, 64, nr1), "road");
+                        ProjectRecords.SetPlanEnd(rp, new Vector3i(nr2, 64, nr3));
+                        Say(rp.Name + " (" + rp.Id + ") is a straight road from " + nr0 + ", " + nr1 + " to " + nr2 + ", " + nr3 + ".");
+                        return;
+                    }
+
                     var target = _params.Count > 2 ? ProjectRecords.Plans.Find(x => x.Id.ToLowerInvariant() == _params[2].ToLowerInvariant() || x.Name.ToLowerInvariant().Replace(" ", "") == _params[2].ToLowerInvariant()) : null;
                     if (target == null)
                     {
