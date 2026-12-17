@@ -412,7 +412,7 @@ namespace TunnelBoringMod
         private static readonly Dictionary<int, List<ObstacleMath.Obstacle>> lanes = new Dictionary<int, List<ObstacleMath.Obstacle>>();
         private static readonly Dictionary<string, NavObject> marks = new Dictionary<string, NavObject>();
         private static NavObjectManager marksOwner;
-        private static bool marking = true;
+        private static bool markAll; // console "tbm runway mark": every strip within 500 m; normally only the strip asked for on the terminal map
         private static float nextMarks;
         private const string MarkClass = "quest_resource"; // the tutorial's floating amber marker: on the screen at any distance, nothing on the map or the compass
 
@@ -434,10 +434,16 @@ namespace TunnelBoringMod
             }
 
             var wanted = new Dictionary<string, ObstacleMath.Obstacle>();
-            if (marking)
+            var only = RunwaySite.HighlightPlan != null ? RunwayLayouts.StripOf(RunwaySite.HighlightPlan) : -1;
+            if (markAll || only >= 0)
             {
                 foreach (var s in All())
                 {
+                    if (!markAll && s.Id != only)
+                    {
+                        continue;
+                    }
+
                     var r = s.Heading * Mathf.Deg2Rad;
                     var cx = s.X + Mathf.Sin(r) * s.Length / 2f;
                     var cz = s.Z + Mathf.Cos(r) * s.Length / 2f;
@@ -765,9 +771,9 @@ namespace TunnelBoringMod
 
             if (verb == "mark" || verb == "marks")
             {
-                marking = !(p.Count > 2 && p[2].ToLowerInvariant() == "off");
+                markAll = !(p.Count > 2 && p[2].ToLowerInvariant() == "off");
                 nextMarks = 0f;
-                return marking ? "Obstruction markers on: a floating amber marker over each tree or building 5 m or taller standing in a strip's approach or departure lane, for strips within 500 m. It scans each minute, so a felled tree loses its marker. tbm runway mark off hides them until the game is restarted." : "Obstruction markers off.";
+                return markAll ? "Obstruction markers on: a floating amber marker over each tree or building 5 m or taller standing in a strip's approach or departure lane, for strips within 500 m. It scans each minute, so a felled tree loses its marker. tbm runway mark off hides them again. They are off by default: the airport menu on the terminal map has Highlight obstructions for one airport." : "Obstruction markers off.";
             }
 
             if (verb == "list")

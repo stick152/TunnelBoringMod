@@ -527,7 +527,43 @@ namespace TunnelBoringMod
             return list;
         }
 
-        /// <summary>The blockers to mark: those of every runway (laid out or built), and of the strip being placed.</summary>
+        /// <summary>The airport plan whose obstructions are asked to be highlighted in the world (null: none). Set from the plan's menu on the terminal map.</summary>
+        public static Plan HighlightPlan;
+
+        /// <summary>The blockers to mark in the world: only those of the strip being placed, and of the plan asked to be highlighted. Everything else stays unmarked.</summary>
+        private static List<SiteMath.Blocker> WorldBlockers()
+        {
+            var list = new List<SiteMath.Blocker>();
+            if (placingReport != null && Time.realtimeSinceStartup < placingUntil)
+            {
+                list.AddRange(placingReport.Blockers);
+            }
+
+            var hp = HighlightPlan;
+            if (hp != null)
+            {
+                foreach (var lo in RunwayLayouts.List())
+                {
+                    if (lo.Plan == hp)
+                    {
+                        list.AddRange(Check(lo.X0, lo.Z0, lo.X1, lo.Z1, lo.Width, 1.5f).Blockers);
+                    }
+                }
+
+                var id = RunwayLayouts.StripOf(hp);
+                foreach (var rw in Runway.List())
+                {
+                    if (rw.Id == id)
+                    {
+                        list.AddRange(Check(rw).Blockers);
+                    }
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>The blockers to show on the terminal map: those of every runway (laid out or built), and of the strip being placed.</summary>
         public static List<SiteMath.Blocker> MarkedBlockers()
         {
             var list = new List<SiteMath.Blocker>();
@@ -566,7 +602,7 @@ namespace TunnelBoringMod
             }
 
             var wanted = new Dictionary<string, SiteMath.Blocker>();
-            foreach (var b in MarkedBlockers())
+            foreach (var b in WorldBlockers())
             {
                 if (wanted.Count >= MaxMarks)
                 {
