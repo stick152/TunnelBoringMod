@@ -689,6 +689,20 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>Cuts a leg into road and tunnel parts (the road search found where the ground has to be bored through); false when the leg is built.</summary>
+        internal static bool SplitLeg(Plan plan, int leg, List<PlanChain.LegSpec> parts)
+        {
+            if (!plan.Chain.ReplaceLeg(leg, parts))
+            {
+                return false;
+            }
+
+            plan.CurrentLeg = leg;
+            dirty = true;
+            Save();
+            return true;
+        }
+
         /// <summary>Switches the plan's current leg to another mode (tunnel or runway), or says why not (null when it was done). Refused when the leg is built or dug, and for a runway when the plan has other legs, vias or an unsuitable length.</summary>
         public static string SetPlanMode(Plan plan, string mode)
         {
@@ -769,7 +783,9 @@ namespace TunnelBoringMod
         /// <summary>A runway plan was built: it is kept as a record, no longer a draft.</summary>
         public static void MarkPlanBuilt(Plan plan)
         {
+            var leg = plan.CurrentLegIndex;
             plan.Status = "built";
+            plan.CurrentLeg = leg; // the leg just built stays the one in view (else the next open leg takes its place, and its undo and repair rows go with it)
             dirty = true;
             Save();
         }

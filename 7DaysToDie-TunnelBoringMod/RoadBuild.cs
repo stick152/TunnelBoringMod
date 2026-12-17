@@ -146,19 +146,26 @@ namespace TunnelBoringMod
             }
 
             Load();
-            return stages.ContainsKey(plan.Id) && built.ContainsKey(plan.Id);
+            return stages.ContainsKey(LegKey(plan)) && built.ContainsKey(LegKey(plan));
         }
 
         /// <summary>How much of the road is built, for a button's hover text (null when none of it is).</summary>
         public static string ProgressText(Plan plan)
         {
             Stage st;
-            if (!Partial(plan) || !stages.TryGetValue(plan.Id, out st))
+            if (!Partial(plan) || !stages.TryGetValue(LegKey(plan), out st))
             {
                 return null;
             }
 
             return (int)st.Done + " of " + (int)st.Total + " m";
+        }
+
+        /// <summary>What a plan's built parts and progress are kept under: the plan's id for its first leg (as roads built before plans had several legs), the id and the leg's first node for the others.</summary>
+        private static string LegKey(Plan plan)
+        {
+            var leg = plan.CurrentLegIndex;
+            return leg <= 0 ? plan.Id : plan.Id + "@" + plan.NodeIdOf(true);
         }
 
         private static long Key(int x, int z)
@@ -182,7 +189,7 @@ namespace TunnelBoringMod
 
             Load();
             Survey.Follow(plan);
-            if (plan.Status == "built" || (built.ContainsKey(plan.Id) && !stages.ContainsKey(plan.Id)))
+            if (plan.Status == "built" || (built.ContainsKey(LegKey(plan)) && !stages.ContainsKey(LegKey(plan))))
             {
                 return plan.Name + " is built already.";
             }
@@ -208,7 +215,7 @@ namespace TunnelBoringMod
 
             var sig = sigText.ToString();
             Stage st;
-            stages.TryGetValue(plan.Id, out st);
+            stages.TryGetValue(LegKey(plan), out st);
             if (st != null && st.Sig != sig)
             {
                 return plan.Name + " was changed after part of it was built: undo that part first.";
@@ -482,9 +489,9 @@ namespace TunnelBoringMod
             Apply(list, "build #" + id);
             UndoJournal.SaveDirty();
             List<int> mine;
-            if (!built.TryGetValue(plan.Id, out mine))
+            if (!built.TryGetValue(LegKey(plan), out mine))
             {
-                built[plan.Id] = mine = new List<int>();
+                built[LegKey(plan)] = mine = new List<int>();
             }
 
             mine.Add(id);
@@ -492,12 +499,12 @@ namespace TunnelBoringMod
             var finished = cEnd > walked;
             if (finished)
             {
-                stages.Remove(plan.Id);
+                stages.Remove(LegKey(plan));
             }
             else
             {
                 st.Done = cEnd;
-                stages[plan.Id] = st;
+                stages[LegKey(plan)] = st;
             }
 
             Save();
@@ -759,7 +766,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             Load();
             List<int> ids;
-            if (world == null || plan == null || !built.TryGetValue(plan.Id, out ids))
+            if (world == null || plan == null || !built.TryGetValue(LegKey(plan), out ids))
             {
                 return "No built road.";
             }
@@ -810,7 +817,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             Load();
             List<int> ids;
-            if (world == null || plan == null || !built.TryGetValue(plan.Id, out ids))
+            if (world == null || plan == null || !built.TryGetValue(LegKey(plan), out ids))
             {
                 return "No built road.";
             }
@@ -847,7 +854,7 @@ namespace TunnelBoringMod
 
             Load();
             List<int> ids;
-            if (!built.TryGetValue(plan.Id, out ids))
+            if (!built.TryGetValue(LegKey(plan), out ids))
             {
                 return plan.Name + " has no built road to undo.";
             }
@@ -860,7 +867,7 @@ namespace TunnelBoringMod
             int restored = 0, changedSince = 0, partsDone = 0;
             string where = null;
             Stage open;
-            stages.TryGetValue(plan.Id, out open);
+            stages.TryGetValue(LegKey(plan), out open);
             var restoredList = new List<BlockChangeInfo>();
             var pending = new Dictionary<Vector3i, uint>(); // what a later part's undo already sets, which an earlier part's undo must see as the cell's content
             var undone = new List<int>();
@@ -948,8 +955,8 @@ namespace TunnelBoringMod
                 return plan.Name + ": " + undone.Count + " part(s) undone, " + ids.Count + " left. Go to " + where + " (the ground there was not loaded) and press again.";
             }
 
-            built.Remove(plan.Id);
-            stages.Remove(plan.Id);
+            built.Remove(LegKey(plan));
+            stages.Remove(LegKey(plan));
             Save();
             ProjectRecords.ReopenPlan(plan);
             Tbm.Log.Out($"Road ({plan.Name}) undone: {partsDone} part(s), {restored} blocks restored, {changedSince} changed since");

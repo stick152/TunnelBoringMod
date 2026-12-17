@@ -16,6 +16,11 @@ namespace TunnelBoringMod
         public Func<int, int, double> Ground;      // height of the ground at a column; NaN when not known
         public Func<int, int, double> Extra;       // extra cost per metre at a column (0 none, 1 doubles it); infinity forbids the column; may be null
         public double Clearance = 8;               // blocks kept clear round a forbidden column (the START and END cells are exempt)
+        public bool AllowTunnels;                  // the road may bore straight through a ridge when that costs less than going round
+        public RoadCostWeights Weights = new RoadCostWeights();   // what each kind of work costs: the search minimises the total
+        public int TunnelMinSteps = 4;             // the shortest tunnel, in lattice steps
+        public int TunnelMaxSteps = 40;            // the longest tunnel, in lattice steps
+        public double TunnelCover = 6;             // blocks of rock to keep over a tunnel (less near the portals, where it comes out of the slope)
     }
 
     internal sealed class RoadResult
@@ -24,6 +29,7 @@ namespace TunnelBoringMod
         public string Failure;                                  // why not, or null
         public double Cost, Length;
         public int Expanded;
+        public List<bool> SegmentTunnel = new List<bool>();     // for each segment of Path (point i to i + 1): true when it is a tunnel, not road
     }
 
     /// <summary>
@@ -151,6 +157,7 @@ namespace TunnelBoringMod
             var states = nx * nz * 8 * per;
             var cost = new double[states];
             var parent = new int[states];
+            var jump = new short[q.AllowTunnels ? states : 0];     // the steps of the tunnel that reached a state (0: a surface step)
             for (var i = 0; i < states; i++)
             {
                 cost[i] = double.MaxValue;
@@ -158,7 +165,10 @@ namespace TunnelBoringMod
             }
 
             var heap = new Heap();
-            Func<int, int, double> heuristic = (ix, iz) => Math.Sqrt((double)(gx - ix) * (gx - ix) + (double)(gz - iz) * (gz - iz)) * step;
+            var w = q.Weights;
+            var cheapest = q.AllowTunnels ? Math.Min(w.SurfacePerMetre, w.TunnelPerMetre) : w.SurfacePerMetre;   // no edge costs less per metre, so the straight line at this rate never overestimates
+            var unitCost = w.SurfacePerMetre;
+            Func<int, int, double> heuristic = (ix, iz) => Math.Sqrt((double)(gx - ix) * (gx - ix) + (double)(gz - iz) * (gz - iz)) * step * cheapest;
             for (var h = 0; h < 8; h++)
             {
                 var s = State(sx, sz, h, gap, nx, per);
@@ -221,14 +231,90 @@ namespace TunnelBoringMod
                     }
 
                     var ratio = grade / q.MaxGrade;
-                    var edge = len * (1 + (extra[ck] + extra[tk]) / 2) + len * 2 * ratio * ratio + (turn != 0 ? 0.5 * step : 0);
+                    var px = -Dz[nh];
+                    var pz = Dx[nh];
+                    var ax = tx + px;
+                    var az = tz + pz;
+                    var bx = tx - px;
+                    var bz = tz - pz;
+                    double crossSlope = 0;
+                    if (ax >= 0 && az >= 0 && ax < nx && az < nz && bx >= 0 && bz >= 0 && bx < nx && bz < nz && known[az * nx + ax] && known[bz * nx + bx])
+                    {
+                        crossSlope = (heights[az * nx + ax] - heights[bz * nx + bx]) / (2 * len);
+                    }
+
+                    var edge = unitCost * (len * (1 + (extra[ck] + extra[tk]) / 2) + len * 2 * ratio * ratio + (turn != 0 ? 0.5 * step : 0)) + w.EarthworkOfStep(len, crossSlope, heights[tk] - heights[ck]);
                     var ns = State(tx, tz, nh, turn != 0 ? 0 : Math.Min(gap, since + 1), nx, per);
                     var total = cost[cur] + edge;
                     if (total < cost[ns])
                     {
                         cost[ns] = total;
                         parent[ns] = cur;
+                        if (jump.Length > 0)
+                        {
+                            jump[ns] = 0;
+                        }
+
                         heap.Push(total + heuristic(tx, tz), ns);
+                    }
+                }
+
+                if (q.AllowTunnels)
+                {
+                    // a tunnel: straight on for k steps, under ground that stays above the tunnel's floor (a line between the two portals) by the cover asked for
+                    var diag = Dx[head] != 0 && Dz[head] != 0;
+                    var unit = step * (diag ? 1.41421356 : 1.0);
+                    for (var k = Math.Max(2, q.TunnelMinSteps); k <= q.TunnelMaxSteps; k += k < 12 ? 2 : k < 24 ? 4 : 8)
+                    {
+                        var tx = cx + Dx[head] * k;
+                        var tz = cz + Dz[head] * k;
+                        if (tx < 0 || tz < 0 || tx >= nx || tz >= nz)
+                        {
+                            break;
+                        }
+
+                        var tk = tz * nx + tx;
+                        var ck = cz * nx + cx;
+                        if (!known[tk] || double.IsPositiveInfinity(extra[tk]))
+                        {
+                            continue;
+                        }
+
+                        var floorGrade = Math.Abs(heights[tk] - heights[ck]) / (k * unit);
+                        if (floorGrade > q.MaxGrade)
+                        {
+                            continue;
+                        }
+
+                        var covered = true;
+                        for (var i = 1; i < k && covered; i++)
+                        {
+                            var mk = (cz + Dz[head] * i) * nx + cx + Dx[head] * i;
+                            if (!known[mk])
+                            {
+                                covered = false;
+                                break;
+                            }
+
+                            var floor = heights[ck] + (heights[tk] - heights[ck]) * i / k;
+                            var need = Math.Min(q.TunnelCover, 0.5 * Math.Min(i, k - i) * unit);
+                            covered = heights[mk] - floor >= need;
+                        }
+
+                        if (!covered)
+                        {
+                            continue;
+                        }
+
+                        var ns = State(tx, tz, head, Math.Min(gap, since + k), nx, per);
+                        var total = cost[cur] + k * unit * w.TunnelPerMetre;
+                        if (total < cost[ns])
+                        {
+                            cost[ns] = total;
+                            parent[ns] = cur;
+                            jump[ns] = (short)k;
+                            heap.Push(total + heuristic(tx, tz), ns);
+                        }
                     }
                 }
             }
@@ -241,12 +327,20 @@ namespace TunnelBoringMod
             }
 
             var cells = new List<int>();
+            var arrivedByTunnel = new List<bool>();
             for (var s = goal; s >= 0; s = parent[s])
             {
                 cells.Add(s / (per * 8));
+                arrivedByTunnel.Add(jump.Length > 0 && jump[s] > 0);
             }
 
             cells.Reverse();
+            arrivedByTunnel.Reverse();
+            for (var i = 1; i < arrivedByTunnel.Count; i++)
+            {
+                result.SegmentTunnel.Add(arrivedByTunnel[i]);
+            }
+
             foreach (var cell in cells)
             {
                 var cx = cell % nx;

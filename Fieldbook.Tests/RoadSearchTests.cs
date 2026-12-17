@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using TunnelBoringMod;
@@ -209,5 +210,99 @@ public class RoadSearchTests
         var r = RoadSearch.Find(q);
         Assert.Null(r.Failure);
         Assert.True(r.Length > 800, "length " + r.Length);
+    }
+
+    // a steep wall right across the way, 50 blocks above the plain
+    private static RoadQuery WallAcross()
+    {
+        var q = Flat(200, 0);
+        q.Ground = (x, z) => (x >= 96 && x <= 112) ? 60.0 : 10.0;
+        q.MarginCells = 4;
+        return q;
+    }
+
+    [Fact]
+    public void WithoutTunnelsAWallAcrossTheWayStopsTheRoad()
+    {
+        Assert.NotNull(RoadSearch.Find(WallAcross()).Failure);
+    }
+
+    [Fact]
+    public void WithTunnelsTheRoadBoresThroughTheWall()
+    {
+        var q = WallAcross();
+        q.AllowTunnels = true;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.Equal(r.Path.Count - 1, r.SegmentTunnel.Count);
+        var tunnels = 0;
+        for (var i = 0; i < r.SegmentTunnel.Count; i++)
+        {
+            if (r.SegmentTunnel[i])
+            {
+                tunnels++;
+                Assert.True(r.Path[i].X < 96 && r.Path[i + 1].X > 112, "the tunnel runs from " + r.Path[i].X + " to " + r.Path[i + 1].X);
+            }
+        }
+
+        Assert.Equal(1, tunnels);
+    }
+
+    [Fact]
+    public void FlatGroundHasNoTunnelEvenWhenTunnelsAreAllowed()
+    {
+        var q = Flat(300, 40);
+        q.AllowTunnels = true;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.DoesNotContain(true, r.SegmentTunnel);
+    }
+
+    [Fact]
+    public void ARoadGoesRoundAWallWhenThatIsCheaperThanBoring()
+    {
+        var q = Flat(200, 0);
+        q.Ground = (x, z) => (x >= 96 && x <= 112 && z > -40) ? 60.0 : 10.0; // the wall ends 40 blocks to one side
+        q.MarginCells = 8;
+        q.AllowTunnels = true;
+        q.Weights.TunnelPerBlock = 6;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.DoesNotContain(true, r.SegmentTunnel);
+    }
+
+    private static RoadQuery SideSlope(double earthworkWeight)
+    {
+        var q = Flat(200, 0);
+        q.Ground = (x, z) => z < 40 ? 10 + 0.1 * z : 14.0;   // a cross slope near the line, flat ground 40 blocks to one side
+        q.MarginCells = 8;
+        q.Weights.CutPerBlock = earthworkWeight;
+        q.Weights.FillPerBlock = earthworkWeight;
+        return q;
+    }
+
+    [Fact]
+    public void CheapEarthworkKeepsTheRoadStraightAcrossASideSlope()
+    {
+        var r = RoadSearch.Find(SideSlope(0));
+        Assert.Null(r.Failure);
+        Assert.True(r.Path.Max(p => Math.Abs(p.Z)) < 10);
+    }
+
+    [Fact]
+    public void DearEarthworkMakesTheRoadSeekFlatGround()
+    {
+        var r = RoadSearch.Find(SideSlope(50));
+        Assert.Null(r.Failure);
+        Assert.True(r.Path.Max(p => p.Z) > 30, "the road reached z " + r.Path.Max(p => p.Z));
+    }
+
+    [Fact]
+    public void TheBreakdownPricesEachKindOfWork()
+    {
+        var w = new RoadCostWeights { CutPerBlock = 2, FillPerBlock = 3, PavingPerBlock = 0.5, TunnelPerBlock = 4, TunnelArea = 10 };
+        var b = RoadCostBreakdown.OfRoad(100, 6, 10, 20);
+        b.Add(RoadCostBreakdown.OfTunnel(5, w));
+        Assert.Equal(10 * 2 + 20 * 3 + 600 * 0.5 + 50 * 4, b.Total(w), 6);
     }
 }

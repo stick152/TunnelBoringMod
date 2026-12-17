@@ -258,4 +258,39 @@ public class PlanChainTests
         Assert.NotNull(back);
         Assert.Equal(0, back.First.Radius);
     }
+
+    [Fact]
+    public void ReplaceLegCutsOneLegIntoRoadTunnelRoad()
+    {
+        var c = new PlanChain();
+        c.AddNode(P(0, 0));
+        c.AddNode(P(300, 0), ChainLeg.Road, 6f);
+        c.AddNode(P(300, 200), ChainLeg.Road, 6f);
+        var parts = new System.Collections.Generic.List<PlanChain.LegSpec>
+        {
+            new PlanChain.LegSpec { Mode = ChainLeg.Road, Width = 6f, To = P(100, 0) },
+            new PlanChain.LegSpec { Mode = ChainLeg.Tunnel, Width = 0f, To = P(200, 0) },
+            new PlanChain.LegSpec { Mode = ChainLeg.Road, Width = 6f, To = P(300, 0) },
+        };
+        parts[0].Vias.Add(P(50, 10));
+        Assert.True(c.ReplaceLeg(0, parts));
+        Assert.Equal(5, c.Nodes.Count);
+        Assert.Equal(4, c.Legs.Count);
+        Assert.Equal("", c.Check());
+        Assert.Equal(ChainLeg.Tunnel, c.Legs[1].Mode);
+        Assert.Single(c.Legs[0].Vias);
+        Assert.Equal(P(200, 0).X, c.NodeById(c.Legs[1].To).At.X);
+        Assert.Equal(c.Nodes[4].Id, c.Legs[3].To); // the leg after kept its end node
+        Assert.Equal(c.Legs[2].To, c.Legs[3].From);
+    }
+
+    [Fact]
+    public void ReplaceLegRefusesABuiltLeg()
+    {
+        var c = Three();
+        c.Legs[0].Status = ChainLeg.Built;
+        var parts = new System.Collections.Generic.List<PlanChain.LegSpec> { new PlanChain.LegSpec { To = P(50, 0) }, new PlanChain.LegSpec { To = P(100, 0) } };
+        Assert.False(c.ReplaceLeg(0, parts));
+        Assert.Equal(3, c.Nodes.Count);
+    }
 }

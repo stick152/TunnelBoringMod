@@ -341,6 +341,56 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>One part of a leg that is being cut into several: the mode and width it gets, where it ends, and its vias.</summary>
+        public sealed class LegSpec
+        {
+            public string Mode = ChainLeg.Road;
+            public float Width;
+            public ChainPoint To;
+            public readonly List<ChainPoint> Vias = new List<ChainPoint>();
+        }
+
+        /// <summary>
+        /// Cuts one leg into the parts given, in order: a node is made where each part but the last ends (the last ends at the leg's own end node). The legs after it keep their places.
+        /// Refused when the leg is built or no parts are given.
+        /// </summary>
+        public bool ReplaceLeg(int legIndex, IList<LegSpec> parts)
+        {
+            if (legIndex < 0 || legIndex >= Legs.Count || Legs[legIndex].IsBuilt || parts == null || parts.Count == 0)
+            {
+                return false;
+            }
+
+            var old = Legs[legIndex];
+            var legs = new List<ChainLeg>();
+            var nodes = new List<ChainNode>();
+            var from = old.From;
+            for (var i = 0; i < parts.Count; i++)
+            {
+                int to;
+                if (i == parts.Count - 1)
+                {
+                    to = old.To;
+                }
+                else
+                {
+                    var node = new ChainNode { Id = nextNodeId++, At = parts[i].To };
+                    nodes.Add(node);
+                    to = node.Id;
+                }
+
+                var leg = new ChainLeg { From = from, To = to, Mode = parts[i].Mode, Width = parts[i].Width };
+                leg.Vias.AddRange(parts[i].Vias);
+                legs.Add(leg);
+                from = to;
+            }
+
+            Legs.RemoveAt(legIndex);
+            Legs.InsertRange(legIndex, legs);
+            Nodes.InsertRange(legIndex + 1, nodes);
+            return true;
+        }
+
         /// <summary>Switches a leg's mode (and width) while it is a draft or has only a route chosen; the route goes, since another mode finds another route. Refused when built.</summary>
         public bool SetMode(int legIndex, string mode, float width)
         {
