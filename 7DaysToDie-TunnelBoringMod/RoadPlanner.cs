@@ -42,16 +42,12 @@ namespace TunnelBoringMod
             return pairs >= 20 ? Math.Max(0, Math.Min(3, sum / pairs)) : DefaultBias;
         }
 
-        /// <summary>The search had to bore through the ground: the leg is cut into road legs and tunnel legs, with a node at each portal. The tunnel legs are then planned and dug as any tunnel (PLAN ROUTE on them).</summary>
-        private static string PlanWithTunnels(World world, Plan plan, int legIndex, RoadResult found, RoadCostWeights weights, double bias)
+        /// <summary>Works a found path out into runs (road and tunnel), with the corners rounded and the pins kept, and prices it: the real cut and fill of each road run, the tunnel's bore.</summary>
+        private static RoadAlt Evaluate(World world, Plan plan, string name, RoadResult found, RoadCostWeights searched, RoadCostWeights standard, double bias, List<RoadPoint> pins)
         {
             var width = plan.Width > 0 ? plan.Width : 6f;
-            var parts = new List<PlanChain.LegSpec>();
-            var lengths = new List<double>();
-            var modes = new List<bool>();
+            var alt = new RoadAlt { Name = name, Found = found, Searched = searched, Pins = pins };
             var from = 0;
-            double tunnelLength = 0, roadLength = 0;
-            var breakdown = new RoadCostBreakdown();
             for (var i = 1; i <= found.SegmentTunnel.Count; i++)
             {
                 var edge = i == found.SegmentTunnel.Count;
@@ -60,62 +56,206 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                var isTunnel = found.SegmentTunnel[from];
-                var run = found.Path.GetRange(from, i + 1 - from);
-                double length = 0;
-                for (var k = 1; k < run.Count; k++)
+                var run = new RoadRun { Tunnel = found.SegmentTunnel[from] };
+                var raw = found.Path.GetRange(from, i + 1 - from);
+                for (var k = 1; k < raw.Count; k++)
                 {
-                    length += Math.Sqrt((run[k].X - run[k - 1].X) * (run[k].X - run[k - 1].X) + (run[k].Z - run[k - 1].Z) * (run[k].Z - run[k - 1].Z));
+                    run.Length += Math.Sqrt((raw[k].X - raw[k - 1].X) * (raw[k].X - raw[k - 1].X) + (raw[k].Z - raw[k - 1].Z) * (raw[k].Z - raw[k - 1].Z));
                 }
 
-                var simple = RoadSearch.Simplify(run, ViaTolerance);
                 int tight;
-                var shaped = isTunnel ? simple : RoadSearch.Fillet(simple, MinRadius, 22.5, out tight);
-                var spec = new PlanChain.LegSpec { Mode = isTunnel ? ChainLeg.Tunnel : ChainLeg.Road, Width = isTunnel ? 0f : width };
-                for (var k = 1; k < shaped.Count - 1; k++)
+                run.Shaped = Shape(raw, pins, run.Tunnel, out tight);
+                alt.Tight += tight;
+                if (run.Tunnel)
                 {
-                    var vx = (int)Math.Round(shaped[k].X);
-                    var vz = (int)Math.Round(shaped[k].Z);
-                    spec.Vias.Add(new ChainPoint(vx, Survey.GroundHeight(world, vx + 0.5f, vz + 0.5f), vz));
-                }
-
-                var end = run[run.Count - 1];
-                var ex = (int)Math.Round(end.X);
-                var ez = (int)Math.Round(end.Z);
-                spec.To = new ChainPoint(ex, Survey.GroundHeight(world, ex + 0.5f, ez + 0.5f), ez);
-                parts.Add(spec);
-                lengths.Add(length);
-                modes.Add(isTunnel);
-                if (isTunnel)
-                {
-                    tunnelLength += length;
-                    breakdown.Add(RoadCostBreakdown.OfTunnel(length, weights));
+                    alt.TunnelLength += run.Length;
+                    alt.Breakdown.Add(RoadCostBreakdown.OfTunnel(run.Length, standard));
                 }
                 else
                 {
-                    roadLength += length;
+                    alt.RoadLength += run.Length;
                     double cut, fill;
-                    CutFillAlong(world, shaped, bias, width, out cut, out fill);
-                    breakdown.Add(RoadCostBreakdown.OfRoad(length, width, cut, fill));
+                    CutFillAlong(world, run.Shaped, bias, width, out cut, out fill);
+                    alt.Breakdown.Add(RoadCostBreakdown.OfRoad(run.Length, width, cut, fill));
+                }
+
+                alt.Runs.Add(run);
+                foreach (var pt in run.Shaped)
+                {
+                    alt.Shown.Add(pt);
                 }
 
                 from = i;
             }
 
-            if (!ProjectRecords.SplitLeg(plan, legIndex, parts))
+            alt.Length = alt.RoadLength + alt.TunnelLength;
+            alt.Reused = found.ReusedLength;
+            var reusedShare = alt.RoadLength > 0 ? Math.Min(1, alt.Reused / alt.RoadLength) : 0;
+            var b = alt.Breakdown;
+            var roadPrice = b.Cut * standard.CutPerBlock + b.Fill * standard.FillPerBlock + b.Paving * standard.PavingPerBlock;
+            alt.Price = roadPrice * (1 - reusedShare * (1 - standard.ExistingRoadFactor)) + b.Tunnel * standard.TunnelPerBlock;
+            return alt;
+        }
+
+        /// <summary>Lays an alternative on the plan's leg: a plain road is the leg's vias; with tunnels the leg is cut into road and tunnel legs with a node at each portal. False when the leg is built.</summary>
+        private static bool Apply(World world, Plan plan, int legIndex, RoadAlt alt)
+        {
+            var width = plan.Width > 0 ? plan.Width : 6f;
+            if (!alt.Runs.Exists(r => r.Tunnel))
+            {
+                var vias = new List<ChainPoint>();
+                var shaped = alt.Runs[0].Shaped;
+                for (var k = 1; k < shaped.Count - 1; k++)
+                {
+                    vias.Add(MakeVia(world, shaped[k], alt.Pins));
+                }
+
+                return ProjectRecords.SetPlanVias(plan, legIndex, vias);
+            }
+
+            var parts = new List<PlanChain.LegSpec>();
+            foreach (var run in alt.Runs)
+            {
+                var spec = new PlanChain.LegSpec { Mode = run.Tunnel ? ChainLeg.Tunnel : ChainLeg.Road, Width = run.Tunnel ? 0f : width };
+                for (var k = 1; k < run.Shaped.Count - 1; k++)
+                {
+                    spec.Vias.Add(MakeVia(world, run.Shaped[k], alt.Pins));
+                }
+
+                var end = run.Shaped[run.Shaped.Count - 1];
+                var ex = (int)Math.Round(end.X);
+                var ez = (int)Math.Round(end.Z);
+                spec.To = new ChainPoint(ex, Survey.GroundHeight(world, ex + 0.5f, ez + 0.5f), ez);
+                parts.Add(spec);
+            }
+
+            return ProjectRecords.SplitLeg(plan, legIndex, parts);
+        }
+
+        private static ChainPoint MakeVia(World world, RoadPoint p, List<RoadPoint> pins)
+        {
+            var vx = (int)Math.Round(p.X);
+            var vz = (int)Math.Round(p.Z);
+            var via = new ChainPoint(vx, Survey.GroundHeight(world, vx + 0.5f, vz + 0.5f), vz);
+            return IsPin(pins, p) ? via.AsPinned() : via;
+        }
+
+        /// <summary>What the player is told about an alternative: its make-up, its price, and the other routes there are to switch to.</summary>
+        private static string Describe(Plan plan, int legIndex, int index)
+        {
+            var alt = RoadAlts.Alts[index];
+            var std = RoadAlts.Standard;
+            var sb = new StringBuilder();
+            sb.Append(plan.Name).Append(": ").Append(alt.Name).Append(" route (").Append(index + 1).Append(" of ").Append(RoadAlts.Alts.Count).Append("): ");
+            if (alt.TunnelLength > 0)
+            {
+                sb.Append((int)Math.Round(alt.RoadLength)).Append(" m of road and ").Append((int)Math.Round(alt.TunnelLength)).Append(" m of tunnel in ").Append(alt.Runs.Count).Append(" legs");
+            }
+            else
+            {
+                sb.Append("road of ").Append((int)Math.Round(alt.RoadLength)).Append(" m");
+            }
+
+            sb.Append("; ").Append(alt.Breakdown.Text(std)).Append(", priced ").Append((int)Math.Round(alt.Price)).Append(" with the existing roads");
+            if (alt.Reused >= 10)
+            {
+                sb.Append(" (").Append((int)Math.Round(alt.Reused)).Append(" m of it on existing roads or trails)");
+            }
+
+            sb.Append(". Corners rounded to ").Append((int)MinRadius).Append(" m arcs").Append(alt.Tight > 0 ? "; " + alt.Tight + " had no room and are tighter" : "").Append('.');
+            if (alt.TunnelLength > 0)
+            {
+                sb.Append(" Select a tunnel leg and press PLAN ROUTE to work out its routes.");
+            }
+
+            if (RoadAlts.Alts.Count > 1)
+            {
+                sb.Append(" All: ");
+                for (var i = 0; i < RoadAlts.Alts.Count; i++)
+                {
+                    var a = RoadAlts.Alts[i];
+                    sb.Append(i > 0 ? "; " : "").Append(a.Name).Append(' ').Append((int)Math.Round(a.Length)).Append(" m, price ").Append((int)Math.Round(a.Price));
+                }
+
+                sb.Append(". The arrows beside the route name switch between them.");
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>Lays another of the routes worked out by the last PLAN ROUTE on this plan: the plan goes back to how it was before that, and the route is laid on it.</summary>
+        public static string Select(Plan plan, int index)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || plan == null || !RoadAlts.For(plan) || index < 0 || index >= RoadAlts.Alts.Count)
+            {
+                return "No routes worked out for this plan: press PLAN ROUTE.";
+            }
+
+            if (string.Join("\n", plan.Chain.ToLines(plan.Id).ToArray()) != RoadAlts.AppliedSig)
+            {
+                RoadAlts.Clear();
+                return "The plan was changed since the routes were worked out: press PLAN AGAIN.";
+            }
+
+            var fields = new List<string[]>();
+            foreach (var line in RoadAlts.Snapshot)
+            {
+                fields.Add(line.Split('\t'));
+            }
+
+            var back = PlanChain.FromLines(fields);
+            if (back == null)
+            {
+                return "The plan could not be put back to how it was: press PLAN AGAIN.";
+            }
+
+            plan.ReplaceChain(back);
+            plan.CurrentLeg = RoadAlts.LegIndex;
+            if (!Apply(world, plan, RoadAlts.LegIndex, RoadAlts.Alts[index]))
             {
                 return "That leg is built.";
             }
 
-            var sb = new StringBuilder();
-            sb.Append(plan.Name).Append(": ").Append((int)Math.Round(roadLength)).Append(" m of road and ").Append((int)Math.Round(tunnelLength)).Append(" m of tunnel in ").Append(parts.Count).Append(" legs: ");
-            for (var i = 0; i < parts.Count; i++)
-            {
-                sb.Append(i > 0 ? ", " : "").Append("leg ").Append(legIndex + i + 1).Append(' ').Append(modes[i] ? "tunnel " : "road ").Append((int)Math.Round(lengths[i])).Append(" m");
-            }
+            RoadAlts.Active = index;
+            RoadAlts.AppliedSig = string.Join("\n", plan.Chain.ToLines(plan.Id).ToArray());
+            return Describe(plan, RoadAlts.LegIndex, index);
+        }
 
-            sb.Append(". Whole plan ").Append(breakdown.Text(weights)).Append(". Select a tunnel leg and press PLAN ROUTE to work out its routes; the road legs are built with BUILD ROAD.");
-            return sb.ToString();
+        /// <summary>The ways a road is searched for: what each weighs, as a change to the standard prices.</summary>
+        private sealed class Objective
+        {
+            public string Name;
+            public RoadCostWeights Weights;
+            public bool Tunnels;
+        }
+
+        private static List<Objective> Objectives(RoadCostWeights std)
+        {
+            var list = new List<Objective>();
+            list.Add(new Objective { Name = "Cheapest", Weights = std, Tunnels = true });
+
+            var shortest = std.Copy();           // the least road: earthwork is free, steep ground hardly matters (the grade limit still holds), an existing road no cheaper, no tunnel
+            shortest.CutPerBlock = shortest.FillPerBlock = 0;
+            shortest.SteepnessPenalty = 0.2;
+            shortest.ExistingRoadFactor = 1;
+            list.Add(new Objective { Name = "Shortest", Weights = shortest, Tunnels = false });
+
+            var direct = shortest.Copy();        // the least distance, tunnels allowed: a metre of tunnel counts as little more than a metre of road
+            direct.TunnelPerBlock = 1.3 * direct.SurfacePerMetre / direct.TunnelArea;
+            list.Add(new Objective { Name = "Direct", Weights = direct, Tunnels = true });
+
+            var flattest = std.Copy();           // the least ground moved: cut and fill five times as dear, steep ground twice as bad
+            flattest.CutPerBlock *= 5;
+            flattest.FillPerBlock *= 5;
+            flattest.SteepnessPenalty = 4;
+            flattest.ExistingRoadFactor = 0.5;
+            list.Add(new Objective { Name = "Flattest", Weights = flattest, Tunnels = true });
+
+            var roads = std.Copy();              // along the generator's roads and trails as far as they go
+            roads.ExistingRoadFactor = 0.03;
+            list.Add(new Objective { Name = "Roads", Weights = roads, Tunnels = true });
+            return list;
         }
 
         private const double Spacing = 4;
@@ -176,6 +316,84 @@ namespace TunnelBoringMod
             RoadMath.CutFill(g, design, Spacing, width, out cut, out fill);
         }
 
+        private static bool IsPin(List<RoadPoint> pins, RoadPoint p)
+        {
+            foreach (var pin in pins)
+            {
+                if (Math.Abs(pin.X - p.X) < 0.5 && Math.Abs(pin.Z - p.Z) < 0.5)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>A path simplified and, for a road, its corners rounded, with the pins kept as points of it: each piece between two pins is shaped on its own.</summary>
+        private static List<RoadPoint> Shape(List<RoadPoint> run, List<RoadPoint> pins, bool tunnel, out int tight)
+        {
+            tight = 0;
+            var result = new List<RoadPoint>();
+            var from = 0;
+            for (var i = 1; i < run.Count; i++)
+            {
+                if (i < run.Count - 1 && !IsPin(pins, run[i]))
+                {
+                    continue;
+                }
+
+                var simple = RoadSearch.Simplify(run.GetRange(from, i + 1 - from), ViaTolerance);
+                int t = 0;
+                var shaped = tunnel ? simple : RoadSearch.Fillet(simple, MinRadius, 22.5, out t);
+                tight += t;
+                if (result.Count > 0)
+                {
+                    shaped.RemoveAt(0);
+                }
+
+                result.AddRange(shaped);
+                from = i;
+            }
+
+            return result;
+        }
+
+        /// <summary>The search from START through each pin in turn to END (each stretch searched on its own); the pieces are joined. A stretch that fails fails the plan, and says between which points.</summary>
+        private static RoadResult FindThrough(RoadQuery q, List<RoadPoint> pins)
+        {
+            if (pins.Count == 0)
+            {
+                return RoadSearch.Find(q);
+            }
+
+            var stops = new List<int[]> { new[] { q.StartX, q.StartZ } };
+            foreach (var pin in pins)
+            {
+                stops.Add(new[] { (int)Math.Round(pin.X), (int)Math.Round(pin.Z) });
+            }
+
+            stops.Add(new[] { q.EndX, q.EndZ });
+            var total = new RoadResult();
+            for (var i = 1; i < stops.Count; i++)
+            {
+                var r = RoadSearch.Find(q.Between(stops[i - 1][0], stops[i - 1][1], stops[i][0], stops[i][1]));
+                if (r.Failure != null)
+                {
+                    total.Failure = "Between " + (i == 1 ? "the START" : "pin " + (i - 1)) + " and " + (i == stops.Count - 1 ? "the END" : "pin " + i) + ": " + r.Failure;
+                    return total;
+                }
+
+                total.Path.AddRange(i == 1 ? r.Path : r.Path.GetRange(1, r.Path.Count - 1));
+                total.SegmentTunnel.AddRange(r.SegmentTunnel);
+                total.Cost += r.Cost;
+                total.Length += r.Length;
+                total.ReusedLength += r.ReusedLength;
+                total.Expanded += r.Expanded;
+            }
+
+            return total;
+        }
+
         public static string Plan(Plan plan)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -194,8 +412,10 @@ namespace TunnelBoringMod
             var bias = SurveyBias(world, plan);
             int bx0, bx1, bz0, bz1;
             Survey.Box(plan, out bx0, out bx1, out bz0, out bz1);
+            var haveRoads = RoadLayer.Load();
             var q = new RoadQuery
             {
+                OnRoad = haveRoads ? (Func<int, int, bool>)RoadLayer.IsRoad : null,
                 HasWindow = true,
                 WindowMinX = bx0,
                 WindowMaxX = bx1,
@@ -237,53 +457,58 @@ namespace TunnelBoringMod
                 },
             };
 
-            var found = RoadSearch.Find(q);
-            if (found.Failure != null)
+            var pins = new List<RoadPoint>();
+            foreach (var v in plan.Chain.Legs[legIndex].Vias)
             {
-                return found.Failure;
+                if (v.Pinned)
+                {
+                    pins.Add(new RoadPoint(v.X, v.Y, v.Z));
+                }
             }
 
-            if (found.SegmentTunnel.Contains(true))
+            var standard = q.Weights;
+            var alts = new List<RoadAlt>();
+            foreach (var objective in Objectives(standard))
             {
-                return PlanWithTunnels(world, plan, legIndex, found, q.Weights, bias);
+                var search = q.Copy();
+                search.Weights = objective.Weights;
+                search.AllowTunnels = objective.Tunnels;
+                var found = FindThrough(search, pins);
+                if (found.Failure != null)
+                {
+                    if (alts.Count == 0)
+                    {
+                        var strip = Survey.AreaOf(plan) as SurveyCorridor;
+                        return found.Failure + (strip != null ? " Only the surveyed strip, " + (int)Math.Round(strip.HalfWidth) + " m either side of the line, is known: a wider survey (more side lanes) gives the road room to go round or through." : "");
+                    }
+
+                    continue;
+                }
+
+                var alt = Evaluate(world, plan, objective.Name, found, objective.Weights, standard, bias, pins);
+                if (alts.Exists(a => Math.Abs(a.Length - alt.Length) < 3 && Math.Abs(a.Reused - alt.Reused) < 3 && Math.Abs(a.TunnelLength - alt.TunnelLength) < 3))
+                {
+                    continue;   // the same road as one already kept
+                }
+
+                alts.Add(alt);
             }
 
-            var simple = RoadSearch.Simplify(found.Path, ViaTolerance);
-            int tight;
-            var rounded = RoadSearch.Fillet(simple, MinRadius, 22.5, out tight);
-            var vias = new List<Vector3i>();
-            for (var i = 1; i < rounded.Count - 1; i++)
-            {
-                var vx = (int)Math.Round(rounded[i].X);
-                var vz = (int)Math.Round(rounded[i].Z);
-                vias.Add(new Vector3i(vx, Survey.GroundHeight(world, vx + 0.5f, vz + 0.5f), vz));
-            }
-
-            if (!ProjectRecords.SetPlanVias(plan, legIndex, vias))
+            var snapshot = plan.Chain.ToLines(plan.Id);
+            RoadAlts.Clear();
+            if (!Apply(world, plan, legIndex, alts[0]))
             {
                 return "That leg is built.";
             }
 
-            var line = new List<RoadPoint> { new RoadPoint(plan.Start.x, 0, plan.Start.z) };
-            foreach (var v in vias)
-            {
-                line.Add(new RoadPoint(v.x, 0, v.z));
-            }
-
-            line.Add(new RoadPoint(plan.End.x, 0, plan.End.z));
-            var width = plan.Width > 0 ? plan.Width : 6;
-            double cut, fill;
-            CutFillAlong(world, line, bias, width, out cut, out fill);
-
-            var sb = new StringBuilder();
-            sb.Append(plan.Name).Append(": road of ").Append((int)Math.Round(found.Length)).Append(" m with ").Append(simple.Count - 2).Append(" bends (").Append(vias.Count).Append(" via points); cut ")
-                .Append((int)Math.Round(cut)).Append(" and fill ").Append((int)Math.Round(fill)).Append(" blocks (grade limit ").Append((int)(MaxGrade * 100)).Append(" %).");
-            var breakdown = RoadCostBreakdown.OfRoad(found.Length, width, cut, fill);
-            sb.Append(' ').Append(char.ToUpper(breakdown.Text(q.Weights)[0])).Append(breakdown.Text(q.Weights).Substring(1)).Append('.');
-            sb.Append(" Corners rounded to ").Append((int)MinRadius).Append(" m arcs");
-            sb.Append(tight > 0 ? "; " + tight + (tight == 1 ? " corner had no room and is tighter." : " corners had no room and are tighter.") : ".");
-
-            return sb.ToString();
+            RoadAlts.PlanId = plan.Id;
+            RoadAlts.LegIndex = legIndex;
+            RoadAlts.Snapshot = snapshot;
+            RoadAlts.Alts.AddRange(alts);
+            RoadAlts.Active = 0;
+            RoadAlts.Standard = standard;
+            RoadAlts.AppliedSig = string.Join("\n", plan.Chain.ToLines(plan.Id).ToArray());
+            return Describe(plan, legIndex, 0);
         }
     }
 }

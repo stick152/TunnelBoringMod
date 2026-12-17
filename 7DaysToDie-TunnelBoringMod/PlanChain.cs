@@ -7,12 +7,19 @@ namespace TunnelBoringMod
     internal struct ChainPoint
     {
         public int X, Y, Z;
+        public bool Pinned;     // a via the user placed or moved by hand: the road planner routes through it and keeps it (the ones the planner made are replaced at the next plan)
 
         public ChainPoint(int x, int y, int z)
         {
             X = x;
             Y = y;
             Z = z;
+            Pinned = false;
+        }
+
+        public ChainPoint AsPinned()
+        {
+            return new ChainPoint(X, Y, Z) { Pinned = true };
         }
 
         public double FlatDistanceTo(ChainPoint o)
@@ -621,7 +628,7 @@ namespace TunnelBoringMod
                 var vias = new List<string>();
                 foreach (var v in l.Vias)
                 {
-                    vias.Add(v.X + "," + v.Y + "," + v.Z);
+                    vias.Add(v.X + "," + v.Y + "," + v.Z + (v.Pinned ? ",p" : ""));
                 }
 
                 lines.Add("PL\t" + planId + "\t" + l.From + "\t" + l.To + "\t" + l.Mode + "\t" + Num(l.Width) + "\t" + l.Status + "\t" + Esc(l.Route) + "\t" + Esc(l.Program) + "\t" + string.Join(";", vias.ToArray()));
@@ -660,7 +667,9 @@ namespace TunnelBoringMod
                         foreach (var v in f[9].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
                         {
                             var xyz = v.Split(',');
-                            leg.Vias.Add(new ChainPoint(int.Parse(xyz[0]), int.Parse(xyz[1]), int.Parse(xyz[2])));
+                            var via = new ChainPoint(int.Parse(xyz[0]), int.Parse(xyz[1]), int.Parse(xyz[2]));
+                            via.Pinned = xyz.Length > 3 && xyz[3] == "p";
+                            leg.Vias.Add(via);
                         }
 
                         chain.Legs.Add(leg);

@@ -631,7 +631,7 @@ namespace TunnelBoringMod
         /// <summary>Drops a via on a leg at the nearest place in its order; false when the leg is built.</summary>
         public static bool InsertPlanVia(Plan plan, int leg, Vector3i at)
         {
-            var ok = leg >= 0 && leg < plan.LegCount && plan.Chain.InsertVia(leg, plan.Chain.ViaPlace(leg, Pt(at)), Pt(at));
+            var ok = leg >= 0 && leg < plan.LegCount && plan.Chain.InsertVia(leg, plan.Chain.ViaPlace(leg, Pt(at)), Pt(at).AsPinned());
             if (ok)
             {
                 dirty = true;
@@ -643,7 +643,7 @@ namespace TunnelBoringMod
 
         public static bool MovePlanVia(Plan plan, int leg, int index, Vector3i at)
         {
-            var ok = plan.Chain.MoveVia(leg, index, Pt(at));
+            var ok = plan.Chain.MoveVia(leg, index, Pt(at).AsPinned());
             if (ok)
             {
                 dirty = true;
@@ -666,7 +666,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Replaces the vias of a leg with these, in order; false when the leg is built.</summary>
-        public static bool SetPlanVias(Plan plan, int leg, List<Vector3i> vias)
+        internal static bool SetPlanVias(Plan plan, int leg, List<ChainPoint> vias)
         {
             if (leg < 0 || leg >= plan.LegCount || plan.Chain.Legs[leg].IsBuilt)
             {
@@ -681,7 +681,7 @@ namespace TunnelBoringMod
 
             for (var i = 0; i < vias.Count; i++)
             {
-                plan.Chain.InsertVia(leg, i, Pt(vias[i]));
+                plan.Chain.InsertVia(leg, i, vias[i]);
             }
 
             dirty = true;

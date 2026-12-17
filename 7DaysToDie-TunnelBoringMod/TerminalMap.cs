@@ -187,6 +187,16 @@ namespace TunnelBoringMod
             }
 
             CancelPlacing();
+            var roadPlan = ProjectRecords.ActivePlan;
+            var roadCount = RoadAlts.CountFor(roadPlan);
+            if (roadCount > 1)
+            {
+                note = RoadPlanner.Select(roadPlan, ((RoadAlts.Active + step) % roadCount + roadCount) % roadCount);
+                overlay = true;
+                dirty = true;
+                return;
+            }
+
             var count = RoutePreview.Alts.Count;
             if (count < 2)
             {
@@ -690,6 +700,7 @@ namespace TunnelBoringMod
             var runway = plan != null && plan.IsRunway;
             var started = PlanActions.Started(plan);
             var alts = RoutePreview.Proposal ? RoutePreview.Alts.Count : 0;
+            var roadAlts = RoadAlts.CountFor(plan);
             var assigned = ready && !started && !string.IsNullOrEmpty(plan.Route);
             var hasRoute = alts > 0 || assigned;
             var flying = PlanActions.FlyingFor(plan ?? ProjectRecords.Plans.FindLast(p => p.HasEnd));
@@ -706,8 +717,8 @@ namespace TunnelBoringMod
             Set(proposeBtn, (ready || airportSite) && !started && placing == 0 && !builtStrip, runway ? "FIND SITES" : alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
                 runway ? "Look through the surveyed ground for the best strips of the size asked for: gentle along it, a crest running down it, little earth to move. They are drawn on the map." : "Work out the fastest, safest, level and richest routes between the START and the END.",
                 placing != 0 ? "Finish placing the point first." : plan == null ? "Make a plan first. Press NEW." : builtStrip ? "A built runway has no sites to find: undo it first." : started ? plan.Name + " is already being dug." : "The plan needs an END.");
-            Set(routePrevBtn, alts > 1, null, "Show the previous route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
-            Set(routeNextBtn, alts > 1, null, "Show the next route.", alts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
+            Set(routePrevBtn, alts > 1 || roadAlts > 1, null, "Show the previous route.", alts == 1 || roadAlts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
+            Set(routeNextBtn, alts > 1 || roadAlts > 1, null, "Show the next route.", alts == 1 || roadAlts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             var roadPlan = plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd && !plan.IsSite;
             var roadBuilt = roadPlan && plan.Status == "built";
             if (roadPlan)
@@ -728,7 +739,8 @@ namespace TunnelBoringMod
                 flying ? "Call the survey flight off." : runway ? "Fly the drone along the runway to read its ground. Or stand in its markers on foot." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
 
             planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans;
-            routeSelText = alts > 0 ? RoutePreview.ActiveName.ToUpper() + "  " + (RoutePreview.Active + 1) + "/" + alts
+            routeSelText = roadAlts > 0 ? RoadAlts.Alts[RoadAlts.Active].Name.ToUpper() + "  " + (RoadAlts.Active + 1) + "/" + roadAlts
+                : alts > 0 ? RoutePreview.ActiveName.ToUpper() + "  " + (RoutePreview.Active + 1) + "/" + alts
                 : started ? "BEING DUG"
                 : assigned ? "CHOSEN"
                 : "NO ROUTES";
@@ -1426,8 +1438,8 @@ namespace TunnelBoringMod
                     AddItem("Select " + name + (target.LegCount > 1 ? ", leg " + (legAt + 1) : ""), () => { SelectPlan(target); SelectLegOf(target, legAt); note = name + (target.LegCount > 1 ? ", leg " + (legAt + 1) : "") + " selected."; });
                     if (!target.IsRunway && viaAt >= 0)
                     {
-                        AddItem("Move this via", () => BeginMoveVia(target, legAt, viaAt));
-                        AddItem("Delete this via", () =>
+                        AddItem(target.Chain.Legs[legAt].Vias[viaAt].Pinned ? "Move this pin" : "Move this via (it becomes a pin)", () => BeginMoveVia(target, legAt, viaAt));
+                        AddItem(target.Chain.Legs[legAt].Vias[viaAt].Pinned ? "Delete this pin" : "Delete this via", () =>
                         {
                             var gone = ProjectRecords.DeletePlanVia(target, legAt, viaAt);
                             note = gone ? "Via deleted." : "That leg is built.";
@@ -1437,10 +1449,10 @@ namespace TunnelBoringMod
                     else if (!target.IsRunway)
                     {
                         var where = GroundPoint(at.x, at.y);
-                        AddItem("Add a via here", () =>
+                        AddItem("Pin the road here (via)", () =>
                         {
                             var ok = ProjectRecords.InsertPlanVia(target, legAt, where);
-                            note = ok ? "Via added to leg " + (legAt + 1) + ". Drag it or use its menu to move it." : "That leg is built.";
+                            note = ok ? "Pin added to leg " + (legAt + 1) + " (orange): PLAN AGAIN routes the road through it. Drag it or use its menu to move it." : "That leg is built.";
                             ShapeChanged(target, ok);
                         });
                     }
@@ -2401,7 +2413,39 @@ namespace TunnelBoringMod
                 {
                     foreach (var v in leg.Vias)
                     {
-                        Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(235, 225, 190, 255), 2);
+                        if (v.Pinned)
+                        {
+                            Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(255, 150, 30, 255), 4);
+                            Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), 2);
+                        }
+                        else
+                        {
+                            Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(235, 225, 190, 255), 2);
+                        }
+                    }
+                }
+            }
+
+            // the other routes worked out for a road, faint and dashed: the one on show is the plan's own line
+            var altPlan = ProjectRecords.ActivePlan;
+            if (altPlan != null && RoadAlts.CountFor(altPlan) > 1)
+            {
+                for (var ai = 0; ai < RoadAlts.Alts.Count; ai++)
+                {
+                    if (ai == RoadAlts.Active)
+                    {
+                        continue;
+                    }
+
+                    var other = RoadAlts.Alts[ai];
+                    var faint = RoadAlts.ColorOf(other.Name);
+                    faint.a = 190;
+                    for (var k = 1; k < other.Shown.Count; k++)
+                    {
+                        if ((k / 2) % 2 == 0)
+                        {
+                            Line((float)other.Shown[k - 1].X + 0.5f, (float)other.Shown[k - 1].Z + 0.5f, (float)other.Shown[k].X + 0.5f, (float)other.Shown[k].Z + 0.5f, ox, oz, faint, 0);
+                        }
                     }
                 }
             }
@@ -3242,7 +3286,7 @@ namespace TunnelBoringMod
 
             if (plan.Kind == ChainLeg.Road)
             {
-                return plan.LegVias.Count > 0 ? "ROAD LAID: DRAG A VIA TO BEND IT, OR PLAN AGAIN" : "PRESS PLAN ROUTE TO LAY THE ROAD";
+                return plan.LegVias.Count > 0 ? "ROAD LAID: PIN IT WHERE IT MUST GO (ADD OR DRAG A VIA), THEN PLAN AGAIN" : "PRESS PLAN ROUTE TO LAY THE ROAD";
             }
 
             if (RoutePreview.Proposal && RoutePreview.Alts.Count > 0)

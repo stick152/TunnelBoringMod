@@ -357,4 +357,32 @@ public class PlanChainTests
         Assert.Equal(-1, c.MarkSection(0, P(100, 0), P(200, 0), ChainLeg.Tunnel, 0f, null, out why));
         Assert.Single(c.Legs);
     }
+
+    [Fact]
+    public void APinnedViaSurvivesSavingAndLoadingAndAPlainOneStaysPlain()
+    {
+        var c = PlanChain.FromTwoPoints(P(0, 0), true, P(300, 0), ChainLeg.Road, 6f, "draft", "", "");
+        c.InsertVia(0, 0, P(100, 20));
+        c.InsertVia(0, 1, P(200, 30).AsPinned());
+        var fields = new System.Collections.Generic.List<string[]>();
+        foreach (var l in c.ToLines("BD-P09"))
+        {
+            fields.Add(l.Split('\t'));
+        }
+
+        var back = PlanChain.FromLines(fields);
+        Assert.False(back.Legs[0].Vias[0].Pinned);
+        Assert.True(back.Legs[0].Vias[1].Pinned);
+        Assert.Equal(200, back.Legs[0].Vias[1].X);
+    }
+
+    [Fact]
+    public void ACutLegKeepsThePinsOfItsParts()
+    {
+        var c = PlanChain.FromTwoPoints(P(0, 0), true, P(300, 0), ChainLeg.Road, 6f, "draft", "", "");
+        c.InsertVia(0, 0, P(250, 10).AsPinned());
+        string why;
+        c.MarkSection(0, P(60, 0), P(140, 0), ChainLeg.Tunnel, 0f, null, out why);
+        Assert.True(c.Legs[2].Vias[0].Pinned);
+    }
 }

@@ -12,6 +12,10 @@ namespace TunnelBoringMod
         public double PavingPerBlock = 0.5;    // one block of road surface
         public double TunnelArea = 20;         // cross-section of the bore, blocks
         public double TunnelPerBlock = 1.5;    // one block dug out of a tunnel
+        public double SteepnessPenalty = 2;        // extra cost per metre, in metres of paving, of a grade at the limit squared: how much a road avoids steep ground
+        public double ExistingRoadFactor = 0.15;   // the share of a new road's paving and earthwork that is still needed along a road or trail that is already there
+
+        public RoadCostWeights Copy() { return (RoadCostWeights)MemberwiseClone(); }
 
         /// <summary>The paving of one metre of road: also the unit the search measures its comfort penalties (hazard, steepness, turns) in.</summary>
         public double SurfacePerMetre { get { return Math.Max(0.01, Width * PavingPerBlock); } }

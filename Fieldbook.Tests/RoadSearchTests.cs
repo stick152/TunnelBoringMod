@@ -305,4 +305,39 @@ public class RoadSearchTests
         b.Add(RoadCostBreakdown.OfTunnel(5, w));
         Assert.Equal(10 * 2 + 20 * 3 + 600 * 0.5 + 50 * 4, b.Total(w), 6);
     }
+
+    [Fact]
+    public void ATunnelCanRunAlongADiagonalStripOfKnownGround()
+    {
+        var q = new RoadQuery { StartX = 0, StartZ = 0, EndX = 100, EndZ = 200, MarginCells = 4 };
+        q.Ground = (x, z) => Math.Abs(2.0 * x - z) > 40 ? double.NaN : (z >= 90 && z <= 150 ? 60.0 : 10.0);   // only a thin strip along the line is known, with a ridge across it
+        q.AllowTunnels = true;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.Contains(true, r.SegmentTunnel);
+    }
+
+    [Fact]
+    public void AnExistingRoadPullsTheNewRoadOntoIt()
+    {
+        var q = Flat(200, 0);
+        q.MarginCells = 8;
+        q.OnRoad = (x, z) => z == -32 && x >= 0 && x <= 200;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.True(r.Path.Min(p => p.Z) <= -28, "the road reached z " + r.Path.Min(p => p.Z));
+        Assert.True(r.ReusedLength > 100, "reused " + r.ReusedLength);
+    }
+
+    [Fact]
+    public void AnExistingRoadThatClimbsTooSteeplyIsNotReused()
+    {
+        var q = Flat(200, 0);
+        q.MarginCells = 8;
+        q.Ground = (x, z) => z <= -24 ? 10 + (x % 16) * 1.0 : 10.0;   // the ground along the road zigzags far beyond the grade limit
+        q.OnRoad = (x, z) => z == -32 && x >= 0 && x <= 200;
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.Equal(0, r.ReusedLength, 6);
+    }
 }
