@@ -56,6 +56,7 @@ namespace TunnelBoringMod
             f.Add("stationTolerance", () => Mathf.RoundToInt(SurveyStations.CacheTolerance * 10f), v => SurveyStations.CacheTolerance = v / 10f);
             f.Add("rigSpeed", () => RigBonus.SpeedPercent, v => RigBonus.SpeedPercent = v);
             f.Add("oreFilter", () => Survey.OreFilter, v => Survey.OreFilter = Math.Max(-1, Math.Min(v, Survey.OreNames.Length - 1)));
+            f.Add("surveyHidden", () => Survey.Hidden, v => Survey.Hidden = v);
             f.Add("droneThird", () => DroneCam.ThirdPerson, v => DroneCam.ThirdPerson = v);
             f.Add("droneMap", () => DroneCam.ShowMap, v => DroneCam.ShowMap = v);
             f.Add("droneMapBlocks", () => DroneCam.MapBlocks, v => DroneCam.MapBlocks = Math.Max(64, Math.Min(v, 1024)));
