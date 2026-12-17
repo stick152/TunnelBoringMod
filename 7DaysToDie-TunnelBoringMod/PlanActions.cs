@@ -102,7 +102,7 @@ namespace TunnelBoringMod
             return p != null && ProjectRecords.Alignments.Exists(a => ProjectRecords.Sections.Exists(s => s.Alignment == a.Id) && ProjectRecords.RouteOfPlan(a, p));
         }
 
-        /// <summary>How far the carrier has got along the current leg's route: -1 when nothing is dug for it, 0 when the dig reached the leg's END (within 4 m), else the metres still to go in a straight line from where it stopped. Running is true while a carrier is still boring it.</summary>
+        /// <summary>How far the carrier has got along the current leg's route: -1 when nothing is dug for it, 0 when the dig reached the leg END (within 4 m, or past it), else the metres still to go in a straight line from where it stopped. Running is true while a carrier is still boring it.</summary>
         internal static int DigRemaining(Plan p, out bool running)
         {
             running = false;
@@ -126,10 +126,17 @@ namespace TunnelBoringMod
             }
 
             running = best.Carrier != 0 && BoringJobs.CarrierHasJob(best.Carrier);
-            var dx = best.EndCell.x - p.End.x;
-            var dz = best.EndCell.z - p.End.z;
-            var d = Math.Sqrt(dx * dx + dz * dz);
-            return d <= 4 ? 0 : (int)Math.Round(d);
+            // metres still to go along the leg: a dig that ran past the END (the program's own climb carries on) is done
+            double lx = p.End.x - p.Start.x, lz = p.End.z - p.Start.z;
+            var len = Math.Sqrt(lx * lx + lz * lz);
+            if (len < 1)
+            {
+                return 0;
+            }
+
+            var along = ((best.EndCell.x - p.Start.x) * lx + (best.EndCell.z - p.Start.z) * lz) / len;
+            var left = len - along;
+            return left <= 4 ? 0 : (int)Math.Round(left);
         }
 
         /// <summary>A tunnel leg whose dig reached its END is marked dug (a built leg), so the next leg becomes the one to work on. True when that was done now.</summary>
