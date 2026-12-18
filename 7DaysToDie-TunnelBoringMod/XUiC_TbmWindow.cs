@@ -290,6 +290,8 @@ namespace TunnelBoringMod
                 });
             }
 
+            Hook("btnPresets", () => { tabIndex = 3; RefreshBindings(); });
+            Hook("btnPresetsBack", () => { tabIndex = 0; RefreshBindings(); });
             Hook("btnAddGo", () => AddNew(0));
             Hook("btnAddTurn", () => AddNew(1));
             Hook("btnAddSlope", () => AddNew(2));
@@ -1488,7 +1490,7 @@ namespace TunnelBoringMod
         {
             if (segs.Count == 0)
             {
-                return "Queue is empty. Press + GO, + TURN, + SLOPE or + MANHOLE.";
+                return "Queue is empty. Add a segment below.";
             }
 
             string live, mark, head;
@@ -1499,7 +1501,7 @@ namespace TunnelBoringMod
                 metres += s.Kind == SegmentKind.Turn ? Math.PI * s.Radius * s.Angle / 180.0 : s.Length;
             }
 
-            return (cur >= 0 ? live + head + Off : "") + "QUEUE: " + segs.Count + " segment(s), about " + (int)metres + " m (all of these run)";
+            return (cur >= 0 ? live + head + Off : "") + "QUEUE: " + segs.Count + " segment(s), about " + (int)metres + " m";
         }
 
         /// <summary>The rows of the Route tab: one per segment, the running one marked, finished ones dim, switched off ones dim.</summary>

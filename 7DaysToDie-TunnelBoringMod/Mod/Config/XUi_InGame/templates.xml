@@ -38,23 +38,22 @@
 										<sprite depth="1" pos="0,0" width="640" height="70" sprite="menu_empty" color="20,14,8,40" type="sliced" /><sprite depth="1" pos="0,-556" width="640" height="52" sprite="menu_empty" color="20,14,8,46" type="sliced" /><sprite depth="1" pos="560,-120" width="80" height="300" sprite="menu_empty" color="20,14,8,26" type="sliced" /><sprite depth="1" pos="0,-300" width="50" height="200" sprite="menu_empty" color="20,14,8,24" type="sliced" />
 
 										<!-- tabs -->
-										<simplebutton name="btnTab0" depth="3" pos="12,-8" width="98" height="38" caption="ROUTE" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab0" />
-						<simplebutton name="btnTab1" depth="3" pos="114,-8" width="98" height="38" caption="LEVELS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTabLevels" />
-										<simplebutton name="btnTab2" depth="3" pos="216,-8" width="98" height="38" caption="SUPPLIES" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab2" />
-										<simplebutton name="btnTab3" depth="3" pos="318,-8" width="98" height="38" caption="PRESETS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab3" />
-										<simplebutton name="btnTab4" depth="3" pos="420,-8" width="98" height="38" caption="HISTORY" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab4" />
-										<sprite name="tabBar0" depth="4" pos="12,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab0}" />
-						<sprite name="tabBar1" depth="4" pos="114,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab1}" />
-										<sprite name="tabBar2" depth="4" pos="216,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab2}" />
-										<sprite name="tabBar3" depth="4" pos="318,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab3}" />
+										<simplebutton name="btnTab0" depth="3" pos="12,-8" width="146" height="38" caption="ROUTE" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab0" />
+						<simplebutton name="btnTab1" depth="3" pos="164,-8" width="146" height="38" caption="LEVELS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTabLevels" />
+										<simplebutton name="btnTab2" depth="3" pos="316,-8" width="146" height="38" caption="SUPPLIES" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab2" />
+										<simplebutton name="btnTab4" depth="3" pos="468,-8" width="146" height="38" caption="HISTORY" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab4" />
+										<sprite name="tabBar0" depth="4" pos="12,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab0}" />
+						<sprite name="tabBar1" depth="4" pos="164,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab1}" />
+										<sprite name="tabBar2" depth="4" pos="316,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab2}" />
 
-										<sprite name="tabBar4" depth="4" pos="420,-46" width="98" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab4}" />
+										<sprite name="tabBar4" depth="4" pos="468,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab4}" />
 
 										<!-- ROUTE: the segment queue and the segment editor -->
 										<rect name="tabRoute" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab0}">
 											<!-- queue -->
 											<sprite depth="2" pos="12,-8" width="604" height="190" sprite="menu_empty" color="25,23,20,255" type="sliced" />
-											<label depth="3" name="lblQueue" pos="20,-10" width="560" height="24" font_size="17" text="{tbmqueue}" />
+											<label depth="3" name="lblQueue" pos="20,-10" width="400" height="24" font_size="17" text="{tbmqueue}" />
+											<simplebutton name="btnPresets" depth="4" pos="428,-10" width="180" height="26" caption="PRESETS..." font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 											<rect depth="3" pos="20,-36" width="560" height="24" visible="{tbmrs70}">
 												<simplebutton name="btnRow70" depth="3" pos="0,0" width="560" height="24" caption=" " font_size="16" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 												<label depth="4" pos="8,-12" width="544" height="22" pivot="left" font_size="17" text="{tbmrt70}" />
@@ -232,6 +231,7 @@
 										<!-- PRESETS: the program as text, and the presets -->
 										<rect name="tabRun" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab3}">
 											<label depth="3" pos="14,-2" width="200" height="26" font_size="20" color="214,160,40,255" text="Program" />
+											<simplebutton name="btnPresetsBack" depth="4" pos="470,-1" width="158" height="26" caption="&lt; BACK TO ROUTE" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 											<textfield depth="3" name="txtProgram" pos="12,-28" width="616" height="34" font_size="22" character_limit="400" justify="left" />
 											<label depth="3" name="lblCheck" pos="14,-66" width="610" height="24" font_size="18" text="{tbmcheck}" />
 											<label depth="3" name="lblPreview" pos="14,-90" width="610" height="24" font_size="18" color="176,170,156,255" text="{tbmpreview}" />
