@@ -191,7 +191,7 @@ namespace TunnelBoringMod
                 {
                     if (ores[i] > 0)
                     {
-                        var oc = Survey.OreColors[i];
+                        var oc = Survey.OreColor(i);
                         var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
                         var hex = on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060";
                         s.Append("\n[" + hex + "]" + (Survey.OreFilter == i ? "> " : "") + Survey.OreNames[i] + "[-]  " + ores[i]);

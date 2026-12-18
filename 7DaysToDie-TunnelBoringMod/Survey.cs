@@ -37,6 +37,21 @@ namespace TunnelBoringMod
             new Color32(130, 170, 240, 255), new Color32(190, 110, 255, 255), new Color32(120, 240, 150, 255),
         };
 
+        /// <summary>The colour of ore kind <paramref name="i"/>: the table above, or the colour blind palette's.</summary>
+        public static Color32 OreColor(int i)
+        {
+            i = Math.Min(Math.Max(i, 0), OreColors.Length - 1);
+            var p = FieldbookCore.Palette.Ore(i);
+            return p == null ? OreColors[i] : new Color32((byte)p[0], (byte)p[1], (byte)p[2], 255);
+        }
+
+        /// <summary>Hazard colour number <paramref name="kind"/> (0 void, 1 structure, 2 water, 3 default) from the colour blind palette, or <paramref name="off"/>.</summary>
+        public static Color32 ColorOfHazardOr(int kind, Color32 off)
+        {
+            var p = FieldbookCore.Palette.Hazard(kind);
+            return p == null ? off : new Color32((byte)p[0], (byte)p[1], (byte)p[2], 255);
+        }
+
         public static readonly int[] OreCounts = new int[6]; // voxels of each kind of ore
 
         /// <summary>Which ore a terrain block is, from its name (terrOreIron, terrOreStoneIronRandom, ...).</summary>
@@ -113,7 +128,7 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            colour = best == HazardKind.Ore ? OreColors[Math.Min((int)ore.Ore, OreColors.Length - 1)] : ColorOf(best);
+            colour = best == HazardKind.Ore ? OreColor((int)ore.Ore) : ColorOf(best);
             if (winner != null && winner.Probable)
             {
                 colour = Dim(colour);
@@ -1651,6 +1666,12 @@ namespace TunnelBoringMod
 
         public static Color32 ColorOf(HazardKind k)
         {
+            var p = FieldbookCore.Palette.Hazard(k == HazardKind.Void ? 0 : k == HazardKind.Structure ? 1 : k == HazardKind.Water ? 2 : 3);
+            if (p != null)
+            {
+                return new Color32((byte)p[0], (byte)p[1], (byte)p[2], 255);
+            }
+
             switch (k)
             {
                 case HazardKind.Void: return new Color32(255, 140, 40, 255);

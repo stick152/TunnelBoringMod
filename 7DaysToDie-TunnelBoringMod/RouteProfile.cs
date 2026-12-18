@@ -464,7 +464,7 @@ namespace TunnelBoringMod
                                 var band = tint;
                                 if (kind == HazardKind.Ore)
                                 {
-                                    var oc = Survey.OreColors[Math.Min((int)r.Ore, Survey.OreColors.Length - 1)]; // each ore in its own colour
+                                    var oc = Survey.OreColor((int)r.Ore); // each ore in its own colour
                                     band = new Color32((byte)(oc.r * 0.8f), (byte)(oc.g * 0.8f), (byte)(oc.b * 0.8f), 255);
                                 }
 
@@ -520,7 +520,7 @@ namespace TunnelBoringMod
                     var cover = surface[c] - (floor[c] + Hgt(c));
                     if (cover < 3f && pass == 1)
                     {
-                        Fill(px, yr, px, ColumnY(surface[c]), cover < 0f ? new Color32(220, 60, 200, 255) : new Color32(170, 60, 50, 255));
+                        Fill(px, yr, px, ColumnY(surface[c]), cover < 0f ? Survey.ColorOfHazardOr(1, new Color32(220, 60, 200, 255)) : MapShared.Toned(FieldbookCore.Tone.Bad, new Color32(170, 60, 50, 255)));
                     }
 
                     Fill(px, yf, px, yr, inside);
@@ -657,7 +657,7 @@ namespace TunnelBoringMod
         /// <summary>What the picture was built from: it is made again when this changes.</summary>
         private static string LiveSignature(Alignment a)
         {
-            return ProjectRecords.Sections.Count + "/" + a.Length + "/" + ProjectRecords.Shafts.Count + "/" + Survey.Version;
+            return ProjectRecords.Sections.Count + "/" + a.Length + "/" + ProjectRecords.Shafts.Count + "/" + Survey.Version + "/" + FieldbookCore.Palette.Mode;
         }
 
         /// <summary>The cursor readout for the picture pixel (u, v): chainage, ground, floor, roof and cover; the task node there, if any.</summary>

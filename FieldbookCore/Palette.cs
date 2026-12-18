@@ -1,3 +1,5 @@
+using System;
+
 namespace FieldbookCore
 {
     /// <summary>What a status colour means. The apps ask for a role, never for a literal red or green, so the colour blind setting can swap them in one place.</summary>
@@ -37,6 +39,33 @@ namespace FieldbookCore
         public static int[] Route(int slot)
         {
             return Active ? Routes[Mode][((slot % RouteSlots) + RouteSlots) % RouteSlots] : null;
+        }
+
+        // Ores in the order of Survey.OreNames (other, coal, iron, lead, oil, potassium nitrate) and hazards (void, structure, water, default), per mode.
+        private static readonly int[][][] Ores =
+        {
+            null,
+            new[] { new[] { 240, 228, 66 }, new[] { 140, 140, 150 }, new[] { 235, 235, 235 }, new[] { 120, 190, 255 }, new[] { 170, 120, 255 }, new[] { 0, 205, 190 } },
+            new[] { new[] { 235, 235, 235 }, new[] { 120, 120, 130 }, new[] { 255, 80, 80 }, new[] { 255, 150, 40 }, new[] { 255, 130, 200 }, new[] { 90, 220, 90 } },
+        };
+
+        private static readonly int[][][] Hazards =
+        {
+            null,
+            new[] { new[] { 255, 150, 40 }, new[] { 255, 70, 200 }, new[] { 40, 90, 230 }, new[] { 240, 228, 66 } },
+            new[] { new[] { 255, 230, 60 }, new[] { 200, 100, 255 }, new[] { 60, 120, 255 }, new[] { 235, 235, 235 } },
+        };
+
+        /// <summary>Ore colour for ore kind <paramref name="kind"/> (0 to 5), or null when the palette is off.</summary>
+        public static int[] Ore(int kind)
+        {
+            return Active ? Ores[Mode][Math.Max(0, Math.Min(kind, 5))] : null;
+        }
+
+        /// <summary>Hazard colour (0 void, 1 structure, 2 water, 3 default), or null when the palette is off.</summary>
+        public static int[] Hazard(int kind)
+        {
+            return Active ? Hazards[Mode][Math.Max(0, Math.Min(kind, 3))] : null;
         }
 
         private static readonly string[] Marks = { "+", "!", "x" };

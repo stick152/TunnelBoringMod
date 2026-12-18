@@ -29,7 +29,7 @@ namespace TunnelBoringMod
 
         public bool SurveyToggleShown { get { return Survey.Has; } }
 
-        public string LegendText { get { return side ? "" : legendText; } }
+        public string LegendText { get { return side ? SurveyLegend().TrimStart('\n') : legendText; } } // the side view shows only the survey part: its hazards and ores
         public string StatusText { get { return statusText; } }
         public string PlanSelText { get { return planSelText; } }
         public string RouteSelText { get { return routeSelText; } }
@@ -2413,7 +2413,7 @@ namespace TunnelBoringMod
         /// <summary>The survey's under-ground dots (as on the game map): a dot on each column that holds something, in the colour of its strongest hazard, and of the ore the filter leaves on. Rebuilt only when the survey or the filter changed.</summary>
         private void SurveyDots(float ox, float oz)
         {
-            var key = Survey.Version * 31 + Survey.Hazards.Count * 7 + Survey.OreFilter;
+            var key = (Survey.Version * 31 + Survey.Hazards.Count * 7 + Survey.OreFilter) * 4 + FieldbookCore.Palette.Mode; // the colour blind palette changes the dot colours
             if (key != hazardKey)
             {
                 hazardKey = key;
@@ -2461,6 +2461,13 @@ namespace TunnelBoringMod
                 }
             }
 
+            return s.Append(SurveyLegend()).ToString();
+        }
+
+        /// <summary>The survey's hazard kinds and ores in their colours, starting with a line break; empty when there is no survey shown.</summary>
+        private string SurveyLegend()
+        {
+            var s = new StringBuilder();
             if (Survey.Has && !Survey.Hidden)
             {
                 s.Append('\n');
@@ -2487,7 +2494,7 @@ namespace TunnelBoringMod
 
                         s.Append(first ? "\n" : "  ");
                         first = false;
-                        var oc = Survey.OreColors[i];
+                        var oc = Survey.OreColor(i);
                         var on = Survey.OreFilter < 0 || Survey.OreFilter == i;
                         s.Append('[').Append(on ? oc.r.ToString("x2") + oc.g.ToString("x2") + oc.b.ToString("x2") : "606060").Append(']').Append(Survey.OreFilter == i ? "> " : "").Append(Survey.OreNames[i]).Append("[-]");
                     }

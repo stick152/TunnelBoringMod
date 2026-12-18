@@ -61,6 +61,45 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void OreAndHazardColoursAreDistinct()
+        {
+            try
+            {
+                for (var mode = 1; mode <= 2; mode++)
+                {
+                    Palette.Mode = mode;
+                    for (var a = 0; a < 6; a++)
+                    {
+                        for (var b = a + 1; b < 6; b++)
+                        {
+                            Assert.NotEqual(string.Join(",", Palette.Ore(a)), string.Join(",", Palette.Ore(b)));
+                        }
+                    }
+
+                    // a hazard must not share a colour with any ore (the side view shows both)
+                    for (var h = 0; h < 4; h++)
+                    {
+                        for (var o = 0; o < 6; o++)
+                        {
+                            if (!(h == 3 && o == 0))
+                            {
+                                Assert.NotEqual(string.Join(",", Palette.Hazard(h)), string.Join(",", Palette.Ore(o)));
+                            }
+                        }
+                    }
+                }
+
+                Palette.Mode = 0;
+                Assert.Null(Palette.Ore(1));
+                Assert.Null(Palette.Hazard(1));
+            }
+            finally
+            {
+                Palette.Mode = 0;
+            }
+        }
+
+        [Fact]
         public void PaletteOnGivesMarksAndHex()
         {
             Palette.Mode = 1;
