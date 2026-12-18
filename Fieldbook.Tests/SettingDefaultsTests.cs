@@ -33,6 +33,12 @@ namespace Fieldbook.Tests
             for (var p = 0; p < SettingDefaults.Pages; p++)
             {
                 var on = SettingDefaults.On(p);
+                if (p == SettingDefaults.PageSafety)
+                {
+                    Assert.Empty(on); // folded into Desktop: its settings are on PageDesktop now
+                    continue;
+                }
+
                 Assert.NotEmpty(on);
                 total += on.Count;
                 foreach (var d in on)

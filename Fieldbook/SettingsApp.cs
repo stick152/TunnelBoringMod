@@ -187,6 +187,11 @@ namespace Fieldbook
             Segmented("attack", 'D', 4, () => ShellSettings.Attack, v => ShellSettings.Attack = v);
             for (var t = 0; t < Pages; t++)
             {
+                if (t == SettingDefaults.PageSafety)
+                {
+                    continue; // folded into Desktop: no tab of its own
+                }
+
                 var tab = t;
                 host.Press("btnTab" + t, () => page = tab);
             }
@@ -208,6 +213,7 @@ namespace Fieldbook
                     win.ReloadSettings();
                 }
             });
+            Segmented("winSize", 'W', 3, () => LaptopWindows.SizeStep, v => LaptopWindows.SizeStep = v);
             Segmented("preview", 'P', 2, () => previewClosed ? 1 : 0, v => previewClosed = v != 0);
             setters.Remove("preview"); // a view choice, not a setting: Reset leaves it alone
             getters.Remove("preview");

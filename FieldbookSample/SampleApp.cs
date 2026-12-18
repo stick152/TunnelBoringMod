@@ -5,7 +5,7 @@ namespace FieldbookSample
     /// <summary>A tiny app: a line of text and a button that counts presses.</summary>
     internal sealed class SampleApp : LaptopAppUi
     {
-        public static readonly LaptopApp Desc = new LaptopApp("sample", "NOTES", "SAMPLE NOTES", 720f, 544f, false) { Icon = "ui_game_symbol_book", WindowName = "windowSampleNotes", GroupName = "sampleNotes" };
+        public static readonly LaptopApp Desc = new LaptopApp("sample", "NOTES", "SAMPLE NOTES", 720f, 544f, false) { CanMaximize = false, Icon = "ui_game_symbol_book", WindowName = "windowSampleNotes", GroupName = "sampleNotes" };
 
         private int presses;
 

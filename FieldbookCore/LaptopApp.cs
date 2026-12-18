@@ -52,6 +52,21 @@ namespace FieldbookCore
         /// <summary>The name of the item modifier (software disk) a laptop needs installed to offer this app; null means every laptop has it.</summary>
         public string Software { get; set; }
 
+        /// <summary>False: the maximize button is drawn dimmed and does nothing (a fixed-size window).</summary>
+        public bool CanMaximize { get; set; } = true;
+
+        /// <summary>
+        /// True: maximizing keeps the window's scale (same magnification) and gives it a larger native size, and the app lays itself out at that size
+        /// (<see cref="Relayout"/>). False: maximizing just scales the window up to the screen.
+        /// </summary>
+        public bool RealMax { get; set; }
+
+        /// <summary>Called with the window's native width and height whenever they change (opened, maximized, restored): the app moves and sizes its own controls.</summary>
+        public Action<float, float> Relayout { get; set; }
+
+        /// <summary>The app's accent colour (r, g, b), shown as a stripe on the title bar and under its taskbar button; null for none.</summary>
+        public byte[] Accent { get; set; }
+
         public string WindowName { get; set; }
 
         /// <summary>The window group that opens <see cref="WindowName"/>; the laptop opens it with the laptop and closes it with it.</summary>

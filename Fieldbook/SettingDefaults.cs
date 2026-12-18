@@ -10,7 +10,7 @@ namespace Fieldbook
         public const int PageDesktop = 0, PageSafety = 1, PageScreen = 2, PageHeld = 3, Pages = 4;
 
         // Desktop (flags are 0 / 1)
-        public const int Snap = 1, WinAlpha = 10, Confirm = 0, Grid = 0;
+        public const int Snap = 1, WinAlpha = 10, Confirm = 0, Grid = 0, WinSize = 1;
 
         // Safety: AttackMode.Alert is 1; 100 = any damage
         public const int Attack = 1, AttackAt = 100;
@@ -42,8 +42,8 @@ namespace Fieldbook
             D("winAlpha", PageDesktop, WinAlpha, 2, 10),
             D("confirm", PageDesktop, Confirm, 0, 1),
             D("grid", PageDesktop, Grid, 0, 1),
-            D("attack", PageSafety, Attack, 0, 3),
-            D("attackAt", PageSafety, AttackAt, 10, 100),
+            D("attack", PageDesktop, Attack, 0, 3),
+            D("attackAt", PageDesktop, AttackAt, 10, 100),
             D("deskX", PageScreen, DeskX, -200, 200),
             D("deskY", PageScreen, DeskY, -200, 200),
             D("deskW", PageScreen, DeskW, 300, 1000),
@@ -66,6 +66,7 @@ namespace Fieldbook
             D("clYaw", PageHeld, ClYaw, -180, 180),
             D("clRoll", PageHeld, ClRoll, -180, 180),
             D("clScale", PageHeld, ClScale, 10, 200),
+            D("winSize", PageDesktop, WinSize, 0, 2),   // last, so the reset buttons keep their numbers (btnRs28)
         };
 
         /// <summary>The settings of one page (<paramref name="page"/> -1 = all of them), in table order.</summary>

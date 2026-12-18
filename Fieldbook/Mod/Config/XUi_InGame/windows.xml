@@ -481,29 +481,25 @@
 				<label depth="2" pos="10,-182" width="234" height="46" font_size="14" color="232,226,212,255" text="{tbmcaltext}" />
 			</rect>
 		</window>
-		<window name="windowFbSettings" width="720" height="544" pos="-360, 272" controller="Fieldbook.FbSettings, Fieldbook" anchor="Center" depth="16" cursor_area="true">
+		<window name="windowFbSettings" width="720" height="620" pos="-360, 272" controller="Fieldbook.FbSettings, Fieldbook" anchor="Center" depth="16" cursor_area="true">
 			<fbLaptopChrome />
-			<rect name="body" pos="0,-46" height="498" depth="1" visible="{tbmwin}">
-				<sprite globalopacitymod="0" depth="2" pos="176,-24" width="2" height="440" sprite="menu_empty" color="64,60,52,255" type="sliced" />
+			<rect name="body" pos="0,-46" height="574" depth="1" visible="{tbmwin}">
+				<sprite globalopacitymod="0" depth="2" pos="176,-24" width="2" height="500" sprite="menu_empty" color="64,60,52,255" type="sliced" />
 				<simplebutton name="btnTab0" depth="5" pos="24,-24" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite globalopacitymod="0" depth="6" pos="24,-24" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp0}" />
 				<sprite globalopacitymod="0" depth="7" pos="24,-24" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp0}" />
 				<label depth="8" pos="36,-34" width="124" height="26" font_size="19" color="255,246,224,255" text="Desktop" />
-				<simplebutton name="btnTab1" depth="5" pos="24,-76" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="24,-76" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp1}" />
-				<sprite globalopacitymod="0" depth="7" pos="24,-76" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp1}" />
-				<label depth="8" pos="36,-86" width="124" height="26" font_size="19" color="255,246,224,255" text="Safety" />
-				<simplebutton name="btnTab2" depth="5" pos="24,-128" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="24,-128" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp2}" />
-				<sprite globalopacitymod="0" depth="7" pos="24,-128" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp2}" />
-				<label depth="8" pos="36,-132" width="124" height="26" font_size="19" color="255,246,224,255" text="Screen" />
+				<simplebutton name="btnTab2" depth="5" pos="24,-76" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="24,-76" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp2}" />
+				<sprite globalopacitymod="0" depth="7" pos="24,-76" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp2}" />
+				<label depth="8" pos="36,-80" width="124" height="26" font_size="19" color="255,246,224,255" text="Screen" />
+				<label depth="8" pos="36,-104" width="124" height="18" font_size="12" color="150,144,132,255" text="advanced" />
+				<simplebutton name="btnTab3" depth="5" pos="24,-128" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="24,-128" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp3}" />
+				<sprite globalopacitymod="0" depth="7" pos="24,-128" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp3}" />
+				<label depth="8" pos="36,-132" width="124" height="26" font_size="19" color="255,246,224,255" text="Held laptop" />
 				<label depth="8" pos="36,-156" width="124" height="18" font_size="12" color="150,144,132,255" text="advanced" />
-				<simplebutton name="btnTab3" depth="5" pos="24,-180" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="24,-180" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp3}" />
-				<sprite globalopacitymod="0" depth="7" pos="24,-180" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp3}" />
-				<label depth="8" pos="36,-184" width="124" height="26" font_size="19" color="255,246,224,255" text="Held laptop" />
-				<label depth="8" pos="36,-208" width="124" height="18" font_size="12" color="150,144,132,255" text="advanced" />
-			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp0}">
+			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="500" visible="{tbmsp0}">
 				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="Snap icons to grid" />
 				<label depth="4" pos="0,-60" width="200" height="40" font_size="14" color="150,144,132,255" text="Icons jump to the nearest cell" />
@@ -514,53 +510,63 @@
 				<sprite globalopacitymod="0" depth="6" pos="341,-34" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgA1}" />
 				<label depth="7" pos="341,-39" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
 				<simplebutton name="btnRs00" depth="5" pos="472,-34" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr00}" />
-				<label depth="4" pos="0,-94" width="200" height="26" font_size="19" text="Window solidity" />
-				<label depth="4" pos="0,-120" width="200" height="40" font_size="14" color="150,144,132,255" text="How see-through app windows are" />
-				<combobox depth="4" name="cbxTrans" pos="210,-94" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="2" value_max="10" value_increment="1" value_wrap="false" />
-				<simplebutton name="btnRs01" depth="5" pos="472,-94" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr01}" />
-				<label depth="4" pos="0,-154" width="200" height="26" font_size="19" text="Press twice to confirm" />
-				<label depth="4" pos="0,-180" width="200" height="40" font_size="14" color="150,144,132,255" text="Second press before discarding" />
-				<simplebutton name="btnSgB0" depth="5" pos="210,-154" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-154" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB0}" />
-				<label depth="7" pos="210,-159" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
-				<simplebutton name="btnSgB1" depth="5" pos="341,-154" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="341,-154" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB1}" />
-				<label depth="7" pos="341,-159" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
-				<simplebutton name="btnRs02" depth="5" pos="472,-154" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr02}" />
-				<label depth="4" pos="0,-214" width="200" height="26" font_size="19" text="Show icon grid" />
-				<label depth="4" pos="0,-240" width="200" height="40" font_size="14" color="150,144,132,255" text="Dashed outline of every icon cell" />
-				<simplebutton name="btnSgC0" depth="5" pos="210,-214" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-214" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC0}" />
-				<label depth="7" pos="210,-219" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
-				<simplebutton name="btnSgC1" depth="5" pos="341,-214" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="341,-214" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC1}" />
-				<label depth="7" pos="341,-219" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
-				<simplebutton name="btnRs03" depth="5" pos="472,-214" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr03}" />
-				<label depth="4" pos="0,-274" width="200" height="26" font_size="19" text="Window places" />
-				<label depth="4" pos="0,-300" width="200" height="40" font_size="14" color="150,144,132,255" text="Windows reopen where you left them" />
-				<simplebutton name="btnResetWin" depth="5" pos="210,-274" width="290" height="32" caption="Reset window positions" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-			</rect>
-			<rect name="grpSetSafe" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp1}">
-				<label depth="4" pos="0,0" width="500" height="26" font_size="21" color="214,160,40,255" text="When you are hurt with the laptop open" />
-				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="The laptop" />
-				<label depth="4" pos="0,-60" width="200" height="40" font_size="14" color="150,144,132,255" text="What it does when you take damage" />
-				<simplebutton name="btnSgD0" depth="5" pos="210,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="210,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD0}" />
-				<label depth="7" pos="210,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Nothing" />
-				<simplebutton name="btnSgD1" depth="5" pos="275,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="275,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD1}" />
-				<label depth="7" pos="275,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Alert" />
-				<simplebutton name="btnSgD2" depth="5" pos="340,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="340,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD2}" />
-				<label depth="7" pos="340,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Lower" />
-				<simplebutton name="btnSgD3" depth="5" pos="405,-34" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="405,-34" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD3}" />
-				<label depth="7" pos="405,-39" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Shut down" />
-				<simplebutton name="btnRs04" depth="5" pos="472,-34" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr04}" />
-				<label depth="4" pos="0,-94" width="200" height="26" font_size="19" text="Reacts at" />
-				<label depth="4" pos="0,-120" width="200" height="40" font_size="14" color="150,144,132,255" text="Lower and Shut down wait for this" />
-				<combobox depth="4" name="cbxAttackAt" pos="210,-94" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
-				<simplebutton name="btnRs05" depth="5" pos="472,-94" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr05}" />
+				<label depth="4" pos="0,-84" width="200" height="26" font_size="19" text="Window solidity" />
+				<label depth="4" pos="0,-110" width="200" height="40" font_size="14" color="150,144,132,255" text="How see-through app windows are" />
+				<combobox depth="4" name="cbxTrans" pos="210,-84" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="2" value_max="10" value_increment="1" value_wrap="false" />
+				<simplebutton name="btnRs01" depth="5" pos="472,-84" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr01}" />
+				<label depth="4" pos="0,-134" width="200" height="26" font_size="19" text="Press twice to confirm" />
+				<label depth="4" pos="0,-160" width="200" height="40" font_size="14" color="150,144,132,255" text="Second press before discarding" />
+				<simplebutton name="btnSgB0" depth="5" pos="210,-134" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-134" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB0}" />
+				<label depth="7" pos="210,-139" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
+				<simplebutton name="btnSgB1" depth="5" pos="341,-134" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="341,-134" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgB1}" />
+				<label depth="7" pos="341,-139" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnRs02" depth="5" pos="472,-134" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr02}" />
+				<label depth="4" pos="0,-184" width="200" height="26" font_size="19" text="Show icon grid" />
+				<label depth="4" pos="0,-210" width="200" height="40" font_size="14" color="150,144,132,255" text="Dashed outline of every icon cell" />
+				<simplebutton name="btnSgC0" depth="5" pos="210,-184" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-184" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC0}" />
+				<label depth="7" pos="210,-189" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="Off" />
+				<simplebutton name="btnSgC1" depth="5" pos="341,-184" width="127" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="341,-184" width="127" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgC1}" />
+				<label depth="7" pos="341,-189" width="127" height="26" font_size="16" color="255,246,224,255" justify="center" text="On" />
+				<simplebutton name="btnRs03" depth="5" pos="472,-184" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr03}" />
+				<label depth="4" pos="0,-234" width="200" height="26" font_size="19" text="Window places" />
+				<label depth="4" pos="0,-260" width="200" height="40" font_size="14" color="150,144,132,255" text="Windows reopen where you left them" />
+				<simplebutton name="btnResetWin" depth="5" pos="210,-234" width="290" height="32" caption="Reset window positions" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<label depth="4" pos="0,-284" width="200" height="26" font_size="19" text="Window size" />
+				<label depth="4" pos="0,-310" width="200" height="40" font_size="14" color="150,144,132,255" text="How large app windows open" />
+				<simplebutton name="btnSgW0" depth="5" pos="210,-284" width="85" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-284" width="85" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgW0}" />
+				<label depth="7" pos="210,-289" width="85" height="26" font_size="15" color="255,246,224,255" justify="center" text="Compact" />
+				<simplebutton name="btnSgW1" depth="5" pos="299,-284" width="85" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="299,-284" width="85" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgW1}" />
+				<label depth="7" pos="299,-289" width="85" height="26" font_size="15" color="255,246,224,255" justify="center" text="Normal" />
+				<simplebutton name="btnSgW2" depth="5" pos="388,-284" width="85" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="388,-284" width="85" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgW2}" />
+				<label depth="7" pos="388,-289" width="85" height="26" font_size="15" color="255,246,224,255" justify="center" text="Large" />
+				<simplebutton name="btnRs28" depth="5" pos="472,-284" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr28}" />
+				<label depth="4" pos="0,-344" width="500" height="26" font_size="21" color="214,160,40,255" text="When you are hurt with the laptop open" />
+				<label depth="4" pos="0,-378" width="200" height="26" font_size="19" text="The laptop" />
+				<label depth="4" pos="0,-404" width="200" height="40" font_size="14" color="150,144,132,255" text="What it does when you take damage" />
+				<simplebutton name="btnSgD0" depth="5" pos="210,-378" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-378" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD0}" />
+				<label depth="7" pos="210,-383" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Nothing" />
+				<simplebutton name="btnSgD1" depth="5" pos="275,-378" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="275,-378" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD1}" />
+				<label depth="7" pos="275,-383" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Alert" />
+				<simplebutton name="btnSgD2" depth="5" pos="340,-378" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="340,-378" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD2}" />
+				<label depth="7" pos="340,-383" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Lower" />
+				<simplebutton name="btnSgD3" depth="5" pos="405,-378" width="61" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="405,-378" width="61" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgD3}" />
+				<label depth="7" pos="405,-383" width="61" height="26" font_size="15" color="255,246,224,255" justify="center" text="Shut down" />
+				<simplebutton name="btnRs04" depth="5" pos="472,-378" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr04}" />
+				<label depth="4" pos="0,-428" width="200" height="26" font_size="19" text="Reacts at" />
+				<label depth="4" pos="0,-454" width="200" height="40" font_size="14" color="150,144,132,255" text="Lower and Shut down wait for this" />
+				<combobox depth="4" name="cbxAttackAt" pos="210,-428" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
+				<simplebutton name="btnRs05" depth="5" pos="472,-428" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr05}" />
 			</rect>
 			<rect name="grpSetScr" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp2}">
 				<label depth="4" pos="0,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
@@ -649,9 +655,9 @@
 				<simplebutton name="btnResetOpen" depth="5" pos="106,-346" width="150" height="28" caption="Reset open" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnResetClosed" depth="5" pos="296,-346" width="150" height="28" caption="Reset closed" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
-				<sprite globalopacitymod="0" depth="2" pos="190,-428" width="506" height="2" sprite="menu_empty" color="64,60,52,255" type="sliced" />
-				<simplebutton name="btnResetPage" depth="5" pos="190,-440" width="246" height="34" caption="Reset this page" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnResetAll" depth="5" pos="450,-440" width="246" height="34" caption="Reset all settings" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="2" pos="190,-504" width="506" height="2" sprite="menu_empty" color="64,60,52,255" type="sliced" />
+				<simplebutton name="btnResetPage" depth="5" pos="190,-516" width="246" height="34" caption="Reset this page" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnResetAll" depth="5" pos="450,-516" width="246" height="34" caption="Reset all settings" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
 		<window name="windowFbEverything" width="720" height="544" pos="-360, 272" controller="Fieldbook.FbEverything, Fieldbook" anchor="Center" depth="16" cursor_area="true">

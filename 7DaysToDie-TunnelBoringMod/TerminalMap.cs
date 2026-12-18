@@ -15,7 +15,8 @@ namespace TunnelBoringMod
     /// </summary>
     internal sealed class TerminalMap
     {
-        private const int W = 560, H = 400;     // the picture, in pixels (the element shows it at its own size)
+        private static int W = 560, H = 400;     // the picture, in pixels (the element shows it at its own size); a maximized window makes it larger at the same zoom
+        private const int DefaultW = 560, DefaultH = 400;
         private readonly XUiController root;
         private readonly XUi xui;
         private readonly Action closeLaptop;
@@ -1727,8 +1728,8 @@ namespace TunnelBoringMod
         {
             var h = 8 + 30 * menuText.Count;
             // body coordinates: the picture is 560 x 400 at (20, -20); the fraction is from the left and from the bottom
-            var x = Mathf.Clamp(20f + mouseFraction.x * 560f, 20f, 20f + 560f - MenuW);
-            var y = Mathf.Clamp(-20f - (1f - mouseFraction.y) * 400f, -420f + h, -20f);
+            var x = Mathf.Clamp(20f + mouseFraction.x * W, 20f, 20f + W - MenuW);
+            var y = Mathf.Clamp(-20f - (1f - mouseFraction.y) * H, -20f - H + h, -20f);
             if (menuRect != null)
             {
                 menuRect.Position = new Vector2i(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
@@ -2082,6 +2083,81 @@ namespace TunnelBoringMod
                 }
 
                 note = best.Name + (best.LegCount > 1 ? ", leg " + (best.CurrentLegIndex + 1) + " of " + best.LegCount : "") + " selected.";
+            }
+        }
+
+        private static readonly string[] RailNames =
+        {
+            "lblRead", "lblPlanHead", "btnMapPlanPrev", "tbmmapplansel", "btnMapPlanNext", "btnMapNew", "btnMapDelete", "lblRouteHead", "btnMapPropose",
+            "btnMapRoutePrev", "tbmmaproutesel", "btnMapNext", "sprMapRouteSwatch", "btnMapUse", "btnMapSide", "lblGroundHead", "btnMapSurvey"
+        };
+
+        private readonly Dictionary<string, Vector2i> railHome = new Dictionary<string, Vector2i>();
+
+        /// <summary>The window's native size changed (maximized or restored): the picture takes all the room the rail and the text lines leave, at the same zoom (blocks per pixel), so a bigger window shows more map, not a bigger map.</summary>
+        public void Relayout(float winW, float winH)
+        {
+            var pw = Mathf.Max(DefaultW, Mathf.RoundToInt(winW) - 220);
+            var ph = Mathf.Max(DefaultH, Mathf.RoundToInt(winH) - 160);
+            if (pw != W || ph != H)
+            {
+                W = pw;
+                H = ph;
+                if (tex != null)
+                {
+                    UnityEngine.Object.Destroy(tex);
+                    tex = null;
+                    pixels = null;
+                    basePixels = null;
+                }
+
+                dirty = true;
+            }
+
+            if (view != null)
+            {
+                view.Size = new Vector2i(W, H);
+            }
+
+            var dx = W - DefaultW;
+            foreach (var n in RailNames)
+            {
+                var c = root.GetChildById(n);
+                if (c == null || c.ViewComponent == null)
+                {
+                    continue;
+                }
+
+                if (!railHome.ContainsKey(n))
+                {
+                    railHome[n] = c.ViewComponent.Position;
+                }
+
+                c.ViewComponent.Position = new Vector2i(railHome[n].x + dx, railHome[n].y);
+            }
+
+            Place("grpMapSurveyTog", 480 + dx, -24);
+            Place("lblMapCursor", 20, -(28 + H));
+            Place("lblMapStatus", 20, -(60 + H));
+            var cur = root.GetChildById("lblMapCursor");
+            if (cur != null && cur.ViewComponent != null)
+            {
+                cur.ViewComponent.Size = new Vector2i(W, 30);
+            }
+
+            var stat = root.GetChildById("lblMapStatus");
+            if (stat != null && stat.ViewComponent != null)
+            {
+                stat.ViewComponent.Size = new Vector2i(W, 40);
+            }
+        }
+
+        private void Place(string name, int x, int y)
+        {
+            var c = root.GetChildById(name);
+            if (c != null && c.ViewComponent != null)
+            {
+                c.ViewComponent.Position = new Vector2i(x, y);
             }
         }
 

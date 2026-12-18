@@ -35,6 +35,22 @@ namespace TunnelBoringMod
             {
                 DroneCam.Hide(); // the view is part of the Drones window: closing it closes the view
             };
+            Carriers.Accent = new byte[] { 226, 120, 30 };
+            Shafts.Accent = new byte[] { 150, 104, 60 };
+            Drones.Accent = new byte[] { 40, 178, 190 };
+            Map.Accent = new byte[] { 40, 200, 120 };
+            Plans.Accent = new byte[] { 90, 140, 214 };
+            Surveys.Accent = new byte[] { 164, 112, 204 };
+            Surveys.CanMaximize = false;   // a fixed small list and report: a bigger window would only be a magnifier
+            Map.RealMax = true;            // maximized: more map at the same zoom
+            Map.Relayout = (w, h) =>
+            {
+                var t = MapApp.TerminalNow;
+                if (t != null)
+                {
+                    t.Relayout(w, h);
+                }
+            };
             Laptop.Register(Plans, Carriers, Drones, Surveys, Map, Shafts);
         }
     }

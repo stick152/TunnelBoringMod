@@ -155,9 +155,15 @@ namespace FieldbookCore
             Wire("btnAppMin", () => LaptopWindows.Min[app.Index] = true);
             Wire("btnAppMax", () =>
             {
+                if (!app.CanMaximize)
+                {
+                    return;
+                }
+
                 LaptopWindows.Max[app.Index] = !LaptopWindows.Max[app.Index];
                 LaptopWindows.Front(app.Index);
             });
+            CaptureColours();
             Wire("btnAppClose", () => LaptopWindows.Close(app.Index));
             Wire("btnAppSet", () => LaptopWindows.Settings[app.Index] = !LaptopWindows.Settings[app.Index]);
             var cog = window.GetChildById("icoSet");
@@ -192,6 +198,108 @@ namespace FieldbookCore
             }
 
             FrontOnPress(window);
+        }
+
+        private Color titleBarCol, titleTextCol, edgeCol;
+        private bool coloursKnown;
+        private float lastW, lastH;
+        private bool lastFront, styled;
+
+        private XUiView View(string name)
+        {
+            var c = window != null ? window.GetChildById(name) : null;
+            return c != null ? c.ViewComponent : null;
+        }
+
+        private void CaptureColours()
+        {
+            var bar = View("titleBar") as XUiV_Sprite;
+            var edge = View("edgeWin") as XUiV_Sprite;
+            var text = View("lblWinTitle") as XUiV_Label;
+            if (bar == null || edge == null || text == null)
+            {
+                return;
+            }
+
+            titleBarCol = bar.Color;
+            edgeCol = edge.Color;
+            titleTextCol = text.Color;
+            coloursKnown = true;
+            lastW = app.NativeW;
+            lastH = app.NativeH;
+            var acc = View("sprAccent") as XUiV_Sprite;
+            if (acc != null && app.Accent != null)
+            {
+                acc.Color = new Color32(app.Accent[0], app.Accent[1], app.Accent[2], 255);
+            }
+
+            var max = window.GetChildById("btnAppMax") as XUiC_SimpleButton;
+            if (max != null && !app.CanMaximize)
+            {
+                max.Enabled = false;
+                var gly = View("glyMax") as XUiV_Sprite;
+                if (gly != null)
+                {
+                    gly.Color = new Color(0.9f, 0.88f, 0.83f, 0.3f);
+                }
+            }
+        }
+
+        /// <summary>The front window keeps the full title bar; every other one is dulled (darker bar and edge, light title text), so a stack of windows shows which is in front.</summary>
+        private void Style(bool front)
+        {
+            if (!coloursKnown)
+            {
+                return;
+            }
+
+            const float dim = 0.45f;
+            var bar = View("titleBar") as XUiV_Sprite;
+            var edge = View("edgeWin") as XUiV_Sprite;
+            var text = View("lblWinTitle") as XUiV_Label;
+            bar.Color = front ? titleBarCol : new Color(titleBarCol.r * dim, titleBarCol.g * dim, titleBarCol.b * dim, titleBarCol.a);
+            edge.Color = front ? edgeCol : new Color(edgeCol.r * dim, edgeCol.g * dim, edgeCol.b * dim, edgeCol.a);
+            text.Color = front ? titleTextCol : new Color(0.91f, 0.89f, 0.83f, 1f);
+        }
+
+        private void Set(string name, int x, int y)
+        {
+            var v = View(name);
+            if (v != null)
+            {
+                v.Position = new Vector2i(x, y);
+            }
+        }
+
+        private void Size(string name, int w, int h)
+        {
+            var v = View(name);
+            if (v != null)
+            {
+                v.Size = new Vector2i(w, h);
+            }
+        }
+
+        /// <summary>The window's native size changed (a real maximize, or back): the frame follows, then the app lays out its own controls.</summary>
+        private void ApplySize(float fw, float fh)
+        {
+            var w = Mathf.RoundToInt(fw);
+            var h = Mathf.RoundToInt(fh);
+            Size("chrome", w, h);
+            Size("sprShadow", w, h);
+            Size("bgWin", w, h);
+            Size("titleBar", w, 43);
+            Size("hitWin", w - 254, 43);
+            Set("btnAppSet", w - 182, -5);
+            Set("icoSet", w - 176, -9);
+            Set("btnAppMin", w - 138, -5);
+            Set("glyMin", w - 129, -24);
+            Set("btnAppMax", w - 94, -5);
+            Set("glyMax", w - 84, -13);
+            Set("btnAppClose", w - 46, -5);
+            Size("edgeWin", w, h - 46);
+            Size("panWin", w - 24, h - 64);
+            app.Relayout?.Invoke(w, h);
         }
 
         private void Wire(string name, Action action)
@@ -254,6 +362,23 @@ namespace FieldbookCore
             }
 
             var i = app.Index;
+            var front = LaptopWindows.IsFront(i);
+            if (!styled || front != lastFront)
+            {
+                styled = true;
+                lastFront = front;
+                Style(front);
+            }
+
+            var cw = LaptopWindows.CurW(i);
+            var ch = LaptopWindows.CurH(i);
+            if (coloursKnown && (Mathf.Abs(cw - lastW) > 0.5f || Mathf.Abs(ch - lastH) > 0.5f))
+            {
+                lastW = cw;
+                lastH = ch;
+                ApplySize(cw, ch);
+            }
+
             var now = (LaptopWindows.Open[i] ? 1 : 0) | (LaptopWindows.Min[i] ? 2 : 0) | (LaptopWindows.Settings[i] ? 4 : 0);
             if (now != sig)
             {

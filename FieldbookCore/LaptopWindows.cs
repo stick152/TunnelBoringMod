@@ -13,6 +13,9 @@ namespace FieldbookCore
         public static readonly int Count = Laptop.WindowCount;
         public static readonly float[] NativeW = Sizes(true);     // a window as laid out in windows.xml
         public static readonly float[] NativeH = Sizes(false);
+        /// <summary>The player's "Window size" setting: 0 Compact, 1 Normal, 2 Large. Windows opened afterwards (and already open ones) use the matching multiplier on their scale.</summary>
+        public static int SizeStep = 1;
+        public static readonly float[] SizeMult = { 0.85f, 1f, 1.2f };
         public const float WinScale = 0.68f, MapWinScale = 0.8f;       // opened as a smaller window; maximized fills the screen (a little stretched)
         public const float ScreenLeft = -26f, ScreenRight = 748f, BarBottom = 20f, ScreenBottom = -619f;
         public const float ScreenHeight = 658f;   // the desktop is 774 x 658 units, its top at BarBottom
@@ -68,12 +71,33 @@ namespace FieldbookCore
 
         public static float ScaleX(int a)
         {
-            return Max[a] ? (ScreenRight - ScreenLeft) / NativeW[a] : OpenScale(a) * Fit[a];
+            if (Max[a] && !Laptop.All[a].RealMax)
+            {
+                return (ScreenRight - ScreenLeft) / NativeW[a];
+            }
+
+            return OpenScale(a) * Fit[a];
         }
 
         public static float ScaleY(int a)
         {
-            return Max[a] ? (BarBottom - ScreenBottom) / NativeH[a] : OpenScale(a) * Fit[a];
+            if (Max[a] && !Laptop.All[a].RealMax)
+            {
+                return (BarBottom - ScreenBottom) / NativeH[a];
+            }
+
+            return OpenScale(a) * Fit[a];
+        }
+
+        /// <summary>The window's native width now: as laid out, or (a real maximize) the whole screen at the window's own scale.</summary>
+        public static float CurW(int a)
+        {
+            return Max[a] && Laptop.All[a].RealMax ? (ScreenRight - ScreenLeft) / ScaleX(a) : NativeW[a];
+        }
+
+        public static float CurH(int a)
+        {
+            return Max[a] && Laptop.All[a].RealMax ? (BarBottom - ScreenBottom) / ScaleY(a) : NativeH[a];
         }
 
         /// <summary>The scale of a window that is not maximized: the app's own hint (a small window while it has nothing to show), else the usual one.</summary>
@@ -81,7 +105,7 @@ namespace FieldbookCore
         {
             var app = Laptop.All[a];
             var hint = app.ScaleHint != null ? app.ScaleHint() : 0f;
-            return hint > 0f ? hint : (app.BigScale ? MapWinScale : WinScale);
+            return (hint > 0f ? hint : (app.BigScale ? MapWinScale : WinScale)) * SizeMult[SizeStep];
         }
 
         /// <summary>Per window: 1, or less when the window at its usual scale is bigger than the work area (set when it opens, like Windows shrinking a window that does not fit).</summary>
@@ -182,8 +206,8 @@ namespace FieldbookCore
         /// <summary>Where the window's top left is, with the window kept where it can be reached (it may hang over the edges) (a maximized one sits in the middle).</summary>
         public static void Place(int a, out float x, out float y)
         {
-            var w = NativeW[a] * ScaleX(a);
-            var h = NativeH[a] * ScaleY(a);
+            var w = CurW(a) * ScaleX(a);
+            var h = CurH(a) * ScaleY(a);
             if (Max[a])
             {
                 x = ScreenLeft;

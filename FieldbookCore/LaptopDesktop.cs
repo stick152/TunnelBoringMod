@@ -237,6 +237,12 @@ namespace FieldbookCore
                 return true;
             }
 
+            if (key == "winSize")
+            {
+                LaptopWindows.SizeStep = Math.Max(0, Math.Min(v, 2));
+                return true;
+            }
+
             int n2;
             if (key.StartsWith("winX_") && (n2 = AppOf(key.Substring(4))) >= 0 && n2 < LaptopWindows.Count) { LaptopWindows.SavedX[n2] = Math.Max(-2000, Math.Min(v, 2000)); LaptopWindows.Remembered[n2] = true; return true; }
             if (key.StartsWith("winY_") && (n2 = AppOf(key.Substring(4))) >= 0 && n2 < LaptopWindows.Count) { LaptopWindows.SavedY[n2] = Math.Max(-2000, Math.Min(v, 2000)); LaptopWindows.Remembered[n2] = true; return true; }
@@ -264,6 +270,7 @@ namespace FieldbookCore
         {
             sb.Append("deskSnap\t").Append(Snap ? 1 : 0).Append('\n');
             sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
+            sb.Append("winSize\t").Append(LaptopWindows.SizeStep).Append('\n');
             for (var i = 0; i < Count; i++)
             {
                 sb.Append("barPin_").Append(Laptop.All[i].Id).Append('\t').Append(Pinned[i] ? 1 : 0).Append('\n');
