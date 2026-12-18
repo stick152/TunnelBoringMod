@@ -60,6 +60,9 @@ namespace TunnelBoringMod
         }
 
         private int sel = -1;
+        private XUiC_SimpleButton btnStartMain;
+        private string startBlock = "";      // why START cannot work right now (empty: it can); the START button is greyed and the line shows in the status
+        private float startBlockAt;
         private XUiC_SimpleButton btnDelete, btnClearAll;   // the route toolbar's Delete and Clear: greyed while there is nothing for them to act on
         private Segment draft = NewDraft();
         private XUiC_TbmShaftPanel levelsPanel;   // the levels page of a manhole segment (the shaft panel, working on the chosen segment)
@@ -608,6 +611,27 @@ namespace TunnelBoringMod
             }
 
             HoldRepeat(_dt);
+            if (btnStartMain == null)
+            {
+                btnStartMain = GetChildById("btnStart") as XUiC_SimpleButton;
+            }
+
+            if (Time.time - startBlockAt > 0.25f)
+            {
+                startBlockAt = Time.time;
+                var why = StartBlockReason();
+                if (why != startBlock)
+                {
+                    startBlock = why;
+                    RefreshBindings();
+                }
+            }
+
+            if (btnStartMain != null)
+            {
+                btnStartMain.Enabled = startBlock.Length == 0;
+            }
+
             if (btnDelete == null)
             {
                 btnDelete = GetChildById("btnDel") as XUiC_SimpleButton;
@@ -1505,6 +1529,35 @@ namespace TunnelBoringMod
             return e != null ? e.position : consolePos.ToVector3();
         }
 
+        /// <summary>Why START would be refused (the same checks OnStart makes), or "" when it would go ahead.</summary>
+        private string StartBlockReason()
+        {
+            if (segs.Count == 0)
+            {
+                return "Add a segment to the route to start.";
+            }
+
+            BoreProgram parsed;
+            string error;
+            if (!BoreProgram.TryParse(ProgramText(), out parsed, out error))
+            {
+                return "Invalid: " + error;
+            }
+
+            if (!parsed.HasEnabled)
+            {
+                return "Every segment is switched off: switch at least one on.";
+            }
+
+            if (GameManager.Instance == null || GameManager.Instance.World == null)
+            {
+                return "";
+            }
+
+            var problem = StorageProblem(parsed);
+            return problem != null ? "Invalid: " + problem : "";
+        }
+
         private void OnStart()
         {
             BoreProgram parsed;
@@ -1619,6 +1672,10 @@ namespace TunnelBoringMod
                 case "tbmstatus":
                     var shown = liveText.Length > 0 ? liveText : haltedText;
                     value = status + (status.Length > 0 && shown.Length > 0 ? "\n" : "") + shown;
+                    if (startBlock.Length > 0 && shown.Length == 0 && !status.StartsWith("Invalid"))
+                    {
+                        value = startBlock + (status.Length > 0 ? "\n" + status : ""); // why START is greyed, while the carrier is idle
+                    }
                     return true;
                 case "tbmprogress":
                     value = liveProgress.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);

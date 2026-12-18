@@ -30,6 +30,8 @@ namespace TunnelBoringMod
         private XUiC_ComboBoxInt cbxDir, cbxLining;
         private XUiC_ComboBoxInt cbxLvDepth, cbxLvSide, cbxLvExit, cbxLvHall, cbxLvDoor, cbxLvLining;
         private RowList levelRows, histRows;
+        private XUiC_SimpleButton btnStartShaft;
+        private string startBlock = "";   // why START is greyed (empty: it can start)
         private int histSel;      // the chosen work order (index into the shaft's history, newest first)
         private string suppliesText = "";
         private float suppliesAt = -10f;
@@ -930,6 +932,19 @@ namespace TunnelBoringMod
         }
 
         /// <summary>True when the laptop has no radio link to this digger (the digger's own terminal never needs one).</summary>
+        /// <summary>Why START would be refused (the plan does not parse), or "" when it would go ahead.</summary>
+        private string StartBlockReason()
+        {
+            if (digger == null || digger.Spawned)
+            {
+                return "";
+            }
+
+            BoreProgram parsed;
+            string error;
+            return BoreProgram.TryParse(ProgramText(), out parsed, out error) ? "" : "Invalid: " + error;
+        }
+
         private bool Blocked()
         {
             return digger != null && LinkBlocked(digger.Pos.ToVector3(), "this digger");
@@ -1021,6 +1036,16 @@ namespace TunnelBoringMod
             }
 
             HoldRepeat(_dt);
+            if (btnStartShaft == null)
+            {
+                btnStartShaft = GetChildById("btnShStart") as XUiC_SimpleButton;
+            }
+
+            if (btnStartShaft != null)
+            {
+                btnStartShaft.Enabled = startBlock.Length == 0;
+            }
+
             if (Time.time - diagAt > 0.15f)
             {
                 diagAt = Time.time;
@@ -1037,6 +1062,7 @@ namespace TunnelBoringMod
                 }
 
                 TryAdopt();
+                startBlock = StartBlockReason();
                 RefreshBindings(); // the live line follows the job
             }
         }
@@ -1271,7 +1297,7 @@ namespace TunnelBoringMod
                     value = progress > 0f ? Math.Min(1f, progress).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "0";
                     return true;
                 case "tbmshcheck":
-                    value = check.Length > 0 ? check : status;
+                    value = check.Length > 0 ? check : startBlock.Length > 0 ? startBlock : status;
                     return true;
             }
 
