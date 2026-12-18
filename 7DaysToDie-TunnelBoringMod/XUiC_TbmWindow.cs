@@ -60,6 +60,7 @@ namespace TunnelBoringMod
         }
 
         private int sel = -1;
+        private XUiC_SimpleButton btnDelete, btnClearAll;   // the route toolbar's Delete and Clear: greyed while there is nothing for them to act on
         private Segment draft = NewDraft();
         private XUiC_TbmShaftPanel levelsPanel;   // the levels page of a manhole segment (the shaft panel, working on the chosen segment)
         private int levelsSel = -2;
@@ -607,6 +608,23 @@ namespace TunnelBoringMod
             }
 
             HoldRepeat(_dt);
+            if (btnDelete == null)
+            {
+                btnDelete = GetChildById("btnDel") as XUiC_SimpleButton;
+                btnClearAll = GetChildById("btnClearRoute") as XUiC_SimpleButton;
+            }
+
+            // Delete needs a chosen segment, Clear needs a route to clear (a chosen segment means there is one)
+            if (btnDelete != null)
+            {
+                btnDelete.Enabled = Picked;
+            }
+
+            if (btnClearAll != null)
+            {
+                btnClearAll.Enabled = segs.Count > 0;
+            }
+
             if (levelsPanel != null && sel != levelsSel)
             {
                 levelsSel = sel; // another segment: its levels, from the first
