@@ -14,6 +14,7 @@ namespace FieldbookCore
         public static readonly float[] Seconds = { 0f, 3f, 6f, 10f, 0f };
 
         public static bool Armed;
+        public static bool OursShown;   // the pointer rests on a control of the laptop apps: the tooltip window is scaled with the Window size setting
         public static float ShownAt;
 
         public static bool Ours(XUiView v)
@@ -31,6 +32,7 @@ namespace FieldbookCore
             try
             {
                 TooltipRules.Armed = false;
+                TooltipRules.OursShown = false;
                 if (!_isOver || !TooltipRules.Ours(__instance))
                 {
                     return;
@@ -42,6 +44,7 @@ namespace FieldbookCore
                     return;
                 }
 
+                TooltipRules.OursShown = true;
                 var mode = LaptopDesktop.TipMode;
                 TooltipRules.Armed = mode < 4;   // off (0) clears at the next update, the others once their time is up
                 TooltipRules.ShownAt = Time.unscaledTime;
@@ -64,6 +67,32 @@ namespace FieldbookCore
             if (!Seen.Contains(__instance))
             {
                 Seen.Add(__instance);
+            }
+
+            // the window grows or shrinks about its top-left corner (where the game puts it at the pointer); other tooltips keep the game's size
+            var tr = __instance.ViewComponent != null ? __instance.ViewComponent.UiTransform : null;
+            if (tr != null)
+            {
+                var s = TooltipRules.OursShown ? LaptopWindows.SizeMult[LaptopWindows.SizeStep] : 1f;
+                if (Mathf.Abs(tr.localScale.x - s) > 0.001f)
+                {
+                    tr.localScale = new Vector3(s, s, 1f);
+                }
+
+                // the game's edge check works with the unscaled width: pull a bigger tooltip back in from the right edge
+                if (s > 1f && __instance.ToolTip != "")
+                {
+                    var border = __instance.GetChildById("sprBackgroundBorder");
+                    var half = __instance.xui.GetXUiScreenSize() / 2;
+                    if (border != null && border.ViewComponent != null)
+                    {
+                        var over = __instance.ViewComponent.Position.x + (int)(border.ViewComponent.Size.x * s) - half.x;
+                        if (over > 0)
+                        {
+                            __instance.ViewComponent.Position -= new Vector2i(over, 0);
+                        }
+                    }
+                }
             }
 
             if (!TooltipRules.Armed)
