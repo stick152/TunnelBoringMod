@@ -1,4 +1,5 @@
 using System.Linq;
+using FieldbookCore;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -7748,15 +7749,22 @@ namespace TunnelBoringMod
             return got;
         }
 
+        /// <summary>The traffic-light dot; with a colour blind palette on it is the mark (+ ! x) in the palette colour, so it reads without colour.</summary>
+        private static string Dot(Tone tone, string off)
+        {
+            var colour = Palette.Tag(tone, off);
+            return Palette.Active ? "[" + colour + "][b]" + Palette.Mark(tone, "") + "[/b][-]" : "[" + colour + "][sup]\u25CF[/sup][-]";
+        }
+
         /// <summary>What the supply bag can pay for, as two lines of text for the program window.</summary>
         private static string Light(long have, long need, bool known)
         {
             if (!known)
             {
-                return have == 0 ? "[C0392B][sup]\u25CF[/sup][-]" : "[B0AA9C][sup]\u25CF[/sup][-]"; // need unknown: empty is surely short, stocked is unjudged
+                return have == 0 ? Dot(Tone.Bad, "C0392B") : "[B0AA9C][sup]\u25CF[/sup][-]"; // need unknown: empty is surely short, stocked is unjudged
             }
 
-            return have >= need ? "[6FAE6A][sup]\u25CF[/sup][-]" : have * 2 >= need ? "[D6A028][sup]\u25CF[/sup][-]" : "[C0392B][sup]\u25CF[/sup][-]";
+            return have >= need ? Dot(Tone.Good, "6FAE6A") : have * 2 >= need ? Dot(Tone.Warn, "D6A028") : Dot(Tone.Bad, "C0392B");
         }
 
         /// <summary>

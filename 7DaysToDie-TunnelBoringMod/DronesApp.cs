@@ -115,7 +115,8 @@ namespace TunnelBoringMod
             if (d == null)
             {
                 var gone = DroneLane.Unloaded(me);
-                return gone != null ? "[ff5040]\u25cf[-] Drone " + gone.id + "  not loaded" : "[ff5040]\u25cf[-] No drone";
+                var bad = "[" + Palette.Tag(Tone.Bad, "ff5040") + "]" + Palette.Mark(Tone.Bad, "\u25cf") + "[-] ";
+                return gone != null ? bad + "Drone " + gone.id + "  not loaded" : bad + "No drone";
             }
 
             var state = d.GetState().ToString();

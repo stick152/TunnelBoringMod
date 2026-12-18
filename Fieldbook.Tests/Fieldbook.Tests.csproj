@@ -8,6 +8,7 @@
     <ItemGroup>
         <!-- the pure arithmetic of the mod, compiled in so the tests need no game assemblies -->
         <Compile Include="..\Fieldbook\BatteryMath.cs" Link="BatteryMath.cs" />
+        <Compile Include="..\FieldbookCore\Palette.cs" Link="Palette.cs" />
         <Compile Include="..\Fieldbook\SignalMath.cs" Link="SignalMath.cs" />
         <Compile Include="..\Fieldbook\AlertLog.cs" Link="AlertLog.cs" />
         <Compile Include="..\Fieldbook\AttackRule.cs" Link="AttackRule.cs" />

@@ -198,11 +198,11 @@ namespace TunnelBoringMod
             var s = new StringBuilder("[ffc828]Needed for a " + what + (plan.IsSite && plan.Purpose.Length > 0 ? " (" + plan.Purpose + ")" : "") + "[-]");
             foreach (var i in items)
             {
-                var col = i.Met ? "50e050" : i.Required ? "ff6a50" : "a0a0a0";
+                var col = i.Met ? FieldbookCore.Palette.Tag(FieldbookCore.Tone.Good, "50e050") : i.Required ? FieldbookCore.Palette.Tag(FieldbookCore.Tone.Bad, "ff6a50") : "a0a0a0";
                 s.Append("\n[" + col + "]" + (i.Met ? "[x] " : "[ ] ") + i.Label + (i.Required ? "" : " (optional)") + "[-]  " + SurveySpec.Bar(i.Have, 10) + " " + Math.Round(100 * i.Have) + "%");
             }
 
-            s.Append(SurveySpec.Ready(items) ? "\n[50e050]Survey is enough to build.[-]" : "\n[ff6a50]Survey more before building.[-]");
+            s.Append(SurveySpec.Ready(items) ? "\n[" + FieldbookCore.Palette.Tag(FieldbookCore.Tone.Good, "50e050") + "]Survey is enough to build.[-]" : "\n[" + FieldbookCore.Palette.Tag(FieldbookCore.Tone.Bad, "ff6a50") + "]Survey more before building.[-]");
             return s.ToString();
         }
 

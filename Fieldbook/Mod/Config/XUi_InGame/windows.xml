@@ -479,10 +479,10 @@
 				<label depth="2" pos="10,-182" width="234" height="46" font_size="14" color="232,226,212,255" text="{tbmcaltext}" />
 			</rect>
 		</window>
-		<window name="windowFbSettings" width="720" height="680" pos="-360, 302" controller="Fieldbook.FbSettings, Fieldbook" anchor="Center" depth="16" cursor_area="true">
+		<window name="windowFbSettings" width="720" height="740" pos="-360, 332" controller="Fieldbook.FbSettings, Fieldbook" anchor="Center" depth="16" cursor_area="true">
 			<fbLaptopChrome />
-			<rect name="body" pos="0,-46" height="634" depth="1" visible="{tbmwin}">
-				<sprite globalopacitymod="0" depth="2" pos="176,-24" width="2" height="560" sprite="menu_empty" color="64,60,52,255" type="sliced" />
+			<rect name="body" pos="0,-46" height="694" depth="1" visible="{tbmwin}">
+				<sprite globalopacitymod="0" depth="2" pos="176,-24" width="2" height="620" sprite="menu_empty" color="64,60,52,255" type="sliced" />
 				<simplebutton name="btnTab0" depth="5" pos="24,-24" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite globalopacitymod="0" depth="6" pos="24,-24" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp0}" />
 				<sprite globalopacitymod="0" depth="7" pos="24,-24" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp0}" />
@@ -497,7 +497,7 @@
 				<sprite globalopacitymod="0" depth="7" pos="24,-128" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp3}" />
 				<label depth="8" pos="36,-132" width="124" height="26" font_size="19" color="255,246,224,255" text="Held laptop" />
 				<label depth="8" pos="36,-156" width="124" height="18" font_size="12" color="150,144,132,255" text="advanced" />
-			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="560" visible="{tbmsp0}">
+			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="620" visible="{tbmsp0}">
 				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="Snap icons to grid" />
 				<label depth="4" pos="0,-60" width="200" height="40" font_size="14" color="150,144,132,255" text="Icons jump to the nearest cell" />
@@ -566,7 +566,7 @@
 				<combobox depth="4" name="cbxAttackAt" pos="210,-428" width="258" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="10" value_max="100" value_increment="10" value_wrap="false" />
 				<simplebutton name="btnRs05" depth="5" pos="472,-428" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr05}" />
 				<label depth="4" pos="0,-478" width="200" height="26" font_size="19" text="Tooltips" />
-				<label depth="4" pos="0,-504" width="200" height="40" font_size="14" color="150,144,132,255" text="Hint pop-ups on app controls: off, or gone after a few seconds" />
+				<label depth="4" pos="0,-504" width="200" height="40" font_size="14" color="150,144,132,255" text="Pop-up hints: off, timed or stay" />
 				<simplebutton name="btnSgT0" depth="5" pos="210,-478" width="48" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite globalopacitymod="0" depth="6" pos="210,-478" width="48" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgT0}" />
 				<label depth="7" pos="210,-483" width="48" height="26" font_size="15" color="255,246,224,255" justify="center" text="Off" />
@@ -583,6 +583,18 @@
 				<sprite globalopacitymod="0" depth="6" pos="418,-478" width="48" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgT4}" />
 				<label depth="7" pos="418,-483" width="48" height="26" font_size="15" color="255,246,224,255" justify="center" text="Stay" />
 				<simplebutton name="btnRs29" depth="5" pos="472,-478" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr29}" />
+				<label depth="4" pos="0,-528" width="200" height="26" font_size="19" text="Colour blind" />
+				<label depth="4" pos="0,-554" width="200" height="40" font_size="14" color="150,144,132,255" text="Safer colours plus marks" />
+				<simplebutton name="btnSgK0" depth="5" pos="210,-528" width="80" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="210,-528" width="80" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgK0}" />
+				<label depth="7" pos="210,-533" width="80" height="26" font_size="14" color="255,246,224,255" justify="center" text="Off" />
+				<simplebutton name="btnSgK1" depth="5" pos="294,-528" width="80" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="294,-528" width="80" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgK1}" />
+				<label depth="7" pos="294,-533" width="80" height="26" font_size="14" color="255,246,224,255" justify="center" text="Red-green" />
+				<simplebutton name="btnSgK2" depth="5" pos="378,-528" width="80" height="32" caption="" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="6" pos="378,-528" width="80" height="32" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsgK2}" />
+				<label depth="7" pos="378,-533" width="80" height="26" font_size="14" color="255,246,224,255" justify="center" text="Blue-yellow" />
+				<simplebutton name="btnRs30" depth="5" pos="472,-528" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" visible="{tbmsr30}" />
 			</rect>
 			<rect name="grpSetScr" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp2}">
 				<label depth="4" pos="0,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
@@ -671,9 +683,9 @@
 				<simplebutton name="btnResetOpen" depth="5" pos="106,-346" width="150" height="28" caption="Reset open" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<simplebutton name="btnResetClosed" depth="5" pos="296,-346" width="150" height="28" caption="Reset closed" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
-				<sprite globalopacitymod="0" depth="2" pos="190,-564" width="506" height="2" sprite="menu_empty" color="64,60,52,255" type="sliced" />
-				<simplebutton name="btnResetPage" depth="5" pos="190,-576" width="246" height="34" caption="Reset this page" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-				<simplebutton name="btnResetAll" depth="5" pos="450,-576" width="246" height="34" caption="Reset all settings" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="2" pos="190,-624" width="506" height="2" sprite="menu_empty" color="64,60,52,255" type="sliced" />
+				<simplebutton name="btnResetPage" depth="5" pos="190,-636" width="246" height="34" caption="Reset this page" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<simplebutton name="btnResetAll" depth="5" pos="450,-636" width="246" height="34" caption="Reset all settings" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 			</rect>
 		</window>
 		<window name="windowFbEverything" width="720" height="544" pos="-360, 272" controller="Fieldbook.FbEverything, Fieldbook" anchor="Center" depth="16" cursor_area="true">

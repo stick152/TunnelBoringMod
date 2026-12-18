@@ -42,12 +42,18 @@ namespace Fieldbook
 
         public static string Colour(int state)
         {
-            return state >= 2 ? "255,80,80,255" : state == 1 ? "255,176,48,255" : "100,210,100,255";
+            return state >= 2 ? Palette.Rgba(Tone.Bad, "255,80,80,255") : state == 1 ? Palette.Rgba(Tone.Warn, "255,176,48,255") : Palette.Rgba(Tone.Good, "100,210,100,255");
         }
 
         private static string Tag(int state)
         {
-            return state >= 2 ? "FF5050" : state == 1 ? "FFB030" : "FFFFFF";
+            return state >= 2 ? Palette.Tag(Tone.Bad, "FF5050") : state == 1 ? Palette.Tag(Tone.Warn, "FFB030") : "FFFFFF";
+        }
+
+        /// <summary>The mark that goes with a tag when a colour blind palette is on (x for a fault, ! for a warning), so the line reads without colour.</summary>
+        private static string Cue(int state)
+        {
+            return !Palette.Active || state <= 0 ? "" : Palette.Mark(state >= 2 ? Tone.Bad : Tone.Warn, "") + " ";
         }
 
         public const string AlertsKind = "alerts";
@@ -212,14 +218,14 @@ namespace Fieldbook
         {
             var secs = (int)(UnityEngine.Time.time - e.Time);
             var ago = secs < 60 ? secs + "s" : secs < 3600 ? secs / 60 + "m" : secs / 3600 + "h";
-            return "[" + Tag((int)e.Sev) + "]" + e.Text + "  (" + ago + " ago)[-]";
+            return "[" + Tag((int)e.Sev) + "]" + Cue((int)e.Sev) + e.Text + "  (" + ago + " ago)[-]";
         }
 
         private static string RowText(LaptopDevice d)
         {
             var bars = SignalMath.BarCount(LaptopSignal.LinkOf(d));
             var sb = new StringBuilder();
-            sb.Append('[').Append(Tag(State(d))).Append(']');
+            sb.Append('[').Append(Tag(State(d))).Append(']').Append(Cue(State(d)));
             sb.Append(LaptopSignal.IsActive(d) ? "> " : "  ").Append(d.Name).Append("   SIG ").Append(bars).Append('/').Append(SignalMath.Bars);
             if (!string.IsNullOrEmpty(d.Detail))
             {

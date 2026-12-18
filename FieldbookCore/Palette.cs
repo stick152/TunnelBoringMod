@@ -1,0 +1,77 @@
+namespace FieldbookCore
+{
+    /// <summary>What a status colour means. The apps ask for a role, never for a literal red or green, so the colour blind setting can swap them in one place.</summary>
+    public enum Tone { Good, Warn, Bad }
+
+    /// <summary>
+    /// The colour blind setting (Settings > Desktop). Mode 0 is the original look: every call returns the literal the site passes in, so nothing changes.
+    /// Mode 1 (red-green) and 2 (blue-yellow) return a shared set that differs in lightness as well as hue, and add a mark (+ ! x) so a meaning
+    /// still reads in greyscale. Game-free, so the arithmetic is unit-tested.
+    /// </summary>
+    public static class Palette
+    {
+        public const int Off = 0, RedGreen = 1, BlueYellow = 2, Modes = 3;
+
+        /// <summary>0 off, 1 red-green safe, 2 blue-yellow safe (SettingDefaults.ColourMode).</summary>
+        public static int Mode;
+
+        // Good, Warn, Bad per mode (index 1 and 2); RGB.
+        private static readonly int[][][] Sets =
+        {
+            null,
+            new[] { new[] { 60, 140, 220 }, new[] { 240, 228, 66 }, new[] { 255, 122, 26 } },   // blue, yellow, orange (Okabe-Ito family, blue darkened so it splits from the orange)
+            new[] { new[] { 120, 240, 160 }, new[] { 255, 160, 48 }, new[] { 255, 60, 90 } },    // green, orange, crimson
+        };
+
+        private static readonly string[] Marks = { "+", "!", "x" };
+
+        public static bool Active { get { return Mode > 0 && Mode < Modes; } }
+
+        public static int[] Rgb(Tone tone, int mode)
+        {
+            return Sets[mode][(int)tone];
+        }
+
+        /// <summary>"r,g,b,255" for a template colour or a sprite; <paramref name="off"/> is today's literal.</summary>
+        public static string Rgba(Tone tone, string off)
+        {
+            if (!Active)
+            {
+                return off;
+            }
+
+            var c = Rgb(tone, Mode);
+            return c[0] + "," + c[1] + "," + c[2] + ",255";
+        }
+
+        /// <summary>"RRGGBB" for a [tag] in text.</summary>
+        public static string Tag(Tone tone, string off)
+        {
+            if (!Active)
+            {
+                return off;
+            }
+
+            var c = Rgb(tone, Mode);
+            return c[0].ToString("X2") + c[1].ToString("X2") + c[2].ToString("X2");
+        }
+
+        /// <summary>The second cue: the caller's own symbol when off (a dot, an empty string), a plain + ! x when a palette is on.</summary>
+        public static string Mark(Tone tone, string off)
+        {
+            return Active ? Marks[(int)tone] : off;
+        }
+
+        /// <summary>WCAG relative luminance, 0 to 1.</summary>
+        public static double Luminance(int[] rgb)
+        {
+            double Lin(int v)
+            {
+                var s = v / 255.0;
+                return s <= 0.03928 ? s / 12.92 : System.Math.Pow((s + 0.055) / 1.055, 2.4);
+            }
+
+            return 0.2126 * Lin(rgb[0]) + 0.7152 * Lin(rgb[1]) + 0.0722 * Lin(rgb[2]);
+        }
+    }
+}

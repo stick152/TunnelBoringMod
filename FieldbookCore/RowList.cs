@@ -56,7 +56,16 @@ namespace FieldbookCore
             return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1;
         }
 
-        private static readonly string[] LedColours = { "120,116,106,255", "60,230,140,255", "255,200,40,255", "230,70,50,255" };
+        private static string LedColour(int led)
+        {
+            switch (led)
+            {
+                case 1: return Palette.Rgba(Tone.Good, "60,230,140,255");
+                case 2: return Palette.Rgba(Tone.Warn, "255,200,40,255");
+                case 3: return Palette.Rgba(Tone.Bad, "230,70,50,255");
+                default: return "120,116,106,255";
+            }
+        }
 
         public int Count { get { return data.Count; } }
 
@@ -293,7 +302,7 @@ namespace FieldbookCore
                     value = has && l.getSel() == at ? "true" : "false";
                     break;
                 case 'l':
-                    value = LedColours[has ? Math.Max(0, Math.Min(3, l.data[at].Led)) : 0];
+                    value = LedColour(has ? Math.Max(0, Math.Min(3, l.data[at].Led)) : 0);
                     break;
                 default:
                     value = has && l.data[at].Progress > 0f ? Math.Min(1f, l.data[at].Progress).ToString("0.###", CultureInfo.InvariantCulture) : "0";

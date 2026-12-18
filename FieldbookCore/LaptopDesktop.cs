@@ -240,6 +240,12 @@ namespace FieldbookCore
                 return true;
             }
 
+            if (key == "colourMode")
+            {
+                Palette.Mode = Math.Max(0, Math.Min(v, 2));
+                return true;
+            }
+
             if (key == "tipTime")
             {
                 TipMode = Math.Max(0, Math.Min(v, 4));
@@ -280,6 +286,7 @@ namespace FieldbookCore
             sb.Append("deskSnap\t").Append(Snap ? 1 : 0).Append('\n');
             sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
             sb.Append("tipTime\t").Append(TipMode).Append('\n');
+            sb.Append("colourMode\t").Append(Palette.Mode).Append('\n');
             sb.Append("winSize\t").Append(LaptopWindows.SizeStep).Append('\n');
             for (var i = 0; i < Count; i++)
             {
