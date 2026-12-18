@@ -61,3 +61,5 @@ Part of the roadmap; the index and phase table are in `../Roadmap.md`. Entries m
 - [x] Status lights on the Carriers and Shaft Diggers list rows (built and play-tested 2026-12-18): grey idle, green working, amber waiting/paused/stopped, red blocked (`RowList.Row.Led`, `{tbmrl<list><row>}`, `BoringJobs.CarrierLed/ShaftLed`). A placed digger rig is found by its entity id, not its position (the row text and panel status had the same bug).
 
 - [x] Fixes (built and play-tested 2026-12-18): the carrier panel finds its job by carrier id (`BoringJobs.ControlState`), so START becomes STOP and RESUME/DISCARD while it runs and after a stop; a digger rig finds its work orders within a block of its registered position (the job records the cell it stands in, one block off), so History and UNDO work for a rig.
+
+- [x] REMOVE is greyed out for a chamber that cannot be removed (built and play-tested 2026-12-18): the tunnel chamber, and the end chamber while it is the only level (including a fresh shaft where it is only implied); the red reason shows while it is selected, no click needed (`RemoveBlockReason`).

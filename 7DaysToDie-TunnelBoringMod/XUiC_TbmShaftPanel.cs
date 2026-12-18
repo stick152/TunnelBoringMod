@@ -30,7 +30,8 @@ namespace TunnelBoringMod
         private XUiC_ComboBoxInt cbxDir, cbxLining;
         private XUiC_ComboBoxInt cbxLvDepth, cbxLvSide, cbxLvExit, cbxLvHall, cbxLvDoor, cbxLvLining;
         private RowList levelRows, histRows;
-        private XUiC_SimpleButton btnStartShaft;
+        private XUiC_SimpleButton btnStartShaft, btnRemoveLevel;
+        private string removeBlock = "";   // why REMOVE is greyed for the chosen level (empty: it can be removed)
         private string startBlock = "";   // why START is greyed (empty: it can start)
         private int histSel;      // the chosen work order (index into the shaft's history, newest first)
         private string suppliesText = "";
@@ -929,13 +930,36 @@ namespace TunnelBoringMod
             RefreshBindings();
         }
 
+        /// <summary>Why the chosen level cannot be removed, or "" when it can (the REMOVE button is greyed and this shows in red).</summary>
+        private string RemoveBlockReason()
+        {
+            if (!Editable)
+            {
+                return "";
+            }
+
+            if (tunnelSel)
+            {
+                return "The tunnel chamber stays.";
+            }
+
+            var seg = Build().Segments[0];
+            var l = Sel(seg);
+            if (l == null)
+            {
+                // No level is stored yet: the end chamber shown in the list is implied, and there is nothing to remove.
+                return seg.Levels.Count == 0 ? "The end chamber stays until there is a level above it." : "";
+            }
+
+            return l.Bottom && seg.Levels.Count == 1 ? "The end chamber stays until there is a level above it." : "";
+        }
+
         private void OnRemoveLevel()
         {
-            var seg0 = Build().Segments[0];
-            var l0 = Sel(seg0);
-            if (tunnelSel || l0 == null || (l0.Bottom && seg0.Levels.Count == 1))
+            var why = RemoveBlockReason();
+            if (why.Length > 0)
             {
-                check = tunnelSel ? "The tunnel chamber stays." : "The end chamber stays until there is a level above it.";
+                check = why;
                 RefreshBindings();
                 return;
             }
@@ -950,7 +974,6 @@ namespace TunnelBoringMod
             });
         }
 
-        /// <summary>True when the laptop has no radio link to this digger (the digger's own terminal never needs one).</summary>
         /// <summary>Why START would be refused (the plan does not parse), or "" when it would go ahead.</summary>
         private string StartBlockReason()
         {
@@ -964,6 +987,7 @@ namespace TunnelBoringMod
             return BoreProgram.TryParse(ProgramText(), out parsed, out error) ? "" : "Invalid: " + error;
         }
 
+        /// <summary>True when the laptop has no radio link to this digger (the digger's own terminal never needs one).</summary>
         private bool Blocked()
         {
             return digger != null && LinkBlocked(digger.Pos.ToVector3(), "this digger");
@@ -1065,9 +1089,27 @@ namespace TunnelBoringMod
                 btnStartShaft.Enabled = startBlock.Length == 0;
             }
 
+            if (btnRemoveLevel == null)
+            {
+                btnRemoveLevel = GetChildById("btnLvDel") as XUiC_SimpleButton;
+            }
+
+            if (btnRemoveLevel != null)
+            {
+                btnRemoveLevel.Enabled = removeBlock.Length == 0;
+            }
+
             if (Time.time - diagAt > 0.15f)
             {
                 diagAt = Time.time;
+                var why = RemoveBlockReason();
+                if (why != removeBlock)
+                {
+                    removeBlock = why;
+                    check = "";   // an old click message gives way to the standing reason
+                    RefreshBindings();
+                }
+
                 RedrawDiagram();
             }
 
@@ -1322,7 +1364,7 @@ namespace TunnelBoringMod
                     value = progress > 0f ? Math.Min(1f, progress).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "0";
                     return true;
                 case "tbmshcheck":
-                    value = check.Length > 0 ? check : startBlock.Length > 0 ? startBlock : status;
+                    value = check.Length > 0 ? check : removeBlock.Length > 0 && tab == 1 ? removeBlock : startBlock.Length > 0 ? startBlock : status;
                     return true;
             }
 
