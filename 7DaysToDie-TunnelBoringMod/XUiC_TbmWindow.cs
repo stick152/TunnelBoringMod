@@ -63,7 +63,7 @@ namespace TunnelBoringMod
         private XUiC_SimpleButton btnStartMain;
         private string startBlock = "";      // why START cannot work right now (empty: it can); the START button is greyed and the line shows in the status
         private float startBlockAt;
-        private XUiC_SimpleButton btnDelete, btnClearAll;   // the route toolbar's Delete and Clear: greyed while there is nothing for them to act on
+        private XUiC_SimpleButton btnDelete, btnClearAll, btnToggleSeg, btnMoveUp, btnMoveDown;   // the route toolbar's Delete and Clear: greyed while there is nothing for them to act on
         private Segment draft = NewDraft();
         private XUiC_TbmShaftPanel levelsPanel;   // the levels page of a manhole segment (the shaft panel, working on the chosen segment)
         private int levelsSel = -2;
@@ -636,12 +636,18 @@ namespace TunnelBoringMod
             {
                 btnDelete = GetChildById("btnDel") as XUiC_SimpleButton;
                 btnClearAll = GetChildById("btnClearRoute") as XUiC_SimpleButton;
+                btnToggleSeg = GetChildById("btnToggle") as XUiC_SimpleButton;
+                btnMoveUp = GetChildById("btnUp") as XUiC_SimpleButton;
+                btnMoveDown = GetChildById("btnDown") as XUiC_SimpleButton;
             }
 
             // Delete needs a chosen segment, Clear needs a route to clear (a chosen segment means there is one)
             if (btnDelete != null)
             {
                 btnDelete.Enabled = Picked;
+                if (btnToggleSeg != null) { btnToggleSeg.Enabled = Picked; }
+                if (btnMoveUp != null) { btnMoveUp.Enabled = Picked; }
+                if (btnMoveDown != null) { btnMoveDown.Enabled = Picked; }
             }
 
             if (btnClearAll != null)
