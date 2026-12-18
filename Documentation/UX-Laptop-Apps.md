@@ -35,7 +35,7 @@ Read from the two finished apps; everything below is to be reused, not reinvente
 6. **Buttons appear and vanish.** Projects hides USE when a plan or leg is selected and MAP slides right, leaving a hole (`ux_projects_plan.png`). Keep every slot where it is and grey it out instead.
 7. **Lists page with ^ / v buttons and "1 to 5 of 13"** at every window size. Rows should fit the window height (that is what makes a bigger window useful), and the mouse wheel scrolls (already built); keep the pager only as a fallback.
 8. **Dead space is uneven.** Carriers > Route (a 100 px gap between the button row and the hint), Shafts > History (half the pane empty with UNDO/REDO floating in the middle), Everything (an empty band above the search box), Surveys (list area for 2 rows is 150 px high).
-9. **Shaft Diggers > Supplies shows "Torches: 0 of -1"** (a negative requirement when no depth is set). A bug, not a design issue: should read "-" until a depth is set. Noted here because the same page says "No depth set... needs cannot be estimated" right above it.
+9. **Shaft Diggers > Supplies showed "Torches: 0 of -1"** (read in the first review as a negative need). It was never negative: the text was "of ~7" (levels + 1 torch under the hatch; it does not depend on depth) and the game font draws "~" like a dash. Fixed 2026-12-18 by writing "of about N" in all the supply lines (user play-tested and said it passed).
 10. **Desktop shows a "Notes" icon** that is the FieldbookSample demo app ("This app comes from the FieldbookSample mod"). It is not part of the product; make sure the shipped bundle never loads the sample (and remove it from screenshots).
 
 ## 3. Telling the active window from the one behind

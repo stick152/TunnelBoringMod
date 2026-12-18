@@ -7822,7 +7822,7 @@ namespace TunnelBoringMod
             {
                 var have = LiningAvailable(bag, tunnel) / LiningPerCell;
                 var need = metres * ringCells / LiningPerCell;
-                sb.Append(Light(have, need, known)).Append("  Lining (").Append(tunnel == 1 ? "cobblestone" : "concrete").Append("): ").Append(have).Append(known ? " of ~" + need : "").Append(" cells\n");
+                sb.Append(Light(have, need, known)).Append("  Lining (").Append(tunnel == 1 ? "cobblestone" : "concrete").Append("): ").Append(have).Append(known ? " of about " + need : "").Append(" cells\n");
             }
 
             var pieces = 2 * (prof.Height - 1) + 2 * hw + 1;
@@ -7832,13 +7832,13 @@ namespace TunnelBoringMod
                 var have = (frame == 0 ? wood : frame == 3 ? steel : LiningAvailable(bag, frame)) / perFrame;
                 var need = metres / support;
                 var kind = frame == 0 ? "timber" : frame == 1 ? "cobblestone" : frame == 2 ? "concrete" : "steel";
-                sb.Append(Light(have, need, known)).Append("  Frames (").Append(kind).Append("): ").Append(have).Append(known ? " of ~" + need : "").Append("\n");
+                sb.Append(Light(have, need, known)).Append("  Frames (").Append(kind).Append("): ").Append(have).Append(known ? " of about " + need : "").Append("\n");
             }
 
             if (torch > 0)
             {
                 var need = metres / torch;
-                sb.Append(Light(torches, need, known)).Append("  Torches: ").Append(torches).Append(known ? " of ~" + need : "").Append("\n");
+                sb.Append(Light(torches, need, known)).Append("  Torches: ").Append(torches).Append(known ? " of about " + need : "").Append("\n");
             }
 
             var ladders = LaddersIn(bag);
@@ -7984,7 +7984,7 @@ namespace TunnelBoringMod
             }
 
             var bare = (need - have + 15) / 16;
-            return "Storage holds " + have + " of ~" + need + " lining cells: the top " + bare + " layers stay bare.";
+            return "Storage holds " + have + " of about " + need + " lining cells: the top " + bare + " layers stay bare.";
         }
 
         /// <summary>
@@ -8221,7 +8221,7 @@ namespace TunnelBoringMod
 
             var sb = new System.Text.StringBuilder();
             sb.Append(known ? "Need is estimated for a shaft " + metres + " m deep.\n\n" : "No depth set (to bedrock or the surface): needs cannot be estimated.\n\n");
-            sb.Append(Light(ladders, metres, known)).Append("  Ladders: ").Append(ladders).Append(known ? " of ~" + metres : "").Append("\n");
+            sb.Append(Light(ladders, metres, known)).Append("  Ladders: ").Append(ladders).Append(known ? " of about " + metres : "").Append("\n");
             sb.Append(Light(hatches, 1, true)).Append("  Hatches: ").Append(hatches).Append(" of 1\n");
             if (pipe)
             {
@@ -8233,13 +8233,13 @@ namespace TunnelBoringMod
             var torchItem = ItemClass.GetItem("meleeToolTorch");
             var torches = torchItem != null ? CountWithBundles(bag, torchItem) : 0;
             var torchNeed = (seg != null ? seg.Levels.Count : 0) + 1; // one per level and one under the hatch
-            sb.Append(Light(torches, torchNeed, true)).Append("  Torches: ").Append(torches).Append(" of ~").Append(torchNeed).Append("\n");
+            sb.Append(Light(torches, torchNeed, true)).Append("  Torches: ").Append(torches).Append(" of about ").Append(torchNeed).Append("\n");
             if (lining > 0)
             {
                 const int ringCellsPerMetre = 16; // the 3x3 shaft's wall ring: 5x5 minus the 3x3 inside
                 var have = LiningAvailable(bag, lining) / LiningPerCell;
                 var need = (long)metres * ringCellsPerMetre / LiningPerCell;
-                sb.Append(Light(have, need, known)).Append("  Lining (").Append(lining == 1 ? "cobblestone" : "concrete").Append("): ").Append(have).Append(known ? " of ~" + need : "").Append(" cells\n");
+                sb.Append(Light(have, need, known)).Append("  Lining (").Append(lining == 1 ? "cobblestone" : "concrete").Append("): ").Append(have).Append(known ? " of about " + need : "").Append(" cells\n");
             }
 
             if (seg != null)
