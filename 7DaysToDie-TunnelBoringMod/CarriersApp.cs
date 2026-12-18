@@ -62,7 +62,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var on = colW >= 240;
+            var on = colW >= 190;
             if (carPanel != null)
             {
                 carPanel.SetWide(drop > 0, drop); // the lists grow with any extra height, the live column needs width too
