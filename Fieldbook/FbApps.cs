@@ -12,7 +12,9 @@ namespace Fieldbook
         {
             Settings.CanMaximize = false;
             Settings.Accent = new byte[] { 170, 170, 160 };
+            Settings.AccentSlot = 6;
             Everything.Accent = new byte[] { 120, 140, 150 };
+            Everything.AccentSlot = 7;
             Everything.CanMaximize = false;
             Laptop.Register(Settings, Everything);
         }

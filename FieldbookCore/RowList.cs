@@ -47,6 +47,11 @@ namespace FieldbookCore
         private readonly Action<int> setSel;
         private List<Row> data = new List<Row>();
         private int first, lastSel = -1;
+        private int lastClick = -1;
+        private float lastClickAt;
+
+        /// <summary>Runs when the same row is clicked twice within 0.4 s (after the row is chosen).</summary>
+        public Action DoubleClick;
 
         /// <summary>The list's id as one character in the names: 0 to 9, then a to z (so there can be 36 lists).</summary>
         private static char Key(int id)
@@ -101,10 +106,19 @@ namespace FieldbookCore
                     b.OnPressed += (_, _2) =>
                     {
                         var at = first + slot;
+                        var again = at == lastClick && UnityEngine.Time.unscaledTime - lastClickAt < 0.4f;
+                        lastClick = at;
+                        lastClickAt = UnityEngine.Time.unscaledTime;
                         if (at < data.Count)
                         {
                             setSel(at);
                             lastSel = at;
+                        }
+
+                        if (again && at < data.Count)
+                        {
+                            lastClick = -1;
+                            DoubleClick?.Invoke();
                         }
 
                         changed();

@@ -33,6 +33,28 @@ namespace Fieldbook.Tests
             }
         }
 
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void AppAccentsAreDistinctAndOffIsNull(int mode)
+        {
+            Palette.Mode = 0;
+            Assert.Null(Palette.App(3));
+            Palette.Mode = mode;
+            for (var a = 0; a < Palette.AppSlots; a++)
+            {
+                for (var b = a + 1; b < Palette.AppSlots; b++)
+                {
+                    var x = Palette.App(a);
+                    var y = Palette.App(b);
+                    var d = System.Math.Sqrt(System.Math.Pow(x[0] - y[0], 2) + System.Math.Pow(x[1] - y[1], 2) + System.Math.Pow(x[2] - y[2], 2));
+                    Assert.True(d >= 60, "apps " + a + " and " + b + " are " + d + " apart");
+                }
+            }
+
+            Palette.Mode = 0;
+        }
+
         [Fact]
         public void RouteColoursAreDistinctAndOffIsNull()
         {

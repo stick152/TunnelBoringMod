@@ -227,12 +227,6 @@ namespace FieldbookCore
             coloursKnown = true;
             lastW = app.NativeW;
             lastH = app.NativeH;
-            var acc = View("sprAccent") as XUiV_Sprite;
-            if (acc != null && app.Accent != null)
-            {
-                acc.Color = new Color32(app.Accent[0], app.Accent[1], app.Accent[2], 255);
-            }
-
             var max = window.GetChildById("btnAppMax") as XUiC_SimpleButton;
             if (max != null && !app.CanMaximize)
             {
@@ -260,6 +254,13 @@ namespace FieldbookCore
             bar.Color = front ? titleBarCol : new Color(titleBarCol.r * dim, titleBarCol.g * dim, titleBarCol.b * dim, titleBarCol.a);
             edge.Color = front ? edgeCol : new Color(edgeCol.r * dim, edgeCol.g * dim, edgeCol.b * dim, edgeCol.a);
             text.Color = front ? titleTextCol : new Color(0.91f, 0.89f, 0.83f, 1f);
+            var acc = View("sprAccent") as XUiV_Sprite;
+            var now = app.AccentNow();
+            if (acc != null && now != null)
+            {
+                acc.Color = new Color32(now[0], now[1], now[2], 255);
+            }
+
             var ico = View("icoWin") as XUiV_Sprite;
             if (ico != null)
             {

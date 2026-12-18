@@ -36,11 +36,17 @@ namespace TunnelBoringMod
                 DroneCam.Hide(); // the view is part of the Drones window: closing it closes the view
             };
             Carriers.Accent = new byte[] { 226, 120, 30 };
+            Carriers.AccentSlot = 0;
             Shafts.Accent = new byte[] { 150, 104, 60 };
+            Shafts.AccentSlot = 1;
             Drones.Accent = new byte[] { 40, 178, 190 };
+            Drones.AccentSlot = 2;
             Map.Accent = new byte[] { 40, 200, 120 };
+            Map.AccentSlot = 3;
             Plans.Accent = new byte[] { 90, 140, 214 };
+            Plans.AccentSlot = 4;
             Surveys.Accent = new byte[] { 164, 112, 204 };
+            Surveys.AccentSlot = 5;
             Surveys.CanMaximize = false;   // a fixed small list and report: a bigger window would only be a magnifier
             Carriers.RealMax = true;       // maximized: a live column (supplies, route) beside the panel
             Carriers.Relayout = CarriersApp.Relayout;

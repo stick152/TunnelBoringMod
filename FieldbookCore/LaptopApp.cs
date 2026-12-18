@@ -67,6 +67,16 @@ namespace FieldbookCore
         /// <summary>The app's accent colour (r, g, b), shown as a stripe on the title bar and under its taskbar button; null for none.</summary>
         public byte[] Accent { get; set; }
 
+        /// <summary>Which of the palette's eight app colours this app takes when the colour blind setting is on (see <see cref="Palette.App"/>); -1 keeps <see cref="Accent"/>.</summary>
+        public int AccentSlot { get; set; } = -1;
+
+        /// <summary>The accent in use right now: the colour blind palette's when it is on, else <see cref="Accent"/>; null for none.</summary>
+        public byte[] AccentNow()
+        {
+            var p = Palette.App(AccentSlot);
+            return p != null ? new[] { (byte)p[0], (byte)p[1], (byte)p[2] } : Accent;
+        }
+
         public string WindowName { get; set; }
 
         /// <summary>The window group that opens <see cref="WindowName"/>; the laptop opens it with the laptop and closes it with it.</summary>

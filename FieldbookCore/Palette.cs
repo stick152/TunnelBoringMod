@@ -56,6 +56,22 @@ namespace FieldbookCore
             new[] { new[] { 255, 230, 60 }, new[] { 200, 100, 255 }, new[] { 60, 120, 255 }, new[] { 235, 235, 235 } },
         };
 
+        /// <summary>Eight app accents (taskbar underline, title stripe, Everything kind words): Carriers, Shafts, Drones, Map, Projects, Surveys, Settings, Everything.</summary>
+        public const int AppSlots = 8;
+
+        private static readonly int[][][] Apps =
+        {
+            null,
+            new[] { new[] { 213, 94, 0 }, new[] { 240, 228, 66 }, new[] { 150, 215, 255 }, new[] { 0, 158, 115 }, new[] { 60, 130, 220 }, new[] { 204, 121, 167 }, new[] { 205, 205, 205 }, new[] { 110, 110, 120 } },
+            new[] { new[] { 255, 80, 80 }, new[] { 255, 150, 40 }, new[] { 150, 255, 150 }, new[] { 0, 160, 70 }, new[] { 255, 130, 200 }, new[] { 235, 235, 235 }, new[] { 130, 130, 145 }, new[] { 160, 60, 110 } },
+        };
+
+        /// <summary>The accent colour for app slot <paramref name="slot"/> (0 to 7), or null when the palette is off (the app's own colour stays).</summary>
+        public static int[] App(int slot)
+        {
+            return Active && slot >= 0 && slot < AppSlots ? Apps[Mode][slot] : null;
+        }
+
         /// <summary>Ore colour for ore kind <paramref name="kind"/> (0 to 5), or null when the palette is off.</summary>
         public static int[] Ore(int kind)
         {
