@@ -1715,34 +1715,11 @@ namespace TunnelBoringMod
             }
 
             // Ladders are needed by every shaft, so the rig must hold them (or wood for them) before it starts, rather than idle at the surface until it runs out.
-            if (digger.bag != null)
+            var supply = SupplyProblem(world, digger, program, refit ? found : null);
+            if (supply != null)
             {
-                var seg0 = program.Segments[0];
-                var needLadders = seg0.Length > 0 ? seg0.Length : 1;
-                if (refit)
-                {
-                    needLadders = Math.Max(0, needLadders - found.Depth); // the existing ladder covers the dug part
-                }
-
-                var haveLadders = LaddersIn(digger.bag);
-                var needPipe = RigPipe.Needed(seg0.Length);
-                var havePipe = RigPipe.Held(digger.bag);
-                var lacks = new List<string>();
-                if (haveLadders < needLadders)
-                {
-                    lacks.Add(haveLadders + " of the " + needLadders + " ladders (a ladder item, " + LadderWoodCost + " wood or " + LadderIronCost + " forged iron each)");
-                }
-
-                if (havePipe < needPipe)
-                {
-                    lacks.Add(havePipe + " of the " + needPipe + " lengths of metal pipe");
-                }
-
-                if (lacks.Count > 0)
-                {
-                    Notify(ownerEntityId, "The digger's storage holds " + string.Join(" and ", lacks.ToArray()) + " this shaft needs. Open its Storage and add them.");
-                    return;
-                }
+                Notify(ownerEntityId, supply);
+                return;
             }
 
             var job = new BoreJob
@@ -7888,6 +7865,51 @@ namespace TunnelBoringMod
         /// unknown need, so the lights only show empty or stocked. Hallway lining and door materials are not counted.
         /// </summary>
         /// <summary>Ladders this storage can supply: ladder items, plus wood at LadderWoodCost each and forged iron at LadderIronCost each.</summary>
+        /// <summary>
+        /// A rig's Start check for ladders and drill pipe: null when its storage holds what the shaft needs, else a sentence naming the shortfall (the host refuses to start on it, the panel greys START on it).
+        /// <paramref name="refitFound"/> is the shaft being refitted, whose ladder covers the dug part; null scans for one only when the ladders fall short.
+        /// </summary>
+        internal static string SupplyProblem(World world, EntityShaftDigger digger, BoreProgram program, ShaftInfo refitFound)
+        {
+            if (digger == null || digger.bag == null || program == null || program.Segments.Count == 0)
+            {
+                return null;
+            }
+
+            var seg0 = program.Segments[0];
+            var fullLadders = seg0.Length > 0 ? seg0.Length : 1;
+            var needLadders = fullLadders;
+            var haveLadders = LaddersIn(digger.bag);
+            if (refitFound == null && haveLadders < fullLadders && world != null)
+            {
+                var f = ShaftScan.FindNow(world, ShaftAim(digger.position, digger.rotation.y));
+                if (f != null && f.Off <= ShaftScan.SnapReach && !f.HasLid && f.Face >= 0)
+                {
+                    refitFound = f;
+                }
+            }
+
+            if (refitFound != null)
+            {
+                needLadders = Math.Max(0, needLadders - refitFound.Depth); // the existing ladder covers the dug part
+            }
+
+            var needPipe = RigPipe.Needed(seg0.Length);
+            var havePipe = RigPipe.Held(digger.bag);
+            var lacks = new List<string>();
+            if (haveLadders < needLadders)
+            {
+                lacks.Add(haveLadders + " of the " + needLadders + " ladders (a ladder item, " + LadderWoodCost + " wood or " + LadderIronCost + " forged iron each)");
+            }
+
+            if (havePipe < needPipe)
+            {
+                lacks.Add(havePipe + " of the " + needPipe + " lengths of metal pipe");
+            }
+
+            return lacks.Count > 0 ? "The digger's storage holds " + string.Join(" and ", lacks.ToArray()) + " this shaft needs. Open its Storage and add them." : null;
+        }
+
         private static long LaddersIn(Bag bag)
         {
             var ladders = CountWithBundles(bag, ItemClass.GetItem("resourceWood")) / LadderWoodCost + CountWithBundles(bag, ItemClass.GetItem("resourceForgedIron")) / LadderIronCost;

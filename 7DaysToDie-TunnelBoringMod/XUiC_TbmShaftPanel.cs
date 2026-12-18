@@ -974,7 +974,7 @@ namespace TunnelBoringMod
             });
         }
 
-        /// <summary>Why START would be refused (the plan does not parse), or "" when it would go ahead.</summary>
+        /// <summary>Why START would be refused (the plan does not parse, or the storage lacks ladders or pipe), or "" when it would go ahead.</summary>
         private string StartBlockReason()
         {
             if (digger == null || digger.Spawned)
@@ -984,7 +984,19 @@ namespace TunnelBoringMod
 
             BoreProgram parsed;
             string error;
-            return BoreProgram.TryParse(ProgramText(), out parsed, out error) ? "" : "Invalid: " + error;
+            if (!BoreProgram.TryParse(ProgramText(), out parsed, out error))
+            {
+                return "Invalid: " + error;
+            }
+
+            // Only an idle rig can start; a running one is past this check (and its own ladders are already taken out of storage).
+            var world = GameManager.Instance?.World;
+            if (world == null || digger.EntityId == 0 || BoringJobs.RigButton(digger.Pos, digger.EntityId) != 0)
+            {
+                return "";
+            }
+
+            return BoringJobs.SupplyProblem(world, world.GetEntity(digger.EntityId) as EntityShaftDigger, parsed, null) ?? "";
         }
 
         /// <summary>True when the laptop has no radio link to this digger (the digger's own terminal never needs one).</summary>
