@@ -28,7 +28,6 @@ namespace Fieldbook
         private readonly XUiView[] ctxHit = new XUiView[3];
         private readonly XUiView[] ctxLabelView = new XUiView[3];
         private XUiView ctxRect, ctxBg;
-        private XUiV_Label snapLabel;
         private int dragApp = -1;
         private Vector2 dragMouse;
         private int dragX, dragY;
@@ -119,10 +118,10 @@ namespace Fieldbook
                 }
             }
 
-            for (var k = 0; k < FbSlots.Max + 2; k++)
+            for (var k = 0; k < FbSlots.Max + 1; k++)
             {
                 var row = k;
-                var hit = LaptopFind.Get(root, k < FbSlots.Max ? "hitSm" + k : k == FbSlots.Max ? "hitSmSnap" : "hitSmOff");
+                var hit = LaptopFind.Get(root, k < FbSlots.Max ? "hitSm" + k : "hitSmOff");
                 if (hit == null)
                 {
                     continue;
@@ -133,18 +132,10 @@ namespace Fieldbook
                 {
                     if (row < FbSlots.Max)
                     {
-                        if (row < LaptopDesktop.Count)
+                        if (row < LaptopLayout.StartRowCount)
                         {
                             CloseMenus();
-                            open(row);
-                        }
-                    }
-                    else if (row == FbSlots.Max)
-                    {
-                        LaptopDesktop.Snap = !LaptopDesktop.Snap;
-                        if (LaptopDesktop.Snap)
-                        {
-                            LaptopDesktop.SnapAll();
+                            open(LaptopLayout.StartRows[row]);
                         }
                     }
                     else
@@ -155,14 +146,17 @@ namespace Fieldbook
 
                     refresh();
                 };
-                if (row < Math.Min(LaptopDesktop.Count, FbSlots.Max))
+                if (row < FbSlots.Max)
                 {
-                    hit.OnRightPress += (_, b) => ShowCtx(3, row);
+                    hit.OnRightPress += (_, b) =>
+                    {
+                        if (row < LaptopLayout.StartRowCount)
+                        {
+                            ShowCtx(3, LaptopLayout.StartRows[row]);
+                        }
+                    };
                 }
             }
-
-            var snap = LaptopFind.Get(root, "lblSmSnap");
-            snapLabel = snap != null ? snap.ViewComponent as XUiV_Label : null;
 
             var ctx = LaptopFind.Get(root, "grpCtx");
             ctxRect = ctx != null ? ctx.ViewComponent : null;
@@ -442,11 +436,6 @@ namespace Fieldbook
 
                 icon[i].IsVisible = !LaptopDesktop.Off && LaptopDesktop.Shown[i] && FbSoftware.Has(Laptop.All[i]);
                 icon[i].Position = new Vector2i(LaptopDesktop.X[i] + LaptopLayout.ShiftX, LaptopDesktop.Y[i] + LaptopLayout.ShiftY);
-            }
-
-            if (snapLabel != null)
-            {
-                snapLabel.Text = "Snap icons to grid: " + (LaptopDesktop.Snap ? "ON" : "OFF");
             }
         }
     }

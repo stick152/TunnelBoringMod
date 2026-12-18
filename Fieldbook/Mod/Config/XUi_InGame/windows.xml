@@ -70,36 +70,34 @@
 		</window>
 		<window name="windowFbLaptopTop" width="720" height="606" pos="-360, 300" controller="Fieldbook.FbLaptopTop, Fieldbook" anchor="Center" depth="40" cursor_area="true">
 			<rect name="grpStart" depth="400" pos="-26,-175" width="240" height="444" visible="{tbmmenu}">
-				<sprite globalopacitymod="0" depth="11" pos="0,0" width="240" height="444" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
-				<label name="lblSm0" depth="12" pos="14,-8" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap0}" />
+				<sprite globalopacitymod="0" name="bgSm" depth="11" pos="0,0" width="240" height="444" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
+				<label name="lblSm0" depth="12" pos="14,-8" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm0" depth="13" pos="4,-6" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm1" depth="12" pos="14,-38" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap1}" />
+				<label name="lblSm1" depth="12" pos="14,-38" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm1" depth="13" pos="4,-36" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm2" depth="12" pos="14,-68" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap2}" />
+				<label name="lblSm2" depth="12" pos="14,-68" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm2" depth="13" pos="4,-66" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm3" depth="12" pos="14,-98" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap3}" />
+				<label name="lblSm3" depth="12" pos="14,-98" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm3" depth="13" pos="4,-96" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm4" depth="12" pos="14,-128" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap4}" />
+				<label name="lblSm4" depth="12" pos="14,-128" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm4" depth="13" pos="4,-126" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm5" depth="12" pos="14,-158" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap5}" />
+				<label name="lblSm5" depth="12" pos="14,-158" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm5" depth="13" pos="4,-156" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm6" depth="12" pos="14,-188" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap6}" />
+				<label name="lblSm6" depth="12" pos="14,-188" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm6" depth="13" pos="4,-186" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm7" depth="12" pos="14,-218" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap7}" />
+				<label name="lblSm7" depth="12" pos="14,-218" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm7" depth="13" pos="4,-216" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm8" depth="12" pos="14,-248" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap8}" />
+				<label name="lblSm8" depth="12" pos="14,-248" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm8" depth="13" pos="4,-246" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm9" depth="12" pos="14,-278" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap9}" />
+				<label name="lblSm9" depth="12" pos="14,-278" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm9" depth="13" pos="4,-276" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm10" depth="12" pos="14,-308" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap10}" />
+				<label name="lblSm10" depth="12" pos="14,-308" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm10" depth="13" pos="4,-306" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSm11" depth="12" pos="14,-338" width="216" height="26" font_size="20" color="255,255,255,255" text="{tbmcap11}" />
+				<label name="lblSm11" depth="12" pos="14,-338" width="216" height="26" font_size="20" color="255,255,255,255" text=" " />
 				<sprite globalopacitymod="0" name="hitSm11" depth="13" pos="4,-336" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<label name="lblSmSnap" depth="12" pos="14,-368" width="216" height="26" font_size="20" color="255,255,255,255" text="Snap icons to grid" />
-				<sprite globalopacitymod="0" name="hitSmSnap" depth="13" pos="4,-366" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 				<label name="lblSmOff" depth="12" pos="14,-398" width="216" height="26" font_size="20" color="255,255,255,255" text="SHUT DOWN" />
 				<sprite globalopacitymod="0" name="hitSmOff" depth="13" pos="4,-396" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
-				<sprite globalopacitymod="0" depth="12" pos="8,-360" width="224" height="2" sprite="menu_empty" color="255,255,255,70" type="sliced" />
+				<sprite globalopacitymod="0" name="divSm" depth="12" pos="8,-360" width="224" height="2" sprite="menu_empty" color="255,255,255,70" type="sliced" />
 			</rect>
 			<rect name="grpCtx" depth="400" pos="0,0" width="190" height="100" visible="{tbmctx}">
 				<sprite globalopacitymod="0" name="ctxBg" depth="15" pos="0,0" width="190" height="100" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />

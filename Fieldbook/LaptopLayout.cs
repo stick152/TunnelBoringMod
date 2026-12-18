@@ -86,6 +86,7 @@ namespace Fieldbook
         /// <summary>Puts the desktop, taskbar, menus and grid where the settings say; cheap when nothing has changed.</summary>
         public static void Apply(XUiController root)
         {
+            ApplyStartMenu(root);
             var s = ((((((DeskX * 31 + DeskY) * 31 + DeskW) * 31 + DeskH) * 31 + BarX) * 31 + BarY) * 31 + BarW) * 31 + BarH;
             if (s == sig)
             {
@@ -117,7 +118,6 @@ namespace Fieldbook
             }
 
             Place(root, "grpDev", BarX + BarW - 380, BarY + 204, 380, 204);
-            Place(root, "grpStart", BarX, BarY + 444, 240, 444);
             Place(root, "grpCal", BarX + BarW - 254, BarY + 232, 254, 232);
             Place(root, "gridTex", LaptopDesktop.OriginX + ShiftX, LaptopDesktop.OriginY + ShiftY, LaptopDesktop.Cols * LaptopDesktop.CellW, LaptopDesktop.Rows * LaptopDesktop.CellH);
             var grid = LaptopFind.Get(root, "gridTex");
@@ -125,6 +125,88 @@ namespace Fieldbook
             if (view != null && view.Texture == null)
             {
                 view.Texture = GridTexture();
+            }
+        }
+
+
+        /// <summary>The start menu rows: the app each row opens, packed from the top (an app this laptop lacks takes no row).</summary>
+        public static readonly int[] StartRows = new int[FbSlots.Max];
+        public static int StartRowCount;
+        private static int startSig = int.MinValue;
+
+        /// <summary>Packs the start menu: one row per app on this laptop, then a rule and SHUT DOWN; rows, text and panel scale with the Window size setting; the panel follows the window solidity.</summary>
+        private static void ApplyStartMenu(XUiController root)
+        {
+            var sg = (BarX * 31 + BarY) * 31 + LaptopWindows.SizeStep;
+            sg = (sg * 31 + LaptopDesktop.WinAlpha) * 31 + LaptopDesktop.Count;
+            for (var i = 0; i < Math.Min(LaptopDesktop.Count, FbSlots.Max); i++)
+            {
+                sg = sg * 31 + (FbSoftware.Has(Laptop.All[i]) ? 1 : 0);
+            }
+
+            if (sg == startSig)
+            {
+                return;
+            }
+
+            startSig = sg;
+            StartRowCount = 0;
+            for (var i = 0; i < Math.Min(LaptopDesktop.Count, FbSlots.Max); i++)
+            {
+                if (FbSoftware.Has(Laptop.All[i]))
+                {
+                    StartRows[StartRowCount++] = i;
+                }
+            }
+
+            var k = LaptopWindows.SizeMult[Math.Max(0, Math.Min(LaptopWindows.SizeStep, LaptopWindows.SizeMult.Length - 1))];
+            int pitch = Mathf.RoundToInt(30 * k), font = Mathf.RoundToInt(20 * k), w = Mathf.RoundToInt(240 * k), pad = Mathf.RoundToInt(6 * k);
+            var h = pad + StartRowCount * pitch + pad + 2 + pad + pitch + pad;
+            Place(root, "grpStart", BarX, BarY + h, w, h);
+            var bg = LaptopFind.Get(root, "bgSm");
+            var bgSp = bg != null ? bg.ViewComponent as XUiV_Sprite : null;
+            if (bgSp != null)
+            {
+                bgSp.Position = new Vector2i(0, 0);
+                bgSp.Size = new Vector2i(w, h);
+                bgSp.Color = new Color(10 / 255f, 35 / 255f, 80 / 255f, LaptopDesktop.WinAlpha / 10f);
+            }
+
+            for (var r = 0; r < FbSlots.Max + 1; r++)
+            {
+                var off = r == FbSlots.Max;
+                var y = off ? pad + StartRowCount * pitch + pad + 2 + pad : pad + r * pitch;
+                var lbl = LaptopFind.Get(root, off ? "lblSmOff" : "lblSm" + r);
+                var hit = LaptopFind.Get(root, off ? "hitSmOff" : "hitSm" + r);
+                var show = off || r < StartRowCount;
+                var lv = lbl != null ? lbl.ViewComponent as XUiV_Label : null;
+                if (lv != null)
+                {
+                    lv.IsVisible = show;
+                    lv.Position = new Vector2i(pad * 2, -(y + 2));
+                    lv.Size = new Vector2i(w - pad * 4, pitch - 4);
+                    lv.FontSize = font;
+                    var text = off ? "SHUT DOWN" : r < StartRowCount ? Laptop.All[StartRows[r]].Caption : " ";
+                    if (lv.Text != text)
+                    {
+                        lv.Text = text;
+                    }
+                }
+
+                var hv = hit != null ? hit.ViewComponent : null;
+                if (hv != null)
+                {
+                    hv.IsVisible = show;
+                    hv.Position = new Vector2i(pad, -y);
+                    hv.Size = new Vector2i(w - pad * 2, pitch - 2);
+                }
+            }
+
+            var div = LaptopFind.Get(root, "divSm");
+            if (div != null && div.ViewComponent != null)
+            {
+                div.ViewComponent.Position = new Vector2i(pad, -(pad + StartRowCount * pitch + pad));
+                div.ViewComponent.Size = new Vector2i(w - pad * 2, 2);
             }
         }
 
