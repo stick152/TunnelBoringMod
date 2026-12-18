@@ -2602,7 +2602,7 @@ namespace TunnelBoringMod
                     {
                         if ((k / 2) % 2 == 0)
                         {
-                            Line((float)other.Shown[k - 1].X + 0.5f, (float)other.Shown[k - 1].Z + 0.5f, (float)other.Shown[k].X + 0.5f, (float)other.Shown[k].Z + 0.5f, ox, oz, faint, 0);
+                            Line((float)other.Shown[k - 1].X + 0.5f, (float)other.Shown[k - 1].Z + 0.5f, (float)other.Shown[k].X + 0.5f, (float)other.Shown[k].Z + 0.5f, ox, oz, faint, 1);
                         }
                     }
                 }
@@ -2719,7 +2719,7 @@ namespace TunnelBoringMod
                     {
                         if ((oat++ / 2) % 3 == 0)
                         {
-                            Line(from.x + 0.5f, from.z + 0.5f, c.x + 0.5f, c.z + 0.5f, ox, oz, faint, 0);
+                            Line(from.x + 0.5f, from.z + 0.5f, c.x + 0.5f, c.z + 0.5f, ox, oz, faint, 1);
                         }
 
                         from = c;
@@ -2733,15 +2733,20 @@ namespace TunnelBoringMod
 
                 var ghost = RoutePreview.Proposal ? RoutePreview.ColorOf(RoutePreview.ActiveName) : new Color32(120, 230, 255, 255);
                 var last = RoutePreview.Start;
-                var at = 0;
-                foreach (var c in RoutePreview.Cells)
+                for (var pass = 0; pass < 2; pass++)
                 {
-                    if ((at++ / 4) % 2 == 0)
+                    // thick, with a dark edge under the colour so it reads on the green map: the edge pass first, then the colour over it
+                    last = RoutePreview.Start;
+                    var at = 0;
+                    foreach (var c in RoutePreview.Cells)
                     {
-                        Line(last.x + 0.5f, last.z + 0.5f, c.x + 0.5f, c.z + 0.5f, ox, oz, ghost, 0);
-                    }
+                        if ((at++ / 4) % 2 == 0)
+                        {
+                            Line(last.x + 0.5f, last.z + 0.5f, c.x + 0.5f, c.z + 0.5f, ox, oz, pass == 0 ? new Color32(8, 14, 10, 255) : ghost, pass == 0 ? 2 : 1);
+                        }
 
-                    last = c;
+                        last = c;
+                    }
                 }
 
                 foreach (var n in RoutePreview.Nodes)
