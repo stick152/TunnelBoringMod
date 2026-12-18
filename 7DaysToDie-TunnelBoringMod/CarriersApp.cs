@@ -68,6 +68,9 @@ namespace TunnelBoringMod
                 carPanel.SetWide(drop > 0, drop); // the lists grow with any extra height, the live column needs width too
             }
 
+            wideDrop = drop;
+            GrowList();
+
             live.ViewComponent.IsVisible = on;
             if (!on)
             {
@@ -85,7 +88,28 @@ namespace TunnelBoringMod
                 }
             }
 
-            foreach (var id in new[] { "lblLiveTally", "lblLiveQueue", "lblLiveRow0", "lblLiveRow1", "lblLiveRow2", "lblLiveRow3", "lblLiveRow4", "lblLiveRow5", "lblLiveHist0", "lblLiveHist1", "lblLiveHist2" })
+            // the route mirror takes the height the rows below it can spare: 6 rows at least, up to 16; the queue line and RECENT WORK move down with it
+            var mirror = Mathf.Max(6, Mathf.Min(16, (colH - 616) / 26));
+            if (carPanel != null)
+            {
+                carPanel.SetMirrorRows(mirror);
+            }
+
+            var down = (mirror - 6) * 26;
+            Place("lblLiveQueue", 10, -(492 + down));
+            Place("lblLiveRecent", 10, -(600 + down));
+            for (var i = 0; i < 3; i++)
+            {
+                Place("lblLiveHist" + i, 10, -(632 + 46 * i + down));
+            }
+
+            var ids = new List<string> { "lblLiveTally", "lblLiveQueue", "lblLiveHist0", "lblLiveHist1", "lblLiveHist2" };
+            for (var i = 0; i < 16; i++)
+            {
+                ids.Add("lblLiveRow" + i);
+            }
+
+            foreach (var id in ids)
             {
                 var v = host.Controller.GetChildById(id);
                 if (v != null && v.ViewComponent != null)
@@ -93,6 +117,43 @@ namespace TunnelBoringMod
                     v.ViewComponent.Size = new Vector2i(colW - 20, v.ViewComponent.Size.y);
                 }
             }
+        }
+
+        private const int BaseRows = 7; // 7 rows end above the arrows; the 8th overlapped them
+        private int wideDrop, listN = BaseRows;
+
+        private void Place(string id, int x, int y)
+        {
+            var v = host.Controller.GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Position = new Vector2i(x, y);
+            }
+        }
+
+        /// <summary>The carrier list shows more rows with the extra height of a maximized window (up to 16); the arrows and the lines under it move down.</summary>
+        private void GrowList()
+        {
+            if (carRows == null)
+            {
+                return;
+            }
+
+            var want = wideDrop > 0 ? Mathf.Max(BaseRows, Mathf.Min(Mathf.Min(16, BaseRows + wideDrop / 62), Carriers().Count)) : BaseRows;
+            if (want == listN)
+            {
+                return;
+            }
+
+            listN = want;
+            carRows.SetRows(listN);
+            var extra = (listN - BaseRows) * 62;
+            Place("btnRowUp1", 14, -(482 + extra));
+            Place("btnRowDn1", 120, -(482 + extra));
+            Place("lblRange1", 14, -(520 + extra));
+            Place("lblText1", 14, -(544 + extra));
+            carRows.Refresh();
+            host.RefreshBindings();
         }
 
         /// <summary>The window has been built (the rows exist).</summary>
@@ -112,7 +173,7 @@ namespace TunnelBoringMod
         {
             base.Init(laptop);
             host.Setting("cbxAway", OnOff, () => BoringJobs.KeepRunningAway ? 1 : 0, v => BoringJobs.KeepRunningAway = v != 0);
-            carRows = new RowList(host.Controller, 1, 8, CarrierRows, () => Sel, n => Sel = n);
+            carRows = new RowList(host.Controller, 1, BaseRows, CarrierRows, () => Sel, n => Sel = n);
             carRows.Wire(host.Controller, () => { carRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             carRows.Refresh();
             carPanel = host.Controller.GetChildById("pnlCarrier") as XUiC_TbmWindow;
@@ -121,6 +182,7 @@ namespace TunnelBoringMod
 
         public override void Refresh()
         {
+            GrowList();
             carRows.Refresh();
         }
 

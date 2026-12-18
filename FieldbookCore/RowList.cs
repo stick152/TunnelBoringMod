@@ -34,6 +34,9 @@ namespace FieldbookCore
         /// <summary>How many rows show at once (an owner may grow or shrink it; the XML needs that many row elements, at most 10).</summary>
         public int Rows { get; private set; }
 
+        /// <summary>A mirror of this list elsewhere (kind <c>q</c>) shows only this many rows: its room is smaller than the list's.</summary>
+        public int Cap = int.MaxValue;
+
         public void SetRows(int rows)
         {
             Rows = Math.Max(1, Math.Min(36, rows));
@@ -288,7 +291,7 @@ namespace FieldbookCore
             var kind = name[4];
             var id = FromKey(name[5]);
             var i = FromKey(name[6]);
-            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l' && kind != 'm') || id < 0 || id >= lists.Length || i < 0)
+            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l' && kind != 'm' && kind != 'q') || id < 0 || id >= lists.Length || i < 0)
             {
                 return false;
             }
@@ -300,6 +303,9 @@ namespace FieldbookCore
             {
                 case 's':
                     value = has ? "true" : "false";
+                    break;
+                case 'q':
+                    value = has && i < l.Cap ? "true" : "false";
                     break;
                 case 't':
                     value = has ? l.data[at].Text : "";

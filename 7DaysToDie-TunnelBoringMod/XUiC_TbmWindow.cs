@@ -618,6 +618,15 @@ namespace TunnelBoringMod
             wideDrop = drop;
         }
 
+        /// <summary>The live column's mirror of the route shows this many rows.</summary>
+        public void SetMirrorRows(int n)
+        {
+            if (routeRows != null)
+            {
+                routeRows.Cap = n;
+            }
+        }
+
         private void Place(string id, int x, int y)
         {
             var v = GetChildById(id);
