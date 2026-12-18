@@ -179,9 +179,84 @@ namespace TunnelBoringMod
                 return true;
             }
 
+            if (name.StartsWith("tbmsv", System.StringComparison.Ordinal))
+            {
+                return SpecBinding(name, ref value);
+            }
+
             if (name == "tbmore")
             {
                 value = "ORE: " + Survey.OreFilterName();
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>The plan the report is about: the one being flown, else the one chosen.</summary>
+        private static Plan ReportPlan()
+        {
+            var plan = SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId) : ProjectRecords.ActivePlan;
+            return plan != null && plan.Surveyable ? plan : null;
+        }
+
+        private static List<SpecItem> SpecOf(Plan plan)
+        {
+            double basic, deep;
+            Survey.Fractions(plan, out basic, out deep);
+            return SurveySpec.For(plan.IsSite ? "site" : plan.Kind, basic, deep, plan.Purpose);
+        }
+
+        private static string Rgb(Tone t, string off)
+        {
+            return Palette.Rgba(t, off);
+        }
+
+        /// <summary>The requirement report: a headline (the verdict) and a bar per requirement. tbmsvrep (shown), tbmsvhead, tbmsvl/f/p/c0..1 (label, fill, percent, colour), tbmsvprimary (SURVEY AGAIN is what to do next).</summary>
+        private static bool SpecBinding(string name, ref string value)
+        {
+            var plan = ReportPlan();
+            var items = plan != null ? SpecOf(plan) : null;
+            if (name == "tbmsvrep")
+            {
+                value = items != null ? "true" : "false";
+                return true;
+            }
+
+            if (name == "tbmsvprimary")
+            {
+                value = items != null && !SurveySpec.Ready(items) && !PlanActions.FlyingFor(plan) ? "true" : "false";
+                return true;
+            }
+
+            if (name == "tbmsvhead")
+            {
+                value = items == null ? ""
+                    : SurveySpec.Ready(items) ? "[" + Palette.Tag(Tone.Good, "50e050") + "]Ready to build[-]"
+                    : "[" + Palette.Tag(Tone.Warn, "ffc828") + "]Survey more before building[-]";
+                return true;
+            }
+
+            if (name.Length == 7 && (name[5] == 'l' || name[5] == 'f' || name[5] == 'p' || name[5] == 'c') && (name[6] == '0' || name[6] == '1'))
+            {
+                var i = name[6] - '0';
+                var item = items != null && i < items.Count ? items[i] : null;
+                switch (name[5])
+                {
+                    case 'l':
+                        value = item == null ? "" : item.Label + (item.Required ? "" : " (optional)");
+                        break;
+                    case 'f':
+                        value = item == null ? "0" : System.Math.Max(0, System.Math.Min(1, item.Have)).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                        break;
+                    case 'p':
+                        value = item == null ? "" : System.Math.Floor(100 * item.Have + 1e-9) + "%";
+                        break;
+                    default:
+                        value = item == null ? "0,0,0,0" : item.Met ? Rgb(Tone.Good, "60,230,140,255") : item.Required ? Rgb(Tone.Warn, "255,200,40,255") : "150,144,130,255";
+                        break;
+                }
+
                 return true;
             }
 
@@ -227,8 +302,7 @@ namespace TunnelBoringMod
             var card = MapShared.SurveyCardText();
             if (card.Length == 0)
             {
-                var none = MapShared.SurveyChecklistText(ProjectRecords.ActivePlan);
-                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY." + (none.Length > 0 ? "\n\n" + none : "");
+                return "No survey for this plan.\n\nPlan a route on the map and choose SURVEY.";
             }
 
             // the window is short: the three heading lines stay, the counts go two to a line (the ORE button names the filter)
@@ -251,8 +325,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var check = MapShared.SurveyChecklistText(SurveyFlight.Flying ? ProjectRecords.Plans.Find(p => p.Id == Survey.PlanId) : ProjectRecords.ActivePlan);
-            return sb.ToString().TrimEnd('\n') + (check.Length > 0 ? "\n\n" + check : "");
+            return sb.ToString().TrimEnd('\n');
         }
     }
 }

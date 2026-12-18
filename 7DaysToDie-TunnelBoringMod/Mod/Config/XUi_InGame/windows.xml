@@ -422,10 +422,22 @@
 					<simplebutton name="btnRowDn3" depth="3" pos="664,-108" width="32" height="82" caption="v" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
 				<label depth="3" pos="24,-194" width="400" height="24" font_size="16" color="150,144,130,255" text="{tbmrange3}" visible="{tbmpage}" />
-				<label depth="3" name="lblText3" pos="24,-272" width="672" height="236" font_size="18" text="{tbmtext}" visible="{tbmpage}" />
+				<label depth="3" name="lblText3" pos="24,-272" width="672" height="126" font_size="18" text="{tbmtext}" visible="{tbmpage}" />
+				<rect name="grpSvRep" depth="3" pos="24,-404" width="672" height="96" visible="{tbmsvrep}">
+					<label depth="4" pos="0,0" width="672" height="30" font_size="24" text="{tbmsvhead}" />
+					<label depth="4" pos="0,-34" width="330" height="26" font_size="17" text="{tbmsvl0}" />
+					<sprite depth="4" pos="340,-39" width="240" height="14" sprite="menu_empty" color="25,23,20,255" type="sliced" globalopacitymod="0" />
+					<sprite depth="5" pos="340,-39" width="240" height="14" sprite="menu_empty" color="{tbmsvc0}" type="filled" fill="{tbmsvf0}" filldirection="horizontal" fillspritepad="true" globalopacitymod="0" />
+					<label depth="4" pos="590,-34" width="82" height="26" font_size="17" text="{tbmsvp0}" />
+					<label depth="4" pos="0,-64" width="330" height="26" font_size="17" text="{tbmsvl1}" />
+					<sprite depth="4" pos="340,-69" width="240" height="14" sprite="menu_empty" color="25,23,20,255" type="sliced" globalopacitymod="0" />
+					<sprite depth="5" pos="340,-69" width="240" height="14" sprite="menu_empty" color="{tbmsvc1}" type="filled" fill="{tbmsvf1}" filldirection="horizontal" fillspritepad="true" globalopacitymod="0" />
+					<label depth="4" pos="590,-64" width="82" height="26" font_size="17" text="{tbmsvp1}" />
+				</rect>
 				<rect name="grpSurvey" depth="3" pos="24,-222" width="672" height="40" visible="{tbmpage}">
 					<simplebutton name="btnOre" depth="4" pos="0,0" width="162" height="40" caption="ORE: ALL" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnSurveyAgain" depth="4" pos="170,0" width="162" height="40" caption="SURVEY AGAIN" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="6" pos="170,0" width="162" height="40" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmsvprimary}" />
 					<simplebutton name="btnSurveyDelete" depth="4" pos="340,0" width="162" height="40" caption="DELETE SURVEY" font_size="18" defaultcolor="160,54,38,255" hovercolor="192,88,62,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnSurveyMap" depth="4" pos="510,0" width="162" height="40" caption="MAP" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
