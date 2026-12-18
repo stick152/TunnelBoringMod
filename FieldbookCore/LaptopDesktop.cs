@@ -38,6 +38,10 @@ namespace FieldbookCore
 
         /// <summary>The start menu is dropped down.</summary>
         public static bool StartOpen;
+        /// <summary>The power menu (RESTART, SHUT DOWN, and in dev mode SHUT DOWN GAME) is open beside the start menu's SHUT DOWN row.</summary>
+        public static bool PowerOpen;
+        /// <summary>Time.unscaledTime at which a restart switches the screen back on; 0 when none is under way.</summary>
+        public static float RestartAt;
         /// <summary>A context menu is showing: 0 none, 1 an icon on the desktop, 2 the empty desktop, 3 an app in the start menu.</summary>
         public static int CtxKind;
         public static int CtxApp;

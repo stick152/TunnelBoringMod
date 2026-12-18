@@ -77,6 +77,12 @@ namespace Fieldbook
                 case "tbmmenu":
                     value = LaptopDesktop.StartOpen ? "true" : "false";
                     return true;
+                case "tbmpwr":
+                    value = LaptopDesktop.StartOpen && LaptopDesktop.PowerOpen ? "true" : "false";
+                    return true;
+                case "tbmpwrdev":
+                    value = GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled) ? "true" : "false"; // dev mode, the same test as the terminal map's teleport item
+                    return true;
                 case "tbmctx":
                     value = LaptopDesktop.CtxKind != 0 ? "true" : "false";
                     return true;

@@ -19,6 +19,7 @@ namespace Fieldbook
         private readonly XUiController root;
         private readonly XUi xui;
         private readonly Action<int> open;
+        private const float RestartSeconds = 2f;   // the screen stays dark this long on a restart
         private readonly Action shutdown;
         private readonly Action refresh;
         private readonly XUiController back;
@@ -118,6 +119,42 @@ namespace Fieldbook
                 }
             }
 
+            // the power menu beside the start menu's SHUT DOWN row: 0 RESTART, 1 SHUT DOWN, 2 SHUT DOWN GAME (dev mode only)
+            for (var k = 0; k < 3; k++)
+            {
+                var pick = k;
+                var hit = LaptopFind.Get(root, "hitPw" + k);
+                if (hit == null)
+                {
+                    continue;
+                }
+
+                Highlight(hit);
+                hit.OnPress += (_, b) =>
+                {
+                    if (pick == 2 && !GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled))
+                    {
+                        return; // the row is hidden outside dev mode
+                    }
+
+                    CloseMenus();
+                    if (pick == 2)
+                    {
+                        Log.Out("Shut down game chosen on the laptop (dev mode).");
+                        Application.Quit();
+                        return;
+                    }
+
+                    shutdown();
+                    if (pick == 0)
+                    {
+                        LaptopDesktop.RestartAt = Time.unscaledTime + RestartSeconds;
+                    }
+
+                    refresh();
+                };
+            }
+
             for (var k = 0; k < FbSlots.Max + 1; k++)
             {
                 var row = k;
@@ -140,8 +177,7 @@ namespace Fieldbook
                     }
                     else
                     {
-                        CloseMenus();
-                        shutdown();
+                        LaptopDesktop.PowerOpen = !LaptopDesktop.PowerOpen; // SHUT DOWN opens the power menu beside it
                     }
 
                     refresh();
@@ -193,6 +229,7 @@ namespace Fieldbook
         public void CloseMenus()
         {
             LaptopDesktop.StartOpen = false;
+            LaptopDesktop.PowerOpen = false;
             LaptopDesktop.CtxKind = 0;
         }
 
@@ -393,6 +430,17 @@ namespace Fieldbook
         /// <summary>Every frame while the desktop shows: carry a dragged icon, keep the icons where they belong.</summary>
         public void Update()
         {
+            if (LaptopDesktop.RestartAt > 0f && Time.unscaledTime >= LaptopDesktop.RestartAt)
+            {
+                LaptopDesktop.RestartAt = 0f;
+                if (LaptopDesktop.Off && LaptopPower.BootFault() == null)
+                {
+                    LaptopPower.ShutDown = false;
+                    LaptopDesktop.Off = false; // the restart is done: back on
+                    refresh();
+                }
+            }
+
             LaptopLayout.Apply(root);
             var deskSprite = back != null ? back.ViewComponent as XUiV_Sprite : null;
             if (deskSprite != null)

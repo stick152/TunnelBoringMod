@@ -139,6 +139,7 @@ namespace Fieldbook
         {
             var sg = (BarX * 31 + BarY) * 31 + LaptopWindows.SizeStep;
             sg = (sg * 31 + LaptopDesktop.WinAlpha) * 31 + LaptopDesktop.Count;
+            sg = sg * 31 + (GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled) ? 1 : 0); // dev mode adds a row to the power menu
             for (var i = 0; i < Math.Min(LaptopDesktop.Count, FbSlots.Max); i++)
             {
                 sg = sg * 31 + (FbSoftware.Has(Laptop.All[i]) ? 1 : 0);
@@ -199,6 +200,48 @@ namespace Fieldbook
                     hv.IsVisible = show;
                     hv.Position = new Vector2i(pad, -y);
                     hv.Size = new Vector2i(w - pad * 2, pitch - 2);
+                }
+            }
+
+            // the power menu beside the SHUT DOWN row, its bottom level with that row: RESTART, SHUT DOWN and, in dev mode, SHUT DOWN GAME
+            var rowsP = GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled) ? 3 : 2;
+            var offTop = pad + StartRowCount * pitch + pad + 2 + pad;
+            var pw = Mathf.RoundToInt(w * 1.05f);
+            var ph = pad * 2 + rowsP * pitch;
+            Place(root, "grpPwr", w, -(offTop + pitch - ph), pw, ph);
+            var pbg = LaptopFind.Get(root, "bgPw");
+            var pbgSp = pbg != null ? pbg.ViewComponent as XUiV_Sprite : null;
+            if (pbgSp != null)
+            {
+                pbgSp.Position = new Vector2i(0, 0);
+                pbgSp.Size = new Vector2i(pw, ph);
+                pbgSp.Color = new Color(10 / 255f, 35 / 255f, 80 / 255f, LaptopDesktop.WinAlpha / 10f);
+            }
+
+            var pwText = new[] { "RESTART", "SHUT DOWN", "SHUT DOWN GAME" };
+            for (var r = 0; r < 3; r++)
+            {
+                var plbl = LaptopFind.Get(root, "lblPw" + r);
+                var phit = LaptopFind.Get(root, "hitPw" + r);
+                var plv = plbl != null ? plbl.ViewComponent as XUiV_Label : null;
+                if (plv != null)
+                {
+                    plv.IsVisible = r < rowsP;
+                    plv.Position = new Vector2i(pad * 2, -(pad + r * pitch + 2));
+                    plv.Size = new Vector2i(pw - pad * 4, pitch - 4);
+                    plv.FontSize = font;
+                    if (plv.Text != pwText[r])
+                    {
+                        plv.Text = pwText[r];
+                    }
+                }
+
+                var phv = phit != null ? phit.ViewComponent : null;
+                if (phv != null)
+                {
+                    phv.IsVisible = r < rowsP;
+                    phv.Position = new Vector2i(pad, -(pad + r * pitch));
+                    phv.Size = new Vector2i(pw - pad * 2, pitch - 2);
                 }
             }
 

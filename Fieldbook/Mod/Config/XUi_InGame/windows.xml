@@ -97,6 +97,15 @@
 				<sprite globalopacitymod="0" name="hitSm11" depth="13" pos="4,-336" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 				<label name="lblSmOff" depth="12" pos="14,-398" width="216" height="26" font_size="20" color="255,255,255,255" text="SHUT DOWN" />
 				<sprite globalopacitymod="0" name="hitSmOff" depth="13" pos="4,-396" width="232" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+				<rect name="grpPwr" depth="14" pos="240,-300" width="220" height="102" visible="{tbmpwr}">
+					<sprite globalopacitymod="0" name="bgPw" depth="15" pos="0,0" width="220" height="102" sprite="menu_empty" color="10,35,80,250" type="sliced" on_press="true" />
+					<label name="lblPw0" depth="16" pos="14,-8" width="196" height="26" font_size="20" color="255,255,255,255" text=" " />
+					<sprite globalopacitymod="0" name="hitPw0" depth="17" pos="4,-6" width="212" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+					<label name="lblPw1" depth="16" pos="14,-38" width="196" height="26" font_size="20" color="255,255,255,255" text=" " />
+					<sprite globalopacitymod="0" name="hitPw1" depth="17" pos="4,-36" width="212" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+					<label name="lblPw2" depth="16" pos="14,-68" width="196" height="26" font_size="20" color="255,255,255,255" text=" " />
+					<sprite globalopacitymod="0" name="hitPw2" depth="17" pos="4,-66" width="212" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
+				</rect>
 				<sprite globalopacitymod="0" name="divSm" depth="12" pos="8,-360" width="224" height="2" sprite="menu_empty" color="255,255,255,70" type="sliced" />
 			</rect>
 			<rect name="grpCtx" depth="400" pos="0,0" width="190" height="100" visible="{tbmctx}">

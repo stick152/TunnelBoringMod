@@ -131,7 +131,7 @@ namespace Fieldbook
         /// <summary>The text on the dark screen: the reason it will not boot, or the invitation to switch it on.</summary>
         public static string OffText()
         {
-            return BootFault() ?? (ShutDown ? "Shut down when you were hit. Click to turn on" : "Click to turn on");
+            return BootFault() ?? (FieldbookCore.LaptopDesktop.RestartAt > 0f ? "Restarting..." : ShutDown ? "Shut down when you were hit. Click to turn on" : "Click to turn on");
         }
 
         /// <summary>Drains the battery while the screen is on, and shuts the laptop down when it is flat or gone. Called every frame the laptop window is open.</summary>
