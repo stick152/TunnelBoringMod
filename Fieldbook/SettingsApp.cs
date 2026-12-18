@@ -214,6 +214,7 @@ namespace Fieldbook
                 }
             });
             Segmented("winSize", 'W', 3, () => LaptopWindows.SizeStep, v => { LaptopWindows.SizeStep = v; LaptopWindows.RefitAll(); });
+            Segmented("tipTime", 'T', 5, () => LaptopDesktop.TipMode, v => LaptopDesktop.TipMode = v);
             Segmented("preview", 'P', 2, () => previewClosed ? 1 : 0, v => previewClosed = v != 0);
             setters.Remove("preview"); // a view choice, not a setting: Reset leaves it alone
             getters.Remove("preview");

@@ -31,6 +31,9 @@ namespace FieldbookCore
         /// <summary>Apps pinned to the taskbar: shown there even when closed (only the first six apps, the ones that open in a window).</summary>
         public static readonly bool[] Pinned = new bool[Count];
         /// <summary>How solid the app windows are, in tens of percent (2..10).</summary>
+        /// <summary>Tooltips on the laptop apps: 0 off, 1 to 3 gone after 3, 6 or 10 seconds, 4 stay while the pointer rests (SettingDefaults.TipTime).</summary>
+        public static int TipMode = 2;
+
         public static int WinAlpha = 10; // SettingDefaults.WinAlpha
 
         /// <summary>The start menu is dropped down.</summary>
@@ -237,6 +240,12 @@ namespace FieldbookCore
                 return true;
             }
 
+            if (key == "tipTime")
+            {
+                TipMode = Math.Max(0, Math.Min(v, 4));
+                return true;
+            }
+
             if (key == "winSize")
             {
                 LaptopWindows.SizeStep = Math.Max(0, Math.Min(v, 2));
@@ -270,6 +279,7 @@ namespace FieldbookCore
         {
             sb.Append("deskSnap\t").Append(Snap ? 1 : 0).Append('\n');
             sb.Append("winAlpha\t").Append(WinAlpha).Append('\n');
+            sb.Append("tipTime\t").Append(TipMode).Append('\n');
             sb.Append("winSize\t").Append(LaptopWindows.SizeStep).Append('\n');
             for (var i = 0; i < Count; i++)
             {
