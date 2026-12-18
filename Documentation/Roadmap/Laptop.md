@@ -59,3 +59,5 @@ Part of the roadmap; the index and phase table are in `../Roadmap.md`. Entries m
 - [x] Carriers and Shaft Diggers windows scaled down (built and play-tested 2026-12-17): full size opens at 0.64 (was 0.8, `TbmApps.FullScale`), the Carriers window and its panel are 38 units shorter (the second button row is gone). The Shaft Diggers Levels tab still has a gap under the list (the diagram is laid out for 12 levels); the other apps are untouched.
 
 - [x] Status lights on the Carriers and Shaft Diggers list rows (built and play-tested 2026-12-18): grey idle, green working, amber waiting/paused/stopped, red blocked (`RowList.Row.Led`, `{tbmrl<list><row>}`, `BoringJobs.CarrierLed/ShaftLed`). A placed digger rig is found by its entity id, not its position (the row text and panel status had the same bug).
+
+- [x] Fixes (built and play-tested 2026-12-18): the carrier panel finds its job by carrier id (`BoringJobs.ControlState`), so START becomes STOP and RESUME/DISCARD while it runs and after a stop; a digger rig finds its work orders within a block of its registered position (the job records the cell it stands in, one block off), so History and UNDO work for a rig.

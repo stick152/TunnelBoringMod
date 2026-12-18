@@ -2293,6 +2293,28 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>
+        /// Which main button the carrier panel shows: 0 Start (idle), 1 Stop (running or paused), 2 Resume and Discard (stopped or blocked). A carrier's job is found by its carrier id
+        /// (<see cref="RigButton"/> finds a digger rig's by its entity); a console block's by its position.
+        /// </summary>
+        public static int ControlState(int carrierId, Vector3i pos)
+        {
+            if (carrierId == 0)
+            {
+                return RigButton(pos);
+            }
+
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId == carrierId && j.ParentId == 0 && j.State != JobState.Done && j.State != JobState.Aborted)
+                {
+                    return Halted(j) ? 2 : 1;
+                }
+            }
+
+            return 0;
+        }
+
         /// <summary>One short line on what the carrier is doing, and 1 when it needs attention (a blocked job), else 0.</summary>
         public static string DescribeCarrier(int carrierId, out int attention)
         {

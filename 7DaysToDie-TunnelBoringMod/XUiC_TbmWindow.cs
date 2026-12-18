@@ -1548,7 +1548,7 @@ namespace TunnelBoringMod
                 case "tbmcbtn2":
                 {
                     // START when idle, STOP while it runs, RESUME and DISCARD when it is stopped part way; a client cannot see the host's jobs, so it gets them all
-                    var state = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? BoringJobs.RigButton(consolePos, carrierId) : -1;
+                    var state = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? BoringJobs.ControlState(carrierId, consolePos) : -1;
                     value = state < 0 || state == bindingName[7] - '0' ? "true" : "false";
                     return true;
                 }

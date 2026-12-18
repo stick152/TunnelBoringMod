@@ -772,13 +772,27 @@ namespace TunnelBoringMod
             for (var i = UndoHistory.All.Count - 1; i >= 0; i--)
             {
                 var e = UndoHistory.All[i];
-                if (e.OwnerId == player.entityId && e.CarrierId == 0 && e.Console == digger.Pos)
+                if (e.OwnerId == player.entityId && e.CarrierId == 0 && SameDigger(e.Console, digger))
                 {
                     list.Add(e);
                 }
             }
 
             return list;
+        }
+
+        /// <summary>
+        /// Whether a work order's recorded position is this digger's. A console block matches exactly; a deployable rig is registered where it was placed, but its jobs
+        /// record the cell it stands in (floor of its position, a block lower or off by one), so a rig matches within a block sideways and two up and down.
+        /// </summary>
+        private static bool SameDigger(Vector3i recorded, Digger d)
+        {
+            if (recorded == d.Pos)
+            {
+                return true;
+            }
+
+            return d.EntityId != 0 && Math.Abs(recorded.x - d.Pos.x) <= 1 && Math.Abs(recorded.z - d.Pos.z) <= 1 && Math.Abs(recorded.y - d.Pos.y) <= 2;
         }
 
         private System.Collections.Generic.List<RowList.Row> HistoryRows()
