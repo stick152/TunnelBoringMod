@@ -239,7 +239,7 @@ namespace TunnelBoringMod
             var kept = new List<Mark>();
             foreach (var mk in sorted)
             {
-                if (kept.Count < MaxMarks && !kept.Exists(k => Math.Abs(k.Py - mk.Py) < (k.Lines > 1 || mk.Lines > 1 ? 22 : minGap)))
+                if (kept.Count < MaxMarks && !kept.Exists(k => Math.Abs(k.Py - mk.Py) < (k.Lines > 1 || mk.Lines > 1 ? 26 : minGap)))
                 {
                     kept.Add(mk);
                 }

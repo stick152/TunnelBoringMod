@@ -176,8 +176,8 @@
 					</rect>
 					<simplebutton name="btnRowUp1" depth="3" visible="{tbmscr1}" pos="14,-482" width="102" height="34" caption="^" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnRowDn1" depth="3" visible="{tbmscr1}" pos="120,-482" width="102" height="34" caption="v" font_size="22" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<label name="lblRange1" depth="3" pos="14,-520" width="208" height="22" font_size="15" color="150,144,130,255" text="{tbmrange1}" />
-					<label depth="3" name="lblText1" pos="14,-544" width="208" height="56" font_size="14" color="150,144,130,255" text="{tbmtext}" />
+					<label name="lblRange1" depth="3" pos="14,-520" width="208" height="22" font_size="16" color="150,144,130,255" text="{tbmrange1}" />
+					<label depth="3" name="lblText1" pos="14,-544" width="208" height="66" font_size="16" color="150,144,130,255" text="{tbmtext}" />
 				</rect>
 				<rect name="grpCarPane" depth="3" pos="232,-8" width="640" height="608" visible="{tbmpage}">
 					<label depth="4" pos="-72,-230" width="660" height="200" font_size="32" justify="center" color="176,170,156,255" visible="{tbmcarnone}" text="No carrier loaded near you.&#10;Bring one within range and it shows up here." />

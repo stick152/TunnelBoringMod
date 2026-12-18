@@ -1183,14 +1183,14 @@ namespace TunnelBoringMod
 
             var marks = new System.Collections.Generic.List<ShaftDiagram.Mark>();
             ShaftDiagram.Render(diagTex, m, marks);
-            var kept = ShaftDiagram.Declutter(marks, 15);
+            var kept = ShaftDiagram.Declutter(marks, 17);
             for (var i = 0; i < kept.Count; i++)
             {
                 diagText[i] = kept[i].Text;
                 var lc = GetChildById("lblDg" + i);
                 if (lc != null && lc.ViewComponent != null)
                 {
-                    lc.ViewComponent.Position = new Vector2i(274, -(52 + kept[i].Py) + (kept[i].Lines > 1 ? 15 : 8));
+                    lc.ViewComponent.Position = new Vector2i(274, -(52 + kept[i].Py) + (kept[i].Lines > 1 ? 17 : 9));
                 }
             }
 
