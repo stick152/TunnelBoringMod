@@ -67,6 +67,12 @@ namespace FieldbookCore
             }
         }
 
+        /// <summary>The mark drawn on the light with a colour blind palette (+ working, ! waiting, x blocked); empty when the palette is off or idle.</summary>
+        private static string LedMark(int led)
+        {
+            return led == 1 ? Palette.Mark(Tone.Good, "") : led == 2 ? Palette.Mark(Tone.Warn, "") : led == 3 ? Palette.Mark(Tone.Bad, "") : "";
+        }
+
         public int Count { get { return data.Count; } }
 
         public RowList(object owner, int id, int rows, Func<List<Row>> source, Func<int> getSel, Action<int> setSel)
@@ -282,7 +288,7 @@ namespace FieldbookCore
             var kind = name[4];
             var id = FromKey(name[5]);
             var i = FromKey(name[6]);
-            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l') || id < 0 || id >= lists.Length || i < 0)
+            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l' && kind != 'm') || id < 0 || id >= lists.Length || i < 0)
             {
                 return false;
             }
@@ -303,6 +309,9 @@ namespace FieldbookCore
                     break;
                 case 'l':
                     value = LedColour(has ? Math.Max(0, Math.Min(3, l.data[at].Led)) : 0);
+                    break;
+                case 'm':
+                    value = has ? LedMark(Math.Max(0, Math.Min(3, l.data[at].Led))) : "";
                     break;
                 default:
                     value = has && l.data[at].Progress > 0f ? Math.Min(1f, l.data[at].Progress).ToString("0.###", CultureInfo.InvariantCulture) : "0";

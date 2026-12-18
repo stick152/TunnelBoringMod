@@ -785,14 +785,16 @@ namespace TunnelBoringMod
             }
         }
 
-        private static readonly Color Waiting = new Color(1f, 0.7f, 0.1f);          // a lone gate, and the chain gates after the next
-        private static readonly Color StartCol = new Color(0f, 0.8f, 0f);   // the first gate of a chain: the START green of the map (pure channels: the framebuffer's conversion from linear lifts a small channel a lot and washed the first picks out toward white)
-        private static readonly Color EndCol = new Color(1f, 0f, 0f);     // the last: the END red
-        private static readonly Color Next = new Color(0f, 0.15f, 1f);            // the next gate of a chain: the blue of the survey start on the map
-        private static readonly Color ReadingCol = new Color(1f, 0.75f, 0f);            // a station in the ring is reading now: amber
-        private static readonly Color StationCol = new Color(0.67f, 0.35f, 0.9f);   // a station stands in the ring, not started: the station violet of the map
-        private static readonly Color Missed = new Color(1f, 0f, 0f);
-        private static readonly Color Done = new Color(0f, 0.8f, 0f);
+        private static Color Pal(FieldbookCore.Tone t, Color off) { if (!FieldbookCore.Palette.Active) { return off; } var c = FieldbookCore.Palette.Rgb(t, FieldbookCore.Palette.Mode); return new Color(c[0] / 255f, c[1] / 255f, c[2] / 255f); }
+        private static Color Slot(int slot, Color off) { var c = FieldbookCore.Palette.Route(slot); return c == null ? off : new Color(c[0] / 255f, c[1] / 255f, c[2] / 255f); }
+        private static Color Waiting { get { return Pal(FieldbookCore.Tone.Warn, new Color(1f, 0.7f, 0.1f)); } }   // a lone gate, and the chain gates after the next
+        private static Color StartCol { get { return Pal(FieldbookCore.Tone.Good, new Color(0f, 0.8f, 0f)); } }   // the first gate of a chain: the START green of the map (pure channels: the framebuffer's conversion from linear lifts a small channel a lot and washed the first picks out toward white)
+        private static Color EndCol { get { return Pal(FieldbookCore.Tone.Bad, new Color(1f, 0f, 0f)); } }   // the last: the END red
+        private static Color Next { get { return Slot(3, new Color(0f, 0.15f, 1f)); } }   // the next gate of a chain: the blue of the survey start on the map
+        private static Color ReadingCol { get { return Pal(FieldbookCore.Tone.Warn, new Color(1f, 0.75f, 0f)); } }   // a station in the ring is reading now: amber
+        private static Color StationCol { get { return Slot(4, new Color(0.67f, 0.35f, 0.9f)); } }   // a station stands in the ring, not started: the station violet of the map
+        private static Color Missed { get { return Pal(FieldbookCore.Tone.Bad, new Color(1f, 0f, 0f)); } }
+        private static Color Done { get { return Pal(FieldbookCore.Tone.Good, new Color(0f, 0.8f, 0f)); } }
 
         /// <summary>
         /// Once a frame: rebuild one mesh with every gate in it (a MeshRenderer is drawn by the game's own pipeline for every frame and camera; drawing with GL in OnRenderObject
