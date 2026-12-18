@@ -16,7 +16,19 @@ namespace TunnelBoringMod
 
         internal static readonly Color32 VoidColor = new Color32(150, 144, 130, 130);
         internal static readonly Color32 TickColor = new Color32(255, 255, 255, 255);
-        internal static readonly Color32 StartColor = new Color32(80, 200, 80, 255);
+        internal static Color32 StartColor { get { return Toned(FieldbookCore.Tone.Good, new Color32(80, 200, 80, 255)); } }
+
+        /// <summary>The colour for a meaning: <paramref name="off"/> as is, or the colour blind palette's colour.</summary>
+        internal static Color32 Toned(FieldbookCore.Tone tone, Color32 off)
+        {
+            if (!FieldbookCore.Palette.Active)
+            {
+                return off;
+            }
+
+            var c = FieldbookCore.Palette.Rgb(tone, FieldbookCore.Palette.Mode);
+            return new Color32((byte)c[0], (byte)c[1], (byte)c[2], 255);
+        }
 
         private static readonly string[] Compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 

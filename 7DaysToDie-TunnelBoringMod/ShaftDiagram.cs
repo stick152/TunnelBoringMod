@@ -47,7 +47,19 @@ namespace TunnelBoringMod
         private static readonly Color32 Station = new Color32(255, 200, 40, 255);
         private static readonly Color32 Chosen = new Color32(255, 255, 255, 255);
         private static readonly Color32 Chamber = new Color32(64, 176, 164, 255);
-        private static readonly Color32 Bad = new Color32(224, 64, 52, 255);
+        private static Color32 Bad
+        {
+            get
+            {
+                if (!FieldbookCore.Palette.Active)
+                {
+                    return new Color32(224, 64, 52, 255);
+                }
+
+                var c = FieldbookCore.Palette.Rgb(FieldbookCore.Tone.Bad, FieldbookCore.Palette.Mode);
+                return new Color32((byte)c[0], (byte)c[1], (byte)c[2], 255);
+            }
+        }
 
         public static string Tilde(ShaftModel m)
         {

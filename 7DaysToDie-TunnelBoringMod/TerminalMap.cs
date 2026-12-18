@@ -1073,7 +1073,7 @@ namespace TunnelBoringMod
                         int px = x + dx, pz = y + dy;
                         if (d <= 7 && px >= 0 && pz >= 0 && px < W && pz < H)
                         {
-                            pixels[pz * W + px] = d >= 6 ? new Color32(255, 255, 255, 255) : new Color32(235, 60, 50, 255);
+                            pixels[pz * W + px] = d >= 6 ? new Color32(255, 255, 255, 255) : BadColour;
                         }
                     }
                 }
@@ -2451,7 +2451,7 @@ namespace TunnelBoringMod
         /// <summary>The small legend over the map's top left corner: what the plan colours, the routes, the survey's hazards and the ores mean. Empty text when there is nothing to explain.</summary>
         private string BuildLegend()
         {
-            var s = new StringBuilder("[5ae66e]START[-]  [f0463c]END[-]  [ffbe28]plan line[-]");
+            var s = new StringBuilder("[" + FieldbookCore.Palette.Tag(FieldbookCore.Tone.Good, "5ae66e") + "]START[-]  [" + FieldbookCore.Palette.Tag(FieldbookCore.Tone.Bad, "f0463c") + "]END[-]  [ffbe28]plan line[-]");
             if (RoutePreview.Alts.Count > 0 || RoutePreview.Has)
             {
                 s.Append("\n[ff9628]fastest[-]  [6edc6e]safest[-]  [be8cff]level[-]");
@@ -2548,7 +2548,7 @@ namespace TunnelBoringMod
                 for (var ni = 0; ni < nodeList.Count; ni++)
                 {
                     var n = nodeList[ni];
-                    var rim = ni == 0 ? new Color32(90, 230, 110, 255) : ni == nodeList.Count - 1 ? new Color32(240, 70, 60, 255) : new Color32(250, 215, 60, 255);
+                    var rim = ni == 0 ? MapShared.Toned(FieldbookCore.Tone.Good, new Color32(90, 230, 110, 255)) : ni == nodeList.Count - 1 ? MapShared.Toned(FieldbookCore.Tone.Bad, new Color32(240, 70, 60, 255)) : new Color32(250, 215, 60, 255);
                     if (n.Radius > 0 && nodeList.Count == 1)
                     {
                         // a site: the disc its survey is about, round its point
@@ -2925,7 +2925,7 @@ namespace TunnelBoringMod
                     }
                 }
 
-                Dot(me.position.x, me.position.z, ox, oz, new Color32(255, 60, 60, 255), 5);
+                Dot(me.position.x, me.position.z, ox, oz, MapShared.Toned(FieldbookCore.Tone.Bad, new Color32(255, 60, 60, 255)), 5);
             }
         }
 
@@ -2988,7 +2988,22 @@ namespace TunnelBoringMod
             }
         }
 
-        private static readonly Color32 SiteBlocked = new Color32(255, 70, 70, 255);
+        /// <summary>The "bad" red of the map pins and blocked zones; the colour blind palette swaps it.</summary>
+        private static Color32 BadColour
+        {
+            get
+            {
+                if (!FieldbookCore.Palette.Active)
+                {
+                    return new Color32(235, 60, 50, 255);
+                }
+
+                var c = FieldbookCore.Palette.Rgb(FieldbookCore.Tone.Bad, FieldbookCore.Palette.Mode);
+                return new Color32((byte)c[0], (byte)c[1], (byte)c[2], 255);
+            }
+        }
+
+        private static Color32 SiteBlocked { get { return FieldbookCore.Palette.Active ? BadColour : new Color32(255, 70, 70, 255); } }
         private static readonly Color32 SiteYellow = new Color32(255, 225, 0, 255);
 
         private static Color32 ZoneColour(SiteMath.Zone z)
