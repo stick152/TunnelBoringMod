@@ -260,6 +260,12 @@ namespace FieldbookCore
             bar.Color = front ? titleBarCol : new Color(titleBarCol.r * dim, titleBarCol.g * dim, titleBarCol.b * dim, titleBarCol.a);
             edge.Color = front ? edgeCol : new Color(edgeCol.r * dim, edgeCol.g * dim, edgeCol.b * dim, edgeCol.a);
             text.Color = front ? titleTextCol : new Color(0.91f, 0.89f, 0.83f, 1f);
+            var ico = View("icoWin") as XUiV_Sprite;
+            if (ico != null)
+            {
+                ico.SpriteName = app.Icon;
+                ico.Color = text.Color;
+            }
         }
 
         private void Set(string name, int x, int y)

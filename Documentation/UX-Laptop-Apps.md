@@ -207,3 +207,5 @@ Known gaps: (1) an open window that no longer fits after switching to Large is n
 **Presets (not started):** it is not a tab move. The PRESETS tab is part of the shared `tbmDiggerPanel` template (`templates.xml`) and also holds the program-as-text box and the Save as / Rename / Copy / Delete controls; the Shafts panel shares the template. It needs its own slice: a Route-tab "Presets" button opening the library as a panel, the program text staying with Route, and Shafts checked after.
 
 **Added by the user after the build:** every window needs a small app icon (the taskbar icon) to the left of its title. Roadmap entry "UX next: window icons left of the title" in `Roadmap/Laptop.md`; the accent stripe and title text positions in the chrome templates (stripe 0-19 px, title text at x=28) must be made room for it.
+
+Status: window icons built and play-tested 2026-12-18 (see the Laptop roadmap).

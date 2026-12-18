@@ -6,7 +6,8 @@
 				<sprite globalopacitymod="0" name="sprShadow" depth="-1" pos="7,-7" width="${width}" height="${height}" sprite="menu_empty" color="0,0,0,150" type="sliced" />
 				<sprite globalopacitymod="0" name="bgWin" depth="0" pos="0,0" width="${width}" height="${height}" sprite="menu_empty" color="37,34,30,255" type="sliced" on_press="true" />
 				<sprite globalopacitymod="0" name="titleBar" depth="1" pos="0,0" width="${width}" height="43" sprite="menu_empty" color="214,160,40,255" type="sliced" />
-				<label name="lblWinTitle" depth="3" pos="28,-6" width="440" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle}" />
+				<sprite globalopacitymod="0" name="icoWin" depth="4" pos="24,-6" width="30" height="30" sprite="menu_empty" color="30,27,22,255" />
+				<label name="lblWinTitle" depth="3" pos="60,-6" width="408" height="32" font_size="30" color="30,27,22,255" text="{tbmtitle}" />
 				<sprite globalopacitymod="0" name="sprAccent" depth="2" pos="0,0" width="16" height="43" sprite="menu_empty" color="0,0,0,0" type="sliced" />
 				<sprite globalopacitymod="0" name="sprAccentLine" depth="2" pos="16,0" width="3" height="43" sprite="menu_empty" color="20,18,14,255" type="sliced" />
 				<sprite globalopacitymod="0" name="hitWin" depth="6" pos="0,0" width="${width-254}" height="43" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_drag="true" />
