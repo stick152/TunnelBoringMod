@@ -309,12 +309,12 @@ namespace TunnelBoringMod
             Hook("btnStop", () => { if (LinkBlocked(MachineAt(), "this carrier")) { return; } BoringService.RequestStop(consolePos, carrierId); status = ""; tallyAt = -10f; RefreshBindings(); });
             Hook("btnResume", () => { if (LinkBlocked(MachineAt(), "this carrier")) { return; } BoringService.RequestHalted(consolePos, opener, carrierId, 2, 0, ProgramText()); status = "Resume requested."; RefreshBindings(); });
             Hook("btnClear", () => { if (LinkBlocked(MachineAt(), "this carrier") || !Confirmed("clearJob", "discard the stopped program")) { return; } BoringService.RequestHalted(consolePos, opener, carrierId, 3); status = "Clear requested."; RefreshBindings(); });
-            for (var row = 0; row < HistRowsPerPage; row++)
+            for (var row = 0; row < MaxHist; row++)
             {
                 var slot = row;
-                Hook("btnHUndo" + row, () => HistoryAct(slot, false));
-                Hook("btnHRedo" + row, () => HistoryAct(slot, true));
-                Hook("btnHSel" + row, () => { var picked = HistRow(slot); selectedRoot = picked != null ? picked.RootId : 0; RefreshBindings(); });
+                Hook("btnHUndo" + Slot(row), () => HistoryAct(slot, false));
+                Hook("btnHRedo" + Slot(row), () => HistoryAct(slot, true));
+                Hook("btnHSel" + Slot(row), () => { var picked = HistRow(slot); selectedRoot = picked != null ? picked.RootId : 0; RefreshBindings(); });
             }
 
             Hook("btnHBack", () => { selectedRoot = 0; RefreshBindings(); });
@@ -354,7 +354,14 @@ namespace TunnelBoringMod
             LoadText(text, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private const int HistRowsPerPage = 6;
+        private int HistRowsPerPage { get { return histN; } }
+        private int histN = 6, routeN = 6;
+        private const int MaxHist = 20, MaxRoute = 30;
+        private int wideDrop;
+        private static char Slot(int i) { return (char)(i < 10 ? '0' + i : 'a' + i - 10); }
+        private static int SlotOf(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1; }
+        private bool wide;
+
         private int histPage;
 
         /// <summary>This player's history entries, newest first (host / single-player: the history lives on the server).</summary>
@@ -604,6 +611,66 @@ namespace TunnelBoringMod
             // because the arrows do not report hold events on their own.
         }
 
+        /// <summary>In the wide (maximized) Carriers window the route list and the history list grow with their content, up to ten rows; the controls under them move down.</summary>
+        public void SetWide(bool on, int drop)
+        {
+            wide = on;
+            wideDrop = drop;
+        }
+
+        private void Place(string id, int x, int y)
+        {
+            var v = GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Position = new Vector2i(x, y);
+            }
+        }
+
+        private void Resize(string id, int w, int h)
+        {
+            var v = GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Size = new Vector2i(w, h);
+            }
+        }
+
+        private void GrowLists()
+        {
+            var wantRoute = wide ? Math.Max(6, Math.Min(Math.Min(MaxRoute, 6 + (wideDrop + 18) / 26), segs.Count)) : 6;
+            if (wantRoute != routeN)
+            {
+                routeN = wantRoute;
+                routeRows.SetRows(routeN);
+                var extra = (routeN - 6) * 26;
+                Resize("sprQueueBg", 604, 190 + extra);
+                var arrow = 74 + extra / 2;
+                Resize("btnRowUp7", 30, arrow);
+                Resize("btnRowDn7", 30, arrow);
+                Place("btnRowDn7", 586, -(36 + arrow + 4));
+                var edit = GetChildById("grpEdit");
+                if (edit != null && edit.ViewComponent != null)
+                {
+                    edit.ViewComponent.Position = new Vector2i(0, -extra);
+                }
+
+                RefreshBindings();
+            }
+
+            var wantHist = wide ? Math.Max(6, Math.Min(Math.Min(MaxHist, 6 + (wideDrop + 18) / 44), HistRows().Count)) : 6;
+            if (wantHist != histN)
+            {
+                histN = wantHist;
+                var extra = (histN - 6) * 44;
+                Resize("sprHistBg", 616, 280 + extra);
+                Place("btnHNewer", 12, -(364 + extra));
+                Place("lblHistPage", 170, -(370 + extra));
+                Place("btnHOlder", 478, -(364 + extra));
+                RefreshBindings();
+            }
+        }
+
         public override void Update(float _dt)
         {
             base.Update(_dt);
@@ -612,6 +679,7 @@ namespace TunnelBoringMod
                 return; // the Carriers app is not on show
             }
 
+            GrowLists();
             HoldRepeat(_dt);
             if (btnStartMain == null)
             {
@@ -1751,9 +1819,9 @@ namespace TunnelBoringMod
                     return true;
             }
 
-            if (bindingName.StartsWith("tbmh") && char.IsDigit(bindingName[bindingName.Length - 1]))
+            if (bindingName.StartsWith("tbmh") && SlotOf(bindingName[bindingName.Length - 1]) >= 0 && bindingName != "tbmhdetail" && bindingName != "tbmhlist" && bindingName != "tbmhpage")
             {
-                var row = HistRow(bindingName[bindingName.Length - 1] - '0');
+                var row = HistRow(SlotOf(bindingName[bindingName.Length - 1]));
                 switch (bindingName.Substring(0, bindingName.Length - 1))
                 {
                     case "tbmhshow":

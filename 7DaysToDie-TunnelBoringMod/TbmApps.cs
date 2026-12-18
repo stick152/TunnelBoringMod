@@ -42,6 +42,8 @@ namespace TunnelBoringMod
             Plans.Accent = new byte[] { 90, 140, 214 };
             Surveys.Accent = new byte[] { 164, 112, 204 };
             Surveys.CanMaximize = false;   // a fixed small list and report: a bigger window would only be a magnifier
+            Carriers.RealMax = true;       // maximized: a live column (supplies, route) beside the panel
+            Carriers.Relayout = CarriersApp.Relayout;
             Map.RealMax = true;            // maximized: more map at the same zoom
             Map.Relayout = (w, h) =>
             {

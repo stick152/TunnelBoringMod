@@ -15,7 +15,85 @@ namespace TunnelBoringMod
         private XUiC_TbmWindow carPanel;          // the carrier panel inside the Carriers app
         private bool carPanelWasShown;
 
+        private static CarriersApp instance;
+
         public override LaptopApp App => TbmApps.Carriers;
+
+        /// <summary>The window grew or shrank (a real maximize): when it is wide enough, a live column to the right of the carrier panel shows supplies and the route beside whichever tab is open.</summary>
+        public static void Relayout(float w, float h)
+        {
+            if (instance != null)
+            {
+                instance.ApplyWide(w, h);
+            }
+        }
+
+        private void ApplyWide(float w, float h)
+        {
+            // the panel takes the window height (608 at the normal size): its frame grows and the status strip and START drop to its bottom edge
+            var hp = Mathf.Max(608, Mathf.RoundToInt(h - 54));
+            var drop = hp - 608;
+            foreach (var id in new[] { "pnlCarrier", "pnlBg", "pnlEdge" })
+            {
+                var pv = host.Controller.GetChildById(id);
+                if (pv != null && pv.ViewComponent != null)
+                {
+                    pv.ViewComponent.Size = new Vector2i(640, hp);
+                }
+            }
+
+            var act = host.Controller.GetChildById("grpCarAct");
+            if (act != null && act.ViewComponent != null)
+            {
+                act.ViewComponent.Position = new Vector2i(0, -drop);
+            }
+
+            var shade = host.Controller.GetChildById("shadeBot");
+            if (shade != null && shade.ViewComponent != null)
+            {
+                shade.ViewComponent.Position = new Vector2i(0, -556 - drop);
+            }
+
+            const int paneRight = 232 + 640 + 8;
+            var colW = Mathf.RoundToInt(w - paneRight - 8);
+            var live = host.Controller.GetChildById("grpCarLive");
+            if (live == null || live.ViewComponent == null)
+            {
+                return;
+            }
+
+            var on = colW >= 240;
+            if (carPanel != null)
+            {
+                carPanel.SetWide(drop > 0, drop); // the lists grow with any extra height, the live column needs width too
+            }
+
+            live.ViewComponent.IsVisible = on;
+            if (!on)
+            {
+                return;
+            }
+
+            var colH = hp;
+            live.ViewComponent.Size = new Vector2i(colW, colH);
+            foreach (var id in new[] { "livBg", "livEdge" })
+            {
+                var v = host.Controller.GetChildById(id);
+                if (v != null && v.ViewComponent != null)
+                {
+                    v.ViewComponent.Size = new Vector2i(colW, colH);
+                }
+            }
+
+            foreach (var id in new[] { "lblLiveTally", "lblLiveQueue", "lblLiveRow0", "lblLiveRow1", "lblLiveRow2", "lblLiveRow3", "lblLiveRow4", "lblLiveRow5", "lblLiveHist0", "lblLiveHist1", "lblLiveHist2" })
+            {
+                var v = host.Controller.GetChildById(id);
+                if (v != null && v.ViewComponent != null)
+                {
+                    v.ViewComponent.Size = new Vector2i(colW - 20, v.ViewComponent.Size.y);
+                }
+            }
+        }
 
         /// <summary>The window has been built (the rows exist).</summary>
         public bool Ready => carRows != null;
@@ -38,6 +116,7 @@ namespace TunnelBoringMod
             carRows.Wire(host.Controller, () => { carRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             carRows.Refresh();
             carPanel = host.Controller.GetChildById("pnlCarrier") as XUiC_TbmWindow;
+            instance = this;
         }
 
         public override void Refresh()

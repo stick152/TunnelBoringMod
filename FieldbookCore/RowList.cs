@@ -30,7 +30,15 @@ namespace FieldbookCore
         /// <summary>The pointer is over a list row or arrow: the wheel belongs to the list then (the laptop zoom must leave it alone).</summary>
         public static bool PointerOver { get { return hoverCount > 0; } }
 
-        public readonly int Id, Rows;
+        public readonly int Id;
+        /// <summary>How many rows show at once (an owner may grow or shrink it; the XML needs that many row elements, at most 10).</summary>
+        public int Rows { get; private set; }
+
+        public void SetRows(int rows)
+        {
+            Rows = Math.Max(1, Math.Min(36, rows));
+            first = Math.Max(0, Math.Min(first, Math.Max(0, data.Count - Rows)));
+        }
         private readonly Func<List<Row>> source;
         private readonly Func<int> getSel;
         private readonly Action<int> setSel;
@@ -65,10 +73,10 @@ namespace FieldbookCore
         /// <summary>Hooks the row buttons and the scroll buttons in the controller's tree. <paramref name="changed"/> runs after any click.</summary>
         public void Wire(XUiController root, Action changed)
         {
-            for (var i = 0; i < Rows; i++)
+            for (var i = 0; i < 36; i++) // every row element the XML has: a list may grow later
             {
                 var slot = i;
-                var b = root.GetChildById("btnRow" + Key(Id) + i) as XUiC_SimpleButton;
+                var b = root.GetChildById("btnRow" + Key(Id) + Key(i)) as XUiC_SimpleButton;
                 if (b != null)
                 {
                     HookWheel(b, changed);
@@ -264,8 +272,8 @@ namespace FieldbookCore
 
             var kind = name[4];
             var id = FromKey(name[5]);
-            var i = name[6] - '0';
-            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l') || id < 0 || id >= lists.Length || i < 0 || i > 9)
+            var i = FromKey(name[6]);
+            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l') || id < 0 || id >= lists.Length || i < 0)
             {
                 return false;
             }
