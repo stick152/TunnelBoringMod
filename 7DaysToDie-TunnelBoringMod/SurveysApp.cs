@@ -148,6 +148,29 @@ namespace TunnelBoringMod
                 MapApp.ShowAt((plan.Start.x + end.x) / 2f + 0.5f, (plan.Start.z + end.z) / 2f + 0.5f, Mathf.Max(Mathf.Abs(end.x - plan.Start.x), Mathf.Abs(end.z - plan.Start.z)) + 160f);
             });
             host.Press("btnOre", Survey.NextOre);
+            host.Press("btnSurveyReset", ResetSettings);
+        }
+
+        private void ResetSettings()
+        {
+            SurveyFlight.Enabled = true;
+            SurveyFlight.Drone = true;
+            SurveyFlight.Gyro = false;
+            Survey.Charge = false;
+            Survey.AvailableTier = 2;
+            Survey.Pattern = 0;
+            Survey.SideLanes = 2;
+            SurveyStations.Radius = 24;
+            SurveyStations.Overlap = 0.25f;
+            SurveyStations.CachePercent = 10;
+            SurveyStations.CacheTolerance = 1f;
+            var h = host as AppWindowHost;
+            if (h != null)
+            {
+                h.ReloadSettings();
+            }
+
+            host.RefreshBindings();
         }
 
         public override void Captions()
