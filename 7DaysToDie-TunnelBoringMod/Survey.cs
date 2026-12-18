@@ -550,7 +550,7 @@ namespace TunnelBoringMod
             }
 
             Follow(plan);
-            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius;
+            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius + "|" + LaneWidthNow();
             Summed s;
             if (!summed.TryGetValue(key, out s) || s.Version != Version || s.Count != Covered.Count + Reads.Count)
             {

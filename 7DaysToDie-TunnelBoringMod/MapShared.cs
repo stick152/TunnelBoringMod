@@ -162,7 +162,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                s.Append("\n" + Survey.Covered.Count * 256 + " columns read");
+                s.Append("\n" + Survey.Covered.Count * 256 + " columns read in all (every plan)");
             }
 
             // the counts are those of the plan's own corridor when it has been read, else of the whole survey
