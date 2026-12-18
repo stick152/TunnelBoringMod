@@ -65,3 +65,5 @@ Part of the roadmap; the index and phase table are in `../Roadmap.md`. Entries m
 - [x] REMOVE is greyed out for a chamber that cannot be removed (built and play-tested 2026-12-18): the tunnel chamber, and the end chamber while it is the only level (including a fresh shaft where it is only implied); the red reason shows while it is selected, no click needed (`RemoveBlockReason`).
 
 - [x] On/Off, Up and Down in the route toolbar are greyed out until a segment is chosen (built and play-tested 2026-12-18). Up and Down are not yet greyed at the first and last segment.
+
+- [x] Up is greyed out at the first segment and Down at the last (built and play-tested 2026-12-18).

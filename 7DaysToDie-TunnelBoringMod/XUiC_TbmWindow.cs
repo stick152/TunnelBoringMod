@@ -646,8 +646,8 @@ namespace TunnelBoringMod
             {
                 btnDelete.Enabled = Picked;
                 if (btnToggleSeg != null) { btnToggleSeg.Enabled = Picked; }
-                if (btnMoveUp != null) { btnMoveUp.Enabled = Picked; }
-                if (btnMoveDown != null) { btnMoveDown.Enabled = Picked; }
+                if (btnMoveUp != null) { btnMoveUp.Enabled = Picked && sel > 0; }
+                if (btnMoveDown != null) { btnMoveDown.Enabled = Picked && sel < segs.Count - 1; }
             }
 
             if (btnClearAll != null)
