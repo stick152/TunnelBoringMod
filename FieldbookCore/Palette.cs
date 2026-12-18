@@ -23,6 +23,22 @@ namespace FieldbookCore
             new[] { new[] { 120, 240, 160 }, new[] { 255, 160, 48 }, new[] { 255, 60, 90 } },    // green, orange, crimson
         };
 
+        /// <summary>Six line colours for routes, per mode. Red-green leaves out red and green; blue-yellow leaves out blue and yellow.</summary>
+        public const int RouteSlots = 6;
+
+        private static readonly int[][][] Routes =
+        {
+            null,
+            new[] { new[] { 80, 160, 255 }, new[] { 240, 228, 66 }, new[] { 220, 130, 200 }, new[] { 235, 235, 235 }, new[] { 0, 205, 190 }, new[] { 255, 150, 40 } },
+            new[] { new[] { 255, 80, 80 }, new[] { 90, 220, 90 }, new[] { 235, 235, 235 }, new[] { 255, 150, 40 }, new[] { 255, 130, 200 }, new[] { 170, 170, 185 } },
+        };
+
+        /// <summary>The line colour for route slot <paramref name="slot"/> (cycled) in the current palette, or null when the palette is off.</summary>
+        public static int[] Route(int slot)
+        {
+            return Active ? Routes[Mode][((slot % RouteSlots) + RouteSlots) % RouteSlots] : null;
+        }
+
         private static readonly string[] Marks = { "+", "!", "x" };
 
         public static bool Active { get { return Mode > 0 && Mode < Modes; } }

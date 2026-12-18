@@ -16,6 +16,13 @@ namespace TunnelBoringMod
 
         internal static readonly Color32 VoidColor = new Color32(150, 144, 130, 130);
         internal static readonly Color32 TickColor = new Color32(255, 255, 255, 255);
+        /// <summary>The colour of route slot <paramref name="slot"/>: <paramref name="off"/> as is, or the colour blind route set.</summary>
+        internal static Color32 RouteTone(int slot, Color32 off)
+        {
+            var c = FieldbookCore.Palette.Route(slot);
+            return c == null ? off : new Color32((byte)c[0], (byte)c[1], (byte)c[2], 255);
+        }
+
         internal static Color32 StartColor { get { return Toned(FieldbookCore.Tone.Good, new Color32(80, 200, 80, 255)); } }
 
         /// <summary>The colour for a meaning: <paramref name="off"/> as is, or the colour blind palette's colour.</summary>

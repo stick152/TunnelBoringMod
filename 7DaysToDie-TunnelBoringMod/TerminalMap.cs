@@ -2343,7 +2343,7 @@ namespace TunnelBoringMod
 
                     int ci;
                     index.TryGetValue(s.Alignment, out ci);
-                    var color = s.Void ? MapShared.VoidColor : MapShared.Palette[ci % MapShared.Palette.Length];
+                    var color = s.Void ? MapShared.VoidColor : MapShared.RouteTone(ci, MapShared.Palette[ci % MapShared.Palette.Length]);
                     var from = s.Start;
                     if (s.Points.Count == 0)
                     {
@@ -2454,10 +2454,10 @@ namespace TunnelBoringMod
             var s = new StringBuilder("[" + FieldbookCore.Palette.Tag(FieldbookCore.Tone.Good, "5ae66e") + "]START[-]  [" + FieldbookCore.Palette.Tag(FieldbookCore.Tone.Bad, "f0463c") + "]END[-]  [ffbe28]plan line[-]");
             if (RoutePreview.Alts.Count > 0 || RoutePreview.Has)
             {
-                s.Append("\n[ff9628]fastest[-]  [6edc6e]safest[-]  [be8cff]level[-]");
+                s.Append("\n[" + Hex(RoutePreview.ColorOf("Fastest")) + "]fastest[-]  [" + Hex(RoutePreview.ColorOf("Safest")) + "]safest[-]  [" + Hex(RoutePreview.ColorOf("Level")) + "]level[-]");
                 if (RoutePreview.Alts.Exists(a => a.Name == "Richest"))
                 {
-                    s.Append("  [ffdc3c]richest[-]");
+                    s.Append("  [" + Hex(RoutePreview.ColorOf("Richest")) + "]richest[-]");
                 }
             }
 
@@ -2986,6 +2986,11 @@ namespace TunnelBoringMod
                 var stop = read ? end : Mathf.Min(d + 2f, len);
                 Line(ax + ux * d, az + uz * d, ax + ux * stop, az + uz * stop, ox, oz, building && read ? new Color32(80, 200, 255, 255) : LayoutColour, 0);
             }
+        }
+
+        private static string Hex(Color32 c)
+        {
+            return c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2");
         }
 
         /// <summary>The "bad" red of the map pins and blocked zones; the colour blind palette swaps it.</summary>

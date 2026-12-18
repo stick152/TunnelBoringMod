@@ -42,11 +42,11 @@ namespace TunnelBoringMod
         {
             switch (name)
             {
-                case "Fastest": return new Color32(255, 150, 40, 255);
-                case "Safest": return new Color32(110, 220, 110, 255);
-                case "Level": return new Color32(190, 140, 255, 255);
-                case "Richest": return new Color32(255, 220, 60, 255);
-                default: return new Color32(120, 230, 255, 255);
+                case "Fastest": return MapShared.RouteTone(0, new Color32(255, 150, 40, 255));
+                case "Safest": return MapShared.RouteTone(1, new Color32(110, 220, 110, 255));
+                case "Level": return MapShared.RouteTone(2, new Color32(190, 140, 255, 255));
+                case "Richest": return MapShared.RouteTone(3, new Color32(255, 220, 60, 255));
+                default: return MapShared.RouteTone(4, new Color32(120, 230, 255, 255));
             }
         }
 

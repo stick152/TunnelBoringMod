@@ -34,6 +34,33 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void RouteColoursAreDistinctAndOffIsNull()
+        {
+            Palette.Mode = 0;
+            Assert.Null(Palette.Route(2));
+            try
+            {
+                for (var mode = 1; mode <= 2; mode++)
+                {
+                    Palette.Mode = mode;
+                    for (var a = 0; a < Palette.RouteSlots; a++)
+                    {
+                        for (var b = a + 1; b < Palette.RouteSlots; b++)
+                        {
+                            Assert.NotEqual(string.Join(",", Palette.Route(a)), string.Join(",", Palette.Route(b)));
+                        }
+                    }
+
+                    Assert.Equal(Palette.Route(1), Palette.Route(1 + Palette.RouteSlots));
+                }
+            }
+            finally
+            {
+                Palette.Mode = 0;
+            }
+        }
+
+        [Fact]
         public void PaletteOnGivesMarksAndHex()
         {
             Palette.Mode = 1;
