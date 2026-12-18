@@ -213,7 +213,7 @@ namespace Fieldbook
                     win.ReloadSettings();
                 }
             });
-            Segmented("winSize", 'W', 3, () => LaptopWindows.SizeStep, v => LaptopWindows.SizeStep = v);
+            Segmented("winSize", 'W', 3, () => LaptopWindows.SizeStep, v => { LaptopWindows.SizeStep = v; LaptopWindows.RefitAll(); });
             Segmented("preview", 'P', 2, () => previewClosed ? 1 : 0, v => previewClosed = v != 0);
             setters.Remove("preview"); // a view choice, not a setting: Reset leaves it alone
             getters.Remove("preview");

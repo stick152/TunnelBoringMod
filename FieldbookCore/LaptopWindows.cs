@@ -158,6 +158,37 @@ namespace FieldbookCore
         /// Where a window that has just opened goes, the way Windows does it: the first one at the top left of the work area, each next one a step down and right,
         /// back to the top left when the next step would not fit; a window larger than the work area is scaled down to fit it, and one that fits is never placed hanging over an edge.
         /// </summary>
+        private static float FitFor(int a, float s)
+        {
+            var workW = ScreenRight - ScreenLeft;
+            var workH = BarBottom - (ScreenBottom + TaskbarHeight);
+            return System.Math.Min(1f, System.Math.Min(workW / (NativeW[a] * s), workH / (NativeH[a] * s)));
+        }
+
+        /// <summary>The Window size setting changed: every open window takes the new scale, shrinks to fit the work area if it no longer fits, and is pulled back inside the screen.</summary>
+        public static void RefitAll()
+        {
+            for (var a = 0; a < Count; a++)
+            {
+                if (!Open[a])
+                {
+                    continue;
+                }
+
+                var s = (Laptop.All[a].BigScale ? MapWinScale : WinScale) * SizeMult[SizeStep];
+                Fit[a] = FitFor(a, s);
+                if (Max[a])
+                {
+                    continue;
+                }
+
+                var w = NativeW[a] * s * Fit[a];
+                var h = NativeH[a] * s * Fit[a];
+                X[a] = System.Math.Max(ScreenLeft, System.Math.Min(X[a], ScreenRight - w));
+                Y[a] = System.Math.Min(BarBottom, System.Math.Max(Y[a], ScreenBottom + TaskbarHeight + h));
+            }
+        }
+
         private static void PlaceNew(int a)
         {
             var anyOpen = false;
@@ -173,8 +204,8 @@ namespace FieldbookCore
 
             var workW = ScreenRight - ScreenLeft;
             var workH = BarBottom - (ScreenBottom + TaskbarHeight);
-            var s = Laptop.All[a].BigScale ? MapWinScale : WinScale;
-            Fit[a] = System.Math.Min(1f, System.Math.Min(workW / (NativeW[a] * s), workH / (NativeH[a] * s)));
+            var s = (Laptop.All[a].BigScale ? MapWinScale : WinScale) * SizeMult[SizeStep];
+            Fit[a] = FitFor(a, s);
             var w = NativeW[a] * s * Fit[a];
             var h = NativeH[a] * s * Fit[a];
             float x, y;
