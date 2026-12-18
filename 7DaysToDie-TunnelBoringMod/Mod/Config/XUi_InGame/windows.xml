@@ -376,6 +376,62 @@
 						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh27}" />
 						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp27}" filldirection="horizontal" fillspritepad="true" />
 					</rect>
+					<rect depth="3" pos="14,-518" width="208" height="58" visible="{tbmrs28}">
+						<simplebutton name="btnRow28" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt28}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl28}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh28}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp28}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-580" width="208" height="58" visible="{tbmrs29}">
+						<simplebutton name="btnRow29" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt29}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl29}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh29}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp29}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-642" width="208" height="58" visible="{tbmrs2a}">
+						<simplebutton name="btnRow2a" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt2a}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl2a}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh2a}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp2a}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-704" width="208" height="58" visible="{tbmrs2b}">
+						<simplebutton name="btnRow2b" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt2b}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl2b}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh2b}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp2b}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-766" width="208" height="58" visible="{tbmrs2c}">
+						<simplebutton name="btnRow2c" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt2c}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl2c}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh2c}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp2c}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-828" width="208" height="58" visible="{tbmrs2d}">
+						<simplebutton name="btnRow2d" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt2d}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl2d}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh2d}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp2d}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-890" width="208" height="58" visible="{tbmrs2e}">
+						<simplebutton name="btnRow2e" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt2e}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl2e}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh2e}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp2e}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
+					<rect depth="3" pos="14,-952" width="208" height="58" visible="{tbmrs2f}">
+						<simplebutton name="btnRow2f" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt2f}" />
+						<sprite globalopacitymod="0" depth="6" pos="188,-8" width="12" height="12" sprite="menu_empty" color="{tbmrl2f}" type="sliced" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="208" height="58" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh2f}" />
+						<sprite globalopacitymod="0" depth="5" pos="0,-54" width="208" height="4" sprite="menu_empty" color="60,230,140,255" type="filled" fill="{tbmrp2f}" filldirection="horizontal" fillspritepad="true" />
+					</rect>
 					<simplebutton name="btnRowUp2" depth="3" visible="{tbmscr2}" pos="14,-526" width="100" height="34" caption="^" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnRowDn2" depth="3" visible="{tbmscr2}" pos="122,-526" width="100" height="34" caption="v" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<label name="lblRange2" depth="4" pos="14,-566" width="208" height="26" font_size="16" color="150,144,132,255" text="{tbmrange2}" />

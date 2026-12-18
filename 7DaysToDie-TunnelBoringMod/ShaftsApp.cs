@@ -13,6 +13,89 @@ namespace TunnelBoringMod
         private RowList shaftRows;
         private XUiC_TbmShaftPanel shaftPanel;      // the shaft digger panel inside the Shafts app
         private bool shaftPanelWasShown;
+        private int drop;                           // extra window height beyond the normal 680 (a real maximize)
+        private static ShaftsApp instance;
+
+        /// <summary>The window grew or shrank (a real maximize): the lists grow with the extra height, and a live column shows to the right of the digger panel when there is width for it.</summary>
+        public static void Relayout(float w, float h)
+        {
+            if (instance != null)
+            {
+                instance.ApplyWide(w, h);
+            }
+        }
+
+        private void ApplyWide(float w, float h)
+        {
+            drop = Mathf.Max(0, Mathf.RoundToInt(h) - 680);
+            if (shaftPanel != null)
+            {
+                shaftPanel.SetWide(drop > 0, drop);
+            }
+
+            var colW = Mathf.RoundToInt(w) - (240 + 616 + 8) - 12;
+            var live = host.Controller.GetChildById("grpShLive");
+            if (live == null || live.ViewComponent == null)
+            {
+                return;
+            }
+
+            var on = colW >= 220;
+            live.ViewComponent.IsVisible = on;
+            if (!on)
+            {
+                return;
+            }
+
+            var colH = 596 + drop;
+            live.ViewComponent.Size = new Vector2i(colW, colH);
+            foreach (var id in new[] { "shLivBg", "shLivEdge" })
+            {
+                var v = host.Controller.GetChildById(id);
+                if (v != null && v.ViewComponent != null)
+                {
+                    v.ViewComponent.Size = new Vector2i(colW, colH);
+                }
+            }
+
+            foreach (var id in new[] { "lblShLiveHd0", "lblShLiveSup", "lblShLiveHd1", "lblShLiveHist0", "lblShLiveHist1", "lblShLiveHist2" })
+            {
+                var v = host.Controller.GetChildById(id);
+                if (v != null && v.ViewComponent != null)
+                {
+                    v.ViewComponent.Size = new Vector2i(colW - 20, v.ViewComponent.Size.y);
+                }
+            }
+        }
+
+        private int listN = 8;
+
+        private void GrowList()
+        {
+            var want = drop > 0 ? Mathf.Max(8, Mathf.Min(Mathf.Min(16, 8 + drop / 62), ShaftDiggers.List.Count)) : 8;
+            if (want == listN)
+            {
+                return;
+            }
+
+            listN = want;
+            shaftRows.SetRows(listN);
+            var extra = (listN - 8) * 62;
+            Place("btnRowUp2", 14, -(526 + extra));
+            Place("btnRowDn2", 122, -(526 + extra));
+            Place("lblRange2", 14, -(566 + extra));
+            shaftRows.Refresh();
+            host.RefreshBindings();
+        }
+
+        private void Place(string id, int x, int y)
+        {
+            var v = host.Controller.GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Position = new Vector2i(x, y);
+            }
+        }
 
         public override LaptopApp App => TbmApps.Shafts;
 
@@ -33,6 +116,7 @@ namespace TunnelBoringMod
             shaftRows.Wire(host.Controller, () => { shaftRows.Refresh(); host.Captions(); host.RefreshBindings(); });
             shaftRows.Refresh();
             shaftPanel = host.Controller.GetChildById("pnlShaft") as XUiC_TbmShaftPanel;
+            instance = this;
         }
 
         public override void Refresh()
@@ -42,6 +126,7 @@ namespace TunnelBoringMod
 
         public override void Update()
         {
+            GrowList();
             var shaftShown = shaftPanel != null && LaptopWindows.Open[TbmApps.Shafts.Index] && !LaptopWindows.Min[TbmApps.Shafts.Index];
             if (shaftShown)
             {

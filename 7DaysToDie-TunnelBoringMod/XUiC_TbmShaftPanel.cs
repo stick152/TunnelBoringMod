@@ -44,6 +44,87 @@ namespace TunnelBoringMod
         private string check = "";
         private float refreshAt;
 
+        // Wide layout (a real maximize of the Shafts app): extra window height lets the level and work order lists grow, and drops the live line and buttons to the bottom.
+        private bool wide;
+        private int wideDrop, levelN = 5, histN = 4;
+
+        public void SetWide(bool on, int drop)
+        {
+            wide = on;
+            wideDrop = drop;
+        }
+
+        private void Place(string id, int x, int y)
+        {
+            var v = GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Position = new Vector2i(x, y);
+            }
+        }
+
+        private void Resize(string id, int w, int h)
+        {
+            var v = GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Size = new Vector2i(w, h);
+            }
+        }
+
+        private int shownDrop = -1;
+
+        private void GrowLists()
+        {
+            if (carrierMode || histRows == null)
+            {
+                return;
+            }
+
+            var drop = wide ? wideDrop : 0;
+            if (drop != shownDrop)
+            {
+                shownDrop = drop;
+                Resize("pnlShaft", 616, 596 + drop);
+                Place("grpShButtons", 0, -drop);
+                Place("lblShLive", 10, -466 - drop);
+                Place("sprShProgBg", 10, -504 - drop);
+                Place("sprShProg", 10, -504 - drop);
+                Place("lblShCheck", 10, -512 - drop);
+                Resize("lblShSup", 596, 250 + drop);
+                Resize("grpShSupplies", 616, 270 + drop);
+            }
+
+            var wantLv = wide ? Math.Max(5, Math.Min(Math.Min(16, 5 + wideDrop / 38), levelRows.Count)) : 5;
+            if (wantLv != levelN)
+            {
+                levelN = wantLv;
+                levelRows.SetRows(levelN);
+                var extra = (levelN - 5) * 38;
+                Place("btnRowUpb", 10, -(256 + extra));
+                Place("btnRowDnb", 58, -(256 + extra));
+                Place("lblRangeB", 108, -(261 + extra));
+                Place("btnLvAdd", 10, -(300 + extra));
+                Place("btnLvDel", 104, -(300 + extra));
+                Place("btnLvEnd", 10, -(346 + extra));
+                RefreshBindings();
+            }
+
+            var wantHist = wide ? Math.Max(4, Math.Min(Math.Min(14, 4 + (wideDrop + 100) / 48), histRows.Count)) : 4;
+            if (wantHist != histN)
+            {
+                histN = wantHist;
+                histRows.SetRows(histN);
+                var extra = (histN - 4) * 48;
+                Place("btnRowUpa", 10, -(204 + extra));
+                Place("btnRowDna", 157, -(204 + extra));
+                Place("btnShHUndo", 312, -(204 + extra));
+                Place("btnShHRedo", 463, -(204 + extra));
+                Place("lblRangeA", 10, -(240 + extra));
+                RefreshBindings();
+            }
+        }
+
         /// <summary>The digger the panel shows (null: none known).</summary>
         public Digger Current { get { return digger; } }
 
@@ -1090,6 +1171,7 @@ namespace TunnelBoringMod
                 return;
             }
 
+            GrowLists();
             HoldRepeat(_dt);
             if (btnStartShaft == null)
             {
@@ -1332,6 +1414,9 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmshsupplies":
                     value = tab == 2 ? Supplies() : "";
+                    return true;
+                case "tbmshlivesup":
+                    value = Supplies();
                     return true;
                 case "tbmshhistnote":
                     value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host."

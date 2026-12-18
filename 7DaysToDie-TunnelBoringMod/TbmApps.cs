@@ -44,6 +44,8 @@ namespace TunnelBoringMod
             Surveys.CanMaximize = false;   // a fixed small list and report: a bigger window would only be a magnifier
             Carriers.RealMax = true;       // maximized: a live column (supplies, route) beside the panel
             Carriers.Relayout = CarriersApp.Relayout;
+            Shafts.RealMax = true;         // maximized: longer lists, and a live column beside the digger panel
+            Shafts.Relayout = ShaftsApp.Relayout;
             Map.RealMax = true;            // maximized: more map at the same zoom
             Map.Relayout = (w, h) =>
             {
