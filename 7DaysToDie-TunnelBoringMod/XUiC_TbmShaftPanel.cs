@@ -512,6 +512,25 @@ namespace TunnelBoringMod
             RefreshBindings();
         }
 
+        /// <summary>The heading over the exits compass: which level the exits belong to.</summary>
+        private string ExitsHead()
+        {
+            if (!Editable)
+            {
+                return "EXITS";
+            }
+
+            var seg = Build().Segments[0];
+            var l = Sel(seg);
+            if (l == null)
+            {
+                return "EXITS";
+            }
+
+            var at = seg.Levels.IndexOf(l);
+            return "EXITS: " + (l.Bottom ? (seg.Dir == GoDir.ManholeDown ? "BEDROCK CHAMBER" : "SURFACE CHAMBER") : "L" + (at + 1) + " (" + l.Depth + " m)");
+        }
+
         private string ExitName()
         {
             if (!StationFlag(4))
@@ -1203,6 +1222,12 @@ namespace TunnelBoringMod
             if (bindingName.StartsWith("tbmcmp") || bindingName.StartsWith("tbmcms"))
             {
                 value = Compass(bindingName[5] == 'p', bindingName[6] - '0') ? "true" : "false";
+                return true;
+            }
+
+            if (bindingName == "tbmexhead")
+            {
+                value = ExitsHead();
                 return true;
             }
 

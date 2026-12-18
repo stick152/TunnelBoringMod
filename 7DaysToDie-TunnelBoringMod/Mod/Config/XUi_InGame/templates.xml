@@ -204,7 +204,7 @@
 											</rect>
 											<label depth="4" pos="412,-66" width="194" height="150" font_size="15" color="176,170,156,255" visible="{tbmshst2}" text="SURFACE CHAMBER: too shallow for side exits. Add a level under it to build exits, and remove this chamber if the shaft should not reach the surface." />
 											<rect depth="3" pos="0,0" width="616" height="440" visible="{tbmshst1}">
-												<label depth="4" pos="412,-122" width="196" height="26" font_size="18" color="214,160,40,255" text="EXITS" />
+												<label depth="4" pos="412,-122" width="200" height="26" font_size="16" color="214,160,40,255" text="{tbmexhead}" />
 												<tbmCompass pos="432,-154" depth="3" pfx="btn" />
 												<rect depth="3" pos="0,0" width="616" height="440" visible="{tbmshst4}">
 													<simplebutton name="btnExPrev" depth="3" pos="412,-290" width="32" height="30" caption="&lt;" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
@@ -416,7 +416,7 @@
 																				</rect>
 																				<label depth="4" pos="412,-66" width="194" height="150" font_size="15" color="176,170,156,255" visible="{tbmshst2}" text="SURFACE CHAMBER: too shallow for side exits. Add a level under it to build exits, and remove this chamber if the shaft should not reach the surface." />
 																				<rect depth="3" pos="0,0" width="616" height="440" visible="{tbmshst1}">
-																					<label depth="4" pos="412,-122" width="196" height="26" font_size="18" color="214,160,40,255" text="EXITS" />
+																					<label depth="4" pos="412,-122" width="200" height="26" font_size="16" color="214,160,40,255" text="{tbmexhead}" />
 																					<tbmCompass pos="432,-154" depth="3" pfx="btn" />
 																					<rect depth="3" pos="0,0" width="616" height="440" visible="{tbmshst4}">
 																						<simplebutton name="btnExPrev" depth="3" pos="412,-290" width="32" height="30" caption="&lt;" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
