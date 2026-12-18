@@ -101,7 +101,7 @@ namespace TunnelBoringMod
                 // the details stand to the right of the tree, in a bigger type
                 var textH = Mathf.Max(150, shown * 42 - 4);
                 Place("lblText0", 708, -24, 0, colW, textH);
-                SetFont("lblText0", 26);
+                SetFont("lblText0", colW >= 380 ? 26 : colW >= 300 ? 22 : 18);   // a narrow column takes a smaller type, so a figure does not wrap on its own
             }
             else
             {
@@ -604,6 +604,49 @@ namespace TunnelBoringMod
             return ProjectRecords.Plans.ConvertAll(p => new RowList.Row { Text = PlanLine(p), Progress = -1f });
         }
 
+        /// <summary>What the survey holds of a plan's corridor, as lines for the detail column: the columns read and what was found (hazards, ores).</summary>
+        private static string SurveyLine(Plan plan)
+        {
+            if (!plan.Surveyable)
+            {
+                return "";
+            }
+
+            if (!Survey.HasFor(plan))
+            {
+                return "\nNot surveyed. Press SURVEY on the Map.";
+            }
+
+            int chunks, missing;
+            Survey.Chunks(plan, out chunks, out missing);
+            var s = new StringBuilder();
+            s.Append("\nSurvey: " + (chunks - missing) * 256 + " of " + chunks * 256 + " columns read");
+            int[] counts, ores;
+            if (Survey.CorridorCounts(plan, out counts, out ores))
+            {
+                var found = new List<string>();
+                foreach (var k in new[] { HazardKind.Void, HazardKind.Structure, HazardKind.Water })
+                {
+                    if (counts[(int)k] > 0)
+                    {
+                        found.Add(counts[(int)k] + " " + Survey.Name(k));
+                    }
+                }
+
+                for (var i = 0; i < Survey.OreNames.Length && i < ores.Length; i++)
+                {
+                    if (ores[i] > 0)
+                    {
+                        found.Add(ores[i] + " " + Survey.OreNames[i]);
+                    }
+                }
+
+                s.Append("\nFound: " + (found.Count > 0 ? string.Join(", ", found.ToArray()) : "nothing in the way"));
+            }
+
+            return s.ToString();
+        }
+
         /// <summary>The details of the plan chosen in the list: where it runs and what routes are worked out.</summary>
         private string PlansText()
         {
@@ -633,6 +676,17 @@ namespace TunnelBoringMod
             }
 
             s.Append("\nfrom " + chosen.Start.x + ", " + chosen.Start.z + (chosen.HasEnd ? " to " + chosen.End.x + ", " + chosen.End.z : ""));
+            if (colW > 0)
+            {
+                // the column has the room: where the plan is filed, the straight line, and what the survey found
+                s.Append("\nIn project " + node.Proj.Name + " (" + node.Proj.Code + ")");
+                if (chosen.HasEnd)
+                {
+                    s.Append("\n" + MapShared.Describe("Straight line", chosen.Start, chosen.End));
+                }
+
+                s.Append(SurveyLine(chosen));
+            }
             if (chosen.HasEnd)
             {
                 s.Append("\n" + (RoutePreview.Proposal && RoutePreview.Alts.Count > 0 ? "Routes: " + string.Join(", ", RoutePreview.Alts.ConvertAll(a => a.Name).ToArray()) + ". On show: " + RoutePreview.Alts[Mathf.Clamp(RoutePreview.Active, 0, RoutePreview.Alts.Count - 1)].Name + "." : (!string.IsNullOrEmpty(chosen.Route) ? "Route chosen" + (PlanActions.Started(chosen) ? " (being dug)." : ", not dug yet.") : "No route chosen yet. Plan one on the Map.")));
