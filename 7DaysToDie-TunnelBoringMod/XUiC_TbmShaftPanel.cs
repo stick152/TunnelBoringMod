@@ -1146,7 +1146,7 @@ namespace TunnelBoringMod
                 return "";
             }
 
-            var text = BoringJobs.DescribeShaft(digger.Pos, out progress);
+            var text = BoringJobs.DescribeShaft(digger.Pos, out progress, digger.EntityId);
             var world = GameManager.Instance?.World;
             var rig = world != null && digger.EntityId != 0 && BoringJobs.RigButton(digger.Pos, digger.EntityId) == 0 ? world.GetEntity(digger.EntityId) : null;
             return rig != null ? text + ". " + ShaftScan.Text(ShaftScan.Find(world, BoringJobs.ShaftAim(rig.position, rig.rotation.y))) : text;

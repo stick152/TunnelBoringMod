@@ -18,6 +18,8 @@ namespace FieldbookCore
             public string Text;
             /// <summary>0..1 fills the bar under the row; a negative number shows no bar.</summary>
             public float Progress;
+            /// <summary>The status light at the row's corner: 0 idle (grey), 1 working (green), 2 waiting, paused or stopped (amber), 3 blocked or failed (red).</summary>
+            public int Led;
         }
 
         // Each owner (a window or panel controller) has its own lists: two windows can hold the same list id at once, and must not read each other's rows or choice.
@@ -40,6 +42,8 @@ namespace FieldbookCore
         {
             return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1;
         }
+
+        private static readonly string[] LedColours = { "120,116,106,255", "60,230,140,255", "255,200,40,255", "230,70,50,255" };
 
         public int Count { get { return data.Count; } }
 
@@ -170,7 +174,7 @@ namespace FieldbookCore
             var kind = name[4];
             var id = FromKey(name[5]);
             var i = name[6] - '0';
-            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p') || id < 0 || id >= lists.Length || i < 0 || i > 9)
+            if ((kind != 's' && kind != 't' && kind != 'h' && kind != 'p' && kind != 'l') || id < 0 || id >= lists.Length || i < 0 || i > 9)
             {
                 return false;
             }
@@ -188,6 +192,9 @@ namespace FieldbookCore
                     break;
                 case 'h':
                     value = has && l.getSel() == at ? "true" : "false";
+                    break;
+                case 'l':
+                    value = LedColours[has ? Math.Max(0, Math.Min(3, l.data[at].Led)) : 0];
                     break;
                 default:
                     value = has && l.data[at].Progress > 0f ? Math.Min(1f, l.data[at].Progress).ToString("0.###", CultureInfo.InvariantCulture) : "0";

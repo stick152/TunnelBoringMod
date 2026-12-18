@@ -96,9 +96,9 @@ namespace TunnelBoringMod
             foreach (var d in Diggers())
             {
                 float progress;
-                var state = BoringJobs.DescribeShaft(d.Pos, out progress);
+                var state = BoringJobs.DescribeShaft(d.Pos, out progress, d.EntityId);
                 var away = me != null ? Mathf.RoundToInt(Vector3.Distance(new Vector3(d.Pos.x, d.Pos.y, d.Pos.z), me.position)) + " m" : "";
-                rows.Add(new RowList.Row { Text = "[ffc828]Shaft digger " + d.Id + "[-]" + (d.Spawned ? " (tunnel)" : "") + "   " + away + "\n" + state, Progress = progress > 0f ? progress : -1f });
+                rows.Add(new RowList.Row { Text = "[ffc828]Shaft digger " + d.Id + "[-]" + (d.Spawned ? " (tunnel)" : "") + "   " + away + "\n" + state, Progress = progress > 0f ? progress : -1f, Led = BoringJobs.ShaftLed(d.Pos, d.EntityId) });
             }
 
             return rows;

@@ -2206,10 +2206,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>One short line on what the shaft digger at this position is doing (child jobs included), and how far along it is (0..1, or 0 when unknown).</summary>
-        public static string DescribeShaft(Vector3i pos, out float progress)
+        public static string DescribeShaft(Vector3i pos, out float progress, int entityId = 0)
         {
             progress = 0f;
-            var job = FindJob(pos, 0);
+            var job = ShaftJob(pos, entityId);
             if (job == null)
             {
                 return "Idle";
@@ -2237,6 +2237,59 @@ namespace TunnelBoringMod
                     return "Done " + job.Steps + " m";
                 default:
                     return "Ended " + job.Steps + " m";
+            }
+        }
+
+        /// <summary>The status light of a carrier's row: 0 idle, 1 boring, 2 waiting, paused or stopped part way, 3 blocked.</summary>
+        public static int CarrierLed(int carrierId)
+        {
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId == carrierId && j.ParentId == 0)
+                {
+                    return JobLed(j);
+                }
+            }
+
+            return 0;
+        }
+
+        /// <summary>The status light of a shaft digger's row (see <see cref="CarrierLed"/>).</summary>
+        public static int ShaftLed(Vector3i pos, int entityId = 0)
+        {
+            var job = ShaftJob(pos, entityId);
+            return job == null ? 0 : JobLed(job);
+        }
+
+        /// <summary>The job of a shaft digger: a deployable rig is found by its entity (its position moves with the entity, the job's does not), a console block by its position.</summary>
+        private static BoreJob ShaftJob(Vector3i pos, int entityId)
+        {
+            if (entityId != 0)
+            {
+                BoreJob byEntity = null;
+                foreach (var j in Jobs.Values)
+                {
+                    if (j.MachineEntityId == entityId && j.ParentId == 0)
+                    {
+                        byEntity = j;
+                    }
+                }
+
+                return byEntity ?? FindJob(pos, 0);
+            }
+
+            return FindJob(pos, 0);
+        }
+
+        private static int JobLed(BoreJob j)
+        {
+            switch (j.State)
+            {
+                case JobState.Running: return string.IsNullOrEmpty(j.WaitingFor) ? 1 : 2;
+                case JobState.Paused:
+                case JobState.Stopped: return 2;
+                case JobState.Blocked: return 3;
+                default: return 0;
             }
         }
 
