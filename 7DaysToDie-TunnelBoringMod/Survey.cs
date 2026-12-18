@@ -71,9 +71,21 @@ namespace TunnelBoringMod
         /// <summary>Quick toggle: the survey overlays (map dots, legend, side view bands) are hidden while on. The data stays; routing still uses it. Kept between sessions (GlobalSettings).</summary>
         public static bool Hidden;
 
+        /// <summary>Whether this run is on show under the filter. All shows everything. A named ore shows only that ore (no voids, structures or water). Other (index 0) shows everything that is not one of the named ores: voids, structures, water and ore of no recorded kind.</summary>
         public static bool OreShown(Run r)
         {
-            return OreFilter < 0 || r.Kind != HazardKind.Ore || Math.Min((int)r.Ore, OreNames.Length - 1) == OreFilter;
+            if (OreFilter < 0)
+            {
+                return true;
+            }
+
+            return r.Kind == HazardKind.Ore ? Math.Min((int)r.Ore, OreNames.Length - 1) == OreFilter : OreFilter == 0;
+        }
+
+        /// <summary>Whether a void, structure or water line is on show under the filter (all, or Other).</summary>
+        public static bool KindShown(HazardKind k)
+        {
+            return OreFilter < 0 || (k != HazardKind.Ore && OreFilter == 0);
         }
 
         /// <summary>The ore filter's next setting: all, then each ore the survey found, then all again.</summary>

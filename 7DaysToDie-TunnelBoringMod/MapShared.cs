@@ -228,7 +228,8 @@ namespace TunnelBoringMod
         private static void HazardLine(StringBuilder s, HazardKind k, int[] counts)
         {
             var c = Survey.ColorOf(k);
-            s.Append("\n[" + c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") + "]" + Survey.Name(k) + "[-]  " + counts[(int)k]);
+            var hex = Survey.KindShown(k) ? c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") : "606060"; // left out by the ore filter
+            s.Append("\n[" + hex + "]" + Survey.Name(k) + "[-]  " + counts[(int)k]);
         }
     }
 }

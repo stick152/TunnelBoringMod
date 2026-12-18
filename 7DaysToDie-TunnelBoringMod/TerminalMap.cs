@@ -2479,7 +2479,7 @@ namespace TunnelBoringMod
                     }
 
                     var c = Survey.ColorOf(k);
-                    s.Append('[').Append(c.r.ToString("x2")).Append(c.g.ToString("x2")).Append(c.b.ToString("x2")).Append(']').Append(Survey.Name(k).ToLowerInvariant()).Append("[-]  ");
+                    s.Append('[').Append(Survey.KindShown(k) ? c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2") : "606060").Append(']').Append(Survey.Name(k).ToLowerInvariant()).Append("[-]  ");
                 }
 
                 if (Survey.Tier >= 2)

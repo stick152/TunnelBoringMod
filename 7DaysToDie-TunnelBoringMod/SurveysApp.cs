@@ -9,7 +9,10 @@ namespace TunnelBoringMod
     internal sealed class SurveysApp : LaptopAppUi
     {
         private RowList surveyRows;
-        private XUiC_SimpleButton btnSurveyAgain, btnOre;
+        private XUiC_SimpleButton btnSurveyAgain;
+
+        /// <summary>The ore segments left to right: all, then the ores by their index in Survey.OreNames (other ore last).</summary>
+        private static readonly int[] OreSegs = { -1, 1, 2, 3, 4, 5, 0 };
 
         public override LaptopApp App => TbmApps.Surveys;
 
@@ -105,9 +108,8 @@ namespace TunnelBoringMod
             host.Setting("cbxStOverlap", v => v + "% of a disc read twice (stations " + GateMath.StationSpacing(SurveyStations.Radius, v / 100f).ToString("0") + " m apart)", () => Mathf.RoundToInt(SurveyStations.Overlap * 100f), v => SurveyStations.Overlap = v / 100f);
             host.Setting("cbxStCache", v => v == 0 ? "off: no buried cache for a perfect placement" : v + "% chance of a buried cache on a perfect placement", () => SurveyStations.CachePercent, v => SurveyStations.CachePercent = v);
             host.Setting("cbxStTolerance", v => "within " + (v / 10f).ToString("0.0") + " m of a marker's centre", () => Mathf.RoundToInt(SurveyStations.CacheTolerance * 10f), v => SurveyStations.CacheTolerance = v / 10f);
-            btnOre = (XUiC_SimpleButton)host.Controller.GetChildById("btnOre");
 
-            surveyRows = new RowList(host.Controller, 3, 4, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
+            surveyRows = new RowList(host.Controller, 3, 6, SurveyRows, () => SurveyedPlans().IndexOf(ProjectRecords.ActivePlan), n =>
             {
                 var list = SurveyedPlans();
                 if (n >= 0 && n < list.Count)
@@ -147,7 +149,19 @@ namespace TunnelBoringMod
                 var end = plan.HasEnd ? plan.End : plan.Start; // the map shows the survey of the plan chosen here
                 MapApp.ShowAt((plan.Start.x + end.x) / 2f + 0.5f, (plan.Start.z + end.z) / 2f + 0.5f, Mathf.Max(Mathf.Abs(end.x - plan.Start.x), Mathf.Abs(end.z - plan.Start.z)) + 160f);
             });
-            host.Press("btnOre", Survey.NextOre);
+            for (var k = 0; k < OreSegs.Length; k++)
+            {
+                var ore = OreSegs[k];
+                host.Press("btnOreSg" + k, () =>
+                {
+                    if (ore < 0 || OreFound(ore))
+                    {
+                        Survey.OreFilter = ore;
+                        Survey.Version++; // the map and the side view repaint
+                        host.RefreshBindings();
+                    }
+                });
+            }
             host.Press("btnSurveyReset", ResetSettings);
         }
 
@@ -181,12 +195,21 @@ namespace TunnelBoringMod
                 btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : "SURVEY AGAIN";
             }
 
-            btnOre.Text = "ORE: " + Survey.OreFilterName();
         }
 
         public override void Refresh()
         {
             surveyRows.Refresh();
+            for (var k = 0; k < OreSegs.Length; k++)
+            {
+                // an ore the survey did not find cannot be chosen
+                var seg = host.Controller.GetChildById("btnOreSg" + k) as XUiC_SimpleButton;
+                if (seg != null)
+                {
+                    seg.Enabled = OreSegs[k] < 0 || OreFound(OreSegs[k]);
+                }
+            }
+
         }
 
         public override string Text()
@@ -207,6 +230,13 @@ namespace TunnelBoringMod
                 return SpecBinding(name, ref value);
             }
 
+            if (name.StartsWith("tbmog", System.StringComparison.Ordinal) && name.Length == 7 && name[6] >= '0' && name[6] < '0' + OreSegs.Length)
+            {
+                var ore = OreSegs[name[6] - '0'];
+                value = name[5] == 'd' ? (ore >= 0 && !OreFound(ore) ? "true" : "false") : Survey.OreFilter == ore ? "true" : "false";
+                return true;
+            }
+
             if (name == "tbmore")
             {
                 value = "ORE: " + Survey.OreFilterName();
@@ -214,6 +244,24 @@ namespace TunnelBoringMod
             }
 
             return false;
+        }
+
+        /// <summary>The survey of the plan chosen found this ore (the same counts as the card: its own corridor; with no plan chosen, the whole survey). OTHER (index 0) is everything that is not one of the five named ores: voids, structures, water and ore of no recorded kind.</summary>
+        private static bool OreFound(int ore)
+        {
+            var plan = ReportPlan();
+            int[] counts = Survey.Counts, ores = Survey.OreCounts;
+            if (plan != null && !Survey.CorridorCounts(plan, out counts, out ores))
+            {
+                return false;
+            }
+
+            if (ore == 0)
+            {
+                return ores[0] > 0 || counts[(int)HazardKind.Void] > 0 || counts[(int)HazardKind.Structure] > 0 || counts[(int)HazardKind.Water] > 0;
+            }
+
+            return ores[ore] > 0;
         }
 
         /// <summary>The plan the report is about: the one being flown, else the one chosen.</summary>
@@ -309,9 +357,9 @@ namespace TunnelBoringMod
                 int tier, columns;
                 ulong time;
                 var info = Survey.Summary(p, out tier, out columns, out time)
-                    ? (tier >= 2 ? "deep" : "basic") + ", " + columns + " columns" + (time > 0 ? ", read day " + GameUtils.WorldTimeToDays(time) : "")
+                    ? (tier >= 2 ? "deep" : "basic") + ", " + columns + " columns" + (time > 0 ? ", day " + GameUtils.WorldTimeToDays(time) : "")
                     : "being read";
-                return new RowList.Row { Text = "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + info, Progress = -1f };
+                return new RowList.Row { Text = "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]\n" + info, Progress = -1f };
             });
         }
 
