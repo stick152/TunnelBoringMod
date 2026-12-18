@@ -10,7 +10,7 @@ namespace TunnelBoringMod
         public static readonly LaptopApp Drones = new LaptopApp("drones", "DRONES", "DRONES", 720f, 544f, false) { Software = "tbmSoftware", Icon = "ui_game_symbol_drone", WindowName = "windowTbmDrones", GroupName = "tbmDrones" };
         public static readonly LaptopApp Surveys = new LaptopApp("surveys", "SURVEYS", "SURVEYS", 720f, 544f, false) { Software = "tbmSoftware", Icon = "ui_game_symbol_search", WindowName = "windowTbmSurveys", GroupName = "tbmSurveys" };
         public static readonly LaptopApp Map = new LaptopApp("map", "MAP", "TERMINAL MAP", 780f, 560f, true) { Software = "tbmSoftware", Icon = "ui_game_symbol_map", WindowName = "windowTbmMap", GroupName = "tbmMap" };
-        public static readonly LaptopApp Shafts = new LaptopApp("shafts", "SHAFTS", "SHAFT DIGGERS", 880f, 704f, true) { Software = "tbmSoftware", Icon = "ui_game_symbol_map_cave", WindowName = "windowTbmShafts", GroupName = "tbmShafts" };
+        public static readonly LaptopApp Shafts = new LaptopApp("shafts", "SHAFTS", "SHAFT DIGGERS", 880f, 680f, true) { Software = "tbmSoftware", Icon = "ui_game_symbol_map_cave", WindowName = "windowTbmShafts", GroupName = "tbmShafts" };
         /// <summary>The desktop icon that opens the game's own map: no window of its own.</summary>
 
         /// <summary>The window scale of an app that has nothing to show (a window with content is FullScale).</summary>

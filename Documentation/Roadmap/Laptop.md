@@ -69,3 +69,5 @@ Part of the roadmap; the index and phase table are in `../Roadmap.md`. Entries m
 - [x] Up is greyed out at the first segment and Down at the last (built and play-tested 2026-12-18).
 
 - [x] Shaft digger START is greyed out when the rig storage lacks the ladders or drill pipe the shaft needs, with the shortfall shown in red (built and play-tested 2026-12-18): the host check is now `BoringJobs.SupplyProblem`, used by both the host START and the panel; a refit counts the existing ladder. The lining shortfall stays a confirm-by-pressing-again warning.
+
+- [x] Shaft Diggers Levels tab gap closed (built and play-tested 2026-12-18): the exits column is tighter, the range label sits beside the scroll buttons, the status line, progress bar and START moved up 24 and the window is 680 high (was 704). The Carriers Levels tab is a separate copy and was not changed.

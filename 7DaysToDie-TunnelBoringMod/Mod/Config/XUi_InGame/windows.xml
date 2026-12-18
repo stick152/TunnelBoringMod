@@ -316,10 +316,10 @@
 				</rect>
 			</rect>
 		</window>
-		<window name="windowTbmShafts" width="880" height="704" pos="-440, 352" controller="TunnelBoringMod.TbmShafts, TunnelBoringMod" anchor="Center" depth="16" cursor_area="true">
+		<window name="windowTbmShafts" width="880" height="680" pos="-440, 352" controller="TunnelBoringMod.TbmShafts, TunnelBoringMod" anchor="Center" depth="16" cursor_area="true">
 			<tbmLaptopChrome />
-			<rect name="body" pos="0,-46" height="658" depth="1" visible="{tbmwin}">
-				<rect name="grpShaftRows" depth="3" pos="0,0" width="880" height="658" visible="{tbmpage}">
+			<rect name="body" pos="0,-46" height="634" depth="1" visible="{tbmwin}">
+				<rect name="grpShaftRows" depth="3" pos="0,0" width="880" height="634" visible="{tbmpage}">
 					<rect depth="3" pos="14,-22" width="208" height="58" visible="{tbmrs20}">
 						<simplebutton name="btnRow20" depth="3" pos="0,0" width="208" height="58" caption=" " font_size="20" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 						<label depth="4" pos="8,-29" width="194" height="48" pivot="left" font_size="18" text="{tbmrt20}" />
