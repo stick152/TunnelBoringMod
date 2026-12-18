@@ -62,6 +62,104 @@ namespace TunnelBoringMod
             return MapApp.ShowAt(x, z, extent);
         }
 
+        private int drop;                           // extra window height beyond the normal 544 (a real maximize)
+        private int colW;                           // width of the right column beside the tree when the window is wide enough (200 or more), else 0
+        private int listN = 5;
+        private int appliedCol = -1;
+        private int appliedShown = -1;
+
+        /// <summary>The window grew or shrank (a real maximize): the tree shows more rows; with enough width the details stand in a column on its right (the name field and buttons stay under the tree at every size).</summary>
+        public static void Relayout(float w, float h)
+        {
+            if (active != null)
+            {
+                active.drop = Mathf.Max(0, Mathf.RoundToInt(h) - 544);
+                var cw = Mathf.RoundToInt(w) - 708 - 12;
+                active.colW = cw >= 200 ? cw : 0;
+            }
+        }
+
+        public override void Update()
+        {
+            var want = drop > 0 ? Mathf.Max(5, Mathf.Min(16, 5 + drop / 42)) : 5;
+            var shown = drop > 0 ? Mathf.Max(1, Mathf.Min(want, nodes.Count)) : 5;
+            if (planRows == null || (want == listN && colW == appliedCol && shown == appliedShown))
+            {
+                return;
+            }
+
+            listN = want;
+            appliedCol = colW;
+            appliedShown = shown;
+            planRows.SetRows(listN);
+            var extra = (shown - 5) * 42;
+            Place("btnRowUp0", 664, -24, 0);
+            Place("btnRowDn0", 664, -(24 + shown * 42 - 2 - 103), 0);  // the buttons keep their size: up at the top, down at the bottom of the list
+            Place("lblRange0", 24, -(236 + extra), 0);
+            if (colW > 0)
+            {
+                // the details stand to the right of the tree, in a bigger type
+                var textH = Mathf.Max(150, shown * 42 - 4);
+                Place("lblText0", 708, -24, 0, colW, textH);
+                SetFont("lblText0", 26);
+            }
+            else
+            {
+                Place("lblText0", 24, -(262 + extra), 0, 672, 64);
+                SetFont("lblText0", 18);
+            }
+
+            // the name field and buttons stay under the tree at every window size
+            Place("grpPlanEdit", 24, -(332 + extra), 0);
+            Place("txtPlanName", 0, 0, 0);
+            Place("btnPlanRename", 408, 0, 0);
+            Place("btnPlanDelete", 546, 0, 0);
+            Place("btnProjUse", 0, -44, 0);
+            Place("btnProjMap", 204, -44, 0);
+            Place("btnPlanNew", 408, -44, 0);
+            Place("grpPlans", 24, -(426 + extra), 0);
+
+            planRows.Refresh();
+            host.RefreshBindings();
+        }
+
+        private void SetFont(string id, int size)
+        {
+            var v = GetChildById(id);
+            var lab = v != null ? v.ViewComponent as XUiV_Label : null;
+            if (lab != null)
+            {
+                lab.FontSize = size;
+                if (lab.label != null)
+                {
+                    lab.label.fontSize = size;
+                }
+            }
+        }
+
+        private void Place(string id, int x, int y, int height, int width, int h2)
+        {
+            Place(id, x, y, 0);
+            var v = GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Size = new Vector2i(width, h2);
+            }
+        }
+
+        private void Place(string id, int x, int y, int height)
+        {
+            var v = GetChildById(id);
+            if (v != null && v.ViewComponent != null)
+            {
+                v.ViewComponent.Position = new Vector2i(x, y);
+                if (height > 0)
+                {
+                    v.ViewComponent.Size = new Vector2i(v.ViewComponent.Size.x, height);
+                }
+            }
+        }
+
         private static ProjectsApp active;
 
         /// <summary>Reload the Projects app's rows, name field and captions (after something else changes a plan).</summary>

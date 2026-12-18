@@ -46,6 +46,8 @@ namespace TunnelBoringMod
             Carriers.Relayout = CarriersApp.Relayout;
             Shafts.RealMax = true;         // maximized: longer lists, and a live column beside the digger panel
             Shafts.Relayout = ShaftsApp.Relayout;
+            Plans.RealMax = true;          // maximized: the tree shows more rows
+            Plans.Relayout = ProjectsApp.Relayout;
             Map.RealMax = true;            // maximized: more map at the same zoom
             Map.Relayout = (w, h) =>
             {
