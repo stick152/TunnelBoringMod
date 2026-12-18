@@ -42,7 +42,7 @@ namespace Fieldbook
 
             OverMap = overMap;
             var wheel = Input.mouseScrollDelta.y;
-            if (wheel != 0f && !overMap)
+            if (wheel != 0f && !overMap && !RowList.PointerOver)
             {
                 Factor *= wheel > 0f ? Step : 1f / Step;
             }

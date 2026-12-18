@@ -25,6 +25,11 @@ namespace FieldbookCore
         // Each owner (a window or panel controller) has its own lists: two windows can hold the same list id at once, and must not read each other's rows or choice.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, RowList[]> registry = new System.Runtime.CompilerServices.ConditionalWeakTable<object, RowList[]>();
 
+        private static int hoverCount;
+
+        /// <summary>The pointer is over a list row or arrow: the wheel belongs to the list then (the laptop zoom must leave it alone).</summary>
+        public static bool PointerOver { get { return hoverCount > 0; } }
+
         public readonly int Id, Rows;
         private readonly Func<List<Row>> source;
         private readonly Func<int> getSel;
@@ -66,6 +71,7 @@ namespace FieldbookCore
                 var b = root.GetChildById("btnRow" + Key(Id) + i) as XUiC_SimpleButton;
                 if (b != null)
                 {
+                    HookWheel(b, changed);
                     b.OnPressed += (_, _2) =>
                     {
                         var at = first + slot;
@@ -83,14 +89,99 @@ namespace FieldbookCore
             var up = root.GetChildById("btnRowUp" + Key(Id)) as XUiC_SimpleButton;
             if (up != null)
             {
+                HookWheel(up, changed);
                 up.OnPressed += (_, _2) => { Step(-1); changed(); };
             }
 
             var dn = root.GetChildById("btnRowDn" + Key(Id)) as XUiC_SimpleButton;
             if (dn != null)
             {
+                HookWheel(dn, changed);
                 dn.OnPressed += (_, _2) => { Step(1); changed(); };
             }
+        }
+
+        /// <summary>The mouse wheel (and the gamepad stick, which the game sends as the same scroll event) over a row or an arrow button scrolls the list by one row.</summary>
+        private void HookWheel(XUiController c, Action changed)
+        {
+            // a simple button is a wrapper: the events come from the button view inside it (itself, or a child named "clickable")
+            if (!(c.ViewComponent is XUiV_Button))
+            {
+                c = c.GetChildById("clickable") ?? c;
+            }
+
+            if (c.ViewComponent != null)
+            {
+                c.ViewComponent.EventOnScroll = true;
+                c.ViewComponent.EventOnHover = true;
+            }
+
+            var over = false;
+            c.OnHover += (_, hovered) =>
+            {
+                if (hovered != over)
+                {
+                    over = hovered;
+                    hoverCount += hovered ? 1 : -1;
+                }
+
+                if (hovered)
+                {
+                    hoveredList = this;
+                    hoveredChanged = changed;
+                }
+                else if (hoveredList == this)
+                {
+                    hoveredList = null;
+                }
+            };
+
+            c.OnScroll += (_, delta) =>
+            {
+                Scroll(delta > 0f ? -1 : 1);
+                changed();
+            };
+        }
+
+        /// <summary>Moves the visible window by whole rows without touching the choice.</summary>
+        private void Scroll(int by)
+        {
+            if (data.Count > Rows)
+            {
+                first = Math.Max(0, Math.Min(first + by, data.Count - Rows));
+            }
+        }
+
+        private static RowList hoveredList;
+        private static Action hoveredChanged;
+        private static float padRepeatAt;
+
+        /// <summary>The right thumbstick scrolls the list the pointer is over (up scrolls up), repeating while held. Runs every frame from <see cref="RowListPad"/>.</summary>
+        internal static void PadTick()
+        {
+            var pad = InControl.InputManager.ActiveDevice;
+            if (pad == null || hoveredList == null)
+            {
+                padRepeatAt = 0f;
+                return;
+            }
+
+            var y = pad.RightStickY.Value;
+            if (Math.Abs(y) < 0.5f)
+            {
+                padRepeatAt = 0f;
+                return;
+            }
+
+            var now = UnityEngine.Time.unscaledTime;
+            if (now < padRepeatAt)
+            {
+                return;
+            }
+
+            padRepeatAt = now + (Math.Abs(y) > 0.9f ? 0.1f : 0.2f);
+            hoveredList.Scroll(y > 0f ? -1 : 1);
+            hoveredChanged();
         }
 
         /// <summary>The arrow buttons: choose the row above or below the chosen one (the list scrolls to follow it on the next refresh).</summary>
@@ -202,6 +293,18 @@ namespace FieldbookCore
             }
 
             return true;
+        }
+    }
+}
+
+namespace FieldbookCore
+{
+    [HarmonyLib.HarmonyPatch(typeof(PlayerMoveController), nameof(PlayerMoveController.Update))]
+    internal static class RowListPad
+    {
+        private static void Postfix()
+        {
+            RowList.PadTick();
         }
     }
 }

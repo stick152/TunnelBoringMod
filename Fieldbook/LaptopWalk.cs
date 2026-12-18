@@ -31,7 +31,7 @@ namespace Fieldbook
             }
 
             var pad = InControl.InputManager.ActiveDevice;
-            if (pad != null && !LaptopZoom.OverMap)
+            if (pad != null && !LaptopZoom.OverMap && !RowList.PointerOver)
             {
                 var y = pad.RightStickY.Value;
                 var x = pad.RightStickX.Value;
