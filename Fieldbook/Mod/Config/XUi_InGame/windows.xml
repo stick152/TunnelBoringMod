@@ -126,73 +126,73 @@
 					<simplebutton name="btnBar0" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon0}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim0}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit0}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint0}" type="sliced" globalopacitymod="0" visible="{tbmlit0}" />
 				</rect>
 				<rect name="barItem1" depth="2" pos="78,-7" width="30" height="22" visible="{tbmbar1}">
 					<simplebutton name="btnBar1" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon1}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim1}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit1}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint1}" type="sliced" globalopacitymod="0" visible="{tbmlit1}" />
 				</rect>
 				<rect name="barItem2" depth="2" pos="112,-7" width="30" height="22" visible="{tbmbar2}">
 					<simplebutton name="btnBar2" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon2}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim2}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit2}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint2}" type="sliced" globalopacitymod="0" visible="{tbmlit2}" />
 				</rect>
 				<rect name="barItem3" depth="2" pos="146,-7" width="30" height="22" visible="{tbmbar3}">
 					<simplebutton name="btnBar3" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon3}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim3}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit3}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint3}" type="sliced" globalopacitymod="0" visible="{tbmlit3}" />
 				</rect>
 				<rect name="barItem4" depth="2" pos="180,-7" width="30" height="22" visible="{tbmbar4}">
 					<simplebutton name="btnBar4" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon4}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim4}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit4}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint4}" type="sliced" globalopacitymod="0" visible="{tbmlit4}" />
 				</rect>
 				<rect name="barItem5" depth="2" pos="214,-7" width="30" height="22" visible="{tbmbar5}">
 					<simplebutton name="btnBar5" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon5}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim5}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit5}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint5}" type="sliced" globalopacitymod="0" visible="{tbmlit5}" />
 				</rect>
 				<rect name="barItem6" depth="2" pos="248,-7" width="30" height="22" visible="{tbmbar6}">
 					<simplebutton name="btnBar6" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon6}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim6}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit6}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint6}" type="sliced" globalopacitymod="0" visible="{tbmlit6}" />
 				</rect>
 				<rect name="barItem7" depth="2" pos="282,-7" width="30" height="22" visible="{tbmbar7}">
 					<simplebutton name="btnBar7" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon7}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim7}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit7}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint7}" type="sliced" globalopacitymod="0" visible="{tbmlit7}" />
 				</rect>
 				<rect name="barItem8" depth="2" pos="316,-7" width="30" height="22" visible="{tbmbar8}">
 					<simplebutton name="btnBar8" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon8}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim8}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit8}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint8}" type="sliced" globalopacitymod="0" visible="{tbmlit8}" />
 				</rect>
 				<rect name="barItem9" depth="2" pos="350,-7" width="30" height="22" visible="{tbmbar9}">
 					<simplebutton name="btnBar9" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon9}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim9}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit9}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint9}" type="sliced" globalopacitymod="0" visible="{tbmlit9}" />
 				</rect>
 				<rect name="barItem10" depth="2" pos="384,-7" width="30" height="22" visible="{tbmbar10}">
 					<simplebutton name="btnBar10" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon10}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim10}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit10}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint10}" type="sliced" globalopacitymod="0" visible="{tbmlit10}" />
 				</rect>
 				<rect name="barItem11" depth="2" pos="418,-7" width="30" height="22" visible="{tbmbar11}">
 					<simplebutton name="btnBar11" depth="3" pos="0,0" width="30" height="20" caption="" font_size="14" defaultcolor="60,56,50,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<sprite depth="6" pos="7,-2" width="16" height="16" sprite="{tbmicon11}" color="255,255,255,255" globalopacitymod="0" />
 					<sprite globalopacitymod="0" depth="8" pos="0,0" width="30" height="20" sprite="menu_empty" color="60,56,50,170" type="sliced" visible="{tbmdim11}" />
-					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="214,160,40,255" type="sliced" globalopacitymod="0" visible="{tbmlit11}" />
+					<sprite depth="7" pos="0,-19" width="30" height="3" sprite="menu_empty" color="{tbmtint11}" type="sliced" globalopacitymod="0" visible="{tbmlit11}" />
 				</rect>
 					<sprite globalopacitymod="0" name="sepClock" depth="3" pos="711,-6" width="1" height="17" sprite="menu_empty" color="214,160,40,170" type="sliced" />
 					<sprite globalopacitymod="0" name="sepTray" depth="3" pos="552,-6" width="1" height="17" sprite="menu_empty" color="214,160,40,170" type="sliced" />

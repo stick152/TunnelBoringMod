@@ -121,6 +121,10 @@ namespace Fieldbook
                     case "tbmdim":
                         value = bar && !LaptopWindows.Open[n] && LaptopDesktop.Pinned[n] ? "true" : "false";
                         return true;
+                    case "tbmtint": // the underline of an open app is in the app's own colour, the one of its title bar's stripe
+                        var acc = known ? Laptop.All[n].Accent : null;
+                        value = acc != null && acc.Length >= 3 ? acc[0] + "," + acc[1] + "," + acc[2] + ",255" : "214,160,40,255";
+                        return true;
                     case "tbmlit":
                         value = bar && LaptopWindows.Open[n] && LaptopWindows.TopVisible() == n ? "true" : "false";
                         return true;
