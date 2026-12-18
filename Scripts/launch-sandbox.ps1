@@ -21,6 +21,7 @@
 .PARAMETER Save      Save name to continue, e.g. 'TBM 01'.
 .PARAMETER Sandbox   Sandbox folder (default: %USERPROFILE%\TbmSandbox).
 .PARAMETER Build     Run `dotnet build -c Release` first.
+.PARAMETER WithSample  Also build, deploy and load the FieldbookSample demo app (the Notes icon). Off by default: the sample is not part of the product.
 .PARAMETER NoContinue  Do not pass -quick-continue (stop at the main menu).
 .PARAMETER ExtraMods Mod folders (each containing ModInfo.xml) to junction into <dir>\Mods, e.g.
                      -ExtraMods 'D:\Mods\SomeMod','D:\Mods\Other'. Linked by folder name; a junction
@@ -28,13 +29,14 @@
                      Other folders already in <dir>\Mods are left alone.
 .PARAMETER Only      Suite mods to load (TunnelBoringMod, Fieldbook, FieldbookCore, FieldbookSample), e.g. -Only TunnelBoringMod,FieldbookCore
                      for the "TBM without the laptop" check. With -Only, every other junction in <dir>\Mods (the toy mods included) is removed first;
-                     -ExtraMods are still added. Without it all four suite mods load and other junctions are left alone.
+                     -ExtraMods are still added. Without it the three product mods load (plus FieldbookSample with -WithSample) and other junctions are left alone.
 .PARAMETER AutoSpawn Skip the "Ready to spawn in the world?" dialog (passes -SkipSpawnButton=true, a game pref the game reads from the command line; GameManager skips the dialog and spawns at once).
 .PARAMETER Extra     Extra game arguments, e.g. -Extra '-logfile','D:\x.log'.
 #>
 param(
     [string]$Sandbox = (Join-Path $env:USERPROFILE 'TbmSandbox'),
     [switch]$Build,
+    [switch]$WithSample,
     [switch]$NoContinue,
     [switch]$AutoSpawn,
     [string]$World = '',
@@ -48,7 +50,8 @@ $ErrorActionPreference = 'Stop'
 $game    = 'D:\SteamLibrary\steamapps\common\7 Days To Die'
 $exe     = Join-Path $game '7DaysToDie.exe'
 $deploy  = Join-Path $env:APPDATA '7DaysToDie\Mods'
-$mods    = 'TunnelBoringMod', 'Fieldbook', 'FieldbookCore', 'FieldbookSample'
+$mods    = 'TunnelBoringMod', 'Fieldbook', 'FieldbookCore'
+if ($WithSample) { $mods += 'FieldbookSample' }
 $Only    = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
 if ($Only.Count -gt 0) { $mods = $Only }
 $repo    = Split-Path -Parent $PSScriptRoot
@@ -64,7 +67,7 @@ if (-not $Build) {
 if ($Build) {
     Push-Location $repo # the solution: the TBM mod, the core, the laptop mod and the sample each deploy their own folder
     try {
-        dotnet build -c Release
+        if ($WithSample) { dotnet build -c Release -p:DeploySample=true } else { dotnet build -c Release }
         if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
     } finally { Pop-Location }
 }

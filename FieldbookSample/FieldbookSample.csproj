@@ -17,7 +17,9 @@
         <GamePath Condition="'$(GamePath)' == ''">D:\SteamLibrary\steamapps\common\7 Days To Die</GamePath>
         <ManagedPath>$(GamePath)\7DaysToDie_Data\Managed</ManagedPath>
         <ModsDeployPath>$(APPDATA)\7DaysToDie\Mods\FieldbookSample</ModsDeployPath>
-        <DeployMod Condition="'$(DeployMod)' == ''">true</DeployMod>
+        <!-- The demo app is not part of the product: it deploys only when asked for (dotnet build -p:DeploySample=true), so a build for players never puts its Notes icon on the desktop. -->
+        <DeployMod Condition="'$(DeployMod)' == '' and '$(DeploySample)' == 'true'">true</DeployMod>
+        <DeployMod Condition="'$(DeployMod)' == ''">false</DeployMod>
     </PropertyGroup>
 
     <ItemGroup>
