@@ -13,11 +13,8 @@ namespace TunnelBoringMod
         private static readonly int[] Zooms = { 64, 128, 256, 512, 1024 };
 
         private XUiV_Texture droneWinView, droneWinMap;
-        private XUiC_SimpleButton btnDroneView, btnEye, btnChase, btnMapOn, btnMapOff, btnAuto, btnZoomInB, btnZoomOutB;
+        private XUiC_SimpleButton btnDroneView, btnEye, btnChase, btnMapOn, btnMapOff, btnAuto, btnZoomInB, btnZoomOutB, btnFolMinusB, btnFolPlusB;
         private int styleSig = -1;
-
-        private static readonly Color32 Grey = new Color32(84, 80, 74, 255), GreyHover = new Color32(120, 114, 104, 255);
-        private static readonly Color32 Lit = new Color32(150, 104, 18, 255), LitHover = new Color32(176, 128, 30, 255);
 
         public override LaptopApp App => TbmApps.Drones;
 
@@ -42,6 +39,8 @@ namespace TunnelBoringMod
             btnAuto = (XUiC_SimpleButton)host.Controller.GetChildById("btnPickAuto");
             btnZoomInB = (XUiC_SimpleButton)host.Controller.GetChildById("btnZoomIn");
             btnZoomOutB = (XUiC_SimpleButton)host.Controller.GetChildById("btnZoomOut");
+            btnFolMinusB = (XUiC_SimpleButton)host.Controller.GetChildById("btnFolMinus");
+            btnFolPlusB = (XUiC_SimpleButton)host.Controller.GetChildById("btnFolPlus");
             droneWinView = TextureView(host.Controller.GetChildById("droneWinView"));
             droneWinMap = TextureView(host.Controller.GetChildById("droneWinMap"));
             host.Press("btnDroneView", () => host.Say(DroneCam.Toggle(host.Player)));
@@ -139,19 +138,7 @@ namespace TunnelBoringMod
             return "No drone view. Press OPEN VIEW.";
         }
 
-        private static void Style(XUiC_SimpleButton b, bool lit)
-        {
-            if (b == null || b.Button == null)
-            {
-                return;
-            }
-
-            b.Button.DefaultSpriteColor = lit ? Lit : Grey;
-            b.Button.HoverSpriteColor = lit ? LitHover : GreyHover;
-            b.Button.CurrentColor = lit ? Lit : Grey;
-        }
-
-        /// <summary>The highlighted half of each two-way choice, and what is greyed out; only touched when something changed.</summary>
+        /// <summary>The lit half of each two-way choice is a frame (bindings tbmdl0 to tbmdl4, the shared look); what is greyed out is set here. Only touched when something changed.</summary>
         private void ApplyStyles()
         {
             var sig = (DroneCam.ThirdPerson ? 1 : 0) | (DroneCam.ShowMap ? 2 : 0) | (Fleet.Selected == 0 ? 4 : 0) | (DroneCam.Active ? 8 : 0);
@@ -161,19 +148,21 @@ namespace TunnelBoringMod
             }
 
             styleSig = sig;
-            Style(btnEye, !DroneCam.ThirdPerson);
-            Style(btnChase, DroneCam.ThirdPerson);
-            Style(btnMapOn, DroneCam.ShowMap);
-            Style(btnMapOff, !DroneCam.ShowMap);
-            Style(btnAuto, Fleet.Selected == 0);
-            if (btnZoomInB != null)
+            host.RefreshBindings();
+            foreach (var b in new[] { btnZoomInB, btnZoomOutB })
             {
-                btnZoomInB.Enabled = DroneCam.ShowMap;
+                if (b != null)
+                {
+                    b.Enabled = DroneCam.ShowMap;
+                }
             }
 
-            if (btnZoomOutB != null)
+            foreach (var b in new[] { btnFolMinusB, btnFolPlusB })
             {
-                btnZoomOutB.Enabled = DroneCam.ShowMap;
+                if (b != null)
+                {
+                    b.Enabled = DroneCam.ThirdPerson;
+                }
             }
         }
 
@@ -236,8 +225,12 @@ namespace TunnelBoringMod
                 case "tbmnomap":
                     value = DroneCam.MapTexture == null ? "true" : "false";
                     return true;
-                case "tbmfollow":
-                    value = "Chase distance " + DroneCam.FollowDistance.ToString("0.0") + " m";
+                case "tbmjob":
+                    value = JobLine();
+                    return true;
+                case "tbmdl0": case "tbmdl1": case "tbmdl2": case "tbmdl3": case "tbmdl4":
+                    var lit = new[] { !DroneCam.ThirdPerson, DroneCam.ThirdPerson, DroneCam.ShowMap, !DroneCam.ShowMap, Fleet.Selected == 0 }[name[5] - '0'];
+                    value = lit ? "true" : "false";
                     return true;
                 case "tbmzoom":
                     value = DroneCam.ShowMap ? DroneCam.MapBlocks + " m" : "off";
@@ -284,7 +277,18 @@ namespace TunnelBoringMod
 
         private string DroneStatus()
         {
-            return "View " + (DroneCam.Active ? "open" : "closed") + ", " + (DroneCam.ThirdPerson ? "chase" : "eye") + " camera, minimap " + (DroneCam.ShowMap ? "on" : "off") + (SurveyFlight.Flying ? "\n[ffc828]Survey flight on[-]" : "");
+            return "View " + (DroneCam.Active ? "open" : "closed") + ", " + (DroneCam.ThirdPerson ? "chase camera " + DroneCam.FollowDistance.ToString("0.0") + " m back" : "eye camera") + ", minimap " + (DroneCam.ShowMap ? "on" : "off");
+        }
+
+        /// <summary>What the drone is doing for the player: a survey flight, a tender run, or nothing.</summary>
+        private static string JobLine()
+        {
+            if (SurveyFlight.Flying)
+            {
+                return "JOB  [ffc828]surveying[-]";
+            }
+
+            return Tender.Active ? "JOB  [ffc828]tender run[-]" : "JOB  idle";
         }
 
         private string DronesText()

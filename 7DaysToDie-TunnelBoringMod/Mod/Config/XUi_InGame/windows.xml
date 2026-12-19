@@ -340,26 +340,34 @@
 					<label depth="4" pos="46,-4" width="392" height="30" font_size="19" text="{tbmpicker}" />
 					<simplebutton name="btnPickNext" depth="4" pos="444,0" width="40" height="36" caption="&gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnPickAuto" depth="4" pos="496,0" width="176" height="36" caption="AUTO: NEAREST" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="6" pos="496,0" width="176" height="36" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl4}" />
 					<sprite globalopacitymod="0" depth="3" pos="0,-48" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 					<texture name="droneWinView" depth="4" pos="0,-48" width="480" height="270" visible="{tbmhaspic}" />
 					<label depth="5" pos="10,-150" width="460" height="80" font_size="20" color="150,144,132,255" justify="center" visible="{tbmnopic}" text="{tbmpicmsg}" />
-					<label depth="4" pos="0,-328" width="480" height="64" font_size="17" text="{tbmdronestat}" />
-					<label depth="4" pos="0,-394" width="230" height="24" font_size="17" color="214,160,40,255" visible="{tbmchase}" text="{tbmfollow}" />
-					<simplebutton name="btnFolMinus" depth="4" pos="236,-388" width="112" height="34" visible="{tbmchase}" caption="CLOSER" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnFolPlus" depth="4" pos="354,-388" width="112" height="34" visible="{tbmchase}" caption="FURTHER" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnDroneView" depth="4" pos="496,-48" width="176" height="40" caption="OPEN VIEW" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnCamEye" depth="4" pos="496,-94" width="86" height="32" caption="EYE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnCamChase" depth="4" pos="586,-94" width="86" height="32" caption="CHASE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnMapOn" depth="4" pos="496,-130" width="86" height="32" caption="MAP ON" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnMapOff" depth="4" pos="586,-130" width="86" height="32" caption="MAP OFF" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnDroneHome" depth="4" pos="496,-170" width="176" height="34" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnCancelSurvey" depth="4" pos="496,-208" width="176" height="34" visible="{tbmsurveying}" caption="CANCEL SURVEY" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="3" pos="509,-250" width="150" height="150" sprite="menu_empty" color="0,0,0,255" type="sliced" />
-					<texture name="droneWinMap" depth="4" pos="509,-250" width="150" height="150" visible="{tbmhasmap}" />
-					<label depth="5" pos="500,-306" width="168" height="30" font_size="17" color="150,144,132,255" justify="center" visible="{tbmnomap}" text="{tbmmapmsg}" />
-					<simplebutton name="btnZoomOut" depth="4" pos="496,-406" width="44" height="34" caption="-" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<label depth="4" pos="542,-410" width="92" height="26" font_size="17" color="214,160,40,255" justify="center" text="{tbmzoom}" />
-					<simplebutton name="btnZoomIn" depth="4" pos="636,-406" width="36" height="34" caption="+" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="0,-326" width="480" height="24" font_size="17" text="{tbmdronestat}" />
+					<label depth="4" pos="0,-352" width="480" height="24" font_size="17" text="{tbmjob}" />
+					<label depth="4" pos="0,-392" width="200" height="22" font_size="16" color="214,160,40,255" text="FLEET" />
+					<simplebutton name="btnDroneHome" depth="4" pos="0,-416" width="236" height="34" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCancelSurvey" depth="4" pos="244,-416" width="236" height="34" visible="{tbmsurveying}" caption="CANCEL SURVEY" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="496,-48" width="176" height="22" font_size="16" color="214,160,40,255" text="VIEW" />
+					<simplebutton name="btnDroneView" depth="4" pos="496,-72" width="176" height="40" caption="OPEN VIEW" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCamEye" depth="4" pos="496,-116" width="86" height="32" caption="EYE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="6" pos="496,-116" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl0}" />
+					<simplebutton name="btnCamChase" depth="4" pos="586,-116" width="86" height="32" caption="CHASE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="6" pos="586,-116" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl1}" />
+					<simplebutton name="btnFolMinus" depth="4" pos="496,-152" width="86" height="32" caption="CLOSER" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnFolPlus" depth="4" pos="586,-152" width="86" height="32" caption="FURTHER" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="496,-194" width="176" height="22" font_size="16" color="214,160,40,255" text="MINIMAP" />
+					<simplebutton name="btnMapOn" depth="4" pos="496,-218" width="86" height="32" caption="ON" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="6" pos="496,-218" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl2}" />
+					<simplebutton name="btnMapOff" depth="4" pos="586,-218" width="86" height="32" caption="OFF" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="6" pos="586,-218" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl3}" />
+					<sprite globalopacitymod="0" depth="3" pos="509,-256" width="150" height="150" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+					<texture name="droneWinMap" depth="4" pos="509,-256" width="150" height="150" visible="{tbmhasmap}" />
+					<label depth="5" pos="500,-312" width="168" height="30" font_size="17" color="150,144,132,255" justify="center" visible="{tbmnomap}" text="{tbmmapmsg}" />
+					<simplebutton name="btnZoomOut" depth="4" pos="496,-412" width="44" height="34" caption="-" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="542,-416" width="92" height="26" font_size="17" color="214,160,40,255" justify="center" text="{tbmzoom}" />
+					<simplebutton name="btnZoomIn" depth="4" pos="636,-412" width="36" height="34" caption="+" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				</rect>
 				<rect name="grpSetDrone" depth="3" pos="24,-30" width="672" height="440" visible="{tbmset}">
 					<label depth="4" pos="0,0" width="170" height="26" font_size="20" color="214,160,40,255" text="VIEW" />
