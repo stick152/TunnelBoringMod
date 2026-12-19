@@ -651,13 +651,13 @@
 					<sprite globalopacitymod="0" name="hitMapCtx7" depth="17" pos="3,-214" width="204" height="28" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" on_hover="true" />
 				</rect>
 					<label depth="3" name="lblRead" pos="594,-20" width="170" height="134" font_size="14" color="60,230,140,255" text="{tbmmapread}" />
-					<label name="lblPlanHead" depth="3" pos="594,-156" width="170" height="16" font_size="13" color="40,170,100,255" text="PLAN" />
+					<label name="lblPlanHead" depth="3" pos="594,-156" width="170" height="16" font_size="14" color="40,170,100,255" text="PLAN" />
 					<simplebutton name="btnMapPlanPrev" depth="4" pos="594,-172" width="32" height="32" caption="&lt;" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 					<label depth="4" name="tbmmapplansel" pos="630,-178" width="102" height="24" font_size="15" color="255,200,40,255" justify="center" text="{tbmmapplansel}" />
 					<simplebutton name="btnMapPlanNext" depth="4" pos="732,-172" width="32" height="32" caption="&gt;" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 					<simplebutton name="btnMapNew" depth="4" pos="594,-208" width="83" height="32" caption="NEW" font_size="16" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 					<simplebutton name="btnMapDelete" depth="4" pos="681,-208" width="83" height="32" caption="DELETE" font_size="16" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
-					<label name="lblRouteHead" depth="3" pos="594,-250" width="170" height="16" font_size="13" color="40,170,100,255" text="ROUTE" />
+					<label name="lblRouteHead" depth="3" pos="594,-250" width="170" height="16" font_size="14" color="40,170,100,255" text="ROUTE" />
 					<simplebutton name="btnMapPropose" depth="4" pos="594,-266" width="170" height="32" caption="PLAN ROUTE" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 					<simplebutton name="btnMapRoutePrev" depth="4" pos="594,-302" width="32" height="32" caption="&lt;" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 					<label depth="4" name="tbmmaproutesel" pos="630,-308" width="102" height="24" font_size="15" color="255,200,40,255" justify="center" text="{tbmmaproutesel}" />
@@ -665,14 +665,14 @@
 					<sprite globalopacitymod="0" name="sprMapRouteSwatch" depth="5" pos="632,-330" width="98" height="4" sprite="menu_empty" color="20,60,40,255" type="sliced" />
 					<simplebutton name="btnMapUse" depth="4" pos="594,-338" width="170" height="32" caption="USE ROUTE" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 					<simplebutton name="btnMapSide" depth="4" pos="594,-374" width="170" height="32" caption="SIDE VIEW" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
-					<label name="lblGroundHead" depth="3" pos="594,-416" width="170" height="16" font_size="13" color="40,170,100,255" text="GROUND" />
+					<label name="lblGroundHead" depth="3" pos="594,-416" width="170" height="16" font_size="14" color="40,170,100,255" text="GROUND" />
 					<simplebutton name="btnMapSurvey" depth="4" pos="594,-432" width="170" height="32" caption="SURVEY" font_size="19" defaultcolor="12,40,28,255" hovercolor="24,80,56,255" enabled_font_color="60,230,140,255" hovered_font_color="200,255,220,255" disabledcolor="7,24,17,255" disabled_font_color="34,127,78,255" bordercolor="40,200,120,255" />
 				<rect name="grpMapSurveyTog" depth="6" pos="480,-24" width="96" height="24" visible="{tbmmapsurveytog}">
 					<sprite depth="0" pos="0,0" width="96" height="24" sprite="menu_empty" color="0,0,0,160" type="sliced" />
 					<label depth="2" pos="6,-2" width="90" height="20" font_size="14" color="60,230,140,255" effect="outline" effect_color="0,0,0,255" text="{tbmmapsurveychk}" />
 					<sprite globalopacitymod="0" name="hitMapSurveyTog" depth="3" pos="0,0" width="96" height="24" sprite="menu_empty" color="0,0,0,2" type="sliced" on_press="true" />
 				</rect>
-				<label depth="5" pos="26,-24" width="400" height="70" font_size="13" color="230,230,230,255" effect="outline" effect_color="0,0,0,255" text="{tbmmaplegend}" />
+				<label depth="5" pos="26,-24" width="400" height="70" font_size="14" color="230,230,230,255" effect="outline" effect_color="0,0,0,255" text="{tbmmaplegend}" />
 				<label name="lblMapCursor" depth="3" pos="20,-428" width="560" height="30" font_size="22" color="255,200,40,255" text="{tbmmapcursor}" />
 				<label name="lblMapStatus" depth="3" pos="20,-460" width="560" height="40" font_size="14" color="40,170,100,255" text="{tbmmapstatus}" />
 			</rect>
