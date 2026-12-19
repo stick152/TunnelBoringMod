@@ -34,7 +34,7 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 |---|---|---|---|---|---|
 | Carrier and machine | `Roadmap/Carrier.md` | 0 | 16 | 36 | Carrier vehicle, panel and program window, job system, History and Records, undo, supplies and storage, speed, settings, multiplayer |
 | Shaft digger | `Roadmap/ShaftDigger.md` | 0 | 9 | 42 | Manholes, ladders, hatches, hallways, doors, stationary rig. Interface built and play-tested |
-| Laptop | `Roadmap/Laptop.md` | 0 | 15 | 52 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
+| Laptop | `Roadmap/Laptop.md` | 0 | 9 | 58 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
 | Helmet mods | `Roadmap/Helmet.md` | 0 | 1 | 0 | FPV helmet (only item so far) |
 | Drones | `Roadmap/Drones.md` | 1 | 17 | 72 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
 | Route planning and survey | `Roadmap/Route-Survey.md` | 0 | 6 | 38 | Plan layer, pins, route search, survey, programmes, projects |
