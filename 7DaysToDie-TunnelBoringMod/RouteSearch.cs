@@ -5,10 +5,11 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Proposes a program from a plan's START to its END using the heightmap alone: dive from the START, run level under the highest ground
+    /// Proposes a program from a plan's START to its END: dive from the START, run level under the highest ground
     /// with the rock cover wanted over the roof, and climb to the END. Headings are eighths of the compass, so a bearing that is not one of
-    /// them is two legs joined by a 45 degree turn. Two proposals: fastest (steepest grades the machine may use, least cover) and
-    /// safest (gentlest grades that fit, most cover, a wider turn). Ore, water and caves need the voxels and are not looked at yet.
+    /// them is two legs joined by a 45 degree turn. Four proposals (<c>mode</c> in <see cref="Make"/>): fastest (steepest grades the machine may use,
+    /// least cover), safest (gentlest grades that fit, most cover, a wider turn), level (one flat cut at the START's level, short routes only) and
+    /// richest (the most ore in the cut, needs a deep survey). Where the plan has a survey, voids, water, structures and ore score each route.
     /// </summary>
     public static class RouteSearch
     {
