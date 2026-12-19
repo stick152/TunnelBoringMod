@@ -91,6 +91,18 @@ namespace TunnelBoringMod
             var bestD = PlanReach;
             foreach (var plan in ProjectRecords.Plans)
             {
+                if (plan.IsSite)
+                {
+                    var sd = Mathf.Sqrt((p.x - plan.Start.x - 0.5f) * (p.x - plan.Start.x - 0.5f) + (p.z - plan.Start.z - 0.5f) * (p.z - plan.Start.z - 0.5f));
+                    if (sd <= plan.SiteRadius + Radius && sd < bestD)
+                    {
+                        bestD = sd; // a station standing in or beside a site belongs to that site, whichever plan is selected
+                        best = plan;
+                    }
+
+                    continue;
+                }
+
                 if (!plan.HasEnd)
                 {
                     continue;
@@ -166,7 +178,10 @@ namespace TunnelBoringMod
             s.ReadyAt = Time.time + s.Seconds;
             s.LastDrain = Time.time;
             var placed = PlacementText(e.position);
-            return "Station reading for " + plan.Name + ": " + Mathf.RoundToInt(s.Seconds) + " s, " + Radius + " m round." + (placed.Length > 0 ? " Placement: " + placed + "." : "");
+            double basicRead, deepRead;
+            Survey.Fractions(plan, out basicRead, out deepRead);
+            var siteText = plan.IsSite ? " The site is " + plan.SiteRadius + " m round and " + Mathf.RoundToInt((float)deepRead * 100f) + "% is read deep: set stations until it is covered." : "";
+            return "Station reading for " + plan.Name + ": " + Mathf.RoundToInt(s.Seconds) + " s, " + Radius + " m round." + (placed.Length > 0 ? " Placement: " + placed + "." : "") + siteText;
         }
 
         private static void Cancel(Station s, string why)
@@ -185,10 +200,18 @@ namespace TunnelBoringMod
         /// The placement bonus: a finished read whose station stands within the tolerance of the centre of its marker spot gets one roll, per spot of the plan, for a buried cache. Returns what to add
         /// to the read's message ("" when the station is not at a spot or the bonus is off). A placement outside the tolerance is told how far out and does not use up the spot's roll.
         /// </summary>
+        /// <summary>Where the stations of a plan stand: along its line, or for a site over its disc.</summary>
+        internal static List<GateMath.Spot> SpotsFor(Plan plan)
+        {
+            return plan.IsSite
+                ? GateMath.SiteSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.SiteRadius, Radius)
+                : GateMath.StationSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.End.x + 0.5f, plan.End.z + 0.5f, Spacing);
+        }
+
         /// <summary>The marker spot a station at this position belongs to: its number, and the distance from the spot's centre (where the marker stands now, else the spot on the line). -1 when no spot is near.</summary>
         internal static int SpotAt(Plan plan, Vector3 at, out float cx, out float cz, out float off, out IList<GateMath.Spot> spots, bool anyDistance = false)
         {
-            spots = GateMath.StationSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.End.x + 0.5f, plan.End.z + 0.5f, Spacing);
+            spots = SpotsFor(plan);
             float d;
             var index = PlacementBonus.Nearest(spots, at.x, at.z, anyDistance ? float.MaxValue : Mathf.Max(Spacing / 2f, 4f), out d);
             cx = cz = off = 0f;
@@ -287,6 +310,7 @@ namespace TunnelBoringMod
 
         public static void Tick()
         {
+            SurveyAmbush.Tick();
             if (All.Count == 0)
             {
                 return;
@@ -339,6 +363,10 @@ namespace TunnelBoringMod
                 if (player != null)
                 {
                     GameManager.ShowTooltip(player, text);
+                    if (plan != null)
+                    {
+                        SurveyAmbush.Roll(player, "a station read of " + plan.Name);
+                    }
                 }
             }
         }

@@ -306,6 +306,35 @@ namespace TunnelBoringMod
             return text != null && text.StartsWith("No ") ? null : text;
         }
 
+        /// <summary>The plan the markers on the ground belong to ("" when there are none).</summary>
+        public static string ChainPlan { get { return chainPlanId; } }
+
+        /// <summary>The station spots of a site as ground markers (the trader's survey job): a ring for each station of the pattern that covers the site.</summary>
+        public static int ForSite(World world, Plan site)
+        {
+            var spots = SurveyStations.SpotsFor(site);
+            Gates.RemoveAll(x => x.Chain);
+            for (var i = 0; i < spots.Count; i++)
+            {
+                var sp = spots[i];
+                var g = new GateMath.Gate { X = sp.X, Z = sp.Z, NX = sp.NX, NZ = sp.NZ, Ring = false, Radius = 3f };
+                g.Y = world.GetHeightAt(sp.X, sp.Z) + 1f;
+                var settled = Settle(world, ref g);
+                Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1, Settled = settled });
+            }
+
+            chainPlanId = site.Id;
+            chainFirst = new Vector3(spots[0].X, 0f, spots[0].Z);
+            chainLast = new Vector3(spots[spots.Count - 1].X, 0f, spots[spots.Count - 1].Z);
+            chainTotal = spots.Count;
+            chainHits = 0;
+            chainMisses = 0;
+            chainOffsets = 0f;
+            EnsureDrawer();
+            Tbm.Log.Out($"Gate chain: {spots.Count} markers over {site.Name}, a {site.SiteRadius} m site read {SurveyStations.Radius} m round by each station");
+            return spots.Count;
+        }
+
         /// <summary>Where the marker for the station spot near (x, z) of this plan's chain stands now (it may have been moved off an obstacle), within <paramref name="within"/> metres of that point.</summary>
         public static bool CenterNear(string planId, float x, float z, float within, out float cx, out float cz)
         {

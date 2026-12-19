@@ -112,6 +112,22 @@ namespace Fieldbook.Tests
             Assert.Equal(1f, spots[0].NZ, 3);
         }
 
+        [Theory]
+        [InlineData(40f, 24f)]
+        [InlineData(40f, 16f)]
+        [InlineData(60f, 30f)]
+        public void SiteSpotsCoverTheDisc(float radius, float reach)
+        {
+            var spots = GateMath.SiteSpots(100f, -50f, radius, reach);
+            Assert.True(GateMath.SiteCover(spots, 100f, -50f, radius, reach) >= 0.97, radius + "/" + reach + " with " + spots.Count);
+        }
+
+        [Fact]
+        public void ABigEnoughStationReadsASiteFromOneSpot()
+        {
+            Assert.Single(GateMath.SiteSpots(0f, 0f, 20f, 24f));
+        }
+
         [Fact]
         public void AZeroLengthLineGivesOneStationSpot()
         {

@@ -26,6 +26,14 @@ namespace TunnelBoringMod
             Shafts.ScaleHint = () => ShaftDiggers.List.Count > 0 ? FullScale : EmptyScale;
             Carriers.OnOpen = id => CarriersApp.Choose((int)id);
             Shafts.OnOpen = id => ShaftsApp.Choose((int)id);
+            Surveys.OnOpen = plan =>
+            {
+                var p = plan as Plan;
+                if (p != null)
+                {
+                    ProjectRecords.SelectPlan(p);
+                }
+            };
             Map.OnOpen = target =>
             {
                 var t = (MapTarget)target;

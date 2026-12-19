@@ -71,7 +71,14 @@ namespace TunnelBoringMod
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             var cur = world != null ? Fleet.Current(world.GetPrimaryPlayer()) : null;
             var at = cur != null ? list.FindIndex(f => f.Id == cur.Id) : list.FindIndex(f => !f.IsGyro);
-            return at < 0 ? 0 : at + 1;
+            if (at < 0)
+            {
+                // no drone to show: the box reads "from the ground", so the flight must be off too (it stayed on, and SURVEY kept asking for a drone)
+                SurveyFlight.Enabled = false;
+                return 0;
+            }
+
+            return at + 1;
         }
 
         private static void FlightPick(int v)

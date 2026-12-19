@@ -48,6 +48,11 @@ namespace TunnelBoringMod
             }
 
             GameManager.ShowTooltip(_playerFocusing, SurveyStations.Start(this, _playerFocusing));
+            var plan = SurveyStations.PlanNear(position);
+            if (plan != null && FieldbookCore.Laptop.Holds(_playerFocusing))
+            {
+                FieldbookCore.Laptop.Open("surveys", plan, _playerFocusing); // holding the laptop: show the survey being read
+            }
         }
 
         /// <summary>The turret's prompt says only "Pick up Turret"; ours names the station.</summary>

@@ -464,6 +464,11 @@ namespace TunnelBoringMod
                     {
                         Survey.Charge = arg2 == "on";
                     }
+                    else if (what2 == "ambush" && int.TryParse(arg2, out var ambushPercent))
+                    {
+                        SurveyAmbush.Percent = Mathf.Clamp(ambushPercent, 0, 100);
+                        Say("Survey ambush chance " + SurveyAmbush.Percent + "% per finished station read (0 is off).");
+                    }
                     else if (what2 == "flight" && (arg2 == "on" || arg2 == "off"))
                     {
                         SurveyFlight.Enabled = arg2 == "on";

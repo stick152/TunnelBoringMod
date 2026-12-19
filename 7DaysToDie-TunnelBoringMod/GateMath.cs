@@ -93,6 +93,89 @@ namespace TunnelBoringMod
             return list;
         }
 
+        /// <summary>
+        /// Where to set stations (each reading <paramref name="reach"/> metres round) so that a disc of <paramref name="radius"/> metres round (cx, cz) is covered: the fewest stations,
+        /// a centre one and/or a ring of them, that read at least <paramref name="needed"/> of the disc. One station when it reaches the whole disc.
+        /// </summary>
+        public static System.Collections.Generic.List<Spot> SiteSpots(float cx, float cz, float radius, float reach, double needed = 0.97)
+        {
+            var best = new System.Collections.Generic.List<Spot> { new Spot { X = cx, Z = cz, NX = 1f, NZ = 0f } };
+            if (reach >= radius || reach <= 0.5f)
+            {
+                return best;
+            }
+
+            double bestCover = SiteCover(best, cx, cz, radius, reach);
+            for (var n = 2; n <= 16 && bestCover < needed; n++)
+            {
+                for (var withCentre = 0; withCentre <= 1; withCentre++)
+                {
+                    var ring = n - withCentre;
+                    if (ring < 2)
+                    {
+                        continue;
+                    }
+
+                    for (var step = 2; step <= 40; step++)
+                    {
+                        var d = radius * step / 40f;
+                        var list = new System.Collections.Generic.List<Spot>();
+                        if (withCentre == 1)
+                        {
+                            list.Add(new Spot { X = cx, Z = cz, NX = 1f, NZ = 0f });
+                        }
+
+                        for (var i = 0; i < ring; i++)
+                        {
+                            var a = 2.0 * Math.PI * i / ring;
+                            list.Add(new Spot { X = cx + d * (float)Math.Cos(a), Z = cz + d * (float)Math.Sin(a), NX = 1f, NZ = 0f });
+                        }
+
+                        var cover = SiteCover(list, cx, cz, radius, reach);
+                        if (cover > bestCover)
+                        {
+                            bestCover = cover;
+                            best = list;
+                        }
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>The share of the disc (sampled on a grid) inside the reach of at least one spot.</summary>
+        public static double SiteCover(System.Collections.Generic.IList<Spot> spots, float cx, float cz, float radius, float reach)
+        {
+            var total = 0;
+            var covered = 0;
+            var step = radius / 20f;
+            for (var gx = -radius; gx <= radius; gx += step)
+            {
+                for (var gz = -radius; gz <= radius; gz += step)
+                {
+                    if (gx * gx + gz * gz > radius * radius)
+                    {
+                        continue;
+                    }
+
+                    total++;
+                    foreach (var s in spots)
+                    {
+                        var dx = cx + gx - s.X;
+                        var dz = cz + gz - s.Z;
+                        if (dx * dx + dz * dz <= reach * reach)
+                        {
+                            covered++;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return total == 0 ? 1.0 : (double)covered / total;
+        }
+
         public static System.Collections.Generic.List<Spot> Chain(ISurveyArea area, float spacing)
         {
             var list = new System.Collections.Generic.List<Spot>();

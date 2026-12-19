@@ -1,5 +1,47 @@
 <configs>
 	<append xpath="/nav_object_classes">
+		<!-- the trader's survey job: the quest pin in the Surveys purple (the job's own marker, not the game's quest flag) -->
+		<nav_object_class name="tbmSurveyJob">
+			<inactive_map_settings>
+				<property name="sprite_name" value="ui_game_symbol_search"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="-1"/>
+				<property name="color" value="164,112,204,255"/>
+				<property name="has_pulse" value="false"/>
+			</inactive_map_settings>
+			<map_settings>
+				<property name="sprite_name" value="ui_game_symbol_search"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="-1"/>
+				<property name="color" value="164,112,204,255"/>
+				<property name="has_pulse" value="true"/>
+			</map_settings>
+			<inactive_compass_settings>
+				<property name="sprite_name" value="ui_game_symbol_search"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="1024"/>
+				<property name="color" value="164,112,204,255"/>
+				<property name="has_pulse" value="false"/>
+				<property name="icon_clamped" value="false" />
+			</inactive_compass_settings>
+			<compass_settings>
+				<property name="sprite_name" value="ui_game_symbol_search"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_scale_distance" value="1024"/>
+				<property name="color" value="164,112,204,255"/>
+				<property name="has_pulse" value="true"/>
+				<property name="icon_clamped" value="true" />
+			</compass_settings>
+			<onscreen_settings>
+				<property name="sprite_name" value="ui_game_symbol_search"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="-1"/>
+				<property name="color" value="164,112,204,255"/>
+				<property name="has_pulse" value="true"/>
+				<property name="text_type" value="Distance"/>
+				<property name="show_offscreen" value="true" />
+			</onscreen_settings>
+		</nav_object_class>
 		<!-- the START (green) and END (red) of the plan being surveyed, on the compass, in the colours of the terminal map -->
 		<nav_object_class name="tbmSurveyStart">
 			<property name="use_override_icon" value="true" />

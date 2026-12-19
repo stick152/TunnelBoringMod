@@ -15,7 +15,7 @@ namespace TunnelBoringMod
     public class ObjectiveTbmSurvey : ObjectiveRandomGoto
     {
         /// <summary>Metres round the point that must be read.</summary>
-        public const int SiteRadius = 40;
+        public const int SiteRadius = 24; // what one station reads at the default radius (SurveyStations.Radius, the stand-in for a tier 1 set): the job needs one station
 
         /// <summary>The share of the site's ground that must be read deep (the disc is sampled; a station disc cannot tile it exactly).</summary>
         public const double Needed = 0.9;
@@ -31,7 +31,7 @@ namespace TunnelBoringMod
             {
                 if (OwnerQuest.CurrentState == Quest.QuestState.InProgress)
                 {
-                    return positionSet ? ValueDisplayFormatters.Distance(distance) + ", " + (int)Math.Round(deepRead * 100) + "% read" : "--";
+                    return positionSet ? ValueDisplayFormatters.Distance(distance) + ", " + (int)Math.Round(deepRead * 100) + "% read of the " + SiteRadius + " m round" : "--";
                 }
 
                 if (OwnerQuest.CurrentState == Quest.QuestState.NotStarted)
@@ -55,6 +55,24 @@ namespace TunnelBoringMod
             keyword = "Read the ground at the marked site, deep";
         }
 
+        /// <summary>How far above the ground the compass and screen marker floats (the game puts it at the top block's height, which looks like it is under the ground).</summary>
+        private const int MarkerLift = 4;
+
+        /// <summary>A new point is lifted so the marker shows above the ground; a point already saved with the quest is left alone.</summary>
+        public override Vector3 GetPosition()
+        {
+            Vector3 saved;
+            var had = OwnerQuest.GetPositionData(out saved, Quest.PositionDataTypes.Location);
+            var p = base.GetPosition();
+            if (had || p == Vector3.zero)
+            {
+                return p;
+            }
+
+            FinalizePoint((int)p.x, (int)p.y + MarkerLift, (int)p.z);
+            return position;
+        }
+
         public override void SetupDisplay()
         {
             Description = keyword;
@@ -73,14 +91,41 @@ namespace TunnelBoringMod
             }
 
             var previous = ProjectRecords.ActivePlan; // making a site selects it; the player's own selection stays
-            var site = ProjectRecords.NewSite(new Vector3i(x, (int)position.y, z), SiteRadius, "well survey");
+            var site = ProjectRecords.NewSite(new Vector3i(x, (int)position.y - MarkerLift, z), SiteRadius, "well survey");
             if (previous != null)
             {
                 ProjectRecords.SelectPlan(previous);
             }
 
             Tbm.Log.Out($"Well survey job: {site.Name} made at {x}, {z}, radius {SiteRadius} m");
+            GiveKit(site);
             return site;
+        }
+
+        /// <summary>The starter kit, handed over when the job is taken: a survey station with a battery fitted for each spot of the site (what the player needs to read it without a laptop).</summary>
+        private static void GiveKit(Plan site)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var player = world != null ? world.GetPrimaryPlayer() : null;
+            var station = ItemClass.GetItem("tbmSurveyStation");
+            if (player == null || station == null)
+            {
+                return;
+            }
+
+            var count = SurveyStations.SpotsFor(site).Count;
+            for (var i = 0; i < count; i++)
+            {
+                var value = new ItemValue(station.type, 1, 1, true, new[] { EntitySurveyStation.BatteryMod });
+                var stack = new ItemStack(value, 1);
+                if (!player.bag.AddItem(stack))
+                {
+                    GameManager.Instance.ItemDropServer(stack, player.position + Vector3.up, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
+                }
+            }
+
+            Tbm.Log.Out($"Well survey job: {count} survey stations with batteries handed over");
+            GameManager.ShowTooltip(player, "Survey job: " + count + " survey stations with batteries are in your bag. Set one in each marker ring at the site and use it.");
         }
 
         public override void Update(float deltaTime)
@@ -93,6 +138,13 @@ namespace TunnelBoringMod
 
             nextCheck = UnityEngine.Time.time + 1f;
             var site = SiteHere(true);
+            var me = GameManager.Instance.World.GetPrimaryPlayer();
+            if (me != null && deepRead < Needed && GateMarkers.ChainPlan != site.Id
+                && new Vector2(me.position.x - position.x, me.position.z - position.z).magnitude < 120f)
+            {
+                GateMarkers.ForSite(GameManager.Instance.World, site); // the markers go up when the player is near enough for the ground to be loaded
+            }
+
             double basic, deep;
             Survey.Fractions(site, out basic, out deep);
             deepRead = deep;

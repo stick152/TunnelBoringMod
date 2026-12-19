@@ -5,7 +5,7 @@
 		<quest id="tbm_well_survey">
 			<property name="name_key" value="Well survey" param1="name"/>
 			<property name="subtitle_key" value="Well survey" param1="subtitle"/>
-			<property name="description_key" value="Go to the marked ground and read what lies under it, water and ore, with a survey drone or a survey station. The laptop's Map and Surveys apps show how much is read."/>
+			<property name="description_key" value="Go to the marked site and read the ground 24 m round it, deep, water and ore. The survey is set up for you and a survey station with a battery is in your bag: set it in the marker ring at the site and use it. The tracker shows the share read."/>
 			<property name="icon" value="ui_game_symbol_quest"/>
 			<property name="repeatable" value="true"/>
 			<property name="category_key" value="quest"/>
@@ -22,7 +22,7 @@
 				<property name="distance" value="250-600"/>
 				<property name="completion_distance" value="0"/>
 				<property name="biome_filter_type" value="AnyBiome"/>
-				<property name="nav_object" value="quest"/>
+				<property name="nav_object" value="tbmSurveyJob"/>
 			</objective>
 
 			<objective type="ReturnToNPC">

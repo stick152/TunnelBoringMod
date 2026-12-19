@@ -1,0 +1,21 @@
+<configs>
+	<!-- What a ground survey can draw: the same group the buried-supplies dig uses (game-stage scaled sleeper zombies), as a wandering horde that comes to the player.
+	     The chance is rolled in SurveyAmbush.cs (a setting), after a warning, not here. -->
+	<append xpath="/gameevents">
+		<action_sequence name="tbm_survey_ambush">
+			<property name="action_type" value="Game"/>
+			<property name="allow_while_dead" value="false"/>
+			<action class="SpawnEntity">
+				<property name="entity_group" value="SleeperGSList"/>
+				<property name="spawn_count" value="3-5"/>
+				<property name="air_spawn" value="false"/>
+				<property name="add_to_group" value="zombies"/>
+				<property name="safe_spawn" value="true"/>
+				<property name="min_distance" value="15"/>
+				<property name="max_distance" value="30"/>
+				<property name="spawn_type" value="WanderingHorde"/>
+				<property name="is_aggressive" value="true"/>
+			</action>
+		</action_sequence>
+	</append>
+</configs>
