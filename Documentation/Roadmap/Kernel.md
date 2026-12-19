@@ -86,7 +86,7 @@ The thumb-drive and found-laptop ideas live here until they are firm enough for 
 
 - [x] Test the four points left open by the first spike (done 2026-12-07, see Spike results). Still open: a version mismatch on the client (tested on the server only); a stray kernel copy with a different assembly version; patches from two children colliding.
 - [x] List what the current code would put in the kernel versus each child (namespaces and project references first, in this one solution; one build, separate DLLs; packaging is a script afterwards). Slice 1 built; see "What could move next". **User, 2026-12-19: done (confirmed in the roadmap audit).**
-- [ ] Decide the placeholder names and the folder-name rule for a manual (non-Vortex) install.
+- [ ] Choose the final names. The three mod names are settled except the container: `FieldbookCore`, `Fieldbook`, and the boring machine (shown as "Tunnel Boring Machine"; the user prefers Machine over Mod). The overall container (bundle) name is still open; the user is toying with "Sticksville Construction". **User, 2026-12-19: the folder-name rule is closed (the spike tested it and the code handles either load order).**
 - [x] Add the `diag` console command and the version check as the first real kernel pieces. Built in slice 1 (`fbc`, `Kernel.IsCompatible`), untested in a client. **User, 2026-12-19: done (confirmed in the roadmap audit).**
 - [ ] Look at Gears' `ModSettings.xml` as a possible settings route.
 
