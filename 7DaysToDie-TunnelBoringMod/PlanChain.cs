@@ -46,6 +46,9 @@ namespace TunnelBoringMod
         public string Name = "";
         public int Radius;            // above 0, a plan of this one node is a Site: the ground within this many metres is what it is about
         public string Purpose = "";   // what the site is for (a well survey, a base, a shaft head)
+
+        /// <summary>The corners, in order round, of a survey area (a plan of this one node with three or more of them): a box or a polygon. Empty for a site or a leg's node.</summary>
+        public readonly List<ChainPoint> Outline = new List<ChainPoint>();
     }
 
     /// <summary>
@@ -615,12 +618,33 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The save lines of this chain (no line breaks), each tagged with the plan's id.</summary>
+        /// <summary>"x,y,z;x,y,z" for the corners of an area, empty for none.</summary>
+        private static string EncodeOutline(List<ChainPoint> outline)
+        {
+            var parts = new List<string>();
+            foreach (var p in outline)
+            {
+                parts.Add(p.X + "," + p.Y + "," + p.Z);
+            }
+
+            return string.Join(";", parts.ToArray());
+        }
+
+        private static void DecodeOutline(string text, List<ChainPoint> into)
+        {
+            foreach (var v in text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var xyz = v.Split(',');
+                into.Add(new ChainPoint(int.Parse(xyz[0]), int.Parse(xyz[1]), int.Parse(xyz[2])));
+            }
+        }
+
         public List<string> ToLines(string planId)
         {
             var lines = new List<string> { "PC\t" + planId + "\t" + nextNodeId };
             foreach (var n in Nodes)
             {
-                lines.Add("PN\t" + planId + "\t" + n.Id + "\t" + n.At.X + "\t" + n.At.Y + "\t" + n.At.Z + "\t" + n.Kind + "\t" + Esc(n.Name) + "\t" + n.Radius + "\t" + Esc(n.Purpose));
+                lines.Add("PN\t" + planId + "\t" + n.Id + "\t" + n.At.X + "\t" + n.At.Y + "\t" + n.At.Z + "\t" + n.Kind + "\t" + Esc(n.Name) + "\t" + n.Radius + "\t" + Esc(n.Purpose) + "\t" + EncodeOutline(n.Outline));
             }
 
             foreach (var l in Legs)
@@ -655,7 +679,13 @@ namespace TunnelBoringMod
                     }
                     else if (f[0] == "PN" && f.Length >= 8)
                     {
-                        chain.Nodes.Add(new ChainNode { Id = int.Parse(f[2]), At = new ChainPoint(int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5])), Kind = f[6], Name = Unesc(f[7]), Radius = f.Length >= 10 ? int.Parse(f[8]) : 0, Purpose = f.Length >= 10 ? Unesc(f[9]) : "" });
+                        var node = new ChainNode { Id = int.Parse(f[2]), At = new ChainPoint(int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5])), Kind = f[6], Name = Unesc(f[7]), Radius = f.Length >= 10 ? int.Parse(f[8]) : 0, Purpose = f.Length >= 10 ? Unesc(f[9]) : "" };
+                        if (f.Length >= 11)
+                        {
+                            DecodeOutline(f[10], node.Outline);
+                        }
+
+                        chain.Nodes.Add(node);
                     }
                     else if (f[0] == "PL" && f.Length >= 10)
                     {

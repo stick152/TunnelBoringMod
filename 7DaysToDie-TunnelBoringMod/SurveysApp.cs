@@ -282,7 +282,7 @@ namespace TunnelBoringMod
         {
             double basic, deep;
             Survey.Fractions(plan, out basic, out deep);
-            return SurveySpec.For(plan.IsSite ? "site" : plan.Kind, basic, deep, plan.Purpose);
+            return SurveySpec.For(plan.IsArea ? "area" : plan.IsSite ? "site" : plan.Kind, basic, deep, plan.Purpose);
         }
 
         private static string Rgb(Tone t, string off)

@@ -239,8 +239,55 @@ namespace TunnelBoringMod
         /// <summary>A plan of one point and no legs, with a radius: a place to read the ground around (a well survey, a base), not a line.</summary>
         public bool IsSite { get { return chain.Nodes.Count == 1 && chain.Legs.Count == 0 && chain.First.Radius > 0; } }
 
+        /// <summary>A plan of one node and no legs that holds an outline of three or more corners: ground to read (a box or a polygon), not a line or a place.</summary>
+        public bool IsArea { get { return chain.Nodes.Count == 1 && chain.Legs.Count == 0 && chain.First.Outline.Count >= 3; } }
+
+        /// <summary>The corners of an area, in order round it (empty for any other plan).</summary>
+        public List<Vector3i> Outline
+        {
+            get
+            {
+                var list = new List<Vector3i>();
+                if (chain.Nodes.Count == 1)
+                {
+                    foreach (var p in chain.First.Outline)
+                    {
+                        list.Add(ToVec(p));
+                    }
+                }
+
+                return list;
+            }
+        }
+
+        /// <summary>Gives the plan its outline: its point becomes the middle of the corners' bounding box.</summary>
+        public void SetOutline(IList<Vector3i> corners)
+        {
+            if (chain.Nodes.Count == 0)
+            {
+                chain.AddNode(new ChainPoint());
+            }
+
+            var node = chain.First;
+            node.Outline.Clear();
+            int minX = int.MaxValue, maxX = int.MinValue, minZ = int.MaxValue, maxZ = int.MinValue;
+            foreach (var c in corners)
+            {
+                node.Outline.Add(ToPoint(c));
+                minX = Math.Min(minX, c.x);
+                maxX = Math.Max(maxX, c.x);
+                minZ = Math.Min(minZ, c.z);
+                maxZ = Math.Max(maxZ, c.z);
+            }
+
+            if (corners.Count > 0)
+            {
+                node.At = new ChainPoint((minX + maxX) / 2, corners[0].y, (minZ + maxZ) / 2);
+            }
+        }
+
         /// <summary>There is ground to survey: a line with both ends, or a site.</summary>
-        public bool Surveyable { get { return HasEnd || IsSite; } }
+        public bool Surveyable { get { return HasEnd || IsSite || IsArea; } }
 
         public int SiteRadius
         {
@@ -358,7 +405,8 @@ namespace TunnelBoringMod
         {
             var runway = kind == "runway";
             var site = kind == "site";
-            var prefix = runway ? "Runway " : site ? "Site " : "Plan ";
+            var area = kind == "area";
+            var prefix = runway ? "Runway " : site ? "Site " : area ? "Area " : "Plan ";
             var project = Current;
             if (project == null)
             {
@@ -378,12 +426,12 @@ namespace TunnelBoringMod
                 }
             }
 
-            while (GameManager.Instance != null && GameManager.Instance.World != null && RoadBuild.IdInUse(code + (runway ? "-R" : site ? "-S" : "-P") + number.ToString("00")))
+            while (GameManager.Instance != null && GameManager.Instance.World != null && RoadBuild.IdInUse(code + (runway ? "-R" : site ? "-S" : area ? "-A" : "-P") + number.ToString("00")))
             {
                 number++; // a road built for a plan taken away is still recorded under its id: that id is not used again
             }
 
-            var plan = new Plan { Id = code + (runway ? "-R" : site ? "-S" : "-P") + number.ToString("00"), Project = code, Name = prefix + number, Start = start, Kind = site ? "tunnel" : kind, Width = runway ? Runway.DefaultWidth : 0f };
+            var plan = new Plan { Id = code + (runway ? "-R" : site ? "-S" : area ? "-A" : "-P") + number.ToString("00"), Project = code, Name = prefix + number, Start = start, Kind = site || area ? "tunnel" : kind, Width = runway ? Runway.DefaultWidth : 0f };
             Plans.Add(plan);
             activePlan = plan;
             dirty = true;
@@ -396,6 +444,17 @@ namespace TunnelBoringMod
         {
             var plan = NewPlan(at, "site");
             plan.SiteRadius = Math.Max(8, Math.Min(200, radius));
+            plan.Purpose = purpose ?? "";
+            dirty = true;
+            Save();
+            return plan;
+        }
+
+        /// <summary>A new survey Area (Area 1, Area 2, ...): the corners of a box or polygon, with what it is for. The ground inside is what a survey of it reads.</summary>
+        public static Plan NewArea(IList<Vector3i> corners, string purpose)
+        {
+            var plan = NewPlan(corners[0], "area");
+            plan.SetOutline(corners);
             plan.Purpose = purpose ?? "";
             dirty = true;
             Save();

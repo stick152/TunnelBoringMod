@@ -331,7 +331,7 @@ namespace TunnelBoringMod
             {
                 var name = string.IsNullOrEmpty(p.Name) ? p.Id : p.Name;
                 var len = p.HasEnd ? Mathf.RoundToInt((float)p.ChainLength) : 0;
-                var info = p.PlanStatus + (p.LegCount > 1 ? ", " + p.LegCount + " legs" : "") + (p.IsSite ? ", site, radius " + p.SiteRadius + " m" + (p.Purpose.Length > 0 ? ", " + p.Purpose : "") : p.HasEnd ? ", " + len + " m" : ", no end yet") + (Survey.HasFor(p) ? ", surveyed" : "");
+                var info = p.PlanStatus + (p.LegCount > 1 ? ", " + p.LegCount + " legs" : "") + (p.IsArea ? ", survey area, " + p.Outline.Count + " corners" + (p.Purpose.Length > 0 ? ", " + p.Purpose : "") : p.IsSite ? ", site, radius " + p.SiteRadius + " m" + (p.Purpose.Length > 0 ? ", " + p.Purpose : "") : p.HasEnd ? ", " + len + " m" : ", no end yet") + (Survey.HasFor(p) ? ", surveyed" : "");
                 if (RunwayLayouts.Open(p))
                 {
                     info += ", " + Mathf.FloorToInt(RunwayLayouts.Info(p).Fraction * 100f) + " % read";
@@ -587,7 +587,7 @@ namespace TunnelBoringMod
         private static string PlanLine(Plan p)
         {
             var len = p.HasEnd ? Mathf.RoundToInt((float)p.ChainLength) : 0;
-            return "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + p.PlanStatus + (p.LegCount > 1 ? ", " + p.LegCount + " legs" : "") + (p.IsSite ? ", site, radius " + p.SiteRadius + " m" + (p.Purpose.Length > 0 ? ", " + p.Purpose : "") : p.HasEnd ? ", " + len + " m" : ", no end yet") + (Survey.HasFor(p) ? ", surveyed" : "");
+            return "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]   " + p.PlanStatus + (p.LegCount > 1 ? ", " + p.LegCount + " legs" : "") + (p.IsArea ? ", survey area, " + p.Outline.Count + " corners" + (p.Purpose.Length > 0 ? ", " + p.Purpose : "") : p.IsSite ? ", site, radius " + p.SiteRadius + " m" + (p.Purpose.Length > 0 ? ", " + p.Purpose : "") : p.HasEnd ? ", " + len + " m" : ", no end yet") + (Survey.HasFor(p) ? ", surveyed" : "");
         }
 
         /// <summary>One leg of a plan: its number, mode, status and flat length; the current leg (the one the map's buttons act on) is marked.</summary>

@@ -55,6 +55,8 @@ namespace TunnelBoringMod
         private Plan placePlan;
         private int placeLeg, placeVia;         // placing 6: which via of which leg
         private Vector3i placeAt;
+        private readonly List<Vector3i> areaPoints = new List<Vector3i>(); // placing 7: the corners of the survey area clicked so far
+        private bool areaBox;                                              // placing 7: a box (two corner clicks) rather than a polygon
         private Vector2 downAt;
         private int downButton = -1;
         private string note = "";
@@ -390,7 +392,101 @@ namespace TunnelBoringMod
 
             placing = 0;
             placePlan = null;
+            areaPoints.Clear();
             overlay = true;
+        }
+
+        /// <summary>Starts a survey area at this corner: a box (the next click is the opposite corner) or a polygon (click each corner, close on the first or right click).</summary>
+        private void BeginArea(bool box, Vector3i first)
+        {
+            CancelPlacing();
+            if (RoutePreview.Proposal)
+            {
+                RoutePreview.Clear();
+            }
+
+            areaBox = box;
+            areaPoints.Add(first);
+            placing = 7;
+            note = box ? "Click the opposite corner of the survey area. Backspace or right click cancels." : "Click each corner of the survey area; click the first corner or right click to finish (3 corners at least). Backspace takes the last corner back.";
+            overlay = true;
+        }
+
+        /// <summary>The survey area made from the corners clicked, or the reason it is not one.</summary>
+        private void FinishArea(IList<Vector3i> corners)
+        {
+            int minX = int.MaxValue, maxX = int.MinValue, minZ = int.MaxValue, maxZ = int.MinValue;
+            foreach (var c in corners)
+            {
+                minX = Mathf.Min(minX, c.x);
+                maxX = Mathf.Max(maxX, c.x);
+                minZ = Mathf.Min(minZ, c.z);
+                maxZ = Mathf.Max(maxZ, c.z);
+            }
+
+            if (maxX - minX < 8 || maxZ - minZ < 8)
+            {
+                note = "That area is too small (8 m across at least). Click further apart.";
+                overlay = true;
+                return;
+            }
+
+            var area = ProjectRecords.NewArea(new List<Vector3i>(corners), "");
+            areaPoints.Clear();
+            placing = 0;
+            note = area.Name + " made: " + corners.Count + " corners, " + (maxX - minX) + " x " + (maxZ - minZ) + " m across. SURVEY it with a drone or the gyrocopter, or from the ground with stations on its markers.";
+            overlay = true;
+            dirty = true;
+        }
+
+        /// <summary>The corners of the box between two clicked corners.</summary>
+        private static List<Vector3i> BoxOf(Vector3i a, Vector3i b)
+        {
+            return new List<Vector3i> { a, new Vector3i(b.x, a.y, a.z), new Vector3i(b.x, a.y, b.z), new Vector3i(a.x, a.y, b.z) };
+        }
+
+        /// <summary>The survey area under this map point (inside its outline or within reach of an edge), and its corner when one is that near.</summary>
+        private static Plan AreaAt(Vector2 at, float reach, out int corner)
+        {
+            corner = -1;
+            Plan found = null;
+            foreach (var p in ProjectRecords.Plans)
+            {
+                if (!p.IsArea)
+                {
+                    continue;
+                }
+
+                var pts = p.Outline;
+                var xs = new List<double>();
+                var zs = new List<double>();
+                foreach (var c in pts)
+                {
+                    xs.Add(c.x + 0.5);
+                    zs.Add(c.z + 0.5);
+                }
+
+                var near = -1;
+                for (var i = 0; i < pts.Count; i++)
+                {
+                    if (Vector2.Distance(new Vector2(pts[i].x + 0.5f, pts[i].z + 0.5f), at) <= reach)
+                    {
+                        near = i;
+                    }
+                }
+
+                if (near >= 0 || SurveyPolygon.Inside(xs, zs, at.x, at.y) || SurveyPolygon.DistanceToEdge(xs, zs, at.x, at.y) <= reach)
+                {
+                    found = p;
+                    corner = near;
+                    if (p == ProjectRecords.ActivePlan)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return found;
         }
 
         /// <summary>The map window was closed: a plan being placed is dropped.</summary>
@@ -667,6 +763,19 @@ namespace TunnelBoringMod
                     note = RunwayReadout(placePlan.Start, placeAt, placePlan.Width) + " Click to lay the runway out. Shift snaps, Backspace or right click cancels.";
                 }
             }
+            else if (placing == 7 || placing == 8)
+            {
+                placeAt = Aim(default(Vector3i));
+                overlay = true; // the outline follows the cursor
+                if (placing == 7 && areaBox && areaPoints.Count > 0)
+                {
+                    note = Mathf.Abs(placeAt.x - areaPoints[0].x) + " x " + Mathf.Abs(placeAt.z - areaPoints[0].z) + " m. Click the opposite corner. Backspace or right click cancels.";
+                }
+                else if (placing == 7)
+                {
+                    note = areaPoints.Count + " corners. Click the next; click the first corner or right click to finish. Backspace takes the last back.";
+                }
+            }
             else if ((placing == 5 || placing == 6) && placePlan != null)
             {
                 placeAt = Aim(placePlan.End);
@@ -686,8 +795,17 @@ namespace TunnelBoringMod
 
             if (placing != 0 && (TbmKey.BackspacePressed() || Input.GetKeyDown(KeyCode.Backspace)))
             {
-                CancelPlacing();
-                note = "Cancelled.";
+                if (placing == 7 && !areaBox && areaPoints.Count > 1)
+                {
+                    areaPoints.RemoveAt(areaPoints.Count - 1);
+                    note = "Last corner taken back: " + areaPoints.Count + " left.";
+                    overlay = true;
+                }
+                else
+                {
+                    CancelPlacing();
+                    note = "Cancelled.";
+                }
             }
 
             if (dirty || Time.time - repaintAt > 1f)
@@ -756,7 +874,7 @@ namespace TunnelBoringMod
                     "Choose the route on show: it goes to the carrier at the START.", placing != 0 ? "Finish placing the point first." : noRoutes);
             }
             Set(sideBtn, side || hasRoute, side ? "TOP VIEW" : "SIDE VIEW", side ? "Back to the map." : "The route seen from the side, with the ground above it.", "There is no route to show yet. " + noRoutes);
-            Set(surveyBtn, ready || flying || plan != null && plan.IsSite, flying ? "CANCEL SURVEY" : "SURVEY",
+            Set(surveyBtn, ready || flying || plan != null && (plan.IsSite || plan.IsArea), flying ? "CANCEL SURVEY" : "SURVEY",
                 flying ? "Call the survey flight off." : runway ? "Fly the drone along the runway to read its ground. Or stand in its markers on foot." : "Read the ground along the plan (voids, structures, water, ore).", "The plan needs an END first.");
 
             planSelText = plan == null ? "NO PLAN" : plan.Name.ToUpper() + "  " + (ProjectRecords.Plans.IndexOf(plan) + 1) + "/" + plans + (plan.LegCount > 1 ? "  LEG " + (plan.CurrentLegIndex + 1) + "/" + plan.LegCount : "");
@@ -1367,6 +1485,8 @@ namespace TunnelBoringMod
             // a carrier parked on a plan point: both sets of rows are offered (the plan's first), so neither hides the other
             var planRows = plan != null || line != null && carrier == null && drone == null && !shaftHit && digger == null;
             var siteAt = SiteIndexAt(at);
+            var areaCorner = -1;
+            var areaHit = plan == null && line == null ? AreaAt(at, reach, out areaCorner) : null; // a survey area under the cursor (its own rows, when no plan point or line is)
             if (siteAt >= 0)
             {
                 // a site of the selected plan's search is under the cursor: its rows stand alone (the plan's own menu is back once the sites are hidden)
@@ -1588,6 +1708,54 @@ namespace TunnelBoringMod
 
                 AddItem("Delete " + name, () => { SelectPlan(target); DeletePlan(); });
             }
+            else if (areaHit != null)
+            {
+                var ar = areaHit;
+                var arName = ar.Name;
+                var cornerAt = areaCorner;
+                AddItem("Select " + arName, () => { SelectPlan(ar); note = arName + " selected."; });
+                AddItem("Purpose: " + (ar.Purpose.Length > 0 ? ar.Purpose : "none") + " (next)", () =>
+                {
+                    ar.Purpose = SitePurposes.Next(ar.Purpose);
+                    ProjectRecords.Touch();
+                    note = arName + (ar.Purpose.Length > 0 ? " is for a " + ar.Purpose + "." : " has no purpose set.");
+                    overlay = true;
+                    dirty = true;
+                });
+                var flownArea = PlanActions.FlyingFor(ar);
+                if (flownArea || !SurveyFlight.Flying)
+                {
+                    AddItem(flownArea ? "Cancel survey" : "Survey this area", () => { SelectPlan(ar); Survey_(); });
+                }
+
+                if (cornerAt >= 0)
+                {
+                    AddItem("Move this corner", () =>
+                    {
+                        CancelPlacing();
+                        ProjectRecords.SelectPlan(ar);
+                        placePlan = ar;
+                        placeVia = cornerAt;
+                        placing = 8;
+                        note = "Click the map to place the corner. Right click or Backspace cancels.";
+                        overlay = true;
+                    });
+                    if (ar.Outline.Count > 3)
+                    {
+                        AddItem("Delete this corner", () =>
+                        {
+                            var rest = ar.Outline;
+                            rest.RemoveAt(cornerAt);
+                            ar.SetOutline(rest);
+                            ProjectRecords.Touch();
+                            note = arName + ": corner deleted, " + rest.Count + " left.";
+                            ShapeChanged(ar, true);
+                        });
+                    }
+                }
+
+                AddItem("Delete " + arName, () => { SelectPlan(ar); DeletePlan(); });
+            }
 
             if (carrier != null)
             {
@@ -1627,9 +1795,9 @@ namespace TunnelBoringMod
 
                 AddItem("Centre the map on it", () => CenterOn(pos.x + 0.5f, pos.z + 0.5f, scale * H * 0.9f));
             }
-            else if (planRows)
+            else if (planRows || areaHit != null)
             {
-                // the plan's rows are all there is
+                // the plan's (or the survey area's) rows are all there is
             }
             else if (drone != null)
             {
@@ -1682,6 +1850,8 @@ namespace TunnelBoringMod
                     overlay = true;
                     dirty = true;
                 });
+                AddItem("New survey area: box", () => BeginArea(true, block));
+                AddItem("New survey area: polygon", () => BeginArea(false, block));
                 AddItem("New runway: START here", () =>
                 {
                     CancelPlacing();
@@ -1910,6 +2080,12 @@ namespace TunnelBoringMod
 
             if (button == 1)
             {
+                if (placing == 7 && !areaBox && areaPoints.Count >= 3)
+                {
+                    FinishArea(areaPoints);
+                    return;
+                }
+
                 if (placing != 0)
                 {
                     CancelPlacing();
@@ -1930,6 +2106,37 @@ namespace TunnelBoringMod
                 placing = 2;
                 note = "Move the cursor and click to place the END of " + placePlan.Name + ". Shift snaps, Backspace or right click cancels.";
                 overlay = true;
+            }
+            else if (placing == 7)
+            {
+                if (areaBox)
+                {
+                    FinishArea(BoxOf(areaPoints[0], at));
+                }
+                else if (areaPoints.Count >= 3 && Vector2.Distance(new Vector2(at.x + 0.5f, at.z + 0.5f), new Vector2(areaPoints[0].x + 0.5f, areaPoints[0].z + 0.5f)) <= 10f * scale)
+                {
+                    FinishArea(areaPoints);
+                }
+                else
+                {
+                    areaPoints.Add(at);
+                    overlay = true;
+                }
+            }
+            else if (placing == 8 && placePlan != null)
+            {
+                var corners = placePlan.Outline;
+                if (placeVia >= 0 && placeVia < corners.Count)
+                {
+                    corners[placeVia] = at;
+                    placePlan.SetOutline(corners);
+                    ProjectRecords.Touch();
+                    note = placePlan.Name + ": corner moved.";
+                    ShapeChanged(placePlan, true);
+                }
+
+                placing = 0;
+                placePlan = null;
             }
             else if (placing == 5 && placePlan != null)
             {
@@ -2006,6 +2213,19 @@ namespace TunnelBoringMod
             var bestD = 10f * scale;
             foreach (var p in ProjectRecords.Plans)
             {
+                if (p.IsArea)
+                {
+                    int cornerHit;
+                    if (AreaAt(world, bestD, out cornerHit) == p && bestD * 0.9f < bestD)
+                    {
+                        bestD *= 0.9f; // an area is picked inside its outline or at its edge, but a plan point or line nearby wins
+                        best = p;
+                        bestLeg = -1;
+                    }
+
+                    continue;
+                }
+
                 if (!p.HasEnd)
                 {
                     var only = new Vector2(p.Start.x + 0.5f, p.Start.z + 0.5f);
@@ -2551,6 +2771,21 @@ namespace TunnelBoringMod
             foreach (var p in ProjectRecords.Plans)
             {
                 var r = p == active ? 5 : 4;
+                if (p.IsArea)
+                {
+                    // a survey area: its outline, the way it is flown is drawn with the survey
+                    var edge = p == active ? new Color32(200, 150, 240, 255) : new Color32(130, 100, 170, 255);
+                    var corners = p.Outline;
+                    for (var k = 0; k < corners.Count; k++)
+                    {
+                        var b = corners[(k + 1) % corners.Count];
+                        Line(corners[k].x + 0.5f, corners[k].z + 0.5f, b.x + 0.5f, b.z + 0.5f, ox, oz, edge, 0);
+                        Dot(corners[k].x + 0.5f, corners[k].z + 0.5f, ox, oz, edge, p == active ? 4 : 3);
+                    }
+
+                    continue;
+                }
+
                 var nodeList = p.Chain.Nodes;
                 for (var ni = 0; ni < nodeList.Count; ni++)
                 {
@@ -2771,6 +3006,36 @@ namespace TunnelBoringMod
                 Line(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 0);
                 Dot(placeAt.x + 0.5f, placeAt.z + 0.5f, ox, oz, new Color32(255, 255, 255, 255), 3);
                 Dot(placePlan.Start.x + 0.5f, placePlan.Start.z + 0.5f, ox, oz, new Color32(255, 240, 120, 255), 4);
+            }
+
+            if (placing == 7 || placing == 8)
+            {
+                var preview = new List<Vector3i>();
+                if (placing == 8 && placePlan != null)
+                {
+                    preview = placePlan.Outline;
+                    if (placeVia >= 0 && placeVia < preview.Count)
+                    {
+                        preview[placeVia] = placeAt;
+                    }
+                }
+                else if (areaBox && areaPoints.Count > 0)
+                {
+                    preview = BoxOf(areaPoints[0], placeAt);
+                }
+                else
+                {
+                    preview.AddRange(areaPoints);
+                    preview.Add(placeAt);
+                }
+
+                var white = new Color32(255, 255, 255, 255);
+                for (var k = 0; k < preview.Count; k++)
+                {
+                    var b = preview[(k + 1) % preview.Count];
+                    Line(preview[k].x + 0.5f, preview[k].z + 0.5f, b.x + 0.5f, b.z + 0.5f, ox, oz, white, 0, placing == 7 && !areaBox && k == preview.Count - 1);
+                    Dot(preview[k].x + 0.5f, preview[k].z + 0.5f, ox, oz, k == 0 && placing == 7 ? new Color32(255, 240, 120, 255) : white, k == 0 && placing == 7 ? 4 : 3);
+                }
             }
 
             if (placing == 5 && placePlan != null)
@@ -3444,6 +3709,13 @@ namespace TunnelBoringMod
             if (plan == null)
             {
                 return "PRESS NEW, THEN CLICK THE MAP";
+            }
+
+            if (plan.IsArea)
+            {
+                double ab, ad;
+                Survey.Fractions(plan, out ab, out ad);
+                return ad >= 0.999 ? "AREA SURVEYED DEEP" : "SURVEY IT: " + Mathf.FloorToInt((float)ad * 100f) + " % READ DEEP";
             }
 
             if (plan.IsSite)

@@ -236,6 +236,35 @@ public class PlanChainTests
     }
 
     [Fact]
+    public void ASurveyAreaKeepsItsOutlineThroughTheSaveLines()
+    {
+        var c = new PlanChain();
+        c.AddNode(P(50, 40));
+        c.First.Outline.Add(new ChainPoint(0, 64, 0));
+        c.First.Outline.Add(new ChainPoint(100, 64, 0));
+        c.First.Outline.Add(new ChainPoint(100, 64, 80));
+        c.First.Outline.Add(new ChainPoint(-5, 64, 80));
+        var fields = new System.Collections.Generic.List<string[]>();
+        foreach (var l in c.ToLines("BD-A01")) fields.Add(l.Split((char)9));
+        var back = PlanChain.FromLines(fields);
+        Assert.NotNull(back);
+        Assert.Equal(4, back.First.Outline.Count);
+        Assert.Equal(-5, back.First.Outline[3].X);
+        Assert.Equal(80, back.First.Outline[2].Z);
+        Assert.Empty(back.Legs);
+    }
+
+    [Fact]
+    public void ASaveWithNoOutlineFieldReadsAsNoOutline()
+    {
+        var old = "PN\tX\t1\t5\t6\t7\tsite\t\t24\twell survey".Split((char)9);
+        var back = PlanChain.FromLines(new[] { old });
+        Assert.NotNull(back);
+        Assert.Empty(back.First.Outline);
+        Assert.Equal(24, back.First.Radius);
+    }
+
+    [Fact]
     public void ASiteKeepsItsRadiusAndPurposeThroughTheSaveLines()
     {
         var c = new PlanChain();

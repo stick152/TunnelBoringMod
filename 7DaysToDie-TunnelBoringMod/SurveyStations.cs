@@ -92,6 +92,27 @@ namespace TunnelBoringMod
             var bestD = PlanReach;
             foreach (var plan in ProjectRecords.Plans)
             {
+                if (plan.IsArea)
+                {
+                    var corners = plan.Outline;
+                    var cx = new List<double>();
+                    var cz = new List<double>();
+                    foreach (var c in corners)
+                    {
+                        cx.Add(c.x + 0.5);
+                        cz.Add(c.z + 0.5);
+                    }
+
+                    var ad = SurveyPolygon.Inside(cx, cz, p.x, p.z) ? 0.0 : SurveyPolygon.DistanceToEdge(cx, cz, p.x, p.z);
+                    if (ad <= Radius && ad < bestD)
+                    {
+                        bestD = (float)ad; // a station in or beside an area belongs to it
+                        best = plan;
+                    }
+
+                    continue;
+                }
+
                 if (plan.IsSite)
                 {
                     var sd = Mathf.Sqrt((p.x - plan.Start.x - 0.5f) * (p.x - plan.Start.x - 0.5f) + (p.z - plan.Start.z - 0.5f) * (p.z - plan.Start.z - 0.5f));
@@ -182,7 +203,8 @@ namespace TunnelBoringMod
             var placed = PlacementText(e.position);
             double basicRead, deepRead;
             Survey.Fractions(plan, out basicRead, out deepRead);
-            var siteText = plan.IsSite ? " The site is " + plan.SiteRadius + " m round and " + Mathf.RoundToInt((float)deepRead * 100f) + "% is read deep: set stations until it is covered." : "";
+            var siteText = plan.IsArea ? " " + plan.Name + " is " + Mathf.RoundToInt((float)deepRead * 100f) + "% read deep: set stations on its markers until it is covered."
+                : plan.IsSite ? " The site is " + plan.SiteRadius + " m round and " + Mathf.RoundToInt((float)deepRead * 100f) + "% is read deep: set stations until it is covered." : "";
             return "Station reading for " + plan.Name + ": " + Mathf.RoundToInt(s.Seconds) + " s, " + Radius + " m round." + (placed.Length > 0 ? " Placement: " + placed + "." : "") + siteText;
         }
 
@@ -205,6 +227,19 @@ namespace TunnelBoringMod
         /// <summary>Where the stations of a plan stand: along its line, or for a site over its disc.</summary>
         internal static List<GateMath.Spot> SpotsFor(Plan plan)
         {
+            if (plan.IsArea)
+            {
+                var xs = new List<double>();
+                var zs = new List<double>();
+                foreach (var c in plan.Outline)
+                {
+                    xs.Add(c.x + 0.5);
+                    zs.Add(c.z + 0.5);
+                }
+
+                return GateMath.AreaSpots(xs, zs, Radius);
+            }
+
             return plan.IsSite
                 ? GateMath.SiteSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.SiteRadius, Radius)
                 : GateMath.StationSpots(plan.Start.x + 0.5f, plan.Start.z + 0.5f, plan.End.x + 0.5f, plan.End.z + 0.5f, Spacing);

@@ -212,9 +212,9 @@ namespace TunnelBoringMod
 
             double basic, deep;
             Survey.Fractions(plan, out basic, out deep);
-            var what = plan.IsSite ? "site" : plan.Kind;
+            var what = plan.IsArea ? "area" : plan.IsSite ? "site" : plan.Kind;
             var items = SurveySpec.For(what, basic, deep, plan.Purpose);
-            var s = new StringBuilder("[ffc828]Needed for a " + what + (plan.IsSite && plan.Purpose.Length > 0 ? " (" + plan.Purpose + ")" : "") + "[-]");
+            var s = new StringBuilder("[ffc828]Needed for a " + what + ((plan.IsSite || plan.IsArea) && plan.Purpose.Length > 0 ? " (" + plan.Purpose + ")" : "") + "[-]");
             foreach (var i in items)
             {
                 var col = i.Met ? FieldbookCore.Palette.Tag(FieldbookCore.Tone.Good, "50e050") : i.Required ? FieldbookCore.Palette.Tag(FieldbookCore.Tone.Bad, "ff6a50") : "a0a0a0";

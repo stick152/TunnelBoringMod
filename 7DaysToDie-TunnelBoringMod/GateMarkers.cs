@@ -339,7 +339,7 @@ namespace TunnelBoringMod
             chainMisses = 0;
             chainOffsets = 0f;
             EnsureDrawer();
-            Tbm.Log.Out($"Gate chain: {spots.Count} markers over {site.Name}, a {site.SiteRadius} m site read {SurveyStations.Radius} m round by each station");
+            Tbm.Log.Out($"Gate chain: {spots.Count} markers over {site.Name}, {(site.IsArea ? "an area" : "a " + site.SiteRadius + " m site")} read {SurveyStations.Radius} m round by each station");
             return spots.Count;
         }
 

@@ -18,6 +18,7 @@
         <Compile Include="..\Fieldbook\ScreenDiagram.cs" Link="ScreenDiagram.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyCorridor.cs" Link="SurveyCorridor.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyBox.cs" Link="SurveyBox.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\SurveyPolygon.cs" Link="SurveyPolygon.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\GyroMath.cs" Link="GyroMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RunwayMath.cs" Link="RunwayMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadRails.cs" Link="RoadRails.cs" />

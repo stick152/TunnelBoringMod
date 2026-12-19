@@ -144,6 +144,49 @@ namespace TunnelBoringMod
             return best;
         }
 
+        /// <summary>
+        /// Where to set stations (each reading <paramref name="reach"/> metres round) to cover a polygon: the centres of a square grid whose cells the reach covers whole (cell side 0.9 of the reach's
+        /// inscribed square), the cells that touch the outline, in rows run one way and back. A polygon smaller than a cell gets one spot in the middle of its bounding box.
+        /// </summary>
+        public static System.Collections.Generic.List<Spot> AreaSpots(System.Collections.Generic.IList<double> px, System.Collections.Generic.IList<double> pz, float reach)
+        {
+            var list = new System.Collections.Generic.List<Spot>();
+            double minX = double.MaxValue, maxX = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
+            for (var i = 0; i < px.Count; i++)
+            {
+                minX = Math.Min(minX, px[i]);
+                maxX = Math.Max(maxX, px[i]);
+                minZ = Math.Min(minZ, pz[i]);
+                maxZ = Math.Max(maxZ, pz[i]);
+            }
+
+            var side = Math.Max(4.0, reach * Math.Sqrt(2.0) * 0.9);
+            var cols = Math.Max(1, (int)Math.Ceiling((maxX - minX) / side));
+            var rows = Math.Max(1, (int)Math.Ceiling((maxZ - minZ) / side));
+            var sx = (maxX - minX) / cols;
+            var sz = (maxZ - minZ) / rows;
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c0 = 0; c0 < cols; c0++)
+                {
+                    var c = r % 2 == 0 ? c0 : cols - 1 - c0;
+                    var x = minX + (c + 0.5) * sx;
+                    var z = minZ + (r + 0.5) * sz;
+                    if (SurveyPolygon.Inside(px, pz, x, z) || SurveyPolygon.DistanceToEdge(px, pz, x, z) <= Math.Max(sx, sz) / 2)
+                    {
+                        list.Add(new Spot { X = (float)x, Z = (float)z, NX = 1f, NZ = 0f });
+                    }
+                }
+            }
+
+            if (list.Count == 0)
+            {
+                list.Add(new Spot { X = (float)((minX + maxX) / 2), Z = (float)((minZ + maxZ) / 2), NX = 1f, NZ = 0f });
+            }
+
+            return list;
+        }
+
         /// <summary>The share of the disc (sampled on a grid) inside the reach of at least one spot.</summary>
         public static double SiteCover(System.Collections.Generic.IList<Spot> spots, float cx, float cz, float radius, float reach)
         {

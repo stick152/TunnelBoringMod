@@ -21,7 +21,7 @@ namespace TunnelBoringMod
         public static List<SpecItem> For(string mode, double basicRead, double deepRead, string purpose = "")
         {
             var items = new List<SpecItem>();
-            if (mode == "site")
+            if (mode == "site" || mode == "area")
             {
                 var deepNeeded = SitePurposes.NeedsDeep(purpose);
                 items.Add(new SpecItem { Label = "Water and ore under the site (deep)", Required = deepNeeded, Have = deepRead });

@@ -221,6 +221,13 @@ namespace TunnelBoringMod
             // From the ground, SURVEY reads nothing and costs nothing: it puts out the gates along the route, and the ground is read by survey stations (or by a flight)
             if (!SurveyFlight.Enabled)
             {
+                if (plan.IsArea)
+                {
+                    var markers = GameManager.Instance.World != null ? GateMarkers.ForSite(GameManager.Instance.World, plan) : 0;
+                    GameManager.ShowTooltip(player, plan.Name + ": " + markers + " station markers are out over it (" + SurveyStations.Radius + " m read round each). Set a survey station in each and use it, or fly a survey.");
+                    return;
+                }
+
                 if (plan.IsSite)
                 {
                     GameManager.ShowTooltip(player, plan.Name + ": read the ground within " + plan.SiteRadius + " m with a survey station set at the site, or fly a survey.");

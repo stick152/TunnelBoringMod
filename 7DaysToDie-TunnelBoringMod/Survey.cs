@@ -400,7 +400,22 @@ namespace TunnelBoringMod
         /// <summary>The ground a survey of this plan covers, by the pattern chosen: 0 a corridor along the line, 1 the box round START and END, 2 a single pass along the line.</summary>
         public static ISurveyArea AreaOf(Plan plan)
         {
-            return plan.IsSite ? SiteArea(plan) : AreaOf(plan.Start, plan.End, plan.IsRunway);
+            return plan.IsArea ? PolygonOf(plan, plan.Outline[0].x, plan.Outline[0].z) : plan.IsSite ? SiteArea(plan) : AreaOf(plan.Start, plan.End, plan.IsRunway);
+        }
+
+        /// <summary>The ground of a survey Area plan: its outline, flown from the corner of its box nearest this point.</summary>
+        private static ISurveyArea PolygonOf(Plan plan, double fromX, double fromZ)
+        {
+            var corners = plan.Outline;
+            var xs = new List<double>();
+            var zs = new List<double>();
+            foreach (var c in corners)
+            {
+                xs.Add(c.x + 0.5);
+                zs.Add(c.z + 0.5);
+            }
+
+            return new SurveyPolygon(xs, zs, LaneWidthNow(), fromX, fromZ);
         }
 
         /// <summary>A site's ground: the square round its point that holds its disc, in whole chunks.</summary>
@@ -428,6 +443,11 @@ namespace TunnelBoringMod
         /// <summary>The same ground, flown from whichever end is nearer the flier: the path begins at the START end, or at the END end when the flier is nearer that (the ground covered is the same either way).</summary>
         public static ISurveyArea AreaOf(Plan plan, Vector3 flier)
         {
+            if (plan.IsArea)
+            {
+                return PolygonOf(plan, flier.x, flier.z);
+            }
+
             if (plan.IsSite)
             {
                 return SiteArea(plan);
@@ -562,7 +582,7 @@ namespace TunnelBoringMod
             }
 
             Follow(plan);
-            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius + "|" + LaneWidthNow();
+            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius + "|" + LaneWidthNow() + (plan.IsArea ? "|" + string.Join(";", plan.Outline.ConvertAll(o => o.x + "," + o.z).ToArray()) : "");
             Summed s;
             if (!summed.TryGetValue(key, out s) || s.Version != Version || s.Count != Covered.Count + Reads.Count)
             {
@@ -624,17 +644,41 @@ namespace TunnelBoringMod
 
                 s.BasicFrac = s.Total > 0 ? s.Columns / 256.0 / s.Total : 0;
                 s.DeepFrac = s.Total > 0 ? s.Deep / (double)s.Total : 0;
-                if (plan.IsSite)
+                if (plan.IsSite || plan.IsArea)
                 {
-                    // a site is its disc: sample it every 4 m; a point is read when its chunk was, or a station's disc holds it
+                    // a site is its disc and an area its outline: sample it every 4 m (wider for a big area); a point is read when its chunk was, or a station's disc holds it
                     var c0 = plan.Start;
                     var rad = plan.SiteRadius;
-                    int samples = 0, readN = 0, deepN = 0;
-                    for (var dx = -rad; dx <= rad; dx += 4)
+                    var outline = plan.Outline;
+                    var ox = new List<double>();
+                    var oz = new List<double>();
+                    int rx0 = -rad, rx1 = rad, rz0 = -rad, rz1 = rad, sampleStep = 4;
+                    if (plan.IsArea)
                     {
-                        for (var dz = -rad; dz <= rad; dz += 4)
+                        int ax0 = int.MaxValue, ax1 = int.MinValue, az0 = int.MaxValue, az1 = int.MinValue;
+                        foreach (var o in outline)
                         {
-                            if (dx * dx + dz * dz > rad * rad)
+                            ox.Add(o.x + 0.5);
+                            oz.Add(o.z + 0.5);
+                            ax0 = Math.Min(ax0, o.x);
+                            ax1 = Math.Max(ax1, o.x);
+                            az0 = Math.Min(az0, o.z);
+                            az1 = Math.Max(az1, o.z);
+                        }
+
+                        rx0 = ax0 - c0.x;
+                        rx1 = ax1 - c0.x;
+                        rz0 = az0 - c0.z;
+                        rz1 = az1 - c0.z;
+                        sampleStep = Math.Max(4, (int)Math.Ceiling(Math.Sqrt((double)(rx1 - rx0 + 1) * (rz1 - rz0 + 1) / 4000.0)));
+                    }
+
+                    int samples = 0, readN = 0, deepN = 0;
+                    for (var dx = rx0; dx <= rx1; dx += sampleStep)
+                    {
+                        for (var dz = rz0; dz <= rz1; dz += sampleStep)
+                        {
+                            if (plan.IsArea ? !SurveyPolygon.Inside(ox, oz, c0.x + dx + 0.5, c0.z + dz + 0.5) : dx * dx + dz * dz > rad * rad)
                             {
                                 continue;
                             }
@@ -786,7 +830,7 @@ namespace TunnelBoringMod
                 return "The survey needs the host's world.";
             }
 
-            if (!plan.IsSite && Math.Abs(plan.End.x - plan.Start.x) + Math.Abs(plan.End.z - plan.Start.z) < 1)
+            if (!plan.IsSite && !plan.IsArea && Math.Abs(plan.End.x - plan.Start.x) + Math.Abs(plan.End.z - plan.Start.z) < 1)
             {
                 return "START and END are on the same spot.";
             }
