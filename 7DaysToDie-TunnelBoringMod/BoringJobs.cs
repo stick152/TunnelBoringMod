@@ -11,7 +11,6 @@ namespace TunnelBoringMod
     public sealed class BoreProfile
     {
         public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
-        public static readonly BoreProfile Bore5 = new BoreProfile(2, 3); // manhole shaft: 3x3 interior plus a lining ring
 
         // Selectable tunnel sizes (index 0..3): 3x3, 3x4, 5x3, 5x4 (width x height). Odd widths keep a centre column.
         private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4) };
