@@ -139,7 +139,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var want = wideDrop > 0 ? Mathf.Max(BaseRows, Mathf.Min(Mathf.Min(16, BaseRows + wideDrop / 62), Carriers().Count)) : BaseRows;
+            var want = FieldbookCore.RowFit.Rows(BaseRows, 16, 62, wideDrop, 0, Carriers().Count);
             if (want == listN)
             {
                 return;

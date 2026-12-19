@@ -81,7 +81,7 @@ namespace TunnelBoringMod
 
         public override void Update()
         {
-            var want = drop > 0 ? Mathf.Max(5, Mathf.Min(16, 5 + drop / 42)) : 5;
+            var want = FieldbookCore.RowFit.Rows(5, 16, 42, drop, 0, int.MaxValue);
             var shown = drop > 0 ? Mathf.Max(1, Mathf.Min(want, nodes.Count)) : 5;
             if (planRows == null || (want == listN && colW == appliedCol && shown == appliedShown))
             {

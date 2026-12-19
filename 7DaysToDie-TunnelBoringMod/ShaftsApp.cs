@@ -72,7 +72,7 @@ namespace TunnelBoringMod
 
         private void GrowList()
         {
-            var want = drop > 0 ? Mathf.Max(8, Mathf.Min(Mathf.Min(16, 8 + drop / 62), ShaftDiggers.List.Count)) : 8;
+            var want = FieldbookCore.RowFit.Rows(8, 16, 62, drop, 0, ShaftDiggers.List.Count);
             if (want == listN)
             {
                 return;

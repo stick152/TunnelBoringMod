@@ -647,7 +647,7 @@ namespace TunnelBoringMod
 
         private void GrowLists()
         {
-            var wantRoute = wide ? Math.Max(6, Math.Min(Math.Min(MaxRoute, 6 + (wideDrop + 18) / 26), segs.Count)) : 6;
+            var wantRoute = wide ? FieldbookCore.RowFit.Rows(6, MaxRoute, 26, wideDrop, 18, segs.Count) : 6;
             if (wantRoute != routeN)
             {
                 routeN = wantRoute;
@@ -667,7 +667,7 @@ namespace TunnelBoringMod
                 RefreshBindings();
             }
 
-            var wantHist = wide ? Math.Max(6, Math.Min(Math.Min(MaxHist, 6 + (wideDrop + 18) / 44), HistRows().Count)) : 6;
+            var wantHist = wide ? FieldbookCore.RowFit.Rows(6, MaxHist, 44, wideDrop, 18, HistRows().Count) : 6;
             if (wantHist != histN)
             {
                 histN = wantHist;

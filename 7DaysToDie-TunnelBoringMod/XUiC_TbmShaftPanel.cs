@@ -95,7 +95,7 @@ namespace TunnelBoringMod
                 Resize("grpShSupplies", 616, 270 + drop);
             }
 
-            var wantLv = wide ? Math.Max(5, Math.Min(Math.Min(16, 5 + wideDrop / 38), levelRows.Count)) : 5;
+            var wantLv = wide ? FieldbookCore.RowFit.Rows(5, 16, 38, wideDrop, 0, levelRows.Count) : 5;
             if (wantLv != levelN)
             {
                 levelN = wantLv;
@@ -110,7 +110,7 @@ namespace TunnelBoringMod
                 RefreshBindings();
             }
 
-            var wantHist = wide ? Math.Max(4, Math.Min(Math.Min(14, 4 + (wideDrop + 100) / 48), histRows.Count)) : 4;
+            var wantHist = wide ? FieldbookCore.RowFit.Rows(4, 14, 48, wideDrop, 100, histRows.Count) : 4;
             if (wantHist != histN)
             {
                 histN = wantHist;
