@@ -177,7 +177,7 @@ namespace FieldbookCore
             Log.Out("[TunnelBoringMod] App window " + app.Id + ": frame buttons " + (window.GetChildById("btnAppMin") != null) + "/" + (window.GetChildById("btnAppMax") != null) + "/" + (window.GetChildById("btnAppClose") != null) + ", drag area " + (hit != null));
             if (hit != null)
             {
-                hit.OnPress += (_, b) => LaptopWindows.Front(app.Index);
+                hit.OnPress += (_, b) => LaptopWindows.Touch(app.Index);
                 hit.OnDrag += (_, type, delta) =>
                 {
                     var shell = Laptop.Shell;
@@ -329,7 +329,7 @@ namespace FieldbookCore
         /// <summary>A press anywhere in the window brings it to the front.</summary>
         private void FrontOnPress(XUiController c)
         {
-            c.OnPress += (_, b) => LaptopWindows.Front(app.Index);
+            c.OnPress += (_, b) => LaptopWindows.Touch(app.Index);
             foreach (var child in c.Children)
             {
                 FrontOnPress(child);

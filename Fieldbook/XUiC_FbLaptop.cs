@@ -251,6 +251,7 @@ namespace Fieldbook
                 Captions();
                 RefreshBindings();
             });
+            LaptopWindows.MenusToClose = () => { if (desk != null) { desk.CloseMenus(); } };
             wins = new LaptopWindowsUi(this, xui, desk);
             current = this;
         }

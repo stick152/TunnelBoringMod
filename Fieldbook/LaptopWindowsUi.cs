@@ -56,7 +56,7 @@ namespace Fieldbook
         {
             float x, y;
             LaptopWindows.Place(a, out x, out y);
-            LaptopWindows.Front(a);
+            LaptopWindows.Touch(a);
             dragWin = a;
             dragMouse = Input.mousePosition;
             dragX = x;
@@ -250,7 +250,7 @@ namespace Fieldbook
 
                     if (got && r.Contains(Input.mousePosition))
                     {
-                        LaptopWindows.Front(a);
+                        LaptopWindows.Touch(a);
                         break;
                     }
                 }

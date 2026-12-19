@@ -123,9 +123,17 @@ namespace Fieldbook
 
             var horde = GameStats.GetInt(EnumGameStats.BloodMoonDay);
             var range = AIDirectorBloodMoonComponent.BloodMoonRange;
-            if (horde <= 0 || horde < d)
+            var freq = AIDirectorBloodMoonComponent.BloodMoonFrequency;
+            if (horde <= 0)
             {
                 return "Next horde night: not scheduled yet.";
+            }
+
+            if (horde < d)
+            {
+                // the game keeps only the last blood moon day until it picks the next one; the marks on the grid count on from it, so the line does too
+                var est = horde + ((d - horde + freq - 1) / freq) * freq;
+                return "Last horde night: day " + horde + ".\nThe next one is estimated for day " + est + (est == d ? " (today)." : ", in " + (est - d) + (est - d == 1 ? " day." : " days."));
             }
 
             var days = horde - d;

@@ -308,6 +308,7 @@ namespace FieldbookCore
         /// <summary>The app's button in the app bar: a put-away window comes back, the front one is put away, any other comes to the front.</summary>
         public static void Taskbar(int a)
         {
+            MenusToClose?.Invoke();
             if (!Open[a])
             {
                 if (LaptopDesktop.Pinned[a])
@@ -333,9 +334,20 @@ namespace FieldbookCore
             }
         }
 
+        /// <summary>The window drawn as the front one: the topmost that is showing (a put-away window is not in front of anything).</summary>
         public static bool IsFront(int a)
         {
-            return Order.Count > 0 && Order[Order.Count - 1] == a;
+            return TopVisible() == a;
+        }
+
+        /// <summary>Set by the desktop: closes the Start menu, the power menu and any context menu. A press on a window or on the taskbar closes them, like a click on the bare desktop does.</summary>
+        public static System.Action MenusToClose;
+
+        /// <summary>A press on a window: it comes to the front and any open menu closes.</summary>
+        public static void Touch(int a)
+        {
+            Front(a);
+            MenusToClose?.Invoke();
         }
     }
 }
