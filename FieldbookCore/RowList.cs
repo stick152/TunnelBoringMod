@@ -66,19 +66,13 @@ namespace FieldbookCore
 
         private static string LedColour(int led)
         {
-            switch (led)
-            {
-                case 1: return Palette.Rgba(Tone.Good, "60,230,140,255");
-                case 2: return Palette.Rgba(Tone.Warn, "255,200,40,255");
-                case 3: return Palette.Rgba(Tone.Bad, "230,70,50,255");
-                default: return "120,116,106,255";
-            }
+            return Led.Rgba(led);
         }
 
         /// <summary>The mark drawn on the light with a colour blind palette (+ working, ! waiting, x blocked); empty when the palette is off or idle.</summary>
         private static string LedMark(int led)
         {
-            return led == 1 ? Palette.Mark(Tone.Good, "") : led == 2 ? Palette.Mark(Tone.Warn, "") : led == 3 ? Palette.Mark(Tone.Bad, "") : "";
+            return Led.Mark(led);
         }
 
         public int Count { get { return data.Count; } }

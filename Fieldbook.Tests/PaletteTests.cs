@@ -136,5 +136,24 @@ namespace Fieldbook.Tests
                 Palette.Mode = 0;
             }
         }
+
+        [Fact]
+        public void LedFollowsThePaletteAndAddsTheMark()
+        {
+            Palette.Mode = 0;
+            Assert.Equal("120,116,106,255", Led.Rgba(0));
+            Assert.Equal("60,230,140,255", Led.Rgba(1));
+            Assert.Equal("", Led.Mark(3));
+            Assert.Contains("\u25CF", Led.Text(2));
+            Palette.Mode = 1;
+            Assert.Equal(Palette.Rgba(Tone.Bad, ""), Led.Rgba(3));
+            Assert.Equal("+", Led.Mark(1));
+            Assert.Equal("x", Led.Mark(3));
+            Assert.Equal("", Led.Mark(0));
+            Assert.Contains("[b]!", Led.Text(2));
+            Assert.Contains("\u25CF", Led.Text(0));
+            Assert.Equal(Led.Rgba(3), Led.Rgba(99));
+            Palette.Mode = 0;
+        }
     }
 }

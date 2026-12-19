@@ -7752,8 +7752,7 @@ namespace TunnelBoringMod
         /// <summary>The traffic-light dot; with a colour blind palette on it is the mark (+ ! x) in the palette colour, so it reads without colour.</summary>
         private static string Dot(Tone tone, string off)
         {
-            var colour = Palette.Tag(tone, off);
-            return Palette.Active ? "[" + colour + "][b]" + Palette.Mark(tone, "") + "[/b][-]" : "[" + colour + "][sup]\u25CF[/sup][-]";
+            return Led.Text(tone == Tone.Good ? Led.Good : tone == Tone.Warn ? Led.Warn : Led.Bad, true);
         }
 
         /// <summary>What the supply bag can pay for, as two lines of text for the program window.</summary>
@@ -7761,7 +7760,7 @@ namespace TunnelBoringMod
         {
             if (!known)
             {
-                return have == 0 ? Dot(Tone.Bad, "C0392B") : "[B0AA9C][sup]\u25CF[/sup][-]"; // need unknown: empty is surely short, stocked is unjudged
+                return have == 0 ? Dot(Tone.Bad, "C0392B") : Led.Text(Led.Idle, true); // need unknown: empty is surely short, stocked is unjudged
             }
 
             return have >= need ? Dot(Tone.Good, "6FAE6A") : have * 2 >= need ? Dot(Tone.Warn, "D6A028") : Dot(Tone.Bad, "C0392B");
@@ -7862,8 +7861,8 @@ namespace TunnelBoringMod
                 }
             }
 
-            sb.Append(shafts > 0 ? Light(hatches, shafts, true) : "[B0AA9C][sup]\u25CF[/sup][-]").Append("  Hatches: ").Append(hatches).Append(shafts > 0 ? " (" + shafts + " shafts planned)" : "").Append("\n");
-            sb.Append(shafts > 0 ? Light(ladders, shafts * 10L, true) : "[B0AA9C][sup]\u25CF[/sup][-]").Append("  Ladders: ").Append(ladders).Append(shafts > 0 ? " (shafts need about 10 each)" : "").Append("\n");
+            sb.Append(shafts > 0 ? Light(hatches, shafts, true) : Led.Text(Led.Idle, true)).Append("  Hatches: ").Append(hatches).Append(shafts > 0 ? " (" + shafts + " shafts planned)" : "").Append("\n");
+            sb.Append(shafts > 0 ? Light(ladders, shafts * 10L, true) : Led.Text(Led.Idle, true)).Append("  Ladders: ").Append(ladders).Append(shafts > 0 ? " (shafts need about 10 each)" : "").Append("\n");
             return sb.ToString();
         }
 

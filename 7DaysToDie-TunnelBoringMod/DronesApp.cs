@@ -114,15 +114,15 @@ namespace TunnelBoringMod
             if (d == null)
             {
                 var gone = DroneLane.Unloaded(me);
-                var bad = "[" + Palette.Tag(Tone.Bad, "ff5040") + "]" + Palette.Mark(Tone.Bad, "\u25cf") + "[-] ";
+                var bad = Led.Text(Led.Bad) + " ";
                 return gone != null ? bad + "Drone " + gone.id + "  not loaded" : bad + "No drone";
             }
 
             var state = d.GetState().ToString();
-            var led = SurveyFlight.Flying || state != "Idle" ? "ffc828" : "50d070";
+            var led = Led.Text(SurveyFlight.Flying || state != "Idle" ? Led.Warn : Led.Good);
             var list = Drones();
             var n = list.FindIndex(f => f.Id == d.entityId) + 1;
-            return "[" + led + "]\u25cf[-] Drone " + d.entityId + (list.Count > 1 && n > 0 ? "  (" + n + " of " + list.Count + ")" : "") + ", " + state.ToLowerInvariant() + ", " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, height " + Mathf.RoundToInt(d.position.y);
+            return led + " Drone " + d.entityId + (list.Count > 1 && n > 0 ? "  (" + n + " of " + list.Count + ")" : "") + ", " + state.ToLowerInvariant() + ", " + Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) + " m away, height " + Mathf.RoundToInt(d.position.y);
         }
 
         /// <summary>What the empty picture area says, by cause.</summary>
