@@ -37,5 +37,15 @@
 				<label depth="1" pos="${hx},-3" width="${hw}" height="24" font_size="16" color="150,144,132,255" text="${hint}" />
 			</rect>
 		</fbSection>
+		<!-- One tab of a vertical tab rail (the shared look): a grey button, with the amber fill and 5 px bar at its left edge while it is the open page, the page name and an optional small line under it. -->
+		<fbRailTab pos="0,0" depth="5" id="btnTab" title="" sub="" ty="-10" on="false">
+			<rect pos="${pos}" depth="${depth}" width="140" height="46">
+				<simplebutton name="${id}" depth="1" pos="0,0" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="2" pos="0,0" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="${on}" />
+				<sprite globalopacitymod="0" depth="3" pos="0,0" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="${on}" />
+				<label depth="4" pos="12,${ty}" width="124" height="26" font_size="19" color="255,246,224,255" text="${title}" />
+				<label depth="4" pos="12,-27" width="124" height="20" font_size="15" color="170,164,150,255" text="${sub}" />
+			</rect>
+		</fbRailTab>
 	</append>
 </configs>

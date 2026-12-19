@@ -492,20 +492,9 @@
 			<fbLaptopChrome />
 			<rect name="body" pos="0,-46" height="694" depth="1" visible="{tbmwin}">
 				<sprite globalopacitymod="0" depth="2" pos="176,-24" width="2" height="620" sprite="menu_empty" color="64,60,52,255" type="sliced" />
-				<simplebutton name="btnTab0" depth="5" pos="24,-24" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="24,-24" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp0}" />
-				<sprite globalopacitymod="0" depth="7" pos="24,-24" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp0}" />
-				<label depth="8" pos="36,-34" width="124" height="26" font_size="19" color="255,246,224,255" text="Desktop" />
-				<simplebutton name="btnTab2" depth="5" pos="24,-76" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="24,-76" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp2}" />
-				<sprite globalopacitymod="0" depth="7" pos="24,-76" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp2}" />
-				<label depth="8" pos="36,-80" width="124" height="26" font_size="19" color="255,246,224,255" text="Screen" />
-				<label depth="8" pos="36,-103" width="124" height="20" font_size="15" color="170,164,150,255" text="ADVANCED" />
-				<simplebutton name="btnTab3" depth="5" pos="24,-128" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
-				<sprite globalopacitymod="0" depth="6" pos="24,-128" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp3}" />
-				<sprite globalopacitymod="0" depth="7" pos="24,-128" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp3}" />
-				<label depth="8" pos="36,-132" width="124" height="26" font_size="19" color="255,246,224,255" text="Held laptop" />
-				<label depth="8" pos="36,-155" width="124" height="20" font_size="15" color="170,164,150,255" text="ADVANCED" />
+				<fbRailTab id="btnTab0" pos="24,-24" title="Desktop" sub="" on="{tbmsp0}" />
+				<fbRailTab id="btnTab2" pos="24,-76" title="Screen" sub="ADVANCED" ty="-4" on="{tbmsp2}" />
+				<fbRailTab id="btnTab3" pos="24,-128" title="Held laptop" sub="ADVANCED" ty="-4" on="{tbmsp3}" />
 			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="620" visible="{tbmsp0}">
 				<fbSection pos="0,0" title="Desktop" hint="Icons, windows, pop-ups and colours" hw="320" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="Snap icons to grid" />

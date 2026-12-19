@@ -38,15 +38,11 @@
 										<sprite depth="1" pos="0,0" width="640" height="70" sprite="menu_empty" color="20,14,8,40" type="sliced" /><sprite name="shadeBot" depth="1" pos="0,-556" width="640" height="52" sprite="menu_empty" color="20,14,8,46" type="sliced" /><sprite depth="1" pos="560,-120" width="80" height="300" sprite="menu_empty" color="20,14,8,26" type="sliced" /><sprite depth="1" pos="0,-300" width="50" height="200" sprite="menu_empty" color="20,14,8,24" type="sliced" />
 
 										<!-- tabs -->
-										<simplebutton name="btnTab0" depth="3" pos="12,-8" width="146" height="38" caption="ROUTE" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab0" />
-						<simplebutton name="btnTab1" depth="3" pos="164,-8" width="146" height="38" caption="LEVELS" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTabLevels" />
-										<simplebutton name="btnTab2" depth="3" pos="316,-8" width="146" height="38" caption="SUPPLIES" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab2" />
-										<simplebutton name="btnTab4" depth="3" pos="468,-8" width="146" height="38" caption="HISTORY" font_size="19" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" tooltip_key="tbmTipTab4" />
-										<sprite name="tabBar0" depth="4" pos="12,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab0}" />
-						<sprite name="tabBar1" depth="4" pos="164,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab1}" />
-										<sprite name="tabBar2" depth="4" pos="316,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab2}" />
+										<tbmTab id="btnTab0" pos="12,-8" caption="ROUTE" on="{tbmtab0}" tip="tbmTipTab0" />
+										<tbmTab id="btnTab1" pos="164,-8" caption="LEVELS" on="{tbmtab1}" tip="tbmTipTabLevels" />
+										<tbmTab id="btnTab2" pos="316,-8" caption="SUPPLIES" on="{tbmtab2}" tip="tbmTipTab2" />
+										<tbmTab id="btnTab4" pos="468,-8" caption="HISTORY" on="{tbmtab4}" tip="tbmTipTab4" />
 
-										<sprite name="tabBar4" depth="4" pos="468,-46" width="146" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmtab4}" />
 
 										<!-- ROUTE: the segment queue and the segment editor -->
 										<rect name="tabRoute" pos="0,-56" width="640" height="420" depth="2" visible="{tbmtab0}">
@@ -591,12 +587,9 @@
 								<rect name="pnlShaft" controller="TunnelBoringMod.TbmShaftPanel, TunnelBoringMod" depth="${depth}" pos="${pos}" width="616" height="596">
 									<label depth="4" pos="10,-8" width="596" height="30" font_size="24" color="214,160,40,255" text="{tbmshhead}" />
 									<label depth="4" pos="-100,-180" width="600" height="200" font_size="32" justify="center" color="176,170,156,255" visible="{tbmshnone}" text="No shaft digger yet.&#10;Place one in the world and it shows up here." />
-									<simplebutton name="btnShTab1" depth="3" pos="10,-40" width="140" height="30" caption="LEVELS" font_size="18" defaultcolor="56,51,45,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-									<sprite depth="4" pos="10,-65" width="140" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmshpage1}" />
-									<simplebutton name="btnShTab2" depth="3" pos="156,-40" width="140" height="30" caption="SUPPLIES" font_size="18" defaultcolor="56,51,45,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-									<sprite depth="4" pos="156,-65" width="140" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmshpage2}" />
-									<simplebutton name="btnShTab3" depth="3" pos="302,-40" width="140" height="30" caption="HISTORY" font_size="18" defaultcolor="56,51,45,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" visible="{tbmshedit}" />
-									<sprite depth="4" pos="302,-65" width="140" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmshpage3}" />
+									<tbmTab id="btnShTab1" pos="10,-40" width="140" height="30" caption="LEVELS" fs="18" on="{tbmshpage1}" />
+									<tbmTab id="btnShTab2" pos="156,-40" width="140" height="30" caption="SUPPLIES" fs="18" on="{tbmshpage2}" />
+									<tbmTab id="btnShTab3" pos="302,-40" width="140" height="30" caption="HISTORY" fs="18" on="{tbmshpage3}" />
 									<rect name="grpShLevels" depth="3" pos="0,-56" width="616" height="440" visible="{tbmshpage1}">
 																				<texture name="shaftDiagram" depth="4" pos="200,-56" width="60" height="300" />
 																				<label name="lblDg0" depth="5" pos="264,-56" width="134" height="34" font_size="15" color="214,208,192,255" text="{tbmdg0}" />
@@ -872,5 +865,12 @@
 				<label depth="1" pos="${hx},-3" width="${hw}" height="24" font_size="16" color="150,144,132,255" text="${hint}" />
 			</rect>
 		</tbmSection>
+		<!-- One tab of a horizontal tab strip (the shared look): a dark button, and the amber 5 px bar along its bottom edge while it is the open tab. on is a binding (or true / false); tip is an optional tooltip key. The press handler hooks the button by id. -->
+		<tbmTab pos="0,0" depth="3" width="146" height="38" id="btnTab" caption="" fs="19" on="false" tip="">
+			<rect pos="${pos}" depth="${depth}" width="${width}" height="${height}">
+				<simplebutton name="${id}" depth="1" pos="0,0" width="${width}" height="${height}" caption="${caption}" font_size="${fs}" defaultcolor="56,51,45,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="34,31,27,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" tooltip_key="${tip}" />
+				<sprite globalopacitymod="0" depth="3" pos="0,-${height-5}" width="${width}" height="5" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="${on}" />
+			</rect>
+		</tbmTab>
 	</append>
 </configs>
