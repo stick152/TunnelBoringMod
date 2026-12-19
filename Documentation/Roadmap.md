@@ -6,7 +6,7 @@ Last updated: 2026-12-19 (roadmap audit: every `[~]` entry closed or split, clos
 
 ## Phase status
 
-The 2026-11 phases were written for a console block and one window. The work has since grown into the areas below, so the table says what became of each phase and where its open entries now live. Open entries in `Carrier.md` and `Tunnel-Lining-Rails.md` were not re-read in the 2026-12-19 audit (it covered only the `[~]` entries), so some of them may be built already.
+The 2026-11 phases were written for a console block and one window. The work has since grown into the areas below, so the table says what became of each phase and where its open entries now live. The open entries in `Carrier.md` and `Tunnel-Lining-Rails.md` were audited with the user on 2026-12-19; the rest are still open.
 
 | Phase | What | Status |
 |---|---|---|
@@ -16,8 +16,8 @@ The 2026-11 phases were written for a console block and one window. The work has
 | 2b | Persistence (own save file, stable job IDs, event log) | Done, play-tested |
 | 2c | XUi window | Done; the carrier panel and the laptop apps replaced the first window |
 | 3a | TBM carrier vehicle: vehicle replaces the console (UI, pick-up, base head, driven by our code) | Built and in use (see `Carrier.md`) |
-| 3 | Storage output into the vehicle, ground overflow, multiplayer-safe, status replication to clients | Open entries in `Carrier.md` (not re-audited) |
-| 4 | Upgrades (5x5 / 7x7, head tiers), recipes, progression, power/fuel | Open entries in `Carrier.md` (not re-audited); the laptop has its own power and battery |
+| 3 | Storage output into the vehicle, ground overflow, multiplayer-safe, status replication to clients | Open entries in `Carrier.md` (multiplayer, status replication, head tiers) |
+| 4 | Upgrades (5x5 / 7x7, head tiers), recipes, progression, power/fuel | Open entries in `Carrier.md` (multiplayer, status replication, head tiers); the laptop has its own power and battery |
 | 5 | Tunnel lining, smoothing, frames, portals, breaches | Built and play-tested (`Tunnel-Lining-Rails.md`); auto-smelt and Ashen Rails track laying still open |
 | 6 | Real model, spinning head, animation (asset bundles) | Not started |
 | Laptop | Held laptop, desktop, apps, taskbar, terminal map | UX program done and play-tested; the remaining ideas are backlog entries in `Laptop.md` |
@@ -32,13 +32,13 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 
 | Area | File | `[~]` | `[ ]` | `[x]` | What is in it |
 |---|---|---|---|---|---|
-| Carrier and machine | `Roadmap/Carrier.md` | 0 | 34 | 17 | Carrier vehicle, panel and program window, job system, History and Records, undo, supplies and storage, speed, settings, multiplayer |
+| Carrier and machine | `Roadmap/Carrier.md` | 0 | 16 | 36 | Carrier vehicle, panel and program window, job system, History and Records, undo, supplies and storage, speed, settings, multiplayer |
 | Shaft digger | `Roadmap/ShaftDigger.md` | 0 | 21 | 30 | Manholes, ladders, hatches, hallways, doors, stationary rig. Interface built and play-tested |
 | Laptop | `Roadmap/Laptop.md` | 0 | 15 | 52 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
 | Helmet mods | `Roadmap/Helmet.md` | 0 | 1 | 0 | FPV helmet (only item so far) |
 | Drones | `Roadmap/Drones.md` | 0 | 28 | 61 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
 | Route planning and survey | `Roadmap/Route-Survey.md` | 0 | 20 | 23 | Plan layer, pins, route search, survey, programmes, projects |
-| Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 0 | 22 | 19 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
+| Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 0 | 20 | 22 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
 | Mod-wide | `Roadmap/Misc.md` | 0 | 10 | 5 | Esc menu help, global settings, key controls, naming, the bigger construction mod |
 | Kernel and child mods | `Roadmap/Kernel.md` | 0 | 3 | 3 | Core mod plus children and a bundle; what the game's mod loader allows; the 2026-12-07 spike; thumb-drive and found-laptop ideas (counts are next steps, not yet in the entry-count convention) |
 
