@@ -7,7 +7,7 @@ namespace Fieldbook
     /// <summary>
     /// Slow walking and turning while the laptop is open. The open laptop is a modal window, so the game's PlayerMoveController zeroes the movement every frame;
     /// this runs after it and feeds the player's own movement input instead. Keyboard: W/S walk, A/D turn (no strafe).
-    /// Controller: the right stick, up/down walks, left/right turns. Not while a text field has the keyboard.
+    /// Controller: the right stick, up/down walks, left/right turns. Walking only, never sprinting. Not while a text field has the keyboard.
     /// </summary>
     [HarmonyPatch(typeof(PlayerMoveController), nameof(PlayerMoveController.Update))]
     internal static class LaptopWalk
@@ -23,6 +23,8 @@ namespace Fieldbook
                 return;
             }
 
+            // The game does not read the sprint key while a modal window is open, so a sprint that was on when the laptop opened would stay on: walking only.
+            me.movementInput.running = false;
             float fwd = 0f, turn = 0f, yaw = 0f;
             if (!LaptopZoom.TextActive())
             {
