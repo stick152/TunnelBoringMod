@@ -339,8 +339,7 @@
 					<simplebutton name="btnPickPrev" depth="4" pos="0,0" width="40" height="36" caption="&lt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="46,-4" width="392" height="30" font_size="19" text="{tbmpicker}" />
 					<simplebutton name="btnPickNext" depth="4" pos="444,0" width="40" height="36" caption="&gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnPickAuto" depth="4" pos="496,0" width="176" height="36" caption="AUTO: NEAREST" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="6" pos="496,0" width="176" height="36" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl4}" />
+					<tbmSegment id="btnPickAuto" pos="496,0" width="176" height="36" caption="AUTO: NEAREST" fs="16" lit="{tbmdl4}" />
 					<sprite globalopacitymod="0" depth="3" pos="0,-48" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 					<texture name="droneWinView" depth="4" pos="0,-48" width="480" height="270" visible="{tbmhaspic}" />
 					<label depth="5" pos="10,-150" width="460" height="80" font_size="20" color="150,144,132,255" justify="center" visible="{tbmnopic}" text="{tbmpicmsg}" />
@@ -351,17 +350,13 @@
 					<simplebutton name="btnCancelSurvey" depth="4" pos="244,-416" width="236" height="34" visible="{tbmsurveying}" caption="CANCEL SURVEY" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="496,-48" width="176" height="22" font_size="16" color="214,160,40,255" text="VIEW" />
 					<simplebutton name="btnDroneView" depth="4" pos="496,-72" width="176" height="40" caption="OPEN VIEW" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnCamEye" depth="4" pos="496,-116" width="86" height="32" caption="EYE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="6" pos="496,-116" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl0}" />
-					<simplebutton name="btnCamChase" depth="4" pos="586,-116" width="86" height="32" caption="CHASE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="6" pos="586,-116" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl1}" />
+					<tbmSegment id="btnCamEye" pos="496,-116" width="86" height="32" caption="EYE" fs="17" lit="{tbmdl0}" />
+					<tbmSegment id="btnCamChase" pos="586,-116" width="86" height="32" caption="CHASE" fs="17" lit="{tbmdl1}" />
 					<simplebutton name="btnFolMinus" depth="4" pos="496,-152" width="86" height="32" caption="CLOSER" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnFolPlus" depth="4" pos="586,-152" width="86" height="32" caption="FURTHER" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="496,-194" width="176" height="22" font_size="16" color="214,160,40,255" text="MINIMAP" />
-					<simplebutton name="btnMapOn" depth="4" pos="496,-218" width="86" height="32" caption="ON" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="6" pos="496,-218" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl2}" />
-					<simplebutton name="btnMapOff" depth="4" pos="586,-218" width="86" height="32" caption="OFF" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="6" pos="586,-218" width="86" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmdl3}" />
+					<tbmSegment id="btnMapOn" pos="496,-218" width="86" height="32" caption="ON" fs="17" lit="{tbmdl2}" />
+					<tbmSegment id="btnMapOff" pos="586,-218" width="86" height="32" caption="OFF" fs="17" lit="{tbmdl3}" />
 					<sprite globalopacitymod="0" depth="3" pos="509,-256" width="150" height="150" sprite="menu_empty" color="0,0,0,255" type="sliced" />
 					<texture name="droneWinMap" depth="4" pos="509,-256" width="150" height="150" visible="{tbmhasmap}" />
 					<label depth="5" pos="500,-312" width="168" height="30" font_size="17" color="150,144,132,255" justify="center" visible="{tbmnomap}" text="{tbmmapmsg}" />
@@ -454,27 +449,13 @@
 						<label depth="4" pos="370,-86" width="62" height="24" font_size="16" text="{tbmsvp1}" />
 					</rect>
 					<label depth="3" pos="0,-268" width="432" height="22" font_size="16" color="150,144,132,255" text="Ore shown on the map and the side view" />
-					<simplebutton name="btnOreSg0" depth="3" pos="0,-292" width="60" height="32" caption="ALL" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="0,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd0}" />
-					<sprite globalopacitymod="0" depth="6" pos="0,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl0}" />
-					<simplebutton name="btnOreSg1" depth="3" pos="62,-292" width="60" height="32" caption="COAL" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="62,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd1}" />
-					<sprite globalopacitymod="0" depth="6" pos="62,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl1}" />
-					<simplebutton name="btnOreSg2" depth="3" pos="124,-292" width="60" height="32" caption="IRON" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="124,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd2}" />
-					<sprite globalopacitymod="0" depth="6" pos="124,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl2}" />
-					<simplebutton name="btnOreSg3" depth="3" pos="186,-292" width="60" height="32" caption="LEAD" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="186,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd3}" />
-					<sprite globalopacitymod="0" depth="6" pos="186,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl3}" />
-					<simplebutton name="btnOreSg4" depth="3" pos="248,-292" width="60" height="32" caption="OIL" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="248,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd4}" />
-					<sprite globalopacitymod="0" depth="6" pos="248,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl4}" />
-					<simplebutton name="btnOreSg5" depth="3" pos="310,-292" width="60" height="32" caption="NITRATE" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="310,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd5}" />
-					<sprite globalopacitymod="0" depth="6" pos="310,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl5}" />
-					<simplebutton name="btnOreSg6" depth="3" pos="372,-292" width="60" height="32" caption="OTHER" font_size="13" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
-					<sprite globalopacitymod="0" depth="5" pos="372,-292" width="60" height="32" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="{tbmogd6}" />
-					<sprite globalopacitymod="0" depth="6" pos="372,-292" width="60" height="32" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmogl6}" />
+					<tbmSegment id="btnOreSg0" pos="0,-292" width="60" height="32" caption="ALL" fs="13" lit="{tbmogl0}" dim="{tbmogd0}" />
+					<tbmSegment id="btnOreSg1" pos="62,-292" width="60" height="32" caption="COAL" fs="13" lit="{tbmogl1}" dim="{tbmogd1}" />
+					<tbmSegment id="btnOreSg2" pos="124,-292" width="60" height="32" caption="IRON" fs="13" lit="{tbmogl2}" dim="{tbmogd2}" />
+					<tbmSegment id="btnOreSg3" pos="186,-292" width="60" height="32" caption="LEAD" fs="13" lit="{tbmogl3}" dim="{tbmogd3}" />
+					<tbmSegment id="btnOreSg4" pos="248,-292" width="60" height="32" caption="OIL" fs="13" lit="{tbmogl4}" dim="{tbmogd4}" />
+					<tbmSegment id="btnOreSg5" pos="310,-292" width="60" height="32" caption="NITRATE" fs="13" lit="{tbmogl5}" dim="{tbmogd5}" />
+					<tbmSegment id="btnOreSg6" pos="372,-292" width="60" height="32" caption="OTHER" fs="13" lit="{tbmogl6}" dim="{tbmogd6}" />
 					<rect name="grpSurvey" depth="3" pos="0,-344" width="432" height="44">
 						<simplebutton name="btnSurveyAgain" depth="4" pos="0,0" width="152" height="40" caption="SURVEY AGAIN" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 						<sprite globalopacitymod="0" depth="6" pos="0,0" width="152" height="40" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmsvprimary}" />

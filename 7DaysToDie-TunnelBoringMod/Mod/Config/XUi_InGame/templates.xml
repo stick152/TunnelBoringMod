@@ -857,5 +857,13 @@
 				<sprite globalopacitymod="0" name="panWin" depth="2" pos="12,-58" width="${width-24}" height="${height-64}" sprite="menu_empty" color="${panel}" type="sliced" />
 			</rect>
 		</tbmLaptopChrome>
+		<!-- One choice of a segmented row (the shared look): a grey button, and the lit frame while it is the chosen one. lit and dim are bindings (or true / false); dim greys a choice that cannot be taken. The press handler hooks the button by name. -->
+		<tbmSegment pos="0,0" depth="5" width="100" height="32" id="btnSeg" caption="" fs="16" lit="false" dim="false">
+			<rect pos="${pos}" depth="${depth}" width="${width}" height="${height}">
+				<simplebutton name="${id}" depth="1" pos="0,0" width="${width}" height="${height}" caption="${caption}" font_size="${fs}" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+				<sprite globalopacitymod="0" depth="3" pos="0,0" width="${width}" height="${height}" sprite="menu_empty" color="30,27,22,170" type="sliced" visible="${dim}" />
+				<sprite globalopacitymod="0" depth="4" pos="0,0" width="${width}" height="${height}" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="${lit}" />
+			</rect>
+		</tbmSegment>
 	</append>
 </configs>
