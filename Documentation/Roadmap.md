@@ -36,7 +36,7 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 | Shaft digger | `Roadmap/ShaftDigger.md` | 0 | 21 | 30 | Manholes, ladders, hatches, hallways, doors, stationary rig. Interface built and play-tested |
 | Laptop | `Roadmap/Laptop.md` | 0 | 15 | 52 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
 | Helmet mods | `Roadmap/Helmet.md` | 0 | 1 | 0 | FPV helmet (only item so far) |
-| Drones | `Roadmap/Drones.md` | 0 | 28 | 61 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
+| Drones | `Roadmap/Drones.md` | 1 | 17 | 72 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
 | Route planning and survey | `Roadmap/Route-Survey.md` | 0 | 20 | 23 | Plan layer, pins, route search, survey, programmes, projects |
 | Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 0 | 20 | 22 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
 | Mod-wide | `Roadmap/Misc.md` | 0 | 10 | 5 | Esc menu help, global settings, key controls, naming, the bigger construction mod |
