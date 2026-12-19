@@ -146,6 +146,8 @@ if (-not ($Extra -contains '-logfile')) {
     $gameArgs += '-logfile', (Join-Path $logDir ('output_log_client__' + (Get-Date -Format 'yyyy-MM-dd__HH-mm-ss') + '.txt'))
 }
 if ($AutoSpawn) { $gameArgs += '-SkipSpawnButton=true' }
+# Test sessions always get the debug menu (Q key) and god mode without flight: the mod's DevDefaults reads this argument once the player has spawned.
+$gameArgs += '-tbmdebug'
 $gameArgs += $Extra
 
 Write-Host "Launching: $exe $($gameArgs -join ' ')"
