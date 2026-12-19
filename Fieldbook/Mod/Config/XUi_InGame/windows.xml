@@ -500,12 +500,12 @@
 				<sprite globalopacitymod="0" depth="6" pos="24,-76" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp2}" />
 				<sprite globalopacitymod="0" depth="7" pos="24,-76" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp2}" />
 				<label depth="8" pos="36,-80" width="124" height="26" font_size="19" color="255,246,224,255" text="Screen" />
-				<label depth="8" pos="36,-104" width="124" height="18" font_size="12" color="150,144,132,255" text="advanced" />
+				<label depth="8" pos="36,-103" width="124" height="20" font_size="15" color="170,164,150,255" text="ADVANCED" />
 				<simplebutton name="btnTab3" depth="5" pos="24,-128" width="140" height="46" caption="" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
 				<sprite globalopacitymod="0" depth="6" pos="24,-128" width="140" height="46" sprite="menu_empty" color="168,124,26,255" type="sliced" visible="{tbmsp3}" />
 				<sprite globalopacitymod="0" depth="7" pos="24,-128" width="5" height="46" sprite="menu_empty" color="214,160,40,255" type="sliced" visible="{tbmsp3}" />
 				<label depth="8" pos="36,-132" width="124" height="26" font_size="19" color="255,246,224,255" text="Held laptop" />
-				<label depth="8" pos="36,-156" width="124" height="18" font_size="12" color="150,144,132,255" text="advanced" />
+				<label depth="8" pos="36,-155" width="124" height="20" font_size="15" color="170,164,150,255" text="ADVANCED" />
 			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="620" visible="{tbmsp0}">
 				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="Snap icons to grid" />
