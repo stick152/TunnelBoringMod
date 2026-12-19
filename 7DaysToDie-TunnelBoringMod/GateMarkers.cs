@@ -25,6 +25,7 @@ namespace TunnelBoringMod
             public int SpotIndex, SpotCount;
             public string SpotName = "";
             public float Dwell;          // seconds stood in the ring so far
+            public int Tries;            // tries at drawing enemies made in this stay (SurveyAmbush.Tries)
         }
 
         private static readonly List<Placed> Gates = new List<Placed>();
@@ -167,6 +168,12 @@ namespace TunnelBoringMod
                 gt.Dwell += Mathf.Min(Time.deltaTime, 0.25f);
                 gt.Reading = true;
                 gt.Progress01 = Mathf.Clamp01(gt.Dwell / RunwayLayouts.StandSeconds);
+                while (gt.Tries < SurveyAmbush.Tries.Length && gt.Progress01 >= SurveyAmbush.Tries[gt.Tries] && gt.Dwell < RunwayLayouts.StandSeconds)
+                {
+                    SurveyAmbush.Try(me, Instrument.Gpr, "try " + (gt.Tries + 1) + " at spot " + (gt.SpotIndex + 1) + " of " + gt.SpotName); // standing in the ring is quiet work
+                    gt.Tries++;
+                }
+
                 if (gt.Dwell >= RunwayLayouts.StandSeconds)
                 {
                     gt.PassedAt = Time.time;
@@ -182,6 +189,7 @@ namespace TunnelBoringMod
             else
             {
                 gt.Dwell = 0f; // it has to be one stay
+                gt.Tries = 0;
                 gt.Reading = false;
                 gt.Progress01 = 0f;
             }

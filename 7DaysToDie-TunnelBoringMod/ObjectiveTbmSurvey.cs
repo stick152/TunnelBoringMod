@@ -58,19 +58,85 @@ namespace TunnelBoringMod
         /// <summary>How far above the ground the compass and screen marker floats (the game puts it at the top block's height, which looks like it is under the ground).</summary>
         private const int MarkerLift = 4;
 
-        /// <summary>A new point is lifted so the marker shows above the ground; a point already saved with the quest is left alone.</summary>
+        private const int Tries = 80;   // candidate points looked at for one job
+        private const int Margin = 4;   // clear ground wanted beyond the site's disc, so a station at its edge is not on a road
+
+        /// <summary>
+        /// A new point is one the site can really be surveyed on: the whole disc (and a margin) is clear of the world's roads and trails (RoadLayer, which reaches unloaded ground), water and
+        /// points of interest, the ground is level, and it is not inside a land claim. Candidates come at the job's distance in random directions; none passing means no point this second and
+        /// the job tries again the next. A point already saved with the quest is left alone, and a client keeps the game's own way. The marker is lifted off the ground.
+        /// </summary>
         public override Vector3 GetPosition()
         {
             Vector3 saved;
             var had = OwnerQuest.GetPositionData(out saved, Quest.PositionDataTypes.Location);
-            var p = base.GetPosition();
-            if (had || p == Vector3.zero)
+            if (had || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                return p;
+                return base.GetPosition();
             }
 
-            FinalizePoint((int)p.x, (int)p.y + MarkerLift, (int)p.z);
-            return position;
+            var player = OwnerQuest.OwnerJournal.OwnerPlayer;
+            var world = GameManager.Instance.World;
+            float near = 250f, far = 600f;
+            var text = Value ?? "";
+            var dash = text.IndexOf('-');
+            if (dash > 0)
+            {
+                float.TryParse(text.Substring(0, dash), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out near);
+                float.TryParse(text.Substring(dash + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out far);
+            }
+
+            RoadLayer.Load();
+            for (var i = 0; i < Tries; i++)
+            {
+                var angle = UnityEngine.Random.value * Mathf.PI * 2f;
+                var distance = near + UnityEngine.Random.value * Mathf.Max(0f, far - near);
+                var x = Mathf.RoundToInt(player.position.x + Mathf.Cos(angle) * distance);
+                var z = Mathf.RoundToInt(player.position.z + Mathf.Sin(angle) * distance);
+                var y = (int)world.GetHeightAt(x, z);
+                if (y > 0 && SiteIsClear(world, x, y, z))
+                {
+                    distance = new Vector2(x - player.position.x, z - player.position.z).magnitude;
+                    this.distance = distance;
+                    FinalizePoint(x, y + MarkerLift, z);
+                    Tbm.Log.Out($"Well survey job: clear ground found at {x}, {z}, {distance:0} m away, after {i + 1} tries");
+                    return position;
+                }
+            }
+
+            Tbm.Log.Out("Well survey job: no clear ground found in " + Tries + " tries, trying again");
+            return Vector3.zero;
+        }
+
+        /// <summary>True when a site of SiteRadius round this point has no road, water or point of interest in it, and level ground at its middle.</summary>
+        private static bool SiteIsClear(World world, int x, int y, int z)
+        {
+            var centre = new Vector3(x, y, z);
+            if (!world.IsPositionInBounds(centre) || !world.CheckForLevelNearbyHeights(x, z, 5) || !world.CanPlaceBlockAt(new Vector3i(x, y, z), GameManager.Instance.GetPersistentLocalPlayer()))
+            {
+                return false;
+            }
+
+            var reach = SiteRadius + Margin;
+            for (var dx = -reach; dx <= reach; dx += 4)
+            {
+                for (var dz = -reach; dz <= reach; dz += 4)
+                {
+                    if (dx * dx + dz * dz > reach * reach)
+                    {
+                        continue;
+                    }
+
+                    var wx = x + dx;
+                    var wz = z + dz;
+                    if (RoadLayer.IsRoad(wx, wz) || world.GetWaterAt(wx, wz) || world.IsPositionWithinPOI(new Vector3(wx, world.GetHeightAt(wx, wz), wz), 3))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         public override void SetupDisplay()
