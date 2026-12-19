@@ -865,5 +865,12 @@
 				<sprite globalopacitymod="0" depth="4" pos="0,0" width="${width}" height="${height}" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="${lit}" />
 			</rect>
 		</tbmSegment>
+		<!-- A section heading with its one-line hint (the shared look): amber caps, the hint in grey beside it. With no hint it is just the heading. fs is the heading size (20 in a page, 16 in a narrow column), hx and hw place the hint. -->
+		<tbmSection pos="0,0" depth="4" title="" hint="" fs="20" tw="170" hx="176" hw="320">
+			<rect pos="${pos}" depth="${depth}" width="500" height="26">
+				<label depth="1" pos="0,0" width="${tw}" height="26" font_size="${fs}" color="214,160,40,255" text="${title}" />
+				<label depth="1" pos="${hx},-3" width="${hw}" height="24" font_size="16" color="150,144,132,255" text="${hint}" />
+			</rect>
+		</tbmSection>
 	</append>
 </configs>

@@ -507,7 +507,7 @@
 				<label depth="8" pos="36,-132" width="124" height="26" font_size="19" color="255,246,224,255" text="Held laptop" />
 				<label depth="8" pos="36,-155" width="124" height="20" font_size="15" color="170,164,150,255" text="ADVANCED" />
 			<rect name="grpSetDesk" depth="3" pos="190,-24" width="506" height="620" visible="{tbmsp0}">
-				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
+				<fbSection pos="0,0" title="Desktop" hint="Icons, windows, pop-ups and colours" hw="320" />
 				<label depth="4" pos="0,-34" width="200" height="26" font_size="19" text="Snap icons to grid" />
 				<label depth="4" pos="0,-60" width="200" height="40" font_size="14" color="150,144,132,255" text="Icons jump to the nearest cell" />
 				<fbSegment id="btnSgA0" pos="210,-34" width="127" height="32" caption="Off" fs="16" lit="{tbmsgA0}" />
@@ -536,7 +536,7 @@
 				<fbSegment id="btnSgW1" pos="299,-284" width="85" height="32" caption="Normal" fs="16" lit="{tbmsgW1}" />
 				<fbSegment id="btnSgW2" pos="388,-284" width="85" height="32" caption="Large" fs="16" lit="{tbmsgW2}" />
 				<simplebutton name="btnRs28" depth="5" pos="472,-284" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" visible="{tbmsr28}" />
-				<label depth="4" pos="0,-344" width="500" height="26" font_size="21" color="214,160,40,255" text="When you are hurt with the laptop open" />
+				<fbSection pos="0,-344" title="When you are hurt with the laptop open" tw="500" />
 				<label depth="4" pos="0,-378" width="200" height="26" font_size="19" text="The laptop" />
 				<label depth="4" pos="0,-404" width="200" height="40" font_size="14" color="150,144,132,255" text="What it does when you take damage" />
 				<fbSegment id="btnSgD0" pos="210,-378" width="61" height="32" caption="Nothing" fs="16" lit="{tbmsgD0}" />
@@ -564,7 +564,7 @@
 				<simplebutton name="btnRs30" depth="5" pos="472,-528" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" visible="{tbmsr30}" />
 			</rect>
 			<rect name="grpSetScr" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp2}">
-				<label depth="4" pos="0,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Desktop" />
+				<fbSection pos="0,0" title="Desktop" tw="240" />
 				<label depth="4" pos="0,-30" width="58" height="28" font_size="17" text="Left" />
 				<combobox depth="4" name="cbxDeskX" pos="58,-29" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
 				<simplebutton name="btnRs06" depth="5" pos="212,-30" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" visible="{tbmsr06}" />
@@ -577,7 +577,7 @@
 				<label depth="4" pos="0,-138" width="58" height="28" font_size="17" text="Height" />
 				<combobox depth="4" name="cbxDeskH" pos="58,-137" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="300" value_max="1000" value_increment="1" value_wrap="false" />
 				<simplebutton name="btnRs09" depth="5" pos="212,-138" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" visible="{tbmsr09}" />
-				<label depth="4" pos="258,0" width="240" height="26" font_size="21" color="214,160,40,255" text="Taskbar" />
+				<fbSection pos="258,0" title="Taskbar" tw="240" />
 				<label depth="4" pos="258,-30" width="58" height="28" font_size="17" text="Left" />
 				<combobox depth="4" name="cbxBarX" pos="316,-29" width="150" height="30" font_size="19" enabled_fill_color="214,160,40,255" type="ComboBoxInt" value_min="-200" value_max="200" value_increment="1" value_wrap="false" />
 				<simplebutton name="btnRs10" depth="5" pos="470,-30" width="28" height="28" caption="↺" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" visible="{tbmsr10}" />
@@ -601,7 +601,7 @@
 				<label depth="4" pos="0,-374" width="490" height="30" font_size="14" color="150,144,132,255" text="Units are the laptop screen&apos;s own. Left/Top give the corner of each; icons move with the desktop." />
 			</rect>
 			<rect name="grpSetHeld" depth="3" pos="190,-24" width="506" height="400" visible="{tbmsp3}">
-				<label depth="4" pos="0,0" width="480" height="26" font_size="21" color="214,160,40,255" text="Held laptop" />
+				<fbSection pos="0,0" title="Held laptop" hint="How the laptop is held, open and closed" hw="320" />
 				<label depth="4" pos="0,-30" width="200" height="26" font_size="19" text="Show on the laptop" />
 				<label depth="4" pos="0,-56" width="200" height="22" font_size="14" color="150,144,132,255" text="The pose you are tuning" />
 				<fbSegment id="btnSgP0" pos="210,-30" width="127" height="32" caption="Open" fs="16" lit="{tbmsgP0}" />

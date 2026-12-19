@@ -345,16 +345,16 @@
 					<label depth="5" pos="10,-150" width="460" height="80" font_size="20" color="150,144,132,255" justify="center" visible="{tbmnopic}" text="{tbmpicmsg}" />
 					<label depth="4" pos="0,-326" width="480" height="24" font_size="17" text="{tbmdronestat}" />
 					<label depth="4" pos="0,-352" width="480" height="24" font_size="17" text="{tbmjob}" />
-					<label depth="4" pos="0,-392" width="200" height="22" font_size="16" color="214,160,40,255" text="FLEET" />
+					<tbmSection pos="0,-392" title="FLEET" fs="16" tw="200" />
 					<simplebutton name="btnDroneHome" depth="4" pos="0,-416" width="236" height="34" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnCancelSurvey" depth="4" pos="244,-416" width="236" height="34" visible="{tbmsurveying}" caption="CANCEL SURVEY" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" disabledcolor="102,36,30,255" disabled_font_color="171,134,125,255" bordercolor="0,0,0,255" />
-					<label depth="4" pos="496,-48" width="176" height="22" font_size="16" color="214,160,40,255" text="VIEW" />
+					<tbmSection pos="496,-48" title="VIEW" fs="16" tw="176" />
 					<simplebutton name="btnDroneView" depth="4" pos="496,-72" width="176" height="40" caption="OPEN VIEW" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" disabledcolor="128,96,24,255" disabled_font_color="79,62,23,255" bordercolor="0,0,0,255" />
 					<tbmSegment id="btnCamEye" pos="496,-116" width="86" height="32" caption="EYE" fs="17" lit="{tbmdl0}" />
 					<tbmSegment id="btnCamChase" pos="586,-116" width="86" height="32" caption="CHASE" fs="17" lit="{tbmdl1}" />
 					<simplebutton name="btnFolMinus" depth="4" pos="496,-152" width="86" height="32" caption="CLOSER" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnFolPlus" depth="4" pos="586,-152" width="86" height="32" caption="FURTHER" font_size="15" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
-					<label depth="4" pos="496,-194" width="176" height="22" font_size="16" color="214,160,40,255" text="MINIMAP" />
+					<tbmSection pos="496,-194" title="MINIMAP" fs="16" tw="176" />
 					<tbmSegment id="btnMapOn" pos="496,-218" width="86" height="32" caption="ON" fs="17" lit="{tbmdl2}" />
 					<tbmSegment id="btnMapOff" pos="586,-218" width="86" height="32" caption="OFF" fs="17" lit="{tbmdl3}" />
 					<sprite globalopacitymod="0" depth="3" pos="509,-256" width="150" height="150" sprite="menu_empty" color="0,0,0,255" type="sliced" />
@@ -365,8 +365,7 @@
 					<simplebutton name="btnZoomIn" depth="4" pos="636,-412" width="36" height="34" caption="+" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 				</rect>
 				<rect name="grpSetDrone" depth="3" pos="24,-30" width="672" height="440" visible="{tbmset}">
-					<label depth="4" pos="0,0" width="170" height="26" font_size="20" color="214,160,40,255" text="VIEW" />
-					<label depth="4" pos="176,-3" width="460" height="24" font_size="16" color="150,144,132,255" text="Defaults when the view opens" />
+					<tbmSection pos="0,0" title="VIEW" hint="Defaults when the view opens" hw="460" />
 					<simplebutton name="btnDroneReset" depth="4" pos="500,0" width="172" height="26" caption="RESET ALL" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Starts in" />
 					<combobox depth="4" name="cbxPerson" pos="176,-27" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
@@ -376,18 +375,15 @@
 					<combobox depth="4" name="cbxZoom" pos="176,-83" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-112" width="170" height="28" font_size="19" text="Chase distance" />
 					<combobox depth="4" name="cbxFollow" pos="176,-111" width="460" height="28" type="ComboBoxInt" value_min="5" value_max="80" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-150" width="170" height="26" font_size="20" color="214,160,40,255" text="QUALITY" />
-					<label depth="4" pos="176,-153" width="460" height="24" font_size="16" color="150,144,132,255" text="Sharper and farther looks better but costs frame rate" />
+					<tbmSection pos="0,-150" title="QUALITY" hint="Sharper and farther looks better but costs frame rate" hw="460" />
 					<label depth="4" pos="0,-178" width="170" height="28" font_size="19" text="Picture size" />
 					<combobox depth="4" name="cbxPic" pos="176,-177" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-206" width="170" height="28" font_size="19" text="View distance" />
 					<combobox depth="4" name="cbxView" pos="176,-205" width="460" height="28" type="ComboBoxInt" value_min="2" value_max="8" value_increment="1" value_wrap="false" />
-					<label depth="4" pos="0,-244" width="170" height="26" font_size="20" color="214,160,40,255" text="FLIGHT" />
-					<label depth="4" pos="176,-247" width="460" height="24" font_size="16" color="150,144,132,255" text="How high the drone flies along a route" />
+					<tbmSection pos="0,-244" title="FLIGHT" hint="How high the drone flies along a route" hw="460" />
 					<label depth="4" pos="0,-272" width="170" height="28" font_size="19" text="Altitude" />
 					<combobox depth="4" name="cbxAlt" pos="176,-271" width="460" height="28" type="ComboBoxInt" value_min="10" value_max="150" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-310" width="170" height="26" font_size="20" color="214,160,40,255" text="FLEET AND TENDER" />
-					<label depth="4" pos="176,-313" width="460" height="24" font_size="16" color="150,144,132,255" text="The tender is the drone that ferries stone to the carrier" />
+					<tbmSection pos="0,-310" title="FLEET AND TENDER" hint="The tender is the drone that ferries stone to the carrier" hw="460" />
 					<label depth="4" pos="0,-338" width="170" height="28" font_size="19" text="Drones allowed" />
 					<combobox depth="4" name="cbxMaxDrones" pos="176,-337" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-366" width="170" height="28" font_size="19" text="Tender departs" />
@@ -464,15 +460,13 @@
 					</rect>
 				</rect>
 				<rect name="grpSetSurvey" depth="3" pos="24,-30" width="672" height="380" visible="{tbmset}">
-					<label depth="4" pos="0,0" width="170" height="26" font_size="20" color="214,160,40,255" text="FLIGHT" />
-					<label depth="4" pos="176,-3" width="320" height="24" font_size="16" color="150,144,132,255" text="How a survey is read, and its cost" />
+					<tbmSection pos="0,0" title="FLIGHT" hint="How a survey is read, and its cost" hw="320" />
 					<simplebutton name="btnSurveyReset" depth="4" pos="500,0" width="172" height="26" caption="RESET ALL" font_size="16" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="0,-28" width="170" height="28" font_size="19" text="Survey flight" />
 					<combobox depth="4" name="cbxFlight" pos="176,-27" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="8" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-56" width="170" height="28" font_size="19" text="Cost" />
 					<combobox depth="4" name="cbxCost" pos="176,-55" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-					<label depth="4" pos="0,-94" width="170" height="26" font_size="20" color="214,160,40,255" text="COVERAGE" />
-					<label depth="4" pos="176,-97" width="320" height="24" font_size="16" color="150,144,132,255" text="How much ground one survey reads" />
+					<tbmSection pos="0,-94" title="COVERAGE" hint="How much ground one survey reads" hw="320" />
 					<label depth="4" pos="0,-122" width="170" height="28" font_size="19" text="Deepest survey" />
 					<combobox depth="4" name="cbxTier" pos="176,-121" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="2" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-150" width="170" height="28" font_size="19" text="Survey type" />
@@ -485,8 +479,7 @@
 					<combobox depth="4" name="cbxStRadius" pos="176,-205" width="460" height="28" type="ComboBoxInt" value_min="4" value_max="64" value_increment="2" value_wrap="false" />
 					<label depth="4" pos="0,-234" width="170" height="28" font_size="19" text="Station overlap" />
 					<combobox depth="4" name="cbxStOverlap" pos="176,-233" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="90" value_increment="5" value_wrap="false" />
-					<label depth="4" pos="0,-272" width="170" height="26" font_size="20" color="214,160,40,255" text="ORE CACHES" />
-					<label depth="4" pos="176,-275" width="320" height="24" font_size="16" color="150,144,132,255" text="Buried treasure for a well placed station" />
+					<tbmSection pos="0,-272" title="ORE CACHES" hint="Buried treasure for a well placed station" hw="320" />
 					<label depth="4" pos="0,-300" width="170" height="28" font_size="19" text="Cache chance" />
 					<combobox depth="4" name="cbxStCache" pos="176,-299" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="100" value_increment="1" value_wrap="false" />
 					<label depth="4" pos="0,-328" width="170" height="28" font_size="19" text="Perfect within" />
