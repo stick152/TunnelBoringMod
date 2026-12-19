@@ -47,6 +47,7 @@ namespace TunnelBoringMod
             public float Seconds = 20f; // how long this read takes (from the station's quality)
             public string PlanId = "";
             public float LastDrain; // when the battery was last drained during the read
+            public int Tries;       // how many of SurveyAmbush.Tries this read has made
         }
 
         private static readonly List<Station> All = new List<Station>();
@@ -173,6 +174,7 @@ namespace TunnelBoringMod
             Survey.Pay(player, 0, 1);
             s.Reading = true;
             s.Done = false;
+            s.Tries = 0;
             s.PlanId = plan.Id;
             s.Seconds = StationMath.ReadSeconds(Mathf.Max(1, (int)(e.OriginalItemValue?.Quality ?? 1)));
             s.ReadyAt = Time.time + s.Seconds;
@@ -308,6 +310,9 @@ namespace TunnelBoringMod
             return " Perfect placement: the read shows something solid buried " + PlacementBonus.Depth + " m down under the marker.";
         }
 
+        /// <summary>What a placed station reads with: the surface, and seismic for what lies under it.</summary>
+        internal const Instrument StationInstruments = Instrument.Surface | Instrument.Seismic;
+
         public static void Tick()
         {
             SurveyAmbush.Tick();
@@ -340,6 +345,14 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                // the tries at drawing enemies: at the start and at 25, 50 and 75% of the read, none at its end
+                var done = Mathf.Clamp01(1f - (s.ReadyAt - Time.time) / Mathf.Max(0.1f, s.Seconds));
+                while (s.Tries < SurveyAmbush.Tries.Length && done >= SurveyAmbush.Tries[s.Tries] && Time.time < s.ReadyAt)
+                {
+                    SurveyAmbush.Try(GameManager.Instance?.World?.GetPrimaryPlayer(), StationInstruments, "try " + (s.Tries + 1) + " of a station read");
+                    s.Tries++;
+                }
+
                 if (Time.time < s.ReadyAt)
                 {
                     continue;
@@ -363,10 +376,6 @@ namespace TunnelBoringMod
                 if (player != null)
                 {
                     GameManager.ShowTooltip(player, text);
-                    if (plan != null)
-                    {
-                        SurveyAmbush.Roll(player, "a station read of " + plan.Name);
-                    }
                 }
             }
         }

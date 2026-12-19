@@ -18,4 +18,8 @@
 			</action>
 		</action_sequence>
 	</append>
+
+	<!-- Bandits are not in the game's spawner yet (V3.4 b10 has the EntityBandit class but no bandit entity group). When they are released, add an action_sequence named
+	     tbm_survey_ambush_bandits here, the same as the one above with their entity_group, and set the setting ambushBandits (tbm survey ambush <seismic> <gpr> <bandits>):
+	     SurveyAmbush runs it along with the zombies, not instead of them. -->
 </configs>

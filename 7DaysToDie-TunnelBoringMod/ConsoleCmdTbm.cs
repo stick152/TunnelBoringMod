@@ -464,10 +464,22 @@ namespace TunnelBoringMod
                     {
                         Survey.Charge = arg2 == "on";
                     }
-                    else if (what2 == "ambush" && int.TryParse(arg2, out var ambushPercent))
+                    else if (what2 == "ambush" && int.TryParse(arg2, out var ambushSeismic))
                     {
-                        SurveyAmbush.Percent = Mathf.Clamp(ambushPercent, 0, 100);
-                        Say("Survey ambush chance " + SurveyAmbush.Percent + "% per finished station read (0 is off).");
+                        // tbm survey ambush <seismic %> [gpr %] [bandits %]: the chance of each of the four tries in a station read
+                        SurveyAmbush.SeismicPercent = Mathf.Clamp(ambushSeismic, 0, 100);
+                        int gprPercent, banditPercent;
+                        if (_params.Count > 3 && int.TryParse(_params[3], out gprPercent))
+                        {
+                            SurveyAmbush.GprPercent = Mathf.Clamp(gprPercent, 0, 100);
+                        }
+
+                        if (_params.Count > 4 && int.TryParse(_params[4], out banditPercent))
+                        {
+                            SurveyAmbush.BanditPercent = Mathf.Clamp(banditPercent, 0, 100);
+                        }
+
+                        Say("Survey ambush, chance of each of 4 tries per station read: seismic " + SurveyAmbush.SeismicPercent + "%, radar " + SurveyAmbush.GprPercent + "%, bandits along " + SurveyAmbush.BanditPercent + "% (0 is off).");
                     }
                     else if (what2 == "flight" && (arg2 == "on" || arg2 == "off"))
                     {

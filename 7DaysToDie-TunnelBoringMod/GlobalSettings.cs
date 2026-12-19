@@ -50,7 +50,9 @@ namespace TunnelBoringMod
             f.Add("surveyCost", () => Survey.Charge, v => Survey.Charge = v);
             f.Add("surveyPattern", () => Survey.Pattern, v => Survey.Pattern = Math.Max(0, Math.Min(v, 2)));
             f.Add("surveyLanes", () => Survey.SideLanes, v => Survey.SideLanes = Math.Max(1, Math.Min(v, 4)));
-            f.Add("ambushPercent", () => SurveyAmbush.Percent, v => SurveyAmbush.Percent = Math.Max(0, Math.Min(v, 100)));
+            f.Add("ambushSeismic", () => SurveyAmbush.SeismicPercent, v => SurveyAmbush.SeismicPercent = Math.Max(0, Math.Min(v, 100)));
+            f.Add("ambushGpr", () => SurveyAmbush.GprPercent, v => SurveyAmbush.GprPercent = Math.Max(0, Math.Min(v, 100)));
+            f.Add("ambushBandits", () => SurveyAmbush.BanditPercent, v => SurveyAmbush.BanditPercent = Math.Max(0, Math.Min(v, 100)));
             f.Add("stationRadius", () => SurveyStations.Radius, v => SurveyStations.Radius = v);
             f.Add("stationOverlap", () => Mathf.RoundToInt(SurveyStations.Overlap * 100f), v => SurveyStations.Overlap = v / 100f);
             f.Add("stationCache", () => SurveyStations.CachePercent, v => SurveyStations.CachePercent = v);
