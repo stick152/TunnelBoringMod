@@ -18,7 +18,12 @@ namespace TunnelBoringMod
             SitesPlanId = "";
         }
 
-        public static string Run(Plan plan, double length, double width, double minDrop)
+        /// <summary>The longest strip a survey area holds, tried from here downwards (metres).</summary>
+        public static readonly double[] AreaLengths = { 600, 520, 440, 380, 320, 260, 220, 180, 150, 120, 90, 60 };
+
+        /// <summary>Looks for strips. For an area (<paramref name="lengths"/> given) it tries each length from the longest down and keeps the first that fits, the whole footprint inside the outline: the strip with its margin
+        /// and, with <paramref name="lanes"/>, its approach and departure lanes at both ends.</summary>
+        public static string Run(Plan plan, double length, double width, double minDrop, double[] lengths = null, bool lanes = false)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             if (world == null || plan == null)
@@ -87,12 +92,42 @@ namespace TunnelBoringMod
             };
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var sites = RidgeFinder.FindFitting(q);
+            List<RidgeSite> sites;
+            if (lengths != null && plan.IsArea)
+            {
+                var corners = plan.Outline;
+                var ax = new List<double>();
+                var az = new List<double>();
+                foreach (var c in corners)
+                {
+                    ax.Add(c.x);
+                    az.Add(c.z);
+                }
+
+                sites = new List<RidgeSite>();
+                foreach (var l in lengths)
+                {
+                    var tryLength = l;
+                    q.Length = l;
+                    q.Fits = (x, z, heading) => SiteMath.FootprintInside((px, pz) => SurveyPolygon.Inside(ax, az, px, pz), ax, az, x, z, heading, tryLength, width, lanes);
+                    sites = RidgeFinder.Find(q);
+                    if (sites.Count > 0)
+                    {
+                        length = l;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                sites = RidgeFinder.FindFitting(q);
+            }
+
             Sites.Clear();
             Sites.AddRange(sites);
             SitesPlanId = plan.Id;
             var sb = new StringBuilder();
-            sb.Append("Runway sites in " + plan.Name + "'s survey area (" + (maxX - minX) + " x " + (maxZ - minZ) + " m, ground bias " + bias.ToString("0.0") + ", a " + length + " x " + width + " m strip, ridge at least "
+            sb.Append((lengths != null ? "Longest strips in " : "Runway sites in ") + plan.Name + "'s " + (lanes ? "area with approach and departure lanes (" : "survey area (") + (maxX - minX) + " x " + (maxZ - minZ) + " m, ground bias " + bias.ToString("0.0") + ", a " + length + " x " + width + " m strip, ridge at least "
                 + q.MinDrop + " m above the ground 16 and 32 m to each side, grade up to " + (q.MaxGrade * 100).ToString("0.#") + " %, no column more than " + q.MaxDepth + " blocks off the paving), " + sw.ElapsedMilliseconds + " ms:");
             if (sites.Count == 0)
             {

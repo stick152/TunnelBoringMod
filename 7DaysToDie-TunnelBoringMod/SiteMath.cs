@@ -148,6 +148,61 @@ namespace TunnelBoringMod
             return pts;
         }
 
+        /// <summary>True when a strip's footprint stays inside an area: the paved strip with its margin and, with <paramref name="lanes"/>, the approach and departure lanes at both ends. The strip is centred on
+        /// (cx, cz) along <paramref name="heading"/> (compass degrees). Every outline point and every 8 m along the outline edges must be inside, and no corner of the area may poke into the footprint.</summary>
+        public static bool FootprintInside(Func<double, double, bool> inside, IList<double> areaX, IList<double> areaZ, double cx, double cz, double heading, double length, double width, bool lanes)
+        {
+            var r = heading * Math.PI / 180.0;
+            float ux = (float)Math.Sin(r), uz = (float)Math.Cos(r);
+            var half = (float)length / 2f;
+            var f = MakeFrame((float)cx - ux * half, (float)cz - uz * half, (float)cx + ux * half, (float)cz + uz * half, (float)width);
+            var zones = lanes ? new[] { Zone.Strip, Zone.FanStart, Zone.FanEnd } : new[] { Zone.Strip };
+            foreach (var z in zones)
+            {
+                var pts = Outline(f, z);
+                for (var i = 0; i < pts.Count; i++)
+                {
+                    var a = pts[i];
+                    var b = pts[(i + 1) % pts.Count];
+                    var span = (float)Math.Sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+                    var steps = Math.Max(1, (int)Math.Ceiling(span / 8f));
+                    for (var s = 0; s < steps; s++)
+                    {
+                        var t = (float)s / steps;
+                        if (!inside(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+                        {
+                            return false;
+                        }
+                    }
+                }
+
+                // a notch of the area poking into the footprint (every edge of the footprint can still be inside)
+                for (var k = 0; k < areaX.Count; k++)
+                {
+                    if (PointIn(pts, (float)areaX[k], (float)areaZ[k]))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private static bool PointIn(List<float[]> poly, float x, float z)
+        {
+            var inside = false;
+            for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+            {
+                if ((poly[i][1] > z) != (poly[j][1] > z) && x < (poly[j][0] - poly[i][0]) * (z - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0])
+                {
+                    inside = !inside;
+                }
+            }
+
+            return inside;
+        }
+
         private static float[] At(Frame f, float along, float across)
         {
             return new[] { f.X0 + f.Ux * along + f.Rx * across, f.Z0 + f.Uz * along + f.Rz * across };

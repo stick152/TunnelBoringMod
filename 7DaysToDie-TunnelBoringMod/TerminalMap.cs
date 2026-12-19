@@ -850,7 +850,7 @@ namespace TunnelBoringMod
             Set(planPrevBtn, plans > 1, null, "Select the previous plan.", onlyOne);
             Set(planNextBtn, plans > 1, null, "Select the next plan.", onlyOne);
             var builtStrip = runway && plan.Status == "built";
-            var airportSite = plan != null && plan.IsSite && SitePurposes.IsAirport(plan.Purpose);
+            var airportSite = plan != null && (plan.IsSite || plan.IsArea) && SitePurposes.IsAirport(plan.Purpose);
             runway = runway || airportSite;
             Set(proposeBtn, (ready || airportSite) && !started && placing == 0 && !builtStrip, runway ? "FIND SITES" : alts > 0 || assigned || (plan != null && plan.Kind == ChainLeg.Road && plan.LegVias.Count > 0) ? "PLAN AGAIN" : "PLAN ROUTE",
                 runway ? "Look through the surveyed ground for the best strips of the size asked for: gentle along it, a crest running down it, little earth to move. They are drawn on the map." : "Work out the fastest, safest, level and richest routes between the START and the END.",
@@ -1494,7 +1494,7 @@ namespace TunnelBoringMod
                 var sp = ProjectRecords.ActivePlan;
                 var ss = RidgeScan.Sites[site];
                 AddItem("Runway site " + (site + 1) + ": heading " + Mathf.RoundToInt((float)ss.Heading) + ", cut " + Mathf.RoundToInt((float)ss.Cut) + " fill " + Mathf.RoundToInt((float)ss.Fill) + " m3", () => { });
-                AddItem(sp.IsSite ? "Make a runway plan here" : "Move " + sp.Name + " onto it", () => SnapToSite(sp, site));
+                AddItem(sp.IsSite || sp.IsArea ? "Make a runway plan here" : "Move " + sp.Name + " onto it", () => SnapToSite(sp, site));
                 AddItem("Centre the map on it", () => CenterOn((float)ss.X, (float)ss.Z, scale * H * 0.9f));
                 AddItem("Hide the sites", () => { RidgeScan.Clear(); note = "Runway sites hidden."; overlay = true; });
             }
@@ -3507,9 +3507,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (plan.IsSite)
+            if (plan.IsSite || plan.IsArea)
             {
-                // an airport site: the runway plan is new, and the site stays selected with its sites on show
+                // an airport site or area: the runway plan is new, and the site stays selected with its sites on show
                 var made = ProjectRecords.NewPlan(a, "runway");
                 ProjectRecords.SetPlanEnd(made, b);
                 made.Width = (float)s.Width;

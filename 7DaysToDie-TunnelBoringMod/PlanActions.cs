@@ -327,6 +327,26 @@ namespace TunnelBoringMod
         {
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
+            if (plan != null && plan.IsArea && SitePurposes.IsAirport(plan.Purpose))
+            {
+                // an airport area: the longest strip that fits inside the outline, approach and departure lanes included; the strip alone when no lane fits
+                double areaLength, areaWidth;
+                SitePurposes.Size(plan.Purpose, out areaLength, out areaWidth);
+                var withLanes = true;
+                var areaText = RidgeScan.Run(plan, areaLength, areaWidth, 0, RidgeScan.AreaLengths, true);
+                if (RidgeScan.Sites.Count == 0)
+                {
+                    withLanes = false;
+                    areaText = RidgeScan.Run(plan, areaLength, areaWidth, 0, RidgeScan.AreaLengths, false);
+                }
+
+                var areaBreak = areaText.IndexOf('\n');
+                GameManager.ShowTooltip(player, RidgeScan.Sites.Count > 0
+                    ? "Longest strip: " + Math.Round(RidgeScan.Sites[0].Length) + " m" + (withLanes ? ", approach and departure lanes inside the area." : ", but its approach and departure lanes do not fit inside the area.") + " " + RidgeScan.Sites.Count + " shown on the map. Right click one to put a runway plan on it."
+                    : (areaBreak > 0 ? areaText.Substring(0, areaBreak) : areaText));
+                return;
+            }
+
             if (plan != null && plan.IsSite && SitePurposes.IsAirport(plan.Purpose))
             {
                 // an airport site: look through the ground read within its radius for strips of the size it asks for

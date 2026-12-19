@@ -21,6 +21,7 @@ namespace TunnelBoringMod
         public double MinFraction = 0.55;      // FindFitting: the shortest strip tried, as a share of Length
         public Func<double, double, double> Ground; // height at a point (NaN where unknown)
         public Func<double, double, bool> Blocked;  // water or structure at a point (null = nothing blocks)
+        public Func<double, double, double, bool> Fits; // (centre x, centre z, heading) a strip of this query's length may stand here (null = anywhere in the box): an area outline the whole footprint must stay inside
     }
 
     /// <summary>One candidate site, with the numbers it was ranked on.</summary>
@@ -63,7 +64,7 @@ namespace TunnelBoringMod
                 var sub = new RidgeQuery
                 {
                     MinX = q.MinX, MaxX = q.MaxX, MinZ = q.MinZ, MaxZ = q.MaxZ, Length = q.Length * fraction, Width = q.Width, Step = q.Step, HeadingStep = q.HeadingStep, MaxGrade = q.MaxGrade, MaxDepth = q.MaxDepth,
-                    MinDrop = q.MinDrop, SideSlope = q.SideSlope, Reach = q.Reach, ClearOf = q.ClearOf, Count = q.Count * 4, Ground = q.Ground, Blocked = q.Blocked,
+                    MinDrop = q.MinDrop, SideSlope = q.SideSlope, Reach = q.Reach, ClearOf = q.ClearOf, Count = q.Count * 4, Ground = q.Ground, Blocked = q.Blocked, Fits = q.Fits,
                 };
                 var apart = q.ClearOf > 0 ? q.ClearOf : sub.Length / 2;
                 foreach (var s in Find(sub))
@@ -111,6 +112,11 @@ namespace TunnelBoringMod
                 {
                     for (var z = Math.Ceiling((q.MinZ + reachZ) / q.Step) * q.Step; z <= q.MaxZ - reachZ; z += q.Step)
                     {
+                        if (q.Fits != null && !q.Fits(x, z, heading))
+                        {
+                            continue;
+                        }
+
                         var site = Evaluate(q, x, z, heading, dx, dz, px, pz);
                         if (site != null)
                         {
