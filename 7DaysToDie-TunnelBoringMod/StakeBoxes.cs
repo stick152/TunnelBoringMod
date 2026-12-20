@@ -139,6 +139,12 @@ namespace TunnelBoringMod
         /// <summary>Hits credited per box by the intercept test (box index to count).</summary>
         public static readonly Dictionary<int, int> Credit = new Dictionary<int, int>();
 
+        /// <summary>Stakes a box at a world position (test helper).</summary>
+        internal static void AddAt(Vector3 at, float yaw, float len, float wid)
+        {
+            Add(GameManager.Instance.World, at, yaw, len, wid);
+        }
+
         /// <summary>Index of the first box whose footprint holds this world position (horizontal test only), or -1.</summary>
         public static int Inside(Vector3 world)
         {

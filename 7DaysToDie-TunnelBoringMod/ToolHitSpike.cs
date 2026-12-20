@@ -53,6 +53,26 @@ namespace TunnelBoringMod
                 return Fell();
             }
 
+            if (arg == "give")
+            {
+                return Give();
+            }
+
+            if (arg == "aim")
+            {
+                return Aim(p.Count > 2 ? p[2] : "tree");
+            }
+
+            if (arg == "near")
+            {
+                return Near();
+            }
+
+            if (arg == "place")
+            {
+                return Place();
+            }
+
             if (arg == "find")
             {
                 return FindTrees();
@@ -80,6 +100,112 @@ namespace TunnelBoringMod
             var yaw = Mathf.Atan2(t.x - pos.x, t.z - pos.z) * Mathf.Rad2Deg;
             me.TeleportToPosition(pos, false, new Vector3(-12f, yaw, 0f));
             return "Framed tree at " + _nearest + " from " + pos;
+        }
+
+        private static Vector3i _cube;
+
+        /// <summary>Turns the player (in place) to face the middle of the nearest tree trunk ("tree") or of the last placed cube ("cube") and reports eye, target and angles.</summary>
+        private static string Aim(string what)
+        {
+            var me = (EntityPlayerLocal)GameManager.Instance.World.GetPrimaryPlayer();
+            Vector3 target;
+            if (what == "cube")
+            {
+                target = _cube.ToVector3() + new Vector3(0.5f, 0.5f, 0.5f);
+            }
+            else
+            {
+                if (_nearest == Vector3i.zero)
+                {
+                    return "No tree (run tbm hit near).";
+                }
+
+                target = _nearest.ToVector3() + new Vector3(0.5f, 1.5f, 0.5f);
+            }
+
+            var eye = me.getHeadPosition();
+            var d = target - eye;
+            var yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            var pitch = Mathf.Asin(d.y / d.magnitude) * Mathf.Rad2Deg;
+            me.TeleportToPosition(me.position, false, new Vector3(pitch, yaw, 0f));
+            return "Aim " + what + ": eye " + eye + " target " + target + " distance " + d.magnitude.ToString("0.00") + " yaw " + yaw.ToString("0.0") + " pitch " + pitch.ToString("0.0") + " (negative = down)";
+        }
+
+        /// <summary>Puts a pickaxe, shovel and hammer in hotbar slots 4, 5 and 6 (keys 4, 5, 6).</summary>
+        private static string Give()
+        {
+            var me = (EntityPlayerLocal)GameManager.Instance.World.GetPrimaryPlayer();
+            var names = new[] { "meleeToolPickT2SteelPickaxe", "meleeToolShovelT2SteelShovel", "meleeToolRepairT1ClawHammer" };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var ic = ItemClass.GetItemClass(names[i], true);
+                if (ic == null)
+                {
+                    return "No item " + names[i];
+                }
+
+                me.inventory.SetItem(3 + i, new ItemValue(ic.Id, 4, 4, true), 1);
+            }
+
+            return "Gave pick (key 4), shovel (key 5), hammer (key 6); axe is key 2.";
+        }
+
+        /// <summary>Stands the player 2.5 m from the nearest tree, facing it, with a 20 x 20 m box staked around the tree.</summary>
+        private static string Near()
+        {
+            FindTrees();
+            if (_nearest == Vector3i.zero)
+            {
+                return "No tree.";
+            }
+
+            var world = GameManager.Instance.World;
+            var me = (EntityPlayerLocal)world.GetPrimaryPlayer();
+            var t = _nearest.ToVector3() + new Vector3(0.5f, 0f, 0.5f);
+            var pos = t + new Vector3(-1.8f, 0f, 0f);
+            pos.y = world.GetHeightAt(pos.x, pos.z) + 1f;
+            me.TeleportToPosition(pos, false, new Vector3(0f, 90f, 0f));
+            var gy = Mathf.FloorToInt(world.GetHeightAt(pos.x, pos.z)) + 2;
+            var cleared = 0;
+            for (var dx = 0; dx <= 2; dx++)
+            {
+                for (var dy = -1; dy <= 2; dy++)
+                {
+                    var c = new Vector3i(Mathf.FloorToInt(pos.x) + dx, gy + dy, Mathf.FloorToInt(pos.z));
+                    var cb = world.GetBlock(c);
+                    if (!cb.isair && !cb.isTerrain && !DroneAvoid.IsStandingTree(cb) && (cb.Block.GetBlockName().StartsWith("tree") || cb.Block.GetBlockName() == "woodShapes:cube"))
+                    {
+                        world.SetBlockRPC(c, BlockValue.Air);
+                        cleared++;
+                    }
+                }
+            }
+
+            StakeBoxes.AddAt(t, 90f, 20f, 20f);
+            return "Standing 2.5 m from the tree at " + _nearest + ", box 20 x 20 m around the tree.";
+        }
+
+        /// <summary>Sets a wood cube on the ground 1.6 m ahead of the player, for placed-block hits.</summary>
+        private static string Place()
+        {
+            var world = GameManager.Instance.World;
+            var me = world.GetPrimaryPlayer();
+            var f = me.transform.forward;
+            f.y = 0f;
+            var at = me.position + f.normalized * 1.6f;
+            var bp = new Vector3i(Mathf.FloorToInt(at.x), 0, Mathf.FloorToInt(at.z));
+            for (var y = Mathf.FloorToInt(world.GetHeightAt(at.x, at.z)) + 6; y > 0; y--)
+            {
+                if (world.GetBlock(bp.x, y, bp.z).isTerrain)
+                {
+                    bp.y = y + 1;
+                    break;
+                }
+            }
+            _cube = bp;
+            var bv = Block.GetBlockValue("woodShapes:cube");
+            GameManager.Instance.World.SetBlockRPC(bp, bv);
+            return "Placed woodShapes:cube at " + bp + " (player at " + me.position + ")";
         }
 
         /// <summary>After a fell: what the block is now and which entities are near.</summary>
@@ -225,7 +351,7 @@ namespace TunnelBoringMod
                     for (var y = (int)h - 2; y <= (int)h + 3; y++)
                     {
                         var bv = world.GetBlock(x, y, z);
-                        if (!bv.isair && bv.Block is BlockModelTree)
+                        if (!bv.isair && bv.Block is BlockModelTree && bv.Block.MaxDamage >= 400)
                         {
                             var d = new Vector2(x - me.position.x, z - me.position.z).magnitude;
                             if (d < bestD)
