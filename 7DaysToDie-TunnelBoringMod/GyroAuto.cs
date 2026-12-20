@@ -205,13 +205,14 @@ namespace TunnelBoringMod
         // settles at 5 m/s airspeed sinking 1.4 m/s (ratio 3.6); it bleeds about 1.5 m/s each second from 9 m/s, and does not stall down to 4.2 m/s.
         // Fly the pattern (tbm gyro pattern [laps]): joins the circuit of the nearest runway (taking off first if parked), and on every landing but the last goes round again without stopping
         // (a touch and go: full power, climb out, rejoin at circuit height). patternJoin is the wait to be high enough to join after a take-off or a touch and go.
+        private static bool finalTurn;           // the turn from base onto final is flown as one arc: the heading demand is the runway heading itself until it is within 10 degrees of it (the aim-ahead line-up demanded only a 34 degree intercept, then turned again as the cross-track shrank: two turns)
         private static bool takeoffSprint;      // every take-off sprints (the turbo speed) until pattern height: the first take-off ran 5 s at the slow speed (the +4 m rotor margin over flat ground read as a climb demand on the runway)
         private static float lapFuelStart = -1f, lapFuelBurn; // the fuel fraction when this lap's take-off began, and what the last lap burnt: a touch and go needs fuel for another lap
         private static int patternLaps;
         private static bool patternJoin;
         private static Runway.Approach patternApp; // the runway end in use for the pattern: the one taken off from (or touched down on), so every lap is flown on the same one; Length 0 = none
         private static bool pfOn = true, powerCut;
-        private static float pfNose = -6f, pfFlare = 2f, pfFlareH = 2.5f, pfCutDist = -1f, pfNextLog, pfMaxPitch, pfCutAt;
+        private static float pfNose = -2f, pfFlare = 0f, pfFlareH = 2.5f, pfCutDist = -1f, pfNextLog, pfMaxPitch, pfCutAt;
         private static readonly GlideStats gtStats = new GlideStats();
         private const float GlideSettle = 5f; // seconds of the test thrown away before the average starts: the nose takes a few seconds to get to its angle and the speed to settle
         private static Mode mode;
@@ -302,6 +303,14 @@ namespace TunnelBoringMod
             if (Active && mode == Mode.Emergency)
             {
                 return "The engine is out: it is gliding to the best place in reach.";
+            }
+
+            if (Active && patternLaps > 1)
+            {
+                // flying the pattern with laps to go: the land key makes the next landing the last one (a full stop), and flies the circuit on; pressed again it abandons the landing as before
+                patternLaps = 1;
+                Tbm.Log.Out("Gyro pattern: the land key: the next landing is a full stop");
+                return "Pattern ended: the next landing is a full stop. The land key again flies on.";
             }
 
             if (Active && mode != Mode.Cruise)
@@ -754,10 +763,10 @@ namespace TunnelBoringMod
                 capture = Mathf.Clamp(radius * Mathf.Tan(Mathf.Min(turn, 150f) * 0.5f * Mathf.Deg2Rad) + 5f, 25f, 55f);
                 if (c.Leg == CircuitMath.Leg.Final)
                 {
-                    // the turn onto final is flown by the landing at its own, slower rate (20 degrees a second, a radius of 26 m at 9 m/s, not 17), and the heading command lags the nose by about a second and a half:
+                    // the turn onto final is flown by the landing at its own, slower rate (20 degrees a second, a radius of 26 m at 9 m/s, not 17), and the nose lags the heading command by about 0.8 s (the turn is now one arc to the runway heading, see finalTurn):
                     // started 25 m out it overshot the centre line by 10 m (the 07:37 log, strip cross -19 at the hand-over, +10 at the far side)
                     var finalRadius = Mathf.Max(lastSpeed, 8f) / (FinalTurnRate * Mathf.Deg2Rad);
-                    capture = Mathf.Clamp(finalRadius * Mathf.Tan(Mathf.Min(turn, 150f) * 0.5f * Mathf.Deg2Rad) + Mathf.Max(lastSpeed, 8f) * 1.5f, 25f, 65f);
+                    capture = Mathf.Clamp(finalRadius * Mathf.Tan(Mathf.Min(turn, 150f) * 0.5f * Mathf.Deg2Rad) + Mathf.Max(lastSpeed, 8f) * 0.8f, 25f, 65f);
                 }
             }
 
@@ -831,6 +840,7 @@ namespace TunnelBoringMod
             onRunway = true;
             runDist = (a.TX - pos.x) * Mathf.Sin(a.Heading * Mathf.Deg2Rad) + (a.TZ - pos.z) * Mathf.Cos(a.Heading * Mathf.Deg2Rad);
             mode = Mode.Landing;
+            finalTurn = true;
             Tbm.Log.Out($"Gyro circuit: on final, {runDist:0} m out, {pos.y - circGround:0.0} m up");
         }
 
@@ -1232,7 +1242,7 @@ namespace TunnelBoringMod
                     float nose, flare;
                     if (!Num(p[2], out nose) || p.Count < 4 || !Num(p[3], out flare))
                     {
-                        return "tbm gyro finaltune [on|off | <glide nose, degrees, default -6> <flare nose, degrees, default 2> [flare height m, default 2.5] [cut distance from the mark m, -1 = over the threshold]]";
+                        return "tbm gyro finaltune [on|off | <glide nose, degrees, default -2> <flare nose, degrees, default 0> [flare height m, default 2.5] [cut distance from the mark m, -1 = over the threshold]]";
                     }
 
                     pfNose = Mathf.Clamp(nose, -12f, 4f);
@@ -1613,8 +1623,13 @@ namespace TunnelBoringMod
                 var along = rx * h.x + rz * h.y;
                 var cross = rx * h.y - rz * h.x;
                 runDist = -along;
+                if (finalTurn && Mathf.Abs(Mathf.DeltaAngle(yaw, runH)) < 10f)
+                {
+                    finalTurn = false;
+                }
+
                 var aim = along + Mathf.Clamp(Mathf.Abs(cross) * 1.5f, 15f, 120f); // not capped at the mark: past it (floated long after a strike) the aim must stay ahead, or the heading flips back toward the mark (14:53 log, 40 degrees of swing in the flare)
-                heading = Mathf.Atan2(landX + h.x * aim - pos.x, landZ + h.y * aim - pos.z) * Mathf.Rad2Deg;
+                heading = finalTurn ? runH : Mathf.Atan2(landX + h.x * aim - pos.x, landZ + h.y * aim - pos.z) * Mathf.Rad2Deg;
             }
             else if (mode == Mode.Rollout && onRunway)
             {
@@ -1819,7 +1834,8 @@ namespace TunnelBoringMod
 
                 input.moveForward = 1f;
                 // fast climbs 4 m/s at best, a gradient of 0.23 at 17 m/s: when something ahead needs a steeper one it slows to the 9 m/s speed (a gradient of 0.44)
-                input.running = v.vehicle.CanTurbo && mode == Mode.Cruise && ((takeoffSprint && (grounded || needGrad < 0.23f)) || (!led && needGrad < 0.17f)); // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
+                // low down the +4 m rotor margin over flat ground reads as a climb demand of 0.2 or more (the 08:24 log: sprint on to 4.4 m/s, off from 7.1 m/s until 3 m up, when 'grounded' ended at half the top speed), so the take-off sprint ignores the tree test under 8 m
+                input.running = v.vehicle.CanTurbo && mode == Mode.Cruise && ((takeoffSprint && (height < 8f || needGrad < 0.23f)) || (!led && needGrad < 0.17f)); // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
             }
             else if (mode == Mode.Circuit)
             {
@@ -2092,6 +2108,7 @@ namespace TunnelBoringMod
             if (mode != Mode.Landing)
             {
                 powerCut = false;
+                finalTurn = false;
             }
 
             var smoothTurn = !grounded && (mode == Mode.Cruise || mode == Mode.Search || mode == Mode.Circuit || mode == Mode.Landing);
