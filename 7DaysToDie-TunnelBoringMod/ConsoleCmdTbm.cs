@@ -264,6 +264,7 @@ namespace TunnelBoringMod
                     Say(GyroAuto.Command(_params));
                     return;
 
+                case "stake": Say(StakeBoxes.Command(_params)); return;
                 case "fleetspike": Say(FleetSpike.Command(_params)); return;
                 case "hit":
                     Say(ToolHitSpike.Command(_params));
