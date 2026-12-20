@@ -14,7 +14,7 @@ namespace TunnelBoringMod
     /// sees chunks that are loaded: the stretch beyond them is counted as unreadable (the survey flight, later, is what loads them). Host and single
     /// player only. First slice: kept in memory for the session, free of charge, not yet used by the proposals except to report what they cross.
     /// </summary>
-    public static class Survey
+    public static partial class Survey
     {
         public static int TierCap = 2; // a ceiling the player or a progression gate can put under the drone (1 basic, 2 deep)
         /// <summary>The deepest survey on offer: what the drone's instruments can read (1 basic: voids, structures; 2 deep: adds water and ore), held down by <see cref="TierCap"/>. Setting it sets the cap.</summary>
@@ -289,9 +289,7 @@ namespace TunnelBoringMod
             Rolled.Clear();
             Caches.Clear();
             followed = ""; // the next Follow looks for the file again
-            pending = new List<Pending>();
-            scan = 0;
-            missed.Clear();
+            reader = new Reader(new List<Pending>(), 0, Instrument.Ground);
             if (Has)
             {
                 Hazards.Clear();
@@ -343,14 +341,8 @@ namespace TunnelBoringMod
             public double Along;   // how far along the lane-by-lane path the chunk is
         }
 
-        private static List<Pending> pending = new List<Pending>(); // chunks of the region not read yet, in the order the path reaches them
-        private static int scan;                                    // the first one not tried yet
-        private static readonly List<int> missed = new List<int>(); // tried but not loaded then
-        private static int tierNow;
-        private static Instrument instrumentsNow = Instrument.Ground;
         public const int GprDepth = 8; // blocks under the surface a ground-penetrating radar sees
         private static readonly Dictionary<Vector3i, List<Run>> chunkCoarse = new Dictionary<Vector3i, List<Run>>(); // what the blurry instruments saw in the chunk being read, as it was
-        private static float nextRetry;
 
         /// <summary>The chunks (x >> 4, z >> 4) whose every column has been read: kept with the survey, so a later flight only flies what is missing.</summary>
         internal static readonly CoverMap Covered = new CoverMap();
@@ -492,21 +484,6 @@ namespace TunnelBoringMod
             maxX = (((int)Math.Ceiling(Math.Max(Math.Max(xs[0], xs[1]), Math.Max(xs[2], xs[3]))) >> 4) << 4) + 15;
             minZ = ((int)Math.Floor(Math.Min(Math.Min(zs[0], zs[1]), Math.Min(zs[2], zs[3]))) >> 4) << 4;
             maxZ = (((int)Math.Ceiling(Math.Max(Math.Max(zs[0], zs[1]), Math.Max(zs[2], zs[3]))) >> 4) << 4) + 15;
-        }
-
-        /// <summary>For the flight's log line: chunks still to read, chunks tried and waiting for the game to load them.</summary>
-        public static void Progress(out int left, out int waiting)
-        {
-            left = 0;
-            foreach (var c in pending)
-            {
-                if (c != null)
-                {
-                    left++;
-                }
-            }
-
-            waiting = missed.Count;
         }
 
         public static double PathLength { get { return flown != null ? flown.PathLength : 0; } }
@@ -844,11 +821,8 @@ namespace TunnelBoringMod
 
             PlanName = plan.Name;
             PlanId = plan.Id;
-            tierNow = tier;
-            instrumentsNow = flier.HasValue ? SurveyDrone.Current.Instruments : Instrument.Ground; // a flight reads with the drone's instruments, a read from the ground with everything (until stations exist)
-            pending = new List<Pending>();
-            scan = 0;
-            missed.Clear();
+            var instruments = flier.HasValue ? SurveyDrone.Current.Instruments : Instrument.Ground; // a flight reads with the drone's instruments, a read from the ground with everything (until stations exist)
+            var pending = new List<Pending>();
 
             LaneWidth = LaneWidthNow();
             flown = flier.HasValue ? AreaOf(plan, flier.Value) : AreaOf(plan);
@@ -868,103 +842,20 @@ namespace TunnelBoringMod
             }
 
             pending.Sort((m, n) => m.Along.CompareTo(n.Along));
+            reader = new Reader(pending, tier, instruments);
             Columns = region * 256;
             Unreadable = pending.Count * 256;
             return null;
         }
 
-        /// <summary>How far along the path the reading has got (what is behind it is read, or waiting for its chunk to load).</summary>
-        public static double ReadFront { get { return scan < pending.Count ? pending[scan].Along : double.MaxValue; } }
-
-        private static bool ReadChunk(World world, Pending c)
-        {
-            if (world.GetChunkFromWorldPos(new Vector3i(c.Cx * 16 + 8, 64, c.Cz * 16 + 8)) == null)
-            {
-                return false;
-            }
-
-            for (var x = c.Cx * 16; x < c.Cx * 16 + 16; x++)
-            {
-                for (var z = c.Cz * 16; z < c.Cz * 16 + 16; z++)
-                {
-                    if (c.GroundOnly)
-                    {
-                        NoteGround(world, x, z);
-                    }
-                    else
-                    {
-                        ReadColumn(world, x, z, tierNow, instrumentsNow);
-                    }
-                }
-            }
-
-            if (chunkCoarse.Count > 0)
-            {
-                BlurChunk(c.Cx, c.Cz);
-                chunkCoarse.Clear();
-            }
-
-            if (!c.GroundOnly)
-            {
-                Covered.Set(Key(c.Cx, c.Cz), tierNow);
-            }
-
-            return true;
-        }
-
-        /// <summary>Read chunks, in the order the path reaches them, up to this far along it and for at most this many milliseconds; a chunk that is not loaded is tried again later.</summary>
-        public static void ReadUpTo(double along, double milliseconds)
-        {
-            var world = GameManager.Instance.World;
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            if (missed.Count > 0 && (UnityEngine.Time.time > nextRetry || along == double.MaxValue))
-            {
-                nextRetry = UnityEngine.Time.time + 0.5f;
-                for (var j = missed.Count - 1; j >= 0 && clock.Elapsed.TotalMilliseconds < milliseconds; j--)
-                {
-                    var c = pending[missed[j]];
-                    if (c != null && ReadChunk(world, c))
-                    {
-                        pending[missed[j]] = null;
-                        missed.RemoveAt(j);
-                    }
-                }
-            }
-
-            while (scan < pending.Count && pending[scan].Along <= along && clock.Elapsed.TotalMilliseconds < milliseconds)
-            {
-                var c = pending[scan];
-                if (ReadChunk(world, c))
-                {
-                    pending[scan] = null;
-                }
-                else
-                {
-                    missed.Add(scan);
-                }
-
-                scan++;
-            }
-        }
-
         /// <summary>Close the read: whatever was not loaded is counted as out of reach, and the survey is kept.</summary>
         public static string Finish(Plan plan)
         {
-            Unreadable = 0;
-            foreach (var c in pending)
-            {
-                if (c != null && !c.GroundOnly)
-                {
-                    Unreadable += 256;
-                }
-            }
-
-            pending = new List<Pending>();
-            scan = 0;
-            missed.Clear();
+            Unreadable = reader.UnreadColumns();
+            var tier = reader.Tier;
+            reader = new Reader(new List<Pending>(), tier, Instrument.Ground);
             CountAll();
             Version++;
-            var tier = tierNow;
             var readable = Columns - Unreadable;
             var text = plan.Name + " surveyed (" + (tier >= 2 ? "deep" : "basic") + "): " + readable + " of " + Columns + " columns read"
                 + (Unreadable > 0 ? " (" + (100 * Unreadable / Math.Max(1, Columns)) + "% out of reach, not loaded)" : "")
@@ -1042,8 +933,6 @@ namespace TunnelBoringMod
             PlanName = plan.Name;
             Time = world.worldTime;
             Tier = Math.Max(Tier, tier);
-            tierNow = tier;
-            instrumentsNow = instruments;
             var before = (int[])Counts.Clone();
             var columns = 0;
             var unloaded = 0;
@@ -1069,7 +958,7 @@ namespace TunnelBoringMod
                             var dz = z + 0.5f - centre.z;
                             if (dx * dx + dz * dz <= radius * radius)
                             {
-                                ReadColumn(world, x, z, tierNow, instruments);
+                                ReadColumn(world, x, z, tier, instruments);
                                 columns++;
                             }
                         }

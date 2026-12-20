@@ -509,6 +509,15 @@ namespace TunnelBoringMod
 
                         Say("Survey ambush, chance of each of 4 tries per station read: seismic " + SurveyAmbush.SeismicPercent + "%, radar " + SurveyAmbush.GprPercent + "%, bandits along " + SurveyAmbush.BanditPercent + "% (0 is off).");
                     }
+                    else if (what2 == "stats")
+                    {
+                        Say(SurveyCheck.Stats());
+                    }
+                    else if (what2 == "run" && _params.Count > 2)
+                    {
+                        int runTier;
+                        Say(SurveyCheck.Run(_params[2], _params.Count > 3 && int.TryParse(_params[3], out runTier) ? runTier : 1));
+                    }
                     else if (what2 == "flight" && (arg2 == "on" || arg2 == "off"))
                     {
                         SurveyFlight.Enabled = arg2 == "on";
