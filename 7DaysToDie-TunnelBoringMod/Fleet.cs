@@ -84,6 +84,105 @@ namespace TunnelBoringMod
             return null;
         }
 
+        private static readonly Dictionary<int, DroneJob> jobs = new Dictionary<int, DroneJob>();
+
+        /// <summary>The job a drone is flying, or null.</summary>
+        public static DroneJob JobOf(int droneId)
+        {
+            DroneJob j;
+            return jobs.TryGetValue(droneId, out j) && !j.Finished ? j : null;
+        }
+
+        /// <summary>Every running job.</summary>
+        public static List<DroneJob> Jobs()
+        {
+            var list = new List<DroneJob>();
+            foreach (var j in jobs.Values)
+            {
+                if (!j.Finished)
+                {
+                    list.Add(j);
+                }
+            }
+
+            return list;
+        }
+
+        public static bool Any<T>() where T : DroneJob
+        {
+            foreach (var j in jobs.Values)
+            {
+                if (!j.Finished && j is T)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Starts a job on its drone. Returns null, or why not (the drone already has a job, or the job could not start).</summary>
+        public static string Assign(DroneJob job)
+        {
+            var id = job.Drone.entityId;
+            var have = JobOf(id);
+            if (have != null)
+            {
+                return "Drone " + id + " is already busy with a " + have.Kind + " job (tbm drone stop).";
+            }
+
+            var why = job.Start();
+            if (why != null)
+            {
+                return why;
+            }
+
+            jobs[id] = job;
+            return null;
+        }
+
+        public static void StopAll<T>(string why) where T : DroneJob
+        {
+            foreach (var j in Jobs())
+            {
+                if (j is T)
+                {
+                    j.Stop(why);
+                }
+            }
+        }
+
+        /// <summary>Ticks every job once a frame and forgets the finished ones.</summary>
+        public static void Tick()
+        {
+            if (jobs.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var j in new List<DroneJob>(jobs.Values))
+            {
+                if (!j.Finished)
+                {
+                    j.Tick();
+                }
+            }
+
+            var done = new List<int>();
+            foreach (var kv in jobs)
+            {
+                if (kv.Value.Finished)
+                {
+                    done.Add(kv.Key);
+                }
+            }
+
+            foreach (var id in done)
+            {
+                jobs.Remove(id);
+            }
+        }
+
         /// <summary>The picked drone entity (or the nearest one): the drop-in for <c>DroneLane.Nearest</c> at the call sites.</summary>
         public static EntityDrone Drone(EntityPlayerLocal who)
         {

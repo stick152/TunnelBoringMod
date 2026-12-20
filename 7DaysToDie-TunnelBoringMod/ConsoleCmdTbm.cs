@@ -313,7 +313,26 @@ namespace TunnelBoringMod
                             metres = 400f;
                         }
 
-                        Say(DroneLane.Start(flyer, metres) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
+                        int laneId;
+                        if (_params.Count < 4 || !int.TryParse(_params[3], out laneId))
+                        {
+                            laneId = 0;
+                        }
+
+                        Say(DroneLane.Start(flyer, metres, laneId) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
+                    }
+                    else if (verb == "jobs")
+                    {
+                        var running = Fleet.Jobs();
+                        if (running.Count == 0)
+                        {
+                            Say("No drone job is running.");
+                        }
+
+                        foreach (var j in running)
+                        {
+                            Say("drone " + j.Drone.entityId + ": " + j.Status);
+                        }
                     }
                     else if (verb == "view")
                     {
@@ -460,7 +479,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm drone lane [metres] (your nearest drone flies a straight lane the way you face), tbm drone stop (it stays where it is), tbm drone home (it follows you again and comes back), tbm drone cam [off] (its camera in the corner of the screen), tbm drone map [off] (the minimap under it)");
+                        Say("Usage: tbm drone lane [metres] [drone id] (your picked or nearest drone, or the one with that id, flies a straight lane the way you face), tbm drone jobs (what each drone is doing), tbm drone stop (it stays where it is), tbm drone home (it follows you again and comes back), tbm drone cam [off] (its camera in the corner of the screen), tbm drone map [off] (the minimap under it)");
                     }
 
                     return;

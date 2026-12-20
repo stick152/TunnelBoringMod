@@ -7,13 +7,13 @@ namespace TunnelBoringMod
     /// A drone out of radio range hovers where it is and carries on when the link returns (carriers and diggers keep running their program: they are
     /// not flown from the laptop). The laptop shell models the radio; with no shell installed the link is always there.
     /// </summary>
-    internal static class LinkHold
+    internal sealed class LinkState
     {
         private const float Regain = 0.05f; // a little margin so a drone on the edge of range does not stutter
-        private static bool lost;
+        private bool lost;
 
         /// <summary>True while the drone at this place has no link: the caller holds it still instead of flying on.</summary>
-        public static bool Lost(Vector3 pos)
+        public bool Lost(Vector3 pos)
         {
             var s = LaptopDevices.Link(pos);
             var now = s <= 0f || (lost && s < Regain);
@@ -32,9 +32,25 @@ namespace TunnelBoringMod
             return lost;
         }
 
-        public static void Reset()
+        public void Reset()
         {
             lost = false;
+        }
+    }
+
+    /// <summary>The one shared link state, for the flights that are not jobs yet (the survey flight).</summary>
+    internal static class LinkHold
+    {
+        private static readonly LinkState shared = new LinkState();
+
+        public static bool Lost(Vector3 pos)
+        {
+            return shared.Lost(pos);
+        }
+
+        public static void Reset()
+        {
+            shared.Reset();
         }
     }
 }

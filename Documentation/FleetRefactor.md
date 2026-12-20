@@ -1,6 +1,6 @@
 # Fleet refactor: from one flier with statics to a job per drone, and a survey read by several drones (plan, 2026-12-20)
 
-Status: plan only, nothing built (the 8-drone spike at the end ran, see below). This is "step 4" of the multi-drone plan in `Roadmap/Drones.md` (steps 1 to 3 and the spikes are done), widened for two goals from the user: (1) **several drones reading one survey together** (the "survey swarm": several lanes read at once), and (2) a home for the other drone jobs in `Worksites.md` (chainsaw lumberjack, bodyguard, tender).
+Status: slice 1 built (2026-12-20): `DroneJob`, `Fleet.Jobs/Assign/JobOf/Tick`, `LaneJob`, `LinkState` per job; `DroneLane` is a facade; `tbm drone lane <m> [id]`, `tbm drone jobs`. Run in the sandbox: one lane (150 m in 15 s, 0.0 m off the line), a second start on a busy drone refused, two lanes at once on two drones (both arrived, 200 m in 19 s each; both ran the same direction, the turn between starts did not take). Not tested: following state after arrival, separation between the two drones, a lane compared against the old code's log. Slices 2 on are not started. (Plan text below is the original.)
 
 ## What is there now (read from the code, 2026-12-20)
 - `DroneLane` (320 lines), `SurveyFlight` (857) and `Tender` (1146) are `static class`es. Each holds one drone, one chunk observer, one `DroneAvoid`/`Cruise` pair and a pile of per-flight fields as statics, plus an `Active`/`Flying` flag. A second `Start` is refused ("already being flown").
