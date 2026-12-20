@@ -54,7 +54,7 @@ namespace TunnelBoringMod
             host.Press("btnCamChase", () => DroneCam.ThirdPerson = true);
             host.Press("btnPickPrev", () => Step(-1));
             host.Press("btnPickNext", () => Step(1));
-            host.Press("btnPickAuto", () => Fleet.Selected = 0);
+            host.Press("btnPickAuto", () => { Fleet.Selected = 0; Refeed(); });
             host.Press("btnDroneReset", ResetSettings);
             host.Press("btnCancelSurvey", () =>
             {
@@ -85,6 +85,17 @@ namespace TunnelBoringMod
             var i = cur != null ? list.FindIndex(f => f.Id == cur.entityId) : -1;
             i = i < 0 ? (dir > 0 ? 0 : list.Count - 1) : (i + dir + list.Count) % list.Count;
             Fleet.Selected = list[i].Id;
+            Refeed();
+        }
+
+        /// <summary>With the camera on, switches its feed to the drone now picked.</summary>
+        private void Refeed()
+        {
+            if (DroneCam.Active)
+            {
+                DroneCam.Hide();
+                host.Say(DroneCam.Show(host.Player));
+            }
         }
 
         private void ResetSettings()
