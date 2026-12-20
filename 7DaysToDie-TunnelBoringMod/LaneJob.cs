@@ -22,7 +22,7 @@ namespace TunnelBoringMod
         private Cruise cruise;
         private float bias;                     // the sideways offset the drone has settled at, taken out of the line it is steered at
         private int lastCx = int.MinValue, lastCz = int.MinValue;
-        private float along;
+        private float along, closest = float.MaxValue;
 
         public LaneJob(EntityPlayerLocal who, EntityDrone drone, float metres)
         {
@@ -50,6 +50,7 @@ namespace TunnelBoringMod
             avoid = new DroneAvoid();
             cruise = new Cruise();
             maxSide = maxPlayer = stalled = boost = bias = 0f;
+            closest = float.MaxValue;
             checkedFrom = Drone.position;
             checkAt = Time.time + 1f;
             Link.Reset();
@@ -71,7 +72,7 @@ namespace TunnelBoringMod
             }
 
             var done = Drone != null ? Vector3.Dot(Drone.position - origin, dir) : 0f;
-            Tbm.Log.Out($"Drone lane ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {done:0} of {length:0} m in {Time.time - startedAt:0} s, furthest off the line {maxSide:0.0} m, held up {stalled:0} s, furthest from the player {maxPlayer:0} m");
+            Tbm.Log.Out($"Drone lane ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {done:0} of {length:0} m in {Time.time - startedAt:0} s, furthest off the line {maxSide:0.0} m, held up {stalled:0} s, furthest from the player {maxPlayer:0} m, closest other drone {(closest > 1e6f ? "none" : closest.ToString("0.0") + " m")}");
         }
 
         public override void Tick()
@@ -160,7 +161,12 @@ namespace TunnelBoringMod
                 step = step.normalized * Reach;
             }
 
-            drone.SentryPos = avoid.Steer(drone, pos + step, loaded);
+            if (along > 15f)
+            {
+                closest = Mathf.Min(closest, Fleet.ClosestOther(drone)); // not counted at take-off, when the drones start together
+            }
+
+            drone.SentryPos = avoid.Steer(drone, Fleet.Apart(drone, pos + step), loaded);
             drone.currentSpeedFlying = Speed;
             if (Time.time >= nextLog)
             {

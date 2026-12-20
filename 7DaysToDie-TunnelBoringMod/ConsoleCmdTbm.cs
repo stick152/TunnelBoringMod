@@ -321,6 +321,28 @@ namespace TunnelBoringMod
 
                         Say(DroneLane.Start(flyer, metres, laneId) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
                     }
+                    else if (verb == "lanes")
+                    {
+                        // every drone of yours flies a lane at the same moment, from where it is (a test of drones sharing the air)
+                        float laneMetres;
+                        if (_params.Count < 3 || !float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out laneMetres))
+                        {
+                            laneMetres = 150f;
+                        }
+
+                        foreach (var f in Fleet.List(flyer))
+                        {
+                            if (!f.IsGyro)
+                            {
+                                Say("drone " + f.Id + ": " + (DroneLane.Start(flyer, laneMetres, f.Id) ?? "set off"));
+                            }
+                        }
+                    }
+                    else if (verb == "apart" && _params.Count > 2)
+                    {
+                        Fleet.Separate = _params[2].ToLowerInvariant() != "off";
+                        Say("Drones with jobs keep apart: " + (Fleet.Separate ? "on" : "off") + ".");
+                    }
                     else if (verb == "jobs")
                     {
                         var running = Fleet.Jobs();

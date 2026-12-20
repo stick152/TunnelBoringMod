@@ -51,6 +51,10 @@ Status: slice 1 built (2026-12-20): `DroneJob`, `Fleet.Jobs/Assign/JobOf/Tick`, 
 4. Keep the static facades until the last call site is moved (safer), or move every call site in slice 1?
 5. Order: slices 1 to 3 first (the survey swarm), with `LumberJob` after, or `LumberJob` right after slice 1?
 
+## Slice 3 checks (2026-12-20)
+- **Reading adjacent stretches (read from the code, then to be proved by the 1/2/4/8 drone comparison):** all reading runs on the main thread, one chunk at a time, so nothing runs truly in parallel. `BlurChunk` writes only the columns of its own chunk (its 8 x 8 cells are inside it); `GroundMin` is keyed per 8 x 8 cell, a chunk holds four whole cells, and an update only ever lowers the minimum, so order does not matter; `chunkCoarse` is filled and emptied inside one chunk read; `ReadColumn` touches only its own column and adds to the counts (a sum). The earlier worry that the blur touches neighbouring chunks was wrong. No deferral to `Finish` is needed.
+- **Separation of job drones (built, tested on lanes):** `Fleet.Apart` keeps the higher-id drone at least 4.5 m above a job drone within 5 m beside it; `Fleet.Assign` staggers a drone that starts within 8 m of other job drones by 1 s per neighbour (climbing at the same rate never parts two drones that start together). `tbm drone lanes <m>` starts every drone at once; `tbm drone apart on|off` toggles. Eight drones started together on a 150 m lane: closest other drone 0.1 to 0.4 m with it off, 12.0 to 12.2 m with it on; every drone still arrived (15 to 22 s, the later ones waited their turn). Not tested: crossing or head-on paths, the vertical rule on its own (the stagger decides a bunched start), a stagger while a drone is held by the link.
+
 ## Not verified
 Nothing in the plan is built. The call-site counts come from `grep`. Not yet read line by line: the ground-height pass (`GroundMin`, `NoteGround`) and `BlurChunk`, which touch neighbouring chunks and may not be safe if two readers work on adjacent ranges in the same frame; and whether `SurveyFlight`'s gyrocopter and player cases can use `SurveyReader` unchanged.
 

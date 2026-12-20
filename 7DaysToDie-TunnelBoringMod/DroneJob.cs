@@ -12,6 +12,9 @@ namespace TunnelBoringMod
         public EntityPlayerLocal Owner { get; protected set; }
         public bool Finished { get; private set; }
 
+        /// <summary>The job does not fly before this time: drones that start together from one spot leave a second apart (see <see cref="Fleet.Assign"/>).</summary>
+        internal float StartAt;
+
         /// <summary>A short word for the job ("lane").</summary>
         public abstract string Kind { get; }
 
