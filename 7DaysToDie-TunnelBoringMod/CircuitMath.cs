@@ -111,7 +111,8 @@ namespace TunnelBoringMod
         {
             var corners = new List<Corner>();
             var off = f.Side * Offset;
-            var turnAt = along + Math.Max(height - alt, 0f) / ClimbGradient;
+            // straight ahead along the extended centre line until beyond the far end of the strip (the standard pattern: the crosswind turn is made past the departure end, never abeam the strip), and until circuit height
+            var turnAt = Math.Max(along + Math.Max(height - alt, 0f) / ClimbGradient, f.Length + Extend);
             AddCorner(corners, f, turnAt, 0f, height, Leg.Departure);
             AddCorner(corners, f, turnAt, off, height, Leg.Downwind); // the corner across begins the downwind leg
             foreach (var c in Landing(f, height))

@@ -199,6 +199,17 @@ namespace TunnelBoringMod
 
         // The power-off glide test (tbm gyro glidetest <pitch> [floor]): no thrust, the nose held at a set angle, speed and sink logged; at the floor height the power comes back and it climbs away in Cruise.
         private static float gtPitch, gtFloor, gtStart, gtNextLog;
+
+        // The power-off final (tbm gyro finaltune): on a runway landing the power is cut at pfCutDist metres from the touchdown mark (negative = over the threshold, which is TouchMargin + the displacement
+        // from the mark), the nose held at pfNose, and in the last pfFlareH metres eased up to pfFlare (a small angle: the tail is low, see tbm gyro geometry). Measured 2026-12-20: power off, nose -8
+        // settles at 5 m/s airspeed sinking 1.4 m/s (ratio 3.6); it bleeds about 1.5 m/s each second from 9 m/s, and does not stall down to 4.2 m/s.
+        // Fly the pattern (tbm gyro pattern [laps]): joins the circuit of the nearest runway (taking off first if parked), and on every landing but the last goes round again without stopping
+        // (a touch and go: full power, climb out, rejoin at circuit height). patternJoin is the wait to be high enough to join after a take-off or a touch and go.
+        private static int patternLaps;
+        private static bool patternJoin;
+        private static Runway.Approach patternApp; // the runway end in use for the pattern: the one taken off from (or touched down on), so every lap is flown on the same one; Length 0 = none
+        private static bool pfOn = true, powerCut;
+        private static float pfNose = -6f, pfFlare = 2f, pfFlareH = 2.5f, pfCutDist = -1f, pfNextLog, pfMaxPitch, pfCutAt;
         private static readonly GlideStats gtStats = new GlideStats();
         private const float GlideSettle = 5f; // seconds of the test thrown away before the average starts: the nose takes a few seconds to get to its angle and the speed to settle
         private static Mode mode;
@@ -676,6 +687,13 @@ namespace TunnelBoringMod
             PlanCircuit(world, a, out side, out height);
             var f = CircuitMath.FrameFor(a.SX, a.SZ, a.SHeading, a.Length, a.FromStart, side, a.Displace);
             var landing = CircuitMath.Landing(f, height);
+            if (goAround && float.IsNaN(along))
+            {
+                // from where it is (a climb-out of the runway in use): how far down the run and how high
+                along = (pos.x - f.OX) * f.DX + (pos.z - f.OZ) * f.DZ;
+                alt = pos.y - LevelAt(world, a.TX, a.TZ);
+            }
+
             List<CircuitMath.Corner> list;
             if (goAround)
             {
@@ -833,6 +851,7 @@ namespace TunnelBoringMod
         private static void SetDeparture(World world, EntityVehicle gyro)
         {
             departY = 0f;
+            patternApp = default(Runway.Approach);
             var yaw = gyro.transform.eulerAngles.y;
             foreach (var a in Runway.Approaches(gyro.position.x, gyro.position.z, 60f))
             {
@@ -846,6 +865,7 @@ namespace TunnelBoringMod
                 PlanCircuit(world, a, out side, out height);
                 departY = LevelAt(world, a.TX, a.TZ) + Mathf.Min(height, agl * 0.9f); // the cruise does not climb above its own height, so the hold ends there at the latest
                 departHeading = a.Heading;
+                patternApp = a;
                 Tbm.Log.Out($"Gyro departure: climbing straight out on {CircuitMath.Norm(a.Heading):0} to {height:0} m above the strip before turning");
                 return;
             }
@@ -1099,6 +1119,53 @@ namespace TunnelBoringMod
                 return "No strip to land on yet (" + why + "). Letting down to " + GyroMath.SearchHeight.ToString("0") + " m and looking as it goes; the land key again flies on.";
             }
 
+            if (verb == "pattern")
+            {
+                if (Tier(gyro) < TierLanding)
+                {
+                    return "Flying the pattern needs an autopilot of tier " + TierLanding + " (this one is tier " + Tier(gyro) + ").";
+                }
+
+                float lapsIn;
+                var laps = p.Count > 2 && Num(p[2], out lapsIn) ? Mathf.Clamp(Mathf.RoundToInt(lapsIn), 1, 20) : 1;
+                var pw = GameManager.Instance.World;
+                if (OnGround(gyro))
+                {
+                    var said = Command(new List<string> { "gyro", "takeoff" });
+                    if (!said.StartsWith("Taking off"))
+                    {
+                        return said;
+                    }
+
+                    patternLaps = laps;
+                    patternJoin = true;
+                    return "Pattern: " + laps + " landing" + (laps > 1 ? "s" : "") + ", " + said;
+                }
+
+                Runway.Approach pra;
+                bool paligned, phigh;
+                if (!RunwayChoice(pw, gyro.position, out pra, out paligned, out phigh))
+                {
+                    return "No runway within reach to fly the pattern of.";
+                }
+
+                if (!Active)
+                {
+                    hasPoint = false;
+                    Begin(gyro);
+                }
+
+                hasPoint = false;
+                led = false;
+                heading = gyro.transform.eulerAngles.y;
+                goArounds = 0;
+                patternLaps = laps;
+                patternJoin = false;
+                EnterCircuit(pw, gyro.position, pra, false, 0f, 0f);
+                Tbm.Log.Out($"Gyro pattern: {laps} landing(s), joining the circuit");
+                return "Pattern: joining the circuit, " + laps + " landing" + (laps > 1 ? "s" : "") + ". Backspace or P takes the controls.";
+            }
+
             if (verb == "glidetest")
             {
                 float gp, gf = 40f;
@@ -1141,6 +1208,41 @@ namespace TunnelBoringMod
                 mode = Mode.GlideTest;
                 Tbm.Log.Out($"Gyro glide test: begins at {gyro.position.y - here0:0} m up, nose {gp:0.0} degrees, power off, floor {gf:0} m");
                 return "Glide test: power off, nose " + gp.ToString("0.#") + " degrees, back on at " + gf.ToString("0") + " m. Backspace takes the controls.";
+            }
+
+            if (verb == "finaltune")
+            {
+                if (p.Count > 2 && (p[2] == "on" || p[2] == "off"))
+                {
+                    pfOn = p[2] == "on";
+                }
+                else if (p.Count > 2)
+                {
+                    float nose, flare;
+                    if (!Num(p[2], out nose) || p.Count < 4 || !Num(p[3], out flare))
+                    {
+                        return "tbm gyro finaltune [on|off | <glide nose, degrees, default -6> <flare nose, degrees, default 2> [flare height m, default 2.5] [cut distance from the mark m, -1 = over the threshold]]";
+                    }
+
+                    pfNose = Mathf.Clamp(nose, -12f, 4f);
+                    pfFlare = Mathf.Clamp(flare, -5f, 12f);
+                    if (p.Count > 4 && Num(p[4], out var fh))
+                    {
+                        pfFlareH = Mathf.Clamp(fh, 1f, 6f);
+                    }
+
+                    if (p.Count > 5 && Num(p[5], out var cd))
+                    {
+                        pfCutDist = cd < 0f ? -1f : Mathf.Clamp(cd, 5f, 120f);
+                    }
+                }
+
+                return "Power-off final " + (pfOn ? "on" : "off") + ": glide nose " + pfNose.ToString("0.#") + ", flare nose " + pfFlare.ToString("0.#") + " below " + pfFlareH.ToString("0.#") + " m, power cut " + (pfCutDist < 0f ? "over the threshold" : pfCutDist.ToString("0") + " m from the mark") + ". It applies to the runway landings of the circuit.";
+            }
+
+            if (verb == "geometry")
+            {
+                return GearGeometry(gyro);
             }
 
             if (verb == "engineout")
@@ -1220,6 +1322,98 @@ namespace TunnelBoringMod
             simulated = false;
         }
 
+        /// <summary>Logs every collider and wheel of the gyrocopter in its own frame (x right, y up, z forward, metres) and works out the nose-up angle at which the tail would strike with the aircraft pivoting about the rearmost wheels' ground contact. Run it parked on level ground (the wheels at rest height). Solid parts are measured by their corners (a box exactly, any other shape by its bounding box, which is a little generous), so read the per-part lines too.</summary>
+        private static string GearGeometry(EntityVGyroCopter gyro)
+        {
+            var t = gyro.PhysicsTransform != null ? gyro.PhysicsTransform : gyro.transform; // the model and its colliders are under the physics transform, not the entity's own
+            var wheelList = new List<WheelCollider>();
+            if (gyro.wheels != null)
+            {
+                foreach (var wh in gyro.wheels)
+                {
+                    if (wh != null && wh.wheelC != null)
+                    {
+                        wheelList.Add(wh.wheelC);
+                    }
+                }
+            }
+
+            var wheels = wheelList.ToArray();
+            Tbm.Log.Out($"Gyro geometry: {wheels.Length} wheel(s) from the vehicle's wheel list, {t.GetComponentsInChildren<WheelCollider>().Length} wheel collider(s) under {t.name}");
+            if (wheels.Length == 0)
+            {
+                return "No wheel colliders found on this gyrocopter (see the log).";
+            }
+
+            float pivotY = 0f, pivotZ = float.MaxValue;
+            foreach (var w in wheels)
+            {
+                Vector3 wp;
+                Quaternion wq;
+                w.GetWorldPose(out wp, out wq);
+                var c = t.InverseTransformPoint(wp);
+                var bottom = c.y - w.radius * t.lossyScale.y;
+                Tbm.Log.Out($"Gyro geometry: wheel {w.name} centre x {c.x:0.00} y {c.y:0.00} z {c.z:0.00} radius {w.radius * t.lossyScale.y:0.00} bottom y {bottom:0.00} grounded {w.isGrounded}");
+                if (c.z < pivotZ)
+                {
+                    pivotZ = c.z;
+                    pivotY = bottom;
+                }
+            }
+
+            var best = 90f;
+            var bestName = "(none)";
+            foreach (var col in t.GetComponentsInChildren<Collider>())
+            {
+                if (col is WheelCollider)
+                {
+                    continue;
+                }
+
+                var pts = new List<Vector3>();
+                var box = col as BoxCollider;
+                if (box != null)
+                {
+                    for (var i = 0; i < 8; i++)
+                    {
+                        var corner = box.center + Vector3.Scale(box.size * 0.5f, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                        pts.Add(t.InverseTransformPoint(col.transform.TransformPoint(corner)));
+                    }
+                }
+                else
+                {
+                    var b = col.bounds;
+                    for (var i = 0; i < 8; i++)
+                    {
+                        pts.Add(t.InverseTransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f))));
+                    }
+                }
+
+                float lo = float.MaxValue, hi = float.MinValue, back = float.MaxValue, front = float.MinValue, partBest = 90f;
+                foreach (var q in pts)
+                {
+                    lo = Mathf.Min(lo, q.y);
+                    hi = Mathf.Max(hi, q.y);
+                    back = Mathf.Min(back, q.z);
+                    front = Mathf.Max(front, q.z);
+                    if (!col.isTrigger && q.z < pivotZ - 0.05f && q.y - pivotY > 0.1f)
+                    {
+                        partBest = Mathf.Min(partBest, GyroMath.StrikeAngle(q.y - pivotY, pivotZ - q.z));
+                    }
+                }
+
+                Tbm.Log.Out($"Gyro geometry: collider {col.name} ({col.GetType().Name}{(col.isTrigger ? ", trigger" : "")}) y {lo:0.00} to {hi:0.00}, z {back:0.00} to {front:0.00}, tail strike at {(partBest < 90f ? partBest.ToString("0.0") + " deg" : "-")}");
+                if (partBest < best)
+                {
+                    best = partBest;
+                    bestName = col.name;
+                }
+            }
+
+            Tbm.Log.Out($"Gyro geometry: pivot (rearmost wheel contact) y {pivotY:0.00} z {pivotZ:0.00}; tail strike at {best:0.0} degrees nose up, first part {bestName}");
+            return "Tail strike at about " + best.ToString("0.0") + " degrees nose up (part: " + bestName + "). Every collider and wheel is in the log, lines 'Gyro geometry'.";
+        }
+
         private static bool Num(string s, out float v)
         {
             return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
@@ -1235,6 +1429,8 @@ namespace TunnelBoringMod
             vehicleId = -1;
             led = false;
             returnLand = false;
+            patternLaps = 0;
+            patternJoin = false;
             StopReason = why;
             if (turnLookSaved)
             {
@@ -1454,6 +1650,23 @@ namespace TunnelBoringMod
             float climbWanted, pitchWanted;
             var blocked = false;
 
+            if (patternJoin && mode == Mode.Cruise && departY <= 0f && height > 25f)
+            {
+                patternJoin = false;
+                if (patternApp.Length > 0f)
+                {
+                    // the pattern of the runway end just left: straight out to past the far end, crosswind, downwind, base, final; never the nearest end (it alternated ends every lap)
+                    goArounds = 0;
+                    EnterCircuit(world, pos, patternApp, true, float.NaN, 0f);
+                    Tbm.Log.Out($"Gyro pattern: climbed out, flying the pattern of the runway end in use ({patternLaps} landing(s) left)");
+                }
+                else
+                {
+                    patternLaps = 0;
+                    GameManager.ShowTooltip(player, "Pattern: no runway to join.");
+                }
+            }
+
             if (mode == Mode.Cruise || mode == Mode.Search)
             {
                 if (mode == Mode.Search && Time.time >= nextPlan)
@@ -1610,7 +1823,7 @@ namespace TunnelBoringMod
                 }
 
                 // too high to get down on what is left of the strip (a re-plan can leave it above the glide path, and the sink is limited): go round and look again
-                if (mode == Mode.Landing && dist < 30f && height > 2f && !GyroMath.CanStillLand(height, hspeed, dist + (onRunway ? runRoll + 20f : GyroMath.StripLength)))
+                if (mode == Mode.Landing && !powerCut && dist < 30f && height > 2f && !GyroMath.CanStillLand(height, hspeed, dist + (onRunway ? runRoll + 20f : GyroMath.StripLength)))
                 {
                     Tbm.Log.Out($"Gyro landing: too high, {height:0.0} m up at {hspeed:0.0} m/s, {dist:0} m from the mark: going round");
                     if (GoAroundStrip(world, pos, height))
@@ -1649,11 +1862,63 @@ namespace TunnelBoringMod
 
                 input.moveForward = 1f;
                 input.running = false;
-                if (height < 1.5f)
+
+                // the power-off final: cut over the threshold, hold a glide nose, flare a little at the end. The engine comes back if the rotor speed gets too low (the glide test saw no stall to 4.2 m/s)
+                if (pfOn && onRunway && !powerCut && circApp.Length > 0f && height > 2.5f && height < 20f && dist > 0f && dist <= (pfCutDist >= 0f ? pfCutDist : CircuitMath.TouchMargin + circApp.Displace))
+                {
+                    powerCut = true;
+                    pfCutAt = Time.time;
+                    pfNextLog = 0f;
+                    pfMaxPitch = -90f;
+                    Tbm.Log.Out($"Gyro final: power cut at {dist:0} m from the mark, {height:0.0} m up, groundspeed {hspeed:0.0}, airspeed {speed:0.0}, sink {-vel.y:0.0}, nose wanted {pfNose:0.0} flare {pfFlare:0.0} below {pfFlareH:0.0} m");
+                }
+
+                if (powerCut)
+                {
+                    if (speed < 4.3f && height > 3f)
+                    {
+                        powerCut = false;
+                        pfOn = false; // not again this flight: the rotor is too slow
+                        Tbm.Log.Out($"Gyro final: rotor speed low (airspeed {speed:0.0}) at {height:0.0} m up: power back on, power-off final off for this flight");
+                    }
+                    else
+                    {
+                        input.moveForward = 0f;
+                        climbWanted = vel.y;
+                        var flareMix = Mathf.Clamp01((pfFlareH + 1.5f - height) / pfFlareH); // 0 above pfFlareH + 1.5 (touchdown is at 1.5 m), 1 at the touchdown height
+                        pitchWanted = Mathf.Lerp(pfNose, pfFlare, flareMix);
+                        pfMaxPitch = Mathf.Max(pfMaxPitch, pitch);
+                        if (Time.time >= pfNextLog)
+                        {
+                            pfNextLog = Time.time + 0.25f;
+                            Tbm.Log.Out($"Gyro final: t {Time.time - pfCutAt:0.0} dist {dist:0.0} agl {height:0.0} groundspeed {hspeed:0.0} airspeed {speed:0.0} sink {-vel.y:0.0} pitch {pitch:0.0}/{pitchWanted:0.0}");
+                        }
+                    }
+                }
+
+                if (height < 1.5f && patternLaps > 1 && onRunway)
+                {
+                    // touch and go: the wheels are down, full power and away, rejoining the circuit at height
+                    patternLaps--;
+                    Tbm.Log.Out($"Gyro landing: touched down at {pos.x:0} {pos.z:0}, {dist:0} m from the mark, speed {hspeed:0.0}, sink {vel.y:0.0}, pitch {pitch:0.0}, highest nose since the cut {(powerCut ? pfMaxPitch : 0f):0.0}, power cut {powerCut}: touch and go, {patternLaps} landing(s) left");
+                    mode = Mode.Cruise;
+                    heading = runH;
+                    led = false;
+                    hasPoint = false;
+                    wasAirborne = false;
+                    downFor = 0f;
+                    cruiseTop = -1f;
+                    boost = 0f;
+                    SetDeparture(world, v);
+                    patternApp = circApp;
+                    patternJoin = true;
+                    GameManager.ShowTooltip(player, "Touch and go: " + patternLaps + " landing" + (patternLaps > 1 ? "s" : "") + " left.");
+                }
+                else if (height < 1.5f)
                 {
                     mode = Mode.Rollout;
                     stillFor = 0f;
-                    Tbm.Log.Out($"Gyro landing: touched down at {pos.x:0} {pos.z:0}, {dist:0} m from the mark, speed {hspeed:0.0}, sink {vel.y:0.0}");
+                    Tbm.Log.Out($"Gyro landing: touched down at {pos.x:0} {pos.z:0}, {dist:0} m from the mark, speed {hspeed:0.0}, sink {vel.y:0.0}, pitch {pitch:0.0}, highest nose since the cut {(powerCut ? pfMaxPitch : 0f):0.0}, power cut {powerCut}");
                 }
                 else if (dist < -(onRunway ? Mathf.Min(runRoll, GyroMath.StripLength) : GyroMath.StripLength))
                 {
@@ -1751,6 +2016,11 @@ namespace TunnelBoringMod
                     GameManager.ShowTooltip(player, "Landed.");
                     return;
                 }
+            }
+
+            if (mode != Mode.Landing)
+            {
+                powerCut = false;
             }
 
             var smoothTurn = !grounded && (mode == Mode.Cruise || mode == Mode.Search || mode == Mode.Circuit || mode == Mode.Landing);

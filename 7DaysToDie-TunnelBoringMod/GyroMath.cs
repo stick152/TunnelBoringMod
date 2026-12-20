@@ -106,6 +106,12 @@ namespace TunnelBoringMod
             return 3f * Math.Max(0f, Math.Min(1f, (height - 1.5f) / 2.5f));
         }
 
+        /// <summary>The nose-up angle (degrees) at which a point <paramref name="heightAbove"/> metres above the main wheels' ground contact and <paramref name="behind"/> metres behind it reaches the ground, the aircraft turning about that contact: tan = height / distance.</summary>
+        public static float StrikeAngle(float heightAbove, float behind)
+        {
+            return (float)(Math.Atan2(Math.Max(heightAbove, 0f), Math.Max(behind, 0.0001f)) * 180.0 / Math.PI);
+        }
+
         /// <summary>The nearest touchdown point (metres ahead) that this height can reach on the approach path.</summary>
         public static float ReachDistance(float height)
         {

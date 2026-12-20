@@ -131,13 +131,20 @@ namespace Fieldbook.Tests
         {
             var c = CircuitMath.GoAround(North(), 30f, 20f, 10f);             // 20 m down the run, 10 m up
             Assert.Equal(CircuitMath.Leg.Departure, c[0].Leg);
-            Assert.Equal(20f + 20f / CircuitMath.ClimbGradient, c[0].Z - 2000f, 2);   // 100 m more at 0.2 for the 20 m still to gain
+            Assert.Equal(100f + CircuitMath.Extend, c[0].Z - 2000f, 2);               // 120 m would do for the climb, but the turn is made past the far end of the 100 m strip
             Assert.Equal(30f, c[0].Alt, 3);
             Assert.Equal(CircuitMath.Leg.Downwind, c[1].Leg);
             Assert.Equal(1000f + CircuitMath.Offset, c[1].X, 2);
             Assert.Equal(c[0].Z, c[1].Z, 2);
             Assert.Equal(CircuitMath.Leg.Final, c.Last().Leg);
             Assert.Equal(5, c.Count);                                          // climb end, across, base corner, final fix, touchdown
+        }
+
+        [Fact]
+        public void AGoAroundTurnsLaterStillWhenTheClimbNeedsMoreRoomThanTheStrip()
+        {
+            var c = CircuitMath.GoAround(North(), 30f, 90f, 0f);              // 90 m down the run on the ground: 150 m more to climb 30 m
+            Assert.Equal(90f + 30f / CircuitMath.ClimbGradient, c[0].Z - 2000f, 2);
         }
 
         [Fact]
