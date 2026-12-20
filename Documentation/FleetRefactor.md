@@ -1,40 +1,58 @@
-# Fleet refactor: from one flier with statics to a job per drone (plan, 2026-12-20)
+# Fleet refactor: from one flier with statics to a job per drone, and a survey read by several drones (plan, 2026-12-20)
 
-Status: plan only, nothing built. This is "step 4" of the multi-drone plan in `Roadmap/Drones.md` (steps 1 to 3 and the 8-drone spike are done), widened so the chainsaw lumberjack and bodyguard drones in `Worksites.md` have somewhere to live.
+Status: plan only, nothing built (the 8-drone spike at the end ran, see below). This is "step 4" of the multi-drone plan in `Roadmap/Drones.md` (steps 1 to 3 and the spikes are done), widened for two goals from the user: (1) **several drones reading one survey together** (the "survey swarm": several lanes read at once), and (2) a home for the other drone jobs in `Worksites.md` (chainsaw lumberjack, bodyguard, tender).
 
 ## What is there now (read from the code, 2026-12-20)
-- `DroneLane` (320 lines), `SurveyFlight` (857) and `Tender` (1146) are `static class`es. Each holds one drone, one chunk observer, one `DroneAvoid`/`Cruise` pair and a pile of per-flight fields as statics, plus an `Active`/`Flying` flag. So only one drone can do one thing at a time; a second `Start` is refused ("already being flown").
-- Every caller finds a drone with `Fleet.Drone(who)` (the picked drone, else the nearest). Callers of the three statics: `DroneLane` 10 files, `SurveyFlight` 10 files (`PlanActions` 13 uses, `SurveysApp` 16, `TerminalMap` 11), `Tender` 4 files (`ConsoleCmdTbm` 10). `DroneCam` reads `SurveyFlight.Flying`/`Along` for the minimap.
-- `LinkHold` (the radio-link rule) keeps `lost` as a static. `DroneAvoid` and `Cruise` are already instances. `Tender.Crumbs` (the carrier route recordings) is per carrier and shared, so it stays shared.
-- `Fleet` already lists drones and the gyrocopter, holds `MaxDrones` and the picked id. The 8-drone spike showed eight drones coexist, follow, and persist.
+- `DroneLane` (320 lines), `SurveyFlight` (857) and `Tender` (1146) are `static class`es. Each holds one drone, one chunk observer, one `DroneAvoid`/`Cruise` pair and a pile of per-flight fields as statics, plus an `Active`/`Flying` flag. A second `Start` is refused ("already being flown").
+- Every caller finds a drone with `Fleet.Drone(who)` (the picked drone, else the nearest). Callers: `DroneLane` 10 files, `SurveyFlight` 10 files (`PlanActions` 13 uses, `SurveysApp` 16, `TerminalMap` 11), `Tender` 4 files (`ConsoleCmdTbm` 10). `DroneCam` reads `SurveyFlight.Flying`/`Along` for the minimap.
+- `LinkHold` keeps `lost` as a static. `DroneAvoid` and `Cruise` are already instances. `Tender.Crumbs` (carrier route recordings) is per carrier and shared, so it stays shared.
+- **The survey, in two halves** (`Survey.cs` and `SurveyFlight.cs`):
+  - *The store is per column and can be shared:* `Survey.Hazards` is keyed by (x, 0, z), `Covered` records which chunk is read at which tier, `Reads`, `Counts`, `Caches` are plain collections. Nothing in the store knows which drone wrote it.
+  - *The reader is single:* `Survey.Begin(plan, tier, from)` builds `pending`, the chunks of the area, sorted by `Along` (distance along the lane-by-lane path of the area, from `flown.ArcOf`). One cursor `scan` and one `missed` list walk it. `Survey.ReadUpTo(along, milliseconds)` reads every chunk whose `Along` is at or below the flier's progress, retrying unloaded ones, within a time budget. `Survey.Finish(plan)` counts what was not read and keeps the survey. `tierNow`, `instrumentsNow`, `flown`, `LaneWidth`, `PlanName`, `Time` are statics set by `Begin`.
+  - *The flight drives the reader:* `SurveyFlight` flies the path (by drone, gyrocopter or the player), keeps `along` (its own progress on the path) and calls `Survey.ReadUpTo(along + 8, Budget)` each tick.
+  - So the drone and the reader meet in one number, `along`. That is what makes several drones possible: each drone owns a stretch of `along` and its own cursor.
+- `Fleet` lists drones and the gyrocopter, holds `MaxDrones` and the picked id. The 8-drone spikes showed eight drones coexist, follow, persist, and fly out and back together.
 
 ## Target shape
-- `abstract class DroneJob`: the drone (`EntityDrone`), owner, own chunk observer (view radius set per job), own `DroneAvoid`, `Cruise` and link state, a `Kind` string, `Status` text, and `Start / Tick / Stop(why)`. One job per drone at most.
-- `Fleet.Jobs`: `Dictionary<int droneId, DroneJob>`; `Fleet.Assign(drone, job)`, `Fleet.JobOf(id)`, and one `Fleet.Tick()` (called where `DroneLane.Tick`, `SurveyFlight.Tick` and `Tender.Tick` are called now) that ticks every job and drops finished ones.
-- Jobs: `LaneJob` (from `DroneLane`), `TenderJob` (from `Tender`), `SurveyJob` (the drone case of `SurveyFlight`), then new ones: `LumberJob`, `GuardJob`.
-- The old static names stay as thin facades for the first slices (`DroneLane.Start(who, m)` makes a `LaneJob` on `Fleet.Drone(who)`; `DroneLane.Active` means "the picked drone has a lane job"), so the ~25 call sites do not change at once and a single drone behaves exactly as today.
+- `abstract class DroneJob`: the drone (`EntityDrone`), owner, own chunk observer (view radius set per job), own `DroneAvoid`, `Cruise` and link state, a `Kind`, a `Status` text, and `Start / Tick / Stop(why)`. At most one job per drone.
+- `Fleet.Jobs`: `Dictionary<int droneId, DroneJob>`; `Fleet.Assign(drone, job)`, `Fleet.JobOf(id)`, and one `Fleet.Tick()` (called where `DroneLane.Tick`, `SurveyFlight.Tick`, `Tender.Tick` are called now) that ticks every job and drops finished ones.
+- Jobs: `LaneJob` (from `DroneLane`), `TenderJob`, `SurveyJob`, then new ones: `LumberJob`, `GuardJob`.
+- **`SurveyReader`**: the reading half of `Survey` as an instance, one per drone: a contiguous range of the sorted `pending` list (from `Along` a to `Along` b), its own `scan` and `missed`. The store (`Hazards`, `Covered`, counts) stays shared and static. A single reader covering the whole list is exactly today's behaviour (gyrocopter and player flights use it that way).
+- The old static names stay as thin facades for the first slices (`DroneLane.Start(who, m)` makes a `LaneJob` on `Fleet.Drone(who)`; `DroneLane.Active` means "the picked drone has a lane job"), so the ~25 call sites do not change at once and one drone behaves exactly as today.
 
 ## Slices (each ends with the build, then a play-test; a single drone must behave as before)
-1. **Base class and the lane.** `DroneJob`, `Fleet.Jobs/Assign/JobOf/Tick`, `LaneJob` with `DroneLane` as facade. `LinkHold` becomes per job. New console: `tbm drone lane <metres> [droneId]` and `tbm drone jobs` (list every drone and its job). Test: the same lane flown before and after, compare the log lines (distance, time, height); then two lanes at once on two drones from `tbm fleetspike spawn`.
-2. **Tender.** `TenderJob` per drone; `Crumbs` stays a shared static; the crate and carrier choices stay settings of the player (they are not per drone). Test: the carrier run as before; a second tender on a second carrier, if one exists.
-3. **Survey.** The drone case of `SurveyFlight` becomes a `SurveyJob`. The survey result is one global (`Survey.Has`, one save file), so only ONE survey flight at a time stays true: a survey drone and other jobs coexist, two survey drones do not (splitting lanes across drones is a later step). The gyrocopter and player-flown cases stay in `SurveyFlight` as they are.
-4. **Status and UI hooks.** `Fleet.Jobs` feeds the Drones app rail (job chip, status line) and `tbm drone fleet`. `DroneCam` follows the picked drone's job.
-5. **First new job: `LumberJob`** (the chainsaw drone from `Worksites.md`): find tree, fly, fell, stop the saw loop, collect wood, base container, refuel. Uses the felling and yield code from `ToolHitSpike`.
-6. **Persistence.** Jobs are runtime only today (a drone reloads idle). A lumber or guard job needs a small saved record (like `BoreStore`) so it resumes after a reload.
+1. **Base class and the lane.** `DroneJob`, `Fleet.Jobs/Assign/JobOf/Tick`, `LaneJob` with `DroneLane` as facade, `LinkHold` per job. New console: `tbm drone lane <metres> [droneId]` and `tbm drone jobs`. Test: the same lane flown before and after (compare the log lines: distance, time, height); then two lanes at once on two drones. This only proves two jobs can run at once; it is the smallest class, not the goal.
+2. **The reader as an instance** (the first half of the swarm, with no new flight). Split `Survey`'s reading statics into `SurveyReader` (cursor, missed list, range, instruments, tier) and make `Survey.Begin` create the shared plan and chunk list plus one reader over all of it. `SurveyFlight` calls its reader instead of the statics. Test: a survey flown by one drone, before and after, gives the same `Hazards` count, `Columns`, `Unreadable` and the same saved file. Nothing visible changes.
+3. **Several drones, one survey.**
+   - **Dispatch follows the work, not the fleet.** `Survey.Begin` already drops every chunk the shared store has at that tier, so `pending` is exactly the unsurveyed part of the plan. Cut `pending` into runs: a new run starts where `Along` jumps by more than a lane or two (a gap is covered ground between two unsurveyed bits). The pieces to hand out are those runs. A short run (the end of a line, a patch beside an old survey) is one drone's job; a long run is cut into equal chunk counts, but never into pieces smaller than a minimum (say 40 chunks; below that the flight out costs more than the reading). Drones sent = min(pieces, drones free, drones allowed). Two stubs of line: two drones go and the other six stay. A big unexplored polygon of five lanes with five drones out: five go, one per lane. A plan that is all surveyed already: none go, as the blue-icon behaviour today.
+   - **Which drone takes which piece:** a piece can be entered from either end (as `AreaOf(plan, flier)` does for one drone now), so give each piece to the free drone nearest either end, nearest pair first, then fly it from that end.
+   - **Who may join (module gate):** one function, `SurveyJob.DronesAllowed(owner)`, returns the cap. For now it returns `Fleet.MaxDrones` because drones need nothing; when the survey module exists it returns 1 without the module and the module's count with it. Nothing else should read the cap.
+   - **`SurveyJob` per drone:** flies the stretch of the path its range covers (its own `along` from its range start, own cruise and avoid, own observer), reads with its own reader, finishes when its range is done and the unloaded ones are retried or counted.
+   - **Joining:** the survey is finished once, when every range is done: `Survey.Finish` runs once; progress shown to the user is the sum; the paper/powder cost is charged once up front, as now.
+   - **When a drone fails** (dies, shuts down, link lost too long): its unread range goes back to the pool and the nearest free drone takes it (a claim with a timeout, the same rule the worksite plan uses for sections).
+   - **Instruments:** each drone reads with its own loadout. Chunks record the tier they were read at (`Covered`), so a weaker drone's chunk can be read again later; today `instrumentsNow` is one static and `SurveyDrone.Current` is one global, so per-drone loadouts need `SurveyDrone` to belong to the drone first (not built; every drone shares the current loadout until drone items carry modules).
+   - **Cost cap:** `ReadUpTo` has a time budget per tick (`Budget`); with several readers the budgets share the frame (total budget, not per reader).
+   - Test: the same plan surveyed with 1, 2, 4 and 8 drones: same columns read (compare `Hazards` counts and the saved file), time taken per drone count, no chunk read twice or missed, frame cost.
+4. **Tender.** `TenderJob` per drone; `Crumbs` stays a shared static; carrier and crate stay per player settings.
+5. **Status and UI hooks.** `Fleet.Jobs` feeds the Drones app rail (job chip, status line) and `tbm drone fleet`; the Surveys app lets the player pick how many drones read a survey (the list from step 2 of the old plan). `DroneCam` follows the picked drone's job.
+6. **First new job: `LumberJob`** (the chainsaw drone in `Worksites.md`): find a tree, fly, fell, stop the saw loop, collect wood, base container, refuel. Uses the felling and yield code from `ToolHitSpike`.
+7. **Persistence.** Jobs are runtime only today (a drone reloads idle). A lumber or guard job, and a survey in progress, need a small saved record (like `BoreStore`) to resume after a reload.
 
 ## Cost and limits to measure, not guess
-- Chunk observers: today one observer at `ViewDim` 6 per flying drone. Eight of those is a lot of chunk loading. Plan: a per-job view radius (lumber and guard 2 or 3), measured with eight drones before slice 5.
-- Frame cost of eight ticking jobs and eight flying drones (not measured; the stake-box measurement was boxes only).
-- Drones beyond 32 m of the owner (`cMaxActiveDronePlayerRange`): a following drone is teleported to its owner, but a drone on a job is not following. Not read yet how the game treats a sentry/job drone beyond that range; a lumberjack far from the player needs this answered first.
+- Chunk observers: one per flying drone at `ViewDim` 6 today. Eight is a lot of chunk loading. Plan: a per-job view radius (survey drones need the ground ahead loaded: measure at 3 and 4; lumber and guard 2 or 3).
+- Frame cost of eight ticking jobs and eight flying drones: the spike below measured it (see its numbers and the unexplained second run); a survey adds the reading time on top.
+- The reading itself: `ReadChunk` is 256 columns per chunk read on the main thread. Eight readers do not make a chunk cheaper, they make more chunks arrive per second, so the shared per-tick budget matters.
+- Drones beyond 32 m of the owner: the spike showed sentry-flying drones are NOT pulled back (up to 312 m, in the open). Not tested with unloaded chunks around the drone or with the owner far away.
 
 ## Decisions for the user
-1. One survey flight at a time (slice 3), or invest in splitting a survey over several drones now?
-2. Jobs run on the owner's client, as flights do today (the flight code uses `EntityPlayerLocal`). A dedicated server would not tick them. Accept for now, or design server-side jobs from the start (much bigger)?
-3. Keep the static facades until the last call site is moved (safer, a few extra lines), or move every call site in slice 1?
-4. Order: refactor first (slices 1 to 4), or build `LumberJob` as the first user of `DroneJob` right after slice 1?
+1. Split: dispatch follows the unsurveyed runs (see slice 3), long runs cut equally, minimum piece size about 40 chunks (a number to tune by measuring the flight out). Weighting by tier or speed later. OK?
+2. Count: automatic from the work, capped by `DronesAllowed` (all drones now, the survey module later), with an optional player cap in the Surveys app?
+3. Jobs run on the owner's client, as flights do today (the flight code uses `EntityPlayerLocal`); a dedicated server would not tick them. Accept for now, or design server-side jobs from the start (much bigger)?
+4. Keep the static facades until the last call site is moved (safer), or move every call site in slice 1?
+5. Order: slices 1 to 3 first (the survey swarm), with `LumberJob` after, or `LumberJob` right after slice 1?
 
-## Not verified (this is a read of the code)
-Nothing here has been built or run. The call-site counts come from `grep`; whether every `SurveyFlight` use can move to a job without touching the gyrocopter path is not yet checked line by line.
+## Not verified
+Nothing in the plan is built. The call-site counts come from `grep`. Not yet read line by line: the ground-height pass (`GroundMin`, `NoteGround`) and `BlurChunk`, which touch neighbouring chunks and may not be safe if two readers work on adjacent ranges in the same frame; and whether `SurveyFlight`'s gyrocopter and player cases can use `SurveyReader` unchanged.
 
 ## Spike: eight drones to one point and back (2026-12-20, `tbm fleetspike goto [metres]`, `FleetSquad.cs`)
 Single player sandbox, eight drones of the player's (ids 3020 to 3022 and 3072 to 3076), 300 m straight ahead over open pine forest and hills. Each drone flew as a lane flight does (sentry point a short step ahead, its own `DroneAvoid`, `Cruise`, a chunk observer of view radius 3), at heights 3 m apart, to its own spot on a 6 m ring, held 5 s, then flew back to the player and was set to follow.
