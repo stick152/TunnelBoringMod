@@ -264,6 +264,10 @@ namespace TunnelBoringMod
                     Say(GyroAuto.Command(_params));
                     return;
 
+                case "hit":
+                    Say(ToolHitSpike.Command(_params));
+                    return;
+
                 case "gate":
                     Say(GateMarkers.Command(_params));
                     return;

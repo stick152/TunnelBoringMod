@@ -69,7 +69,13 @@ namespace TunnelBoringMod
             return Mathf.Max(0f, baseY + metres - y);
         }
 
-        /// <summary>What stands at the top of a column: 'T' a tree (a block named tree..., which the runway tool fells), 'V' a plant (a crop, flower or shrub, cleared as well), 'S' anything else built or placed (a building, utility pole, sign, billboard). <paramref name="name"/> is the top block's name.</summary>
+        /// <summary>Whether the block is a standing tree that can be felled (class ModelTree, which every real tree extends: pines, oaks, junipers, dead and burnt trees, planted stages). The NAME is no guide: grass, bushes, shrubs, cactus and stumps are named <c>tree...</c> too (treeShortGrass, treeAzalea, treeCactus01, treeStump). <see cref="TopKind"/> still reads the name for the runway checks (which only need tree-or-plant versus structure, and ignore anything under <see cref="ObstacleMath.MinTree"/>); the worksite clearing uses this.</summary>
+        public static bool IsStandingTree(BlockValue b)
+        {
+            return !b.isair && b.Block is BlockModelTree;
+        }
+
+        /// <summary>What stands at the top of a column: 'T' a block NAMED tree... (real trees, but also grass, shrubs, cactus and stumps: see IsStandingTree; the runway tool clears all of them), 'V' a plant (a crop, flower or shrub, cleared as well), 'S' anything else built or placed (a building, utility pole, sign, billboard). <paramref name="name"/> is the top block's name.</summary>
         public static char TopKind(World world, int x, int z, out string name)
         {
             int top = world.GetHeight(x, z);
