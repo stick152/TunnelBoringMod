@@ -214,6 +214,30 @@ namespace Fieldbook
             return r.width > 1f && r.height > 1f;
         }
 
+        /// <summary>The cursor is on the open start menu or power menu, which sit above every window.</summary>
+        private bool OverMenu()
+        {
+            if (!LaptopDesktop.StartOpen)
+            {
+                return false;
+            }
+
+            var top = xui.GetWindow(LaptopFind.TopWindow);
+            var root = top != null ? top.Controller : null;
+            if (root == null)
+            {
+                return false;
+            }
+
+            Rect r;
+            if (ScreenRect(LaptopFind.Get(root, "bgSm"), out r) && r.Contains(Input.mousePosition))
+            {
+                return true;
+            }
+
+            return LaptopDesktop.PowerOpen && ScreenRect(LaptopFind.Get(root, "bgPw"), out r) && r.Contains(Input.mousePosition);
+        }
+
         /// <summary>Every frame while the laptop is open.</summary>
         public void Update()
         {
@@ -229,9 +253,9 @@ namespace Fieldbook
                 LaptopWindows.LaterApp = -1;
             }
 
-            if (Input.GetMouseButtonDown(0))
+            if (Input.GetMouseButtonDown(0) && !OverMenu())
             {
-                // a click inside a window brings it to the front (the topmost one under the cursor)
+                // a click inside a window brings it to the front (the topmost one under the cursor); a click on the start or power menu (drawn above the windows) is not a click on the window under it
                 for (var n = LaptopWindows.Order.Count - 1; n >= 0; n--)
                 {
                     Rect r;
