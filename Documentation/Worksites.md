@@ -136,3 +136,7 @@ Spike b only logged hits. Still to prove: that our `ItemActionAttack.Hit` patch 
   - credit: counted and blocked. pass: counted and let through. The per-box counter read 8 (4 credit + 4 pass), 0 for block.
 - Hits outside a box were not re-checked in this run (the first run's two outside swings hit clay, not logged by this build).
 - Not verified: the terrain/block really stayed untouched when blocked (read from the log only, not looked at); trees, placed blocks, pick, shovel, hammer (hammer repair is `ItemActionRepair`, a separate path); a dedicated server or a remote client (here the game is its own server, so the hook ran "server"); the vertical limit of a box (the test is horizontal only).
+
+### Heat reader (2026-12-20)
+- `tbm heat` prints the heat map state and, for the 3 x 3 heat cells (5 x 5 chunks, 80 m) around the player, each cell's activity, cooldown and events (type, value, seconds left, position). `tbm heat sens <x>` sets the sensitivity for the session (the sandbox save TBM 03 stores sensitivity 0 = disabled in its own world options, so changing the default does not help that save).
+- Measured, sensitivity 1: `tbm hit saw` (plays `chainsaw_fire_start` and fells a tree) left a Sound event of value 1.0 (230 s left) at the player's position and one of 1.5 at the tree. Activity per cell was 1.0 and 1.5, against a spawn threshold of 25. Not measured: how much a sustained cut adds, whether the looped sound re-notifies, other noises, and a drone as the source (the instigator rules in `AIDirector.NotifyNoise` may differ).

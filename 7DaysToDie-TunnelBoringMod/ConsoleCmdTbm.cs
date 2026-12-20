@@ -266,6 +266,9 @@ namespace TunnelBoringMod
 
                 case "stake": Say(StakeBoxes.Command(_params)); return;
                 case "fleetspike": Say(FleetSpike.Command(_params)); return;
+                case "heat":
+                    Say(HeatReader.Command(_params));
+                    return;
                 case "hit":
                     Say(ToolHitSpike.Command(_params));
                     return;
