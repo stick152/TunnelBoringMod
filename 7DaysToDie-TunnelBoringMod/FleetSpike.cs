@@ -67,6 +67,22 @@ namespace TunnelBoringMod
                 return "Spawned " + made + " drone(s)." + (why != "" ? " " + why + "." : "") + "\n" + Status(me);
             }
 
+            if (verb == "goto")
+            {
+                float metres = 300f;
+                if (p.Count > 2)
+                {
+                    float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out metres);
+                }
+
+                return FleetSquad.Goto((EntityPlayerLocal)me, metres);
+            }
+
+            if (verb == "stop")
+            {
+                return FleetSquad.Stop("stopped by command");
+            }
+
             return Status(me);
         }
 
