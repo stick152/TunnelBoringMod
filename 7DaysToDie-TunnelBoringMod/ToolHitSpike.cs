@@ -24,6 +24,21 @@ namespace TunnelBoringMod
             }
 
             var cm = SingletonMonoBehaviour<ConnectionManager>.Instance;
+            if (arg == "frame" || arg == "check")
+            {
+                return arg == "frame" ? Frame() : Check();
+            }
+
+            if (arg == "saw")
+            {
+                return Saw(p.Count > 2 ? p[2] : "meleeToolAxeT3Chainsaw", p.Count > 3 ? int.Parse(p[3]) : 4);
+            }
+
+            if (arg == "fell")
+            {
+                return Fell();
+            }
+
             if (arg == "find")
             {
                 return FindTrees();
@@ -33,6 +48,143 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Lists the nearest standing trees (ModelTree blocks) within 80 m of the player in loaded ground, to walk or teleport up to.</summary>
+        private static Vector3i _felled;
+
+        /// <summary>Teleports the player 12 m from the nearest tree, looking at its middle, so a felling can be watched.</summary>
+        private static string Frame()
+        {
+            FindTrees();
+            if (_nearest == Vector3i.zero)
+            {
+                return "No tree.";
+            }
+
+            var me = (EntityPlayerLocal)GameManager.Instance.World.GetPrimaryPlayer();
+            var t = _nearest.ToVector3() + new Vector3(0.5f, 0f, 0.5f);
+            var pos = t + new Vector3(-12f, 0f, 0f);
+            pos.y = GameManager.Instance.World.GetHeightAt(pos.x, pos.z) + 1f;
+            var yaw = Mathf.Atan2(t.x - pos.x, t.z - pos.z) * Mathf.Rad2Deg;
+            me.TeleportToPosition(pos, false, new Vector3(-12f, yaw, 0f));
+            return "Framed tree at " + _nearest + " from " + pos;
+        }
+
+        /// <summary>After a fell: what the block is now and which entities are near.</summary>
+        private static string Check()
+        {
+            var world = GameManager.Instance.World;
+            var msg = "block at " + _felled + " is now " + world.GetBlock(_felled).Block.GetBlockName() + " (air=" + world.GetBlock(_felled).isair + "); entities within 15 m:";
+            foreach (var e in world.Entities.list)
+            {
+                if ((e.position - _felled.ToVector3()).magnitude < 15f && !(e is EntityPlayer))
+                {
+                    msg += " " + e.GetType().Name + "/" + EntityClass.GetEntityClassName(e.entityClass);
+                }
+            }
+
+            Tbm.Log.Out(msg);
+            return msg;
+        }
+
+        /// <summary>
+        /// Chainsaw-cut spike: what would a drone armed with this item, owned by this player, get from the nearest tree by the game's own harvest rules? Reads the tree's Harvest drop list,
+        /// the item's tool bonuses, the HarvestCount passive effect with the owner's perks, and logs the expected wood plus the swing damage and rate. Then plays the saw sound (noise and heat
+        /// ride on the sound definition) and fells the tree. The game's own harvest hand-out is tied to the local player's UI, so a drone has to compute the yield itself.
+        /// </summary>
+        private static string Saw(string itemName, int quality)
+        {
+            var world = GameManager.Instance.World;
+            var me = world.GetPrimaryPlayer();
+            if (_nearest == Vector3i.zero)
+            {
+                FindTrees();
+            }
+
+            if (_nearest == Vector3i.zero)
+            {
+                return "No tree.";
+            }
+
+            var bv = world.GetBlock(_nearest);
+            var block = bv.Block;
+            var iv = ItemClass.GetItem(itemName);
+            if (iv == null || iv.type == 0 || iv.ItemClass == null)
+            {
+                return "No item " + itemName;
+            }
+
+            iv.Quality = (ushort)quality;
+            var act = iv.ItemClass.Actions[0] as ItemActionAttack;
+            var log = "saw " + itemName + " Q" + quality + " on " + block.GetBlockName() + " (hp " + block.MaxDamage + ", hardness " + block.GetHardness() + ") for owner " + me.EntityName + ":";
+            if (act == null)
+            {
+                return log + " item has no attack action";
+            }
+
+            var dmg = act.GetDamageBlock(iv, bv, me, 0);
+            var rpm = EffectManager.GetValue(PassiveEffects.RoundsPerMinute, iv, 0f, me);
+            log += " block damage " + dmg.ToString("0.0") + ", rpm " + rpm.ToString("0");
+            var total = new Dictionary<string, float>();
+            List<Block.SItemDropProb> drops;
+            if (block.itemsToDrop.TryGetValue(EnumDropEvent.Harvest, out drops))
+            {
+                foreach (var d in drops)
+                {
+                    var o = 1f;
+                    var bonusDmg = 1f;
+                    if (d.toolCategory != null)
+                    {
+                        o = 0f;
+                        if (act.ToolBonuses != null && act.ToolBonuses.ContainsKey(d.toolCategory))
+                        {
+                            o = act.ToolBonuses[d.toolCategory].Tool;
+                            bonusDmg = act.ToolBonuses[d.toolCategory].Damage;
+                        }
+                    }
+
+                    var withPerks = EffectManager.GetValue(PassiveEffects.HarvestCount, iv, o, me, null, FastTags<TagGroup.Global>.Parse(d.tag));
+                    var noPerks = EffectManager.GetValue(PassiveEffects.HarvestCount, iv, o, null, null, FastTags<TagGroup.Global>.Parse(d.tag));
+                    var avg = (d.minCount + d.maxCount) / 2f * withPerks * XUiM_Recipes.HarvestingOutputModifier * d.prob;
+                    log += "\n  drop " + d.name + " " + d.minCount + ".." + d.maxCount + " prob " + d.prob + " cat " + d.toolCategory + " tag " + d.tag + ": tool bonus " + o + ", count mult with owner perks " + withPerks.ToString("0.00") + " (no owner " + noPerks.ToString("0.00") + "), harvest damage mult " + bonusDmg + ", expected " + avg.ToString("0.0");
+                    total[d.name] = (total.ContainsKey(d.name) ? total[d.name] : 0f) + avg;
+                    if (d.toolCategory != null)
+                    {
+                        var perHit = dmg * bonusDmg;
+                        log += "; swings to kill about " + (block.MaxDamage / Mathf.Max(1f, perHit)).ToString("0.0") + ", seconds about " + (block.MaxDamage / Mathf.Max(1f, perHit) / Mathf.Max(0.1f, rpm / 60f)).ToString("0.0");
+                    }
+                }
+            }
+            else
+            {
+                log += "\n  tree has no Harvest drops";
+            }
+
+            Audio.Manager.BroadcastPlay(me, "chainsaw_fire_start");
+            Tbm.Log.Out(log);
+            Fell();
+            return log;
+        }
+
+        /// <summary>Spike a: fells the nearest standing tree through the block's own destroy path (what a tool kill does) and logs what spawns.</summary>
+        private static string Fell()
+        {
+            var report = _nearest == Vector3i.zero ? FindTrees() : "";
+            var world = GameManager.Instance.World;
+            if (_nearest == Vector3i.zero)
+            {
+                return report;
+            }
+
+            _felled = _nearest;
+            var bv = world.GetBlock(_nearest);
+            var before = world.Entities.list.Count;
+            var res = bv.Block.OnBlockDestroyedBy(world, _nearest, bv, -1, false);
+            var msg = "fell " + bv.Block.GetBlockName() + " at " + _nearest + ": result " + res + ", entities " + before + " -> " + world.Entities.list.Count;
+            Tbm.Log.Out(msg);
+            return msg + ". Look at the tree; log has the rest.";
+        }
+
+        private static Vector3i _nearest;
+
         private static string FindTrees()
         {
             var world = GameManager.Instance.World;
@@ -43,6 +195,8 @@ namespace TunnelBoringMod
             }
 
             var found = new List<KeyValuePair<float, string>>();
+            var bestD = float.MaxValue;
+            _nearest = Vector3i.zero;
             int px = (int)me.position.x, pz = (int)me.position.z;
             for (var x = px - 80; x <= px + 80; x++)
             {
@@ -60,6 +214,12 @@ namespace TunnelBoringMod
                         if (!bv.isair && bv.Block is BlockModelTree)
                         {
                             var d = new Vector2(x - me.position.x, z - me.position.z).magnitude;
+                            if (d < bestD)
+                            {
+                                bestD = d;
+                                _nearest = new Vector3i(x, y, z);
+                            }
+
                             found.Add(new KeyValuePair<float, string>(d, bv.Block.GetBlockName() + " at " + x + " " + y + " " + z + ", " + d.ToString("0") + " m"));
                             break;
                         }
