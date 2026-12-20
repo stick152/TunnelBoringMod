@@ -6,6 +6,36 @@ namespace TunnelBoringMod
     /// The arithmetic of the gyrocopter's take-off and landing, with no game types so it is unit-tested. Starting numbers from the first take-off log (about 3 s and 30 m of run to
     /// lift off, climbing 2.4 m/s at 6.8 degrees of pitch at 17.7 m/s) and the vehicle XML (the rotor spins at full rpm from 9 m/s); the landing ones are untried guesses to tune.
     /// </summary>
+    /// <summary>Running totals of a power-off glide test: the mean ground speed and sink over the steady part, and the glide ratio (metres on for every metre down).</summary>
+    internal sealed class GlideStats
+    {
+        public float Seconds, SpeedSum, SinkSum;
+
+        public void Reset()
+        {
+            Seconds = SpeedSum = SinkSum = 0f;
+        }
+
+        public void Add(float dt, float groundSpeed, float sink)
+        {
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            Seconds += dt;
+            SpeedSum += groundSpeed * dt;
+            SinkSum += sink * dt;
+        }
+
+        public float MeanSpeed { get { return Seconds > 0f ? SpeedSum / Seconds : 0f; } }
+
+        public float MeanSink { get { return Seconds > 0f ? SinkSum / Seconds : 0f; } }
+
+        /// <summary>Distance along over height lost; 0 when it has not sunk.</summary>
+        public float Ratio { get { return SinkSum > 0.01f ? SpeedSum / SinkSum : 0f; } }
+    }
+
     internal static class GyroMath
     {
         public const float GlideSlope = 0.12f;   // metres of height per metre of distance on the final approach (about 7 degrees)

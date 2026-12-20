@@ -195,7 +195,12 @@ namespace TunnelBoringMod
         public const int TierLanding = 5; // takes off from the ground (after checking the run) and lands on a clear flat strip
 
         // Search: letting down to a low cruise while it looks for a strip it can reach. Emergency: the engine is out (no fuel): a glide to the least damaging place in reach.
-        private enum Mode { Cruise, Search, Landing, Rollout, Emergency, Circuit }
+        private enum Mode { Cruise, Search, Landing, Rollout, Emergency, Circuit, GlideTest }
+
+        // The power-off glide test (tbm gyro glidetest <pitch> [floor]): no thrust, the nose held at a set angle, speed and sink logged; at the floor height the power comes back and it climbs away in Cruise.
+        private static float gtPitch, gtFloor, gtStart, gtNextLog;
+        private static readonly GlideStats gtStats = new GlideStats();
+        private const float GlideSettle = 5f; // seconds of the test thrown away before the average starts: the nose takes a few seconds to get to its angle and the speed to settle
         private static Mode mode;
         private static float searchUntil, nextPlan, glideRatio = 3f, siteScore;
         private static float reached;
@@ -1094,6 +1099,50 @@ namespace TunnelBoringMod
                 return "No strip to land on yet (" + why + "). Letting down to " + GyroMath.SearchHeight.ToString("0") + " m and looking as it goes; the land key again flies on.";
             }
 
+            if (verb == "glidetest")
+            {
+                float gp, gf = 40f;
+                if (p.Count < 3 || !Num(p[2], out gp))
+                {
+                    return "tbm gyro glidetest <nose angle in degrees, -15 to 12> [floor height in metres, default 40]: cuts the power, holds the nose at that angle and logs speed and sink down to the floor height, then the power comes back. Start it from a level flight at least floor + 30 m up (the trees are taller than 15 m, so the default floor is 40).";
+                }
+
+                if (p.Count > 3 && Num(p[3], out var fl))
+                {
+                    gf = Mathf.Clamp(fl, 8f, 80f);
+                }
+
+                gp = Mathf.Clamp(gp, -15f, 12f);
+                if (OnGround(gyro))
+                {
+                    return "Get airborne first.";
+                }
+
+                var here0 = LevelAt(GameManager.Instance.World, gyro.position.x, gyro.position.z);
+                if (gyro.position.y - here0 < gf + 30f)
+                {
+                    return "Too low: start the glide test at least " + (gf + 30f).ToString("0") + " m above the ground (it is " + (gyro.position.y - here0).ToString("0") + " m).";
+                }
+
+                if (!Active)
+                {
+                    hasPoint = false;
+                    Begin(gyro);
+                }
+
+                heading = gyro.transform.eulerAngles.y;
+                led = false;
+                hasPoint = false;
+                gtPitch = gp;
+                gtFloor = gf;
+                gtStart = Time.time;
+                gtNextLog = 0f;
+                gtStats.Reset();
+                mode = Mode.GlideTest;
+                Tbm.Log.Out($"Gyro glide test: begins at {gyro.position.y - here0:0} m up, nose {gp:0.0} degrees, power off, floor {gf:0} m");
+                return "Glide test: power off, nose " + gp.ToString("0.#") + " degrees, back on at " + gf.ToString("0") + " m. Backspace takes the controls.";
+            }
+
             if (verb == "engineout")
             {
                 if (Tier(gyro) < TierLanding)
@@ -1621,6 +1670,36 @@ namespace TunnelBoringMod
                     }
                 }
             }
+            else if (mode == Mode.GlideTest)
+            {
+                // no thrust, the nose held at the test angle (the pitch loop below follows pitchWanted); everything is logged twice a second
+                ground = here;
+                climbWanted = vel.y;
+                pitchWanted = gtPitch;
+                input.moveForward = 0f;
+                input.running = false;
+                var gtT = Time.time - gtStart;
+                if (gtT >= GlideSettle)
+                {
+                    gtStats.Add(dtime, hspeed, -vel.y);
+                }
+
+                if (Time.time >= gtNextLog)
+                {
+                    gtNextLog = Time.time + 0.5f;
+                    Tbm.Log.Out($"Gyro glide test: t {gtT:0.0} agl {height:0.0} groundspeed {hspeed:0.0} airspeed {speed:0.0} sink {-vel.y:0.0} pitch {pitch:0.0}/{gtPitch:0.0}");
+                }
+
+                var gtDone = height < gtFloor ? "reached the floor height" : speed < 4f ? "too slow (rotor losing speed)" : -vel.y > 9f ? "sinking too fast" : gtT > 90f ? "time out" : null;
+                if (gtDone != null)
+                {
+                    Tbm.Log.Out($"Gyro glide test: ended ({gtDone}) after {gtT:0.0} s. Nose {gtPitch:0.0}: from {gtStats.Seconds:0.0} s of steady glide, mean ground speed {gtStats.MeanSpeed:0.0} m/s, mean sink {gtStats.MeanSink:0.00} m/s, glide ratio {gtStats.Ratio:0.0}");
+                    GameManager.ShowTooltip(player, "Glide test ended (" + gtDone + "): nose " + gtPitch.ToString("0.#") + ", " + gtStats.MeanSpeed.ToString("0.0") + " m/s, sink " + gtStats.MeanSink.ToString("0.0") + ", ratio " + gtStats.Ratio.ToString("0.0") + ". Power back on.");
+                    mode = Mode.Cruise;
+                    cruiseTop = -1f;
+                    boost = 0f;
+                }
+            }
             else if (mode == Mode.Emergency)
             {
                 // no thrust (the prop is dead; the rotor spins from the forward speed alone): nose down to hold a safe speed, nose up in the last metres to take the sink off
@@ -1723,7 +1802,7 @@ namespace TunnelBoringMod
             }
             else
             {
-                if (mode == Mode.Circuit || mode == Mode.Landing || ((mode == Mode.Cruise || mode == Mode.Search) && !grounded))
+                if (mode == Mode.Circuit || mode == Mode.Landing || mode == Mode.GlideTest || ((mode == Mode.Cruise || mode == Mode.Search) && !grounded))
                 {
                     // the pitch command moves at a set rate too (4 degrees a second; 10 in the last 4 m, where the flare must be on time)
                     if (!pitchCmdOn)
