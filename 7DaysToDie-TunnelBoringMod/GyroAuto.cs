@@ -205,6 +205,8 @@ namespace TunnelBoringMod
         // settles at 5 m/s airspeed sinking 1.4 m/s (ratio 3.6); it bleeds about 1.5 m/s each second from 9 m/s, and does not stall down to 4.2 m/s.
         // Fly the pattern (tbm gyro pattern [laps]): joins the circuit of the nearest runway (taking off first if parked), and on every landing but the last goes round again without stopping
         // (a touch and go: full power, climb out, rejoin at circuit height). patternJoin is the wait to be high enough to join after a take-off or a touch and go.
+        private static bool takeoffSprint;      // every take-off sprints (the turbo speed) until pattern height: the first take-off ran 5 s at the slow speed (the +4 m rotor margin over flat ground read as a climb demand on the runway)
+        private static float lapFuelStart = -1f, lapFuelBurn; // the fuel fraction when this lap's take-off began, and what the last lap burnt: a touch and go needs fuel for another lap
         private static int patternLaps;
         private static bool patternJoin;
         private static Runway.Approach patternApp; // the runway end in use for the pattern: the one taken off from (or touched down on), so every lap is flown on the same one; Length 0 = none
@@ -750,6 +752,13 @@ namespace TunnelBoringMod
                 var turn = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(c.X - pp.X, c.Z - pp.Z) * Mathf.Rad2Deg, Mathf.Atan2(nn.X - c.X, nn.Z - c.Z) * Mathf.Rad2Deg));
                 var radius = Mathf.Max(lastSpeed, 8f) / (CircuitTurnRate * Mathf.Deg2Rad);
                 capture = Mathf.Clamp(radius * Mathf.Tan(Mathf.Min(turn, 150f) * 0.5f * Mathf.Deg2Rad) + 5f, 25f, 55f);
+                if (c.Leg == CircuitMath.Leg.Final)
+                {
+                    // the turn onto final is flown by the landing at its own, slower rate (20 degrees a second, a radius of 26 m at 9 m/s, not 17), and the heading command lags the nose by about a second and a half:
+                    // started 25 m out it overshot the centre line by 10 m (the 07:37 log, strip cross -19 at the hand-over, +10 at the far side)
+                    var finalRadius = Mathf.Max(lastSpeed, 8f) / (FinalTurnRate * Mathf.Deg2Rad);
+                    capture = Mathf.Clamp(finalRadius * Mathf.Tan(Mathf.Min(turn, 150f) * 0.5f * Mathf.Deg2Rad) + Mathf.Max(lastSpeed, 8f) * 1.5f, 25f, 65f);
+                }
             }
 
             if (dist < capture || passed)
@@ -1082,6 +1091,8 @@ namespace TunnelBoringMod
                 hasPoint = false;
                 heading = flatYaw;
                 Begin(gyro);
+                takeoffSprint = true;
+                lapFuelStart = gyro.vehicle.GetFuelPercent();
                 SetDeparture(GameManager.Instance.World, gyro);
                 return "Taking off: " + agl + " m above the ground, heading " + heading.ToString("0") + " deg. Backspace or P ends it.";
             }
@@ -1431,6 +1442,7 @@ namespace TunnelBoringMod
             returnLand = false;
             patternLaps = 0;
             patternJoin = false;
+            takeoffSprint = false;
             StopReason = why;
             if (turnLookSaved)
             {
@@ -1555,7 +1567,7 @@ namespace TunnelBoringMod
                 {
                     EnterEmergency(player, "Out of fuel");
                 }
-                else if (mode == Mode.Cruise && !lowFuelSaid && v.vehicle.GetFuelPercent() < GyroMath.LowFuel)
+                else if (mode == Mode.Cruise && !lowFuelSaid && patternLaps == 0 && !patternJoin && !takeoffSprint && v.vehicle.GetFuelPercent() < GyroMath.LowFuel)
                 {
                     lowFuelSaid = true;
                     mode = Mode.Search;
@@ -1625,6 +1637,53 @@ namespace TunnelBoringMod
             leadSpeed = hspeed;
             leadHeight = height;
             var grounded = height < 2.5f && speed < 0.5f * v.vehicle.VelocityMaxForward;
+            if (takeoffSprint && (mode != Mode.Cruise || (wasAirborne && departY <= 0f && height > 25f)))
+            {
+                takeoffSprint = false; // pattern height reached (or something else took over)
+            }
+
+            // low fuel on a take-off or in the pattern: on the take-off roll with runway to stop on, abort and stop; otherwise fly the pattern and make it the last landing (not a touch and go, and not
+            // off the runway to look for another place). Cruise alone used to see the warning, so in the circuit it never fired (the 07:53 flight starved on its fifth lap)
+            if (tier >= TierLanding && !lowFuelSaid && (patternLaps > 0 || patternJoin || takeoffSprint) && mode != Mode.Emergency && mode != Mode.Rollout && EntityVehicle.VehicleFuelUsageModifier > 0f && v.vehicle.GetFuelPercent() < GyroMath.LowFuel)
+            {
+                lowFuelSaid = true;
+                patternLaps = Mathf.Min(patternLaps, 1);
+                if (patternApp.Length > 0f)
+                {
+                    var ff = CircuitMath.FrameFor(patternApp.SX, patternApp.SZ, patternApp.SHeading, patternApp.Length, patternApp.FromStart, 1, patternApp.Displace);
+                    var left = patternApp.Length - ((pos.x - ff.OX) * ff.DX + (pos.z - ff.OZ) * ff.DZ);
+                    if (mode == Mode.Cruise && grounded && !wasAirborne && left >= 80f)
+                    {
+                        landX = patternApp.TX;
+                        landZ = patternApp.TZ;
+                        landGround = LevelAt(world, landX, landZ);
+                        runH = patternApp.Heading;
+                        runRoll = patternApp.Roll;
+                        onRunway = true;
+                        circApp = patternApp;
+                        mode = Mode.Rollout;
+                        stillFor = 0f;
+                        patternLaps = 0;
+                        patternJoin = false;
+                        departY = 0f;
+                        takeoffSprint = false;
+                        GameManager.ShowTooltip(player, "Low fuel on the take-off roll: take-off abandoned, " + left.ToString("0") + " m of runway left.");
+                        Tbm.Log.Out($"Gyro low fuel: take-off abandoned on the roll, {left:0} m of runway left, speed {hspeed:0.0}");
+                    }
+                    else
+                    {
+                        patternLaps = 1;
+                        if (mode == Mode.Cruise)
+                        {
+                            patternJoin = true; // a plain take-off joins the pattern of its runway for the landing too
+                        }
+
+                        GameManager.ShowTooltip(player, "Low fuel: flying the pattern for the last landing" + (left < 80f ? " (" + left.ToString("0") + " m of runway left: too little to stop on)." : "."));
+                        Tbm.Log.Out($"Gyro low fuel: flying the pattern for the last landing, {left:0} m of runway left, {height:0.0} m up");
+                    }
+                }
+            }
+
             // down on the ground after flying, but not landing on purpose (a tree strike, a bounce): the engine off and the brake on, not flying on or turning back for the strip (a log
             // had it driving through the trees at 8 m/s trying to climb out)
             if (height > 8f)
@@ -1760,7 +1819,7 @@ namespace TunnelBoringMod
 
                 input.moveForward = 1f;
                 // fast climbs 4 m/s at best, a gradient of 0.23 at 17 m/s: when something ahead needs a steeper one it slows to the 9 m/s speed (a gradient of 0.44)
-                input.running = !led && mode == Mode.Cruise && v.vehicle.CanTurbo && needGrad < 0.17f; // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
+                input.running = v.vehicle.CanTurbo && mode == Mode.Cruise && ((takeoffSprint && (grounded || needGrad < 0.23f)) || (!led && needGrad < 0.17f)); // a survey flies at the slow speed, and so does a search (it is looking for a place to land). true for the gyrocopter (only the pedals of a minibike switch it off): the vanilla turbo speed cap of 15 m/s, and a speed mod adds to that
             }
             else if (mode == Mode.Circuit)
             {
@@ -1896,6 +1955,15 @@ namespace TunnelBoringMod
                     }
                 }
 
+                var fuelNow = v.vehicle.GetFuelPercent();
+                var burn = lapFuelStart >= 0f ? Mathf.Max(lapFuelStart - fuelNow, 0f) : 0.1f; // what the lap just flown burnt (10 per cent if not known)
+                if (height < 1.5f && patternLaps > 1 && onRunway && fuelNow - 1.3f * burn < GyroMath.LowFuel * 0.6f)
+                {
+                    Tbm.Log.Out($"Gyro pattern: fuel {fuelNow * 100f:0}%, the last lap burnt {burn * 100f:0}%: not enough for another lap, this is the last landing");
+                    GameManager.ShowTooltip(player, "Low fuel for another lap: landing for good.");
+                    patternLaps = 0;
+                }
+
                 if (height < 1.5f && patternLaps > 1 && onRunway)
                 {
                     // touch and go: the wheels are down, full power and away, rejoining the circuit at height
@@ -1912,6 +1980,9 @@ namespace TunnelBoringMod
                     SetDeparture(world, v);
                     patternApp = circApp;
                     patternJoin = true;
+                    takeoffSprint = true;
+                    lapFuelBurn = burn;
+                    lapFuelStart = fuelNow;
                     GameManager.ShowTooltip(player, "Touch and go: " + patternLaps + " landing" + (patternLaps > 1 ? "s" : "") + " left.");
                 }
                 else if (height < 1.5f)
