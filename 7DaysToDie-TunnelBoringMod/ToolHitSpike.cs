@@ -13,6 +13,8 @@ namespace TunnelBoringMod
     {
         public static bool On;
         public static int Count;
+        /// <summary>What a hit inside a stake box does: log only, block (skip the game's hit), credit (count it, then block) or pass (count it, let it through).</summary>
+        public static string Mode = "log";
 
         public static string Command(List<string> p)
         {
@@ -21,6 +23,18 @@ namespace TunnelBoringMod
             {
                 On = arg == "on";
                 Count = 0;
+            }
+
+            if (arg == "mode" && p.Count > 2)
+            {
+                var m = p[2].ToLowerInvariant();
+                if (m == "log" || m == "block" || m == "credit" || m == "pass")
+                {
+                    Mode = m;
+                    On = true;
+                }
+
+                return "Inside-box mode: " + Mode + ". Credits: " + string.Join(", ", System.Linq.Enumerable.Select(StakeBoxes.Credit, kv => "box " + kv.Key + "=" + kv.Value));
             }
 
             var cm = SingletonMonoBehaviour<ConnectionManager>.Instance;
@@ -274,15 +288,36 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(ItemActionAttack), "Hit")]
     internal static class ToolHitPatch
     {
-        private static void Prefix(WorldRayHitInfo hitInfo, int _attackerEntityId, float _blockDamage, ref string __state)
+        private static bool Prefix(WorldRayHitInfo hitInfo, int _attackerEntityId, float _blockDamage, ref string __state)
         {
             __state = null;
             if (!ToolHitSpike.On || hitInfo == null || hitInfo.tag == null || !GameUtils.IsBlockOrTerrain(hitInfo.tag))
             {
-                return;
+                return true;
             }
 
-            __state = ToolHitSpike.Describe(hitInfo, _attackerEntityId) + ", damage asked " + _blockDamage.ToString("0.0");
+            var pos = hitInfo.hit.blockPos;
+            var box = StakeBoxes.Inside(new Vector3(pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.5f));
+            var text = ToolHitSpike.Describe(hitInfo, _attackerEntityId) + ", damage asked " + _blockDamage.ToString("0.0") + (box >= 0 ? ", INSIDE box " + box + " mode " + ToolHitSpike.Mode : ", outside boxes");
+            if (box >= 0 && (ToolHitSpike.Mode == "block" || ToolHitSpike.Mode == "credit" || ToolHitSpike.Mode == "pass"))
+            {
+                int n;
+                StakeBoxes.Credit.TryGetValue(box, out n);
+                if (ToolHitSpike.Mode != "block")
+                {
+                    StakeBoxes.Credit[box] = n + 1;
+                }
+
+                if (ToolHitSpike.Mode != "pass")
+                {
+                    ToolHitSpike.Count++;
+                    Tbm.Log.Out("hit: " + text + " -> BLOCKED by patch");
+                    return false;
+                }
+            }
+
+            __state = text;
+            return true;
         }
 
         private static void Postfix(string __state, ItemActionAttack.AttackHitInfo _attackDetails)

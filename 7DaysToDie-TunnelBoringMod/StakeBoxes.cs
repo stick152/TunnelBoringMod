@@ -136,6 +136,25 @@ namespace TunnelBoringMod
             return "tbm stake box [length width] | grid n | height h | level y|here|off | state 0..3 | clear | stats. " + Boxes.Count + " boxes.";
         }
 
+        /// <summary>Hits credited per box by the intercept test (box index to count).</summary>
+        public static readonly Dictionary<int, int> Credit = new Dictionary<int, int>();
+
+        /// <summary>Index of the first box whose footprint holds this world position (horizontal test only), or -1.</summary>
+        public static int Inside(Vector3 world)
+        {
+            for (var i = 0; i < Boxes.Count; i++)
+            {
+                var b = Boxes[i];
+                var d = Quaternion.Inverse(Quaternion.Euler(0f, b.Yaw, 0f)) * (world - b.Center);
+                if (Mathf.Abs(d.x) <= b.Width * 0.5f && Mathf.Abs(d.z) <= b.Length * 0.5f)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
         private static Vector3 Flat(Vector3 v)
         {
             v.y = 0f;

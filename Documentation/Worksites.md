@@ -128,3 +128,11 @@ Reference: Medieval Dynasty and similar survival games. A translucent preview of
 
 ## Open test: intercepting tool hits inside a staked area (user, 2026-12-20)
 Spike b only logged hits. Still to prove: that our `ItemActionAttack.Hit` patch can **intercept** a hit that lands inside a stake box, not just read it. Questions: does a Prefix that returns false stop the block or terrain damage cleanly (no half-applied damage, no stuck swing animation, no tool wear)? Can we instead let the hit through but redirect it, scaling the damage, or turn it into work-meter progress for the box's current stage (right tool class for the stage, melee only, filtered by the box footprint and height)? Does the same work for terrain hits (`T_Mesh`, terrain density changes) and for blocks and trees, on the swinging client and on a dedicated server (the hit runs on the client, `DamageBlock` then goes to the server, so the server needs its own check)? Test plan: reuse `tbm stake box` and `tbm hit on`, add a switch that makes hits inside a box log "inside box N", then try (1) block the hit, (2) credit progress and block, (3) let it through; check the result by swinging at terrain, a tree and a placed block inside and outside the box, with the shovel, pick, axe and hammer.
+
+### Result of the open test (2026-12-20, single player, steel axe on dirt terrain)
+- The `ItemActionAttack.Hit` prefix can tell a hit is inside a box (footprint test on the hit block position) and can act on it. `tbm hit mode log|block|credit|pass` was tried with 2 swings each, all inside the box:
+  - log: the game's hit ran as normal (the damage counter cycles, as before).
+  - block: the prefix returned false, the log shows "BLOCKED by patch", the game's hit did not run.
+  - credit: counted and blocked. pass: counted and let through. The per-box counter read 8 (4 credit + 4 pass), 0 for block.
+- Hits outside a box were not re-checked in this run (the first run's two outside swings hit clay, not logged by this build).
+- Not verified: the terrain/block really stayed untouched when blocked (read from the log only, not looked at); trees, placed blocks, pick, shovel, hammer (hammer repair is `ItemActionRepair`, a separate path); a dedicated server or a remote client (here the game is its own server, so the hook ran "server"); the vertical limit of a box (the test is horizontal only).
