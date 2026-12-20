@@ -199,7 +199,8 @@ namespace TunnelBoringMod
             var flownHere = PlanActions.FlyingFor(ProjectRecords.ActivePlan);
             if (btnSurveyAgain != null)
             {
-                btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : "SURVEY AGAIN";
+                var plan = ProjectRecords.ActivePlan;
+                btnSurveyAgain.Text = flownHere ? "CANCEL SURVEY" : plan != null && !Survey.HasFor(plan) ? "SURVEY" : "SURVEY AGAIN";
             }
 
         }
@@ -353,7 +354,7 @@ namespace TunnelBoringMod
         /// <summary>The plans that have a survey (on file, or the one in memory).</summary>
         private static List<Plan> SurveyedPlans()
         {
-            return ProjectRecords.Plans.FindAll(p => Survey.HasFor(p) || SurveyFlight.Flying && Survey.PlanId == p.Id);
+            return ProjectRecords.Plans.FindAll(p => Survey.HasFor(p) || SurveyFlight.Flying && Survey.PlanId == p.Id || p == ProjectRecords.ActivePlan); // the plan chosen is listed even before its first survey
         }
 
         /// <summary>The rows of the Surveys app: one per surveyed plan, with how deep it is, how many columns and how old.</summary>
@@ -365,7 +366,7 @@ namespace TunnelBoringMod
                 ulong time;
                 var info = Survey.Summary(p, out tier, out columns, out time)
                     ? (tier >= 2 ? "deep" : "basic") + ", " + columns + " columns" + (time > 0 ? ", day " + GameUtils.WorldTimeToDays(time) : "")
-                    : "being read";
+                    : SurveyFlight.Flying && Survey.PlanId == p.Id ? "being read" : "not surveyed yet";
                 return new RowList.Row { Text = "[ffc828]" + (string.IsNullOrEmpty(p.Name) ? p.Id : p.Name) + "[-]\n" + info, Progress = -1f };
             });
         }
