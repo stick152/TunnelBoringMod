@@ -108,3 +108,11 @@ Reference: Medieval Dynasty and similar survival games. A translucent preview of
 - Not verified: the owner-perk effect, fuel and wear ticking, audibility, a dedicated server.
 - **User play-test of the saw spike (2026-12-20):** the chainsaw was audible, but it **kept running after the tree was felled**. `chainsaw_fire_start` is a looped sequence (start, loop, end), so whatever plays it must also stop it (`Audio.Manager.BroadcastStop(entityId, "chainsaw_fire_start")`, or hold a `Handle`), once per cut and when the drone is shut down, unloaded or killed. A drone's saw therefore has a start/stop pair tied to its cut state.
 - **Heat:** the user's sandbox has the heat map off, to be turned on for the test. Source of truth: `AIDirector.cs` ~195 (`NotifyActivity`, gated by `ZombieHordeMeter`, `IsSpawnEnemies`, `HeatMapSensitivityModifier`, not during a blood moon) and ~233 (sound noise `heatMapStrength` feeds `NotifyActivity(Sound, pos, strength*volume, 240 s)`). Next: a console reader for the chunk heat (`AIDirectorChunkData` / `AIDirectorChunkEventComponent`) so heat before and after a cut can be measured. Wear is measured once a drone holds the saw.
+
+### Spike c: several drones at once (2026-12-20, sandbox, single player; `tbm drone max 8`, `tbm fleetspike spawn|status`)
+- The sandbox already had 3 drones. `tbm fleetspike spawn 9` (same fields as `ItemActionSpawnTurret`) added 5 more, then `EntityDrone.IsValidForLocalPlayer` (our `DroneLimitPatch`) refused at the limit of 8, so the limit patch works for 8.
+- All 8 were loaded and listed as the owner's. After teleporting 100 m away (no walking), all 8 were within 3 to 5 m of the player 12 s later (the game's follow and the 32 m rule bring them along).
+- After `saveworld`, closing and reloading the save: all 8 were back, same ids, within 5 m.
+- Oddity: two new drones came out at 300 health, two at 480, the older ones at 600. Not looked into (probably the item's quality/damage on the spawned copy).
+- Their reported state was `Idle` for all of them, not Follow; not looked into either.
+- Not tested: drones left behind in unloaded chunks (`dronesUnloaded`), whether they work or load chunks there, a dedicated server, the cost of 8 flying drones on frame time.
