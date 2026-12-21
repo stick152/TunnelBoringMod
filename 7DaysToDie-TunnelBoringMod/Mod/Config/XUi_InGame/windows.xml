@@ -335,7 +335,22 @@
 		<window name="windowTbmDrones" width="720" height="544" pos="-360, 272" controller="TunnelBoringMod.TbmDrones, TunnelBoringMod" anchor="Center" depth="16" cursor_area="true">
 			<tbmLaptopChrome settings="true" />
 			<rect name="body" pos="0,-46" height="498" depth="1" visible="{tbmwin}">
-				<rect name="grpDrone" depth="3" pos="24,-24" width="672" height="448" visible="{tbmpage}">
+				<tbmTab pos="24,0" depth="4" width="130" height="24" id="btnDrTab0" caption="DRONES" fs="15" on="{tbmlt0}" />
+				<tbmTab pos="158,0" depth="4" width="150" height="24" id="btnDrTab1" caption="LUMBERJACK" fs="15" on="{tbmlt1}" />
+				<rect name="grpLumber" depth="3" pos="24,-30" width="672" height="440" visible="{tbmlumpage}">
+					<tbmSection pos="0,0" title="BASE CRATE" fs="16" tw="672" />
+					<simplebutton name="btnLumBase" depth="4" pos="0,-30" width="300" height="34" caption="SET BASE: NEAREST CRATE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" />
+					<tbmSection pos="0,-84" title="JOB" fs="16" tw="672" />
+					<label depth="4" pos="0,-114" width="170" height="28" font_size="19" text="Radius" />
+					<combobox depth="4" name="cbxLumRadius" pos="176,-113" width="460" height="28" type="ComboBoxInt" value_min="25" value_max="1000" value_increment="25" value_wrap="false" />
+					<label depth="4" pos="0,-146" width="170" height="28" font_size="19" text="Drones" />
+					<combobox depth="4" name="cbxLumDrones" pos="176,-145" width="460" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
+					<simplebutton name="btnLumStart" depth="4" pos="0,-186" width="200" height="40" caption="START" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" disabledcolor="128,96,24,255" disabled_font_color="79,62,23,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnLumStop" depth="4" pos="210,-186" width="200" height="40" caption="STOP" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" disabledcolor="102,36,30,255" disabled_font_color="171,134,125,255" bordercolor="0,0,0,255" />
+					<tbmSection pos="0,-246" title="LUMBERJACKS" fs="16" tw="672" />
+					<label depth="4" pos="0,-276" width="672" height="160" font_size="17" pivot="topleft" text="{tbmlumstat}" />
+				</rect>
+				<rect name="grpDrone" depth="3" pos="24,-24" width="672" height="448" visible="{tbmdrpage}">
 					<simplebutton name="btnPickPrev" depth="4" pos="0,0" width="40" height="36" caption="&lt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 					<label depth="4" pos="46,-4" width="392" height="30" font_size="19" text="{tbmpicker}" />
 					<simplebutton name="btnPickNext" depth="4" pos="444,0" width="40" height="36" caption="&gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />

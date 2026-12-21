@@ -29,6 +29,8 @@ namespace TunnelBoringMod
             host.Setting("cbxFollow", v => (v / 10f).ToString("0.0") + " m", () => Mathf.RoundToInt(DroneCam.FollowDistance * 10f), v => DroneCam.FollowDistance = v / 10f);
             host.Setting("cbxTenderFull", v => "when the carrier's storage is " + v + "% full", () => Tender.FullPercent, v => Tender.FullPercent = v);
             host.Setting("cbxTenderKeep", v => "keeps " + v + " of each lining stone in the carrier", () => Tender.Reserve, v => Tender.Reserve = v);
+            host.Setting("cbxLumRadius", v => v + " m round where you stand", () => Lumber.Radius, v => Lumber.Radius = v);
+            host.Setting("cbxLumDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Lumber.Drones, v => Lumber.Drones = v);
             host.Setting("cbxMaxDrones", v => v + (v == 1 ? " drone (as the game)" : " drones") + " at most", () => Fleet.MaxDrones, v => Fleet.MaxDrones = v);
             host.Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
             btnDroneView = (XUiC_SimpleButton)host.Controller.GetChildById("btnDroneView");
@@ -52,6 +54,11 @@ namespace TunnelBoringMod
             host.Press("btnMapOff", () => DroneCam.ShowMap = false);
             host.Press("btnCamEye", () => DroneCam.ThirdPerson = false);
             host.Press("btnCamChase", () => DroneCam.ThirdPerson = true);
+            host.Press("btnDrTab0", () => tab = 0);
+            host.Press("btnDrTab1", () => tab = 1);
+            host.Press("btnLumBase", () => host.Say(Lumber.SetBaseNear(host.Player)));
+            host.Press("btnLumStart", () => host.Say(Lumber.Start(host.Player, Lumber.Radius, Mathf.Min(Lumber.Drones, Fleet.MaxDrones)) ?? "Lumberjack drones are out."));
+            host.Press("btnLumStop", () => { Fleet.StopAll<LumberJob>("stopped"); host.Say("Lumberjacks stopped."); });
             host.Press("btnPickPrev", () => Step(-1));
             host.Press("btnPickNext", () => Step(1));
             host.Press("btnPickAuto", () => { Fleet.Selected = 0; Refeed(); });
@@ -92,6 +99,9 @@ namespace TunnelBoringMod
             fleetRows.Refresh();
         }
 
+        private int tab;                 // 0 = drones, 1 = lumberjack
+        private string lumSig = "";
+        private float lumAt;
         private RowList fleetRows;
         private int rowSel = -1;
         private float rowsAt;
@@ -195,6 +205,8 @@ namespace TunnelBoringMod
             DroneCam.ViewChunks = 5;
             DroneLane.Clearance = 50f;
             Fleet.MaxDrones = 3;
+            Lumber.Radius = 100;
+            Lumber.Drones = 2;
             Tender.FullPercent = 50;
             Tender.Reserve = 1500;
             var h = host as AppWindowHost;
@@ -306,6 +318,17 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (tab == 1 && Time.unscaledTime >= lumAt)
+            {
+                lumAt = Time.unscaledTime + 1f;
+                var ls = LumberText();
+                if (ls != lumSig)
+                {
+                    lumSig = ls;
+                    host.RefreshBindings();
+                }
+            }
+
             DroneCam.LaptopShows(); // the laptop is open: the floating drone window keeps out of the way on every page
 
             if (LaptopWindows.Open[TbmApps.Drones.Index] && !LaptopWindows.Settings[TbmApps.Drones.Index])
@@ -359,6 +382,21 @@ namespace TunnelBoringMod
                 case "tbmchase":
                     value = DroneCam.ThirdPerson ? "true" : "false";
                     return true;
+                case "tbmdrpage":
+                    value = PageIs(0) ? "true" : "false";
+                    return true;
+                case "tbmlumpage":
+                    value = PageIs(1) ? "true" : "false";
+                    return true;
+                case "tbmlt0":
+                    value = tab == 0 ? "true" : "false";
+                    return true;
+                case "tbmlt1":
+                    value = tab == 1 ? "true" : "false";
+                    return true;
+                case "tbmlumstat":
+                    value = LumberText();
+                    return true;
                 case "tbmsurveying":
                     value = SurveyFlight.Flying ? "true" : "false";
                     return true;
@@ -398,6 +436,45 @@ namespace TunnelBoringMod
             }
 
             return Tender.Active ? "JOB  [ffc828]tender run[-]" : "JOB  idle";
+        }
+
+        private bool PageIs(int which)
+        {
+            var i = TbmApps.Drones.Index;
+            return tab == which && LaptopWindows.Open[i] && !LaptopWindows.Settings[i];
+        }
+
+        /// <summary>The Lumberjack tab: the base crate, then what each lumberjack drone is doing.</summary>
+        private string LumberText()
+        {
+            var s = new StringBuilder();
+            if (Lumber.HasBase)
+            {
+                s.Append("Base crate at " + Lumber.BaseCrate.x + ", " + Lumber.BaseCrate.y + ", " + Lumber.BaseCrate.z + ": " + Lumber.InBase("ammoGasCan") + " gas cans, " + Lumber.InBase("resourceWood") + " wood.\n");
+            }
+            else
+            {
+                s.Append("No base crate yet. Stand next to a storage crate and press SET BASE. Drones unload wood there and take gas cans from it.\n");
+            }
+
+            var me = host != null ? host.Player : null;
+            var any = false;
+            foreach (var j in Fleet.Jobs())
+            {
+                if (j is LumberJob && !j.Finished && j.Drone != null)
+                {
+                    any = true;
+                    s.Append("Drone " + j.Drone.entityId + ": " + j.Status + "\n");
+                }
+            }
+
+            if (!any)
+            {
+                s.Append("No lumberjack is out. Free drones: " + (me != null ? SurveySwarm.FreeDrones(me).Count : 0) + ".\n");
+            }
+
+            s.Append("Trees marked as obstructions (runway or road markers on) are cut first.");
+            return s.ToString();
         }
 
         private string DronesText()

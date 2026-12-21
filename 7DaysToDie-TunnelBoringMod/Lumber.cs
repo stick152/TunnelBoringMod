@@ -18,6 +18,71 @@ namespace TunnelBoringMod
         /// <summary>Metres a drone flies above the highest top on its way (trees counted to the top of their model).</summary>
         public static float Clearance = 12f;
 
+        /// <summary>The panel's radius (metres round the player) and drone count for a job; saved with the global settings.</summary>
+        public static int Radius = 100;
+        public static int Drones = 2;
+
+        /// <summary>The nearest storage crate within 8 m of the player becomes the base (the panel's way: a laptop is open, so nothing is aimed at).</summary>
+        public static string SetBaseNear(EntityPlayerLocal who)
+        {
+            if (who == null)
+            {
+                return "No player.";
+            }
+
+            var world = GameManager.Instance.World;
+            var at = new Vector3i(Mathf.FloorToInt(who.position.x), Mathf.FloorToInt(who.position.y), Mathf.FloorToInt(who.position.z));
+            var best = Vector3i.zero;
+            var bestD = float.MaxValue;
+            for (var x = -8; x <= 8; x++)
+            {
+                for (var y = -4; y <= 6; y++)
+                {
+                    for (var z = -8; z <= 8; z++)
+                    {
+                        var p = new Vector3i(at.x + x, at.y + y, at.z + z);
+                        var d = x * x + y * y + z * z;
+                        if (d < bestD && d <= 64 && Tender.StorageAt(world, p) != null)
+                        {
+                            bestD = d;
+                            best = p;
+                        }
+                    }
+                }
+            }
+
+            if (bestD == float.MaxValue)
+            {
+                return "No storage crate within 8 m. Stand next to the one the drones should unload into.";
+            }
+
+            baseCrate = best;
+            hasBase = true;
+            return "Base crate set at " + best + ".";
+        }
+
+        /// <summary>How many of an item the base crate holds (0 with no base).</summary>
+        public static int InBase(string item)
+        {
+            var storage = hasBase ? Tender.StorageAt(GameManager.Instance.World, baseCrate) : null;
+            if (storage == null)
+            {
+                return 0;
+            }
+
+            var n = 0;
+            var g = storage.ItemGrid;
+            for (var i = 0; i < g.Length; i++)
+            {
+                if (!g[i].IsEmpty() && g[i].itemValue.ItemClass != null && g[i].itemValue.ItemClass.GetItemName() == item)
+                {
+                    n += g[i].count;
+                }
+            }
+
+            return n;
+        }
+
         /// <summary>A test aid: the drone counts as full at this much wood (0: when its storage has no room).</summary>
         public static int CarryLimit;
 

@@ -50,6 +50,8 @@ namespace TunnelBoringMod
             f.Add("surveyCost", () => Survey.Charge, v => Survey.Charge = v);
             f.Add("surveyPattern", () => Survey.Pattern, v => Survey.Pattern = Math.Max(0, Math.Min(v, 2)));
             f.Add("surveyDrones", () => Survey.SwarmDrones, v => Survey.SwarmDrones = Math.Max(0, Math.Min(v, 8)));
+            f.Add("lumberRadius", () => Lumber.Radius, v => Lumber.Radius = Math.Max(25, Math.Min(v, 1000)));
+            f.Add("lumberDrones", () => Lumber.Drones, v => Lumber.Drones = Math.Max(1, Math.Min(v, 8)));
             f.Add("surveyLanes", () => Survey.SideLanes, v => Survey.SideLanes = Math.Max(1, Math.Min(v, 4)));
             f.Add("ambushSeismic", () => SurveyAmbush.SeismicPercent, v => SurveyAmbush.SeismicPercent = Math.Max(0, Math.Min(v, 100)));
             f.Add("ambushGpr", () => SurveyAmbush.GprPercent, v => SurveyAmbush.GprPercent = Math.Max(0, Math.Min(v, 100)));
