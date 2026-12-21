@@ -1390,16 +1390,35 @@ namespace TunnelBoringMod
             Tbm.Log.Out($"terminal map menu: plan {(plan != null ? plan.Name : "-")}, carrier {(carrier != null ? carrier.entityId.ToString() : "-")}, reach {reach:0.0}");
 
             var me = world.GetPrimaryPlayer() as EntityPlayerLocal;
-            var drone = me != null ? Fleet.Drone(me) : null;
-            if (drone != null && Vector2.Distance(new Vector2(drone.position.x, drone.position.z), at) > DronePx * scale)
+            // the drone under the cursor, whichever it is (not only the picked or nearest one): loaded ones first, else one not loaded (last known position)
+            EntityDrone drone = null;
+            EntityCreationData farDrone = null;
+            var droneD = DronePx * scale;
+            if (me != null)
             {
-                drone = null;
-            }
+                foreach (var fl in Fleet.List(me))
+                {
+                    var de = fl.Entity as EntityDrone;
+                    var dd0 = de != null ? Vector2.Distance(new Vector2(de.position.x, de.position.z), at) : float.MaxValue;
+                    if (dd0 <= droneD)
+                    {
+                        droneD = dd0;
+                        drone = de;
+                    }
+                }
 
-            var farDrone = drone == null ? DroneLane.Unloaded(me) : null; // a drone not loaded: its last known position
-            if (farDrone != null && Vector2.Distance(new Vector2(farDrone.pos.x, farDrone.pos.z), at) > DronePx * scale)
-            {
-                farDrone = null;
+                if (drone == null)
+                {
+                    foreach (var u in DroneLane.UnloadedAll(me))
+                    {
+                        var dd1 = Vector2.Distance(new Vector2(u.pos.x, u.pos.z), at);
+                        if (dd1 <= droneD)
+                        {
+                            droneD = dd1;
+                            farDrone = u;
+                        }
+                    }
+                }
             }
 
             var shaftHit = false;
@@ -1483,10 +1502,24 @@ namespace TunnelBoringMod
             var block = Aim(default(Vector3i));
             var target = plan ?? line;
             // a carrier parked on a plan point: both sets of rows are offered (the plan's first), so neither hides the other
-            var planRows = plan != null || line != null && carrier == null && drone == null && !shaftHit && digger == null;
+            var planRows = plan != null || line != null && carrier == null && !shaftHit && digger == null;
             var siteAt = SiteIndexAt(at);
             var areaCorner = -1;
             var areaHit = plan == null && line == null ? AreaAt(at, reach, out areaCorner) : null; // a survey area under the cursor (its own rows, when no plan point or line is)
+            // the drone under the cursor comes first: zones (plans, survey areas) under it only add their rows below
+            if (drone != null)
+            {
+                var d0 = drone;
+                AddItem("Drone " + d0.entityId + ": open Drones", () => { Fleet.Selected = d0.entityId; LaptopWindows.Show(TbmApps.Drones.Index); });
+                AddItem("Centre the map on it", () => CenterOn(d0.position.x, d0.position.z, scale * H * 0.9f));
+            }
+            else if (farDrone != null)
+            {
+                var f0 = farDrone;
+                AddItem(FarLook.Pending(f0.id) ? "Drone " + f0.id + ": loading..." : "Drone " + f0.id + ": not loaded, load it", () => FarLook.Request(f0.id, f0.pos));
+                AddItem("Centre the map on it", () => CenterOn(f0.pos.x, f0.pos.z, scale * H * 0.9f));
+            }
+
             if (siteAt >= 0)
             {
                 // a site of the selected plan's search is under the cursor: its rows stand alone (the plan's own menu is back once the sites are hidden)
@@ -1799,17 +1832,9 @@ namespace TunnelBoringMod
             {
                 // the plan's (or the survey area's) rows are all there is
             }
-            else if (drone != null)
+            else if (drone != null || farDrone != null)
             {
-                var d = drone;
-                AddItem("Your drone: open Drones", () => LaptopWindows.Show(TbmApps.Drones.Index));
-                AddItem("Centre the map on it", () => CenterOn(d.position.x, d.position.z, scale * H * 0.9f));
-            }
-            else if (farDrone != null)
-            {
-                var f = farDrone;
-                AddItem(FarLook.Pending(f.id) ? "Your drone: loading..." : "Your drone: not loaded, load it", () => FarLook.Request(f.id, f.pos));
-                AddItem("Centre the map on it", () => CenterOn(f.pos.x, f.pos.z, scale * H * 0.9f));
+                // the drone's rows are already in, first
             }
             else if (strip.HasValue)
             {
