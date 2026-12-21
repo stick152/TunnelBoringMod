@@ -297,7 +297,7 @@ namespace TunnelBoringMod
             Survey.Chunks(plan, tier, out chunks, out missing);
             var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
             var swarm = local != null && SurveySwarm.Wanted(local);
-            var failed = local == null ? "Only the player at the map can fly a survey." : swarm ? SurveySwarm.Start(local, plan, tier, 0) : SurveyFlight.Start(local, plan, tier);
+            var failed = local == null ? "Only the player at the map can fly a survey." : swarm ? SurveySwarm.Start(local, plan, tier, Survey.SwarmDrones) : SurveyFlight.Start(local, plan, tier);
             var gates = failed == null && SurveyFlight.Gyro && local != null && !plan.IsRunway ? GateMarkers.ForSurvey(local, plan) : null;
             GameManager.ShowTooltip(player, failed ?? (swarm ? SurveySwarm.Reading + " of your drones are surveying " + plan.Name + "." : "Surveying " + plan.Name + " from the air.") + carryOn + cost + " Backspace cancels." + (gates != null ? " " + gates : ""));
             return;

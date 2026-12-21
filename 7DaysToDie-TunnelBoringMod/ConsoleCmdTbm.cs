@@ -463,6 +463,44 @@ namespace TunnelBoringMod
 
                         Say("The drones cruise " + DroneLane.Clearance.ToString("0") + " m above the highest ground and building ahead. Usage: tbm drone altitude <10 to 150>");
                     }
+                    else if (verb == "owned")
+                    {
+                        // tbm drone owned: every drone the game counts as yours, loaded or not, with the last place it was seen (an unloaded one comes back when you go there)
+                        var ownerNow = GameManager.Instance.World.GetPrimaryPlayer();
+                        var lines = new System.Text.StringBuilder();
+                        if (_params.Count > 2 && _params[2].ToLowerInvariant() == "prune")
+                        {
+                            // forget the drones that are gone: not loaded although the chunk of their last known place is (they were lost with a forced close); they count against the limit
+                            var gone = new List<OwnedEntityData>();
+                            foreach (var o in ownerNow.ownedEntities)
+                            {
+                                if (o.ClassId == EntityClass.junkDroneClass && GameManager.Instance.World.GetEntity(o.Id) == null && o.hasLastKnownPosition && GameManager.Instance.World.GetChunkFromWorldPos(new Vector3i(o.LastKnownPosition)) != null)
+                                {
+                                    gone.Add(o);
+                                }
+                            }
+
+                            foreach (var o in gone)
+                            {
+                                ownerNow.RemoveOwnedEntity(o);
+                            }
+
+                            lines.Append("\n  forgot " + gone.Count + " drones that are gone.");
+                        }
+
+                        foreach (var o in ownerNow.ownedEntities)
+                        {
+                            if (o.ClassId != EntityClass.junkDroneClass)
+                            {
+                                continue;
+                            }
+
+                            var live = GameManager.Instance.World.GetEntity(o.Id) as EntityDrone;
+                            lines.Append("\n  drone " + o.Id + (live != null ? " loaded at " + live.position.ToString("0") : o.hasLastKnownPosition ? " not loaded, last seen " + o.LastKnownPosition.ToString("0") : " not loaded, position unknown"));
+                        }
+
+                        Say("Drones you own:" + lines);
+                    }
                     else if (verb == "home")
                     {
                         Say(DroneLane.Home(flyer));
@@ -630,6 +668,17 @@ namespace TunnelBoringMod
                             PlanActions.RunSurvey(pressUi.xui);
                             Say("Pressed SURVEY (tbm drone jobs shows the drones).");
                         }
+                    }
+                    else if (what2 == "drones")
+                    {
+                        // tbm survey drones [0-8]: how many drones one survey uses (0: every free one), the Surveys app's "Survey drones" setting
+                        int swarmN;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out swarmN))
+                        {
+                            Survey.SwarmDrones = Mathf.Clamp(swarmN, 0, 8);
+                        }
+
+                        Say("A survey uses " + (Survey.SwarmDrones == 0 ? "every free drone" : "up to " + Survey.SwarmDrones + " drones") + ".");
                     }
                     else if (what2 == "swarm" && _params.Count > 2)
                     {

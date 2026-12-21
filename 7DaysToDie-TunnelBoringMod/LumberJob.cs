@@ -246,7 +246,7 @@ namespace TunnelBoringMod
             if (Time.time >= nextLog)
             {
                 nextLog = Time.time + 5f;
-                Tbm.Log.Out($"Lumber: drone {Drone.entityId} {Status}, carrying {Carrying()}, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), state {Drone.GetState()}, sentry point {Drone.SentryPos} ({(Drone.SentryPos - pos).magnitude:0.0} m away), speed {Drone.motion.magnitude:0.0}, avoid '{avoid.Mode}' stuck {avoid.StuckFor:0}");
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} frame {Time.frameCount} {Status}, carrying {Carrying()}, height {pos.y:0} (ground {world.GetHeightAt(pos.x, pos.z):0}), state {Drone.GetState()}, sentry point {Drone.SentryPos} ({(Drone.SentryPos - pos).magnitude:0.0} m away), speed {Drone.motion.magnitude:0.0}, avoid '{avoid.Mode}' stuck {avoid.StuckFor:0}");
             }
         }
 
@@ -292,9 +292,16 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var found = Lumber.FindTree(world, centre, radius, pos);
+            bool sweeping;
+            var found = Lumber.FindTree(world, centre, radius, pos, out sweeping);
             if (found == Vector3i.zero)
             {
+                if (sweeping)
+                {
+                    nextSeek = Time.time + 0.5f;
+                    return; // the first sweep of the area is still under way: not the same as no trees
+                }
+
                 if (Carrying() > 0 && Lumber.HasBase)
                 {
                     finishing = true;
@@ -302,6 +309,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} finds no tree to cut and nothing to carry");
                 Stop("done");
                 return;
             }
@@ -536,6 +544,7 @@ namespace TunnelBoringMod
 
             if (finishing)
             {
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} finds no tree to cut and nothing to carry");
                 Stop("done");
                 return;
             }

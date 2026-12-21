@@ -198,40 +198,168 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// The nearest standing tree (to <paramref name="from"/>) within the radius of the centre that nobody has claimed: the trees marked as obstructions (the runway and site markers) first, whatever
-        /// their distance from the drone, the rest only when none of those is left. Returns the position of its parent block, or zero.
+        /// The trees of one job area, found by a sweep spread over many frames and shared by every drone working that area (each drone used to scan the whole circle itself, every second: 8 drones over a
+        /// 1000 m area took the frame rate to about 3). The sweep restarts every <see cref="Resweep"/> seconds, which also picks up chunks that have loaded since; a felled tree is dropped when a drone finds it gone.
         /// </summary>
-        public static Vector3i FindTree(World world, Vector3 centre, float radius, Vector3 from)
+        private sealed class TreeIndex
+        {
+            public Vector3 Centre;
+            public float Radius;
+            public List<Vector3i> Trees = new List<Vector3i>();
+            public HashSet<Vector3i> Seen = new HashSet<Vector3i>();
+            public List<Vector3i> Building = new List<Vector3i>();
+            public int Row, Col;          // the sweep's cursor, in chunks
+            public int Rows, Cols, X0, Z0;
+            public float NextSweep, LastUsed, SweepStart;
+            public int Loaded;
+            public bool Sweeping;
+            public int Frame = -1;
+        }
+
+        private const float Resweep = 20f;
+        private const double SweepMs = 3.0;   // the most one frame spends on sweeping
+        private static readonly List<TreeIndex> indexes = new List<TreeIndex>();
+
+        private static TreeIndex IndexFor(Vector3 centre, float radius)
+        {
+            var now = Time.time;
+            indexes.RemoveAll(i => now - i.LastUsed > 60f);
+            foreach (var i in indexes)
+            {
+                if ((i.Centre - centre).sqrMagnitude < 1f && Mathf.Abs(i.Radius - radius) < 0.5f)
+                {
+                    i.LastUsed = now;
+                    return i;
+                }
+            }
+
+            var added = new TreeIndex { Centre = centre, Radius = radius, LastUsed = now, NextSweep = 0f };
+            indexes.Add(added);
+            return added;
+        }
+
+        /// <summary>Spends a few milliseconds of this frame on the sweep of the area (once a frame however many drones ask).</summary>
+        private static void Sweep(World world, TreeIndex ix)
+        {
+            if (ix.Frame == Time.frameCount)
+            {
+                return;
+            }
+
+            ix.Frame = Time.frameCount;
+            if (!ix.Sweeping)
+            {
+                if (Time.time < ix.NextSweep)
+                {
+                    return;
+                }
+
+                ix.Sweeping = true;
+                ix.X0 = Mathf.FloorToInt((ix.Centre.x - ix.Radius) / 16f);
+                ix.Z0 = Mathf.FloorToInt((ix.Centre.z - ix.Radius) / 16f);
+                ix.Cols = Mathf.FloorToInt((ix.Centre.x + ix.Radius) / 16f) - ix.X0 + 1;
+                ix.Rows = Mathf.FloorToInt((ix.Centre.z + ix.Radius) / 16f) - ix.Z0 + 1;
+                ix.Row = 0;
+                ix.Col = 0;
+                ix.Building = new List<Vector3i>();
+                ix.Seen.Clear();
+                ix.Loaded = 0;
+                ix.SweepStart = Time.time;
+            }
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var r2 = ix.Radius * ix.Radius;
+            while (ix.Row < ix.Rows)
+            {
+                var cx = (ix.X0 + ix.Col) * 16;
+                var cz = (ix.Z0 + ix.Row) * 16;
+                ix.Col++;
+                if (ix.Col >= ix.Cols)
+                {
+                    ix.Col = 0;
+                    ix.Row++;
+                }
+
+                // the chunk's nearest point to the centre is outside the circle: nothing in it counts
+                var nx = Mathf.Clamp(ix.Centre.x, cx, cx + 15) - ix.Centre.x;
+                var nz = Mathf.Clamp(ix.Centre.z, cz, cz + 15) - ix.Centre.z;
+                if (nx * nx + nz * nz <= r2 && world.GetChunkFromWorldPos(new Vector3i(cx, 64, cz)) != null)
+                {
+                    ix.Loaded++;
+                    for (var x = cx; x < cx + 16; x++)
+                    {
+                        for (var z = cz; z < cz + 16; z++)
+                        {
+                            var dx = x - ix.Centre.x;
+                            var dz = z - ix.Centre.z;
+                            Vector3i pos;
+                            if (dx * dx + dz * dz <= r2 && TreeAt(world, x, z, 400, out pos) && ix.Seen.Add(pos))
+                            {
+                                ix.Building.Add(pos);
+                            }
+                        }
+                    }
+                }
+
+                if (clock.Elapsed.TotalMilliseconds > SweepMs)
+                {
+                    return;
+                }
+            }
+
+            ix.Trees = ix.Building;
+            Tbm.Log.Out($"Lumber: swept {ix.Radius:0} m round {ix.Centre}: {ix.Trees.Count} trees in {ix.Loaded} loaded chunks, {Time.time - ix.SweepStart:0.0} s");
+            ix.Sweeping = false;
+            ix.NextSweep = Time.time + Resweep;
+        }
+
+        /// <summary>
+        /// The nearest standing tree (to <paramref name="from"/>) within the radius of the centre that nobody has claimed: the trees marked as obstructions (the runway and site markers) first, whatever
+        /// their distance from the drone, the rest only when none of those is left. Returns the position of its parent block, or zero. Zero is also returned while the first sweep of the area is still under way
+        /// (<paramref name="sweeping"/>), so the caller waits instead of calling the area clear.
+        /// </summary>
+        public static Vector3i FindTree(World world, Vector3 centre, float radius, Vector3 from, out bool sweeping)
         {
             var marked = FindMarked(world, centre, radius, from);
+            sweeping = false;
             if (marked != Vector3i.zero)
             {
                 return marked;
             }
 
+            var ix = IndexFor(centre, radius);
+            Sweep(world, ix);
+            sweeping = ix.Sweeping && ix.Trees.Count == 0 && ix.NextSweep == 0f;
             var best = Vector3i.zero;
             var bestD = float.MaxValue;
-            int cx = (int)centre.x, cz = (int)centre.z, r = (int)radius;
-            for (var x = cx - r; x <= cx + r; x++)
+            var gone = 0;
+            for (var i = ix.Trees.Count - 1; i >= 0; i--)
             {
-                for (var z = cz - r; z <= cz + r; z++)
+                var pos = ix.Trees[i];
+                var bv = world.GetBlock(pos);
+                if (bv.isair || !(bv.Block is BlockModelTree) || bv.damage >= bv.Block.MaxDamage)
                 {
-                    if ((x - centre.x) * (x - centre.x) + (z - centre.z) * (z - centre.z) > radius * radius || world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) == null)
-                    {
-                        continue;
-                    }
-
-                    Vector3i pos;
-                    if (TreeAt(world, x, z, 400, out pos) && !claimed.Contains(pos))
-                    {
-                        var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
-                        if (d < bestD)
-                        {
-                            bestD = d;
-                            best = pos;
-                        }
-                    }
+                    ix.Trees[i] = ix.Trees[ix.Trees.Count - 1 - gone];   // felled: dropped from the list (swap with the live end)
+                    gone++;
+                    continue;
                 }
+
+                if (claimed.Contains(pos))
+                {
+                    continue;
+                }
+
+                var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = pos;
+                }
+            }
+
+            if (gone > 0)
+            {
+                ix.Trees.RemoveRange(ix.Trees.Count - gone, gone);
             }
 
             return best;

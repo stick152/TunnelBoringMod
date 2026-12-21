@@ -359,6 +359,7 @@ namespace TunnelBoringMod
         }
 
         // the region: by Pattern, a corridor along the line from START to END (whole chunks), read in passes: out along one side of the line, back along the other
+        public static int SwarmDrones;    // drones sent on one survey when several are free (0: every free one)
         public static int SideLanes = 2;  // lanes either side of the line (corridor pattern)
         public static int Pattern;        // 0 corridor along the line, 1 box round START and END, 2 a single pass along the line
 

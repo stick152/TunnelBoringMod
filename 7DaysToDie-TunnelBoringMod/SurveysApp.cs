@@ -104,6 +104,7 @@ namespace TunnelBoringMod
             base.Init(laptop);
             host.Setting("cbxFlight", FlightText, FlightIndex, FlightPick);
             host.Setting("cbxCost", v => v == 0 ? "free" : "paper and gunpowder", () => Survey.Charge ? 1 : 0, v => Survey.Charge = v != 0);
+            host.Setting("cbxSwarm", v => v == 0 ? "every free drone, up to " + Fleet.MaxDrones + " (the Drones allowed setting)" : v == 1 ? "1 drone (the whole route)" : "up to " + Mathf.Min(v, Fleet.MaxDrones) + " drones, each reading a piece" + (v > Fleet.MaxDrones ? " (capped by Drones allowed)" : ""), () => Survey.SwarmDrones, v => Survey.SwarmDrones = Mathf.Clamp(v, 0, Fleet.MaxDrones));
             host.Setting("cbxTier", v => v == 1 ? "basic (voids, structures)" : "deep (adds water and ore)", () => Survey.AvailableTier, v => Survey.AvailableTier = v);
             host.Setting("cbxPattern", v => v == 0 ? "corridor along the plan line" : v == 1 ? "box round START and END" : "single pass along the plan line", () => Survey.Pattern, v =>
             {
@@ -181,6 +182,7 @@ namespace TunnelBoringMod
             Survey.AvailableTier = 2;
             Survey.Pattern = 0;
             Survey.SideLanes = 2;
+            Survey.SwarmDrones = 0;
             SurveyStations.Radius = 24;
             SurveyStations.Overlap = 0.25f;
             SurveyStations.CachePercent = 10;
