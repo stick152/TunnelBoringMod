@@ -19,7 +19,8 @@ namespace TunnelBoringMod
 
         private readonly Vector3 centre;
         private readonly float radius;
-        private readonly WorksiteSection section;   // when set, the job clears this worksite section and nothing else
+        private WorksiteSection section;   // when set, the job clears this worksite section (and, when auto, goes on to the next one that needs it)
+        private readonly bool auto;
         private readonly HashSet<string> carried = new HashSet<string>();
         private Phase phase = Phase.Seek;
         private ChunkManager.ChunkObserver observer;
@@ -47,9 +48,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A lumberjack that clears one worksite section (slice W2): every tree in the box, saplings too, then it is done.</summary>
-        internal LumberJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection section) : this(who, drone, section.Centre, section.Length)
+        internal LumberJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection section, bool auto = false) : this(who, drone, section.Centre, section.Length)
         {
             this.section = section;
+            this.auto = auto;
         }
 
         internal WorksiteSection Section { get { return section; } }
@@ -372,6 +374,19 @@ namespace TunnelBoringMod
                 {
                     nextSeek = Time.time + 0.5f;
                     return; // the first sweep of the area is still under way: not the same as no trees
+                }
+
+                if (section != null && auto && section.ClearDone)
+                {
+                    var next = Worksites.NextSection(section);
+                    if (next != null)
+                    {
+                        Tbm.Log.Out($"Lumber: drone {Drone.entityId} goes on to worksite section {next.Index + 1}");
+                        section = next;
+                        Worksites.Attach(next);
+                        nextSeek = Time.time;
+                        return;
+                    }
                 }
 
                 if (section != null && !section.ClearDone)

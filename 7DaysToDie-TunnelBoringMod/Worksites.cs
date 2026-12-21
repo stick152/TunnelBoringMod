@@ -160,6 +160,61 @@ namespace TunnelBoringMod
             sec.Observer = null;
         }
 
+        private static int JobCount(WorksiteSection sec)
+        {
+            var n = 0;
+            foreach (var j in Fleet.Jobs())
+            {
+                var lj = j as LumberJob;
+                if (lj != null && lj.Section == sec && !lj.Finished)
+                {
+                    n++;
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>The section a drone goes to next: not cleared, other than <paramref name="not"/>, the one with the fewest drones on it (the earlier one on a tie); null when none needs work.</summary>
+        internal static WorksiteSection NextSection(WorksiteSection not)
+        {
+            if (current == null)
+            {
+                return null;
+            }
+
+            WorksiteSection best = null;
+            var bestN = int.MaxValue;
+            foreach (var s in current.Sections)
+            {
+                if (s == not || s.ClearDone)
+                {
+                    continue;
+                }
+
+                var n = JobCount(s);
+                if (n < bestN)
+                {
+                    best = s;
+                    bestN = n;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Keeps the section loaded while a job works it.</summary>
+        internal static void Attach(WorksiteSection sec)
+        {
+            if (sec.Observer == null)
+            {
+                var dim = Mathf.Clamp(Mathf.CeilToInt((sec.Length * 0.5f) / 16f) + 1, 4, 8);
+                sec.Observer = GameManager.Instance.AddChunkObserver(sec.Centre, false, dim, -1);
+            }
+
+            sec.Stale = true;
+        }
+
         private static bool HasJob(WorksiteSection sec)
         {
             foreach (var j in Fleet.Jobs())
@@ -190,24 +245,22 @@ namespace TunnelBoringMod
                 return "No player.";
             }
 
-            WorksiteSection sec = null;
+            WorksiteSection only = null;
             if (number >= 1 && number <= current.Sections.Count)
             {
-                sec = current.Sections[number - 1];
+                only = current.Sections[number - 1];
+                if (only.ClearDone)
+                {
+                    return "Section " + number + " is already cleared.";
+                }
             }
-            else if (number <= 0)
+            else if (number > 0)
             {
-                sec = current.Sections.Find(s => !s.ClearDone && !HasJob(s));
+                return "There is no section " + number + " (1 to " + current.Sections.Count + ").";
             }
-
-            if (sec == null)
+            else if (NextSection(null) == null)
             {
-                return number <= 0 ? "Every section is cleared or being worked." : "There is no section " + number + " (1 to " + current.Sections.Count + ").";
-            }
-
-            if (sec.ClearDone)
-            {
-                return "Section " + (sec.Index + 1) + " is already cleared.";
+                return "Every section is cleared.";
             }
 
             var free = SurveySwarm.FreeDrones(who);
@@ -216,19 +269,21 @@ namespace TunnelBoringMod
                 return "No drone of yours is free.";
             }
 
-            free.Sort((a, b) => (a.position - sec.Centre).sqrMagnitude.CompareTo((b.position - sec.Centre).sqrMagnitude));
+            var focus = only != null ? only.Centre : current.Sections[0].Centre;
+            free.Sort((a, b) => (a.position - focus).sqrMagnitude.CompareTo((b.position - focus).sqrMagnitude));
             var n = Mathf.Min(most <= 0 ? 1 : most, free.Count);
-            if (sec.Observer == null)
-            {
-                var dim = Mathf.Clamp(Mathf.CeilToInt((sec.Length * 0.5f) / 16f) + 1, 4, 8);
-                sec.Observer = GameManager.Instance.AddChunkObserver(sec.Centre, false, dim, -1);
-            }
-
             var started = 0;
             var last = "";
             for (var i = 0; i < n; i++)
             {
-                var why = Fleet.Assign(new LumberJob(who, free[i], sec));
+                // a whole worksite: each drone takes the section with the fewest drones on it, and goes on to the next one that needs it by itself
+                var sec = only ?? NextSection(null);
+                if (sec == null)
+                {
+                    break;
+                }
+
+                var why = Fleet.Assign(new LumberJob(who, free[i], sec, only == null));
                 if (why != null)
                 {
                     last = why;
@@ -236,17 +291,16 @@ namespace TunnelBoringMod
                 else
                 {
                     started++;
+                    Attach(sec);
+                    sec.Working = true;
                 }
             }
 
             if (started == 0)
             {
-                DropObserver(sec);
-                return last;
+                return last == "" ? "No drone started." : last;
             }
 
-            sec.Stale = true;
-            sec.Working = true;
             Draw();
             return null;
         }
@@ -360,7 +414,8 @@ namespace TunnelBoringMod
                 {
                     var i = (nextSection + k) % current.Sections.Count;
                     var cand = current.Sections[i];
-                    if (cand.Stale || Time.time - cand.ReadAt >= ReadEvery)
+                    // a section read clear is not read again (trees do not grow back); one being worked is read often, the rest rarely
+                    if (cand.Stale || (!cand.ClearDone && Time.time - cand.ReadAt >= (cand.Working ? ReadEvery : ReadEvery * 3f)))
                     {
                         Begin(i);
                         break;

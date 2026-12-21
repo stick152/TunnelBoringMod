@@ -30,7 +30,7 @@ namespace TunnelBoringMod
             host.Setting("cbxTenderFull", v => "when the carrier's storage is " + v + "% full", () => Tender.FullPercent, v => Tender.FullPercent = v);
             host.Setting("cbxTenderKeep", v => "keeps " + v + " of each lining stone in the carrier", () => Tender.Reserve, v => Tender.Reserve = v);
             host.Setting("cbxLumRadius", v => v + " m round where you stand", () => Lumber.Radius, v => Lumber.Radius = v);
-            host.Setting("cbxWsSection", v => v == 0 ? "the next section that needs it" : "section " + v, () => Worksites.PickSection, v => Worksites.PickSection = v);
+            host.Setting("cbxWsSection", v => v == 0 ? "all, one after another" : "section " + v, () => Worksites.PickSection, v => Worksites.PickSection = v);
             host.Setting("cbxWsDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Worksites.PickDrones, v => Worksites.PickDrones = v);
             host.Setting("cbxLumDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Lumber.Drones, v => Lumber.Drones = v);
             host.Setting("cbxMaxDrones", v => v + (v == 1 ? " drone (as the game)" : " drones") + " at most", () => Fleet.MaxDrones, v => Fleet.MaxDrones = v);

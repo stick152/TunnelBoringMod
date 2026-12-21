@@ -542,7 +542,7 @@ namespace TunnelBoringMod
             ix.Trees = ix.Building;
             Tbm.Log.Out($"Lumber: swept {ix.Radius:0} m round {ix.Centre}: {ix.Trees.Count} trees in {ix.Loaded} loaded chunks, {Time.time - ix.SweepStart:0.0} s");
             ix.Sweeping = false;
-            ix.NextSweep = Time.time + Resweep;
+            ix.NextSweep = Time.time + Mathf.Max(Resweep, (Time.time - ix.SweepStart) * 3f);   // a long sweep is not started again at once: at most a quarter of the time is spent sweeping
         }
 
         /// <summary>
