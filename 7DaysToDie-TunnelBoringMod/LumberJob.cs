@@ -87,7 +87,7 @@ namespace TunnelBoringMod
             if (Drone != null && !Drone.IsDead())
             {
                 Drone.SentryPos = Drone.position;
-                if (why == "done")
+                if (!why.StartsWith("stopped") && !why.StartsWith("the drone is gone")) // any end but a deliberate stop: hand the drone back to its owner, never leave it pinned in sentry
                 {
                     DroneLane.Release(Drone);
                     Drone.FollowMode();
@@ -101,7 +101,7 @@ namespace TunnelBoringMod
         {
             if (soundOn && Drone != null)
             {
-                Audio.Manager.BroadcastStop(Drone.entityId, Lumber.SawSound);
+                Audio.Manager.StopSequence(Drone, Lumber.SawSound);   // a sequence sound: the game ends it with StopSequence, not Stop
             }
 
             soundOn = false;
@@ -382,8 +382,9 @@ namespace TunnelBoringMod
             }
 
             cutEnd = Time.time + seconds;
-            Audio.Manager.BroadcastPlay(Drone, Lumber.SawSound);
+            Audio.Manager.PlaySequence(Drone, Lumber.SawSound);   // local only (as the game plays a held chainsaw); Play/Stop leave the sequence state stale
             soundOn = true;
+            Tbm.Log.Out($"Lumber: drone {Drone.entityId} saw sequence live: {Audio.Manager.sequenceOnEntity.TryGetValue(Drone.entityId, out var sq) && sq.ContainsKey(Lumber.SawSound)}");
             phase = Phase.Cut;
             Tbm.Log.Out($"Lumber: drone {Drone.entityId} cuts {bv.Block.GetBlockName()} at {tree}: {seconds:0.0} s");
         }
