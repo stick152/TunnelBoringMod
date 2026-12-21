@@ -19,10 +19,15 @@ namespace TunnelBoringMod
         /// see a step there. Measured here as the average of (world minus survey) over the loaded columns round the plan, and the default when too few pairs are found.</summary>
         internal static double SurveyBias(World world, Plan plan)
         {
-            var x0 = Math.Min(plan.Start.x, plan.End.x) - 64;
-            var x1 = Math.Max(plan.Start.x, plan.End.x) + 64;
-            var z0 = Math.Min(plan.Start.z, plan.End.z) - 64;
-            var z1 = Math.Max(plan.Start.z, plan.End.z) + 64;
+            return SurveyBias(world, plan.Start.x, plan.Start.z, plan.End.x, plan.End.z);
+        }
+
+        internal static double SurveyBias(World world, int sx, int sz, int ex, int ez)
+        {
+            var x0 = Math.Min(sx, ex) - 64;
+            var x1 = Math.Max(sx, ex) + 64;
+            var z0 = Math.Min(sz, ez) - 64;
+            var z1 = Math.Max(sz, ez) + 64;
             var stride = Math.Max(8, (int)Math.Ceiling(Math.Sqrt((double)(x1 - x0) * (z1 - z0) / 3000.0)));
             double sum = 0;
             var pairs = 0;

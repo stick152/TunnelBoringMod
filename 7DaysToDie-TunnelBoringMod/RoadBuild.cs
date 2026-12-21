@@ -12,11 +12,11 @@ namespace TunnelBoringMod
     /// </summary>
     internal static class RoadBuild
     {
-        private const int JournalBase = 910000000;
+        internal const int JournalBase = 910000000;
         private const int Batch = 2000;
         private const double Spacing = 4;
-        private const double SideSlope = 0.5;     // rise over run of the bank and the cut face
-        private const double SideReach = 10;      // how far past the paving's edge the side slope may reach
+        internal const double SideSlope = 0.5;     // rise over run of the bank and the cut face
+        internal const double SideReach = 10;      // how far past the paving's edge the side slope may reach
         private const double WindowLength = 250;   // metres built in one press: the ground of a window must be loaded
         private const double MinWindow = 12;        // a window shorter than this is not worth a press: go nearer instead
         private const double KeepWithin = 1.0;      // an existing road column whose surface is this close to the design height is left alone
@@ -197,6 +197,119 @@ namespace TunnelBoringMod
             return ((long)x << 32) ^ (uint)z;
         }
 
+        /// <summary>Stations every 4 m along a centreline of points (the first point included), and its length.</summary>
+        internal static List<RoadPoint> Stations(List<RoadPoint> line, out double walked)
+        {
+            var stations = new List<RoadPoint>();
+            walked = 0;
+            for (var i = 1; i < line.Count; i++)
+            {
+                var a = line[i - 1];
+                var b = line[i];
+                var len = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
+                var n = Math.Max(1, (int)Math.Round(len / Spacing));
+                for (var k = (i == 1 ? 0 : 1); k <= n; k++)
+                {
+                    stations.Add(new RoadPoint(a.X + (b.X - a.X) * k / n, 0, a.Z + (b.Z - a.Z) * k / n));
+                }
+
+                walked += len;
+            }
+
+            return stations;
+        }
+
+        /// <summary>The design heights of a road, one per station: the loaded ground where there is some, the survey (plus <paramref name="bias"/>) elsewhere, fitted within the grade limit and eased into an existing road at an end. Null on success, else why not.</summary>
+        internal static string SolveDesign(World world, List<RoadPoint> line, List<RoadPoint> stations, double stationStep, double bias, out double[] solved)
+        {
+            solved = null;
+            var ground = new double[stations.Count];
+            for (var i = 0; i < stations.Count; i++)
+            {
+                int top, sg;
+                var x = (int)Math.Floor(stations[i].X);
+                var z = (int)Math.Floor(stations[i].Z);
+                var s = Runway.SurfaceOf(world, x, z, out top);
+                if (s >= 0)
+                {
+                    ground[i] = Runway.NaturalHeight(world, x, z, s);
+                }
+                else if (Survey.GroundAt(x, z, out sg))
+                {
+                    ground[i] = sg + bias;
+                }
+                else
+                {
+                    return "The ground round " + x + ", " + z + " is not known: survey it (or stand near it) first.";
+                }
+            }
+
+            // an end that meets an existing road takes that road's height, eased in over RoadBlend.Length metres
+            var meetsStart = RoadLayer.Load() && RoadLayer.IsRoad((int)Math.Floor(stations[0].X), (int)Math.Floor(stations[0].Z));
+            var meetsEnd = RoadLayer.Ready && RoadLayer.IsRoad((int)Math.Floor(stations[stations.Count - 1].X), (int)Math.Floor(stations[stations.Count - 1].Z));
+            var res = RoadMath.SolveProfile(ground, stationStep, RoadPlanner.MaxGrade, RoadPlanner.MaxChange, 1, 1.5);
+            if (res == null && stations.Count > 80)
+            {
+                res = RoadMath.DesignProfile(ground, stationStep, RoadPlanner.MaxGrade); // too long to optimise: the heights are only held to the grade limit
+            }
+
+            if (res == null)
+            {
+                return "No profile fits within the grade limit (" + (int)(RoadPlanner.MaxGrade * 100) + " %): the ends are too far apart in height.";
+            }
+
+            if (meetsStart || meetsEnd)
+            {
+                RoadBlend.Ease(res, ground, stationStep, meetsStart, meetsEnd);
+            }
+
+            solved = res;
+            return null;
+        }
+
+        /// <summary>A number a worksite has set aside for the road it is building (its undo journal is kept under it).</summary>
+        internal static int Reserved;
+
+        internal static int NextId()
+        {
+            Load();
+            var id = Math.Max(1, Reserved + 1);
+            foreach (var ids in built.Values)
+            {
+                foreach (var v in ids)
+                {
+                    id = Math.Max(id, v + 1);
+                }
+            }
+
+            return id;
+        }
+
+        /// <summary>A road a worksite has finished: recorded as built under the journal number it set aside, so the plan reads as built and <c>tbm plan roadundo</c> takes it away.</summary>
+        internal static void Register(Plan plan, int id)
+        {
+            Load();
+            List<int> mine;
+            if (!built.TryGetValue(LegKey(plan), out mine))
+            {
+                built[LegKey(plan)] = mine = new List<int>();
+            }
+
+            mine.Add(id);
+            partStart[id] = 0;
+            Save();
+            ProjectRecords.MarkPlanBuilt(plan);
+        }
+
+        /// <summary>The design height at a chainage, between the two stations either side of it.</summary>
+        internal static double HeightAt(double[] design, double step, double chainage)
+        {
+            var pos = Math.Max(0, Math.Min(design.Length - 1, chainage / step));
+            var lo = (int)Math.Floor(pos);
+            var hi = Math.Min(design.Length - 1, lo + 1);
+            return design[lo] + (design[hi] - design[lo]) * (pos - lo);
+        }
+
         public static string Build(Plan plan)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -245,67 +358,18 @@ namespace TunnelBoringMod
                 return plan.Name + " was changed after part of it was built: undo that part first.";
             }
 
-            // stations every 4 m along the centreline
-            var stations = new List<RoadPoint>();
-            double walked = 0;
-            for (var i = 1; i < line.Count; i++)
-            {
-                var a = line[i - 1];
-                var b = line[i];
-                var len = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
-                var n = Math.Max(1, (int)Math.Round(len / Spacing));
-                for (var k = (i == 1 ? 0 : 1); k <= n; k++)
-                {
-                    stations.Add(new RoadPoint(a.X + (b.X - a.X) * k / n, 0, a.Z + (b.Z - a.Z) * k / n));
-                }
-
-                walked += len;
-            }
-
+            double walked;
+            var stations = Stations(line, out walked);
             var length = walked;
             var stationStep = walked / Math.Max(1, stations.Count - 1);
             if (st == null)
             {
                 // the first press: the design heights for the whole road, from the loaded ground where there is some and the survey elsewhere
-                var bias = RoadPlanner.SurveyBias(world, plan);
-                var ground = new double[stations.Count];
-                for (var i = 0; i < stations.Count; i++)
+                double[] solved;
+                var why = SolveDesign(world, line, stations, stationStep, RoadPlanner.SurveyBias(world, plan), out solved);
+                if (why != null)
                 {
-                    int top, sg;
-                    var x = (int)Math.Floor(stations[i].X);
-                    var z = (int)Math.Floor(stations[i].Z);
-                    var s = Runway.SurfaceOf(world, x, z, out top);
-                    if (s >= 0)
-                    {
-                        ground[i] = Runway.NaturalHeight(world, x, z, s);
-                    }
-                    else if (Survey.GroundAt(x, z, out sg))
-                    {
-                        ground[i] = sg + bias;
-                    }
-                    else
-                    {
-                        return "The ground round " + x + ", " + z + " is not known: survey it (or stand near it) first.";
-                    }
-                }
-
-                // an end that meets an existing road takes that road's height, eased in over RoadBlend.Length metres
-                var meetsStart = RoadLayer.Load() && RoadLayer.IsRoad((int)Math.Floor(stations[0].X), (int)Math.Floor(stations[0].Z));
-                var meetsEnd = RoadLayer.Ready && RoadLayer.IsRoad((int)Math.Floor(stations[stations.Count - 1].X), (int)Math.Floor(stations[stations.Count - 1].Z));
-                var solved = RoadMath.SolveProfile(ground, stationStep, RoadPlanner.MaxGrade, RoadPlanner.MaxChange, 1, 1.5);
-                if (solved == null && stations.Count > 80)
-                {
-                    solved = RoadMath.DesignProfile(ground, stationStep, RoadPlanner.MaxGrade); // too long to optimise: the heights are only held to the grade limit
-                }
-
-                if (solved == null)
-                {
-                    return "No profile fits within the grade limit (" + (int)(RoadPlanner.MaxGrade * 100) + " %): the ends are too far apart in height.";
-                }
-
-                if (meetsStart || meetsEnd)
-                {
-                    RoadBlend.Ease(solved, ground, stationStep, meetsStart, meetsEnd);
+                    return why;
                 }
 
                 st = new Stage { Sig = sig, Step = stationStep, Done = 0, Total = walked, Design = solved };
@@ -518,7 +582,7 @@ namespace TunnelBoringMod
             }
 
             var rails = Rails ? PlaceRails(changes, cols, finalTop, surfaces, stations, stationStep, halfWidth) : 0;
-            var id = 1;
+            var id = Math.Max(1, Reserved + 1);
             foreach (var ids in built.Values)
             {
                 foreach (var v in ids)

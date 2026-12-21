@@ -29,6 +29,8 @@ namespace TunnelBoringMod
         public readonly int[] Cur = new int[3];        // cursor into Cols (level 0, surface 1) or ShoulderCols (shoulder 2) for the stage
         public readonly int[] Found = new int[3];      // columns this pass handed out
         public readonly bool[] Unloaded = new bool[3]; // this pass met a column that was not loaded
+        public bool OwnFrame;            // a road section: its box is a straight piece of the road with its own frame (along runs 0 to Length), not a slice of the worksite's strip
+        public SiteMath.Frame Fr;
         public int Drawn = -1;           // the box state last drawn
         public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone, ShoulderDone); } }
         public bool ClearDone { get { return WorksiteMath.ClearDone(Trees, Known); } }
@@ -47,7 +49,17 @@ namespace TunnelBoringMod
         public int StripId;               // the strip number the runway will get (its undo journal is kept under it)
         public string Problem;            // why the design could not be made, or why a stage stopped
         public bool Registered;           // the finished strip has been recorded as a runway
-        public string[] Src;              // plan id, name, start, end and width as staked (to stake it again after a reload)
+        public string[] Src;              // plan id, name, start, end and width as staked (to stake it again after a reload); a road adds its via points
+        public bool Road;                 // a road: bent, paved to a design profile with side slopes, not a straight strip
+        public float HalfWidth;           // a road's paving, half its width
+        public double[] RoadDesign;       // a road's design height at each station
+        public double RoadStep;           // metres between stations
+
+        /// <summary>The paving's height at a distance along the strip (a runway) or the road (chainage).</summary>
+        public float PaveAt(float along)
+        {
+            return Road ? (float)RoadBuild.HeightAt(RoadDesign, RoadStep, along) : DesignBase + DesignSlope * along;
+        }
         public readonly HashSet<long> Left = new HashSet<long>();   // shoulder columns the drones may not touch (a trader area or a land claim): counted as done
     }
 
@@ -93,9 +105,28 @@ namespace TunnelBoringMod
         /// <summary>Stakes out a runway plan: the sections, and a box for each.</summary>
         public static string Show(Plan plan)
         {
+            if (plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd)
+            {
+                if (plan.Status == "built")
+                {
+                    return plan.Name + " is built already.";
+                }
+
+                var pts = new List<RoadPoint> { new RoadPoint(plan.Start.x, 0, plan.Start.z) };
+                var vias = new StringBuilder();
+                foreach (var v in plan.LegVias)
+                {
+                    pts.Add(new RoadPoint(v.x, 0, v.z));
+                    vias.Append(vias.Length > 0 ? ";" : "").Append(v.x).Append(',').Append(v.z);
+                }
+
+                pts.Add(new RoadPoint(plan.End.x, 0, plan.End.z));
+                return ShowRoad(plan.Id, plan.Name, pts, plan.Width > 0f ? plan.Width : 6f, vias.ToString());
+            }
+
             if (plan == null || !plan.IsRunway || !plan.HasEnd)
             {
-                return "Pick a runway plan with a start and an end first.";
+                return "Pick a runway or road plan with a start and an end first.";
             }
 
             return Show(plan.Id, plan.Name, plan.Start.x, plan.Start.z, plan.End.x, plan.End.z, plan.Width > 0f ? plan.Width : Runway.DefaultWidth);
@@ -157,6 +188,116 @@ namespace TunnelBoringMod
             return "Staked " + name + " in " + ws.Sections.Count + " sections (" + ws.Width.ToString("0") + " m wide). Reading the trees in each (tbm worksite status).";
         }
 
+        /// <summary>
+        /// Stakes a road: its bent centreline is cut into sections that each run along one straight leg, the design profile is solved once (the loaded ground where there is some, the survey elsewhere) and kept,
+        /// and each section gets its paving columns and the side-slope columns beside them. <paramref name="via"/> is the via points as "x,z;x,z" (kept to stake it again after a reload).
+        /// </summary>
+        public static string ShowRoad(string id, string name, List<RoadPoint> line, float width, string via)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || line == null || line.Count < 2)
+            {
+                return "Not in a world, or the road has no ends.";
+            }
+
+            Teardown("worksite removed");
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            double walked;
+            var stations = RoadBuild.Stations(line, out walked);
+            var step = walked / System.Math.Max(1, stations.Count - 1);
+            var half = width / 2f;
+            var key = new StringBuilder(id + ":road:" + width.ToString("0"));
+            var legLen = new List<float>();
+            for (var i = 0; i < line.Count; i++)
+            {
+                key.Append(':').Append((int)line[i].X).Append(',').Append((int)line[i].Z);
+                if (i > 0)
+                {
+                    var dx = line[i].X - line[i - 1].X;
+                    var dz = line[i].Z - line[i - 1].Z;
+                    legLen.Add((float)System.Math.Sqrt(dx * dx + dz * dz));
+                }
+            }
+
+            var first = line[0];
+            var last = line[line.Count - 1];
+            var ws = new Worksite
+            {
+                PlanId = id, Name = name, Road = true, HalfWidth = half, Width = width + 2f * RunwayMath.Margin, Key = key.ToString(),
+                Frame = SiteMath.MakeFrame((float)first.X, (float)first.Z, (float)last.X, (float)last.Z, width)
+            };
+            ws.Src = new[] { Num(id), Num(name), ((float)first.X).ToString("R", ci), ((float)first.Z).ToString("R", ci), ((float)last.X).ToString("R", ci), ((float)last.Z).ToString("R", ci), width.ToString("R", ci), via ?? "" };
+            RoadLayer.Load();
+            LoadDesign(ws);
+            if (ws.DesignReady && (ws.RoadDesign == null || ws.RoadDesign.Length != stations.Count))
+            {
+                ws.DesignReady = false;
+            }
+
+            if (!ws.DesignReady)
+            {
+                double[] solved;
+                var why = RoadBuild.SolveDesign(world, line, stations, step, RoadPlanner.SurveyBias(world, (int)first.X, (int)first.Z, (int)last.X, (int)last.Z), out solved);
+                if (why != null)
+                {
+                    return why;
+                }
+
+                ws.RoadDesign = solved;
+                ws.RoadStep = step;
+                ws.StripId = RoadBuild.NextId();
+                RoadBuild.Reserved = System.Math.Max(RoadBuild.Reserved, ws.StripId);
+                ws.DesignReady = true;
+                SaveDesign(ws, true);
+            }
+
+            foreach (var s in WorksiteMath.SplitLegs(legLen, SectionLength))
+            {
+                var a = line[s.Leg];
+                var b = line[s.Leg + 1];
+                var legStart = 0f;
+                for (var k = 0; k < s.Leg; k++)
+                {
+                    legStart += legLen[k];
+                }
+
+                var t0 = (s.Chain0 - legStart) / legLen[s.Leg];
+                var t1 = (s.Chain1 - legStart) / legLen[s.Leg];
+                float ax = (float)(a.X + (b.X - a.X) * t0), az = (float)(a.Z + (b.Z - a.Z) * t0), bx = (float)(a.X + (b.X - a.X) * t1), bz = (float)(a.Z + (b.Z - a.Z) * t1);
+                var fr = SiteMath.MakeFrame(ax, az, bx, bz, ws.Width);
+                ws.Sections.Add(new WorksiteSection
+                {
+                    Index = s.Index, Along0 = s.Chain0, Along1 = s.Chain1, Centre = new Vector3((ax + bx) / 2f, 0f, (az + bz) / 2f), Yaw = fr.Heading, Length = s.Length, Width = ws.Width,
+                    OwnFrame = true, Fr = fr
+                });
+            }
+
+            var strip = new List<RunwayMath.Column>();
+            var side = new List<RunwayMath.Column>();
+            foreach (var c in RoadFootprint.Columns(line, half + RoadBuild.SideReach))
+            {
+                var col = new RunwayMath.Column { X = c.X, Z = c.Z, Along = (float)c.Chainage, Across = (float)(c.Side * c.Offset), OnStrip = c.Offset <= half, Dist = (float)System.Math.Max(0.0, c.Offset - half), Edge = (float)c.Chainage };
+                (col.OnStrip ? strip : side).Add(col);
+            }
+
+            strip.Sort((p, q) => p.Along.CompareTo(q.Along));
+            side.Sort((p, q) => { var d = p.Edge.CompareTo(q.Edge); return d != 0 ? d : p.Dist.CompareTo(q.Dist); });
+            var lastSec = ws.Sections[ws.Sections.Count - 1];
+            foreach (var sec in ws.Sections)
+            {
+                var isLast = sec == lastSec;
+                sec.Cols = strip.FindAll(c => c.Along >= sec.Along0 && (c.Along < sec.Along1 || isLast));
+                sec.ShoulderCols = side.FindAll(c => c.Edge >= sec.Along0 && (c.Edge < sec.Along1 || isLast));
+            }
+
+            current = ws;
+            reading = -1;
+            nextSection = 0;
+            Draw();
+            Tbm.Log.Out($"Worksite {name}: road {walked:0} m in {ws.Sections.Count} sections of about {SectionLength:0} m, {width:0} m wide, {strip.Count} paving columns, {side.Count} side-slope columns, journal #{ws.StripId}");
+            return "Staked road " + name + " in " + ws.Sections.Count + " sections (" + walked.ToString("0") + " m). Reading the trees in each (tbm worksite status).";
+        }
+
         /// <summary>The player takes the worksite away: its drones stop and it is not picked up again after a reload.</summary>
         public static void Hide()
         {
@@ -206,6 +347,11 @@ namespace TunnelBoringMod
 
         public static string DesignText(Worksite ws)
         {
+            if (ws.DesignReady && ws.Road)
+            {
+                return "Road design from y " + System.Math.Round(ws.RoadDesign[0]) + " to y " + System.Math.Round(ws.RoadDesign[ws.RoadDesign.Length - 1]) + ".";
+            }
+
             if (ws.DesignReady)
             {
                 return "Paving from y " + RunwayMath.LevelAt(ws.DesignBase, ws.DesignSlope, 0f) + " rising " + (ws.DesignSlope * 100f).ToString("0.0") + " %.";
@@ -497,7 +643,31 @@ namespace TunnelBoringMod
                     var parts = line.Split('|');
                     float b, sl;
                     int id;
-                    if (parts.Length == 4 && parts[0] == ws.Key
+                    double rstep;
+                    if (ws.Road && parts.Length == 5 && parts[0] == ws.Key && parts[1] == "R"
+                        && double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rstep) && int.TryParse(parts[3], out id))
+                    {
+                        var hs = parts[4].Split(',');
+                        var arr = new double[hs.Length];
+                        var good = true;
+                        for (var k = 0; k < hs.Length && good; k++)
+                        {
+                            good = double.TryParse(hs[k], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out arr[k]);
+                        }
+
+                        if (good)
+                        {
+                            ws.RoadDesign = arr;
+                            ws.RoadStep = rstep;
+                            ws.StripId = id;
+                            ws.DesignReady = true;
+                            RoadBuild.Reserved = System.Math.Max(RoadBuild.Reserved, id);
+                            Tbm.Log.Out($"Worksite {ws.Name}: road design restored ({arr.Length} stations), journal #{id}");
+                            return;
+                        }
+                    }
+
+                    if (!ws.Road && parts.Length == 4 && parts[0] == ws.Key
                         && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out b)
                         && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sl)
                         && int.TryParse(parts[3], out id))
@@ -536,7 +706,17 @@ namespace TunnelBoringMod
                     }
                 }
 
-                if (keep)
+                if (keep && ws.Road)
+                {
+                    var hs = new string[ws.RoadDesign.Length];
+                    for (var k = 0; k < hs.Length; k++)
+                    {
+                        hs[k] = ws.RoadDesign[k].ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+
+                    lines.Add(ws.Key + "|R|" + ws.RoadStep.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.StripId + "|" + string.Join(",", hs));
+                }
+                else if (keep)
                 {
                     lines.Add(ws.Key + "|" + ws.DesignBase.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.DesignSlope.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.StripId);
                 }
@@ -615,8 +795,22 @@ namespace TunnelBoringMod
                 }
             }
 
-            var f = ws.Frame;
             UndoJournal.SaveDirty();
+            if (ws.Road)
+            {
+                var plan = ProjectRecords.Plans.Find(p => p.Id == ws.PlanId);
+                if (plan != null)
+                {
+                    RoadBuild.Register(plan, ws.StripId);
+                }
+
+                ws.Registered = true;
+                SaveDesign(ws, false);
+                Tbm.Log.Out($"Worksite {ws.Name}: road finished" + (plan != null ? ", recorded as built (journal #" + ws.StripId + ")" : " (a test road: not recorded, journal #" + ws.StripId + ")"));
+                return;
+            }
+
+            var f = ws.Frame;
             Runway.Register(ws.StripId, f.X0, f.Z0, f.Heading, f.Length, f.Width, ws.DesignBase, ws.DesignSlope);
             ws.Registered = true;
             SaveDesign(ws, false);
@@ -799,7 +993,6 @@ namespace TunnelBoringMod
         private static void Begin(int i)
         {
             var sec = current.Sections[i];
-            var f = current.Frame;
             var half = (sec.Length + current.Width) * 0.5f;   // a radius that holds the box whatever its heading
             x0 = Mathf.FloorToInt(sec.Centre.x - half);
             z0 = Mathf.FloorToInt(sec.Centre.z - half);
@@ -820,7 +1013,9 @@ namespace TunnelBoringMod
         private static void Read(World world)
         {
             var sec = current.Sections[reading];
-            var f = current.Frame;
+            var f = sec.OwnFrame ? sec.Fr : current.Frame;
+            var a0 = sec.OwnFrame ? 0f : sec.Along0;
+            var a1 = sec.OwnFrame ? sec.Length : sec.Along1;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var halfW = current.Width / 2f;
             var total = nx * nz;
@@ -831,7 +1026,7 @@ namespace TunnelBoringMod
                 cursor++;
                 var along = SiteMath.Along(f, x + 0.5f, z + 0.5f);
                 var across = SiteMath.Across(f, x + 0.5f, z + 0.5f);
-                if (along >= sec.Along0 && along < sec.Along1 && System.Math.Abs(across) <= halfW)
+                if (along >= a0 && along < a1 && System.Math.Abs(across) <= halfW)
                 {
                     if (world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) == null)
                     {

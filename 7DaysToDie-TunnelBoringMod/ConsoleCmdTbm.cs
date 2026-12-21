@@ -327,6 +327,32 @@ namespace TunnelBoringMod
 
                         Say(Worksites.Show("TEST", "Test strip", wn[0], wn[1], wn[2], wn[3], wn[4]));
                     }
+                    else if (wverb == "testroad" && _params.Count > 6)
+                    {
+                        // tbm worksite testroad <width> x0 z0 x1 z1 [x z ...]: a road through the points, to try the road worksite where there is no plan
+                        var rn = new List<float>();
+                        for (var ri = 2; ri < _params.Count; ri++)
+                        {
+                            float rv;
+                            if (float.TryParse(_params[ri], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rv))
+                            {
+                                rn.Add(rv);
+                            }
+                        }
+
+                        var rpts = new List<RoadPoint>();
+                        var rvia = new System.Text.StringBuilder();
+                        for (var ri = 1; ri + 1 < rn.Count; ri += 2)
+                        {
+                            rpts.Add(new RoadPoint(rn[ri], 0, rn[ri + 1]));
+                            if (ri > 1 && ri + 3 <= rn.Count)
+                            {
+                                rvia.Append(rvia.Length > 0 ? ";" : "").Append(rn[ri].ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(rn[ri + 1].ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+                            }
+                        }
+
+                        Say(rpts.Count < 2 ? "tbm worksite testroad <width> x0 z0 x1 z1 [x z ...]" : Worksites.ShowRoad("TESTROAD", "Test road", rpts, rn[0], rvia.ToString()));
+                    }
                     else if (wverb == "hide")
                     {
                         Worksites.Hide();

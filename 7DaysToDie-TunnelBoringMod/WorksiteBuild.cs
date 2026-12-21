@@ -25,7 +25,20 @@ namespace TunnelBoringMod
 
         private static int HereOf(Worksite ws, RunwayMath.Column c)
         {
-            return RunwayMath.LevelAt(ws.DesignBase, ws.DesignSlope, c.Along);
+            return (int)Math.Floor(ws.PaveAt(c.Along) + 0.5f);
+        }
+
+        /// <summary>An existing road column within a block of the design height: it is the road, left as it is (a new road that meets an old one keeps it).</summary>
+        private static bool Kept(World world, Worksite ws, RunwayMath.Column c)
+        {
+            if (!ws.Road || !c.OnStrip || !RoadLayer.Ready || !RoadLayer.IsRoad(c.X, c.Z))
+            {
+                return false;
+            }
+
+            int top;
+            var s = Runway.SurfaceOf(world, c.X, c.Z, out top);
+            return s >= 0 && Math.Abs(ws.PaveAt(c.Along) - Runway.NaturalHeight(world, c.X, c.Z, s)) <= 1.0f;
         }
 
         /// <summary>True when the column is loaded and already holds the levelled ground: terrain at and under the paving cell, air over it, nothing standing in the cut above.</summary>
@@ -35,6 +48,11 @@ namespace TunnelBoringMod
             if (!loaded)
             {
                 return false;
+            }
+
+            if (Kept(world, ws, c))
+            {
+                return true;
             }
 
             var here = HereOf(ws, c);
@@ -65,6 +83,11 @@ namespace TunnelBoringMod
             if (asphaltType == 0)
             {
                 asphaltType = Block.GetBlockValue(Paving).type;
+            }
+
+            if (Kept(world, ws, c))
+            {
+                return true;
             }
 
             var here = HereOf(ws, c);
@@ -114,7 +137,9 @@ namespace TunnelBoringMod
             }
 
             natural = Runway.NaturalHeight(world, c.X, c.Z, surface);
-            target = RunwayMath.BatterSurface(natural, ws.DesignBase + ws.DesignSlope * c.Edge, c.Dist);
+            target = ws.Road
+                ? (float)RoadFootprint.TargetHeight(ws.PaveAt(c.Edge), natural, ws.HalfWidth + c.Dist, ws.HalfWidth, RoadBuild.SideSlope)
+                : RunwayMath.BatterSurface(natural, ws.PaveAt(c.Edge), c.Dist);
             return true;
         }
 
@@ -229,6 +254,11 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (Kept(world, ws, c))
+                {
+                    continue;
+                }
+
                 var here = HereOf(ws, c);
                 var probe = new Vector3i(c.X, here, c.Z);
                 if (world.IsWithinTraderArea(probe) || (owner != null && !world.CanPlaceBlockAt(probe, owner)))
@@ -239,7 +269,7 @@ namespace TunnelBoringMod
 
                 int paveCell;
                 sbyte paveDensity, airDensity;
-                RunwayMath.Densities(ws.DesignBase + ws.DesignSlope * c.Along, out paveCell, out paveDensity, out airDensity);
+                RunwayMath.Densities(ws.PaveAt(c.Along), out paveCell, out paveDensity, out airDensity);
                 var block = surface ? asphalt : dirt;
                 if (surface)
                 {
@@ -253,6 +283,18 @@ namespace TunnelBoringMod
                 if (surfaceCell < 0)
                 {
                     continue;   // not loaded or no terrain: left for the next pass
+                }
+
+                if (ws.Road && (world.IsWater(new Vector3i(c.X, surfaceCell + 1, c.Z)) || world.IsWater(new Vector3i(c.X, surfaceCell, c.Z))))
+                {
+                    problem = "Water on the road at " + c.X + ", " + c.Z + ": plan the road round it.";
+                    return null;
+                }
+
+                if (ws.Road && RunwayMath.TooDeep(surfaceCell, here))
+                {
+                    problem = "The ground is too uneven at " + c.X + ", " + c.Z + ": it needs more than " + RunwayMath.MaxCut + " blocks of cutting or filling.";
+                    return null;
                 }
 
                 // anything above the ground that is not terrain, a tree or a plant is something somebody put there (a building, a pole, a crate, a workbench): the drones leave it and the work stops
@@ -343,7 +385,7 @@ namespace TunnelBoringMod
             }
 
             list.Sort((a, b) => a.blockValueRef.BlockPosition.y.CompareTo(b.blockValueRef.BlockPosition.y));
-            UndoJournal.Record(world, Runway.JournalBase + ws.StripId, list);
+            UndoJournal.Record(world, (ws.Road ? RoadBuild.JournalBase : Runway.JournalBase) + ws.StripId, list);
             RoadBuild.Apply(list, label);
         }
     }

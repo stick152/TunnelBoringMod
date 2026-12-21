@@ -131,10 +131,10 @@ namespace TunnelBoringMod
                 {
                     var p = line.Split('|');
                     int d, s, o, a;
-                    if (p[0] == "site" && p.Length == 8)
+                    if (p[0] == "site" && (p.Length == 8 || p.Length == 9))
                     {
-                        resumeSite = new string[7];
-                        System.Array.Copy(p, 1, resumeSite, 0, 7);
+                        resumeSite = new string[p.Length - 1];
+                        System.Array.Copy(p, 1, resumeSite, 0, p.Length - 1);
                     }
                     else if (p[0] == "job" && p.Length == 6 && int.TryParse(p[1], out d) && int.TryParse(p[3], out s) && int.TryParse(p[4], out a) && int.TryParse(p[5], out o))
                     {
@@ -204,7 +204,28 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                var said = Show(resumeSite[0], resumeSite[1], sx, sz, ex, ez, w);
+                string said;
+                if (resumeSite.Length > 7)
+                {
+                    var pts = new List<RoadPoint> { new RoadPoint(sx, 0, sz) };
+                    foreach (var vt in resumeSite[7].Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var xz = vt.Split(',');
+                        float vx, vz;
+                        if (xz.Length == 2 && float.TryParse(xz[0], NumberStyles.Float, ci, out vx) && float.TryParse(xz[1], NumberStyles.Float, ci, out vz))
+                        {
+                            pts.Add(new RoadPoint(vx, 0, vz));
+                        }
+                    }
+
+                    pts.Add(new RoadPoint(ex, 0, ez));
+                    said = ShowRoad(resumeSite[0], resumeSite[1], pts, w, resumeSite[7]);
+                }
+                else
+                {
+                    said = Show(resumeSite[0], resumeSite[1], sx, sz, ex, ez, w);
+                }
+
                 if (current == null)
                 {
                     Tbm.Log.Out("Worksite resume: could not stake it again: " + said);

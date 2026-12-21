@@ -38,6 +38,37 @@ namespace TunnelBoringMod
             return list;
         }
 
+        /// <summary>A slice of one straight leg of a bent line: the leg, and the chainage (metres from the line's start) it covers.</summary>
+        public struct LegSlice
+        {
+            public int Index, Leg;
+            public float Chain0, Chain1;
+            public float Length { get { return Chain1 - Chain0; } }
+        }
+
+        /// <summary>Cuts a bent line, given as its leg lengths, into slices of about <paramref name="target"/> metres that never run round a bend: each leg is split by itself.</summary>
+        public static List<LegSlice> SplitLegs(IList<float> legLengths, float target)
+        {
+            var list = new List<LegSlice>();
+            float start = 0f;
+            for (var leg = 0; leg < legLengths.Count; leg++)
+            {
+                if (legLengths[leg] < 0.01f)
+                {
+                    continue;
+                }
+
+                foreach (var s in Split(start, start + legLengths[leg], target))
+                {
+                    list.Add(new LegSlice { Index = list.Count, Leg = leg, Chain0 = s.Along0, Chain1 = s.Along1 });
+                }
+
+                start += legLengths[leg];
+            }
+
+            return list;
+        }
+
         /// <summary>The slice an along position is in (a boundary belongs to the later slice, the very end to the last), or -1.</summary>
         public static int SliceAt(IList<Slice> slices, float along)
         {

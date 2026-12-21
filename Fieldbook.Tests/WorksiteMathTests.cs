@@ -86,5 +86,22 @@ namespace Fieldbook.Tests
             Assert.Equal(11.5f, WorksiteMath.ColumnsPerSecond(6, 4f, 1.5f));
             Assert.Equal(4f, WorksiteMath.ColumnsPerSecond(0, 4f, 1.5f));
         }
+
+        [Fact]
+        public void SplitLegsNeverRunsRoundABend()
+        {
+            var slices = WorksiteMath.SplitLegs(new[] { 160f, 30f, 230f }, 75f);
+            Assert.Equal(6, slices.Count);   // 2 + 1 + 3
+            Assert.Equal(0, slices[0].Leg);
+            Assert.Equal(1, slices[2].Leg);
+            Assert.Equal(160f, slices[1].Chain1);
+            Assert.Equal(160f, slices[2].Chain0);
+            Assert.Equal(190f, slices[2].Chain1);
+            Assert.Equal(420f, slices[5].Chain1, 3);
+            for (var i = 0; i < slices.Count; i++)
+            {
+                Assert.Equal(i, slices[i].Index);
+            }
+        }
     }
 }
