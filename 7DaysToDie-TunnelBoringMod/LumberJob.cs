@@ -47,9 +47,7 @@ namespace TunnelBoringMod
         {
             get
             {
-                int slot;
-                var saw = Saw(out slot);
-                return "lumber, " + phase.ToString().ToLowerInvariant() + ", " + trees + " trees, " + wood + " wood, " + trips + " trips, saw " + (saw == null ? "none" : "fuel " + saw.Meta + ", " + (int)(saw.PercentUsesLeft * 100f) + "% left");
+                return "lumber, " + phase.ToString().ToLowerInvariant() + ", " + trees + " trees, " + wood + " wood, " + trips + " trips, " + DroneTools.ToolText(Drone) + ", " + DroneTools.KitText(Drone);
             }
         }
 
@@ -407,7 +405,7 @@ namespace TunnelBoringMod
 
             var chain = IsChainsaw(saw);
             yield = Lumber.Yield(Owner, saw, bv, out seconds, out cutSwings, DroneTools.Tier(Drone));
-            if (chain && saw.Meta < cutSwings || saw.UseTimes + cutSwings > saw.MaxUseTimes)
+            if (chain && saw.Meta < cutSwings) // a tool short of life for the whole tree is used up on it (it then counts as worn out), not sent to the base in a loop
             {
                 // not enough fuel (or saw) for this tree: back to the base for fuel; a saw with no life left in it is found out in Seek
                 Lumber.Release(tree);

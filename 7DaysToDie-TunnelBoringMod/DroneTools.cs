@@ -111,6 +111,46 @@ namespace TunnelBoringMod
             return best;
         }
 
+        /// <summary>The tool the drone would cut with, for the panel and the job status: name, quality, life (and fuel for a chainsaw); or why it has none.</summary>
+        public static string ToolText(EntityDrone d)
+        {
+            var g = d.bag.ItemGrid;
+            var at = Best(g, d);
+            if (at >= 0)
+            {
+                var iv = g[at].itemValue;
+                var fuel = ClassOf(g[at]) == ToolClass.Chainsaw ? ", fuel " + iv.Meta : "";
+                return Localization.Get(iv.ItemClass.GetItemName()) + " Q" + iv.Quality + " " + Mathf.RoundToInt(iv.PercentUsesLeft * 100f) + "%" + fuel;
+            }
+
+            var any = false;
+            var high = false;
+            for (var i = 0; i < g.Length; i++)
+            {
+                if (ClassOf(g[i]) == ToolClass.None)
+                {
+                    continue;
+                }
+
+                if (Allowed(d, g[i]))
+                {
+                    any = true;
+                }
+                else
+                {
+                    high = true;
+                }
+            }
+
+            return any ? "tool worn out" : high ? "tool needs a higher tier" : "no tool";
+        }
+
+        public static string KitText(EntityDrone d)
+        {
+            var kit = ItemClass.GetItem(Kit);
+            return Count(d.bag.ItemGrid, kit) + (Count(d.bag.ItemGrid, kit) == 1 ? " kit" : " kits");
+        }
+
         public static int Count(ItemStackGrid g, ItemValue item)
         {
             var n = 0;
@@ -123,6 +163,28 @@ namespace TunnelBoringMod
             }
 
             return n;
+        }
+
+        /// <summary>Whether the drone holds another allowed tool in good shape (not worn) of the same class and quality or better: a worn spare is then not worth a kit.</summary>
+        private static bool HasHealthy(EntityDrone d, ItemStack worn)
+        {
+            var g = d.bag.ItemGrid;
+            for (var i = 0; i < g.Length; i++)
+            {
+                if (g[i] == worn || !Allowed(d, g[i]) || g[i].itemValue.PercentUsesLeft < WornBelow)
+                {
+                    continue;
+                }
+
+                var rankI = MinTier(ClassOf(g[i]));
+                var rankW = MinTier(ClassOf(worn));
+                if (rankI > rankW || rankI == rankW && g[i].itemValue.Quality >= worn.itemValue.Quality)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Repairs each allowed tool in the drone's bag that is worn (below <see cref="WornBelow"/>) with a repair kit from the bag; returns how many it repaired. One kit repairs 32000 uses (the game's number), far more than any tool holds.</summary>
@@ -139,7 +201,7 @@ namespace TunnelBoringMod
             var done = 0;
             for (var i = 0; i < g.Length; i++)
             {
-                if (!Allowed(d, g[i]) || g[i].itemValue.PercentUsesLeft >= WornBelow || g[i].itemValue.UseTimes <= 0f)
+                if (!Allowed(d, g[i]) || g[i].itemValue.PercentUsesLeft >= WornBelow || g[i].itemValue.UseTimes <= 0f || HasHealthy(d, g[i]))
                 {
                     continue;
                 }

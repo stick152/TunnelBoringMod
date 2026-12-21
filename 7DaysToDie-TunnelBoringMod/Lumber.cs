@@ -64,6 +64,27 @@ namespace TunnelBoringMod
             return "Base crate set at " + best + ".";
         }
 
+        /// <summary>What tools and repair kits the base crate holds, for the panel.</summary>
+        public static string BaseTools()
+        {
+            var storage = hasBase ? Tender.StorageAt(GameManager.Instance.World, baseCrate) : null;
+            if (storage == null)
+            {
+                return "";
+            }
+
+            int axes = 0, saws = 0;
+            var g = storage.ItemGrid;
+            for (var i = 0; i < g.Length; i++)
+            {
+                var c = DroneTools.ClassOf(g[i]);
+                axes += c == ToolClass.Axe ? 1 : 0;
+                saws += c == ToolClass.Chainsaw ? 1 : 0;
+            }
+
+            return axes + " axes, " + saws + " chainsaws, " + DroneTools.Count(g, ItemClass.GetItem(DroneTools.Kit)) + " repair kits";
+        }
+
         /// <summary>How many of an item the base crate holds (0 with no base).</summary>
         public static int InBase(string item)
         {

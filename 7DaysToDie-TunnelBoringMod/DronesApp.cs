@@ -450,7 +450,7 @@ namespace TunnelBoringMod
             var s = new StringBuilder();
             if (Lumber.HasBase)
             {
-                s.Append("Base crate at " + Lumber.BaseCrate.x + ", " + Lumber.BaseCrate.y + ", " + Lumber.BaseCrate.z + ": " + Lumber.InBase("ammoGasCan") + " gas cans, " + Lumber.InBase("resourceWood") + " wood.\n");
+                s.Append("Base crate at " + Lumber.BaseCrate.x + ", " + Lumber.BaseCrate.y + ", " + Lumber.BaseCrate.z + ": " + Lumber.InBase("ammoGasCan") + " gas cans, " + Lumber.InBase("resourceWood") + " wood, " + Lumber.BaseTools() + ".\n");
             }
             else
             {
@@ -464,13 +464,19 @@ namespace TunnelBoringMod
                 if (j is LumberJob && !j.Finished && j.Drone != null)
                 {
                     any = true;
-                    s.Append("Drone " + j.Drone.entityId + ": " + j.Status + "\n");
+                    s.Append("Drone " + j.Drone.entityId + " T" + DroneTools.Tier(j.Drone) + ": " + j.Status + "\n");
                 }
             }
 
+            var free = me != null ? SurveySwarm.FreeDrones(me) : new System.Collections.Generic.List<EntityDrone>();
             if (!any)
             {
-                s.Append("No lumberjack is out. Free drones: " + (me != null ? SurveySwarm.FreeDrones(me).Count : 0) + ".\n");
+                s.Append("No lumberjack is out. Free drones: " + free.Count + ".\n");
+            }
+
+            foreach (var d in free)
+            {
+                s.Append("Free, drone " + d.entityId + " T" + DroneTools.Tier(d) + ": " + DroneTools.ToolText(d) + ", " + DroneTools.KitText(d) + "\n");
             }
 
             foreach (var kv in Lumber.Ended)
