@@ -187,6 +187,120 @@ namespace TunnelBoringMod
             return n + " drones armed with a Q" + quality + " chainsaw holding " + fuel + " fuel.";
         }
 
+        /// <summary>
+        /// A test aid: tools or repair kits into the free drones' storage or the base crate. what: axe (the iron fireaxe), steelaxe, saw (the chainsaw) or kit; quality for a tool (0: the item's own).
+        /// </summary>
+        public static string Give(EntityPlayerLocal who, string what, int n, int quality, bool toCrate)
+        {
+            var name = what == "axe" ? "meleeToolAxeT1IronFireaxe" : what == "steelaxe" ? "meleeToolAxeT2SteelAxe" : what == "saw" ? Saw : what == "kit" ? DroneTools.Kit : null;
+            if (name == null)
+            {
+                return "What? axe, steelaxe, saw or kit.";
+            }
+
+            if (toCrate)
+            {
+                var storage = hasBase ? Tender.StorageAt(GameManager.Instance.World, baseCrate) : null;
+                if (storage == null)
+                {
+                    return "No base crate.";
+                }
+
+                var iv = ItemClass.GetItem(name);
+                if (quality > 0 && what != "kit")
+                {
+                    iv.Quality = (ushort)quality;
+                }
+
+                if (what == "saw")
+                {
+                    iv.Meta = 0;
+                }
+
+                var ok = true;
+                for (var i = 0; i < (what == "kit" ? 1 : n); i++)
+                {
+                    ok &= Tender.Put(storage.ItemGrid, new ItemStack(iv.Clone(), what == "kit" ? n : 1));
+                }
+
+                storage.Parent.SetModified();
+                storage.Parent.NotifyListeners();
+                return (ok ? "Put " : "Put what fitted of ") + n + " " + what + " in the base crate.";
+            }
+
+            var given = 0;
+            foreach (var d in SurveySwarm.FreeDrones(who))
+            {
+                var iv = ItemClass.GetItem(name);
+                if (quality > 0 && what != "kit")
+                {
+                    iv.Quality = (ushort)quality;
+                }
+
+                d.bag.AddItem(new ItemStack(iv, what == "kit" ? n : 1));
+                given++;
+            }
+
+            return "Gave " + (what == "kit" ? n + " " : "1 ") + what + " to each of " + given + " free drones.";
+        }
+
+        /// <summary>A test aid: sets the life left (a fraction, 0 to 1) of every tool in the free drones' storage, to try the repair.</summary>
+        public static string Wear(EntityPlayerLocal who, float left)
+        {
+            var n = 0;
+            foreach (var d in SurveySwarm.FreeDrones(who))
+            {
+                var g = d.bag.ItemGrid;
+                if (left < 0f)
+                {
+                    Lumber.TakeFrom(g, ItemClass.GetItem(DroneTools.Kit), 1000); // wear -1: takes the repair kits away
+                    continue;
+                }
+
+                for (var i = 0; i < g.Length; i++)
+                {
+                    if (DroneTools.ClassOf(g[i]) != ToolClass.None)
+                    {
+                        g[i].itemValue.UseTimes = g[i].itemValue.MaxUseTimes * (1f - Mathf.Clamp01(left));
+                        d.bag.SetSlot(i, g[i]);
+                        n++;
+                    }
+                }
+            }
+
+            return left < 0f ? "Repair kits taken from the free drones." : n + " tools set to " + Mathf.RoundToInt(left * 100f) + "% life left.";
+        }
+
+        /// <summary>A test aid: each of the player's drones with its tier and what it holds.</summary>
+        public static string Tiers(EntityPlayerLocal who)
+        {
+            var s = "";
+            foreach (var f in Fleet.List(who))
+            {
+                var d = f.Entity as EntityDrone;
+                if (d == null)
+                {
+                    continue;
+                }
+
+                s += "Drone " + d.entityId + ": tier " + DroneTools.Tier(d) + (Fleet.JobOf(d.entityId) != null ? " (busy)" : "") + ", holds";
+                var g = d.bag.ItemGrid;
+                var any = false;
+                for (var i = 0; i < g.Length; i++)
+                {
+                    if (DroneTools.ClassOf(g[i]) != ToolClass.None)
+                    {
+                        s += " " + g[i].itemValue.ItemClass.GetItemName() + " Q" + g[i].itemValue.Quality + " " + Mathf.RoundToInt(g[i].itemValue.PercentUsesLeft * 100f) + "%" + (DroneTools.Allowed(d, g[i]) ? "" : " (too high a tier)") + ";";
+                        any = true;
+                    }
+                }
+
+                s += (any ? "" : " no tool") + ", " + DroneTools.Count(g, ItemClass.GetItem(DroneTools.Kit)) + " repair kits\n";
+            }
+
+            return s.Length == 0 ? "No drone of yours is loaded." : s.TrimEnd('\n');
+        }
+
         /// <summary>A test aid: gas cans into the base crate.</summary>
         public static string PutGas(int n)
         {
@@ -475,7 +589,7 @@ namespace TunnelBoringMod
         /// owner's perks, the harvest output modifier; the time is the tree's hit points over the saw's damage per swing and its swings a second. (The game's own hand-out writes to the local player's
         /// inventory, so a drone works the numbers itself.)
         /// </summary>
-        public static Dictionary<string, int> Yield(EntityPlayer owner, ItemValue iv, BlockValue tree, out float seconds, out int swings)
+        public static Dictionary<string, int> Yield(EntityPlayer owner, ItemValue iv, BlockValue tree, out float seconds, out int swings, int droneTier = 1)
         {
             seconds = 3f;
             swings = 0;
@@ -485,17 +599,36 @@ namespace TunnelBoringMod
                 return result;
             }
 
-            var act = iv.ItemClass.Actions[0] as ItemActionAttack;
             var block = tree.Block;
-            if (act == null)
+            var attack = iv.ItemClass.Actions[0] as ItemActionAttack;   // a chainsaw
+            var melee = iv.ItemClass.Actions[0] as ItemActionDynamic;   // an axe
+            if (attack == null && melee == null)
             {
                 return result;
             }
 
-            var dmg = act.GetDamageBlock(iv, tree, owner, 0);
-            var rpm = EffectManager.GetValue(PassiveEffects.RoundsPerMinute, iv, 0f, owner);
+            float dmg, rpm;
+            System.Collections.Generic.Dictionary<string, ItemActionAttack.Bonuses> bonuses;
+            if (attack != null)
+            {
+                dmg = attack.GetDamageBlock(iv, tree, owner, 0);
+                rpm = EffectManager.GetValue(PassiveEffects.RoundsPerMinute, iv, 0f, owner);
+                bonuses = attack.ToolBonuses;
+            }
+            else
+            {
+                dmg = melee.GetDamageBlock(iv, tree, owner, 0);
+                rpm = EffectManager.GetValue(PassiveEffects.AttacksPerMinute, iv, 0f, owner, null, iv.ItemClass.ItemTags);
+                if (rpm <= 0f)
+                {
+                    rpm = 60f;
+                }
+
+                bonuses = melee.ToolBonuses;
+            }
+
             swings = Mathf.Max(1, Mathf.CeilToInt(block.MaxDamage / Mathf.Max(1f, dmg)));
-            seconds = Mathf.Max(1f, swings / Mathf.Max(0.1f, rpm / 60f));
+            seconds = Mathf.Max(1f, swings / Mathf.Max(0.1f, rpm / 60f) / DroneTools.SpeedFactor(droneTier)); // a higher tier drone works faster
             List<Block.SItemDropProb> drops;
             if (!block.itemsToDrop.TryGetValue(EnumDropEvent.Harvest, out drops))
             {
@@ -507,11 +640,11 @@ namespace TunnelBoringMod
                 var tool = 1f;
                 if (d.toolCategory != null)
                 {
-                    tool = act.ToolBonuses != null && act.ToolBonuses.ContainsKey(d.toolCategory) ? act.ToolBonuses[d.toolCategory].Tool : 0f;
+                    tool = bonuses != null && bonuses.ContainsKey(d.toolCategory) ? bonuses[d.toolCategory].Tool : 0f;
                 }
 
                 var mult = EffectManager.GetValue(PassiveEffects.HarvestCount, iv, tool, owner, null, FastTags<TagGroup.Global>.Parse(d.tag));
-                var expected = (d.minCount + d.maxCount) / 2f * mult * XUiM_Recipes.HarvestingOutputModifier * d.prob;
+                var expected = (d.minCount + d.maxCount) / 2f * mult * XUiM_Recipes.HarvestingOutputModifier * d.prob * DroneTools.YieldFactor(droneTier);
                 var count = Mathf.FloorToInt(expected);
                 if (Random.value < expected - count)
                 {

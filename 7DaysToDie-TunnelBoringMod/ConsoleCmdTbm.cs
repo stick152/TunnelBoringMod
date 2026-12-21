@@ -321,6 +321,28 @@ namespace TunnelBoringMod
                         int larmFuel;
                         Say(Lumber.Arm(logger, lval > 0 ? (int)lval : 4, _params.Count > 3 && int.TryParse(_params[3], out larmFuel) ? larmFuel : 0));
                     }
+                    else if (lverb == "give")
+                    {
+                        // tbm lumber give <axe|steelaxe|saw|kit> [n] [quality] [crate]: into each free drone's storage, or the base crate
+                        int gn, gq;
+                        var gcrate = _params.Count > 5 && _params[5] == "crate";
+                        Say(Lumber.Give(logger, _params.Count > 2 ? _params[2] : "", _params.Count > 3 && int.TryParse(_params[3], out gn) ? gn : 1, _params.Count > 4 && int.TryParse(_params[4], out gq) ? gq : 0, gcrate));
+                    }
+                    else if (lverb == "wear")
+                    {
+                        // tbm lumber wear <percent left>: the tools in the free drones' storage
+                        Say(Lumber.Wear(logger, lval / 100f));
+                    }
+                    else if (lverb == "tier")
+                    {
+                        // tbm lumber tier <1-6>: every drone counts as this tier (0: read the drone item), to try the tool rules
+                        DroneTools.ForceTier = (int)lval;
+                        Say(DroneTools.ForceTier > 0 ? "Every drone counts as tier " + DroneTools.ForceTier + "." : "Drones use their own tier (the quality of their item).");
+                    }
+                    else if (lverb == "tiers")
+                    {
+                        Say(Lumber.Tiers(logger));
+                    }
                     else if (lverb == "gas")
                     {
                         Say(Lumber.PutGas(lval > 0 ? (int)lval : 300));
