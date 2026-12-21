@@ -18,6 +18,18 @@ namespace TunnelBoringMod
         public bool Stale;               // a tree was felled or the list ran dry: read again at once
         public bool Working;             // a drone job is clearing it now (the box is amber)
         public ChunkManager.ChunkObserver Observer;   // keeps the box loaded while a job works it
+
+        // slice W3: the strip columns of the section, what was sampled for the design, and how far each stage has got
+        public List<RunwayMath.Column> Cols = new List<RunwayMath.Column>();
+        public List<float> SampAlong = new List<float>();
+        public List<int> SampSurf = new List<int>();
+        public bool Sampled;             // the strip's ground in this section was read in full (for the design height)
+        public bool LevelDone, SurfaceDone;
+        public readonly int[] Cur = new int[2];        // cursor into Cols for the level (0) and surface (1) stage
+        public readonly int[] Found = new int[2];      // columns this pass handed out
+        public readonly bool[] Unloaded = new bool[2]; // this pass met a column that was not loaded
+        public int Drawn = -1;           // the box state last drawn
+        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone); } }
         public bool ClearDone { get { return WorksiteMath.ClearDone(Trees, Known); } }
     }
 
@@ -28,6 +40,12 @@ namespace TunnelBoringMod
         public SiteMath.Frame Frame;
         public float Width;               // the footprint's width: the strip plus the margin that is cleared on each side
         public readonly List<WorksiteSection> Sections = new List<WorksiteSection>();
+        public string Key;                // plan and strip numbers, to find the saved design again
+        public bool DesignReady;          // the paving's level is fixed (from the ground read before any work)
+        public float DesignBase, DesignSlope;
+        public int StripId;               // the strip number the runway will get (its undo journal is kept under it)
+        public string Problem;            // why the design could not be made, or why a stage stopped
+        public bool Registered;           // the finished strip has been recorded as a runway
     }
 
     /// <summary>
@@ -36,6 +54,19 @@ namespace TunnelBoringMod
     /// </summary>
     internal static class Worksites
     {
+        /// <summary>The section a worksite job (a clearing lumberjack or a building drone) is on, or null.</summary>
+        internal static WorksiteSection SectionOf(DroneJob j)
+        {
+            var lj = j as LumberJob;
+            if (lj != null)
+            {
+                return lj.Section;
+            }
+
+            var sj = j as SiteJob;
+            return sj != null ? sj.Section : null;
+        }
+
         private const double ReadMs = 2.0;       // the most a frame spends on reading
         private const float ReadEvery = 10f;     // seconds between full reads of a section
         private static Worksite current;
@@ -49,7 +80,10 @@ namespace TunnelBoringMod
         private static bool allLoaded;
         private static HashSet<Vector3i> seen = new HashSet<Vector3i>();
         private static int nextSection;
+        private static float saveAt;
         private static List<Vector3i> building = new List<Vector3i>();
+        private static List<float> sampA = new List<float>();
+        private static List<int> sampS = new List<int>();
 
         public static Worksite Current { get { return current; } }
 
@@ -67,6 +101,15 @@ namespace TunnelBoringMod
         /// <summary>Stakes a strip between two points, whatever plan it comes from (the plan's own numbers, or the console's <c>tbm worksite test</c>).</summary>
         public static string Show(string id, string name, float sx, float sz, float ex, float ez, float width)
         {
+            var span = new Vector2(ex - sx, ez - sz).magnitude;
+            foreach (var built in Runway.List())
+            {
+                if (Mathf.Abs(built.X - sx) < 2f && Mathf.Abs(built.Z - sz) < 2f && Mathf.Abs(built.Length - span) < 3f)
+                {
+                    return name + " is already built as " + built.Label + ". Undo that runway first to stake it again.";
+                }
+            }
+
             Hide();
             var f = SiteMath.MakeFrame(sx, sz, ex, ez, width);
             var ws = new Worksite { PlanId = id, Name = name, Frame = f, Width = f.Width + 2f * RunwayMath.Margin };
@@ -85,6 +128,15 @@ namespace TunnelBoringMod
                 });
             }
 
+            ws.Key = id + ":" + sx.ToString("0") + ":" + sz.ToString("0") + ":" + ex.ToString("0") + ":" + ez.ToString("0") + ":" + width.ToString("0");
+            var all = RunwayMath.Footprint(f.X0, f.Z0, f.Heading, f.Length, f.Width).FindAll(c => c.OnStrip);
+            all.Sort((a, b) => a.Along.CompareTo(b.Along));
+            foreach (var sec in ws.Sections)
+            {
+                sec.Cols = all.FindAll(c => c.Along >= sec.Along0 && c.Along < sec.Along1);
+            }
+
+            LoadDesign(ws);
             current = ws;
             reading = -1;
             nextSection = 0;
@@ -99,10 +151,9 @@ namespace TunnelBoringMod
             {
                 foreach (var j in new List<DroneJob>(Fleet.Jobs()))
                 {
-                    var lj = j as LumberJob;
-                    if (lj != null && lj.Section != null && !lj.Finished)
+                    if (SectionOf(j) != null && !j.Finished)
                     {
-                        lj.Stop("worksite removed");
+                        j.Stop("worksite removed");
                     }
                 }
 
@@ -125,7 +176,7 @@ namespace TunnelBoringMod
             }
 
             var s = new StringBuilder();
-            s.Append(current.Name + ": " + current.Sections.Count + " sections of about " + SectionLength.ToString("0") + " m\n");
+            s.Append(current.Name + ": " + current.Sections.Count + " sections of about " + SectionLength.ToString("0") + " m. " + DesignText(current) + "\n");
             foreach (var sec in current.Sections)
             {
                 s.Append("Section " + (sec.Index + 1) + " (" + Mathf.RoundToInt(sec.Along0) + " to " + Mathf.RoundToInt(sec.Along1) + " m): " + StageText(sec) + "\n");
@@ -134,8 +185,42 @@ namespace TunnelBoringMod
             return s.ToString().TrimEnd('\n');
         }
 
+        public static string DesignText(Worksite ws)
+        {
+            if (ws.DesignReady)
+            {
+                return "Paving from y " + RunwayMath.LevelAt(ws.DesignBase, ws.DesignSlope, 0f) + " rising " + (ws.DesignSlope * 100f).ToString("0.0") + " %.";
+            }
+
+            if (ws.Problem != null)
+            {
+                return ws.Problem;
+            }
+
+            var n = 0;
+            foreach (var sec in ws.Sections)
+            {
+                n += sec.Sampled ? 1 : 0;
+            }
+
+            return "Ground read for the design height: " + n + " of " + ws.Sections.Count + " sections.";
+        }
+
         public static string StageText(WorksiteSection sec)
         {
+            if (sec.ClearDone && current != null)
+            {
+                switch (sec.Stage)
+                {
+                    case WorksiteMath.Stage.Done:
+                        return "done";
+                    case WorksiteMath.Stage.Level:
+                        return current.DesignReady ? "clear done, level: " + Percent(sec, 0) : "clear done, waiting for the design height";
+                    default:
+                        return "level done, surface: " + Percent(sec, 1);
+                }
+            }
+
             if (sec.ReadAt < 0f)
             {
                 return "clear: not read yet";
@@ -147,7 +232,7 @@ namespace TunnelBoringMod
         /// <summary>The state colour of a box: 2 (blue) when the section is cleared, 1 (amber) while a drone clears it, else 0 (green, staked).</summary>
         private static int StateOf(WorksiteSection s)
         {
-            return s.ClearDone ? 2 : s.Working ? 1 : 0;
+            return s.Stage == WorksiteMath.Stage.Done ? 2 : s.Working ? 1 : 0;
         }
 
         private static void DropObserver(WorksiteSection sec)
@@ -160,13 +245,17 @@ namespace TunnelBoringMod
             sec.Observer = null;
         }
 
+        private static string Percent(WorksiteSection sec, int stage)
+        {
+            return sec.Cols.Count == 0 ? "-" : Mathf.Clamp(sec.Cur[stage] * 100 / sec.Cols.Count, 0, 99) + " % of this pass";
+        }
+
         private static int JobCount(WorksiteSection sec)
         {
             var n = 0;
             foreach (var j in Fleet.Jobs())
             {
-                var lj = j as LumberJob;
-                if (lj != null && lj.Section == sec && !lj.Finished)
+                if (SectionOf(j) == sec && !j.Finished)
                 {
                     n++;
                 }
@@ -217,16 +306,7 @@ namespace TunnelBoringMod
 
         private static bool HasJob(WorksiteSection sec)
         {
-            foreach (var j in Fleet.Jobs())
-            {
-                var lj = j as LumberJob;
-                if (lj != null && lj.Section == sec && !lj.Finished)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return JobCount(sec) > 0;
         }
 
         /// <summary>
@@ -249,18 +329,18 @@ namespace TunnelBoringMod
             if (number >= 1 && number <= current.Sections.Count)
             {
                 only = current.Sections[number - 1];
-                if (only.ClearDone)
+                if (only.Stage == WorksiteMath.Stage.Done)
                 {
-                    return "Section " + number + " is already cleared.";
+                    return "Section " + number + " is already done.";
                 }
             }
             else if (number > 0)
             {
                 return "There is no section " + number + " (1 to " + current.Sections.Count + ").";
             }
-            else if (NextSection(null) == null)
+            else if (NextSection(null) == null && !BuildWorkLeft())
             {
-                return "Every section is cleared.";
+                return current.Problem ?? "Every section is done.";
             }
 
             var free = SurveySwarm.FreeDrones(who);
@@ -278,12 +358,22 @@ namespace TunnelBoringMod
             {
                 // a whole worksite: each drone takes the section with the fewest drones on it, and goes on to the next one that needs it by itself
                 var sec = only ?? NextSection(null);
-                if (sec == null)
+                DroneJob job;
+                if (sec != null && !sec.ClearDone)
+                {
+                    job = new LumberJob(who, free[i], sec, only == null);
+                }
+                else if (only != null || BuildWorkLeft())
+                {
+                    job = new SiteJob(who, free[i], only);
+                    sec = null;
+                }
+                else
                 {
                     break;
                 }
 
-                var why = Fleet.Assign(new LumberJob(who, free[i], sec, only == null));
+                var why = Fleet.Assign(job);
                 if (why != null)
                 {
                     last = why;
@@ -291,8 +381,11 @@ namespace TunnelBoringMod
                 else
                 {
                     started++;
-                    Attach(sec);
-                    sec.Working = true;
+                    if (sec != null)
+                    {
+                        Attach(sec);
+                        sec.Working = true;
+                    }
                 }
             }
 
@@ -311,10 +404,10 @@ namespace TunnelBoringMod
             var n = 0;
             foreach (var j in new List<DroneJob>(Fleet.Jobs()))
             {
-                var lj = j as LumberJob;
-                if (lj != null && lj.Section != null && !lj.Finished && (number <= 0 || lj.Section.Index == number - 1))
+                var sec = SectionOf(j);
+                if (sec != null && !j.Finished && (number <= 0 || sec.Index == number - 1))
                 {
-                    lj.Stop("stopped");
+                    j.Stop("stopped");
                     n++;
                 }
             }
@@ -360,6 +453,231 @@ namespace TunnelBoringMod
             return best;
         }
 
+        // ---- slice W3: the design, the build work, the finished strip
+
+        private static string DesignPath()
+        {
+            return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.worksites.txt");
+        }
+
+        private static void LoadDesign(Worksite ws)
+        {
+            try
+            {
+                var path = DesignPath();
+                if (!System.IO.File.Exists(path))
+                {
+                    return;
+                }
+
+                foreach (var line in System.IO.File.ReadAllLines(path))
+                {
+                    var parts = line.Split('|');
+                    float b, sl;
+                    int id;
+                    if (parts.Length == 4 && parts[0] == ws.Key
+                        && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out b)
+                        && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sl)
+                        && int.TryParse(parts[3], out id))
+                    {
+                        ws.DesignBase = b;
+                        ws.DesignSlope = sl;
+                        ws.StripId = id;
+                        ws.DesignReady = true;
+                        Runway.Reserved = System.Math.Max(Runway.Reserved, id);
+                        Tbm.Log.Out($"Worksite {ws.Name}: design height restored, paving from y {RunwayMath.LevelAt(b, sl, 0f)}, strip #{id}");
+                        return;
+                    }
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Tbm.Log.Warning("Worksite design file: " + ex.Message);
+            }
+        }
+
+        /// <summary>Writes (or, with <paramref name="keep"/> false, removes) this worksite's design line in the save's worksites file.</summary>
+        private static void SaveDesign(Worksite ws, bool keep)
+        {
+            try
+            {
+                var path = DesignPath();
+                var lines = new List<string>();
+                if (System.IO.File.Exists(path))
+                {
+                    foreach (var line in System.IO.File.ReadAllLines(path))
+                    {
+                        if (!line.StartsWith(ws.Key + "|"))
+                        {
+                            lines.Add(line);
+                        }
+                    }
+                }
+
+                if (keep)
+                {
+                    lines.Add(ws.Key + "|" + ws.DesignBase.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.DesignSlope.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.StripId);
+                }
+
+                System.IO.File.WriteAllLines(path, lines.ToArray());
+            }
+            catch (System.Exception ex)
+            {
+                Tbm.Log.Warning("Worksite design file: " + ex.Message);
+            }
+        }
+
+        /// <summary>When every section's strip ground has been read in full: fit the paving's level and grade to it once and keep it (later reads see ground that the work has changed).</summary>
+        private static void TryFreeze()
+        {
+            var ws = current;
+            if (ws == null || ws.DesignReady)
+            {
+                return;
+            }
+
+            var alongs = new List<float>();
+            var surfs = new List<int>();
+            foreach (var s in ws.Sections)
+            {
+                if (!s.Sampled)
+                {
+                    return;
+                }
+
+                alongs.AddRange(s.SampAlong);
+                surfs.AddRange(s.SampSurf);
+            }
+
+            float b, sl;
+            RunwayMath.Profile(alongs, surfs, RunwayMath.DefaultSlope, out b, out sl);
+            var deep = 0;
+            for (var i = 0; i < alongs.Count; i++)
+            {
+                if (RunwayMath.TooDeep(surfs[i], RunwayMath.LevelAt(b, sl, alongs[i])))
+                {
+                    deep++;
+                }
+            }
+
+            if (deep > 0)
+            {
+                ws.Problem = "The ground is too uneven: " + deep + " columns need more than " + RunwayMath.MaxCut + " blocks of cutting or filling (grade up to " + (RunwayMath.DefaultSlope * 100f).ToString("0.0") + " %). Pick another spot or heading.";
+                Tbm.Log.Out("Worksite " + ws.Name + ": " + ws.Problem);
+                return;
+            }
+
+            ws.DesignBase = b;
+            ws.DesignSlope = sl;
+            ws.StripId = Runway.NextId();
+            Runway.Reserved = ws.StripId;
+            ws.DesignReady = true;
+            SaveDesign(ws, true);
+            Tbm.Log.Out($"Worksite {ws.Name}: design from {alongs.Count} strip columns: paving from y {RunwayMath.LevelAt(b, sl, 0f)} rising {sl * 100f:0.0} %, strip #{ws.StripId}");
+        }
+
+        /// <summary>When every section is done, the strip is recorded as a runway, so the plan reads as built and the rest of the mod sees it.</summary>
+        private static void Finish()
+        {
+            var ws = current;
+            if (ws == null || ws.Registered || !ws.DesignReady)
+            {
+                return;
+            }
+
+            foreach (var s in ws.Sections)
+            {
+                if (s.Stage != WorksiteMath.Stage.Done)
+                {
+                    return;
+                }
+            }
+
+            var f = ws.Frame;
+            UndoJournal.SaveDirty();
+            Runway.Register(ws.StripId, f.X0, f.Z0, f.Heading, f.Length, f.Width, ws.DesignBase, ws.DesignSlope);
+            ws.Registered = true;
+            SaveDesign(ws, false);
+            Tbm.Log.Out($"Worksite {ws.Name}: finished, recorded as runway #{ws.StripId}");
+        }
+
+        /// <summary>True when some section still has level or surface work (or its design height to wait for).</summary>
+        internal static bool BuildWorkLeft()
+        {
+            if (current == null || current.Problem != null || current.Registered)
+            {
+                return false;
+            }
+
+            foreach (var s in current.Sections)
+            {
+                if (s.Stage != WorksiteMath.Stage.Done)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The section a building drone goes to next, or null. First a section whose ground has not been read for the design yet (the drone goes there so that it loads), then the section with level or surface
+        /// work that has the fewest drones on it; <paramref name="only"/> limits it to one section.
+        /// </summary>
+        internal static WorksiteSection NextBuild(WorksiteSection only)
+        {
+            var ws = current;
+            if (ws == null || ws.Problem != null)
+            {
+                return null;
+            }
+
+            WorksiteSection best = null;
+            var bestN = int.MaxValue;
+            foreach (var s in ws.Sections)
+            {
+                if ((only != null && s != only) || s.Stage == WorksiteMath.Stage.Done)
+                {
+                    continue;
+                }
+
+                var wanted = !ws.DesignReady ? !s.Sampled : s.ClearDone;
+                if (!wanted)
+                {
+                    continue;
+                }
+
+                var n = JobCount(s);
+                if (n < bestN)
+                {
+                    best = s;
+                    bestN = n;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>A clearing drone that has nothing left to cut becomes a building drone on the same worksite (it has already unloaded). False when there is no build work.</summary>
+        internal static bool HandOver(LumberJob from)
+        {
+            if (!BuildWorkLeft() || from.Drone == null)
+            {
+                return false;
+            }
+
+            var job = new SiteJob(from.Owner, from.Drone, null);
+            from.Stop("stopped, builder next");
+            var why = Fleet.Assign(job);
+            if (why != null)
+            {
+                Tbm.Log.Out($"Worksite: drone {from.Drone.entityId} could not become a builder: {why}");
+                return false;
+            }
+
+            return true;
+        }
+
         private static void Draw()
         {
             if (current == null)
@@ -369,7 +687,8 @@ namespace TunnelBoringMod
 
             foreach (var s in current.Sections)
             {
-                StakeBoxes.Put("ws:" + current.PlanId + ":" + s.Index, s.Centre, s.Yaw, s.Length, s.Width, StateOf(s));
+                s.Drawn = StateOf(s);
+                StakeBoxes.Put("ws:" + current.PlanId + ":" + s.Index, s.Centre, s.Yaw, s.Length, s.Width, s.Drawn);
             }
         }
 
@@ -402,9 +721,24 @@ namespace TunnelBoringMod
                 }
             }
 
+            foreach (var sec in current.Sections)
+            {
+                if (StateOf(sec) != sec.Drawn)
+                {
+                    redraw = true;
+                }
+            }
+
             if (redraw)
             {
                 Draw();
+            }
+
+            Finish();
+            if (Time.time >= saveAt)
+            {
+                saveAt = Time.time + 10f;
+                UndoJournal.SaveDirty();
             }
 
             if (reading < 0)
@@ -441,6 +775,8 @@ namespace TunnelBoringMod
             cursor = 0;
             trees = 0;
             building = new List<Vector3i>();
+            sampA = new List<float>();
+            sampS = new List<int>();
             sec.Stale = false;
             allLoaded = true;
             seen.Clear();
@@ -476,6 +812,17 @@ namespace TunnelBoringMod
                             trees++;
                             building.Add(pos);
                         }
+
+                        if (!current.DesignReady && along >= 0f && along < f.Length && System.Math.Abs(across) <= f.Width / 2f)
+                        {
+                            int top;
+                            var ground = Runway.SurfaceOf(world, x, z, out top);
+                            if (ground >= 0)
+                            {
+                                sampA.Add(along);
+                                sampS.Add(ground);
+                            }
+                        }
                     }
                 }
 
@@ -492,6 +839,14 @@ namespace TunnelBoringMod
             sec.Known = allLoaded || (wasDone && trees == 0);
             sec.ReadAt = Time.time;
             reading = -1;
+            if (allLoaded && !current.DesignReady && !sec.Sampled)
+            {
+                sec.SampAlong = sampA;
+                sec.SampSurf = sampS;
+                sec.Sampled = true;
+                TryFreeze();
+            }
+
             if (sec.ClearDone != wasDone)
             {
                 Draw();

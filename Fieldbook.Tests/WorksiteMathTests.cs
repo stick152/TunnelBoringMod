@@ -57,5 +57,33 @@ namespace Fieldbook.Tests
             Assert.False(WorksiteMath.ClearDone(0, false));
             Assert.False(WorksiteMath.ClearDone(3, true));
         }
+
+        [Fact]
+        public void StagesRunInOrder()
+        {
+            Assert.Equal(WorksiteMath.Stage.Clear, WorksiteMath.StageOf(false, false, false));
+            Assert.Equal(WorksiteMath.Stage.Clear, WorksiteMath.StageOf(false, true, true));
+            Assert.Equal(WorksiteMath.Stage.Level, WorksiteMath.StageOf(true, false, false));
+            Assert.Equal(WorksiteMath.Stage.Surface, WorksiteMath.StageOf(true, true, false));
+            Assert.Equal(WorksiteMath.Stage.Done, WorksiteMath.StageOf(true, true, true));
+        }
+
+        [Fact]
+        public void MixRoundsUp()
+        {
+            Assert.Equal(0, WorksiteMath.MixFor(0, 4));
+            Assert.Equal(1, WorksiteMath.MixFor(1, 4));
+            Assert.Equal(1, WorksiteMath.MixFor(4, 4));
+            Assert.Equal(2, WorksiteMath.MixFor(5, 4));
+            Assert.Equal(0, WorksiteMath.MixFor(10, 0));
+        }
+
+        [Fact]
+        public void RateGrowsWithTier()
+        {
+            Assert.Equal(4f, WorksiteMath.ColumnsPerSecond(1, 4f, 1.5f));
+            Assert.Equal(11.5f, WorksiteMath.ColumnsPerSecond(6, 4f, 1.5f));
+            Assert.Equal(4f, WorksiteMath.ColumnsPerSecond(0, 4f, 1.5f));
+        }
     }
 }

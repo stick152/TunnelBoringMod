@@ -360,6 +360,35 @@ namespace TunnelBoringMod
                             Say(Worksites.StartClear(wme, wsec, Mathf.Min(wdr, Fleet.MaxDrones)) ?? "Clearing drones are out.");
                         }
                     }
+                    else if (wverb == "cost" || wverb == "rate")
+                    {
+                        // tbm worksite cost <columns per unit of concrete mix, 0 = free> | rate <columns a second at tier 1> [more per tier]
+                        float w1 = 0f, w2 = -1f;
+                        if (_params.Count > 2)
+                        {
+                            float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w1);
+                        }
+
+                        if (_params.Count > 3)
+                        {
+                            float.TryParse(_params[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w2);
+                        }
+
+                        if (wverb == "cost" && _params.Count > 2)
+                        {
+                            WorksiteBuild.ColumnsPerMix = Mathf.Max(0, Mathf.RoundToInt(w1));
+                        }
+                        else if (wverb == "rate" && _params.Count > 2)
+                        {
+                            SiteJob.BaseRate = Mathf.Max(0.5f, w1);
+                            if (w2 >= 0f)
+                            {
+                                SiteJob.PerTier = w2;
+                            }
+                        }
+
+                        Say("Paving: " + (WorksiteBuild.ColumnsPerMix > 0 ? "1 concrete mix per " + WorksiteBuild.ColumnsPerMix + " columns" : "free") + ". Building drones: " + SiteJob.BaseRate.ToString("0.0") + " columns a second at tier 1, plus " + SiteJob.PerTier.ToString("0.0") + " per tier.");
+                    }
                     else if (wverb == "section")
                     {
                         float wlen;

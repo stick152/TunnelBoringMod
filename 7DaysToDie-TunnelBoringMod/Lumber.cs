@@ -237,10 +237,10 @@ namespace TunnelBoringMod
         /// </summary>
         public static string Give(EntityPlayerLocal who, string what, int n, int quality, bool toCrate)
         {
-            var name = what == "axe" ? "meleeToolAxeT1IronFireaxe" : what == "steelaxe" ? "meleeToolAxeT2SteelAxe" : what == "saw" ? Saw : what == "kit" ? DroneTools.Kit : null;
+            var name = what == "axe" ? "meleeToolAxeT1IronFireaxe" : what == "steelaxe" ? "meleeToolAxeT2SteelAxe" : what == "saw" ? Saw : what == "kit" ? DroneTools.Kit : what == "mix" ? "resourceConcreteMix" : null;
             if (name == null)
             {
-                return "What? axe, steelaxe, saw or kit.";
+                return "What? axe, steelaxe, saw, kit or mix.";
             }
 
             if (toCrate)
@@ -252,7 +252,7 @@ namespace TunnelBoringMod
                 }
 
                 var iv = ItemClass.GetItem(name);
-                if (quality > 0 && what != "kit")
+                if (quality > 0 && (what != "kit" && what != "mix"))
                 {
                     iv.Quality = (ushort)quality;
                 }
@@ -263,9 +263,9 @@ namespace TunnelBoringMod
                 }
 
                 var ok = true;
-                for (var i = 0; i < (what == "kit" ? 1 : n); i++)
+                for (var i = 0; i < ((what == "kit" || what == "mix") ? 1 : n); i++)
                 {
-                    ok &= Tender.Put(storage.ItemGrid, new ItemStack(iv.Clone(), what == "kit" ? n : 1));
+                    ok &= Tender.Put(storage.ItemGrid, new ItemStack(iv.Clone(), (what == "kit" || what == "mix") ? n : 1));
                 }
 
                 storage.Parent.SetModified();
@@ -277,16 +277,16 @@ namespace TunnelBoringMod
             foreach (var d in SurveySwarm.FreeDrones(who))
             {
                 var iv = ItemClass.GetItem(name);
-                if (quality > 0 && what != "kit")
+                if (quality > 0 && (what != "kit" && what != "mix"))
                 {
                     iv.Quality = (ushort)quality;
                 }
 
-                d.bag.AddItem(new ItemStack(iv, what == "kit" ? n : 1));
+                d.bag.AddItem(new ItemStack(iv, (what == "kit" || what == "mix") ? n : 1));
                 given++;
             }
 
-            return "Gave " + (what == "kit" ? n + " " : "1 ") + what + " to each of " + given + " free drones.";
+            return "Gave " + ((what == "kit" || what == "mix") ? n + " " : "1 ") + what + " to each of " + given + " free drones.";
         }
 
         /// <summary>A test aid: sets the life left (a fraction, 0 to 1) of every tool in the free drones' storage, to try the repair.</summary>

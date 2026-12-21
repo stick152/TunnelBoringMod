@@ -311,6 +311,17 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Nothing left to cut. A drone clearing a whole worksite goes on to build it, when there is building to do; otherwise the job ends.</summary>
+        private void Done()
+        {
+            if (section != null && auto && Worksites.HandOver(this))
+            {
+                return;
+            }
+
+            Stop("done");
+        }
+
         private void Seek(World world, Vector3 pos)
         {
             Drone.SentryPos = pos;
@@ -403,7 +414,7 @@ namespace TunnelBoringMod
                 }
 
                 Tbm.Log.Out($"Lumber: drone {Drone.entityId} finds no tree to cut and nothing to carry");
-                Stop("done");
+                Done();
                 return;
             }
 
@@ -701,7 +712,7 @@ namespace TunnelBoringMod
             if (finishing)
             {
                 Tbm.Log.Out($"Lumber: drone {Drone.entityId} finds no tree to cut and nothing to carry");
-                Stop("done");
+                Done();
                 return;
             }
 

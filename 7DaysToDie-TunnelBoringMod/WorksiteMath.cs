@@ -63,5 +63,32 @@ namespace TunnelBoringMod
         {
             return readInFull && obstructions == 0;
         }
+
+        public enum Stage { Clear, Level, Surface, Done }
+
+        /// <summary>
+        /// The stage a section is at, in order: clear (trees), level (cut and fill to the design height, which needs the design to be known), surface (paving), done. Each stage waits for the one before.
+        /// </summary>
+        public static Stage StageOf(bool clearDone, bool levelDone, bool surfaceDone)
+        {
+            return !clearDone ? Stage.Clear : !levelDone ? Stage.Level : !surfaceDone ? Stage.Surface : Stage.Done;
+        }
+
+        /// <summary>The surface mix a batch of paved columns uses: one unit per <paramref name="columnsPerUnit"/> columns, at least one unit for any columns (0 when it is free).</summary>
+        public static int MixFor(int columns, int columnsPerUnit)
+        {
+            if (columns <= 0 || columnsPerUnit <= 0)
+            {
+                return 0;
+            }
+
+            return (columns + columnsPerUnit - 1) / columnsPerUnit;
+        }
+
+        /// <summary>How many columns a drone of this tier works each second.</summary>
+        public static float ColumnsPerSecond(int tier, float baseRate, float perTier)
+        {
+            return Math.Max(0.5f, baseRate + perTier * (Math.Max(1, Math.Min(6, tier)) - 1));
+        }
     }
 }

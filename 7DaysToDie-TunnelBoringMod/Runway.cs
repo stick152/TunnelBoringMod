@@ -15,7 +15,7 @@ namespace TunnelBoringMod
     {
         private const string Fill = "terrDirt";
         private const string Paving = "terrAsphalt";
-        private const int JournalBase = 900000000; // runway journals share the undo journal's files, in a range of their own
+        internal const int JournalBase = 900000000; // runway journals share the undo journal's files, in a range of their own
         private const int Batch = 2000;
         public const float DefaultLength = 80f, DefaultWidth = 9f;
 
@@ -989,6 +989,33 @@ namespace TunnelBoringMod
             return null;
         }
 
+        /// <summary>A strip number a worksite has set aside for the runway it is building (its undo journal is kept under it); the magic builder skips it.</summary>
+        internal static int Reserved;
+
+        /// <summary>The number the next strip gets: one past the highest, and past the one a worksite holds.</summary>
+        internal static int NextId()
+        {
+            var id = Math.Max(1, Reserved + 1);
+            foreach (var s in All())
+            {
+                id = Math.Max(id, s.Id + 1);
+            }
+
+            return id;
+        }
+
+        /// <summary>Records a strip that a worksite built (its journal is already under <paramref name="id"/>), so the rest of the mod sees it: the plan reads as built, undo works.</summary>
+        internal static void Register(int id, float x, float z, float heading, float length, float width, float baseLevel, float slope)
+        {
+            All().RemoveAll(s => s.Id == id);
+            All().Add(new Strip { Id = id, X = x, Z = z, Heading = heading, Length = length, Width = width, Base = baseLevel, Slope = slope });
+            Save();
+            if (Reserved == id)
+            {
+                Reserved = 0;
+            }
+        }
+
         private static string Build(World world, EntityPlayer player, float sx, float sz, float heading, float length, float width, float maxSlope, float falloff = 0f)
         {
             var cols = RunwayMath.Footprint(sx, sz, heading, length, width, falloff);
@@ -1248,12 +1275,7 @@ namespace TunnelBoringMod
                 return "Part of the strip (" + protectedCols + " columns) is in a trader area or a land claim: nothing was changed.";
             }
 
-            var id = 1;
-            foreach (var s in All())
-            {
-                id = Math.Max(id, s.Id + 1);
-            }
-
+            var id = NextId();
             var list = new List<BlockChangeInfo>(changes.Values);
             UndoJournal.Record(world, JournalBase + id, list);
             RoadBuild.Apply(list, "runway #" + id); // holds the game's stability check while the cells are set (see RoadBuild.Apply)
