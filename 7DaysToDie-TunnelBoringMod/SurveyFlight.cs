@@ -17,7 +17,10 @@ namespace TunnelBoringMod
         private const float LogEvery = 60f;  // seconds between progress lines in the log
         internal const double Lag = 24;        // the flight waits when the reading is further behind than this
 
-        public static bool Flying;
+        private static bool flying;
+
+        /// <summary>A survey is being flown: by the one flight here, or by the drones of the swarm.</summary>
+        public static bool Flying => flying || SurveySwarm.Active;
         public static bool Enabled = true; // tbm survey flight off: read what is loaded, at once
         public static bool Drone = true;   // the flight is the player's own drone, not the player (tbm survey flight player: the player flies it)
 
@@ -31,7 +34,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Who is flying the survey now, for messages: "drone 123", "your gyrocopter" or "you" (reading on foot).</summary>
-        public static string FlierName => ByGyro ? "your gyrocopter" : ByDrone && craft != null ? "drone " + craft.entityId : "you";
+        public static string FlierName => SurveySwarm.Active ? "your drones" : ByGyro ? "your gyrocopter" : ByDrone && craft != null ? "drone " + craft.entityId : "you";
 
         public static bool Gyro = false;   // the flight is the player's gyrocopter (tier 6 autopilot), the player sitting in it
 
@@ -82,7 +85,7 @@ namespace TunnelBoringMod
         private static Vector3 homePos, homeRot;
         private static Vector2 savedLimit;
         private static bool limited;
-        public static double Along { get { return along; } }
+        public static double Along { get { return SurveySwarm.Active ? SurveySwarm.Lead : along; } }
         private static double along;
         private const float LineBack = 110f;  // the point to join the path's line at is this far behind its point, in line with it
         private static bool lineCaught;       // the gyrocopter has come to the line of the path (near its point, or at the entry point)
@@ -142,7 +145,7 @@ namespace TunnelBoringMod
                 base_ = who.AttachedToEntity.position;
                 along = 0;
                 waiting = 0f;
-                Flying = true;
+                flying = true;
                 started = Time.time;
                 nextLog = Time.time + LogEvery;
                 waitedTotal = 0f;
@@ -184,7 +187,7 @@ namespace TunnelBoringMod
                 cruise = new Cruise();
                 checkedFrom = craft.position;
                 checkAt = Time.time + 1f;
-                Flying = true;
+                flying = true;
                 started = Time.time;
                 nextLog = Time.time + LogEvery;
                 waitedTotal = 0f;
@@ -200,7 +203,7 @@ namespace TunnelBoringMod
             altitude = homePos.y + SurveyDrone.Current.Above;
             wasGod = who.IsGodMode.Value;
             who.IsGodMode.Value = true;   // nothing can hurt the player while the flight lasts
-            Flying = true;
+            flying = true;
             started = Time.time;
             nextLog = Time.time + LogEvery;
             waitedTotal = 0f;
@@ -213,7 +216,13 @@ namespace TunnelBoringMod
 
         public static void Cancel(string why)
         {
-            if (Flying)
+            if (SurveySwarm.Active)
+            {
+                SurveySwarm.Stop(why);
+                return;
+            }
+
+            if (flying)
             {
                 Land(why, false, true);
             }
@@ -222,7 +231,7 @@ namespace TunnelBoringMod
         /// <summary>Every frame, from the game's update.</summary>
         public static void Tick()
         {
-            if (!Flying)
+            if (!flying)
             {
                 Recover();
                 return;
@@ -236,7 +245,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                Flying = false;
+                flying = false;
                 return;
             }
 
@@ -684,12 +693,13 @@ namespace TunnelBoringMod
         /// <summary>The world is going away mid-flight (quit to menu or desktop): keep the survey so far; the way home stays on file for the next load.</summary>
         public static void Abandon()
         {
-            if (!Flying)
+            SurveySwarm.Stop("The world is closing");
+            if (!flying)
             {
                 return;
             }
 
-            Flying = false;
+            flying = false;
             limited = false;
             var byDrone = ByDrone;
             ByDrone = false;
@@ -771,7 +781,13 @@ namespace TunnelBoringMod
         /// <summary>The map menu's CANCEL SURVEY: the same as Backspace.</summary>
         public static void Cancel()
         {
-            if (Flying)
+            if (SurveySwarm.Active)
+            {
+                SurveySwarm.Stop("Survey cancelled");
+                return;
+            }
+
+            if (flying)
             {
                 Land("Survey flight cancelled", false, true); // a gyrocopter flies home and lands (it used to be released to fly straight on)
             }
@@ -779,7 +795,7 @@ namespace TunnelBoringMod
 
         private static void Land(string why, bool complete, bool goHome = false)
         {
-            Flying = false;
+            flying = false;
             if (ByGyro)
             {
                 ByGyro = false;

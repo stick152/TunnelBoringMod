@@ -557,6 +557,27 @@ namespace TunnelBoringMod
                         var forgetPlan = ProjectRecords.Plans.Find(p => p.Id == _params[2]);
                         Say(forgetPlan == null ? "No such plan (tbm plan list)." : "Forgot " + Survey.ForgetArea(forgetPlan) + " chunks of " + forgetPlan.Name + ".");
                     }
+                    else if (what2 == "press")
+                    {
+                        // tbm survey press [plan id]: the SURVEY button of the map and the Surveys app, for testing without the laptop
+                        ProjectRecords.EnsureLoadedPublic();
+                        var pressPlan = _params.Count > 2 ? ProjectRecords.Plans.Find(p => p.Id == _params[2]) : null;
+                        if (pressPlan != null)
+                        {
+                            ProjectRecords.SelectPlan(pressPlan);
+                        }
+
+                        var pressUi = LocalPlayerUI.GetUIForPrimaryPlayer();
+                        if (pressUi == null)
+                        {
+                            Say("No player UI.");
+                        }
+                        else
+                        {
+                            PlanActions.RunSurvey(pressUi.xui);
+                            Say("Pressed SURVEY (tbm drone jobs shows the drones).");
+                        }
+                    }
                     else if (what2 == "swarm" && _params.Count > 2)
                     {
                         // tbm survey swarm <plan id> [tier] [most drones]: the survey of the plan read by several drones at once

@@ -30,6 +30,46 @@ namespace TunnelBoringMod
 
         public static bool Active { get; private set; }
 
+        /// <summary>Where along the path each unfinished piece is being read now (for the map's dots).</summary>
+        public static List<double> Fronts()
+        {
+            var list = new List<double>();
+            foreach (var p in pieces)
+            {
+                if (!p.Done && p.Job != null && !p.Job.Finished)
+                {
+                    list.Add(p.Reader.LastAlong);
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>One position along the path to show as "the flight" where only one is wanted: the first piece's.</summary>
+        public static double Lead
+        {
+            get
+            {
+                var f = Fronts();
+                return f.Count > 0 ? f[0] : 0;
+            }
+        }
+
+        /// <summary>Whether the SURVEY button should send the swarm: the player's drones fly it, none is picked by hand, and one is free.</summary>
+        public static bool Wanted(EntityPlayerLocal who)
+        {
+            return who != null && SurveyFlight.Drone && !SurveyFlight.Gyro && Fleet.Selected == 0 && FreeDrones(who).Count > 0;
+        }
+
+        /// <summary>The drones now reading, for the Drones app and the map.</summary>
+        public static int Reading
+        {
+            get
+            {
+                return Fronts().Count;
+            }
+        }
+
         /// <summary>The reading time a frame is shared between the drones that are reading.</summary>
         public static double BudgetEach
         {

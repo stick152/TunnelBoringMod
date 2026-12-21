@@ -2879,16 +2879,20 @@ namespace TunnelBoringMod
                     {
                         double px1, pz1;
                         Survey.PathPoint(a, out px1, out pz1);
-                        var over = a <= SurveyFlight.Along || Survey.IsCovered((int)px1, (int)pz1);
+                        var over = !SurveySwarm.Active && a <= SurveyFlight.Along || Survey.IsCovered((int)px1, (int)pz1);
                         Line((float)px0, (float)pz0, (float)px1, (float)pz1, ox, oz, over ? done : todo, 0);
                         px0 = px1;
                         pz0 = pz1;
                     }
 
-                    double fx, fz;
-                    Survey.PathPoint(SurveyFlight.Along, out fx, out fz);
-                    Dot((float)fx, (float)fz, ox, oz, new Color32(255, 255, 255, 255), 5);
-                    Dot((float)fx, (float)fz, ox, oz, new Color32(60, 160, 255, 255), 3);
+                    var marks = SurveySwarm.Active ? SurveySwarm.Fronts() : new List<double> { SurveyFlight.Along }; // one dot per drone of a swarm
+                    foreach (var mark in marks)
+                    {
+                        double fx, fz;
+                        Survey.PathPoint(mark, out fx, out fz);
+                        Dot((float)fx, (float)fz, ox, oz, new Color32(255, 255, 255, 255), 5);
+                        Dot((float)fx, (float)fz, ox, oz, new Color32(60, 160, 255, 255), 3);
+                    }
                 }
             }
 
