@@ -412,6 +412,23 @@ namespace TunnelBoringMod
         private static readonly Dictionary<int, List<ObstacleMath.Obstacle>> lanes = new Dictionary<int, List<ObstacleMath.Obstacle>>();
         private static readonly Dictionary<string, NavObject> marks = new Dictionary<string, NavObject>();
         private static NavObjectManager marksOwner;
+
+        /// <summary>The columns (x, z) that carry an obstruction marker now: where the lumberjack drones look for trees to clear first.</summary>
+        public static List<Vector2i> MarkedColumns()
+        {
+            var list = new List<Vector2i>();
+            foreach (var key in marks.Keys)
+            {
+                var p = key.Split('_');
+                int x, z;
+                if (p.Length == 2 && int.TryParse(p[0], out x) && int.TryParse(p[1], out z))
+                {
+                    list.Add(new Vector2i(x, z));
+                }
+            }
+
+            return list;
+        }
         private static bool markAll; // console "tbm runway mark": every strip within 500 m; normally only the strip asked for on the terminal map
         private static float nextMarks;
         private const string MarkClass = "quest_resource"; // the tutorial's floating amber marker: on the screen at any distance, nothing on the map or the compass

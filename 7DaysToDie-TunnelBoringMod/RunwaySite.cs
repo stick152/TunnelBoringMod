@@ -583,6 +583,23 @@ namespace TunnelBoringMod
         // ---- the yellow exclamation marks in the world ----
 
         private static readonly Dictionary<string, NavObject> marks = new Dictionary<string, NavObject>();
+
+        /// <summary>The columns (x, z) that carry an obstruction marker now: where the lumberjack drones look for trees to clear first.</summary>
+        public static List<Vector2i> MarkedColumns()
+        {
+            var list = new List<Vector2i>();
+            foreach (var key in marks.Keys)
+            {
+                var p = key.Split('_');
+                int x, z;
+                if (p.Length == 2 && int.TryParse(p[0], out x) && int.TryParse(p[1], out z))
+                {
+                    list.Add(new Vector2i(x, z));
+                }
+            }
+
+            return list;
+        }
         private static NavObjectManager marksOwner;
         private const string MarkClass = "tbmBlocker";
         private const int MaxMarks = 40;

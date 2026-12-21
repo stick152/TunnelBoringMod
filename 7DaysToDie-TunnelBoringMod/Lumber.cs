@@ -177,9 +177,38 @@ namespace TunnelBoringMod
             return started == 0 ? last : null;
         }
 
-        /// <summary>The nearest standing tree (to <paramref name="from"/>) within the radius of the centre that nobody has claimed. Returns the position of its parent block, or zero.</summary>
+        /// <summary>The standing, unfelled tree in this column (the position of its parent block), or false. A tree already falling is not one to cut; <paramref name="minHits"/> is the least hit points it may have (the plain search skips saplings; a marked obstruction is cleared however small).</summary>
+        private static bool TreeAt(World world, int x, int z, int minHits, out Vector3i pos)
+        {
+            pos = Vector3i.zero;
+            var h = world.GetHeightAt(x, z);
+            for (var y = (int)h - 2; y <= (int)h + 3; y++)
+            {
+                var bv = world.GetBlock(x, y, z);
+                if (bv.isair || !(bv.Block is BlockModelTree) || bv.Block.MaxDamage < minHits || bv.damage >= bv.Block.MaxDamage)
+                {
+                    continue;
+                }
+
+                pos = bv.ischild ? new Vector3i(x + bv.parentx, y + bv.parenty, z + bv.parentz) : new Vector3i(x, y, z);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The nearest standing tree (to <paramref name="from"/>) within the radius of the centre that nobody has claimed: the trees marked as obstructions (the runway and site markers) first, whatever
+        /// their distance from the drone, the rest only when none of those is left. Returns the position of its parent block, or zero.
+        /// </summary>
         public static Vector3i FindTree(World world, Vector3 centre, float radius, Vector3 from)
         {
+            var marked = FindMarked(world, centre, radius, from);
+            if (marked != Vector3i.zero)
+            {
+                return marked;
+            }
+
             var best = Vector3i.zero;
             var bestD = float.MaxValue;
             int cx = (int)centre.x, cz = (int)centre.z, r = (int)radius;
@@ -192,27 +221,52 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    var h = world.GetHeightAt(x, z);
-                    for (var y = (int)h - 2; y <= (int)h + 3; y++)
+                    Vector3i pos;
+                    if (TreeAt(world, x, z, 400, out pos) && !claimed.Contains(pos))
                     {
-                        var bv = world.GetBlock(x, y, z);
-                        if (bv.isair || !(bv.Block is BlockModelTree) || bv.Block.MaxDamage < 400 || bv.damage >= bv.Block.MaxDamage) // a tree already falling is not one to cut
+                        var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
+                        if (d < bestD)
+                        {
+                            bestD = d;
+                            best = pos;
+                        }
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>The nearest unclaimed standing tree at (within 2 blocks of) a spot marked as an obstruction, inside the radius of the centre; zero when there is none.</summary>
+        private static Vector3i FindMarked(World world, Vector3 centre, float radius, Vector3 from)
+        {
+            var best = Vector3i.zero;
+            var bestD = float.MaxValue;
+            var spots = new List<Vector2i>(Runway.MarkedColumns());
+            spots.AddRange(RunwaySite.MarkedColumns());
+            foreach (var m in spots)
+            {
+                if ((m.x - centre.x) * (m.x - centre.x) + (m.y - centre.z) * (m.y - centre.z) > radius * radius)
+                {
+                    continue;
+                }
+
+                for (var dx = -2; dx <= 2; dx++)
+                {
+                    for (var dz = -2; dz <= 2; dz++)
+                    {
+                        Vector3i pos;
+                        if (world.GetChunkFromWorldPos(new Vector3i(m.x + dx, 64, m.y + dz)) == null || !TreeAt(world, m.x + dx, m.y + dz, 1, out pos) || claimed.Contains(pos))
                         {
                             continue;
                         }
 
-                        var pos = bv.ischild ? new Vector3i(x + bv.parentx, y + bv.parenty, z + bv.parentz) : new Vector3i(x, y, z);
-                        if (!claimed.Contains(pos))
+                        var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
+                        if (d < bestD)
                         {
-                            var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
-                            if (d < bestD)
-                            {
-                                bestD = d;
-                                best = pos;
-                            }
+                            bestD = d;
+                            best = pos;
                         }
-
-                        break;
                     }
                 }
             }
