@@ -136,7 +136,8 @@ namespace TunnelBoringMod
                 return failed;
             }
 
-            var allowed = Mathf.Min(Mathf.Min(most <= 0 ? 8 : most, DronesAllowed(who)), free.Count);
+            var asked = most <= 0 ? 8 : most;
+            var allowed = Mathf.Min(Mathf.Min(asked, DronesAllowed(who)), free.Count);
             var readers = Survey.Split(allowed, MinChunks, Gap);
             plan = p;
             owner = who;
@@ -188,8 +189,31 @@ namespace TunnelBoringMod
                 chunks += piece.Reader.Items.Count;
             }
 
-            Tbm.Log.Out($"Survey swarm of {p.Name}: {chunks} chunks to read in {pieces.Count} pieces, {allowed} drones allowed, path {Survey.PathLength:0} m");
+            Tbm.Log.Out($"Survey swarm of {p.Name}: {chunks} chunks to read in {pieces.Count} pieces, {allowed} drones allowed ({LimitText(asked, DronesAllowed(who), free.Count, Fleet.List(who).FindAll(f => !f.IsGyro).Count)}), path {Survey.PathLength:0} m");
             return null;
+        }
+
+        /// <summary>Which limit set the number of drones: the swarm setting, the Drones allowed setting, or the drones that are free (the rest have a job).</summary>
+        private static string LimitText(int asked, int allowedSetting, int free, int owned)
+        {
+            var n = Mathf.Min(Mathf.Min(asked, allowedSetting), free);
+            var why = new List<string>();
+            if (asked == n)
+            {
+                why.Add("the swarm setting is " + (asked == 8 && Survey.SwarmDrones <= 0 ? "every free drone" : asked.ToString()));
+            }
+
+            if (allowedSetting == n)
+            {
+                why.Add("Drones allowed is " + allowedSetting);
+            }
+
+            if (free == n)
+            {
+                why.Add("only " + free + " of " + owned + " drones are free");
+            }
+
+            return "limit: " + string.Join(", ", why.ToArray());
         }
 
         private static void Claim(Piece piece, EntityDrone drone)

@@ -42,7 +42,9 @@ namespace TunnelBoringMod
             Drones.OnClose = () =>
             {
                 DroneCam.Hide(); // the view is part of the Drones window: closing it closes the view
+                GlobalSettings.Save();   // the app's settings boxes only set the value, so keep them when the window closes
             };
+            Surveys.OnClose = () => GlobalSettings.Save();
             Carriers.Accent = new byte[] { 226, 120, 30 };
             Carriers.AccentSlot = 0;
             Shafts.Accent = new byte[] { 150, 104, 60 };
