@@ -566,7 +566,12 @@ namespace TunnelBoringMod
                         }
                         else if (tenderVerb == "crate")
                         {
-                            Say(Tender.SetCrate(flyer) ?? "That crate is the drop-off.");
+                            Say(_params.Count > 3 && _params[3] == "base" ? Tender.SetCrateAt(Lumber.HasBase ? Lumber.BaseCrate : (Vector3i?)null) ?? "The lumber base crate is the drop-off." : Tender.SetCrate(flyer) ?? "That crate is the drop-off.");
+                        }
+                        else if (tenderVerb == "fill")
+                        {
+                            int fillN;
+                            Say(Tender.FillTest(_params.Count > 3 && int.TryParse(_params[3], out fillN) ? fillN : 200));
                         }
                         else if (tenderVerb == "vehicle")
                         {
