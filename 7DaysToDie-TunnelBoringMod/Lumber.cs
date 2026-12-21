@@ -19,6 +19,9 @@ namespace TunnelBoringMod
         public static float Clearance = 12f;
 
         /// <summary>The panel's radius (metres round the player) and drone count for a job; saved with the global settings.</summary>
+        /// <summary>How each drone's last lumber job ended (drone id to text and the time), for the panel. A new job on the drone clears its line.</summary>
+        public static readonly Dictionary<int, KeyValuePair<string, float>> Ended = new Dictionary<int, KeyValuePair<string, float>>();
+
         public static int Radius = 100;
         public static int Drones = 2;
 

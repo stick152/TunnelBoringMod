@@ -473,6 +473,15 @@ namespace TunnelBoringMod
                 s.Append("No lumberjack is out. Free drones: " + (me != null ? SurveySwarm.FreeDrones(me).Count : 0) + ".\n");
             }
 
+            foreach (var kv in Lumber.Ended)
+            {
+                var running = Fleet.JobOf(kv.Key) as LumberJob;
+                if (running == null || running.Finished)
+                {
+                    s.Append("Last, drone " + kv.Key + ": " + kv.Value.Key + " (" + Mathf.RoundToInt(Time.time - kv.Value.Value) + " s ago)\n");
+                }
+            }
+
             s.Append("Trees marked as obstructions (runway or road markers on) are cut first.");
             return s.ToString();
         }

@@ -66,6 +66,7 @@ namespace TunnelBoringMod
             startedAt = Time.time;
             nextLog = Time.time + 5f;
             Link.Reset();
+            Lumber.Ended.Remove(Drone.entityId);
             Tbm.Log.Out($"Lumber: drone {Drone.entityId} starts, trees within {radius:0} m of {centre}, base crate {(Lumber.HasBase ? Lumber.BaseCrate.ToString() : "not set")}");
             return null;
         }
@@ -92,6 +93,11 @@ namespace TunnelBoringMod
                     DroneLane.Release(Drone);
                     Drone.FollowMode();
                 }
+            }
+
+            if (Drone != null)
+            {
+                Lumber.Ended[Drone.entityId] = new KeyValuePair<string, float>(why + ": " + trees + " trees, " + wood + " wood, " + trips + " trips, " + swingsDone + " swings", Time.time);
             }
 
             Tbm.Log.Out($"Lumber ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {trees} trees, {wood} wood, {trips} trips to the base, {swingsDone} swings, {gasTaken} gas cans taken, {Time.time - startedAt:0} s");
