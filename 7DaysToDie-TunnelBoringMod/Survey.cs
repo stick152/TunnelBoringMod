@@ -409,6 +409,18 @@ namespace TunnelBoringMod
                 zs.Add(c.z + 0.5);
             }
 
+            double wx0, wz0, wx1, wz1;
+            List<double> cutX, cutZ;
+            if (WorldBox(out wx0, out wz0, out wx1, out wz1))
+            {
+                SurveyClip.ToBox(xs, zs, wx0, wz0, wx1, wz1, out cutX, out cutZ);
+                if (cutX.Count >= 3)
+                {
+                    xs = cutX;   // the lanes end at the edge of the world instead of flying on over nothing
+                    zs = cutZ;
+                }
+            }
+
             return new SurveyPolygon(xs, zs, LaneWidthNow(), fromX, fromZ);
         }
 
@@ -460,15 +472,40 @@ namespace TunnelBoringMod
         /// <summary>How far outside the corridor a chunk's middle may be and the chunk still be read: the half diagonal of a chunk (11.3 m) plus a little, so that every chunk touching the corridor or the runway site beyond its ends (43 m, where the end margin is 40) is read. (A slack of 8 left the corner chunks of a diagonal runway site unread, stalling it at 99 %.)</summary>
         private const double ChunkSlack = 15;
 
+        /// <summary>The box the world covers (its generated map, 10240 m across for a 10k world); false when there is no world to ask.</summary>
+        internal static bool WorldBox(out double minX, out double minZ, out double maxX, out double maxZ)
+        {
+            minX = minZ = maxX = maxZ = 0;
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            Vector3i lo, hi;
+            if (world == null || !world.GetWorldExtent(out lo, out hi) || hi.x <= lo.x || hi.z <= lo.z)
+            {
+                return false;
+            }
+
+            minX = lo.x;
+            minZ = lo.z;
+            maxX = hi.x;
+            maxZ = hi.z;
+            return true;
+        }
+
         /// <summary>The chunks of a corridor: those that touch it (whose middle is within a half diagonal of it).</summary>
         private static IEnumerable<KeyValuePair<int, int>> ChunksOf(ISurveyArea c)
         {
             int minX, maxX, minZ, maxZ;
             Box(c, out minX, out maxX, out minZ, out maxZ);
+            double wx0, wz0, wx1, wz1;
+            var limited = WorldBox(out wx0, out wz0, out wx1, out wz1);
             for (var cx = minX >> 4; cx <= maxX >> 4; cx++)
             {
                 for (var cz = minZ >> 4; cz <= maxZ >> 4; cz++)
                 {
+                    if (limited && !SurveyClip.ChunkInside(cx, cz, wx0, wz0, wx1, wz1))
+                    {
+                        continue;   // past the edge of the world: nothing there to read
+                    }
+
                     if (c.Contains(cx * 16 + 8, cz * 16 + 8, ChunkSlack))
                     {
                         yield return new KeyValuePair<int, int>(cx, cz);
