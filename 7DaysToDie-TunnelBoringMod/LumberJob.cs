@@ -32,6 +32,10 @@ namespace TunnelBoringMod
         private Dictionary<string, int> yield;
         private int trees, wood, trips, swingsDone, gasTaken;
         private int cutSwings;
+        private bool cutChain;           // this cut is by a chainsaw (a looping sound, heat when it starts) and not an axe (a swing and a hit sound a swing)
+        private float nextSwing, swingGap, nextHeat;
+        private int swingsHeard, heatSent, soundsPlayed;
+        private string swingSound = "axe_fire_swinglight";
 
         public LumberJob(EntityPlayerLocal who, EntityDrone drone, Vector3 centre, float radius)
         {
@@ -99,6 +103,33 @@ namespace TunnelBoringMod
             }
 
             Tbm.Log.Out($"Lumber ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {trees} trees, {wood} wood, {trips} trips to the base, {swingsDone} swings, {gasTaken} gas cans taken, {Time.time - startedAt:0} s");
+        }
+
+        private const float HeatEvery = 8f;   // seconds between the saw's heat while one cut goes on
+
+        /// <summary>
+        /// Tells the game's AI director about a sound the drone makes, the way the game does for a player's tool: the director looks the clip up in its noise table (sounds.xml) and, if
+        /// the entry has a heat map strength, raises the chunk's activity (the zombie heat). No instigator is passed, so the owner's stealth noise is not touched. The vanilla table gives the
+        /// chainsaw's start sound a heat of 1.0, and the axe's swing and hit sounds none, so an axe is silent to the heat map.
+        /// </summary>
+        private void MakeNoise(string clip)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || world.aiDirector == null || Drone == null)
+            {
+                return;
+            }
+
+            AIDirectorData.Noise noise;
+            if (!AIDirectorData.FindNoise(clip, out noise) || noise.heatMapStrength <= 0f)
+            {
+                return;
+            }
+
+            var before = Lumber.HeatNow();
+            world.aiDirector.NotifyNoise(null, Drone.position, clip, 1f);
+            heatSent++;
+            Tbm.Log.Out($"Lumber: drone {Drone.entityId} made noise '{clip}' (heat map strength {noise.heatMapStrength}): activity {before:0.00} -> {Lumber.HeatNow():0.00} ({Lumber.HeatState()})");
         }
 
         private void StopSaw()
@@ -423,6 +454,22 @@ namespace TunnelBoringMod
             }
 
             cutEnd = Time.time + seconds;
+            cutChain = chain;
+            swingsHeard = 0;
+            swingGap = seconds / Mathf.Max(1, cutSwings);
+            nextSwing = Time.time;
+            if (chain)
+            {
+                MakeNoise("chainsaw_fire_start");   // the game's noise table gives the saw's start sound its heat; the held saw makes it once as the trigger is pulled
+                nextHeat = Time.time + HeatEvery;
+            }
+            else
+            {
+                var dyn = saw.ItemClass.Actions[0] as ItemActionDynamic;
+                var snd = dyn != null ? dyn.GetSoundStart() : null;
+                swingSound = string.IsNullOrEmpty(snd) ? "axe_fire_swinglight" : snd;
+            }
+
             if (chain)
             {
                 Audio.Manager.PlaySequence(Drone, Lumber.SawSound);   // local only (as the game plays a held chainsaw); Play/Stop leave the sequence state stale (an axe is quiet: no sound yet)
@@ -437,6 +484,24 @@ namespace TunnelBoringMod
         private void Cut(World world)
         {
             Drone.SentryPos = hover;
+            if (!cutChain)
+            {
+                // an axe: the tool's own swing sound and the hit on the wood, a swing at a time over the length of the cut
+                while (swingsHeard < cutSwings && Time.time >= nextSwing)
+                {
+                    soundsPlayed += (Audio.Manager.Play(Drone, swingSound, 1f, true) != null ? 1 : 0) + (Audio.Manager.Play(tree.ToVector3Center(), "metalhitwood", -1, true) != null ? 1 : 0);
+                    MakeNoise(swingSound);
+                    MakeNoise("metalhitwood");
+                    swingsHeard++;
+                    nextSwing += swingGap;
+                }
+            }
+            else if (Time.time >= nextHeat && Time.time < cutEnd)
+            {
+                MakeNoise("chainsaw_fire_start");   // a long cut keeps the heat coming
+                nextHeat = Time.time + HeatEvery;
+            }
+
             if (Time.time < cutEnd)
             {
                 return;
@@ -492,7 +557,7 @@ namespace TunnelBoringMod
 
                 trees++;
                 wood += got;
-                Tbm.Log.Out($"Lumber: drone {Drone.entityId} felled the tree at {tree} in {cutSwings} swings, took {got}, carrying {Carrying()}, saw fuel {(saw != null ? saw.Meta : 0)}, wear {(saw != null ? (int)saw.UseTimes : 0)} of {(saw != null ? saw.MaxUseTimes : 0)}");
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} felled the tree at {tree} in {cutSwings} swings, took {got}, carrying {Carrying()}, saw fuel {(saw != null ? saw.Meta : 0)}, wear {(saw != null ? (int)saw.UseTimes : 0)} of {(saw != null ? saw.MaxUseTimes : 0)}, axe sounds played {soundsPlayed}, heat events sent so far {heatSent}, activity now {Lumber.HeatNow():0.0} ({Lumber.HeatState()})");
             }
             else
             {

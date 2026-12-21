@@ -64,6 +64,30 @@ namespace TunnelBoringMod
             return "Base crate set at " + best + ".";
         }
 
+        /// <summary>The summed zombie activity (heat) over the chunks the director tracks, for the log (0 when it tracks none or the game's heat meter is off).</summary>
+        public static string HeatState()
+        {
+            return "heat meter " + GameStats.GetBool(EnumGameStats.ZombieHordeMeter) + ", spawn enemies " + GameStats.GetBool(EnumGameStats.IsSpawnEnemies) + ", blood moon " + (GameManager.Instance.World.aiDirector != null && GameManager.Instance.World.aiDirector.BloodMoonComponent.BloodMoonActive) + ", sensitivity " + AIDirector.HeatMapSensitivityModifier;
+        }
+
+        public static float HeatNow()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            var comp = world != null && world.aiDirector != null ? world.aiDirector.chunkEventComponent : null;
+            if (comp == null)
+            {
+                return 0f;
+            }
+
+            var sum = 0f;
+            foreach (var kv in comp.activeChunks)
+            {
+                sum += kv.Value.ActivityLevel;
+            }
+
+            return sum;
+        }
+
         /// <summary>What tools and repair kits the base crate holds, for the panel.</summary>
         public static string BaseTools()
         {
