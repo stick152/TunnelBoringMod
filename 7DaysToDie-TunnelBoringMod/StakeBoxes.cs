@@ -20,6 +20,7 @@ namespace TunnelBoringMod
             public int Nx, Nz;         // cells along the width (x) and length (z)
             public float[] Ground;     // terrain height at each grid corner, (Nx+1) x (Nz+1), refreshed about once a second
             public float NextRefresh;
+            public string Key;         // set for boxes a worksite owns (see Put); null for the console's test boxes
         }
 
         private sealed class Draw : MonoBehaviour
@@ -134,6 +135,33 @@ namespace TunnelBoringMod
             }
 
             return "tbm stake box [length width] | grid n | height h | level y|here|off | state 0..3 | clear | stats. " + Boxes.Count + " boxes.";
+        }
+
+        /// <summary>Stakes (or updates) the box a worksite section owns, by key. Centre is the middle of the footprint (y is taken from the ground), yaw the heading in degrees, state 0 to 3.</summary>
+        internal static void Put(string key, Vector3 centre, float yaw, float len, float wid, int state)
+        {
+            var world = GameManager.Instance.World;
+            foreach (var b in Boxes)
+            {
+                if (b.Key == key)
+                {
+                    b.Center = new Vector3(centre.x, world.GetHeightAt(centre.x, centre.z), centre.z);
+                    b.Yaw = yaw;
+                    b.State = Mathf.Clamp(state, 0, Fill.Length - 1);
+                    return;
+                }
+            }
+
+            Add(world, centre, yaw, len, wid);
+            var added = Boxes[Boxes.Count - 1];
+            added.Key = key;
+            added.State = Mathf.Clamp(state, 0, Fill.Length - 1);
+        }
+
+        /// <summary>Removes every box whose key starts with the prefix.</summary>
+        internal static void RemoveKeys(string prefix)
+        {
+            Boxes.RemoveAll(b => b.Key != null && b.Key.StartsWith(prefix));
         }
 
         /// <summary>Hits credited per box by the intercept test (box index to count).</summary>

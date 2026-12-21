@@ -405,7 +405,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The standing, unfelled tree in this column (the position of its parent block), or false. A tree already falling is not one to cut; <paramref name="minHits"/> is the least hit points it may have (the plain search skips saplings; a marked obstruction is cleared however small).</summary>
-        private static bool TreeAt(World world, int x, int z, int minHits, out Vector3i pos)
+        internal static bool TreeAt(World world, int x, int z, int minHits, out Vector3i pos)
         {
             pos = Vector3i.zero;
             var h = world.GetHeightAt(x, z);

@@ -297,6 +297,62 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                case "worksite":
+                {
+                    // tbm worksite show [plan id] | hide | status | section <metres>: stake out a runway plan in sections and read each from the world (slice W1)
+                    var wverb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
+                    if (wverb == "show")
+                    {
+                        Plan wplan = null;
+                        if (_params.Count > 2)
+                        {
+                            wplan = ProjectRecords.AllPlans.Find(pl => pl.Id.Equals(_params[2], System.StringComparison.OrdinalIgnoreCase));
+                        }
+                        else
+                        {
+                            wplan = ProjectRecords.ActivePlan;
+                        }
+
+                        Say(Worksites.Show(wplan));
+                    }
+                    else if (wverb == "test" && _params.Count > 5)
+                    {
+                        // tbm worksite test x0 z0 x1 z1 [width]: a strip between two points, to try the reading where there is no plan
+                        var wn = new float[5];
+                        wn[4] = Runway.DefaultWidth;
+                        for (var wi = 0; wi < 5 && wi + 2 < _params.Count; wi++)
+                        {
+                            float.TryParse(_params[wi + 2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out wn[wi]);
+                        }
+
+                        Say(Worksites.Show("TEST", "Test strip", wn[0], wn[1], wn[2], wn[3], wn[4]));
+                    }
+                    else if (wverb == "hide")
+                    {
+                        Worksites.Hide();
+                        Say("Worksite boxes removed.");
+                    }
+                    else if (wverb == "status")
+                    {
+                        Say(Worksites.Status());
+                    }
+                    else if (wverb == "section")
+                    {
+                        float wlen;
+                        if (_params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out wlen))
+                        {
+                            Worksites.SectionLength = Mathf.Clamp(wlen, 20f, 300f);
+                        }
+
+                        Say("Sections are cut to about " + Worksites.SectionLength.ToString("0") + " m (tbm worksite show again to re-cut).");
+                    }
+                    else
+                    {
+                        Say("Usage: tbm worksite show [plan id] (the active runway plan if none), tbm worksite hide, tbm worksite status, tbm worksite section <metres>");
+                    }
+
+                    break;
+                }
                 case "lumber":
                 {
                     var logger = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
