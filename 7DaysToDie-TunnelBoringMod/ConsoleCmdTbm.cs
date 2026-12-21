@@ -315,6 +315,16 @@ namespace TunnelBoringMod
                     {
                         Say(Lumber.PlaceBase(logger));
                     }
+                    else if (lverb == "arm")
+                    {
+                        // tbm lumber arm [quality] [fuel]: a chainsaw into the storage of each free drone
+                        int larmFuel;
+                        Say(Lumber.Arm(logger, lval > 0 ? (int)lval : 4, _params.Count > 3 && int.TryParse(_params[3], out larmFuel) ? larmFuel : 0));
+                    }
+                    else if (lverb == "gas")
+                    {
+                        Say(Lumber.PutGas(lval > 0 ? (int)lval : 300));
+                    }
                     else if (lverb == "start")
                     {
                         // tbm lumber start [radius] [drones]: the drones fell the trees within the radius of where you stand
@@ -333,7 +343,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm lumber base (aim at the crate they unload into), tbm lumber start [radius m] [drones], tbm lumber carry <wood> (0: until the storage is full), tbm lumber stop");
+                        Say("Usage: tbm lumber base (aim at the crate they unload into; it also holds the gas cans for the saws), tbm lumber arm [quality] [fuel] (a chainsaw into each free drone's storage), tbm lumber gas [n] (gas cans into the base crate), tbm lumber start [radius m] [drones], tbm lumber carry <wood> (0: until the storage is full), tbm lumber stop");
                     }
 
                     return;

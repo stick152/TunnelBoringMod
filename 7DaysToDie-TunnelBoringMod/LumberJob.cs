@@ -27,10 +27,11 @@ namespace TunnelBoringMod
         private Vector3 checkedFrom;
         private float boost, checkAt, nextSeek, cutEnd, startedAt, nextLog;
         private Vector3i tree;
-        private bool hasTree, soundOn, finishing;
+        private bool hasTree, soundOn, finishing, refuelling;
         private Vector3 hover;
         private Dictionary<string, int> yield;
-        private int trees, wood, trips;
+        private int trees, wood, trips, swingsDone, gasTaken;
+        private int cutSwings;
 
         public LumberJob(EntityPlayerLocal who, EntityDrone drone, Vector3 centre, float radius)
         {
@@ -46,7 +47,9 @@ namespace TunnelBoringMod
         {
             get
             {
-                return "lumber, " + phase.ToString().ToLowerInvariant() + ", " + trees + " trees, " + wood + " wood, " + trips + " trips";
+                int slot;
+                var saw = Saw(out slot);
+                return "lumber, " + phase.ToString().ToLowerInvariant() + ", " + trees + " trees, " + wood + " wood, " + trips + " trips, saw " + (saw == null ? "none" : "fuel " + saw.Meta + ", " + (int)(saw.PercentUsesLeft * 100f) + "% left");
             }
         }
 
@@ -91,7 +94,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            Tbm.Log.Out($"Lumber ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {trees} trees, {wood} wood, {trips} trips to the base, {Time.time - startedAt:0} s");
+            Tbm.Log.Out($"Lumber ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {trees} trees, {wood} wood, {trips} trips to the base, {swingsDone} swings, {gasTaken} gas cans taken, {Time.time - startedAt:0} s");
         }
 
         private void StopSaw()
@@ -102,6 +105,72 @@ namespace TunnelBoringMod
             }
 
             soundOn = false;
+        }
+
+        /// <summary>The chainsaw in the drone's storage that still has life in it (the game's own item: its quality, mods, fuel and wear are what the cut uses).</summary>
+        private ItemValue Saw(out int slot)
+        {
+            var g = Drone.bag.ItemGrid;
+            for (slot = 0; slot < g.Length; slot++)
+            {
+                if (Lumber.IsSaw(g[slot]) && g[slot].itemValue.PercentUsesLeft > 0f)
+                {
+                    return g[slot].itemValue;
+                }
+            }
+
+            slot = -1;
+            return null;
+        }
+
+        private bool HasAnySaw()
+        {
+            var g = Drone.bag.ItemGrid;
+            for (var i = 0; i < g.Length; i++)
+            {
+                if (Lumber.IsSaw(g[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Gas cans from the drone's storage and then the base crate into the saw's magazine, as the game's reload does (one can a round).</summary>
+        private void Refuel(TEFeatureStorage storage)
+        {
+            int slot;
+            var saw = Saw(out slot);
+            var ranged = saw != null ? saw.ItemClass.Actions[0] as ItemActionRanged : null;
+            if (ranged == null)
+            {
+                return;
+            }
+
+            var mag = (int)EffectManager.GetValue(PassiveEffects.MagazineSize, saw, ranged.BulletsPerMagazine, Owner);
+            var need = mag - saw.Meta;
+            if (need <= 0)
+            {
+                return;
+            }
+
+            var gas = ItemClass.GetItem("ammoGasCan");
+            var took = Lumber.TakeFrom(Drone.bag.ItemGrid, gas, need);
+            if (took < need && storage != null)
+            {
+                took += Lumber.TakeFrom(storage.ItemGrid, gas, need - took);
+                storage.Parent.SetModified();
+                storage.Parent.NotifyListeners();
+            }
+
+            if (took > 0)
+            {
+                saw.Meta += took;
+                gasTaken += took;
+                Drone.bag.SetSlot(slot, Drone.bag.ItemGrid[slot]);
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} refuelled the saw with {took} gas cans, fuel {saw.Meta} of {mag}");
+            }
         }
 
         private int Carrying()
@@ -184,6 +253,28 @@ namespace TunnelBoringMod
         private void Seek(World world, Vector3 pos)
         {
             Drone.SentryPos = pos;
+            int slot;
+            var saw = Saw(out slot);
+            if (saw == null)
+            {
+                Stop(HasAnySaw() ? "the chainsaw is worn out" : "no chainsaw in the drone's storage (tbm lumber arm)");
+                return;
+            }
+
+            if (saw.Meta < Lumber.Reserve && !refuelling)
+            {
+                if (!Lumber.HasBase)
+                {
+                    Stop("the saw is out of fuel and no base crate is set (tbm lumber base)");
+                    return;
+                }
+
+                refuelling = true;
+                phase = Phase.ToBase;
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} goes to the base for fuel, saw fuel {saw.Meta}");
+                return;
+            }
+
             if (Full())
             {
                 if (!Lumber.HasBase)
@@ -262,7 +353,34 @@ namespace TunnelBoringMod
         private void BeginCut(BlockValue bv)
         {
             float seconds;
-            yield = Lumber.Yield(Owner, bv, out seconds);
+            int slot;
+            var saw = Saw(out slot);
+            if (saw == null)
+            {
+                Lumber.Release(tree);
+                hasTree = false;
+                phase = Phase.Seek;
+                return;
+            }
+
+            yield = Lumber.Yield(Owner, saw, bv, out seconds, out cutSwings);
+            if (saw.Meta < cutSwings || saw.UseTimes + cutSwings > saw.MaxUseTimes)
+            {
+                // not enough fuel (or saw) for this tree: back to the base for fuel; a saw with no life left in it is found out in Seek
+                Lumber.Release(tree);
+                hasTree = false;
+                if (!Lumber.HasBase)
+                {
+                    Stop("the saw cannot finish this tree and no base crate is set");
+                    return;
+                }
+
+                refuelling = true;
+                phase = Phase.ToBase;
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} needs {cutSwings} swings for this tree, the saw has fuel {saw.Meta}: to the base");
+                return;
+            }
+
             cutEnd = Time.time + seconds;
             Audio.Manager.BroadcastPlay(Drone, Lumber.SawSound);
             soundOn = true;
@@ -282,6 +400,18 @@ namespace TunnelBoringMod
             var bv = world.GetBlock(tree);
             if (!bv.isair && bv.Block is BlockModelTree && bv.damage < bv.Block.MaxDamage)
             {
+                // the game's cost of the swings: one fuel a round, and the item's wear a use (DegradationPerUse)
+                int slot;
+                var saw = Saw(out slot);
+                if (saw != null)
+                {
+                    var wear = EffectManager.GetValue(PassiveEffects.DegradationPerUse, saw, 1f, Owner, null, saw.ItemClass.ItemTags) * ItemAction.ItemDegradationModifier;
+                    saw.Meta = Mathf.Max(0, saw.Meta - cutSwings);
+                    saw.UseTimes += cutSwings * wear;
+                    swingsDone += cutSwings;
+                    Drone.bag.SetSlot(slot, Drone.bag.ItemGrid[slot]);
+                }
+
                 bv.Block.OnBlockDestroyedBy(world, tree, bv, Drone.entityId, false); // the tree falls away from the drone
                 var got = 0;
                 var before = Carrying();
@@ -312,7 +442,7 @@ namespace TunnelBoringMod
 
                 trees++;
                 wood += got;
-                Tbm.Log.Out($"Lumber: drone {Drone.entityId} felled the tree at {tree}, took {got}, carrying {Carrying()}");
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} felled the tree at {tree} in {cutSwings} swings, took {got}, carrying {Carrying()}, saw fuel {(saw != null ? saw.Meta : 0)}, wear {(saw != null ? (int)saw.UseTimes : 0)} of {(saw != null ? saw.MaxUseTimes : 0)}");
             }
             else
             {
@@ -392,7 +522,17 @@ namespace TunnelBoringMod
                 return;
             }
 
+            Refuel(storage);
+            refuelling = false;
             trips++;
+            int sawSlot;
+            var sawNow = Saw(out sawSlot);
+            if (sawNow != null && sawNow.Meta < Lumber.Reserve)
+            {
+                Stop("the saw is out of fuel and the base crate has no gas cans");
+                return;
+            }
+
             if (finishing)
             {
                 Stop("done");

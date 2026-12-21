@@ -11,7 +11,9 @@ namespace TunnelBoringMod
     {
         public const string Saw = "meleeToolAxeT3Chainsaw";
         public const string SawSound = "chainsaw_fire_start";   // a looped sound (start, loop, end): whoever plays it must stop it
-        public static int SawQuality = 4;
+
+        /// <summary>A saw's fuel the drone will not start a tree on: below this it goes to the base to refuel (the biggest pines take about 35 swings).</summary>
+        public const int Reserve = 45;
 
         /// <summary>Metres a drone flies above the highest top on its way (trees counted to the top of their model).</summary>
         public static float Clearance = 12f;
@@ -69,6 +71,67 @@ namespace TunnelBoringMod
             baseCrate = bp;
             hasBase = true;
             return "Placed a crate at " + bp + " and made it the base.";
+        }
+
+        /// <summary>Whether an item is a chainsaw (the game tags them so).</summary>
+        public static bool IsSaw(ItemStack s)
+        {
+            return s != null && !s.IsEmpty() && s.itemValue.ItemClass != null && s.itemValue.ItemClass.ItemTags.Test_AnySet(FastTags<TagGroup.Global>.Parse("chainsaw"));
+        }
+
+        /// <summary>Takes up to n of an item out of a storage grid; returns how many it took.</summary>
+        public static int TakeFrom(ItemStackGrid grid, ItemValue item, int n)
+        {
+            var took = 0;
+            for (var i = 0; i < grid.Length && took < n; i++)
+            {
+                var s = grid[i];
+                if (s == null || s.IsEmpty() || s.itemValue.type != item.type || grid.IsSlotLocked(i))
+                {
+                    continue;
+                }
+
+                var t = Mathf.Min(s.count, n - took);
+                s.count -= t;
+                took += t;
+                if (s.count <= 0)
+                {
+                    s.Clear();
+                }
+            }
+
+            return took;
+        }
+
+        /// <summary>A test aid: a chainsaw of this quality into the storage of each free drone, holding this much fuel.</summary>
+        public static string Arm(EntityPlayerLocal who, int quality, int fuel)
+        {
+            var n = 0;
+            foreach (var d in SurveySwarm.FreeDrones(who))
+            {
+                var iv = ItemClass.GetItem(Saw);
+                iv.Quality = (ushort)quality;
+                iv.Meta = fuel;
+                d.bag.AddItem(new ItemStack(iv, 1));
+                n++;
+            }
+
+            return n + " drones armed with a Q" + quality + " chainsaw holding " + fuel + " fuel.";
+        }
+
+        /// <summary>A test aid: gas cans into the base crate.</summary>
+        public static string PutGas(int n)
+        {
+            var storage = hasBase ? Tender.StorageAt(GameManager.Instance.World, baseCrate) : null;
+            if (storage == null)
+            {
+                return "No base crate.";
+            }
+
+            Tender.Put(storage.ItemGrid, new ItemStack(ItemClass.GetItem("ammoGasCan"), n));
+            storage.Parent.SetModified();
+            storage.Parent.NotifyListeners();
+            return "Put " + n + " gas cans in the base crate.";
         }
 
         public static bool Claim(Vector3i tree)
@@ -162,17 +225,16 @@ namespace TunnelBoringMod
         /// owner's perks, the harvest output modifier; the time is the tree's hit points over the saw's damage per swing and its swings a second. (The game's own hand-out writes to the local player's
         /// inventory, so a drone works the numbers itself.)
         /// </summary>
-        public static Dictionary<string, int> Yield(EntityPlayer owner, BlockValue tree, out float seconds)
+        public static Dictionary<string, int> Yield(EntityPlayer owner, ItemValue iv, BlockValue tree, out float seconds, out int swings)
         {
             seconds = 3f;
+            swings = 0;
             var result = new Dictionary<string, int>();
-            var iv = ItemClass.GetItem(Saw);
             if (iv == null || iv.type == 0 || iv.ItemClass == null)
             {
                 return result;
             }
 
-            iv.Quality = (ushort)SawQuality;
             var act = iv.ItemClass.Actions[0] as ItemActionAttack;
             var block = tree.Block;
             if (act == null)
@@ -182,7 +244,8 @@ namespace TunnelBoringMod
 
             var dmg = act.GetDamageBlock(iv, tree, owner, 0);
             var rpm = EffectManager.GetValue(PassiveEffects.RoundsPerMinute, iv, 0f, owner);
-            seconds = Mathf.Max(1f, block.MaxDamage / Mathf.Max(1f, dmg) / Mathf.Max(0.1f, rpm / 60f));
+            swings = Mathf.Max(1, Mathf.CeilToInt(block.MaxDamage / Mathf.Max(1f, dmg)));
+            seconds = Mathf.Max(1f, swings / Mathf.Max(0.1f, rpm / 60f));
             List<Block.SItemDropProb> drops;
             if (!block.itemsToDrop.TryGetValue(EnumDropEvent.Harvest, out drops))
             {
