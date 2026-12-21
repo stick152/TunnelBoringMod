@@ -24,12 +24,13 @@ namespace TunnelBoringMod
         public List<float> SampAlong = new List<float>();
         public List<int> SampSurf = new List<int>();
         public bool Sampled;             // the strip's ground in this section was read in full (for the design height)
-        public bool LevelDone, SurfaceDone;
-        public readonly int[] Cur = new int[2];        // cursor into Cols for the level (0) and surface (1) stage
-        public readonly int[] Found = new int[2];      // columns this pass handed out
-        public readonly bool[] Unloaded = new bool[2]; // this pass met a column that was not loaded
+        public List<RunwayMath.Column> ShoulderCols = new List<RunwayMath.Column>();   // the ground beside the strip that is graded into the land (margin and batter), by where along it nearest the strip
+        public bool LevelDone, SurfaceDone, ShoulderDone;
+        public readonly int[] Cur = new int[3];        // cursor into Cols (level 0, surface 1) or ShoulderCols (shoulder 2) for the stage
+        public readonly int[] Found = new int[3];      // columns this pass handed out
+        public readonly bool[] Unloaded = new bool[3]; // this pass met a column that was not loaded
         public int Drawn = -1;           // the box state last drawn
-        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone); } }
+        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone, ShoulderDone); } }
         public bool ClearDone { get { return WorksiteMath.ClearDone(Trees, Known); } }
     }
 
@@ -46,6 +47,7 @@ namespace TunnelBoringMod
         public int StripId;               // the strip number the runway will get (its undo journal is kept under it)
         public string Problem;            // why the design could not be made, or why a stage stopped
         public bool Registered;           // the finished strip has been recorded as a runway
+        public readonly HashSet<long> Left = new HashSet<long>();   // shoulder columns the drones may not touch (a trader area or a land claim): counted as done
     }
 
     /// <summary>
@@ -131,9 +133,16 @@ namespace TunnelBoringMod
             ws.Key = id + ":" + sx.ToString("0") + ":" + sz.ToString("0") + ":" + ex.ToString("0") + ":" + ez.ToString("0") + ":" + width.ToString("0");
             var all = RunwayMath.Footprint(f.X0, f.Z0, f.Heading, f.Length, f.Width).FindAll(c => c.OnStrip);
             all.Sort((a, b) => a.Along.CompareTo(b.Along));
+            var side = RunwayMath.Footprint(f.X0, f.Z0, f.Heading, f.Length, f.Width, RunwayMath.BatterReach).FindAll(c => !c.OnStrip);
+            side.Sort((a, b) =>
+            {
+                var d = ((int)a.Edge).CompareTo((int)b.Edge);
+                return d != 0 ? d : a.Across.CompareTo(b.Across);
+            });
             foreach (var sec in ws.Sections)
             {
                 sec.Cols = all.FindAll(c => c.Along >= sec.Along0 && c.Along < sec.Along1);
+                sec.ShoulderCols = side.FindAll(c => c.Edge >= sec.Along0 && c.Edge < sec.Along1);
             }
 
             LoadDesign(ws);
@@ -216,8 +225,10 @@ namespace TunnelBoringMod
                         return "done";
                     case WorksiteMath.Stage.Level:
                         return current.DesignReady ? "clear done, level: " + Percent(sec, 0) : "clear done, waiting for the design height";
-                    default:
+                    case WorksiteMath.Stage.Surface:
                         return "level done, surface: " + Percent(sec, 1);
+                    default:
+                        return "surface done, shoulders: " + Percent(sec, 2);
                 }
             }
 
@@ -247,7 +258,8 @@ namespace TunnelBoringMod
 
         private static string Percent(WorksiteSection sec, int stage)
         {
-            return sec.Cols.Count == 0 ? "-" : Mathf.Clamp(sec.Cur[stage] * 100 / sec.Cols.Count, 0, 99) + " % of this pass";
+            var n = stage == 2 ? sec.ShoulderCols.Count : sec.Cols.Count;
+            return n == 0 ? "-" : Mathf.Clamp(sec.Cur[stage] * 100 / n, 0, 99) + " % of this pass";
         }
 
         private static int JobCount(WorksiteSection sec)

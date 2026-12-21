@@ -78,6 +78,20 @@ namespace TunnelBoringMod
             return natural + (pave - natural) * w;
         }
 
+        public const float BatterSlope = 0.25f;                                  // a shoulder's side slope: 1 in 4 (cut banks and fill embankments of a road or an airfield are graded about this gently)
+        public const float BatterReach = MaxCut / BatterSlope;                   // how far out a batter can run before it meets the ground: the deepest cut or fill over the slope
+
+        /// <summary>
+        /// The height the ground beside a finished strip is graded to, <paramref name="dist"/> metres outside its rectangle: level with the paving out to the margin (the shoulder), then no higher than a cut bank
+        /// and no lower than a fill embankment at <see cref="BatterSlope"/> from there, and the ground's own height wherever it is already inside that. Grading is idempotent (grade the result again and nothing
+        /// changes), which is what lets a worksite measure the stage from the world.
+        /// </summary>
+        public static float BatterSurface(float natural, float pave, float dist)
+        {
+            var reach = BatterSlope * Math.Max(0f, dist - Margin);
+            return Math.Max(pave - reach, Math.Min(pave + reach, natural));
+        }
+
         /// <summary>The level the strip is made to: the middle value of the surfaces under it (a flat strip needs the least cutting and filling when it sits at the median).</summary>
         public static int Level(IList<int> surfaces)
         {

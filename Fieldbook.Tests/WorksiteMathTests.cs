@@ -61,11 +61,12 @@ namespace Fieldbook.Tests
         [Fact]
         public void StagesRunInOrder()
         {
-            Assert.Equal(WorksiteMath.Stage.Clear, WorksiteMath.StageOf(false, false, false));
-            Assert.Equal(WorksiteMath.Stage.Clear, WorksiteMath.StageOf(false, true, true));
-            Assert.Equal(WorksiteMath.Stage.Level, WorksiteMath.StageOf(true, false, false));
-            Assert.Equal(WorksiteMath.Stage.Surface, WorksiteMath.StageOf(true, true, false));
-            Assert.Equal(WorksiteMath.Stage.Done, WorksiteMath.StageOf(true, true, true));
+            Assert.Equal(WorksiteMath.Stage.Clear, WorksiteMath.StageOf(false, false, false, false));
+            Assert.Equal(WorksiteMath.Stage.Clear, WorksiteMath.StageOf(false, true, true, true));
+            Assert.Equal(WorksiteMath.Stage.Level, WorksiteMath.StageOf(true, false, false, false));
+            Assert.Equal(WorksiteMath.Stage.Surface, WorksiteMath.StageOf(true, true, false, false));
+            Assert.Equal(WorksiteMath.Stage.Shoulder, WorksiteMath.StageOf(true, true, true, false));
+            Assert.Equal(WorksiteMath.Stage.Done, WorksiteMath.StageOf(true, true, true, true));
         }
 
         [Fact]

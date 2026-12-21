@@ -131,5 +131,26 @@ namespace Fieldbook.Tests
             Assert.Equal(61, cell);
             Assert.True(pave > -20 && air > 100);
         }
+
+        [Fact]
+        public void TheBatterIsLevelOnTheShoulderThenAtMostAQuarterAndGradingTwiceChangesNothing()
+        {
+            // 5 blocks of hill beside a strip paved at 60: the shoulder (to the margin) is cut to 60, then the bank climbs 1 in 4, and the hill's own height takes over where it is lower than the bank
+            Assert.Equal(60f, RunwayMath.BatterSurface(65f, 60f, 2f), 3);
+            Assert.Equal(60f, RunwayMath.BatterSurface(65f, 60f, RunwayMath.Margin), 3);
+            Assert.Equal(61f, RunwayMath.BatterSurface(65f, 60f, RunwayMath.Margin + 4f), 3);
+            Assert.Equal(65f, RunwayMath.BatterSurface(65f, 60f, RunwayMath.Margin + 20f), 3);
+            // a hollow is filled the same way
+            Assert.Equal(59f, RunwayMath.BatterSurface(55f, 60f, RunwayMath.Margin + 4f), 3);
+            Assert.Equal(55f, RunwayMath.BatterSurface(55f, 60f, RunwayMath.Margin + 20f), 3);
+            for (var d = 0f; d < 40f; d += 1.5f)
+            {
+                var once = RunwayMath.BatterSurface(66.3f, 60f, d);
+                Assert.Equal(once, RunwayMath.BatterSurface(once, 60f, d), 4);
+                Assert.True(once <= 66.3f && once >= 60f);
+            }
+
+            Assert.Equal(32f, RunwayMath.BatterReach, 3);   // the deepest cut (8) at 1 in 4
+        }
     }
 }

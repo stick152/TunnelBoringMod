@@ -31,8 +31,8 @@ namespace TunnelBoringMod
         private Vector3 checkedFrom, hover;
         private float boost, checkAt, nextSeek, workUntil, startedAt, nextLog;
         private List<RunwayMath.Column> batch = new List<RunwayMath.Column>();
-        private bool surfaceBatch;
-        private int columns, levelled, paved, mixUsed, trips;
+        private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder
+        private int columns, levelled, paved, graded, mixUsed, trips;
 
         internal SiteJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection only)
         {
@@ -94,7 +94,7 @@ namespace TunnelBoringMod
                 Lumber.Ended[Drone.entityId] = new KeyValuePair<string, float>("build, " + why + ": " + columns + " columns, " + mixUsed + " mix", Time.time);
             }
 
-            Tbm.Log.Out($"Worksite build ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {levelled} columns levelled, {paved} paved, {mixUsed} mix, {trips} trips, {Time.time - startedAt:0} s");
+            Tbm.Log.Out($"Worksite build ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {levelled} columns levelled, {paved} paved, {graded} shoulder columns graded, {mixUsed} mix, {trips} trips, {Time.time - startedAt:0} s");
         }
 
         private static ItemValue Mix { get { return ItemClass.GetItem("resourceConcreteMix"); } }
@@ -232,9 +232,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            surfaceBatch = sec.ClearDone && sec.LevelDone;
+            stage = !sec.LevelDone ? 0 : !sec.SurfaceDone ? 1 : 2;
             var n = Mathf.Clamp(Mathf.CeilToInt(Rate() * 1.5f), 2, 16);
-            if (surfaceBatch && WorksiteBuild.ColumnsPerMix > 0 && MixHave() < WorksiteMath.MixFor(n, WorksiteBuild.ColumnsPerMix))
+            if (stage == 1 && WorksiteBuild.ColumnsPerMix > 0 && MixHave() < WorksiteMath.MixFor(n, WorksiteBuild.ColumnsPerMix))
             {
                 if (!Lumber.HasBase)
                 {
@@ -246,10 +246,10 @@ namespace TunnelBoringMod
                 return;
             }
 
-            batch = WorksiteBuild.TakeBatch(world, ws, sec, surfaceBatch, n);
+            batch = WorksiteBuild.TakeBatch(world, ws, sec, stage, n);
             if (batch.Count == 0)
             {
-                nextSeek = Time.time + 0.5f;   // the stage was just found done, or the rest is not loaded yet
+                nextSeek = Time.time + 0.2f;   // the stage was just found done, the rest is not loaded yet, or the look at the columns ran out of its budget
                 return;
             }
 
@@ -309,7 +309,7 @@ namespace TunnelBoringMod
 
             string problem;
             var ws = Worksites.Current;
-            var cells = WorksiteBuild.Cells(world, Owner, ws, batch, surfaceBatch, out problem);
+            var cells = WorksiteBuild.Cells(world, Owner, ws, batch, stage, out problem);
             if (cells == null)
             {
                 ws.Problem = problem;
@@ -318,7 +318,11 @@ namespace TunnelBoringMod
             }
 
             WorksiteBuild.Apply(world, ws, cells, "worksite " + ws.Name);
-            if (surfaceBatch)
+            if (stage == 2)
+            {
+                graded += batch.Count;
+            }
+            else if (stage == 1)
             {
                 paved += batch.Count;
                 var need = WorksiteMath.MixFor(batch.Count, WorksiteBuild.ColumnsPerMix);

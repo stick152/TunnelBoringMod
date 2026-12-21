@@ -71,22 +71,101 @@ namespace TunnelBoringMod
             return world.GetBlock(c.X, here, c.Z).type == asphaltType && world.GetBlock(c.X, here - 1, c.Z).type == asphaltType;
         }
 
+        /// <summary>The first thing standing in a column over the ground that is not terrain, a tree or a plant: something somebody built or placed (a building, a pole, a crate, a workbench).</summary>
+        private static bool Standing(World world, int x, int z, int surfaceCell, int top, out int at, out string name)
+        {
+            at = 0;
+            name = null;
+            for (var y = surfaceCell + 1; y <= top; y++)
+            {
+                var above = world.GetBlock(x, y, z);
+                if (above.isair || above.Block == null || IsTerrain(above))
+                {
+                    continue;
+                }
+
+                var bn = above.Block.GetBlockName();
+                var growing = above.Block is BlockModelTree || above.Block.IsPlant() || above.Block.IsTerrainDecoration || (bn != null && (bn.StartsWith("tree") || bn.StartsWith("planted")));
+                if (!growing)
+                {
+                    at = y;
+                    name = bn;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static long KeyOf(RunwayMath.Column c)
+        {
+            return ((long)c.X << 32) ^ (uint)c.Z;
+        }
+
+        /// <summary>The ground's height and the height it is graded to in a shoulder column. False when the column is left as it is (water, something built standing in it).</summary>
+        private static bool ShoulderTarget(World world, Worksite ws, RunwayMath.Column c, int surface, int top, out float natural, out float target)
+        {
+            natural = target = 0f;
+            int at;
+            string name;
+            if (world.IsWater(new Vector3i(c.X, surface + 1, c.Z)) || world.IsWater(new Vector3i(c.X, surface, c.Z)) || Standing(world, c.X, c.Z, surface, top, out at, out name))
+            {
+                return false;
+            }
+
+            natural = Runway.NaturalHeight(world, c.X, c.Z, surface);
+            target = RunwayMath.BatterSurface(natural, ws.DesignBase + ws.DesignSlope * c.Edge, c.Dist);
+            return true;
+        }
+
+        /// <summary>True when the shoulder column is graded already (or is left alone for good): the ground's height is the batter's height.</summary>
+        public static bool ShoulderOk(World world, Worksite ws, RunwayMath.Column c, out bool loaded)
+        {
+            loaded = world.GetChunkFromWorldPos(new Vector3i(c.X, 64, c.Z)) != null;
+            if (!loaded)
+            {
+                return false;
+            }
+
+            if (ws.Left.Contains(KeyOf(c)))
+            {
+                return true;
+            }
+
+            int top;
+            var surface = Runway.SurfaceOf(world, c.X, c.Z, out top);
+            float nat, target;
+            if (surface < 0 || !ShoulderTarget(world, ws, c, surface, top, out nat, out target))
+            {
+                return true;
+            }
+
+            return Math.Abs(target - nat) < ShoulderTolerance;
+        }
+
+        private const float ShoulderTolerance = 0.03f;   // a height this close to the batter's is graded (the densities hold about 1/128 of a block)
+        private const int ScanBudget = 500;              // columns one TakeBatch call may look at (the shoulder is thousands of columns a section)
+
         /// <summary>
         /// Up to <paramref name="n"/> columns of the section that the stage still has to do, from the section's cursor on. Reaching the end of the section starts another pass; a whole pass that finds nothing
         /// to do (and saw every column loaded) marks the stage done.
         /// </summary>
-        public static List<RunwayMath.Column> TakeBatch(World world, Worksite ws, WorksiteSection sec, bool surface, int n)
+        public static List<RunwayMath.Column> TakeBatch(World world, Worksite ws, WorksiteSection sec, int st, int n)
         {
             var res = new List<RunwayMath.Column>();
-            var st = surface ? 1 : 0;
-            var guard = sec.Cols.Count * 2 + 2;
+            var cols = st == 2 ? sec.ShoulderCols : sec.Cols;
+            var guard = Math.Min(cols.Count * 2 + 2, ScanBudget);
             while (res.Count < n && guard-- > 0)
             {
-                if (sec.Cur[st] >= sec.Cols.Count)
+                if (sec.Cur[st] >= cols.Count)
                 {
                     if (sec.Found[st] == 0 && !sec.Unloaded[st])
                     {
-                        if (surface)
+                        if (st == 2)
+                        {
+                            sec.ShoulderDone = true;
+                        }
+                        else if (st == 1)
                         {
                             sec.SurfaceDone = true;
                         }
@@ -108,9 +187,9 @@ namespace TunnelBoringMod
                     sec.Unloaded[st] = false;
                 }
 
-                var c = sec.Cols[sec.Cur[st]++];
+                var c = cols[sec.Cur[st]++];
                 bool loaded;
-                var ok = surface ? SurfaceOk(world, ws, c, out loaded) : LevelOk(world, ws, c, out loaded);
+                var ok = st == 2 ? ShoulderOk(world, ws, c, out loaded) : st == 1 ? SurfaceOk(world, ws, c, out loaded) : LevelOk(world, ws, c, out loaded);
                 if (!loaded)
                 {
                     sec.Unloaded[st] = true;
@@ -128,8 +207,9 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The cells of one batch. Null with <paramref name="problem"/> set when a column is in a trader area or a land claim (nothing is built then).</summary>
-        public static List<BlockChangeInfo> Cells(World world, EntityPlayer player, Worksite ws, List<RunwayMath.Column> cols, bool surface, out string problem)
+        public static List<BlockChangeInfo> Cells(World world, EntityPlayer player, Worksite ws, List<RunwayMath.Column> cols, int stage, out string problem)
         {
+            var surface = stage == 1;
             problem = null;
             var owner = player != null ? GameManager.Instance.GetPersistentPlayerList()?.GetPlayerDataFromEntityID(player.entityId) : null;
             var dirt = Block.GetBlockValue(Fill);
@@ -143,6 +223,12 @@ namespace TunnelBoringMod
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             foreach (var c in cols)
             {
+                if (stage == 2)
+                {
+                    ShoulderCells(world, owner, ws, c, dirt, changes);
+                    continue;
+                }
+
                 var here = HereOf(ws, c);
                 var probe = new Vector3i(c.X, here, c.Z);
                 if (world.IsWithinTraderArea(probe) || (owner != null && !world.CanPlaceBlockAt(probe, owner)))
@@ -170,21 +256,12 @@ namespace TunnelBoringMod
                 }
 
                 // anything above the ground that is not terrain, a tree or a plant is something somebody put there (a building, a pole, a crate, a workbench): the drones leave it and the work stops
-                for (var y = surfaceCell + 1; y <= top; y++)
+                int standAt;
+                string standName;
+                if (Standing(world, c.X, c.Z, surfaceCell, top, out standAt, out standName))
                 {
-                    var above = world.GetBlock(c.X, y, c.Z);
-                    if (above.isair || above.Block == null || IsTerrain(above))
-                    {
-                        continue;
-                    }
-
-                    var bn = above.Block.GetBlockName();
-                    var growing = above.Block is BlockModelTree || above.Block.IsPlant() || above.Block.IsTerrainDecoration || (bn != null && (bn.StartsWith("tree") || bn.StartsWith("planted")));
-                    if (!growing)
-                    {
-                        problem = "Something stands on the strip at " + c.X + ", " + y + ", " + c.Z + " (" + bn + "). The drones do not clear what is built or placed (buildings, poles, signs, crates): move it or move the strip.";
-                        return null;
-                    }
+                    problem = "Something stands on the strip at " + c.X + ", " + standAt + ", " + c.Z + " (" + standName + "). The drones do not clear what is built or placed (buildings, poles, signs, crates): move it or move the strip.";
+                    return null;
                 }
 
                 int fillFrom, fillTo, clearFrom, clearTo;
@@ -208,6 +285,53 @@ namespace TunnelBoringMod
             }
 
             return new List<BlockChangeInfo>(changes.Values);
+        }
+
+        /// <summary>
+        /// One shoulder column graded to the batter: dirt filled up to the new top (the ground's own top block kept, so the bank looks like the land it joins), the top cell's density set to the fraction, and
+        /// everything above it cleared (trees on a bank go with the ground they stood on). A column in a trader area or a land claim is left alone and remembered as done.
+        /// </summary>
+        private static void ShoulderCells(World world, PersistentPlayerData owner, Worksite ws, RunwayMath.Column c, BlockValue dirt, Dictionary<Vector3i, BlockChangeInfo> changes)
+        {
+            int top;
+            var surface = Runway.SurfaceOf(world, c.X, c.Z, out top);
+            float nat, target;
+            if (surface < 0 || !ShoulderTarget(world, ws, c, surface, top, out nat, out target) || Math.Abs(target - nat) < ShoulderTolerance)
+            {
+                return;
+            }
+
+            var probe = new Vector3i(c.X, Math.Max(surface, (int)target) + 1, c.Z);
+            if (world.IsWithinTraderArea(probe) || (owner != null && !world.CanPlaceBlockAt(probe, owner)))
+            {
+                ws.Left.Add(KeyOf(c));
+                return;
+            }
+
+            int tcell;
+            sbyte topDensity, overDensity;
+            RunwayMath.Densities(target, out tcell, out topDensity, out overDensity);
+            var topBlock = world.GetBlock(new Vector3i(c.X, surface, c.Z));
+            for (var y = surface; y < tcell; y++)
+            {
+                var fc = new Vector3i(c.X, y, c.Z);
+                changes[fc] = new BlockChangeInfo(fc, dirt, MarchingCubes.DensityTerrain);
+            }
+
+            var tc = new Vector3i(c.X, tcell, c.Z);
+            var keep = world.GetBlock(tc);
+            var topValue = tcell > surface ? (topBlock.isair ? dirt : topBlock) : (keep.isair ? dirt : keep);
+            changes[tc] = new BlockChangeInfo(tc, topValue, topDensity);
+            var over = new Vector3i(c.X, tcell + 1, c.Z);
+            changes[over] = new BlockChangeInfo(over, BlockValue.Air, overDensity);
+            for (var y = tcell + 2; y <= Math.Max(top, surface); y++)
+            {
+                var cell = new Vector3i(c.X, y, c.Z);
+                if (!world.GetBlock(cell).isair)
+                {
+                    changes[cell] = new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir);
+                }
+            }
         }
 
         /// <summary>Records the cells in the worksite's undo journal (the strip's, so <c>tbm runway undo</c> works once the strip is registered) and sets them.</summary>
