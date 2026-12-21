@@ -58,7 +58,7 @@ namespace TunnelBoringMod
         /// <summary>Whether the SURVEY button should send the swarm: the player's drones fly it, none is picked by hand, and one is free.</summary>
         public static bool Wanted(EntityPlayerLocal who)
         {
-            return who != null && SurveyFlight.Drone && !SurveyFlight.Gyro && Fleet.Selected == 0 && FreeDrones(who).Count > 0;
+            return who != null && SurveyFlight.Drone && !SurveyFlight.Gyro && Survey.SwarmDrones != 1 && FreeDrones(who).Count > 0; // a picked drone no longer forces a solo flight: it leads the swarm. Only "1 drone" flies alone
         }
 
         /// <summary>The drones now reading, for the Drones app and the map.</summary>
@@ -123,6 +123,13 @@ namespace TunnelBoringMod
             }
 
             free.Sort((a, b) => (a.position - who.position).sqrMagnitude.CompareTo((b.position - who.position).sqrMagnitude));
+            var lead = free.Find(d => d.entityId == Fleet.Selected); // the picked drone takes the first piece (the path begins at its end)
+            if (lead != null)
+            {
+                free.Remove(lead);
+                free.Insert(0, lead);
+            }
+
             var failed = Survey.Begin(p, tier, free[0].position); // the path begins at the end nearer the first drone
             if (failed != null)
             {
