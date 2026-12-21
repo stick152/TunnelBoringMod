@@ -200,7 +200,7 @@ namespace TunnelBoringMod
             return null;
         }
 
-        private static TEFeatureStorage StorageAt(World world, Vector3i pos)
+        internal static TEFeatureStorage StorageAt(World world, Vector3i pos)
         {
             var te = world.GetTileEntity(pos) as TileEntityComposite;
             return te != null ? te.GetFeature<TEFeatureStorage>() : null;
@@ -992,7 +992,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Like ItemStackGrid.AddItem (whole stack or nothing; merges into a stack with room, else the first empty slot), but never touches a slot the player has locked. True if it went in.</summary>
-        private static bool Put(ItemStackGrid grid, ItemStack add)
+        internal static bool Put(ItemStackGrid grid, ItemStack add)
         {
             if (!add.CanMoveTo(grid.StackLocation))
             {

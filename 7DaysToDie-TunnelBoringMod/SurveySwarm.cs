@@ -94,7 +94,7 @@ namespace TunnelBoringMod
             return Fleet.MaxDrones;
         }
 
-        private static List<EntityDrone> FreeDrones(EntityPlayerLocal who)
+        internal static List<EntityDrone> FreeDrones(EntityPlayerLocal who)
         {
             var list = new List<EntityDrone>();
             foreach (var f in Fleet.List(who))

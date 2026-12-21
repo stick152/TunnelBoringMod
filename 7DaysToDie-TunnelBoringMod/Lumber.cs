@@ -1,0 +1,219 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// The lumberjack drones' shared side (slice 6 of Documentation/FleetRefactor.md): the base crate they unload into, the trees already claimed, the chainsaw they cut with, and the yield of a
+    /// cut by the game's own harvest rules. <see cref="LumberJob"/> is the flight and the work loop of one drone.
+    /// </summary>
+    internal static class Lumber
+    {
+        public const string Saw = "meleeToolAxeT3Chainsaw";
+        public const string SawSound = "chainsaw_fire_start";   // a looped sound (start, loop, end): whoever plays it must stop it
+        public static int SawQuality = 4;
+
+        /// <summary>Metres a drone flies above the highest top on its way (trees counted to the top of their model).</summary>
+        public static float Clearance = 12f;
+
+        /// <summary>A test aid: the drone counts as full at this much wood (0: when its storage has no room).</summary>
+        public static int CarryLimit;
+
+        private static Vector3i baseCrate;
+        private static bool hasBase;
+        private static readonly HashSet<Vector3i> claimed = new HashSet<Vector3i>();
+
+        public static bool HasBase { get { return hasBase; } }
+        public static Vector3i BaseCrate { get { return baseCrate; } }
+
+        /// <summary>Where a drone hovers to unload: just over the crate.</summary>
+        public static Vector3 BasePoint { get { return new Vector3(baseCrate.x + 0.5f, baseCrate.y + 1.6f, baseCrate.z + 0.5f); } }
+
+        /// <summary>The base crate is the storage the player is aiming at (set the way the carrier tender's crate is, again each launch).</summary>
+        public static string SetBase(EntityPlayerLocal who)
+        {
+            if (who == null || !who.HitInfo.bHitValid)
+            {
+                return "Aim at the storage crate first (within reach).";
+            }
+
+            var pos = who.HitInfo.hit.blockPos;
+            if (Tender.StorageAt(GameManager.Instance.World, pos) == null)
+            {
+                return "That block (" + pos + ") is not a storage crate.";
+            }
+
+            baseCrate = pos;
+            hasBase = true;
+            return null;
+        }
+
+        /// <summary>A test aid: sets a wood storage crate on the ground 3 m ahead of the player and makes it the base.</summary>
+        public static string PlaceBase(EntityPlayerLocal who)
+        {
+            var world = GameManager.Instance.World;
+            var f = who.transform.forward;
+            f.y = 0f;
+            var at = who.position + f.normalized * 3f;
+            var bp = new Vector3i(Mathf.FloorToInt(at.x), 0, Mathf.FloorToInt(at.z));
+            for (var y = Mathf.FloorToInt(world.GetHeightAt(at.x, at.z)) + 6; y > 0; y--)
+            {
+                if (world.GetBlock(bp.x, y, bp.z).isTerrain)
+                {
+                    bp.y = y + 1;
+                    break;
+                }
+            }
+
+            world.SetBlockRPC(bp, Block.GetBlockValue("cntWoodWritableCrate"));
+            baseCrate = bp;
+            hasBase = true;
+            return "Placed a crate at " + bp + " and made it the base.";
+        }
+
+        public static bool Claim(Vector3i tree)
+        {
+            return claimed.Add(tree);
+        }
+
+        public static void Release(Vector3i tree)
+        {
+            claimed.Remove(tree);
+        }
+
+        public static string Start(EntityPlayerLocal who, float radius, int most)
+        {
+            if (who == null)
+            {
+                return "No player.";
+            }
+
+            var free = SurveySwarm.FreeDrones(who);
+            if (free.Count == 0)
+            {
+                return "No drone of yours is free.";
+            }
+
+            free.Sort((a, b) => (a.position - who.position).sqrMagnitude.CompareTo((b.position - who.position).sqrMagnitude));
+            var n = Mathf.Min(most <= 0 ? 1 : most, free.Count);
+            var started = 0;
+            var last = "";
+            for (var i = 0; i < n; i++)
+            {
+                var why = Fleet.Assign(new LumberJob(who, free[i], who.position, radius));
+                if (why != null)
+                {
+                    last = why;
+                }
+                else
+                {
+                    started++;
+                }
+            }
+
+            return started == 0 ? last : null;
+        }
+
+        /// <summary>The nearest standing tree (to <paramref name="from"/>) within the radius of the centre that nobody has claimed. Returns the position of its parent block, or zero.</summary>
+        public static Vector3i FindTree(World world, Vector3 centre, float radius, Vector3 from)
+        {
+            var best = Vector3i.zero;
+            var bestD = float.MaxValue;
+            int cx = (int)centre.x, cz = (int)centre.z, r = (int)radius;
+            for (var x = cx - r; x <= cx + r; x++)
+            {
+                for (var z = cz - r; z <= cz + r; z++)
+                {
+                    if ((x - centre.x) * (x - centre.x) + (z - centre.z) * (z - centre.z) > radius * radius || world.GetChunkFromWorldPos(new Vector3i(x, 64, z)) == null)
+                    {
+                        continue;
+                    }
+
+                    var h = world.GetHeightAt(x, z);
+                    for (var y = (int)h - 2; y <= (int)h + 3; y++)
+                    {
+                        var bv = world.GetBlock(x, y, z);
+                        if (bv.isair || !(bv.Block is BlockModelTree) || bv.Block.MaxDamage < 400 || bv.damage >= bv.Block.MaxDamage) // a tree already falling is not one to cut
+                        {
+                            continue;
+                        }
+
+                        var pos = bv.ischild ? new Vector3i(x + bv.parentx, y + bv.parenty, z + bv.parentz) : new Vector3i(x, y, z);
+                        if (!claimed.Contains(pos))
+                        {
+                            var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
+                            if (d < bestD)
+                            {
+                                bestD = d;
+                                best = pos;
+                            }
+                        }
+
+                        break;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// What cutting this tree gives and how long it takes, by the game's rules for the saw and its owner: the block's Harvest drops, the saw's tool bonuses, the HarvestCount passive effect with the
+        /// owner's perks, the harvest output modifier; the time is the tree's hit points over the saw's damage per swing and its swings a second. (The game's own hand-out writes to the local player's
+        /// inventory, so a drone works the numbers itself.)
+        /// </summary>
+        public static Dictionary<string, int> Yield(EntityPlayer owner, BlockValue tree, out float seconds)
+        {
+            seconds = 3f;
+            var result = new Dictionary<string, int>();
+            var iv = ItemClass.GetItem(Saw);
+            if (iv == null || iv.type == 0 || iv.ItemClass == null)
+            {
+                return result;
+            }
+
+            iv.Quality = (ushort)SawQuality;
+            var act = iv.ItemClass.Actions[0] as ItemActionAttack;
+            var block = tree.Block;
+            if (act == null)
+            {
+                return result;
+            }
+
+            var dmg = act.GetDamageBlock(iv, tree, owner, 0);
+            var rpm = EffectManager.GetValue(PassiveEffects.RoundsPerMinute, iv, 0f, owner);
+            seconds = Mathf.Max(1f, block.MaxDamage / Mathf.Max(1f, dmg) / Mathf.Max(0.1f, rpm / 60f));
+            List<Block.SItemDropProb> drops;
+            if (!block.itemsToDrop.TryGetValue(EnumDropEvent.Harvest, out drops))
+            {
+                return result;
+            }
+
+            foreach (var d in drops)
+            {
+                var tool = 1f;
+                if (d.toolCategory != null)
+                {
+                    tool = act.ToolBonuses != null && act.ToolBonuses.ContainsKey(d.toolCategory) ? act.ToolBonuses[d.toolCategory].Tool : 0f;
+                }
+
+                var mult = EffectManager.GetValue(PassiveEffects.HarvestCount, iv, tool, owner, null, FastTags<TagGroup.Global>.Parse(d.tag));
+                var expected = (d.minCount + d.maxCount) / 2f * mult * XUiM_Recipes.HarvestingOutputModifier * d.prob;
+                var count = Mathf.FloorToInt(expected);
+                if (Random.value < expected - count)
+                {
+                    count++; // the fraction is a chance of one more
+                }
+
+                if (count > 0)
+                {
+                    int have;
+                    result.TryGetValue(d.name, out have);
+                    result[d.name] = have + count;
+                }
+            }
+
+            return result;
+        }
+    }
+}

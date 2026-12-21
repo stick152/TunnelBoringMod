@@ -297,6 +297,48 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                case "lumber":
+                {
+                    var logger = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
+                    var lverb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
+                    float lnum;
+                    var lval = _params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lnum) ? lnum : 0f;
+                    if (logger == null)
+                    {
+                        Say("No player.");
+                    }
+                    else if (lverb == "base")
+                    {
+                        Say(Lumber.SetBase(logger) ?? "The base crate is " + Lumber.BaseCrate + ".");
+                    }
+                    else if (lverb == "crate")
+                    {
+                        Say(Lumber.PlaceBase(logger));
+                    }
+                    else if (lverb == "start")
+                    {
+                        // tbm lumber start [radius] [drones]: the drones fell the trees within the radius of where you stand
+                        int lmost;
+                        Say(Lumber.Start(logger, lval > 0 ? lval : 40f, _params.Count > 3 && int.TryParse(_params[3], out lmost) ? lmost : 1) ?? "Lumberjack drones are out (tbm drone jobs, tbm drone stop).");
+                    }
+                    else if (lverb == "carry")
+                    {
+                        Lumber.CarryLimit = (int)lval;
+                        Say("A drone counts as full at " + (Lumber.CarryLimit > 0 ? Lumber.CarryLimit + " wood" : "no room in its storage") + ".");
+                    }
+                    else if (lverb == "stop")
+                    {
+                        Fleet.StopAll<LumberJob>("stopped");
+                        Say("Stopped.");
+                    }
+                    else
+                    {
+                        Say("Usage: tbm lumber base (aim at the crate they unload into), tbm lumber start [radius m] [drones], tbm lumber carry <wood> (0: until the storage is full), tbm lumber stop");
+                    }
+
+                    return;
+                }
+
                 case "drone":
                 {
                     var flyer = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
@@ -512,6 +554,7 @@ namespace TunnelBoringMod
                     {
                         Tender.Stop("stopped");
                         SurveySwarm.Stop("Survey stopped");
+                        Fleet.StopAll<LumberJob>("stopped");
                         DroneLane.Stop("stopped");
                         Say("Stopped.");
                     }
