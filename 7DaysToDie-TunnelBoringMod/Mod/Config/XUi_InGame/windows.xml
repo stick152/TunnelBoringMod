@@ -340,14 +340,36 @@
 					<label depth="4" pos="46,-4" width="392" height="30" font_size="19" text="{tbmpicker}" />
 					<simplebutton name="btnPickNext" depth="4" pos="444,0" width="40" height="36" caption="&gt;" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
 					<tbmSegment id="btnPickAuto" pos="496,0" width="176" height="36" caption="AUTO: NEAREST" fs="16" lit="{tbmdl4}" />
-					<sprite globalopacitymod="0" depth="3" pos="0,-48" width="480" height="270" sprite="menu_empty" color="0,0,0,255" type="sliced" />
-					<texture name="droneWinView" depth="4" pos="0,-48" width="480" height="270" visible="{tbmhaspic}" />
-					<label depth="5" pos="10,-150" width="460" height="80" font_size="20" color="150,144,132,255" justify="center" visible="{tbmnopic}" text="{tbmpicmsg}" />
-					<label depth="4" pos="0,-326" width="480" height="24" font_size="17" text="{tbmdronestat}" />
-					<label depth="4" pos="0,-352" width="480" height="24" font_size="17" text="{tbmjob}" />
-					<tbmSection pos="0,-392" title="FLEET" fs="16" tw="200" />
-					<simplebutton name="btnDroneHome" depth="4" pos="0,-416" width="236" height="34" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
-					<simplebutton name="btnCancelSurvey" depth="4" pos="244,-416" width="236" height="34" visible="{tbmsurveying}" caption="CANCEL SURVEY" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" disabledcolor="102,36,30,255" disabled_font_color="171,134,125,255" bordercolor="0,0,0,255" />
+					<sprite globalopacitymod="0" depth="3" pos="0,-48" width="400" height="225" sprite="menu_empty" color="0,0,0,255" type="sliced" />
+					<texture name="droneWinView" depth="4" pos="0,-48" width="400" height="225" visible="{tbmhaspic}" />
+					<label depth="5" pos="10,-120" width="380" height="80" font_size="20" color="150,144,132,255" justify="center" visible="{tbmnopic}" text="{tbmpicmsg}" />
+					<tbmSection pos="0,-281" title="FLEET" fs="16" tw="200" />
+					<rect depth="3" pos="0,-307" width="480" height="30" visible="{tbmrs30}">
+						<simplebutton name="btnRow30" depth="3" pos="0,0" width="480" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="30,-15" width="440" height="26" pivot="left" font_size="17" text="{tbmrt30}" />
+						<sprite globalopacitymod="0" depth="6" pos="8,-9" width="12" height="12" sprite="menu_empty" color="{tbmrl30}" type="sliced" />
+						<label depth="7" pos="8,-9" width="12" height="12" pivot="center" font_size="14" text="{tbmrm30}" color="0,0,0,255" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="480" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh30}" />
+					</rect>
+					<rect depth="3" pos="0,-339" width="480" height="30" visible="{tbmrs31}">
+						<simplebutton name="btnRow31" depth="3" pos="0,0" width="480" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="30,-15" width="440" height="26" pivot="left" font_size="17" text="{tbmrt31}" />
+						<sprite globalopacitymod="0" depth="6" pos="8,-9" width="12" height="12" sprite="menu_empty" color="{tbmrl31}" type="sliced" />
+						<label depth="7" pos="8,-9" width="12" height="12" pivot="center" font_size="14" text="{tbmrm31}" color="0,0,0,255" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="480" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh31}" />
+					</rect>
+					<rect depth="3" pos="0,-371" width="480" height="30" visible="{tbmrs32}">
+						<simplebutton name="btnRow32" depth="3" pos="0,0" width="480" height="30" caption=" " font_size="18" defaultcolor="48,44,38,255" hovercolor="84,80,74,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" bordercolor="0,0,0,255" />
+						<label depth="4" pos="30,-15" width="440" height="26" pivot="left" font_size="17" text="{tbmrt32}" />
+						<sprite globalopacitymod="0" depth="6" pos="8,-9" width="12" height="12" sprite="menu_empty" color="{tbmrl32}" type="sliced" />
+						<label depth="7" pos="8,-9" width="12" height="12" pivot="center" font_size="14" text="{tbmrm32}" color="0,0,0,255" />
+						<sprite globalopacitymod="0" depth="5" pos="0,0" width="480" height="30" sprite="menu_empty3px" color="255,200,40,255" type="sliced" fillcenter="false" visible="{tbmrh32}" />
+					</rect>
+					<simplebutton name="btnRowUp3" depth="4" pos="0,-408" width="40" height="34" caption="^" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnRowDn3" depth="4" pos="44,-408" width="40" height="34" caption="v" font_size="20" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDroneHome" depth="4" pos="90,-408" width="150" height="34" caption="BRING HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnDroneHomeAll" depth="4" pos="246,-408" width="120" height="34" caption="ALL HOME" font_size="18" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="141,137,128,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnCancelSurvey" depth="4" pos="372,-408" width="108" height="34" visible="{tbmsurveying}" caption="CANCEL" font_size="16" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" disabledcolor="102,36,30,255" disabled_font_color="171,134,125,255" bordercolor="0,0,0,255" />
 					<tbmSection pos="496,-48" title="VIEW" fs="16" tw="176" />
 					<simplebutton name="btnDroneView" depth="4" pos="496,-72" width="176" height="40" caption="OPEN VIEW" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" disabledcolor="128,96,24,255" disabled_font_color="79,62,23,255" bordercolor="0,0,0,255" />
 					<tbmSegment id="btnCamEye" pos="496,-116" width="86" height="32" caption="EYE" fs="17" lit="{tbmdl0}" />

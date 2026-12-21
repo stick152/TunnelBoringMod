@@ -109,19 +109,40 @@ namespace TunnelBoringMod
             return list;
         }
 
-        /// <summary>Gives the drone the Follow order. Beyond 32 m the game's DroneManager then brings it to its owner (TeleportOutOfRange), as it does when the order is given at the drone itself.</summary>
+        /// <summary>Gives the picked (or nearest) drone the Follow order. Beyond 32 m the game's DroneManager then brings it to its owner (TeleportOutOfRange), as it does when the order is given at the drone itself.</summary>
         public static string Home(EntityPlayerLocal who)
         {
-            var d = Fleet.Drone(who);
+            return Home(who, 0);
+        }
+
+        /// <summary>Calls one drone home: ends its job, then the Follow order (loaded), or makes it again beside the player (not loaded). <paramref name="id"/> 0 is the picked or nearest drone.</summary>
+        public static string Home(EntityPlayerLocal who, int id)
+        {
+            EntityDrone d = null;
+            if (id != 0)
+            {
+                foreach (var f in Fleet.List(who))
+                {
+                    if (!f.IsGyro && f.Id == id)
+                    {
+                        d = f.Entity as EntityDrone;
+                    }
+                }
+            }
+            else
+            {
+                d = Fleet.Drone(who);
+            }
+
             if (d != null)
             {
                 var job = Fleet.JobOf(d.entityId);
-                if (job != null && job is LaneJob)
+                if (job != null)
                 {
                     job.Stop("called home");
                 }
             }
-            else
+            else if (id == 0)
             {
                 Stop("called home");
             }
@@ -129,21 +150,74 @@ namespace TunnelBoringMod
             if (d == null)
             {
                 // a drone left where nothing keeps its chunks loaded is saved by the DroneManager as an unloaded one; the game's own recovery makes it again, beside the player
-                d = DroneManager.Instance != null ? DroneManager.Instance.RecoverDroneForPlayer(who) : null;
-                if (d == null)
+                var dm = DroneManager.Instance;
+                if (dm == null || who == null)
                 {
                     return "No drone of yours was found, loaded or not.";
                 }
 
+                if (id == 0)
+                {
+                    d = dm.RecoverDroneForPlayer(who);
+                }
+                else
+                {
+                    var data = dm.dronesUnloaded.Find(u => u.id == id && u.belongsPlayerId == who.entityId);
+                    if (data != null)
+                    {
+                        d = dm.CreateDroneEntity(data, GameManager.Instance.World);
+                        if (d != null)
+                        {
+                            d.DebugTeleportTo(who.getHeadPosition() - who.GetForwardVector());
+                            dm.dronesUnloaded.Remove(data);
+                        }
+                    }
+                }
+
+                if (d == null)
+                {
+                    return id == 0 ? "No drone of yours was found, loaded or not." : "Drone " + id + " was not found, loaded or not.";
+                }
+
                 Release(d);
                 d.FollowMode();
-                return "Your drone was out of the loaded world and has been recovered beside you.";
+                return "Drone " + d.entityId + " was out of the loaded world and has been recovered beside you.";
             }
 
             var far = (d.position - who.position).magnitude;
             Release(d);
             d.FollowMode();
-            return "Your drone, " + far.ToString("0") + " m away, is told to follow.";
+            return "Drone " + d.entityId + ", " + far.ToString("0") + " m away, is told to follow.";
+        }
+
+        /// <summary>Calls every drone of the player's home, loaded or not.</summary>
+        public static string HomeAll(EntityPlayerLocal who)
+        {
+            var ids = new List<int>();
+            foreach (var f in Fleet.List(who))
+            {
+                if (!f.IsGyro)
+                {
+                    ids.Add(f.Id);
+                }
+            }
+
+            foreach (var u in UnloadedAll(who))
+            {
+                ids.Add(u.id);
+            }
+
+            if (ids.Count == 0)
+            {
+                return "No drone of yours was found, loaded or not.";
+            }
+
+            foreach (var i in ids)
+            {
+                Home(who, i);
+            }
+
+            return ids.Count + (ids.Count == 1 ? " drone is" : " drones are") + " coming home.";
         }
 
         /// <summary>Puts back what a flight changed before the drone follows again: its flying speed (the game's own is 3, and its follow state's steering and path planning are tuned to it; ours was 12 to 14) and the path left from the sentry steering.</summary>

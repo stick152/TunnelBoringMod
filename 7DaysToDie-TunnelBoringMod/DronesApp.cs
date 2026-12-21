@@ -63,7 +63,94 @@ namespace TunnelBoringMod
                     SurveyFlight.Cancel();
                 }
             });
-            host.Press("btnDroneHome", () => host.Say(DroneLane.Home(host.Player)));
+            host.Press("btnDroneHome", () =>
+            {
+                var r = Rows();
+                var at = rowSel >= 0 ? r.FindIndex(x => x.Id == rowSel) : -1;
+                host.Say(DroneLane.Home(host.Player, at >= 0 ? r[at].Id : 0));
+                RefreshRows();
+            });
+            host.Press("btnDroneHomeAll", () =>
+            {
+                host.Say(DroneLane.HomeAll(host.Player));
+                RefreshRows();
+            });
+            fleetRows = new RowList(host.Controller, 3, 3, () => Rows().ConvertAll(x => x.Row), RowSel, n =>
+            {
+                var r = Rows();
+                if (n >= 0 && n < r.Count)
+                {
+                    rowSel = r[n].Id;
+                    if (r[n].Loaded && Fleet.Selected != r[n].Id)
+                    {
+                        Fleet.Selected = r[n].Id;
+                        Refeed();
+                    }
+                }
+            });
+            fleetRows.Wire(host.Controller, RefreshRows);
+            fleetRows.Refresh();
+        }
+
+        private RowList fleetRows;
+        private int rowSel = -1;
+        private float rowsAt;
+        private string rowsSig = "";
+
+        private struct FleetRow
+        {
+            public int Id;
+            public bool Loaded;
+            public RowList.Row Row;
+        }
+
+        /// <summary>Every drone of the player's, loaded or not: the loaded ones first (as Fleet lists them), then the unloaded ones with their last known place.</summary>
+        private List<FleetRow> Rows()
+        {
+            var rows = new List<FleetRow>();
+            var me = host != null ? host.Player : null;
+            if (me == null)
+            {
+                return rows;
+            }
+
+            foreach (var f in Drones())
+            {
+                var d = f.Entity as EntityDrone;
+                var job = Fleet.JobOf(f.Id);
+                var state = job != null ? job.Status : d != null ? d.GetState().ToString().ToLowerInvariant() : "?";
+                var away = d != null ? Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) : 0;
+                var led = job != null ? Led.Warn : state == "idle" ? Led.Good : Led.Idle;
+                rows.Add(new FleetRow { Id = f.Id, Loaded = true, Row = new RowList.Row { Text = "[ffc828]Drone " + f.Id + "[-]  " + state + ", " + away + " m away", Progress = -1f, Led = led } });
+            }
+
+            foreach (var u in DroneLane.UnloadedAll(me))
+            {
+                rows.Add(new FleetRow { Id = u.id, Loaded = false, Row = new RowList.Row { Text = "[ffc828]Drone " + u.id + "[-]  not loaded, " + Mathf.RoundToInt(Vector3.Distance(u.pos, me.position)) + " m away at " + Mathf.RoundToInt(u.pos.x) + ", " + Mathf.RoundToInt(u.pos.z), Progress = -1f, Led = Led.Bad } });
+            }
+
+            return rows;
+        }
+
+        /// <summary>The chosen row: the one clicked last, else the drone the camera and survey use.</summary>
+        private int RowSel()
+        {
+            var r = Rows();
+            var at = rowSel >= 0 ? r.FindIndex(x => x.Id == rowSel) : -1;
+            if (at < 0)
+            {
+                var me = host != null ? host.Player : null;
+                var cur = me != null ? Fleet.Drone(me) : null;
+                at = cur != null ? r.FindIndex(x => x.Id == cur.entityId) : -1;
+            }
+
+            return at;
+        }
+
+        private void RefreshRows()
+        {
+            fleetRows.Refresh();
+            host.RefreshBindings();
         }
 
         /// <summary>The drones of the player's that are loaded, in the order Fleet lists them.</summary>
@@ -205,6 +292,17 @@ namespace TunnelBoringMod
                 if (btnDroneView.Text != vt)
                 {
                     btnDroneView.Text = vt;
+                }
+            }
+
+            if (fleetRows != null && Time.unscaledTime >= rowsAt)
+            {
+                rowsAt = Time.unscaledTime + 0.5f;
+                var sig = string.Join("|", Rows().ConvertAll(x => x.Row.Text).ToArray());
+                if (sig != rowsSig)
+                {
+                    rowsSig = sig;
+                    RefreshRows();
                 }
             }
 
