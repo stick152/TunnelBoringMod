@@ -338,6 +338,21 @@ namespace TunnelBoringMod
                             }
                         }
                     }
+                    else if (verb == "jobstop" && _params.Count > 2)
+                    {
+                        // tbm drone jobstop <drone id>: ends that drone's job as if it had been lost (a survey piece goes to another drone)
+                        int stopId;
+                        var stopJob = int.TryParse(_params[2], out stopId) ? Fleet.JobOf(stopId) : null;
+                        if (stopJob == null)
+                        {
+                            Say("That drone has no job.");
+                        }
+                        else
+                        {
+                            stopJob.Stop("stopped by the console");
+                            Say("Ended the " + stopJob.Kind + " job of drone " + stopId + ".");
+                        }
+                    }
                     else if (verb == "apart" && _params.Count > 2)
                     {
                         Fleet.Separate = _params[2].ToLowerInvariant() != "off";
@@ -496,6 +511,7 @@ namespace TunnelBoringMod
                     else if (verb == "stop")
                     {
                         Tender.Stop("stopped");
+                        SurveySwarm.Stop("Survey stopped");
                         DroneLane.Stop("stopped");
                         Say("Stopped.");
                     }
@@ -534,6 +550,21 @@ namespace TunnelBoringMod
                     else if (what2 == "stats")
                     {
                         Say(SurveyCheck.Stats());
+                    }
+                    else if (what2 == "forget" && _params.Count > 2)
+                    {
+                        ProjectRecords.EnsureLoadedPublic();
+                        var forgetPlan = ProjectRecords.Plans.Find(p => p.Id == _params[2]);
+                        Say(forgetPlan == null ? "No such plan (tbm plan list)." : "Forgot " + Survey.ForgetArea(forgetPlan) + " chunks of " + forgetPlan.Name + ".");
+                    }
+                    else if (what2 == "swarm" && _params.Count > 2)
+                    {
+                        // tbm survey swarm <plan id> [tier] [most drones]: the survey of the plan read by several drones at once
+                        int swarmTier, swarmMost;
+                        ProjectRecords.EnsureLoadedPublic();
+                        var swarmPlan = ProjectRecords.Plans.Find(p => p.Id == _params[2]);
+                        var swarmer = GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal;
+                        Say(swarmPlan == null || swarmer == null ? "No such plan (tbm plan list)." : SurveySwarm.Start(swarmer, swarmPlan, _params.Count > 3 && int.TryParse(_params[3], out swarmTier) ? swarmTier : 1, _params.Count > 4 && int.TryParse(_params[4], out swarmMost) ? swarmMost : 0) ?? "The survey of " + swarmPlan.Name + " is under way (tbm drone jobs, tbm drone stop).");
                     }
                     else if (what2 == "run" && _params.Count > 2)
                     {

@@ -1,0 +1,273 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// A survey read by several drones at once (slice 3 of Documentation/FleetRefactor.md). The chunks still to read (what the shared survey does not hold yet) are cut into pieces, one per
+    /// drone that is worth sending (<see cref="Survey.Split"/>); each drone flies and reads its piece (<see cref="SurveyJob"/>); a piece whose drone is lost goes to the nearest free drone;
+    /// the survey is closed once, when every piece is done.
+    /// </summary>
+    internal static class SurveySwarm
+    {
+        /// <summary>The fewest chunks worth a drone's trip: a piece is never halved below this.</summary>
+        public const int MinChunks = 40;
+
+        /// <summary>Metres of path over already surveyed ground that separate two pieces of work.</summary>
+        public const double Gap = 64;
+
+        private sealed class Piece
+        {
+            public Survey.Reader Reader;
+            public SurveyJob Job;
+            public bool Done;
+        }
+
+        private static readonly List<Piece> pieces = new List<Piece>();
+        private static Plan plan;
+        private static EntityPlayerLocal owner;
+        private static float started, nextLog;
+
+        public static bool Active { get; private set; }
+
+        /// <summary>The reading time a frame is shared between the drones that are reading.</summary>
+        public static double BudgetEach
+        {
+            get
+            {
+                var n = 0;
+                foreach (var p in pieces)
+                {
+                    if (p.Job != null && !p.Job.Finished)
+                    {
+                        n++;
+                    }
+                }
+
+                return SurveyFlight.Budget / Mathf.Max(1, n);
+            }
+        }
+
+        /// <summary>How many drones of this player may read one survey. All of them for now, since the drones need nothing; this is the one place the survey module will limit it.</summary>
+        public static int DronesAllowed(EntityPlayerLocal who)
+        {
+            return Fleet.MaxDrones;
+        }
+
+        private static List<EntityDrone> FreeDrones(EntityPlayerLocal who)
+        {
+            var list = new List<EntityDrone>();
+            foreach (var f in Fleet.List(who))
+            {
+                var d = f.Entity as EntityDrone;
+                if (!f.IsGyro && d != null && Fleet.JobOf(d.entityId) == null)
+                {
+                    list.Add(d);
+                }
+            }
+
+            return list;
+        }
+
+        public static string Start(EntityPlayerLocal who, Plan p, int tier, int most)
+        {
+            if (Active || SurveyFlight.Flying)
+            {
+                return "A survey is already under way (tbm drone stop).";
+            }
+
+            var free = FreeDrones(who);
+            if (free.Count == 0)
+            {
+                return "No drone of yours is free to fly a survey.";
+            }
+
+            free.Sort((a, b) => (a.position - who.position).sqrMagnitude.CompareTo((b.position - who.position).sqrMagnitude));
+            var failed = Survey.Begin(p, tier, free[0].position); // the path begins at the end nearer the first drone
+            if (failed != null)
+            {
+                return failed;
+            }
+
+            var allowed = Mathf.Min(Mathf.Min(most <= 0 ? 8 : most, DronesAllowed(who)), free.Count);
+            var readers = Survey.Split(allowed, MinChunks, Gap);
+            plan = p;
+            owner = who;
+            pieces.Clear();
+            if (readers.Count == 0)
+            {
+                return Survey.Finish(p) + " Nothing was left to read.";
+            }
+
+            foreach (var r in readers)
+            {
+                pieces.Add(new Piece { Reader = r });
+            }
+
+            // each piece goes to the free drone nearest its first chunk, nearest pair first
+            var open = new List<Piece>(pieces);
+            while (open.Count > 0 && free.Count > 0)
+            {
+                Piece bestPiece = null;
+                EntityDrone bestDrone = null;
+                var bestDist = float.MaxValue;
+                foreach (var piece in open)
+                {
+                    double x, z;
+                    Survey.PathPoint(piece.Reader.Items[0].Along, out x, out z);
+                    foreach (var d in free)
+                    {
+                        var dist = new Vector2(d.position.x - (float)x, d.position.z - (float)z).magnitude;
+                        if (dist < bestDist)
+                        {
+                            bestDist = dist;
+                            bestPiece = piece;
+                            bestDrone = d;
+                        }
+                    }
+                }
+
+                open.Remove(bestPiece);
+                free.Remove(bestDrone);
+                Claim(bestPiece, bestDrone);
+            }
+
+            Active = true;
+            started = Time.time;
+            nextLog = Time.time + 30f;
+            var chunks = 0;
+            foreach (var piece in pieces)
+            {
+                chunks += piece.Reader.Items.Count;
+            }
+
+            Tbm.Log.Out($"Survey swarm of {p.Name}: {chunks} chunks to read in {pieces.Count} pieces, {allowed} drones allowed, path {Survey.PathLength:0} m");
+            return null;
+        }
+
+        private static void Claim(Piece piece, EntityDrone drone)
+        {
+            var job = new SurveyJob(owner, drone, piece.Reader);
+            var why = Fleet.Assign(job);
+            if (why != null)
+            {
+                Tbm.Log.Out($"Survey swarm: drone {drone.entityId} could not take a piece: {why}");
+                return;
+            }
+
+            piece.Job = job;
+        }
+
+        public static void Stop(string why)
+        {
+            if (!Active)
+            {
+                return;
+            }
+
+            foreach (var p in pieces)
+            {
+                if (p.Job != null)
+                {
+                    p.Job.Stop(why);
+                }
+            }
+
+            Close(why, false);
+        }
+
+        private static void Close(string why, bool complete)
+        {
+            Active = false;
+            var text = Survey.Finish(plan);
+            pieces.Clear();
+            GameManager.ShowTooltip(owner, why + ". " + text + (complete ? "" : " What was read stays in the survey."));
+            Tbm.Log.Out($"Survey swarm ended ({why}) after {Time.time - started:0} s");
+        }
+
+        /// <summary>Every frame, from <see cref="Fleet.Tick"/>.</summary>
+        public static void Tick()
+        {
+            if (!Active)
+            {
+                return;
+            }
+
+            if (owner == null || owner.IsDead() || GameManager.Instance.World == null)
+            {
+                Active = false;
+                pieces.Clear();
+                return;
+            }
+
+            if (TbmKey.BackspacePressed())
+            {
+                Stop("Survey cancelled");
+                return;
+            }
+
+            var all = true;
+            foreach (var p in pieces)
+            {
+                if (p.Done)
+                {
+                    continue;
+                }
+
+                if (p.Job != null && p.Job.Finished)
+                {
+                    if (p.Job.Completed)
+                    {
+                        p.Done = true;
+                        continue;
+                    }
+
+                    p.Job = null; // its drone was lost: the piece waits for another, with its reader as it was
+                }
+
+                all = false;
+                if (p.Job == null)
+                {
+                    var free = FreeDrones(owner);
+                    if (free.Count > 0)
+                    {
+                        double x, z;
+                        Survey.PathPoint(System.Math.Max(0.0, p.Reader.Front == double.MaxValue ? 0 : p.Reader.Front), out x, out z);
+                        EntityDrone best = null;
+                        foreach (var d in free)
+                        {
+                            if (best == null || new Vector2(d.position.x - (float)x, d.position.z - (float)z).sqrMagnitude < new Vector2(best.position.x - (float)x, best.position.z - (float)z).sqrMagnitude)
+                            {
+                                best = d;
+                            }
+                        }
+
+                        Tbm.Log.Out($"Survey swarm: drone {best.entityId} takes over a piece left by a lost drone");
+                        Claim(p, best);
+                    }
+                }
+            }
+
+            if (Time.time >= nextLog)
+            {
+                nextLog = Time.time + 30f;
+                Survey.Checkpoint();
+                var done = 0;
+                foreach (var p in pieces)
+                {
+                    if (p.Done)
+                    {
+                        done++;
+                    }
+                }
+
+                Tbm.Log.Out($"Survey swarm: {done} of {pieces.Count} pieces done after {(Time.time - started) / 60f:0.0} min");
+            }
+
+            if (all)
+            {
+                Close("Survey complete", true);
+            }
+        }
+    }
+}

@@ -233,6 +233,7 @@ namespace TunnelBoringMod
         /// <summary>Ticks every job once a frame and forgets the finished ones.</summary>
         public static void Tick()
         {
+            SurveySwarm.Tick();
             if (jobs.Count == 0)
             {
                 return;

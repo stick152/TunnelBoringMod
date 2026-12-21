@@ -12,10 +12,10 @@ namespace TunnelBoringMod
     /// </summary>
     public static class SurveyFlight
     {
-        private const float PatientFor = 4f;  // seconds the ground ahead may take before the flight goes on regardless
-        private const double Budget = 6;      // milliseconds a frame spent reading columns (tried at 1 to 8: no difference to the frame rate)
+        internal const float PatientFor = 4f;  // seconds the ground ahead may take before the flight goes on regardless
+        internal const double Budget = 6;      // milliseconds a frame spent reading columns (tried at 1 to 8: no difference to the frame rate)
         private const float LogEvery = 60f;  // seconds between progress lines in the log
-        private const double Lag = 24;        // the flight waits when the reading is further behind than this
+        internal const double Lag = 24;        // the flight waits when the reading is further behind than this
 
         public static bool Flying;
         public static bool Enabled = true; // tbm survey flight off: read what is loaded, at once
@@ -43,9 +43,9 @@ namespace TunnelBoringMod
 
         private static Vector3 base_;   // where the gyrocopter began: it flies back here to land
 
-        private const float Leash = 30f;   // the path point the drone is steered at is never further than this ahead of it
-        private const float Reach = 3.5f;  // the drone's sentry point is a short step from it: beyond 5 m its own state plans a path instead of flying straight
-        private const float DroneView = 6; // chunks kept loaded round the drone
+        internal const float Leash = 30f;   // the path point the drone is steered at is never further than this ahead of it
+        internal const float Reach = 3.5f;  // the drone's sentry point is a short step from it: beyond 5 m its own state plans a path instead of flying straight
+        internal const float DroneView = 6; // chunks kept loaded round the drone
         private static EntityDrone craft;
         private static ChunkManager.ChunkObserver observer;
         private static float boost, checkAt;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,7 +11,7 @@ namespace TunnelBoringMod
         /// loaded yet. What it reads goes into the shared store (<see cref="Hazards"/>, <see cref="Covered"/> and the counts), which knows nothing of who wrote it. One reader over the
         /// whole list is what a survey was before; later each drone gets a reader over its own stretch.
         /// </summary>
-        private sealed class Reader
+        internal sealed class Reader
         {
             private readonly List<Pending> items;
             private int scan;                                         // the first one not tried yet
@@ -20,9 +21,16 @@ namespace TunnelBoringMod
             public readonly int Tier;
             public readonly Instrument Instruments;
 
+            /// <summary>Where along the path the last of its chunks is.</summary>
+            public readonly double LastAlong;
+
+            /// <summary>The chunks it was given (read ones are set to null as they go).</summary>
+            internal List<Pending> Items { get { return items; } }
+
             public Reader(List<Pending> items, int tier, Instrument instruments)
             {
                 this.items = items;
+                LastAlong = items.Count > 0 ? items[items.Count - 1].Along : 0;
                 Tier = tier;
                 Instruments = instruments;
             }
@@ -130,6 +138,87 @@ namespace TunnelBoringMod
 
                 return true;
             }
+        }
+
+        /// <summary>The readers of a survey shared by several drones (null for a survey read by one flier).</summary>
+        private static List<Reader> pieces;
+
+        /// <summary>
+        /// Cuts what is still to read into pieces, one reader each, for up to this many drones (slice 3 of Documentation/FleetRefactor.md). The chunks are cut into runs where the path jumps over
+        /// ground already surveyed (more than <paramref name="gap"/> metres of path between two of them); each run is a piece. With more runs than drones the two neighbouring pieces that are
+        /// smallest together are joined; with fewer, the largest piece is halved while both halves keep at least <paramref name="minChunks"/> chunks. The pieces replace the survey's single
+        /// reader until <see cref="Finish"/>.
+        /// </summary>
+        internal static List<Reader> Split(int drones, int minChunks, double gap)
+        {
+            var items = reader.Items;
+            var cuts = new List<int[]>();
+            if (items.Count > 0)
+            {
+                var start = 0;
+                for (var i = 1; i < items.Count; i++)
+                {
+                    if (items[i].Along - items[i - 1].Along > gap)
+                    {
+                        cuts.Add(new[] { start, i });
+                        start = i;
+                    }
+                }
+
+                cuts.Add(new[] { start, items.Count });
+            }
+
+            drones = Math.Max(1, drones);
+            while (cuts.Count > drones)
+            {
+                var best = 0;
+                for (var i = 1; i < cuts.Count - 1; i++)
+                {
+                    if (Size(cuts[i]) + Size(cuts[i + 1]) < Size(cuts[best]) + Size(cuts[best + 1]))
+                    {
+                        best = i;
+                    }
+                }
+
+                cuts[best] = new[] { cuts[best][0], cuts[best + 1][1] };
+                cuts.RemoveAt(best + 1);
+            }
+
+            while (cuts.Count < drones)
+            {
+                var big = 0;
+                for (var i = 1; i < cuts.Count; i++)
+                {
+                    if (Size(cuts[i]) > Size(cuts[big]))
+                    {
+                        big = i;
+                    }
+                }
+
+                if (cuts.Count == 0 || Size(cuts[big]) < 2 * minChunks)
+                {
+                    break;
+                }
+
+                var mid = cuts[big][0] + Size(cuts[big]) / 2;
+                var end = cuts[big][1];
+                cuts[big] = new[] { cuts[big][0], mid };
+                cuts.Insert(big + 1, new[] { mid, end });
+            }
+
+            var list = new List<Reader>();
+            foreach (var c in cuts)
+            {
+                list.Add(new Reader(items.GetRange(c[0], Size(c)), reader.Tier, reader.Instruments));
+            }
+
+            pieces = list;
+            return list;
+        }
+
+        private static int Size(int[] cut)
+        {
+            return cut[1] - cut[0];
         }
 
         // the reader of the survey in progress: over every chunk still to read (one flier, or the player)

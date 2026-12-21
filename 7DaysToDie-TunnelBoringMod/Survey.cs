@@ -290,6 +290,7 @@ namespace TunnelBoringMod
             Caches.Clear();
             followed = ""; // the next Follow looks for the file again
             reader = new Reader(new List<Pending>(), 0, Instrument.Ground);
+            pieces = null;
             if (Has)
             {
                 Hazards.Clear();
@@ -334,7 +335,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private sealed class Pending
+        internal sealed class Pending
         {
             public int Cx, Cz;     // the chunk (16 x 16 columns)
             public bool GroundOnly; // read before, without the ground heights: only those are taken now
@@ -851,7 +852,13 @@ namespace TunnelBoringMod
         /// <summary>Close the read: whatever was not loaded is counted as out of reach, and the survey is kept.</summary>
         public static string Finish(Plan plan)
         {
-            Unreadable = reader.UnreadColumns();
+            Unreadable = 0;
+            foreach (var piece in pieces ?? new List<Reader> { reader })
+            {
+                Unreadable += piece.UnreadColumns();
+            }
+
+            pieces = null;
             var tier = reader.Tier;
             reader = new Reader(new List<Pending>(), tier, Instrument.Ground);
             CountAll();
