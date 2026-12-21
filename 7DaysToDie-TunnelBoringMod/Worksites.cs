@@ -47,6 +47,7 @@ namespace TunnelBoringMod
         public int StripId;               // the strip number the runway will get (its undo journal is kept under it)
         public string Problem;            // why the design could not be made, or why a stage stopped
         public bool Registered;           // the finished strip has been recorded as a runway
+        public string[] Src;              // plan id, name, start, end and width as staked (to stake it again after a reload)
         public readonly HashSet<long> Left = new HashSet<long>();   // shoulder columns the drones may not touch (a trader area or a land claim): counted as done
     }
 
@@ -54,7 +55,7 @@ namespace TunnelBoringMod
     /// Slice W1 of the worksite plan: the active runway plan is cut into sections, each drawn as a stake box (green: work to do, blue: cleared) and each read from the world, never credited: the
     /// clear count is the standing trees now in the box. The read is spread over frames. Nothing changes in the world, no worker uses it yet; <c>tbm worksite show|hide|status|section</c>.
     /// </summary>
-    internal static class Worksites
+    internal static partial class Worksites
     {
         /// <summary>The section a worksite job (a clearing lumberjack or a building drone) is on, or null.</summary>
         internal static WorksiteSection SectionOf(DroneJob j)
@@ -112,9 +113,11 @@ namespace TunnelBoringMod
                 }
             }
 
-            Hide();
+            Teardown("worksite removed");
             var f = SiteMath.MakeFrame(sx, sz, ex, ez, width);
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
             var ws = new Worksite { PlanId = id, Name = name, Frame = f, Width = f.Width + 2f * RunwayMath.Margin };
+            ws.Src = new[] { Num(id), Num(name), sx.ToString("R", ci), sz.ToString("R", ci), ex.ToString("R", ci), ez.ToString("R", ci), width.ToString("R", ci) };
             foreach (var s in WorksiteMath.Split(-RunwayMath.Margin, f.Length + RunwayMath.Margin, SectionLength))
             {
                 var mid = s.Middle;
@@ -154,7 +157,14 @@ namespace TunnelBoringMod
             return "Staked " + name + " in " + ws.Sections.Count + " sections (" + ws.Width.ToString("0") + " m wide). Reading the trees in each (tbm worksite status).";
         }
 
+        /// <summary>The player takes the worksite away: its drones stop and it is not picked up again after a reload.</summary>
         public static void Hide()
+        {
+            Teardown("worksite removed");
+            ForgetResume();
+        }
+
+        private static void Teardown(string why)
         {
             if (current != null)
             {
@@ -162,7 +172,7 @@ namespace TunnelBoringMod
                 {
                     if (SectionOf(j) != null && !j.Finished)
                     {
-                        j.Stop("worksite removed");
+                        j.Stop(why);
                     }
                 }
 
@@ -706,9 +716,20 @@ namespace TunnelBoringMod
 
         public static void Tick()
         {
+            if (resumeSite != null)
+            {
+                Resume();
+            }
+
             if (current == null)
             {
                 return;
+            }
+
+            if (resumeSite == null && Time.time >= resumeSaveAt)
+            {
+                resumeSaveAt = Time.time + 3f;
+                SaveResume();
             }
 
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;

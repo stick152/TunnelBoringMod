@@ -56,6 +56,8 @@ namespace TunnelBoringMod
 
         internal WorksiteSection Section { get { return section; } }
 
+        internal bool Auto { get { return auto; } }
+
         public override string Kind { get { return "lumber"; } }
 
         public override string Status

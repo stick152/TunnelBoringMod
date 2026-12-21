@@ -43,6 +43,8 @@ namespace TunnelBoringMod
 
         internal WorksiteSection Section { get { return section; } }
 
+        internal WorksiteSection Only { get { return only; } }
+
         public override string Kind { get { return "build"; } }
 
         public override string Status
