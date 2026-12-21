@@ -14,6 +14,10 @@ namespace TunnelBoringMod
         public int Trees;                // standing trees found in the box by the last full read
         public bool Known;               // every chunk of the box was loaded for that read
         public float ReadAt = -1000f;    // Time.time of the last full read
+        public List<Vector3i> TreePos = new List<Vector3i>();   // those trees' parent blocks, for the workers
+        public bool Stale;               // a tree was felled or the list ran dry: read again at once
+        public bool Working;             // a drone job is clearing it now (the box is amber)
+        public ChunkManager.ChunkObserver Observer;   // keeps the box loaded while a job works it
         public bool ClearDone { get { return WorksiteMath.ClearDone(Trees, Known); } }
     }
 
@@ -36,6 +40,8 @@ namespace TunnelBoringMod
         private const float ReadEvery = 10f;     // seconds between full reads of a section
         private static Worksite current;
         public static float SectionLength = WorksiteMath.SectionLength;
+        public static int PickSection;   // the Worksites tab's choice: 0 = the next section that needs clearing
+        public static int PickDrones = 2;
 
         // the read in progress
         private static int reading = -1;
@@ -43,6 +49,7 @@ namespace TunnelBoringMod
         private static bool allLoaded;
         private static HashSet<Vector3i> seen = new HashSet<Vector3i>();
         private static int nextSection;
+        private static List<Vector3i> building = new List<Vector3i>();
 
         public static Worksite Current { get { return current; } }
 
@@ -88,6 +95,23 @@ namespace TunnelBoringMod
 
         public static void Hide()
         {
+            if (current != null)
+            {
+                foreach (var j in new List<DroneJob>(Fleet.Jobs()))
+                {
+                    var lj = j as LumberJob;
+                    if (lj != null && lj.Section != null && !lj.Finished)
+                    {
+                        lj.Stop("worksite removed");
+                    }
+                }
+
+                foreach (var sec in current.Sections)
+                {
+                    DropObserver(sec);
+                }
+            }
+
             StakeBoxes.RemoveKeys("ws:");
             current = null;
             reading = -1;
@@ -120,10 +144,166 @@ namespace TunnelBoringMod
             return "clear: " + (sec.ClearDone ? "done" : sec.Known ? sec.Trees + " trees left" : sec.Trees + "+ trees left (part of the box is not loaded)");
         }
 
-        /// <summary>The state colour of a box: 2 (blue) when the section is cleared, else 0 (green, staked).</summary>
+        /// <summary>The state colour of a box: 2 (blue) when the section is cleared, 1 (amber) while a drone clears it, else 0 (green, staked).</summary>
         private static int StateOf(WorksiteSection s)
         {
-            return s.ClearDone ? 2 : 0;
+            return s.ClearDone ? 2 : s.Working ? 1 : 0;
+        }
+
+        private static void DropObserver(WorksiteSection sec)
+        {
+            if (sec.Observer != null && GameManager.Instance != null)
+            {
+                GameManager.Instance.RemoveChunkObserver(sec.Observer);
+            }
+
+            sec.Observer = null;
+        }
+
+        private static bool HasJob(WorksiteSection sec)
+        {
+            foreach (var j in Fleet.Jobs())
+            {
+                var lj = j as LumberJob;
+                if (lj != null && lj.Section == sec && !lj.Finished)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Slice W2: sends lumberjack drones to clear a section. <paramref name="number"/> is the section's number (1 to n), or 0 for the first one that is not cleared and not being worked. The section's
+        /// chunks are kept loaded while any drone works it. Returns a message for the player, or null when the drones are out.
+        /// </summary>
+        public static string StartClear(EntityPlayerLocal who, int number, int most)
+        {
+            if (current == null)
+            {
+                return "No worksite staked. Stake a runway plan first (tbm worksite show).";
+            }
+
+            if (who == null)
+            {
+                return "No player.";
+            }
+
+            WorksiteSection sec = null;
+            if (number >= 1 && number <= current.Sections.Count)
+            {
+                sec = current.Sections[number - 1];
+            }
+            else if (number <= 0)
+            {
+                sec = current.Sections.Find(s => !s.ClearDone && !HasJob(s));
+            }
+
+            if (sec == null)
+            {
+                return number <= 0 ? "Every section is cleared or being worked." : "There is no section " + number + " (1 to " + current.Sections.Count + ").";
+            }
+
+            if (sec.ClearDone)
+            {
+                return "Section " + (sec.Index + 1) + " is already cleared.";
+            }
+
+            var free = SurveySwarm.FreeDrones(who);
+            if (free.Count == 0)
+            {
+                return "No drone of yours is free.";
+            }
+
+            free.Sort((a, b) => (a.position - sec.Centre).sqrMagnitude.CompareTo((b.position - sec.Centre).sqrMagnitude));
+            var n = Mathf.Min(most <= 0 ? 1 : most, free.Count);
+            if (sec.Observer == null)
+            {
+                var dim = Mathf.Clamp(Mathf.CeilToInt((sec.Length * 0.5f) / 16f) + 1, 4, 8);
+                sec.Observer = GameManager.Instance.AddChunkObserver(sec.Centre, false, dim, -1);
+            }
+
+            var started = 0;
+            var last = "";
+            for (var i = 0; i < n; i++)
+            {
+                var why = Fleet.Assign(new LumberJob(who, free[i], sec));
+                if (why != null)
+                {
+                    last = why;
+                }
+                else
+                {
+                    started++;
+                }
+            }
+
+            if (started == 0)
+            {
+                DropObserver(sec);
+                return last;
+            }
+
+            sec.Stale = true;
+            sec.Working = true;
+            Draw();
+            return null;
+        }
+
+        /// <summary>Stops the drones clearing worksite sections (all of them, or only one section's).</summary>
+        public static int StopClear(int number)
+        {
+            var n = 0;
+            foreach (var j in new List<DroneJob>(Fleet.Jobs()))
+            {
+                var lj = j as LumberJob;
+                if (lj != null && lj.Section != null && !lj.Finished && (number <= 0 || lj.Section.Index == number - 1))
+                {
+                    lj.Stop("stopped");
+                    n++;
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>The nearest standing, unclaimed tree of the section's last read (felled ones are dropped from the list); zero when none. An empty list asks for a fresh read.</summary>
+        internal static Vector3i NextTree(World world, WorksiteSection sec, Vector3 from)
+        {
+            var best = Vector3i.zero;
+            var bestD = float.MaxValue;
+            var standing = 0;
+            for (var i = sec.TreePos.Count - 1; i >= 0; i--)
+            {
+                var pos = sec.TreePos[i];
+                var bv = world.GetBlock(pos);
+                if (bv.isair || !(bv.Block is BlockModelTree) || bv.damage >= bv.Block.MaxDamage)
+                {
+                    sec.TreePos.RemoveAt(i);
+                    continue;
+                }
+
+                standing++;
+                if (Lumber.IsClaimed(pos))
+                {
+                    continue;
+                }
+
+                var d = new Vector2(pos.x + 0.5f - from.x, pos.z + 0.5f - from.z).sqrMagnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = pos;
+                }
+            }
+
+            if (standing == 0)
+            {
+                sec.Stale = true;
+            }
+
+            return best;
         }
 
         private static void Draw()
@@ -152,13 +332,35 @@ namespace TunnelBoringMod
                 return;
             }
 
+            var redraw = false;
+            foreach (var sec in current.Sections)
+            {
+                var busy = HasJob(sec);
+                if (busy != sec.Working)
+                {
+                    sec.Working = busy;
+                    redraw = true;
+                    if (!busy)
+                    {
+                        DropObserver(sec);
+                        sec.Stale = true;   // the last tree went down after the last read
+                    }
+                }
+            }
+
+            if (redraw)
+            {
+                Draw();
+            }
+
             if (reading < 0)
             {
-                // the next section whose read is old enough
+                // the next section whose read is old enough (or that a job asked to have read again)
                 for (var k = 0; k < current.Sections.Count; k++)
                 {
                     var i = (nextSection + k) % current.Sections.Count;
-                    if (Time.time - current.Sections[i].ReadAt >= ReadEvery)
+                    var cand = current.Sections[i];
+                    if (cand.Stale || Time.time - cand.ReadAt >= ReadEvery)
                     {
                         Begin(i);
                         break;
@@ -183,6 +385,8 @@ namespace TunnelBoringMod
             nz = nx;
             cursor = 0;
             trees = 0;
+            building = new List<Vector3i>();
+            sec.Stale = false;
             allLoaded = true;
             seen.Clear();
             reading = i;
@@ -215,6 +419,7 @@ namespace TunnelBoringMod
                         if (Lumber.TreeAt(world, x, z, 1, out pos) && seen.Add(pos))
                         {
                             trees++;
+                            building.Add(pos);
                         }
                     }
                 }
@@ -227,10 +432,12 @@ namespace TunnelBoringMod
 
             var wasDone = sec.ClearDone;
             sec.Trees = trees;
-            sec.Known = allLoaded;
+            sec.TreePos = building;
+            // a section read clear in full stays clear when its chunks unload and a later read can only see part of it (trees do not grow back by themselves)
+            sec.Known = allLoaded || (wasDone && trees == 0);
             sec.ReadAt = Time.time;
             reading = -1;
-            if (sec.ClearDone != wasDone || sec.ReadAt < 0f)
+            if (sec.ClearDone != wasDone)
             {
                 Draw();
             }

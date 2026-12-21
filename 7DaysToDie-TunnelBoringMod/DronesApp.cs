@@ -30,6 +30,8 @@ namespace TunnelBoringMod
             host.Setting("cbxTenderFull", v => "when the carrier's storage is " + v + "% full", () => Tender.FullPercent, v => Tender.FullPercent = v);
             host.Setting("cbxTenderKeep", v => "keeps " + v + " of each lining stone in the carrier", () => Tender.Reserve, v => Tender.Reserve = v);
             host.Setting("cbxLumRadius", v => v + " m round where you stand", () => Lumber.Radius, v => Lumber.Radius = v);
+            host.Setting("cbxWsSection", v => v == 0 ? "the next section that needs it" : "section " + v, () => Worksites.PickSection, v => Worksites.PickSection = v);
+            host.Setting("cbxWsDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Worksites.PickDrones, v => Worksites.PickDrones = v);
             host.Setting("cbxLumDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Lumber.Drones, v => Lumber.Drones = v);
             host.Setting("cbxMaxDrones", v => v + (v == 1 ? " drone (as the game)" : " drones") + " at most", () => Fleet.MaxDrones, v => Fleet.MaxDrones = v);
             host.Setting("cbxZoom", v => Zooms[Mathf.Clamp((int)v, 0, Zooms.Length - 1)] + " blocks across", () => Mathf.Max(0, Array.IndexOf(Zooms, DroneCam.MapBlocks)), v => DroneCam.MapBlocks = Zooms[Mathf.Clamp(v, 0, Zooms.Length - 1)]);
@@ -56,6 +58,11 @@ namespace TunnelBoringMod
             host.Press("btnCamChase", () => DroneCam.ThirdPerson = true);
             host.Press("btnDrTab0", () => tab = 0);
             host.Press("btnDrTab1", () => tab = 1);
+            host.Press("btnDrTab2", () => tab = 2);
+            host.Press("btnWsStake", () => host.Say(Worksites.Show(ProjectRecords.ActivePlan)));
+            host.Press("btnWsHide", () => { Worksites.Hide(); host.Say("Worksite boxes removed."); });
+            host.Press("btnWsStart", () => host.Say(Worksites.StartClear(host.Player, Worksites.PickSection, Mathf.Min(Worksites.PickDrones, Fleet.MaxDrones)) ?? "Clearing drones are out."));
+            host.Press("btnWsStop", () => host.Say("Stopped " + Worksites.StopClear(0) + " worksite drone job(s)."));
             host.Press("btnLumBase", () => host.Say(Lumber.SetBaseNear(host.Player)));
             host.Press("btnLumStart", () => host.Say(Lumber.Start(host.Player, Lumber.Radius, Mathf.Min(Lumber.Drones, Fleet.MaxDrones)) ?? "Lumberjack drones are out."));
             host.Press("btnLumStop", () => { Fleet.StopAll<LumberJob>("stopped"); host.Say("Lumberjacks stopped."); });
@@ -99,7 +106,7 @@ namespace TunnelBoringMod
             fleetRows.Refresh();
         }
 
-        private int tab;                 // 0 = drones, 1 = lumberjack
+        private int tab;                 // 0 = drones, 1 = lumberjack, 2 = worksites
         private string lumSig = "";
         private float lumAt;
         private RowList fleetRows;
@@ -318,10 +325,10 @@ namespace TunnelBoringMod
                 }
             }
 
-            if (tab == 1 && Time.unscaledTime >= lumAt)
+            if (tab >= 1 && Time.unscaledTime >= lumAt)
             {
                 lumAt = Time.unscaledTime + 1f;
-                var ls = LumberText();
+                var ls = tab == 1 ? LumberText() : WorksiteText();
                 if (ls != lumSig)
                 {
                     lumSig = ls;
@@ -394,6 +401,15 @@ namespace TunnelBoringMod
                 case "tbmlt1":
                     value = tab == 1 ? "true" : "false";
                     return true;
+                case "tbmlt2":
+                    value = tab == 2 ? "true" : "false";
+                    return true;
+                case "tbmsitepage":
+                    value = PageIs(2) ? "true" : "false";
+                    return true;
+                case "tbmwsstat":
+                    value = WorksiteText();
+                    return true;
                 case "tbmlumstat":
                     value = LumberText();
                     return true;
@@ -442,6 +458,22 @@ namespace TunnelBoringMod
         {
             var i = TbmApps.Drones.Index;
             return tab == which && LaptopWindows.Open[i] && !LaptopWindows.Settings[i];
+        }
+
+        /// <summary>The Worksites tab: each section's stage, then the drones clearing them.</summary>
+        private string WorksiteText()
+        {
+            var s = new StringBuilder(Worksites.Status());
+            foreach (var j in Fleet.Jobs())
+            {
+                var lj = j as LumberJob;
+                if (lj != null && lj.Section != null && !lj.Finished && lj.Drone != null)
+                {
+                    s.Append("\nDrone " + lj.Drone.entityId + " T" + DroneTools.Tier(lj.Drone) + " on section " + (lj.Section.Index + 1) + ": " + lj.Status);
+                }
+            }
+
+            return s.ToString();
         }
 
         /// <summary>The Lumberjack tab: the base crate, then what each lumberjack drone is doing.</summary>

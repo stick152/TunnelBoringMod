@@ -336,7 +336,22 @@
 			<tbmLaptopChrome settings="true" />
 			<rect name="body" pos="0,-46" height="498" depth="1" visible="{tbmwin}">
 				<tbmTab pos="24,0" depth="4" width="130" height="24" id="btnDrTab0" caption="DRONES" fs="15" on="{tbmlt0}" />
-				<tbmTab pos="158,0" depth="4" width="150" height="24" id="btnDrTab1" caption="LUMBERJACK" fs="15" on="{tbmlt1}" />
+				<tbmTab pos="172,0" depth="4" width="150" height="24" id="btnDrTab1" caption="LUMBERJACK" fs="15" on="{tbmlt1}" />
+				<tbmTab pos="340,0" depth="4" width="150" height="24" id="btnDrTab2" caption="WORKSITES" fs="15" on="{tbmlt2}" />
+				<rect name="grpSites" depth="3" pos="24,-34" width="672" height="436" visible="{tbmsitepage}">
+					<tbmSection pos="0,0" title="WORKSITE" fs="16" tw="672" />
+					<simplebutton name="btnWsStake" depth="4" pos="0,-30" width="300" height="34" caption="STAKE THE ACTIVE RUNWAY" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnWsHide" depth="4" pos="310,-30" width="200" height="34" caption="REMOVE STAKES" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" />
+					<tbmSection pos="0,-84" title="CLEAR THE TREES" fs="16" tw="672" />
+					<label depth="4" pos="0,-114" width="80" height="28" font_size="19" text="Section" />
+					<combobox depth="4" name="cbxWsSection" pos="86,-113" width="240" height="28" type="ComboBoxInt" value_min="0" value_max="40" value_increment="1" value_wrap="false" />
+					<label depth="4" pos="340,-114" width="80" height="28" font_size="19" text="Drones" />
+					<combobox depth="4" name="cbxWsDrones" pos="424,-113" width="248" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
+					<simplebutton name="btnWsStart" depth="4" pos="0,-152" width="200" height="40" caption="START" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" disabledcolor="128,96,24,255" disabled_font_color="79,62,23,255" bordercolor="0,0,0,255" />
+					<simplebutton name="btnWsStop" depth="4" pos="210,-152" width="200" height="40" caption="STOP" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" disabledcolor="102,36,30,255" disabled_font_color="171,134,125,255" bordercolor="0,0,0,255" />
+					<tbmSection pos="0,-202" title="SECTIONS" fs="16" tw="672" />
+					<label depth="4" pos="0,-232" width="672" height="204" font_size="16" pivot="topleft" text="{tbmwsstat}" />
+				</rect>
 				<rect name="grpLumber" depth="3" pos="24,-30" width="672" height="440" visible="{tbmlumpage}">
 					<tbmSection pos="0,0" title="BASE CRATE" fs="16" tw="672" />
 					<simplebutton name="btnLumBase" depth="4" pos="0,-30" width="300" height="34" caption="SET BASE: NEAREST CRATE" font_size="17" defaultcolor="84,80,74,255" hovercolor="120,114,104,255" enabled_font_color="232,226,212,255" hovered_font_color="232,226,212,255" disabledcolor="50,48,44,255" disabled_font_color="133,128,120,255" bordercolor="0,0,0,255" />

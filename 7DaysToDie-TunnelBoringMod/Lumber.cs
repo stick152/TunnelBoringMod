@@ -366,6 +366,11 @@ namespace TunnelBoringMod
             return claimed.Add(tree);
         }
 
+        internal static bool IsClaimed(Vector3i tree)
+        {
+            return claimed.Contains(tree);
+        }
+
         public static void Release(Vector3i tree)
         {
             claimed.Remove(tree);

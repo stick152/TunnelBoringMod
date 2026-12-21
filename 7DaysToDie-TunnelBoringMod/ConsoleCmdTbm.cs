@@ -336,6 +336,30 @@ namespace TunnelBoringMod
                     {
                         Say(Worksites.Status());
                     }
+                    else if (wverb == "clear" || wverb == "stop")
+                    {
+                        // tbm worksite clear [section] [drones]: lumberjack drones cut every tree in a section (0 or none: the next uncleared one); tbm worksite stop [section]
+                        var wme = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
+                        int wsec = 0, wdr = 1;
+                        if (_params.Count > 2)
+                        {
+                            int.TryParse(_params[2], out wsec);
+                        }
+
+                        if (_params.Count > 3)
+                        {
+                            int.TryParse(_params[3], out wdr);
+                        }
+
+                        if (wverb == "stop")
+                        {
+                            Say("Stopped " + Worksites.StopClear(wsec) + " worksite drone job(s).");
+                        }
+                        else
+                        {
+                            Say(Worksites.StartClear(wme, wsec, Mathf.Min(wdr, Fleet.MaxDrones)) ?? "Clearing drones are out.");
+                        }
+                    }
                     else if (wverb == "section")
                     {
                         float wlen;
@@ -348,7 +372,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm worksite show [plan id] (the active runway plan if none), tbm worksite hide, tbm worksite status, tbm worksite section <metres>");
+                        Say("Usage: tbm worksite show [plan id] (the active runway plan if none), tbm worksite hide, tbm worksite status, tbm worksite section <metres>, tbm worksite clear [section] [drones], tbm worksite stop [section]");
                     }
 
                     break;

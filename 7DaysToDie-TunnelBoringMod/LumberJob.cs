@@ -19,6 +19,7 @@ namespace TunnelBoringMod
 
         private readonly Vector3 centre;
         private readonly float radius;
+        private readonly WorksiteSection section;   // when set, the job clears this worksite section and nothing else
         private readonly HashSet<string> carried = new HashSet<string>();
         private Phase phase = Phase.Seek;
         private ChunkManager.ChunkObserver observer;
@@ -44,6 +45,14 @@ namespace TunnelBoringMod
             this.centre = centre;
             this.radius = radius;
         }
+
+        /// <summary>A lumberjack that clears one worksite section (slice W2): every tree in the box, saplings too, then it is done.</summary>
+        internal LumberJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection section) : this(who, drone, section.Centre, section.Length)
+        {
+            this.section = section;
+        }
+
+        internal WorksiteSection Section { get { return section; } }
 
         public override string Kind { get { return "lumber"; } }
 
@@ -355,14 +364,20 @@ namespace TunnelBoringMod
                 return;
             }
 
-            bool sweeping;
-            var found = Lumber.FindTree(world, centre, radius, pos, out sweeping);
+            bool sweeping = false;
+            var found = section != null ? Worksites.NextTree(world, section, pos) : Lumber.FindTree(world, centre, radius, pos, out sweeping);
             if (found == Vector3i.zero)
             {
                 if (sweeping)
                 {
                     nextSeek = Time.time + 0.5f;
                     return; // the first sweep of the area is still under way: not the same as no trees
+                }
+
+                if (section != null && !section.ClearDone)
+                {
+                    nextSeek = Time.time + 1f;
+                    return; // the section's own read has not yet shown it clear: it is read again as soon as the list runs dry
                 }
 
                 if (Carrying() > 0 && Lumber.HasBase)
@@ -557,6 +572,11 @@ namespace TunnelBoringMod
 
                 trees++;
                 wood += got;
+                if (section != null)
+                {
+                    section.Stale = true;
+                }
+
                 Tbm.Log.Out($"Lumber: drone {Drone.entityId} felled the tree at {tree} in {cutSwings} swings, took {got}, carrying {Carrying()}, saw fuel {(saw != null ? saw.Meta : 0)}, wear {(saw != null ? (int)saw.UseTimes : 0)} of {(saw != null ? saw.MaxUseTimes : 0)}, axe sounds played {soundsPlayed}, heat events sent so far {heatSent}, activity now {Lumber.HeatNow():0.0} ({Lumber.HeatState()})");
             }
             else
