@@ -36,8 +36,15 @@ namespace TunnelBoringMod
         private List<RunwayMath.Column> batch = new List<RunwayMath.Column>();
         private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder, 3 guard rails
         private int columns, levelled, paved, graded, railed, mixUsed, trips;
-        private bool fetchTool;       // the trip to the base is for a shovel, not for mix
-        private float nextSwing;
+        private bool fetchTool;       // the trip to the base is for a digging tool or gas, not for mix
+        private bool fuelTried;       // the base was visited for gas and the auger is still short: use what it has, then the shovel
+        private bool augerOn;         // the auger's sound sequence is playing
+        private float nextSwing, nextHeat, augerUntil;
+
+        /// <summary>How much faster an auger digs than a shovel, and the gas it burns a column (rounds). Guesses: the game has no such numbers.</summary>
+        public const float AugerSpeed = 2f, AugerFuelPerColumn = 0.5f;
+        private const float HeatEvery = 8f;
+        private const string AugerSound = "Auger_Fire_Start";
 
         internal SiteJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection only)
         {
@@ -80,6 +87,7 @@ namespace TunnelBoringMod
 
         protected override void OnStop(string why)
         {
+            StopAuger();
             if (observer != null)
             {
                 GameManager.Instance.RemoveChunkObserver(observer);
@@ -114,7 +122,19 @@ namespace TunnelBoringMod
 
         private float Rate()
         {
-            return WorksiteMath.ColumnsPerSecond(DroneTools.Tier(Drone), BaseRate, PerTier);
+            return WorksiteMath.ColumnsPerSecond(DroneTools.Tier(Drone), BaseRate, PerTier) * (Digs(stage) && DigClass() == ToolClass.Auger ? AugerSpeed : 1f);
+        }
+
+        /// <summary>The slot of the digging tool the drone would use now (an auger with no gas is passed over), or -1.</summary>
+        private int DigSlot()
+        {
+            return DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging, true);
+        }
+
+        private ToolClass DigClass()
+        {
+            var s = DigSlot();
+            return s < 0 ? ToolClass.None : DroneTools.ClassOf(Drone.bag.ItemGrid[s]);
         }
 
         public override void Tick()
@@ -140,6 +160,11 @@ namespace TunnelBoringMod
 
             var pos = Drone.position;
             observer.SetPosition(pos);
+            if (augerOn && Time.time > augerUntil)
+            {
+                StopAuger();
+            }
+
             if (Link.Lost(pos))
             {
                 Drone.SentryPos = pos;
@@ -245,16 +270,36 @@ namespace TunnelBoringMod
             if (Digs(stage))
             {
                 DroneTools.RepairWorn(Drone);
-                if (DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging) < 0)
+                var dig = DigSlot();
+                var any = DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging) >= 0;   // an auger with no gas still counts: it goes for gas
+                var dry = dig >= 0 && DroneTools.ClassOf(Drone.bag.ItemGrid[dig]) == ToolClass.Auger && Drone.bag.ItemGrid[dig].itemValue.Meta < Mathf.CeilToInt(n * AugerFuelPerColumn);
+                var wantsGas = (dig < 0 && any) || dry;
+                if (!wantsGas)
+                {
+                    fuelTried = false;
+                }
+
+                if (dig < 0 && !any || wantsGas && !fuelTried)
                 {
                     if (!Lumber.HasBase)
                     {
-                        Stop("the drone has no shovel and no base crate is set (tbm lumber crate, then tbm lumber give shovel 2 0 crate)");
+                        if (dig < 0)
+                        {
+                            Stop("the drone has no shovel or auger and no base crate is set (tbm lumber crate, then tbm lumber give shovel 2 0 crate)");
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        fetchTool = true;
+                        phase = Phase.ToBase;
                         return;
                     }
+                }
 
-                    fetchTool = true;
-                    phase = Phase.ToBase;
+                if (DigSlot() < 0)
+                {
+                    Stop("the auger is out of gas and the drone has no shovel (tbm lumber gas 600 puts gas cans in the base crate)");
                     return;
                 }
             }
@@ -364,7 +409,7 @@ namespace TunnelBoringMod
 
             if (Digs(stage))
             {
-                WearShovel(batch.Count);
+                WearTool(batch.Count);
             }
 
             columns += batch.Count;
@@ -379,10 +424,37 @@ namespace TunnelBoringMod
             return stage == 0 || stage == 2;
         }
 
-        /// <summary>A shovel stroke sound while the drone works, no heat (a shovel is as quiet to the heat map as an axe).</summary>
+        /// <summary>
+        /// While the drone works a digging stage: a shovel's stroke sound (no heat, a shovel is as quiet to the heat map as an axe), or the auger's own looping sound with the heat the
+        /// game's noise table gives its start sound (1.0, again every few seconds of a long job).
+        /// </summary>
         private void Swing()
         {
-            if (!Digs(stage) || Time.time < nextSwing)
+            if (!Digs(stage))
+            {
+                return;
+            }
+
+            if (DigClass() == ToolClass.Auger && Time.time < workUntil)
+            {
+                if (!augerOn)
+                {
+                    Audio.Manager.PlaySequence(Drone, AugerSound);
+                    augerOn = true;
+                }
+
+                augerUntil = workUntil + 2.5f;   // it keeps running between batches, and stops when no batch follows
+
+                if (Time.time >= nextHeat)
+                {
+                    MakeNoise(AugerSound);
+                    nextHeat = Time.time + HeatEvery;
+                }
+
+                return;
+            }
+
+            if (Time.time < nextSwing || augerOn)
             {
                 return;
             }
@@ -391,10 +463,35 @@ namespace TunnelBoringMod
             Audio.Manager.Play(Drone, "axe_fire_swinglight", 1f, true);
         }
 
-        /// <summary>The shovel's wear for the columns just dug: the item's own wear a use, StrokesPerColumn uses a column.</summary>
-        private void WearShovel(int cols)
+        private void StopAuger()
         {
-            var slot = DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging);
+            if (augerOn && Drone != null)
+            {
+                Audio.Manager.StopSequence(Drone, AugerSound);
+            }
+
+            augerOn = false;
+        }
+
+        /// <summary>Tells the game's AI director about a sound the drone makes, as the game does for a player's tool (the table in sounds.xml gives the heat; none for a clip without it).</summary>
+        private void MakeNoise(string clip)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            AIDirectorData.Noise noise;
+            if (world == null || world.aiDirector == null || Drone == null || !AIDirectorData.FindNoise(clip, out noise) || noise.heatMapStrength <= 0f)
+            {
+                return;
+            }
+
+            var before = Lumber.HeatNow();
+            world.aiDirector.NotifyNoise(null, Drone.position, clip, 1f);
+            Tbm.Log.Out($"Worksite build: drone {Drone.entityId} made noise '{clip}' (heat map strength {noise.heatMapStrength}): activity {before:0.00} -> {Lumber.HeatNow():0.00} ({Lumber.HeatState()})");
+        }
+
+        /// <summary>The wear of the tool for the columns just dug: the item's own wear a use, StrokesPerColumn uses a column; an auger also burns gas.</summary>
+        private void WearTool(int cols)
+        {
+            var slot = DigSlot();
             if (slot < 0)
             {
                 return;
@@ -403,6 +500,11 @@ namespace TunnelBoringMod
             var tool = Drone.bag.ItemGrid[slot].itemValue;
             var wear = EffectManager.GetValue(PassiveEffects.DegradationPerUse, tool, 1f, Owner, null, tool.ItemClass.ItemTags) * ItemAction.ItemDegradationModifier;
             tool.UseTimes += cols * StrokesPerColumn * wear;
+            if (DroneTools.ClassOf(Drone.bag.ItemGrid[slot]) == ToolClass.Auger)
+            {
+                tool.Meta = Mathf.Max(0, tool.Meta - Mathf.CeilToInt(cols * AugerFuelPerColumn));
+            }
+
             Drone.bag.SetSlot(slot, Drone.bag.ItemGrid[slot]);
         }
 
@@ -472,10 +574,13 @@ namespace TunnelBoringMod
                 storage.Parent.SetModified();
                 storage.Parent.NotifyListeners();
                 trips++;
-                Tbm.Log.Out($"Worksite build: drone {Drone.entityId} at the base for a shovel:{(traded != null ? traded : " nothing changed")}");
-                if (DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging) < 0)
+                var best = DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging);
+                var gas = best >= 0 && DroneTools.ClassOf(Drone.bag.ItemGrid[best]) == ToolClass.Auger ? DroneTools.Refuel(Drone, Owner, best, storage) : 0;
+                fuelTried = true;
+                Tbm.Log.Out($"Worksite build: drone {Drone.entityId} at the base for a digging tool:{(traded != null ? traded : " nothing changed")}{(gas > 0 ? ", " + gas + " gas cans" : "")}");
+                if (best < 0)
                 {
-                    Stop("no shovel in the base crate (tbm lumber give shovel 2 0 crate)");
+                    Stop("no shovel or auger in the base crate (tbm lumber give shovel 2 0 crate)");
                     return;
                 }
 

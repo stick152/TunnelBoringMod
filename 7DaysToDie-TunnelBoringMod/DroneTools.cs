@@ -3,7 +3,7 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>The tool classes a drone's jobs use. Each has a lowest drone tier that may use it (<see cref="DroneTools.MinTier"/>); add a class and a row there.</summary>
-    internal enum ToolClass { None, Axe, Chainsaw, Shovel }
+    internal enum ToolClass { None, Axe, Chainsaw, Shovel, Auger }
 
     /// <summary>What a tool is for: lumberjacks cut, builders dig. A drone picks, repairs and trades only tools of the family its job needs.</summary>
     internal enum ToolFamily { Cutting, Digging }
@@ -67,12 +67,24 @@ namespace TunnelBoringMod
                 return ToolClass.Axe;
             }
 
-            return tags.Test_AnySet(FastTags<TagGroup.Global>.Parse("shovel")) ? ToolClass.Shovel : ToolClass.None;
+            if (tags.Test_AnySet(FastTags<TagGroup.Global>.Parse("shovel")))
+            {
+                return ToolClass.Shovel;
+            }
+
+            // the auger has no tag of its own (motorTool is shared with the chainsaw): it is the one motor tool item named for it
+            return s.itemValue.ItemClass.GetItemName().Contains("Auger") ? ToolClass.Auger : ToolClass.None;
+        }
+
+        /// <summary>Tools that burn gas: the chainsaw and the auger (the item's Meta is the fuel, in rounds).</summary>
+        public static bool Fuelled(ToolClass c)
+        {
+            return c == ToolClass.Chainsaw || c == ToolClass.Auger;
         }
 
         public static ToolFamily FamilyOf(ToolClass c)
         {
-            return c == ToolClass.Shovel ? ToolFamily.Digging : ToolFamily.Cutting;
+            return c == ToolClass.Shovel || c == ToolClass.Auger ? ToolFamily.Digging : ToolFamily.Cutting;
         }
 
         /// <summary>A tool of the given family (not just any tool).</summary>
@@ -84,7 +96,7 @@ namespace TunnelBoringMod
 
         public static int MinTier(ToolClass c)
         {
-            return c == ToolClass.Chainsaw ? 3 : c == ToolClass.Axe || c == ToolClass.Shovel ? 1 : int.MaxValue;
+            return c == ToolClass.Chainsaw || c == ToolClass.Auger ? 3 : c == ToolClass.Axe || c == ToolClass.Shovel ? 1 : int.MaxValue;
         }
 
         public static bool Allowed(EntityDrone d, ItemStack s)
@@ -117,11 +129,17 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The best allowed tool in a grid that still has life in it, or -1.</summary>
-        public static int Best(ItemStackGrid g, EntityDrone d, ToolFamily family = ToolFamily.Cutting)
+        public static int Best(ItemStackGrid g, EntityDrone d, ToolFamily family = ToolFamily.Cutting, bool skipDry = false)
         {
             var best = -1;
             for (var i = 0; i < g.Length; i++)
             {
+                // skipDry: an auger with no fuel in it is passed over (the job then digs with a shovel, or goes for gas)
+                if (skipDry && ClassOf(g[i]) == ToolClass.Auger && g[i].itemValue.Meta <= 0)
+                {
+                    continue;
+                }
+
                 if (IsFamily(g[i], family) && Allowed(d, g[i]) && g[i].itemValue.PercentUsesLeft > 0f && (best < 0 || Better(g[i], g[best])))
                 {
                     best = i;
@@ -139,7 +157,7 @@ namespace TunnelBoringMod
             if (at >= 0)
             {
                 var iv = g[at].itemValue;
-                var fuel = ClassOf(g[at]) == ToolClass.Chainsaw ? ", fuel " + iv.Meta : "";
+                var fuel = Fuelled(ClassOf(g[at])) ? ", fuel " + iv.Meta : "";
                 return Localization.Get(iv.ItemClass.GetItemName()) + " Q" + iv.Quality + " " + Mathf.RoundToInt(iv.PercentUsesLeft * 100f) + "%" + fuel;
             }
 
@@ -163,6 +181,42 @@ namespace TunnelBoringMod
             }
 
             return any ? "tool worn out" : high ? "tool needs a higher tier" : "no tool";
+        }
+
+        /// <summary>Gas cans from the drone's storage and then the crate into the fuelled tool in a slot, as the game's reload does (one can a round, up to the magazine). Returns the cans taken.</summary>
+        public static int Refuel(EntityDrone d, EntityPlayerLocal owner, int slot, TEFeatureStorage storage)
+        {
+            var tool = slot >= 0 ? d.bag.ItemGrid[slot].itemValue : null;
+            var ranged = tool != null && tool.ItemClass != null ? tool.ItemClass.Actions[0] as ItemActionRanged : null;
+            if (ranged == null)
+            {
+                return 0;
+            }
+
+            var mag = (int)EffectManager.GetValue(PassiveEffects.MagazineSize, tool, ranged.BulletsPerMagazine, owner);
+            var need = mag - tool.Meta;
+            if (need <= 0)
+            {
+                return 0;
+            }
+
+            var gas = ItemClass.GetItem("ammoGasCan");
+            var took = Lumber.TakeFrom(d.bag.ItemGrid, gas, need);
+            if (took < need && storage != null)
+            {
+                took += Lumber.TakeFrom(storage.ItemGrid, gas, need - took);
+                storage.Parent.SetModified();
+                storage.Parent.NotifyListeners();
+            }
+
+            if (took > 0)
+            {
+                tool.Meta += took;
+                d.bag.SetSlot(slot, d.bag.ItemGrid[slot]);
+                Tbm.Log.Out($"Drone tools: drone {d.entityId} refuelled its {tool.ItemClass.GetItemName()} with {took} gas cans, fuel {tool.Meta} of {mag}");
+            }
+
+            return took;
         }
 
         public static string KitText(EntityDrone d)
