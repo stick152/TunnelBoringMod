@@ -67,6 +67,8 @@ namespace Fieldbook.Tests
             Assert.Equal(WorksiteMath.Stage.Surface, WorksiteMath.StageOf(true, true, false, false));
             Assert.Equal(WorksiteMath.Stage.Shoulder, WorksiteMath.StageOf(true, true, true, false));
             Assert.Equal(WorksiteMath.Stage.Done, WorksiteMath.StageOf(true, true, true, true));
+            Assert.Equal(WorksiteMath.Stage.Rails, WorksiteMath.StageOf(true, true, true, true, false));
+            Assert.Equal(WorksiteMath.Stage.Shoulder, WorksiteMath.StageOf(true, true, true, false, false));
         }
 
         [Fact]

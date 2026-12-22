@@ -25,15 +25,23 @@ namespace TunnelBoringMod
         public List<int> SampSurf = new List<int>();
         public bool Sampled;             // the strip's ground in this section was read in full (for the design height)
         public List<RunwayMath.Column> ShoulderCols = new List<RunwayMath.Column>();   // the ground beside the strip that is graded into the land (margin and batter), by where along it nearest the strip
-        public bool LevelDone, SurfaceDone, ShoulderDone;
-        public readonly int[] Cur = new int[3];        // cursor into Cols (level 0, surface 1) or ShoulderCols (shoulder 2) for the stage
-        public readonly int[] Found = new int[3];      // columns this pass handed out
-        public readonly bool[] Unloaded = new bool[3]; // this pass met a column that was not loaded
+        public bool LevelDone, SurfaceDone, ShoulderDone, RailsDone = true;   // a road's rails stage starts undone (ShowRoad)
+        public List<RunwayMath.Column> RailCols = new List<RunwayMath.Column>();   // a road's edge columns (the outermost paving column of each side for each metre), where a guard rail goes if the ground beside has dropped away
+        public readonly int[] Cur = new int[4];        // cursor into Cols (level 0, surface 1), ShoulderCols (shoulder 2) or RailCols (rails 3) for the stage
+        public readonly int[] Found = new int[4];      // columns this pass handed out
+        public readonly bool[] Unloaded = new bool[4]; // this pass met a column that was not loaded
         public bool OwnFrame;            // a road section: its box is a straight piece of the road with its own frame (along runs 0 to Length), not a slice of the worksite's strip
         public SiteMath.Frame Fr;
         public int Drawn = -1;           // the box state last drawn
-        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone, ShoulderDone); } }
+        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone, ShoulderDone, RailsDone); } }
         public bool ClearDone { get { return WorksiteMath.ClearDone(Trees, Known); } }
+    }
+
+    /// <summary>Where an edge column sits in its section's list of edge columns (its neighbours along the edge are the entries either side).</summary>
+    internal sealed class RailRef
+    {
+        public List<RunwayMath.Column> List;
+        public int K;
     }
 
     /// <summary>A worksite: a runway plan's footprint cut into sections (Documentation/Worksites.md, slice W1).</summary>
@@ -54,6 +62,9 @@ namespace TunnelBoringMod
         public float HalfWidth;           // a road's paving, half its width
         public double[] RoadDesign;       // a road's design height at each station
         public double RoadStep;           // metres between stations
+        public List<RoadPoint> Stations;  // the stations (for the way a rail lies)
+        public readonly HashSet<long> StripKeys = new HashSet<long>();   // a road's paving columns
+        public readonly Dictionary<long, RailRef> RailIndex = new Dictionary<long, RailRef>();   // an edge column's place in its section's edge list
 
         /// <summary>The paving's height at a distance along the strip (a runway) or the road (chainage).</summary>
         public float PaveAt(float along)
@@ -228,6 +239,7 @@ namespace TunnelBoringMod
             };
             ws.Src = new[] { Num(id), Num(name), ((float)first.X).ToString("R", ci), ((float)first.Z).ToString("R", ci), ((float)last.X).ToString("R", ci), ((float)last.Z).ToString("R", ci), width.ToString("R", ci), via ?? "" };
             RoadLayer.Load();
+            ws.Stations = stations;
             LoadDesign(ws);
             if (ws.DesignReady && (ws.RoadDesign == null || ws.RoadDesign.Length != stations.Count))
             {
@@ -278,6 +290,10 @@ namespace TunnelBoringMod
             {
                 var col = new RunwayMath.Column { X = c.X, Z = c.Z, Along = (float)c.Chainage, Across = (float)(c.Side * c.Offset), OnStrip = c.Offset <= half, Dist = (float)System.Math.Max(0.0, c.Offset - half), Edge = (float)c.Chainage };
                 (col.OnStrip ? strip : side).Add(col);
+                if (col.OnStrip)
+                {
+                    ws.StripKeys.Add(((long)c.X << 32) ^ (uint)c.Z);
+                }
             }
 
             strip.Sort((p, q) => p.Along.CompareTo(q.Along));
@@ -288,6 +304,14 @@ namespace TunnelBoringMod
                 var isLast = sec == lastSec;
                 sec.Cols = strip.FindAll(c => c.Along >= sec.Along0 && (c.Along < sec.Along1 || isLast));
                 sec.ShoulderCols = side.FindAll(c => c.Edge >= sec.Along0 && (c.Edge < sec.Along1 || isLast));
+                sec.RailCols = RoadRails.EdgeColumns(sec.Cols);
+                for (var k = 0; k < sec.RailCols.Count; k++)
+                {
+                    var rc = sec.RailCols[k];
+                    ws.RailIndex[((long)rc.X << 32) ^ (uint)rc.Z] = new RailRef { List = sec.RailCols, K = k };
+                }
+
+                sec.RailsDone = RoadBuild.Rails && RoadRails.WorksiteStage ? false : true;
             }
 
             current = ws;
@@ -383,6 +407,8 @@ namespace TunnelBoringMod
                         return current.DesignReady ? "clear done, level: " + Percent(sec, 0) : "clear done, waiting for the design height";
                     case WorksiteMath.Stage.Surface:
                         return "level done, surface: " + Percent(sec, 1);
+                    case WorksiteMath.Stage.Rails:
+                        return "shoulders done, guard rails: " + Percent(sec, 3);
                     default:
                         return "surface done, shoulders: " + Percent(sec, 2);
                 }
@@ -414,7 +440,7 @@ namespace TunnelBoringMod
 
         private static string Percent(WorksiteSection sec, int stage)
         {
-            var n = stage == 2 ? sec.ShoulderCols.Count : sec.Cols.Count;
+            var n = stage == 3 ? sec.RailCols.Count : stage == 2 ? sec.ShoulderCols.Count : sec.Cols.Count;
             return n == 0 ? "-" : Mathf.Clamp(sec.Cur[stage] * 100 / n, 0, 99) + " % of this pass";
         }
 
@@ -432,7 +458,7 @@ namespace TunnelBoringMod
             return n;
         }
 
-        /// <summary>The section a drone goes to next: not cleared, other than <paramref name="not"/>, the one with the fewest drones on it (the earlier one on a tie); null when none needs work.</summary>
+        /// <summary>The section a drone goes to next: not cleared, other than <paramref name="not"/>, the first one along the worksite (the whole swarm works one section, then moves on to the next); null when none needs work.</summary>
         internal static WorksiteSection NextSection(WorksiteSection not)
         {
             if (current == null)
@@ -440,24 +466,15 @@ namespace TunnelBoringMod
                 return null;
             }
 
-            WorksiteSection best = null;
-            var bestN = int.MaxValue;
             foreach (var s in current.Sections)
             {
-                if (s == not || s.ClearDone)
+                if (s != not && !s.ClearDone)
                 {
-                    continue;
-                }
-
-                var n = JobCount(s);
-                if (n < bestN)
-                {
-                    best = s;
-                    bestN = n;
+                    return s;
                 }
             }
 
-            return best;
+            return null;
         }
 
         /// <summary>Keeps the section loaded while a job works it.</summary>
@@ -848,8 +865,6 @@ namespace TunnelBoringMod
                 return null;
             }
 
-            WorksiteSection best = null;
-            var bestN = int.MaxValue;
             foreach (var s in ws.Sections)
             {
                 if ((only != null && s != only) || s.Stage == WorksiteMath.Stage.Done)
@@ -857,21 +872,13 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                var wanted = !ws.DesignReady ? !s.Sampled : s.ClearDone;
-                if (!wanted)
+                if (!ws.DesignReady ? !s.Sampled : s.ClearDone)
                 {
-                    continue;
-                }
-
-                var n = JobCount(s);
-                if (n < bestN)
-                {
-                    best = s;
-                    bestN = n;
+                    return s;   // the first section with work: the whole swarm builds it, then moves on
                 }
             }
 
-            return best;
+            return null;
         }
 
         /// <summary>A clearing drone that has nothing left to cut becomes a building drone on the same worksite (it has already unloaded). False when there is no build work.</summary>

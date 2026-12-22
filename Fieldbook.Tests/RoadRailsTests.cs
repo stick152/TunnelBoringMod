@@ -33,7 +33,25 @@ public class RoadRailsTests
         RoadRails.ModelAlongZ = false;
         Assert.Equal(1, RoadRails.Rotation(0, 1));
         Assert.Equal(0, RoadRails.Rotation(1, 0));
-        RoadRails.ModelAlongZ = true;
+        RoadRails.ModelAlongZ = false;
+    }
+    [Fact]
+    public void Edge_columns_are_the_outermost_of_each_side_for_each_metre()
+    {
+        var strip = new System.Collections.Generic.List<RunwayMath.Column>();
+        for (var x = 0; x < 4; x++)
+        {
+            for (var a = -2; a <= 2; a++)
+            {
+                strip.Add(new RunwayMath.Column { X = x, Z = a, Along = x + 0.5f, Across = a + 0.5f, OnStrip = true });
+            }
+        }
+
+        var edge = RoadRails.EdgeColumns(strip);
+        Assert.Equal(8, edge.Count);   // 4 metres, 2 sides
+        for (var i = 0; i < 4; i++) { Assert.Equal(-1.5f, edge[i].Across, 3); Assert.Equal(2.5f, edge[4 + i].Across, 3); }
+        Assert.True(edge[0].Across < 0 && edge[3].Across < 0 && edge[4].Across > 0 && edge[7].Across > 0);
+        Assert.True(edge[0].Along < edge[1].Along && edge[4].Along < edge[5].Along);
     }
 }
 

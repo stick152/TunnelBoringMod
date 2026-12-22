@@ -31,8 +31,8 @@ namespace TunnelBoringMod
         private Vector3 checkedFrom, hover;
         private float boost, checkAt, nextSeek, workUntil, startedAt, nextLog;
         private List<RunwayMath.Column> batch = new List<RunwayMath.Column>();
-        private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder
-        private int columns, levelled, paved, graded, mixUsed, trips;
+        private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder, 3 guard rails
+        private int columns, levelled, paved, graded, railed, mixUsed, trips;
 
         internal SiteJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection only)
         {
@@ -96,7 +96,7 @@ namespace TunnelBoringMod
                 Lumber.Ended[Drone.entityId] = new KeyValuePair<string, float>("build, " + why + ": " + columns + " columns, " + mixUsed + " mix", Time.time);
             }
 
-            Tbm.Log.Out($"Worksite build ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {levelled} columns levelled, {paved} paved, {graded} shoulder columns graded, {mixUsed} mix, {trips} trips, {Time.time - startedAt:0} s");
+            Tbm.Log.Out($"Worksite build ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {levelled} columns levelled, {paved} paved, {graded} shoulder columns graded, {railed} rail columns, {mixUsed} mix, {trips} trips, {Time.time - startedAt:0} s");
         }
 
         private static ItemValue Mix { get { return ItemClass.GetItem("resourceConcreteMix"); } }
@@ -234,7 +234,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            stage = !sec.LevelDone ? 0 : !sec.SurfaceDone ? 1 : 2;
+            stage = !sec.LevelDone ? 0 : !sec.SurfaceDone ? 1 : !sec.ShoulderDone ? 2 : 3;
             var n = Mathf.Clamp(Mathf.CeilToInt(Rate() * 1.5f), 2, 16);
             if (stage == 1 && WorksiteBuild.ColumnsPerMix > 0 && MixHave() < WorksiteMath.MixFor(n, WorksiteBuild.ColumnsPerMix))
             {
@@ -320,7 +320,11 @@ namespace TunnelBoringMod
             }
 
             WorksiteBuild.Apply(world, ws, cells, "worksite " + ws.Name);
-            if (stage == 2)
+            if (stage == 3)
+            {
+                railed += batch.Count;
+            }
+            else if (stage == 2)
             {
                 graded += batch.Count;
             }

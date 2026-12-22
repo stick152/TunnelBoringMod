@@ -386,6 +386,37 @@ namespace TunnelBoringMod
                             Say(Worksites.StartClear(wme, wsec, Mathf.Min(wdr, Fleet.MaxDrones)) ?? "Clearing drones are out.");
                         }
                     }
+                    else if (wverb == "railaxis")
+                    {
+                        // tbm worksite railaxis x|z: which way the guard rail model lies at rotation 0 (a test switch)
+                        if (_params.Count > 2 && (_params[2] == "x" || _params[2] == "z"))
+                        {
+                            RoadRails.ModelAlongZ = _params[2] == "z";
+                        }
+
+                        Say("The guard rail model is taken to lie along " + (RoadRails.ModelAlongZ ? "Z" : "X") + " at rotation 0.");
+                    }
+                    else if (wverb == "rails")
+                    {
+                        // tbm worksite rails on|off: the guard rail stage for new worksite roads (parked, off by default)
+                        if (_params.Count > 2)
+                        {
+                            RoadRails.WorksiteStage = _params[2] == "on";
+                        }
+
+                        Say("The guard rail stage on new worksite roads is " + (RoadRails.WorksiteStage ? "on (parked, unfinished)." : "off (default)."));
+                    }
+                    else if (wverb == "raildrop")
+                    {
+                        // tbm worksite raildrop <blocks>: how far the paving must stand over the ground beside it for a guard rail (a test setting; the default is 3)
+                        int rd;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out rd))
+                        {
+                            RoadRails.MinDrop = Mathf.Max(0, rd);
+                        }
+
+                        Say("Guard rails go where the paving stands " + RoadRails.MinDrop + " blocks or more over the ground beside it.");
+                    }
                     else if (wverb == "cost" || wverb == "rate")
                     {
                         // tbm worksite cost <columns per unit of concrete mix, 0 = free> | rate <columns a second at tier 1> [more per tier]

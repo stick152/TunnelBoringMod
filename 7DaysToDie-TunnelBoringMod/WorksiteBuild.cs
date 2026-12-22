@@ -17,6 +17,17 @@ namespace TunnelBoringMod
         public static int ColumnsPerMix = 4;
 
         private static int asphaltType;
+        private static int railType;
+
+        private static bool IsRail(BlockValue b)
+        {
+            if (railType == 0)
+            {
+                railType = Block.GetBlockValue(RoadRails.BlockName).type;
+            }
+
+            return railType != 0 && b.type == railType;
+        }
 
         private static bool IsTerrain(BlockValue b)
         {
@@ -63,7 +74,8 @@ namespace TunnelBoringMod
 
             for (var y = here + 1; y <= here + RunwayMath.MaxCut + 2; y++)
             {
-                if (!world.GetBlock(c.X, y, c.Z).isair)
+                var over = world.GetBlock(c.X, y, c.Z);
+                if (!over.isair && !(y == here + 1 && ws.Road && IsRail(over)))
                 {
                     return false;
                 }
@@ -102,7 +114,7 @@ namespace TunnelBoringMod
             for (var y = surfaceCell + 1; y <= top; y++)
             {
                 var above = world.GetBlock(x, y, z);
-                if (above.isair || above.Block == null || IsTerrain(above))
+                if (above.isair || above.Block == null || IsTerrain(above) || IsRail(above))
                 {
                     continue;
                 }
@@ -168,6 +180,104 @@ namespace TunnelBoringMod
             return Math.Abs(target - nat) < ShoulderTolerance;
         }
 
+        /// <summary>Whether an edge column of the road wants a guard rail: the paving stands <see cref="RoadRails.MinDrop"/> blocks or more over the lowest ground beside it (not the road's own columns), measured now, after the shoulders were graded.</summary>
+        private static bool RailWantedHere(World world, Worksite ws, RunwayMath.Column c, out int level)
+        {
+            level = HereOf(ws, c);
+            var lowest = int.MaxValue;
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                for (var dz = -1; dz <= 1; dz++)
+                {
+                    if ((dx == 0 && dz == 0) || ws.StripKeys.Contains(((long)(c.X + dx) << 32) ^ (uint)(c.Z + dz)))
+                    {
+                        continue;
+                    }
+
+                    int top;
+                    var s = Runway.SurfaceOf(world, c.X + dx, c.Z + dz, out top);
+                    if (s >= 0)
+                    {
+                        lowest = Math.Min(lowest, s);
+                    }
+                }
+            }
+
+            return lowest != int.MaxValue && RoadRails.Needed(level, lowest);
+        }
+
+        /// <summary>
+        /// A fence is continuous: a column gets a rail when its own drop wants one or a column within two metres along the same edge does, so a drop that dips just under the limit for a metre does not
+        /// break the fence in two.
+        /// </summary>
+        private static bool RailWanted(World world, Worksite ws, RunwayMath.Column c, out int level)
+        {
+            level = HereOf(ws, c);
+            RailRef r;
+            if (!ws.RailIndex.TryGetValue(KeyOf(c), out r))
+            {
+                return RailWantedHere(world, ws, c, out level);
+            }
+
+            for (var j = Math.Max(0, r.K - 2); j <= Math.Min(r.List.Count - 1, r.K + 2); j++)
+            {
+                var o = r.List[j];
+                int lv;
+                if (Math.Sign(o.Across) == Math.Sign(c.Across) && Math.Abs((int)Math.Floor(o.Along) - (int)Math.Floor(c.Along)) <= 2 && RailWantedHere(world, ws, o, out lv))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>True when the edge column needs no rail, or has it.</summary>
+        public static bool RailOk(World world, Worksite ws, RunwayMath.Column c, out bool loaded)
+        {
+            loaded = world.GetChunkFromWorldPos(new Vector3i(c.X, 64, c.Z)) != null;
+            if (!loaded)
+            {
+                return false;
+            }
+
+            int level;
+            return !RailWanted(world, ws, c, out level) || IsRail(world.GetBlock(c.X, level + 1, c.Z));
+        }
+
+        private static void RailCell(World world, Worksite ws, RunwayMath.Column c, Dictionary<Vector3i, BlockChangeInfo> changes)
+        {
+            int level;
+            var rail = Block.GetBlockValue(RoadRails.BlockName);
+            if (rail.isair || !RailWanted(world, ws, c, out level))
+            {
+                return;
+            }
+
+            // the rail lies along the edge it stands on: the direction from the edge column a metre before to the one a metre after (the road's own direction where the edge has no neighbours)
+            double dx = 0, dz = 0;
+            RailRef r;
+            if (ws.RailIndex.TryGetValue(KeyOf(c), out r))
+            {
+                var a = r.K > 0 && Math.Sign(r.List[r.K - 1].Across) == Math.Sign(c.Across) ? r.List[r.K - 1] : c;
+                var b = r.K + 1 < r.List.Count && Math.Sign(r.List[r.K + 1].Across) == Math.Sign(c.Across) ? r.List[r.K + 1] : c;
+                dx = b.X - a.X;
+                dz = b.Z - a.Z;
+            }
+
+            if (Math.Abs(dx) + Math.Abs(dz) < 0.5)
+            {
+                var st = ws.Stations;
+                var i = Math.Max(0, Math.Min(st.Count - 2, (int)(c.Along / ws.RoadStep)));
+                dx = st[i + 1].X - st[i].X;
+                dz = st[i + 1].Z - st[i].Z;
+            }
+
+            rail.rotation = (byte)RoadRails.Rotation(dx, dz);
+            var cell = new Vector3i(c.X, level + 1, c.Z);
+            changes[cell] = new BlockChangeInfo(cell, rail, MarchingCubes.DensityAir);
+        }
+
         private const float ShoulderTolerance = 0.03f;   // a height this close to the batter's is graded (the densities hold about 1/128 of a block)
         private const int ScanBudget = 500;              // columns one TakeBatch call may look at (the shoulder is thousands of columns a section)
 
@@ -178,7 +288,7 @@ namespace TunnelBoringMod
         public static List<RunwayMath.Column> TakeBatch(World world, Worksite ws, WorksiteSection sec, int st, int n)
         {
             var res = new List<RunwayMath.Column>();
-            var cols = st == 2 ? sec.ShoulderCols : sec.Cols;
+            var cols = st == 3 ? sec.RailCols : st == 2 ? sec.ShoulderCols : sec.Cols;
             var guard = Math.Min(cols.Count * 2 + 2, ScanBudget);
             while (res.Count < n && guard-- > 0)
             {
@@ -186,7 +296,11 @@ namespace TunnelBoringMod
                 {
                     if (sec.Found[st] == 0 && !sec.Unloaded[st])
                     {
-                        if (st == 2)
+                        if (st == 3)
+                        {
+                            sec.RailsDone = true;
+                        }
+                        else if (st == 2)
                         {
                             sec.ShoulderDone = true;
                         }
@@ -214,7 +328,7 @@ namespace TunnelBoringMod
 
                 var c = cols[sec.Cur[st]++];
                 bool loaded;
-                var ok = st == 2 ? ShoulderOk(world, ws, c, out loaded) : st == 1 ? SurfaceOk(world, ws, c, out loaded) : LevelOk(world, ws, c, out loaded);
+                var ok = st == 3 ? RailOk(world, ws, c, out loaded) : st == 2 ? ShoulderOk(world, ws, c, out loaded) : st == 1 ? SurfaceOk(world, ws, c, out loaded) : LevelOk(world, ws, c, out loaded);
                 if (!loaded)
                 {
                     sec.Unloaded[st] = true;
@@ -248,6 +362,12 @@ namespace TunnelBoringMod
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             foreach (var c in cols)
             {
+                if (stage == 3)
+                {
+                    RailCell(world, ws, c, changes);
+                    continue;
+                }
+
                 if (stage == 2)
                 {
                     ShoulderCells(world, owner, ws, c, dirt, changes);

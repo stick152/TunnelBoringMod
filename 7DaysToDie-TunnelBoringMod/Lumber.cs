@@ -144,7 +144,57 @@ namespace TunnelBoringMod
         /// <summary>Where a drone hovers to unload: just over the crate.</summary>
         public static Vector3 BasePoint { get { return new Vector3(baseCrate.x + 0.5f, baseCrate.y + 1.6f, baseCrate.z + 0.5f); } }
 
-        /// <summary>The base crate is the storage the player is aiming at (set the way the carrier tender's crate is, again each launch).</summary>
+        private static string BasePath()
+        {
+            return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.lumberbase.txt");
+        }
+
+        private static void SaveBase()
+        {
+            try
+            {
+                System.IO.File.WriteAllText(BasePath(), baseCrate.x + "|" + baseCrate.y + "|" + baseCrate.z);
+            }
+            catch (System.Exception ex)
+            {
+                Tbm.Log.Warning("Lumber base file: " + ex.Message);
+            }
+        }
+
+        /// <summary>A save's world has loaded: the base crate the drones work from is the one that was set before (kept in the save folder), if any.</summary>
+        internal static void LoadBase()
+        {
+            hasBase = false;
+            try
+            {
+                var path = BasePath();
+                if (!System.IO.File.Exists(path))
+                {
+                    return;
+                }
+
+                var p = System.IO.File.ReadAllText(path).Trim().Split('|');
+                int x, y, z;
+                if (p.Length == 3 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y) && int.TryParse(p[2], out z))
+                {
+                    baseCrate = new Vector3i(x, y, z);
+                    hasBase = true;
+                    Tbm.Log.Out($"Lumber base crate restored at {baseCrate}");
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Tbm.Log.Warning("Lumber base file: " + ex.Message);
+            }
+        }
+
+        /// <summary>The world is closing: the base crate belongs to that save, not the next one.</summary>
+        internal static void ForgetBase()
+        {
+            hasBase = false;
+        }
+
+        /// <summary>The base crate is the storage the player is aiming at (kept in the save folder, so it is still the base after a reload).</summary>
         public static string SetBase(EntityPlayerLocal who)
         {
             if (who == null || !who.HitInfo.bHitValid)
@@ -160,6 +210,7 @@ namespace TunnelBoringMod
 
             baseCrate = pos;
             hasBase = true;
+            SaveBase();
             return null;
         }
 
@@ -183,6 +234,7 @@ namespace TunnelBoringMod
             world.SetBlockRPC(bp, Block.GetBlockValue("cntWoodWritableCrate"));
             baseCrate = bp;
             hasBase = true;
+            SaveBase();
             return "Placed a crate at " + bp + " and made it the base.";
         }
 

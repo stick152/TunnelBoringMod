@@ -477,10 +477,17 @@ namespace TunnelBoringMod
         {
             minX = minZ = maxX = maxZ = 0;
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
-            Vector3i lo, hi;
-            if (world == null || !world.GetWorldExtent(out lo, out hi) || hi.x <= lo.x || hi.z <= lo.z)
+            Vector3i lo = default(Vector3i), hi = default(Vector3i);
+            try
             {
-                return false;
+                if (world == null || !world.GetWorldExtent(out lo, out hi) || hi.x <= lo.x || hi.z <= lo.z)
+                {
+                    return false;
+                }
+            }
+            catch (System.NullReferenceException)
+            {
+                return false;   // the world is still loading (the Surveys window asks while it is being built): no box yet, nothing is clipped
             }
 
             minX = lo.x;
