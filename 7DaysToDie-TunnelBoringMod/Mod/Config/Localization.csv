@@ -86,3 +86,7 @@ tbmDiggerProgram,UI,HUD,,,Program
 tbmDiggerStorage,UI,HUD,,,Storage
 tbmShaftDiggerUnit,items,Item,,,"Shaft Digger (deployable)"
 tbmShaftDiggerUnitDesc,items,Item,,,"Deployable shaft digger (first slice): place it anywhere; it shows in the laptop list and on the map and takes a shaft program, but cannot dig yet. Tap activate for its panel; hold it for the menu with Take."
+adminTbmRadioBatteryBundle,items,Item,,,Dev: Radio and Battery Test Bundle
+adminTbmRadioBatteryBundleDesc,items,Item,,,"Two laptops with the TBM software, radios and laptop batteries of every tier, survey stations, a gyrocopter and a battery bank with car batteries."
+adminTbmAutopilotBundle,items,Item,,,Dev: Autopilot Test Bundle
+adminTbmAutopilotBundleDesc,items,Item,,,"A gyrocopter, autopilots of every tier, a laptop with a tier 6 radio and battery, gas and repair kits."

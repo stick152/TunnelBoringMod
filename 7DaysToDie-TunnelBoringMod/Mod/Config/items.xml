@@ -358,6 +358,29 @@
 					</triggered_effect>
 			</effect_group>
 		</item>
+		<!-- Developer bundles for our testing, like the game's admin armour bundles: creative menu with the dev toggle on. For an item with quality the count is its tier. -->
+		<item name="adminTbmRadioBatteryBundle">
+			<property name="Extends" value="noteTestersDelightAdmin"/>
+			<property name="CreativeMode" value="Dev"/>
+			<property name="CustomIcon" value="carBattery"/>
+			<property name="CustomIconTint" value="FF00FF"/>
+			<property name="DescriptionKey" value="adminTbmRadioBatteryBundleDesc"/>
+			<property class="Action0">
+				<property name="Create_item" value="fieldbookLaptop,fieldbookLaptop,tbmSoftware,modFbRadio,modFbRadio,modFbRadio,modFbRadio,modFbRadio,modFbRadio,modFbBattery,modFbBattery,modFbBattery,modFbBattery,modFbBattery,modFbBattery,tbmSurveyStation,tbmSurveyStation,vehicleGyrocopterPlaceable,ammoGasCan,batterybank,carBattery,carBattery,carBattery,carBattery,carBattery,carBattery"/>
+				<property name="Create_item_count" value="1,1,2,1,2,3,4,5,6,1,2,3,4,5,6,1,6,1,1000,1,6,6,6,6,6,6"/>
+			</property>
+		</item>
+		<item name="adminTbmAutopilotBundle">
+			<property name="Extends" value="noteTestersDelightAdmin"/>
+			<property name="CreativeMode" value="Dev"/>
+			<property name="CustomIcon" value="vehicleGyrocopterPlaceable"/>
+			<property name="CustomIconTint" value="FF00FF"/>
+			<property name="DescriptionKey" value="adminTbmAutopilotBundleDesc"/>
+			<property class="Action0">
+				<property name="Create_item" value="vehicleGyrocopterPlaceable,modTbmGyroAutopilot,modTbmGyroAutopilot,modTbmGyroAutopilot,modTbmGyroAutopilot,modTbmGyroAutopilot,modTbmGyroAutopilot,fieldbookLaptop,tbmSoftware,modFbRadio,modFbBattery,ammoGasCan,resourceRepairKit"/>
+				<property name="Create_item_count" value="1,1,2,3,4,5,6,1,1,6,6,5000,10"/>
+			</property>
+		</item>
 	</append>
 	<!-- Lets the gyrocopter take our own mods (the autopilot): vanilla mods are matched to an item by its tags. -->
 	<append xpath="/items/item[@name='vehicleGyrocopterPlaceable']/property[@name='Tags']/@value">,tbmGyro</append>

@@ -86,6 +86,28 @@ namespace Fieldbook
         {
             new Check
             {
+                Name = "the test bundles are Dev items in the creative menu and everything in them exists, one count each",
+                Run = () =>
+                {
+                    var shown = new List<ItemClass>();
+                    ItemClass.GetItemsAndBlocks(shown, _bShowUserHidden: true);
+                    foreach (var name in new[] { "adminTbmRadioBatteryBundle", "adminTbmAutopilotBundle" })
+                    {
+                        var cls = ItemClass.GetItemClass(name);
+                        Expect(cls != null, name + " is missing");
+                        Expect(cls.CreativeMode == EnumCreativeMode.Dev && shown.Contains(cls), name + " would not show in the creative menu with the dev toggle");
+                        var open = cls.Actions[0] as ItemActionOpenBundle;
+                        Expect(open != null, name + " has no OpenBundle action");
+                        Expect(open.CreateItem.Length == open.CreateItemCount.Length, name + ": " + open.CreateItem.Length + " items, " + open.CreateItemCount.Length + " counts");
+                        foreach (var item in open.CreateItem)
+                        {
+                            Expect(ItemClass.GetItemClass(item) != null, name + " lists an unknown item: " + item);
+                        }
+                    }
+                }
+            },
+            new Check
+            {
                 Name = "our item_modifiers patch loaded: modFbBattery is a modifier for the laptop",
                 Run = () =>
                 {
