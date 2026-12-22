@@ -90,8 +90,8 @@ namespace TunnelBoringMod
             {
                 for (var z = bz * Block; z < bz * Block + Block; z++)
                 {
-                    List<Survey.Run> runs;
-                    if (!Survey.Hazards.TryGetValue(new Vector3i(x, 0, z), out runs))
+                    ColumnRuns runs;
+                    if (!Survey.Hazards.TryGetValue(x, z, out runs))
                     {
                         continue;
                     }

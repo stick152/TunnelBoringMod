@@ -2,12 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using UnityEngine;
 
 namespace TunnelBoringMod
 {
-    public enum HazardKind { Void = 1, Structure = 2, Water = 3, Ore = 4 }
-
     /// <summary>
     /// A survey of the ground along a plan: what lies under the route that the machine should know about. Basic (tier 1) finds voids (caves and
     /// tunnels) and built structures (other tunnels, tracks, prefab basements); deep (tier 2) adds water and ore. It reads the voxels, so it only
@@ -21,14 +20,6 @@ namespace TunnelBoringMod
         public static int AvailableTier { get { return System.Math.Min(TierCap, SurveyDrone.Current.MaxTier); } set { TierCap = value; } }
         public static bool Charge = false; // a survey is paid for in items when on (tbm survey cost on); off until the cost is scaled to a flown survey
         private const int FloorY = 4;      // the bedrock layers are below this
-
-        public sealed class Run
-        {
-            public int Y0, Y1;
-            public HazardKind Kind;
-            public byte Ore;       // for ore: which (see OreNames); 0 is other or not recorded (a survey from before the kinds were kept)
-            public bool Probable;  // read by an instrument that only sees a blur (airborne magnetometer, EM): shown dimmer and named "probable"; an exact reading of the column replaces it
-        }
 
         public static readonly string[] OreNames = { "other ore", "coal", "iron", "lead", "oil", "potassium nitrate" };
         public static readonly Color32[] OreColors =
@@ -52,7 +43,7 @@ namespace TunnelBoringMod
             return p == null ? off : new Color32((byte)p[0], (byte)p[1], (byte)p[2], 255);
         }
 
-        public static readonly int[] OreCounts = new int[6]; // voxels of each kind of ore
+        public static int[] OreCounts { get { return Hazards.Ores; } } // voxels of each kind of ore
 
         /// <summary>Which ore a terrain block is, from its name (terrOreIron, terrOreStoneIronRandom, ...).</summary>
         public static byte OreOf(string blockName)
@@ -107,12 +98,12 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The map colour of a column: its strongest hazard, and for ore the colour of that ore. False when the filter leaves nothing to show in the column.</summary>
-        public static bool ColumnColor(List<Run> runs, out Color32 colour)
+        internal static bool ColumnColor(ColumnRuns runs, out Color32 colour)
         {
             var best = HazardKind.Ore;
             var rank = 0;
-            Run ore = null;
-            Run winner = null;
+            Run? ore = null;
+            Run? winner = null;
             foreach (var r in runs)
             {
                 if (!OreShown(r))
@@ -126,7 +117,7 @@ namespace TunnelBoringMod
                     ore = r;
                 }
 
-                if (k > rank || (k == rank && winner != null && winner.Probable && !r.Probable))
+                if (k > rank || (k == rank && winner != null && winner.Value.Probable && !r.Probable))
                 {
                     rank = k;
                     best = r.Kind;
@@ -140,8 +131,8 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            colour = best == HazardKind.Ore ? OreColor((int)ore.Ore) : ColorOf(best);
-            if (winner != null && winner.Probable)
+            colour = best == HazardKind.Ore ? OreColor((int)ore.Value.Ore) : ColorOf(best);
+            if (winner != null && winner.Value.Probable)
             {
                 colour = Dim(colour);
             }
@@ -152,18 +143,7 @@ namespace TunnelBoringMod
         /// <summary>Test aid: set every ore run of the survey on show to probable (or exact), keep it, and return how many there were.</summary>
         public static int MarkOre(bool probable)
         {
-            var n = 0;
-            foreach (var kv in Hazards)
-            {
-                foreach (var r in kv.Value)
-                {
-                    if (r.Kind == HazardKind.Ore)
-                    {
-                        r.Probable = probable;
-                        n++;
-                    }
-                }
-            }
+            var n = Hazards.MarkOre(probable);
 
             Version++;
             var plan = ProjectRecords.Plans.Find(p => p.Id == PlanId);
@@ -186,40 +166,6 @@ namespace TunnelBoringMod
             return Counts[(int)k] - countsAtBegin[(int)k];
         }
 
-        /// <summary>Count every kind of hazard and ore in what is held (exact: after a column is read again the running counts would be too high).</summary>
-        private static void CountAll()
-        {
-            Array.Clear(Counts, 0, Counts.Length);
-            Array.Clear(OreCounts, 0, OreCounts.Length);
-            foreach (var kv in Hazards)
-            {
-                foreach (var r in kv.Value)
-                {
-                    var n = r.Y1 - r.Y0 + 1;
-                    Counts[Math.Min((int)r.Kind, Counts.Length - 1)] += n;
-                    if (r.Kind == HazardKind.Ore)
-                    {
-                        OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] += n;
-                    }
-                }
-            }
-        }
-
-        private static void CountOre()
-        {
-            Array.Clear(OreCounts, 0, OreCounts.Length);
-            foreach (var kv in Hazards)
-            {
-                foreach (var r in kv.Value)
-                {
-                    if (r.Kind == HazardKind.Ore)
-                    {
-                        OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] += r.Y1 - r.Y0 + 1;
-                    }
-                }
-            }
-        }
-
         public static string PlanName = "";
         public static string PlanId = "";
         public static ulong Time;          // the world time the survey was read
@@ -229,8 +175,8 @@ namespace TunnelBoringMod
         public static int Tier;
         public static int Version;
         public static int Columns, Unreadable;
-        public static readonly Dictionary<Vector3i, List<Run>> Hazards = new Dictionary<Vector3i, List<Run>>(); // (x, 0, z) -> what lies in that column
-        public static readonly int[] Counts = new int[5];
+        internal static readonly SurveyStore Hazards = new SurveyStore(); // what lies in each column
+        public static int[] Counts { get { return Hazards.Kinds; } }
 
         // the lowest ground surface in each 8 x 8 cell of what was read: the route search needs it for the rock cover over the roof
         private static readonly Dictionary<long, int> GroundMin = new Dictionary<long, int>();
@@ -286,6 +232,7 @@ namespace TunnelBoringMod
         public static void Clear()
         {
             Reads.Clear();
+            chunkLists.Clear();
             Rolled.Clear();
             Caches.Clear();
             followed = ""; // the next Follow looks for the file again
@@ -300,8 +247,6 @@ namespace TunnelBoringMod
                 Tier = 0;
                 PlanName = "";
                 PlanId = "";
-                Array.Clear(Counts, 0, Counts.Length);
-                Array.Clear(OreCounts, 0, OreCounts.Length);
                 Version++;
             }
         }
@@ -568,7 +513,7 @@ namespace TunnelBoringMod
         public static void Chunks(Plan plan, int tier, out int total, out int missing)
         {
             total = missing = 0;
-            foreach (var c in ChunksOf(AreaOf(plan)))
+            foreach (var c in ChunkList(plan))
             {
                 total++;
                 if (!Covered.Has(Key(c.Key, c.Value), tier))
@@ -583,9 +528,41 @@ namespace TunnelBoringMod
             Chunks(plan, 1, out total, out missing);
         }
 
+        /// <summary>Everything that decides which ground a plan's survey covers.</summary>
+        private static string ShapeKey(Plan plan)
+        {
+            return plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius + "|" + LaneWidthNow() + (plan.IsArea ? "|" + string.Join(";", plan.Outline.ConvertAll(o => o.x + "," + o.z).ToArray()) : "");
+        }
+
+        private static readonly Dictionary<string, List<KeyValuePair<int, int>>> chunkLists = new Dictionary<string, List<KeyValuePair<int, int>>>();
+
+        /// <summary>The chunks of a plan's area, worked out once for each shape: a large area has tens of thousands, and they are asked for while a survey is on show.</summary>
+        private static List<KeyValuePair<int, int>> ChunkList(Plan plan)
+        {
+            var key = ShapeKey(plan);
+            List<KeyValuePair<int, int>> list;
+            if (!chunkLists.TryGetValue(key, out list))
+            {
+                if (chunkLists.Count >= 32)
+                {
+                    chunkLists.Clear(); // old shapes of plans being edited
+                }
+
+                list = new List<KeyValuePair<int, int>>(ChunksOf(AreaOf(plan)));
+                double x0, z0, x1, z1;
+                if (WorldBox(out x0, out z0, out x1, out z1)) // not while the world is loading: the list would not be cut at its edge
+                {
+                    chunkLists[key] = list;
+                }
+            }
+
+            return list;
+        }
+
         private sealed class Summed
         {
             public int Version, Count, Tier, Columns, Total, Deep;
+            public float At;      // when it was counted (real time)
             public double BasicFrac, DeepFrac;
             public readonly int[] Counts = new int[5];
             public readonly int[] Ore = new int[6];
@@ -605,14 +582,16 @@ namespace TunnelBoringMod
             }
 
             Follow(plan);
-            var key = plan.Id + "|" + plan.Start + "|" + plan.End + "|" + Pattern + "|" + SideLanes + "|" + plan.IsRunway + "|" + plan.SiteRadius + "|" + LaneWidthNow() + (plan.IsArea ? "|" + string.Join(";", plan.Outline.ConvertAll(o => o.x + "," + o.z).ToArray()) : "");
+            var key = ShapeKey(plan);
             Summed s;
-            if (!summed.TryGetValue(key, out s) || s.Version != Version || s.Count != Covered.Count + Reads.Count)
+            // while a survey reads, chunks arrive every frame: then it is counted again at most once a second
+            if (!summed.TryGetValue(key, out s) || s.Version != Version || s.Count != Covered.Count + Reads.Count && UnityEngine.Time.realtimeSinceStartup - s.At >= 1f)
             {
-                s = new Summed { Version = Version, Count = Covered.Count + Reads.Count };
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                s = new Summed { Version = Version, Count = Covered.Count + Reads.Count, At = UnityEngine.Time.realtimeSinceStartup };
                 var area = AreaOf(plan);
                 var min = int.MaxValue;
-                foreach (var c in ChunksOf(area))
+                foreach (var c in ChunkList(plan))
                 {
                     var t = Covered.TierOf(Key(c.Key, c.Value));
                     s.Total++;
@@ -625,25 +604,17 @@ namespace TunnelBoringMod
                     {
                         s.Columns += 256;
                         min = Math.Min(min, t);
-                        for (var x = c.Key * 16; x < c.Key * 16 + 16; x++)
+                        var block = Hazards.BlockAt(c.Key, c.Value);
+                        if (block != null)
                         {
-                            for (var z = c.Value * 16; z < c.Value * 16 + 16; z++)
+                            for (var k = 0; k < s.Counts.Length; k++)
                             {
-                                List<Run> runs;
-                                if (!Hazards.TryGetValue(new Vector3i(x, 0, z), out runs))
-                                {
-                                    continue;
-                                }
+                                s.Counts[k] += block.Kinds[k];
+                            }
 
-                                foreach (var r in runs)
-                                {
-                                    var n = r.Y1 - r.Y0 + 1;
-                                    s.Counts[Math.Min((int)r.Kind, 4)] += n;
-                                    if (r.Kind == HazardKind.Ore)
-                                    {
-                                        s.Ore[Math.Min((int)r.Ore, 5)] += n;
-                                    }
-                                }
+                            for (var k = 0; k < s.Ore.Length; k++)
+                            {
+                                s.Ore[k] += block.Ores[k];
                             }
                         }
                     }
@@ -741,6 +712,7 @@ namespace TunnelBoringMod
                 }
 
                 summed[key] = s;
+                SurveyPerf.Add(SurveyPerf.Part.Summary, clock.ElapsedTicks, true);
             }
 
             lastSummed[plan.Id] = s; // the entry for the plan as it is now (the cache may hold older ones for its earlier shapes)
@@ -906,7 +878,6 @@ namespace TunnelBoringMod
             pieces = null;
             var tier = reader.Tier;
             reader = new Reader(new List<Pending>(), tier, Instrument.Ground);
-            CountAll();
             Version++;
             var readable = Columns - Unreadable;
             var text = plan.Name + " surveyed (" + (tier >= 2 ? "deep" : "basic") + "): " + readable + " of " + Columns + " columns read"
@@ -946,13 +917,7 @@ namespace TunnelBoringMod
 
                 Covered.Remove(key);
                 forgotten++;
-                for (var x = c.Key * 16; x < c.Key * 16 + 16; x++)
-                {
-                    for (var z = c.Value * 16; z < c.Value * 16 + 16; z++)
-                    {
-                        Hazards.Remove(new Vector3i(x, 0, z));
-                    }
-                }
+                Hazards.RemoveChunk(c.Key, c.Value);
 
                 for (var gx = c.Key * 2; gx < c.Key * 2 + 2; gx++)
                 {
@@ -964,7 +929,6 @@ namespace TunnelBoringMod
             }
 
             Reads.RemoveAll(r => area.Contains(r.X + 0.5, r.Z + 0.5, 0));
-            CountAll();
             Version++;
             Save();
             return forgotten;
@@ -1021,12 +985,13 @@ namespace TunnelBoringMod
                         BlurChunk(cx, cz);
                         chunkCoarse.Clear();
                     }
+
+                    Hazards.Pack(cx, cz);
                 }
             }
 
             Reads.RemoveAll(r => r.X == (int)Math.Floor(centre.x) && r.Z == (int)Math.Floor(centre.z));
             Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Tier = tier, Time = world.worldTime });
-            CountAll();
             Version++;
             Save();
             var text = columns + " columns read within " + radius + " m" + (unloaded > 0 ? " (" + unloaded + " chunks not loaded)" : "")
@@ -1036,103 +1001,95 @@ namespace TunnelBoringMod
             return text + ".";
         }
 
-        /// <summary>Keep what has been read so far (a flight does this every minute, so a crash loses little).</summary>
+        /// <summary>Keep what has been read so far (every 30 s of a flight, so a crash loses little), with its line of timings. Skipped while the last one is still being written.</summary>
         public static void Checkpoint()
         {
-            Save();
+            if (saving == null || !saving.IsAlive)
+            {
+                Save();
+            }
+
+            SurveyPerf.Log(Hazards.Count);
         }
 
+        private static Thread saving;
+        private static volatile bool saved = true; // the last write reached the file
+
+        /// <summary>Wait for a write under way (before the file is read again, or the game closes).</summary>
+        internal static void WaitForSave()
+        {
+            if (saving != null)
+            {
+                saving.Join();
+                saving = null;
+            }
+        }
+
+        /// <summary>Copies what the survey holds and writes the file from the copy on another thread: the whole world's survey is tens of megabytes, too much to write within a frame.</summary>
         internal static void Save()
         {
             try
             {
-                var sb = new StringBuilder();
-                sb.Append("H\t").Append(PlanId).Append('\t').Append(PlanName).Append('\t').Append(Tier).Append('\t').Append(Columns).Append('\t').Append(Unreadable)
-                    .Append('\t').Append(Time).Append('\t').Append(Counts[1]).Append(',').Append(Counts[2]).Append(',').Append(Counts[3]).Append(',').Append(Counts[4]).Append('\n');
-                foreach (var kv in Hazards)
-                {
-                    sb.Append("C\t").Append(kv.Key.x).Append('\t').Append(kv.Key.z);
-                    foreach (var r in kv.Value)
-                    {
-                        sb.Append('\t').Append((int)r.Kind).Append(r.Probable ? "." + r.Ore + ".1" : (r.Kind == HazardKind.Ore && r.Ore > 0 ? "." + r.Ore : "")).Append(':').Append(r.Y0).Append('-').Append(r.Y1);
-                    }
-
-                    sb.Append('\n');
-                }
-
+                WaitForSave(); // one writer at a time, and the newest last
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var head = "H\t" + PlanId + "\t" + PlanName + "\t" + Tier + "\t" + Columns + "\t" + Unreadable + "\t" + Time + "\t" + Counts[1] + "," + Counts[2] + "," + Counts[3] + "," + Counts[4];
+                var columns = Hazards.Snapshot();
+                var tail = new List<string>();
                 foreach (var r in Reads)
                 {
-                    sb.Append("R\t").Append(r.X).Append('\t').Append(r.Z).Append('\t').Append(r.Radius).Append('\t').Append(r.Time).Append('\t').Append(r.Tier).Append('\n');
+                    tail.Add("R\t" + r.X + "\t" + r.Z + "\t" + r.Radius + "\t" + r.Time + "\t" + r.Tier);
                 }
 
                 foreach (var key in Rolled)
                 {
-                    sb.Append("T\t").Append(key).Append('\n');
+                    tail.Add("T\t" + key);
                 }
 
                 foreach (var c in Caches)
                 {
-                    sb.Append("C\t").Append(c.x).Append('\t').Append(c.y).Append('\t').Append(c.z).Append('\n');
+                    tail.Add("C\t" + c.x + "\t" + c.y + "\t" + c.z);
                 }
 
                 // the chunks read and how deep: Q <depth> <cx> <cz0>-<cz1> ...
-                foreach (var line in Covered.ToLines())
-                {
-                    sb.Append(line).Append('\n');
-                }
+                tail.AddRange(Covered.ToLines());
 
-                // the ground: G <gx> <gz0> h,h,h ... for each run of cells down a column of cells
-                var rows = new SortedDictionary<int, SortedDictionary<int, int>>();
-                foreach (var kv in GroundMin)
-                {
-                    var gx = (int)(kv.Key >> 32);
-                    var gz = (int)(kv.Key & 0xFFFFFFFFL);
-                    SortedDictionary<int, int> col;
-                    if (!rows.TryGetValue(gx, out col))
-                    {
-                        rows[gx] = col = new SortedDictionary<int, int>();
-                    }
-
-                    col[gz] = kv.Value;
-                }
-
-                foreach (var row in rows)
-                {
-                    var start = int.MinValue;
-                    var last = int.MinValue;
-                    var run = new StringBuilder();
-                    foreach (var cell in row.Value)
-                    {
-                        if (start == int.MinValue || cell.Key != last + 1)
-                        {
-                            if (run.Length > 0)
-                            {
-                                sb.Append("G\t").Append(row.Key).Append('\t').Append(start).Append('\t').Append(run).Append('\n');
-                            }
-
-                            run.Length = 0;
-                            start = cell.Key;
-                        }
-
-                        if (run.Length > 0)
-                        {
-                            run.Append(',');
-                        }
-
-                        run.Append(cell.Value);
-                        last = cell.Key;
-                    }
-
-                    if (run.Length > 0)
-                    {
-                        sb.Append("G\t").Append(row.Key).Append('\t').Append(start).Append('\t').Append(run).Append('\n');
-                    }
-                }
-
+                var ground = new KeyValuePair<long, int>[GroundMin.Count];
+                ((ICollection<KeyValuePair<long, int>>)GroundMin).CopyTo(ground, 0);
                 var path = WorldFile();
-                File.WriteAllText(path + ".tmp", sb.ToString(), Encoding.UTF8); // whole or not at all: this file holds every survey of the world
-                File.Copy(path + ".tmp", path, true);
+                SurveyPerf.Copy(clock);
+                saved = false;
+                saving = new Thread(() => Write(path, head, columns, tail, ground)) { Name = "TbmSurveySave" };
+                saving.Start();
+            }
+            catch (Exception e)
+            {
+                Tbm.Log.Warning($"Survey not saved: {e.Message}");
+            }
+        }
+
+        private static void Write(string path, string head, SurveyStore columns, List<string> tail, KeyValuePair<long, int>[] ground)
+        {
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using (var w = new StreamWriter(path + ".tmp", false, Encoding.UTF8, 65536))
+                {
+                    w.Write(head);
+                    w.Write('\n');
+                    columns.WriteColumns(w);
+                    foreach (var line in tail)
+                    {
+                        w.Write(line);
+                        w.Write('\n');
+                    }
+
+                    SurveyStore.WriteGround(w, ground);
+                }
+
+                File.Copy(path + ".tmp", path, true); // whole or not at all: this file holds every survey of the world
                 File.Delete(path + ".tmp");
+                saved = true;
+                SurveyPerf.LastWriteMs = (int)clock.ElapsedMilliseconds;
             }
             catch (Exception e)
             {
@@ -1161,7 +1118,7 @@ namespace TunnelBoringMod
         private static void LoadFile(string path)
         {
             var fileTier = 1;
-            foreach (var line in File.ReadAllLines(path, Encoding.UTF8))
+            foreach (var line in File.ReadLines(path, Encoding.UTF8))
             {
                 var f = line.Split('\t');
                 if (f[0] == "H" && f.Length >= 8)
@@ -1213,16 +1170,7 @@ namespace TunnelBoringMod
                 }
                 else if (f[0] == "C" && f.Length >= 4)
                 {
-                    var runs = new List<Run>();
-                    for (var i = 3; i < f.Length; i++)
-                    {
-                        var kind = f[i].Split(':');
-                        var span = kind[1].Split('-');
-                        var kindParts = kind[0].Split('.');
-                        runs.Add(new Run { Kind = (HazardKind)int.Parse(kindParts[0]), Ore = kindParts.Length > 1 ? byte.Parse(kindParts[1]) : (byte)0, Probable = kindParts.Length > 2 && kindParts[2] == "1", Y0 = int.Parse(span[0]), Y1 = int.Parse(span[1]) });
-                    }
-
-                    Hazards[new Vector3i(int.Parse(f[1]), 0, int.Parse(f[2]))] = runs;
+                    Hazards.ReadColumnLine(f);
                 }
             }
         }
@@ -1239,6 +1187,7 @@ namespace TunnelBoringMod
             followed = Loaded;
             try
             {
+                WaitForSave();
                 var world = WorldFile();
                 if (File.Exists(world))
                 {
@@ -1266,12 +1215,12 @@ namespace TunnelBoringMod
                     }
                 }
 
-                CountAll();
                 Version++;
                 if (merged.Count > 0)
                 {
                     Save();
-                    if (File.Exists(world) && new FileInfo(world).Length > 0)
+                    WaitForSave();
+                    if (saved && File.Exists(world) && new FileInfo(world).Length > 0)
                     {
                         foreach (var path in merged)
                         {
@@ -1363,32 +1312,36 @@ namespace TunnelBoringMod
                         {
                             for (var z = cz * 16 + oz; z < cz * 16 + oz + 8; z++)
                             {
-                                var column = new Vector3i(x, 0, z);
-                                List<Run> have;
-                                if (Hazards.TryGetValue(column, out have))
+                                ColumnRuns have;
+                                var n = 0;
+                                var exact = false;
+                                if (Hazards.TryGetValue(x, z, out have))
                                 {
-                                    if (have.Exists(r => r.Kind == kind && r.Ore == ore && !r.Probable))
+                                    foreach (var r in have)
                                     {
-                                        continue; // read exactly here already
-                                    }
+                                        if (r.Kind == kind && r.Ore == ore)
+                                        {
+                                            if (!r.Probable)
+                                            {
+                                                exact = true; // read exactly here already
+                                            }
+                                            else
+                                            {
+                                                continue; // the new blur replaces the old
+                                            }
+                                        }
 
-                                    foreach (var oldBlur in have.FindAll(r => r.Kind == kind && r.Ore == ore && r.Probable))
-                                    {
-                                        AddCount(oldBlur, -1); // the new blur replaces the old
-                                        have.Remove(oldBlur);
+                                        blurred[n++] = r;
                                     }
                                 }
-                                else
+
+                                if (exact)
                                 {
-                                    Hazards[column] = have = new List<Run>();
+                                    continue;
                                 }
 
-                                have.Add(new Run { Y0 = y0, Y1 = y1, Kind = kind, Ore = ore, Probable = true });
-                                Counts[(int)kind] += y1 - y0 + 1;
-                                if (kind == HazardKind.Ore)
-                                {
-                                    OreCounts[Math.Min((int)ore, OreCounts.Length - 1)] += y1 - y0 + 1;
-                                }
+                                blurred[n++] = new Run { Y0 = y0, Y1 = y1, Kind = kind, Ore = ore, Probable = true };
+                                Hazards.Set(x, z, blurred, n);
                             }
                         }
                     }
@@ -1396,10 +1349,13 @@ namespace TunnelBoringMod
             }
         }
 
+        // room to build a column in before it is stored (main thread only), so that reading makes no garbage
+        private static readonly Run[] blurred = new Run[1024], fresh = new Run[1024];
+
         private static void ReadColumn(World world, int x, int z, int tier, Instrument instruments)
         {
-            List<Run> old;
-            Hazards.TryGetValue(new Vector3i(x, 0, z), out old); // replaced below, except what these instruments cannot see
+            ColumnRuns old;
+            var had = Hazards.TryGetValue(x, z, out old); // replaced below, except what these instruments cannot see
 
             var top = (int)world.GetHeightAt(x + 0.5f, z + 0.5f);
             var gk = GroundKey(x >> 3, z >> 3);
@@ -1409,10 +1365,10 @@ namespace TunnelBoringMod
                 GroundMin[gk] = top;
             }
 
-            List<Run> runs = null;
+            var count = 0;
             List<Run> coarse = null;
-            Run open = null;
-            Run openCoarse = null;
+            var open = false;       // the last run of fresh can be carried on
+            var openCoarse = false; // and of coarse
             for (var y = FloorY; y <= top; y++)
             {
                 var p = new Vector3i(x, y, z);
@@ -1462,20 +1418,22 @@ namespace TunnelBoringMod
 
                 if (seen == 2)
                 {
-                    open = null;
-                    if (openCoarse != null && openCoarse.Kind == kind && openCoarse.Ore == ore && openCoarse.Y1 == y - 1)
+                    open = false;
+                    if (openCoarse && coarse[coarse.Count - 1].Kind == kind && coarse[coarse.Count - 1].Ore == ore && coarse[coarse.Count - 1].Y1 == y - 1)
                     {
-                        openCoarse.Y1 = y;
+                        var run = coarse[coarse.Count - 1];
+                        run.Y1 = y;
+                        coarse[coarse.Count - 1] = run;
                     }
                     else
                     {
-                        openCoarse = new Run { Y0 = y, Y1 = y, Kind = kind, Ore = ore };
                         if (coarse == null)
                         {
                             coarse = new List<Run>();
                         }
 
-                        coarse.Add(openCoarse);
+                        coarse.Add(new Run { Y0 = y, Y1 = y, Kind = kind, Ore = ore });
+                        openCoarse = true;
                     }
 
                     continue;
@@ -1483,90 +1441,50 @@ namespace TunnelBoringMod
 
                 if (seen == 0)
                 {
-                    open = null;
-                    openCoarse = null;
+                    open = false;
+                    openCoarse = false;
                     continue;
                 }
 
-                openCoarse = null;
-                if (open != null && open.Kind == kind && open.Ore == ore && open.Y1 == y - 1)
+                openCoarse = false;
+                if (open && fresh[count - 1].Kind == kind && fresh[count - 1].Ore == ore && fresh[count - 1].Y1 == y - 1)
                 {
-                    open.Y1 = y;
+                    fresh[count - 1].Y1 = y;
                 }
                 else
                 {
-                    open = new Run { Y0 = y, Y1 = y, Kind = kind, Ore = ore };
-                    if (runs == null)
-                    {
-                        runs = new List<Run>();
-                    }
-
-                    runs.Add(open);
-                }
-
-                Counts[(int)kind]++;
-                if (kind == HazardKind.Ore)
-                {
-                    OreCounts[ore]++;
+                    fresh[count++] = new Run { Y0 = y, Y1 = y, Kind = kind, Ore = ore };
+                    open = true;
                 }
             }
 
-            // what the column held before: all of it leaves the count, and what these instruments cannot see comes back
-            var column = new Vector3i(x, 0, z);
-            if (old != null)
+            // what the column held before: what these instruments cannot see comes back
+            if (had)
             {
-                foreach (var r in old)
+                var read = count;
+                count = Keep(old, fresh, read, top, instruments);
+                if (count > read)
                 {
-                    AddCount(r, -1);
-                }
-
-                foreach (var r in KeptFrom(old, runs, top, instruments))
-                {
-                    AddCount(r, 1);
-                    if (runs == null)
-                    {
-                        runs = new List<Run>();
-                    }
-
-                    runs.Add(r);
-                }
-
-                if (runs != null)
-                {
-                    runs.Sort((m, n) => m.Y0.CompareTo(n.Y0));
+                    Array.Sort(fresh, 0, count, ByDepth);
                 }
             }
 
-            if (runs != null)
-            {
-                Hazards[column] = runs;
-            }
-            else
-            {
-                Hazards.Remove(column);
-            }
+            Hazards.Set(x, z, fresh, count);
 
             if (coarse != null)
             {
-                chunkCoarse[column] = coarse;
+                chunkCoarse[new Vector3i(x, 0, z)] = coarse;
             }
         }
 
-        private static void AddCount(Run r, int sign)
-        {
-            var n = sign * (r.Y1 - r.Y0 + 1);
-            Counts[(int)r.Kind] += n;
-            if (r.Kind == HazardKind.Ore)
-            {
-                OreCounts[Math.Min((int)r.Ore, OreCounts.Length - 1)] += n;
-            }
-        }
+        private static readonly IComparer<Run> ByDepth = Comparer<Run>.Create((m, n) => m.Y0.CompareTo(n.Y0));
 
         /// <summary>What an earlier reading of a column holds that a new reading with these instruments cannot replace: a station's exact voids and ore under a drone's pass, the deep part of
         /// a void under a GPR, an aerial blur of what the new set does not see at all. What the new set can see is replaced by what it read.</summary>
-        private static List<Run> KeptFrom(List<Run> old, List<Run> fresh, int top, Instrument instruments)
+        /// <returns>The count of <paramref name="into"/> with what is kept added after its first <paramref name="read"/>.</returns>
+        private static int Keep(ColumnRuns old, Run[] into, int read, int top, Instrument instruments)
         {
-            var kept = new List<Run>();
+            var count = read;
             var seismic = (instruments & Instrument.Seismic) != 0;
             var gpr = (instruments & Instrument.Gpr) != 0;
             foreach (var r in old)
@@ -1578,9 +1496,15 @@ namespace TunnelBoringMod
 
                 if (r.Probable)
                 {
-                    if (fresh == null || !fresh.Exists(f => f.Kind == r.Kind && f.Ore == r.Ore))
+                    var again = false;
+                    for (var i = 0; i < read; i++)
                     {
-                        kept.Add(r); // a blur: replaced only by BlurChunk, or by an exact reading of the same
+                        again |= into[i].Kind == r.Kind && into[i].Ore == r.Ore;
+                    }
+
+                    if (!again)
+                    {
+                        into[count++] = r; // a blur: replaced only by BlurChunk, or by an exact reading of the same
                     }
 
                     continue;
@@ -1591,7 +1515,7 @@ namespace TunnelBoringMod
                     var y1 = Math.Min(r.Y1, top - GprDepth - 1); // the shallow part is read again, the deep part stays
                     if (y1 >= r.Y0)
                     {
-                        kept.Add(new Run { Y0 = r.Y0, Y1 = y1, Kind = r.Kind, Ore = r.Ore });
+                        into[count++] = new Run { Y0 = r.Y0, Y1 = y1, Kind = r.Kind, Ore = r.Ore };
                     }
 
                     continue;
@@ -1599,11 +1523,11 @@ namespace TunnelBoringMod
 
                 if (r.Kind == HazardKind.Ore || r.Kind == HazardKind.Void || r.Kind == HazardKind.Water)
                 {
-                    kept.Add(r);
+                    into[count++] = r;
                 }
             }
 
-            return kept;
+            return count;
         }
 
         /// <summary>True when the survey found a structure or water at the surface of the 8 x 8 block that holds this column (from a little below the ground to a few blocks above it): a road must go round it.</summary>
@@ -1613,8 +1537,8 @@ namespace TunnelBoringMod
             {
                 for (var dz = 0; dz < 8; dz += 4)
                 {
-                    List<Run> runs;
-                    if (!Hazards.TryGetValue(new Vector3i((x & ~7) + dx, 0, (z & ~7) + dz), out runs))
+                    ColumnRuns runs;
+                    if (!Hazards.TryGetValue((x & ~7) + dx, (z & ~7) + dz, out runs))
                     {
                         continue;
                     }
@@ -1635,8 +1559,8 @@ namespace TunnelBoringMod
         /// <summary>What a column holds, as text for the cursor line, or null.</summary>
         public static string Describe(int x, int z)
         {
-            List<Run> runs;
-            if (!Hazards.TryGetValue(new Vector3i(x, 0, z), out runs))
+            ColumnRuns runs;
+            if (!Hazards.TryGetValue(x, z, out runs))
             {
                 return null;
             }
@@ -1679,7 +1603,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The strongest hazard in a column (a structure beats water beats a void beats ore), for the plan view.</summary>
-        public static HazardKind Strongest(List<Run> runs)
+        internal static HazardKind Strongest(ColumnRuns runs)
         {
             var best = HazardKind.Ore;
             var rank = 0;
@@ -1711,8 +1635,8 @@ namespace TunnelBoringMod
                 {
                     for (var dz = -1; dz <= 1; dz++)
                     {
-                        List<Run> runs;
-                        if (!Hazards.TryGetValue(new Vector3i(c.x + dx, 0, c.z + dz), out runs))
+                        ColumnRuns runs;
+                        if (!Hazards.TryGetValue(c.x + dx, c.z + dz, out runs))
                         {
                             continue;
                         }
@@ -1741,8 +1665,8 @@ namespace TunnelBoringMod
                 {
                     for (var dz = -1; dz <= 1; dz++)
                     {
-                        List<Run> runs;
-                        if (!Hazards.TryGetValue(new Vector3i(c.x + dx, 0, c.z + dz), out runs))
+                        ColumnRuns runs;
+                        if (!Hazards.TryGetValue(c.x + dx, c.z + dz, out runs))
                         {
                             continue;
                         }
@@ -1782,8 +1706,8 @@ namespace TunnelBoringMod
                 {
                     for (var dz = -halfWidth; dz <= halfWidth; dz++)
                     {
-                        List<Run> runs;
-                        if (!Hazards.TryGetValue(new Vector3i(c.x + dx, 0, c.z + dz), out runs))
+                        ColumnRuns runs;
+                        if (!Hazards.TryGetValue(c.x + dx, c.z + dz, out runs))
                         {
                             continue;
                         }

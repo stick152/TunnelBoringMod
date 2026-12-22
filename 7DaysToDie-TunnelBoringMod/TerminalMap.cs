@@ -666,6 +666,13 @@ namespace TunnelBoringMod
 
         public void Update()
         {
+            var from = Stopwatch.GetTimestamp();
+            UpdateMap();
+            SurveyPerf.Add(SurveyPerf.Part.Map, from);
+        }
+
+        private void UpdateMap()
+        {
             if (view == null)
             {
                 return;
@@ -2464,6 +2471,7 @@ namespace TunnelBoringMod
             }
 
             Grid(ox, oz);
+            SurveyPerf.Add(SurveyPerf.Part.Ground, watch.ElapsedTicks, true);
             if (basePixels == null)
             {
                 basePixels = new Color32[pixels.Length];
@@ -2489,12 +2497,14 @@ namespace TunnelBoringMod
                 return;
             }
 
+            var from = Stopwatch.GetTimestamp();
             var world = GameManager.Instance.World;
             var me = world != null ? world.GetPrimaryPlayer() : null;
             Array.Copy(basePixels, pixels, pixels.Length);
             Marks(world, me, cx - W * scale / 2f, cz - H * scale / 2f);
             tex.SetPixels32(pixels);
             tex.Apply(false);
+            SurveyPerf.Add(SurveyPerf.Part.Overlay, from);
         }
 
         /// <summary>A line between two world points, drawn a pixel (or r more) thick.</summary>
@@ -2646,48 +2656,94 @@ namespace TunnelBoringMod
             }
         }
 
-        private struct Dotted
-        {
-            public int X, Z;
-            public Color32 Colour;
-        }
+        // the survey's dots on their own layer (alpha 0: nothing), so that only the chunks read since the last time are drawn again
+        private Color32[] dots;
+        private string dotsView;
+        private int dotsSerial;
 
-        private readonly List<Dotted> hazardDots = new List<Dotted>();
-        private int hazardKey = -1;
-
-        /// <summary>The survey's under-ground dots (as on the game map): a dot on each column that holds something, in the colour of its strongest hazard, and of the ore the filter leaves on. Rebuilt only when the survey or the filter changed.</summary>
+        /// <summary>
+        /// The survey's under-ground dots (as on the game map): each column that holds something, in the colour of its strongest hazard, and of the ore the filter leaves on. Read from
+        /// the store for the chunks in view only; zoomed out, one column stands for each pixel's square (the first in it that holds something). The layer is kept while the view and the
+        /// survey stay as they are, and takes only what a flight has read since.
+        /// </summary>
         private void SurveyDots(float ox, float oz)
         {
-            var key = (Survey.Version * 31 + Survey.Hazards.Count * 7 + Survey.OreFilter) * 4 + FieldbookCore.Palette.Mode; // the colour blind palette changes the dot colours
-            if (key != hazardKey)
+            var view = ox + "|" + oz + "|" + scale + "|" + Survey.OreFilter + "|" + Survey.Version + "|" + FieldbookCore.Palette.Mode;
+            if (dots == null || dots.Length != pixels.Length)
             {
-                hazardKey = key;
-                hazardDots.Clear();
-                foreach (var kv in Survey.Hazards)
-                {
-                    Color32 hc;
-                    if (Survey.ColumnColor(kv.Value, out hc))
-                    {
-                        hc.a = 255;
-                        hazardDots.Add(new Dotted { X = kv.Key.x, Z = kv.Key.z, Colour = hc });
-                    }
-                }
+                dots = new Color32[pixels.Length];
+                dotsView = null;
             }
 
-            // each column is filled as the exact block square it covers (at least one pixel), so neighbours tile with no gaps at any zoom
-            float x1 = ox + W * scale + 2f, z1 = oz + H * scale + 2f;
-            foreach (var d in hazardDots)
+            if (view != dotsView)
             {
-                if (d.X >= ox - 2f && d.X <= x1 && d.Z >= oz - 2f && d.Z <= z1)
+                dotsView = view;
+                dotsSerial = 0;
+                Array.Clear(dots, 0, dots.Length);
+            }
+
+            if (dotsSerial != Survey.Hazards.Serial)
+            {
+                var step = Mathf.Clamp(Mathf.FloorToInt(scale), 1, 16);
+                float x1 = ox + W * scale + 2f, z1 = oz + H * scale + 2f;
+                foreach (var block in Survey.Hazards.Blocks)
                 {
-                    int ax = Mathf.FloorToInt((d.X - ox) / scale), bx = Mathf.Max(ax + 1, Mathf.FloorToInt((d.X + 1 - ox) / scale));
-                    int az = Mathf.FloorToInt((d.Z - oz) / scale), bz = Mathf.Max(az + 1, Mathf.FloorToInt((d.Z + 1 - oz) / scale));
-                    for (var pz = Mathf.Max(az, 0); pz < bz && pz < H; pz++)
+                    int left = block.Cx * 16, top = block.Cz * 16;
+                    if (block.Changed <= dotsSerial || left + 16 < ox - 2f || left > x1 || top + 16 < oz - 2f || top > z1)
                     {
-                        for (var px = Mathf.Max(ax, 0); px < bx && px < W; px++)
+                        continue;
+                    }
+
+                    for (var bx = 0; bx < 16; bx += step)
+                    {
+                        for (var bz = 0; bz < 16; bz += step)
                         {
-                            pixels[pz * W + px] = d.Colour;
+                            Dots(block, bx, bz, step, ox, oz);
                         }
+                    }
+                }
+
+                dotsSerial = Survey.Hazards.Serial;
+            }
+
+            for (var i = 0; i < dots.Length; i++)
+            {
+                if (dots[i].a != 0)
+                {
+                    pixels[i] = dots[i];
+                }
+            }
+        }
+
+        private void Dots(SurveyStore.Block block, int bx, int bz, int step, float ox, float oz)
+        {
+            for (var x = bx; x < Mathf.Min(16, bx + step); x++)
+            {
+                for (var z = bz; z < Mathf.Min(16, bz + step); z++)
+                {
+                    var runs = block.Column(x * 16 + z);
+                    Color32 hc;
+                    if (runs.Count == 0 || !Survey.ColumnColor(runs, out hc))
+                    {
+                        continue;
+                    }
+
+                    hc.a = 255;
+                    // the exact block square it covers (at least one pixel), so neighbours tile with no gaps at any zoom
+                    int wx = block.Cx * 16 + x, wz = block.Cz * 16 + z;
+                    int ax = Mathf.FloorToInt((wx - ox) / scale), ex = Mathf.Max(ax + 1, Mathf.FloorToInt((wx + step - ox) / scale));
+                    int az = Mathf.FloorToInt((wz - oz) / scale), ez = Mathf.Max(az + 1, Mathf.FloorToInt((wz + step - oz) / scale));
+                    for (var pz = Mathf.Max(az, 0); pz < ez && pz < H; pz++)
+                    {
+                        for (var px = Mathf.Max(ax, 0); px < ex && px < W; px++)
+                        {
+                            dots[pz * W + px] = hc;
+                        }
+                    }
+
+                    if (step > 1)
+                    {
+                        return;
                     }
                 }
             }

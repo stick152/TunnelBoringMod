@@ -450,8 +450,8 @@ namespace TunnelBoringMod
                     var tint = new Color32((byte)(hc.r * 0.8f), (byte)(hc.g * 0.8f), (byte)(hc.b * 0.8f), 255);
                     for (var c = 0; c <= len; c++)
                     {
-                        List<Survey.Run> runs;
-                        if (!has[c] || !Survey.Hazards.TryGetValue(new Vector3i(cellX[c], 0, cellZ[c]), out runs))
+                        ColumnRuns runs;
+                        if (!has[c] || !Survey.Hazards.TryGetValue(cellX[c], cellZ[c], out runs))
                         {
                             continue;
                         }

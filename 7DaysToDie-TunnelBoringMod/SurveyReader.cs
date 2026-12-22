@@ -101,6 +101,8 @@ namespace TunnelBoringMod
 
                     scan++;
                 }
+
+                SurveyPerf.Add(SurveyPerf.Part.Read, clock.ElapsedTicks, true);
             }
 
             private bool ReadChunk(World world, Pending c)
@@ -135,6 +137,8 @@ namespace TunnelBoringMod
                 {
                     Covered.Set(Key(c.Cx, c.Cz), Tier);
                 }
+
+                Hazards.Pack(c.Cx, c.Cz);
 
                 return true;
             }

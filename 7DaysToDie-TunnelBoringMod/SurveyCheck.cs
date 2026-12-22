@@ -10,14 +10,18 @@ namespace TunnelBoringMod
         {
             long sum = 0;
             long runs = 0;
-            foreach (var kv in Survey.Hazards)
+            foreach (var b in Survey.Hazards.Blocks)
             {
-                foreach (var r in kv.Value)
+                for (var i = 0; i < 256; i++)
                 {
-                    runs++;
-                    unchecked
+                    long x = b.Cx * 16 + (i >> 4), z = b.Cz * 16 + (i & 15);
+                    foreach (var r in b.Column(i))
                     {
-                        sum += (kv.Key.x * 73856093L) ^ (kv.Key.z * 19349663L) ^ (r.Y0 * 83492791L) ^ (r.Y1 * 2654435761L) ^ ((int)r.Kind * 97L) ^ (r.Ore * 31L) ^ (r.Probable ? 7L : 0L);
+                        runs++;
+                        unchecked
+                        {
+                            sum += (x * 73856093L) ^ (z * 19349663L) ^ (r.Y0 * 83492791L) ^ (r.Y1 * 2654435761L) ^ ((int)r.Kind * 97L) ^ (r.Ore * 31L) ^ (r.Probable ? 7L : 0L);
+                        }
                     }
                 }
             }

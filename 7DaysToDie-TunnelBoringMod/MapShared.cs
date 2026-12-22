@@ -131,6 +131,14 @@ namespace TunnelBoringMod
         /// <summary>The survey's card: what was read, how old it is, and the count of each hazard and ore (an ore the filter leaves out is greyed).</summary>
         public static string SurveyCardText()
         {
+            var from = System.Diagnostics.Stopwatch.GetTimestamp();
+            var text = CardText();
+            SurveyPerf.Add(SurveyPerf.Part.Card, from);
+            return text;
+        }
+
+        private static string CardText()
+        {
             if (!Survey.Has)
             {
                 return "";
