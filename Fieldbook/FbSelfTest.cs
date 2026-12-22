@@ -86,6 +86,34 @@ namespace Fieldbook
         {
             new Check
             {
+                Name = "Max Skill Tree sets every attribute, perk, book and crafting skill to its maximum",
+                Run = () =>
+                {
+                    var cls = ItemClass.GetItemClass("adminTbmAllSkillsBook");
+                    Expect(cls != null, "adminTbmAllSkillsBook is missing");
+                    var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var group in cls.Effects.EffectGroups)
+                    {
+                        foreach (var effect in group.GetTriggeredEffects(MinEventTypes.onSelfPrimaryActionEnd))
+                        {
+                            var level = effect as MinEventActionSetProgressionLevel;
+                            Expect(level != null && level.level == -1, "an effect is not SetProgressionLevel to the maximum");
+                            Expect(Progression.ProgressionClasses.ContainsKey(level.progressionName), "unknown progression: " + level.progressionName);
+                            set.Add(level.progressionName);
+                        }
+                    }
+
+                    foreach (var p in Progression.ProgressionClasses.Values)
+                    {
+                        if (p.IsAttribute && p.MaxLevel > 0 || p.IsPerk || p.IsBook || p.IsCrafting)
+                        {
+                            Expect(set.Contains(p.Name), "not set by the item: " + p.Name);
+                        }
+                    }
+                }
+            },
+            new Check
+            {
                 Name = "the test bundles are Dev items in the creative menu and everything in them exists, one count each",
                 Run = () =>
                 {
