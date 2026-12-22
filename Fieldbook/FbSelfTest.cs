@@ -209,7 +209,32 @@ namespace Fieldbook
                     Near(each, Left(bank, 2), 1f, "third bank battery untouched");
                 }
             },
+            new Check
+            {
+                Name = "wild oak and pine have their growth chain; the largest sizes and the placeholder helpers have none",
+                Run = () =>
+                {
+                    Expect(NextPlant("treeOakSml01") == "treeOakMed01", "small oak grows to medium");
+                    Expect(NextPlant("treeMountainPine27m") == "treeMountainPine41m", "27 m mountain pine grows to 41 m");
+                    Expect(NextPlant("treeWinterPine19m") == "treeWinterPine28m", "19 m winter pine grows to 28 m");
+                    foreach (var name in new[] { "treeOakLrg01", "treeMountainPine41m", "treeWinterPine28m", "treeSmallRandomHelper", "treeMediumRandomHelper", "treeLargeRandomHelper" })
+                    {
+                        Expect(NextPlant(name) == null, name + " must not grow, but has Next " + NextPlant(name));
+                    }
+
+                    Expect(Block.GetBlockByName("treeOakSml01").IsRandomlyTick, "a wild oak is ticked");
+                }
+            },
         };
+
+        private static string NextPlant(string block)
+        {
+            var b = Block.GetBlockByName(block);
+            Expect(b != null, "block " + block + " is not loaded");
+            return b.Properties.Classes.ContainsKey("PlantGrowing") && b.Properties.Classes["PlantGrowing"].Values.ContainsKey("Next")
+                ? b.Properties.Classes["PlantGrowing"].Values["Next"]
+                : null;
+        }
 
         private static bool started;
 

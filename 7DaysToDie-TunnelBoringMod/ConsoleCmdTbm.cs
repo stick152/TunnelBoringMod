@@ -489,6 +489,26 @@ namespace TunnelBoringMod
 
                     break;
                 }
+                case "trees":
+                {
+                    // tbm trees grow [radius]: each wild tree near you grows a stage now (a test aid: the real rate is 7 game days)
+                    var tworld = GameManager.Instance.World;
+                    var tplayer = tworld != null ? tworld.GetPrimaryPlayer() : null;
+                    if (tplayer == null || tworld.IsRemote() || _params.Count < 2 || _params[1].ToLowerInvariant() != "grow")
+                    {
+                        Say("Usage: tbm trees grow [radius m] (in your own or a hosted game)");
+                        break;
+                    }
+
+                    int tradius;
+                    if (_params.Count < 3 || !int.TryParse(_params[2], out tradius))
+                    {
+                        tradius = 15;
+                    }
+
+                    Say(WildTrees.GrowNear(tworld, tplayer.GetBlockPosition(), Mathf.Clamp(tradius, 1, 60)));
+                    break;
+                }
                 case "lumber":
                 {
                     var logger = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;

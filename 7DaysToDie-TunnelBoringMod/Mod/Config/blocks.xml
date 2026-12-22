@@ -76,4 +76,59 @@
 			<property name="SortOrder2" value="0904"/>
 		</block>
 	</append>
+
+	<!-- Wild oak, mountain pine and winter pine grow (see WildTrees.cs, which holds the headroom rule). GrowthRate is in real minutes of game running:
+		 420 is 7 game days at 60-minute days. IsRandom stays at its default (true): with false a failed ground or light check deletes the tree. -->
+	<append xpath="/blocks/block[@name='treeOakSml01']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeOakMed01"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeOakMed01']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeOakLrg01"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeOakMed02']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeOakLrg01"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeMountainPine12m']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeMountainPine19m"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeMountainPine19m']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeMountainPine27m"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeMountainPine27m']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeMountainPine41m"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeWinterPine13m']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeWinterPine19m"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<append xpath="/blocks/block[@name='treeWinterPine19m']">
+		<property class="PlantGrowing">
+			<property name="Next" value="treeWinterPine28m"/>
+			<property name="GrowthRate" value="420"/>
+		</property>
+	</append>
+	<!-- The placeholder helpers extend wild oaks; keep them from inheriting the growth. -->
+	<setattribute xpath="/blocks/block[@name='treeSmallRandomHelper']/property[@name='Extends']" name="param1">PlantGrowing</setattribute>
+	<setattribute xpath="/blocks/block[@name='treeMediumRandomHelper']/property[@name='Extends']" name="param1">PlantGrowing</setattribute>
+	<setattribute xpath="/blocks/block[@name='treeLargeRandomHelper']/property[@name='Extends']" name="param1">MultiBlockDim,PlantGrowing</setattribute>
 </configs>

@@ -54,8 +54,15 @@ Read from `blocks.xml`, `materials.xml`, `biomes.xml`, `BlockPlantGrowing.cs`, `
 ### Tree growth
 - Three families grow when planted: oak (1m, 8m, 16m, 27m, 41m), mountain pine (1m, 12m, 19m, 27m, 41m), winter pine (1m, 6m, 13m, 19m, 28m). `GrowthRate` 63 (minutes per stage).
 - Ground: the next stage's `FertileLevel` must be met: 1 up to the third size, 3 for the fourth, 5 for the last. Forest ground and dirt are 5; `Mrubble` (destroyed stone and grass) and sand are 1, so there oak stops at 16m and mountain pine at 19m.
-- Wild trees of the same families (`treeOak*`, `treeMountainPine*`, `treeWinterPine*`, juniper, fir, ever-greens) have no `Next`: they never grow. Dead, burnt and maple trees have no chain at all.
-- Possible: XML `Next` on the wild blocks, mapped to the next planted size. Care: the planted final stages and the `*RandomHelper` blocks extend wild blocks and would inherit it. Not verified: whether decorator-placed trees ever get a growth tick (the schedule starts in `OnBlockAdded`, else from a random tick). Effect to weigh: every wild forest slowly becomes full size.
+- In vanilla, wild trees of the same families (`treeOak*`, `treeMountainPine*`, `treeWinterPine*`, juniper, fir, ever-greens) have no `Next`: they never grow. Dead, burnt and maple trees have no chain at all.
+- **Wild growth: built and play-tested 2026-12-22.** `Mod/Config/blocks.xml` gives wild oak, mountain pine and winter pine a `PlantGrowing` class; `WildTrees.cs` holds the headroom rule. Self-test checks the chains loaded (9/9 passed); the user play-tested it.
+  - Chains: oak `Sml01` > `Med01` > `Lrg01` (and `Med02` > `Lrg01`); mountain pine 12m > 19m > 27m > 41m; winter pine 13m > 19m > 28m. Juniper, fir, 31m, 48m and ever-greens do not grow.
+  - `GrowthRate` 420 real minutes: 7 game days at 60-minute days, spread about 3.5 to 10.5 days per tree, times the Crop Growth setting. `IsRandom` stays true: with false, a failed ground or light check deletes the tree.
+  - Headroom: a taller trunk overwrites any non-terrain block (`MultiBlockArray.AddChilds`), so a wild tree grows only if every cell it adds is air; otherwise it waits and tries a stage later. Planted trees keep the game's behaviour (they do overwrite).
+  - `World-placed` trees are ticked because `Chunk` rebuilds its ticked-block list on load, so existing forests and POI trees grow too. The three tree placeholder helpers are kept from inheriting the growth.
+  - Test aid: `tbm trees grow [radius]` grows nearby wild trees one stage at once.
+  - Unchecked: save size (scheduled ticks mark their chunks modified).
+- **Planted tree timing (from code):** 63 real minutes of game running per stage at the default Crop Growth setting, about 4 h 12 min from sapling to full size. Overdue stages catch up when a chunk reloads.
 - Vanilla quirk: `treePlantedWinterPine1m` inherits the mountain pine sapling's `Destroy` drop, so digging one up returns a mountain pine seed.
 
 ### Lumberjack replant option (built and play-tested 2026-12-22; the notes below are the plan it followed)
@@ -65,7 +72,9 @@ Read from `blocks.xml`, `materials.xml`, `biomes.xml`, `BlockPlantGrowing.cs`, `
 
 ### Mushroom cleanup of the wasteland (idea)
 - Planting already works there: `plantedMushroom1` has `FertileLevel` 0 and no light need. Wasteland decoration already includes radiated mushrooms.
-- Sketch: a planted mushroom in the wasteland cleans the ground within a radius as it grows (`terrDestroyedGrass` and similar to dirt or forest ground), then turns into a radiated mushroom (`mushroomRadiated02`, harvest gives radiated mushrooms) instead of the normal ripe one. Needs a Harmony patch on `BlockPlantGrowing.UpdateTick`.
+- Decided by the user (2026-12-22): one mushroom cleans a 3x3 area (read as 3x3 **blocks**, not chunks; to confirm), and mushrooms planted next to each other have more cleaning power (read as: overlapping ones clean faster).
+- Sketch: a planted mushroom in the wasteland cleans the ground in its 3x3 as it grows (`terrDestroyedGrass` and similar to dirt or forest ground), then turns into a radiated mushroom (`mushroomRadiated02`, harvest gives radiated mushrooms) instead of the normal ripe one. Needs a Harmony patch on `BlockPlantGrowing.UpdateTick`.
+- Open: whether radiated mushrooms stop cleaning; lifting the biome hazard is unchecked.
 - Tie-in: cleaned ground lets trees reach full size.
 - Limit: the wasteland hazard buff and spawns belong to the biome, not the blocks. Changing the biome id per column (`Chunk.SetBiomeId`) may lift them; persistence, client sync and the map colour are unchecked. First slice: blocks only.
 - To decide: radius; whether radiated mushrooms keep cleaning (or are spent, so each patch costs a new planting); POI and player-built blocks left alone (terrain only).
