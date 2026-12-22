@@ -67,6 +67,8 @@ namespace TunnelBoringMod
         private XUiC_SimpleButton newBtn, sideBtn, planPrevBtn, planNextBtn, deleteBtn, proposeBtn, routePrevBtn, routeNextBtn, useBtn, surveyBtn;
         private string planSelText = "", routeSelText = "";
         private XUiV_Sprite swatch;
+        private XUiV_Sprite meArrow;            // the player: the game's own map arrow, laid over the picture and turned to their heading
+        private float paintedOx, paintedOz, paintedScale = 2f; // the world place of the picture's bottom left as last composed
 
         public TerminalMap(XUiController root, XUi xui, Action closeLaptop)
         {
@@ -123,6 +125,8 @@ namespace TunnelBoringMod
                 };
             }
 
+            var meController = root.GetChildById("sprMapMe");
+            meArrow = meController != null ? meController.ViewComponent as XUiV_Sprite : null;
             var swatchController = root.GetChildById("sprMapRouteSwatch");
             swatch = swatchController != null ? swatchController.ViewComponent as XUiV_Sprite : null;
             newBtn = Button("btnMapNew", NewPlanPressed);
@@ -826,6 +830,7 @@ namespace TunnelBoringMod
                 Compose();
             }
 
+            PlaceMe();
             Describe();
             UpdateButtons();
         }
@@ -2501,7 +2506,10 @@ namespace TunnelBoringMod
             var world = GameManager.Instance.World;
             var me = world != null ? world.GetPrimaryPlayer() : null;
             Array.Copy(basePixels, pixels, pixels.Length);
-            Marks(world, me, cx - W * scale / 2f, cz - H * scale / 2f);
+            paintedOx = cx - W * scale / 2f;
+            paintedOz = cz - H * scale / 2f;
+            paintedScale = scale;
+            Marks(world, me, paintedOx, paintedOz);
             tex.SetPixels32(pixels);
             tex.Apply(false);
             SurveyPerf.Add(SurveyPerf.Part.Overlay, from);
@@ -3298,7 +3306,7 @@ namespace TunnelBoringMod
                 var dim = new Color32(130, 115, 30, 255);
                 if (local != null)
                 {
-                    // every drone of the player's: a yellow square with a dark centre and a cross through it (the player is the red square); the picked one is full size
+                    // every drone of the player's: a yellow square with a dark centre and a cross through it (the player is the red arrow); the picked one is full size
                     foreach (var f in Fleet.List(local))
                     {
                         var d = f.Entity as EntityDrone;
@@ -3314,9 +3322,44 @@ namespace TunnelBoringMod
                         DroneIcon(gone.pos.x, gone.pos.z, ox, oz, dim, 6);
                     }
                 }
-
-                Dot(me.position.x, me.position.z, ox, oz, MapShared.Toned(FieldbookCore.Tone.Bad, new Color32(255, 60, 60, 255)), 5);
             }
+        }
+
+        /// <summary>Every frame: the player's arrow follows them and turns with them, without repainting the picture. Hidden in the side view and off the picture.</summary>
+        private void PlaceMe()
+        {
+            if (meArrow == null || meArrow.UiTransform == null)
+            {
+                return;
+            }
+
+            var me = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+            float x = 0f, y = 0f;
+            if (me != null)
+            {
+                x = (me.position.x - paintedOx) / paintedScale;
+                y = (me.position.z - paintedOz) / paintedScale;
+            }
+
+            var shown = me != null && !side && view != null && x >= 0f && y >= 0f && x <= W && y <= H;
+            meArrow.IsVisible = shown;
+            if (!shown)
+            {
+                return;
+            }
+
+            // the picture's own top left is where the view sits; texture rows count up from the bottom
+            var home = view.Position;
+            meArrow.Position = new Vector2i(home.x + Mathf.RoundToInt(x), home.y - H + Mathf.RoundToInt(y));
+            Color colour = MapShared.Toned(FieldbookCore.Tone.Bad, new Color32(255, 60, 60, 255));
+            if (meArrow.Color != colour)
+            {
+                meArrow.Color = colour;
+            }
+
+            // as the game's map does: the heading of what they ride, else their own
+            var heading = me.AttachedToEntity != null ? me.AttachedToEntity.rotation.y : me.rotation.y;
+            meArrow.UiTransform.localEulerAngles = new Vector3(0f, 0f, -heading);
         }
 
         private void DroneIcon(float wx, float wz, float ox, float oz, Color32 c, int r)

@@ -686,6 +686,7 @@
 			<tbmLaptopChrome edge="40,200,120,255" panel="6,10,8,255" />
 			<rect name="body" pos="0,-46" height="514" depth="1" visible="{tbmwin}">
 				<texture depth="3" name="mapView" pos="20,-20" width="560" height="400" on_hover="true" on_press="true" on_scroll="true" on_drag="true" snap="false" />
+				<sprite globalopacitymod="0" name="sprMapMe" depth="4" pos="300,-220" width="28" height="28" pivot="center" sprite="ui_game_symbol_map_player_arrow" color="255,60,60,255" />
 				<rect name="grpMapCtx" depth="300" pos="20,-20" width="210" height="100" visible="{tbmmapctx}">
 					<sprite globalopacitymod="0" name="mapCtxBg" depth="15" pos="0,0" width="210" height="100" sprite="menu_empty" color="6,28,18,250" type="sliced" on_press="true" />
 					<sprite globalopacitymod="0" name="mapCtxEdge" depth="19" pos="0,0" width="210" height="100" sprite="menu_empty3px" color="40,200,120,255" type="sliced" fillcenter="false" />
