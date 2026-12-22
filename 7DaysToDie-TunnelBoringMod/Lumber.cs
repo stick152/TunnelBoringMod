@@ -97,16 +97,17 @@ namespace TunnelBoringMod
                 return "";
             }
 
-            int axes = 0, saws = 0;
+            int axes = 0, saws = 0, shovels = 0;
             var g = storage.ItemGrid;
             for (var i = 0; i < g.Length; i++)
             {
                 var c = DroneTools.ClassOf(g[i]);
                 axes += c == ToolClass.Axe ? 1 : 0;
                 saws += c == ToolClass.Chainsaw ? 1 : 0;
+                shovels += c == ToolClass.Shovel ? 1 : 0;
             }
 
-            return axes + " axes, " + saws + " chainsaws, " + DroneTools.Count(g, ItemClass.GetItem(DroneTools.Kit)) + " repair kits";
+            return axes + " axes, " + saws + " chainsaws, " + shovels + " shovels, " + DroneTools.Count(g, ItemClass.GetItem(DroneTools.Kit)) + " repair kits";
         }
 
         /// <summary>How many of an item the base crate holds (0 with no base).</summary>
@@ -289,10 +290,10 @@ namespace TunnelBoringMod
         /// </summary>
         public static string Give(EntityPlayerLocal who, string what, int n, int quality, bool toCrate)
         {
-            var name = what == "axe" ? "meleeToolAxeT1IronFireaxe" : what == "steelaxe" ? "meleeToolAxeT2SteelAxe" : what == "saw" ? Saw : what == "kit" ? DroneTools.Kit : what == "mix" ? "resourceConcreteMix" : null;
+            var name = what == "axe" ? "meleeToolAxeT1IronFireaxe" : what == "steelaxe" ? "meleeToolAxeT2SteelAxe" : what == "saw" ? Saw : what == "shovel" ? "meleeToolShovelT1IronShovel" : what == "steelshovel" ? "meleeToolShovelT2SteelShovel" : what == "kit" ? DroneTools.Kit : what == "mix" ? "resourceConcreteMix" : null;
             if (name == null)
             {
-                return "What? axe, steelaxe, saw, kit or mix.";
+                return "What? axe, steelaxe, saw, shovel, steelshovel, kit or mix.";
             }
 
             if (toCrate)

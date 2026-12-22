@@ -12,6 +12,9 @@ namespace TunnelBoringMod
     {
         private enum Phase { Seek, ToSite, Work, ToBase, Load }
 
+        /// <summary>Shovel strokes a column of cut or fill costs (a guess: the game has no such number); each stroke wears the shovel by the item's own wear a use.</summary>
+        public const float StrokesPerColumn = 0.25f;
+
         private const float Lead = 14f;
         private const float Reach = 3.5f;
         private const float Speed = 10f;
@@ -33,6 +36,8 @@ namespace TunnelBoringMod
         private List<RunwayMath.Column> batch = new List<RunwayMath.Column>();
         private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder, 3 guard rails
         private int columns, levelled, paved, graded, railed, mixUsed, trips;
+        private bool fetchTool;       // the trip to the base is for a shovel, not for mix
+        private float nextSwing;
 
         internal SiteJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection only)
         {
@@ -52,7 +57,7 @@ namespace TunnelBoringMod
             get
             {
                 var at = section != null ? " on section " + (section.Index + 1) + " (" + section.Stage.ToString().ToLowerInvariant() + ")" : "";
-                return "build, " + phase.ToString().ToLowerInvariant() + at + ", " + columns + " columns, " + mixUsed + " mix, " + trips + " trips";
+                return "build, " + phase.ToString().ToLowerInvariant() + at + ", " + columns + " columns, " + mixUsed + " mix, " + trips + " trips, " + DroneTools.ToolText(Drone, ToolFamily.Digging);
             }
         }
 
@@ -153,6 +158,7 @@ namespace TunnelBoringMod
                     break;
                 case Phase.Work:
                     Drone.SentryPos = hover;
+                    Swing();
                     if (Time.time >= workUntil)
                     {
                         phase = Phase.Seek;
@@ -236,6 +242,23 @@ namespace TunnelBoringMod
 
             stage = !sec.LevelDone ? 0 : !sec.SurfaceDone ? 1 : !sec.ShoulderDone ? 2 : 3;
             var n = Mathf.Clamp(Mathf.CeilToInt(Rate() * 1.5f), 2, 16);
+            if (Digs(stage))
+            {
+                DroneTools.RepairWorn(Drone);
+                if (DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging) < 0)
+                {
+                    if (!Lumber.HasBase)
+                    {
+                        Stop("the drone has no shovel and no base crate is set (tbm lumber crate, then tbm lumber give shovel 2 0 crate)");
+                        return;
+                    }
+
+                    fetchTool = true;
+                    phase = Phase.ToBase;
+                    return;
+                }
+            }
+
             if (stage == 1 && WorksiteBuild.ColumnsPerMix > 0 && MixHave() < WorksiteMath.MixFor(n, WorksiteBuild.ColumnsPerMix))
             {
                 if (!Lumber.HasBase)
@@ -339,10 +362,48 @@ namespace TunnelBoringMod
                 levelled += batch.Count;
             }
 
+            if (Digs(stage))
+            {
+                WearShovel(batch.Count);
+            }
+
             columns += batch.Count;
             workUntil = Time.time + batch.Count / Rate();
             batch.Clear();
             phase = Phase.Work;
+        }
+
+        /// <summary>Cut and fill (levelling, the shoulder grading) is done with a shovel from the drone's own storage.</summary>
+        private static bool Digs(int stage)
+        {
+            return stage == 0 || stage == 2;
+        }
+
+        /// <summary>A shovel stroke sound while the drone works, no heat (a shovel is as quiet to the heat map as an axe).</summary>
+        private void Swing()
+        {
+            if (!Digs(stage) || Time.time < nextSwing)
+            {
+                return;
+            }
+
+            nextSwing = Time.time + 0.8f;
+            Audio.Manager.Play(Drone, "axe_fire_swinglight", 1f, true);
+        }
+
+        /// <summary>The shovel's wear for the columns just dug: the item's own wear a use, StrokesPerColumn uses a column.</summary>
+        private void WearShovel(int cols)
+        {
+            var slot = DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging);
+            if (slot < 0)
+            {
+                return;
+            }
+
+            var tool = Drone.bag.ItemGrid[slot].itemValue;
+            var wear = EffectManager.GetValue(PassiveEffects.DegradationPerUse, tool, 1f, Owner, null, tool.ItemClass.ItemTags) * ItemAction.ItemDegradationModifier;
+            tool.UseTimes += cols * StrokesPerColumn * wear;
+            Drone.bag.SetSlot(slot, Drone.bag.ItemGrid[slot]);
         }
 
         private void Spend(int n)
@@ -401,6 +462,24 @@ namespace TunnelBoringMod
 
             if (storage.Parent.IsUserAccessing())
             {
+                return;
+            }
+
+            if (fetchTool)
+            {
+                fetchTool = false;
+                var traded = DroneTools.Restock(Drone, storage.ItemGrid, ToolFamily.Digging);
+                storage.Parent.SetModified();
+                storage.Parent.NotifyListeners();
+                trips++;
+                Tbm.Log.Out($"Worksite build: drone {Drone.entityId} at the base for a shovel:{(traded != null ? traded : " nothing changed")}");
+                if (DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging) < 0)
+                {
+                    Stop("no shovel in the base crate (tbm lumber give shovel 2 0 crate)");
+                    return;
+                }
+
+                phase = Phase.Seek;
                 return;
             }
 

@@ -3,7 +3,10 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>The tool classes a drone's jobs use. Each has a lowest drone tier that may use it (<see cref="DroneTools.MinTier"/>); add a class and a row there.</summary>
-    internal enum ToolClass { None, Axe, Chainsaw }
+    internal enum ToolClass { None, Axe, Chainsaw, Shovel }
+
+    /// <summary>What a tool is for: lumberjacks cut, builders dig. A drone picks, repairs and trades only tools of the family its job needs.</summary>
+    internal enum ToolFamily { Cutting, Digging }
 
     /// <summary>
     /// What a drone may work with, and which of its tools it picks. A drone's tier is the quality of the drone item it was placed from (the game gives it 1 to 6 and
@@ -59,12 +62,29 @@ namespace TunnelBoringMod
                 return ToolClass.Chainsaw;
             }
 
-            return tags.Test_AnySet(FastTags<TagGroup.Global>.Parse("axe")) ? ToolClass.Axe : ToolClass.None;
+            if (tags.Test_AnySet(FastTags<TagGroup.Global>.Parse("axe")))
+            {
+                return ToolClass.Axe;
+            }
+
+            return tags.Test_AnySet(FastTags<TagGroup.Global>.Parse("shovel")) ? ToolClass.Shovel : ToolClass.None;
+        }
+
+        public static ToolFamily FamilyOf(ToolClass c)
+        {
+            return c == ToolClass.Shovel ? ToolFamily.Digging : ToolFamily.Cutting;
+        }
+
+        /// <summary>A tool of the given family (not just any tool).</summary>
+        public static bool IsFamily(ItemStack s, ToolFamily f)
+        {
+            var c = ClassOf(s);
+            return c != ToolClass.None && FamilyOf(c) == f;
         }
 
         public static int MinTier(ToolClass c)
         {
-            return c == ToolClass.Chainsaw ? 3 : c == ToolClass.Axe ? 1 : int.MaxValue;
+            return c == ToolClass.Chainsaw ? 3 : c == ToolClass.Axe || c == ToolClass.Shovel ? 1 : int.MaxValue;
         }
 
         public static bool Allowed(EntityDrone d, ItemStack s)
@@ -97,12 +117,12 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The best allowed tool in a grid that still has life in it, or -1.</summary>
-        public static int Best(ItemStackGrid g, EntityDrone d)
+        public static int Best(ItemStackGrid g, EntityDrone d, ToolFamily family = ToolFamily.Cutting)
         {
             var best = -1;
             for (var i = 0; i < g.Length; i++)
             {
-                if (Allowed(d, g[i]) && g[i].itemValue.PercentUsesLeft > 0f && (best < 0 || Better(g[i], g[best])))
+                if (IsFamily(g[i], family) && Allowed(d, g[i]) && g[i].itemValue.PercentUsesLeft > 0f && (best < 0 || Better(g[i], g[best])))
                 {
                     best = i;
                 }
@@ -112,10 +132,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The tool the drone would cut with, for the panel and the job status: name, quality, life (and fuel for a chainsaw); or why it has none.</summary>
-        public static string ToolText(EntityDrone d)
+        public static string ToolText(EntityDrone d, ToolFamily family = ToolFamily.Cutting)
         {
             var g = d.bag.ItemGrid;
-            var at = Best(g, d);
+            var at = Best(g, d, family);
             if (at >= 0)
             {
                 var iv = g[at].itemValue;
@@ -127,7 +147,7 @@ namespace TunnelBoringMod
             var high = false;
             for (var i = 0; i < g.Length; i++)
             {
-                if (ClassOf(g[i]) == ToolClass.None)
+                if (!IsFamily(g[i], family))
                 {
                     continue;
                 }
@@ -171,7 +191,7 @@ namespace TunnelBoringMod
             var g = d.bag.ItemGrid;
             for (var i = 0; i < g.Length; i++)
             {
-                if (g[i] == worn || !Allowed(d, g[i]) || g[i].itemValue.PercentUsesLeft < WornBelow)
+                if (g[i] == worn || !IsFamily(g[i], FamilyOf(ClassOf(worn))) || !Allowed(d, g[i]) || g[i].itemValue.PercentUsesLeft < WornBelow)
                 {
                     continue;
                 }
@@ -225,7 +245,7 @@ namespace TunnelBoringMod
         /// At the base: tops the drone's repair kits up to <see cref="KitsOnHand"/> from the crate, and trades tools. The best allowed tool with life in the crate replaces the drone's
         /// own when it is a better pick (or the drone has none with life); the tool put back goes into the crate. Returns a short note for the log, or null when nothing changed.
         /// </summary>
-        public static string Restock(EntityDrone d, ItemStackGrid crate)
+        public static string Restock(EntityDrone d, ItemStackGrid crate, ToolFamily family = ToolFamily.Cutting)
         {
             var note = "";
             var kit = ItemClass.GetItem(Kit);
@@ -243,8 +263,8 @@ namespace TunnelBoringMod
                 }
             }
 
-            var mine = Best(d.bag.ItemGrid, d);
-            var theirs = Best(crate, d);
+            var mine = Best(d.bag.ItemGrid, d, family);
+            var theirs = Best(crate, d, family);
             var theirsWins = theirs >= 0 && (mine < 0 || ClassRank(crate[theirs]) > ClassRank(d.bag.ItemGrid[mine]) || ClassRank(crate[theirs]) == ClassRank(d.bag.ItemGrid[mine]) && crate[theirs].itemValue.Quality > d.bag.ItemGrid[mine].itemValue.Quality);
             if (theirsWins)
             {
@@ -253,7 +273,7 @@ namespace TunnelBoringMod
                 var back = -1;
                 for (var i = 0; i < d.bag.ItemGrid.Length; i++)
                 {
-                    if (ClassOf(d.bag.ItemGrid[i]) != ToolClass.None && (back < 0 || i == mine || d.bag.ItemGrid[i].itemValue.PercentUsesLeft <= 0f))
+                    if (IsFamily(d.bag.ItemGrid[i], family) && (back < 0 || i == mine || d.bag.ItemGrid[i].itemValue.PercentUsesLeft <= 0f))
                     {
                         back = i;
                         if (d.bag.ItemGrid[i].itemValue.PercentUsesLeft <= 0f)

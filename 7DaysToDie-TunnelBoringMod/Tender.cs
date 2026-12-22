@@ -10,7 +10,7 @@ namespace TunnelBoringMod
     /// (CarrierDrive), its position is recorded as breadcrumbs, which are the tunnel's centre line. The drone joins that line, follows it to the carrier, takes what the
     /// machine does not need out of the carrier's bag, flies the line back out to the crate (a TEFeatureStorage block the player aimed at) and puts it in, then goes back.
     /// It is moved by SetPosition in no-collision mode with the drone's own AI parked in State.NoClip (updateState does nothing there), a chunk observer travelling with it.
-    /// Server only. Nothing is saved: crumbs and the crate exist only for this session.
+    /// Server only. Crumbs exist only for this session; the drop-off crate is kept in the save folder.
     /// What it leaves in the carrier: wood, forged iron and steel, pipe, torches, ladders, hatches, springs and mechanical parts (frames, ladders, doors, torches), and a
     /// reserve of the lining stock (cobblestones, clay, small rocks, concrete mix; bundles counted) so the lining never runs short. Everything else goes.
     /// </summary>
@@ -186,7 +186,52 @@ namespace TunnelBoringMod
 
             crate = pos;
             hasCrate = true;
+            SaveCrate();
             return null;
+        }
+
+        private static string CratePath()
+        {
+            return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.tendercrate.txt");
+        }
+
+        private static void SaveCrate()
+        {
+            try
+            {
+                System.IO.File.WriteAllText(CratePath(), crate.x + "|" + crate.y + "|" + crate.z);
+            }
+            catch (System.Exception ex)
+            {
+                Tbm.Log.Warning("Tender crate file: " + ex.Message);
+            }
+        }
+
+        /// <summary>A save's world has loaded: the tender drop-off is the crate that was set before (kept in the save folder), if any.</summary>
+        internal static void LoadCrate()
+        {
+            hasCrate = false;
+            try
+            {
+                var path = CratePath();
+                if (!System.IO.File.Exists(path))
+                {
+                    return;
+                }
+
+                var p = System.IO.File.ReadAllText(path).Trim().Split('|');
+                int x, y, z;
+                if (p.Length == 3 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y) && int.TryParse(p[2], out z))
+                {
+                    crate = new Vector3i(x, y, z);
+                    hasCrate = true;
+                    Tbm.Log.Out($"Tender crate restored at {crate}");
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Tbm.Log.Warning("Tender crate file: " + ex.Message);
+            }
         }
 
         /// <summary>A test aid: puts wood into the storage of every vehicle a tender serves.</summary>
@@ -217,6 +262,7 @@ namespace TunnelBoringMod
 
             crate = pos.Value;
             hasCrate = true;
+            SaveCrate();
             return null;
         }
 
