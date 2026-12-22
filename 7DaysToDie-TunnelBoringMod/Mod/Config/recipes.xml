@@ -7,5 +7,12 @@
 			<ingredient name="resourceForgedSteel" count="5"/>
 			<ingredient name="resourceScrapPolymers" count="10"/>
 		</recipe>
+		<!-- Ladders for a round shaft lining: the same price as the vanilla metal ladder, in the backpack. -->
+		<recipe name="tbmShaftLadder" count="1" tags="packMuleCrafting">
+			<ingredient name="resourceForgedIron" count="5"/>
+		</recipe>
+		<recipe name="tbmShaftSteps" count="1" tags="packMuleCrafting">
+			<ingredient name="resourceForgedIron" count="5"/>
+		</recipe>
 	</append>
 </configs>
