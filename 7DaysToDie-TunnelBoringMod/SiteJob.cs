@@ -34,8 +34,8 @@ namespace TunnelBoringMod
         private Vector3 checkedFrom, hover;
         private float boost, checkAt, nextSeek, workUntil, startedAt, nextLog;
         private List<RunwayMath.Column> batch = new List<RunwayMath.Column>();
-        private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder, 3 guard rails
-        private int columns, levelled, paved, graded, railed, mixUsed, trips;
+        private int stage;   // what the batch is: 0 level, 1 surface, 2 shoulder, 3 guard rails, 4 boulders and stumps (run in the order 4, 0, 2, 1, 3)
+        private int columns, levelled, paved, graded, railed, cleared, mixUsed, trips;
         private bool fetchTool;       // the trip to the base is for a digging tool or gas, not for mix
         private bool fuelTried;       // the base was visited for gas and the auger is still short: use what it has, then the shovel
         private bool augerOn;         // the auger's sound sequence is playing
@@ -109,7 +109,7 @@ namespace TunnelBoringMod
                 Lumber.Ended[Drone.entityId] = new KeyValuePair<string, float>("build, " + why + ": " + columns + " columns, " + mixUsed + " mix", Time.time);
             }
 
-            Tbm.Log.Out($"Worksite build ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {levelled} columns levelled, {paved} paved, {graded} shoulder columns graded, {railed} rail columns, {mixUsed} mix, {trips} trips, {Time.time - startedAt:0} s");
+            Tbm.Log.Out($"Worksite build ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {cleared} obstacle columns cleared, {levelled} columns levelled, {paved} paved, {graded} shoulder columns graded, {railed} rail columns, {mixUsed} mix, {trips} trips, {Time.time - startedAt:0} s");
         }
 
         private static ItemValue Mix { get { return ItemClass.GetItem("resourceConcreteMix"); } }
@@ -265,7 +265,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            stage = !sec.LevelDone ? 0 : !sec.SurfaceDone ? 1 : !sec.ShoulderDone ? 2 : 3;
+            stage = !sec.ObstaclesDone ? 4 : !sec.LevelDone ? 0 : !sec.ShoulderDone ? 2 : !sec.SurfaceDone ? 1 : 3;   // the order of a real site: boulders and stumps, level, shoulders, surface last
             var n = Mathf.Clamp(Mathf.CeilToInt(Rate() * 1.5f), 2, 16);
             if (Digs(stage))
             {
@@ -388,7 +388,11 @@ namespace TunnelBoringMod
             }
 
             WorksiteBuild.Apply(world, ws, cells, "worksite " + ws.Name);
-            if (stage == 3)
+            if (stage == 4)
+            {
+                cleared += batch.Count;
+            }
+            else if (stage == 3)
             {
                 railed += batch.Count;
             }
@@ -421,7 +425,7 @@ namespace TunnelBoringMod
         /// <summary>Cut and fill (levelling, the shoulder grading) is done with a shovel from the drone's own storage.</summary>
         private static bool Digs(int stage)
         {
-            return stage == 0 || stage == 2;
+            return stage == 0 || stage == 2 || stage == 4;
         }
 
         /// <summary>

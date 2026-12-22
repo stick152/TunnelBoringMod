@@ -25,15 +25,31 @@ namespace TunnelBoringMod
         public List<int> SampSurf = new List<int>();
         public bool Sampled;             // the strip's ground in this section was read in full (for the design height)
         public List<RunwayMath.Column> ShoulderCols = new List<RunwayMath.Column>();   // the ground beside the strip that is graded into the land (margin and batter), by where along it nearest the strip
-        public bool LevelDone, SurfaceDone, ShoulderDone, RailsDone = true;   // a road's rails stage starts undone (ShowRoad)
+        public bool ObstaclesDone, LevelDone, SurfaceDone, ShoulderDone, RailsDone = true;   // a road's rails stage starts undone (ShowRoad)
         public List<RunwayMath.Column> RailCols = new List<RunwayMath.Column>();   // a road's edge columns (the outermost paving column of each side for each metre), where a guard rail goes if the ground beside has dropped away
-        public readonly int[] Cur = new int[4];        // cursor into Cols (level 0, surface 1), ShoulderCols (shoulder 2) or RailCols (rails 3) for the stage
-        public readonly int[] Found = new int[4];      // columns this pass handed out
-        public readonly bool[] Unloaded = new bool[4]; // this pass met a column that was not loaded
+        public readonly int[] Cur = new int[5];        // cursor into Cols (level 0, surface 1), ShoulderCols (shoulder 2), RailCols (rails 3) or ObstCols (obstacles 4) for the stage
+        public readonly int[] Found = new int[5];      // columns this pass handed out
+        public readonly bool[] Unloaded = new bool[5]; // this pass met a column that was not loaded
+        private List<RunwayMath.Column> obst;
+
+        /// <summary>Every column boulders and stumps are cleared from: the strip and the ground beside it that is graded.</summary>
+        public List<RunwayMath.Column> ObstCols
+        {
+            get
+            {
+                if (obst == null)
+                {
+                    obst = new List<RunwayMath.Column>(Cols);
+                    obst.AddRange(ShoulderCols);
+                }
+
+                return obst;
+            }
+        }
         public bool OwnFrame;            // a road section: its box is a straight piece of the road with its own frame (along runs 0 to Length), not a slice of the worksite's strip
         public SiteMath.Frame Fr;
         public int Drawn = -1;           // the box state last drawn
-        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, LevelDone, SurfaceDone, ShoulderDone, RailsDone); } }
+        public WorksiteMath.Stage Stage { get { return WorksiteMath.StageOf(ClearDone, ObstaclesDone, LevelDone, ShoulderDone, SurfaceDone, RailsDone); } }
         public bool ClearDone { get { return WorksiteMath.ClearDone(Trees, Known); } }
     }
 
@@ -403,14 +419,16 @@ namespace TunnelBoringMod
                 {
                     case WorksiteMath.Stage.Done:
                         return "done";
+                    case WorksiteMath.Stage.Obstacles:
+                        return current.DesignReady ? "trees cleared, boulders and stumps: " + Percent(sec, 4) : "trees cleared, waiting for the design height";
                     case WorksiteMath.Stage.Level:
-                        return current.DesignReady ? "clear done, level: " + Percent(sec, 0) : "clear done, waiting for the design height";
-                    case WorksiteMath.Stage.Surface:
-                        return "level done, surface: " + Percent(sec, 1);
+                        return "boulders and stumps cleared, level: " + Percent(sec, 0);
+                    case WorksiteMath.Stage.Shoulder:
+                        return "level done, shoulders: " + Percent(sec, 2);
                     case WorksiteMath.Stage.Rails:
-                        return "shoulders done, guard rails: " + Percent(sec, 3);
+                        return "surface done, guard rails: " + Percent(sec, 3);
                     default:
-                        return "surface done, shoulders: " + Percent(sec, 2);
+                        return "shoulders done, surface: " + Percent(sec, 1);
                 }
             }
 
@@ -440,7 +458,7 @@ namespace TunnelBoringMod
 
         private static string Percent(WorksiteSection sec, int stage)
         {
-            var n = stage == 3 ? sec.RailCols.Count : stage == 2 ? sec.ShoulderCols.Count : sec.Cols.Count;
+            var n = stage == 4 ? sec.ObstCols.Count : stage == 3 ? sec.RailCols.Count : stage == 2 ? sec.ShoulderCols.Count : sec.Cols.Count;
             return n == 0 ? "-" : Mathf.Clamp(sec.Cur[stage] * 100 / n, 0, 99) + " % of this pass";
         }
 

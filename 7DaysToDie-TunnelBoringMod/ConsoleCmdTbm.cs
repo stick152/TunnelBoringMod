@@ -396,6 +396,32 @@ namespace TunnelBoringMod
 
                         Say("The guard rail model is taken to lie along " + (RoadRails.ModelAlongZ ? "Z" : "X") + " at rotation 0.");
                     }
+                    else if (wverb == "plant")
+                    {
+                        // tbm worksite plant <block> <x> <z>: a test aid, puts a block (treeStump, resourceRock01, rock01 ...) on the ground at x, z
+                        int px, pz;
+                        if (_params.Count > 4 && int.TryParse(_params[3], out px) && int.TryParse(_params[4], out pz))
+                        {
+                            var w = GameManager.Instance.World;
+                            int ptop;
+                            var ps = Runway.SurfaceOf(w, px, pz, out ptop);
+                            var bv = Block.GetBlockValue(_params[2]);
+                            if (ps < 0 || bv.isair)
+                            {
+                                Say(ps < 0 ? "That spot is not loaded." : "No such block: " + _params[2]);
+                            }
+                            else
+                            {
+                                var cell = new Vector3i(px, ps + 1, pz);
+                                RoadBuild.Apply(new List<BlockChangeInfo> { new BlockChangeInfo(cell, bv, MarchingCubes.DensityAir) }, "plant " + _params[2]);
+                                Say("Put " + _params[2] + " at " + cell + ".");
+                            }
+                        }
+                        else
+                        {
+                            Say("Usage: tbm worksite plant <block> <x> <z>");
+                        }
+                    }
                     else if (wverb == "rails")
                     {
                         // tbm worksite rails on|off: the guard rail stage for new worksite roads (parked, off by default)

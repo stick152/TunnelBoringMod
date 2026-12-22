@@ -132,6 +132,81 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>A natural boulder or a tree stump: the things the obstacles stage takes off the ground before the levelling (the names are the game's: rock and boulder blocks, treeStump).</summary>
+        private static bool IsObstacle(BlockValue b)
+        {
+            if (b.isair || b.Block == null)
+            {
+                return false;
+            }
+
+            var n = b.Block.GetBlockName();
+            return n != null && (n.StartsWith("treeStump") || n.StartsWith("resourceRock") || (n.StartsWith("rock") && n.Length <= 7) || (n.StartsWith("ore") && n.EndsWith("Boulder")));
+        }
+
+        private static int ObstacleAt(World world, int x, int z, out int surface)
+        {
+            int top;
+            surface = Runway.SurfaceOf(world, x, z, out top);
+            if (surface < 0)
+            {
+                return -1;
+            }
+
+            for (var y = surface + 1; y <= top; y++)
+            {
+                if (IsObstacle(world.GetBlock(x, y, z)))
+                {
+                    return y;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>True when the column is loaded and no boulder or stump stands in it.</summary>
+        public static bool ObstacleOk(World world, Worksite ws, RunwayMath.Column c, out bool loaded)
+        {
+            loaded = world.GetChunkFromWorldPos(new Vector3i(c.X, 64, c.Z)) != null;
+            if (!loaded)
+            {
+                return false;
+            }
+
+            int surface;
+            return ObstacleAt(world, c.X, c.Z, out surface) < 0;
+        }
+
+        /// <summary>Takes the boulders and stumps out of a column (nothing else). A problem text when the column is in a trader area or a land claim.</summary>
+        private static string ObstacleCells(World world, PersistentPlayerData owner, RunwayMath.Column c, Dictionary<Vector3i, BlockChangeInfo> changes)
+        {
+            int surface;
+            var at = ObstacleAt(world, c.X, c.Z, out surface);
+            if (at < 0)
+            {
+                return null;
+            }
+
+            var probe = new Vector3i(c.X, at, c.Z);
+            if (world.IsWithinTraderArea(probe) || (owner != null && !world.CanPlaceBlockAt(probe, owner)))
+            {
+                return "The strip is in a trader area or a land claim at " + c.X + ", " + c.Z + ".";
+            }
+
+            int top;
+            Runway.SurfaceOf(world, c.X, c.Z, out top);
+            for (var y = surface + 1; y <= top; y++)
+            {
+                var cell = new Vector3i(c.X, y, c.Z);
+                if (IsObstacle(world.GetBlock(cell)))
+                {
+                    changes[cell] = new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir);
+                }
+            }
+
+            return null;
+        }
+
         private static long KeyOf(RunwayMath.Column c)
         {
             return ((long)c.X << 32) ^ (uint)c.Z;
@@ -288,7 +363,7 @@ namespace TunnelBoringMod
         public static List<RunwayMath.Column> TakeBatch(World world, Worksite ws, WorksiteSection sec, int st, int n)
         {
             var res = new List<RunwayMath.Column>();
-            var cols = st == 3 ? sec.RailCols : st == 2 ? sec.ShoulderCols : sec.Cols;
+            var cols = st == 4 ? sec.ObstCols : st == 3 ? sec.RailCols : st == 2 ? sec.ShoulderCols : sec.Cols;
             var guard = Math.Min(cols.Count * 2 + 2, ScanBudget);
             while (res.Count < n && guard-- > 0)
             {
@@ -296,7 +371,11 @@ namespace TunnelBoringMod
                 {
                     if (sec.Found[st] == 0 && !sec.Unloaded[st])
                     {
-                        if (st == 3)
+                        if (st == 4)
+                        {
+                            sec.ObstaclesDone = true;
+                        }
+                        else if (st == 3)
                         {
                             sec.RailsDone = true;
                         }
@@ -328,7 +407,7 @@ namespace TunnelBoringMod
 
                 var c = cols[sec.Cur[st]++];
                 bool loaded;
-                var ok = st == 3 ? RailOk(world, ws, c, out loaded) : st == 2 ? ShoulderOk(world, ws, c, out loaded) : st == 1 ? SurfaceOk(world, ws, c, out loaded) : LevelOk(world, ws, c, out loaded);
+                var ok = st == 4 ? ObstacleOk(world, ws, c, out loaded) : st == 3 ? RailOk(world, ws, c, out loaded) : st == 2 ? ShoulderOk(world, ws, c, out loaded) : st == 1 ? SurfaceOk(world, ws, c, out loaded) : LevelOk(world, ws, c, out loaded);
                 if (!loaded)
                 {
                     sec.Unloaded[st] = true;
@@ -362,6 +441,17 @@ namespace TunnelBoringMod
             var changes = new Dictionary<Vector3i, BlockChangeInfo>();
             foreach (var c in cols)
             {
+                if (stage == 4)
+                {
+                    problem = ObstacleCells(world, owner, c, changes);
+                    if (problem != null)
+                    {
+                        return null;
+                    }
+
+                    continue;
+                }
+
                 if (stage == 3)
                 {
                     RailCell(world, ws, c, changes);

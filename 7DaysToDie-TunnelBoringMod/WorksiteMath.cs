@@ -95,15 +95,15 @@ namespace TunnelBoringMod
             return readInFull && obstructions == 0;
         }
 
-        public enum Stage { Clear, Level, Surface, Shoulder, Rails, Done }
+        public enum Stage { Clear, Obstacles, Level, Shoulder, Surface, Rails, Done }
 
         /// <summary>
-        /// The stage a section is at, in order: clear (trees), level (cut and fill to the design height, which needs the design to be known), surface (paving), shoulder (the ground beside the strip graded
-        /// into the land), done. Each stage waits for the one before.
+        /// The stage a section is at, in order (the order of a real site, user 2026-12-22): clear (trees), obstacles (boulders and stumps), level (cut and fill to the design height, which needs the
+        /// design to be known), shoulder (the ground beside the strip graded into the land), surface (paving, last), rails (a road's guard rails, parked), done. Each stage waits for the one before.
         /// </summary>
-        public static Stage StageOf(bool clearDone, bool levelDone, bool surfaceDone, bool shoulderDone, bool railsDone = true)
+        public static Stage StageOf(bool clearDone, bool obstaclesDone, bool levelDone, bool shoulderDone, bool surfaceDone, bool railsDone = true)
         {
-            return !clearDone ? Stage.Clear : !levelDone ? Stage.Level : !surfaceDone ? Stage.Surface : !shoulderDone ? Stage.Shoulder : !railsDone ? Stage.Rails : Stage.Done;
+            return !clearDone ? Stage.Clear : !obstaclesDone ? Stage.Obstacles : !levelDone ? Stage.Level : !shoulderDone ? Stage.Shoulder : !surfaceDone ? Stage.Surface : !railsDone ? Stage.Rails : Stage.Done;
         }
 
         /// <summary>The surface mix a batch of paved columns uses: one unit per <paramref name="columnsPerUnit"/> columns, at least one unit for any columns (0 when it is free).</summary>
