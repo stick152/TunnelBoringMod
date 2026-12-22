@@ -90,3 +90,9 @@ adminTbmRadioBatteryBundle,items,Item,,,Dev: Radio and Battery Test Bundle
 adminTbmRadioBatteryBundleDesc,items,Item,,,"Two laptops with the TBM software, radios and laptop batteries of every tier, survey stations, a gyrocopter and a battery bank with car batteries."
 adminTbmAutopilotBundle,items,Item,,,Dev: Autopilot Test Bundle
 adminTbmAutopilotBundleDesc,items,Item,,,"A gyrocopter, autopilots of every tier, a laptop with a tier 6 radio and battery, gas and repair kits."
+adminTbmFreshStartBundle,items,Item,,,Dev: Starting Fresh Test Bundle
+adminTbmFreshStartBundleDesc,items,Item,,,"A tier 6 large backpack (equip it first), two carriers, eight drones (tiers 1 to 6, three at 6) with cargo mods, laptop, survey stations, shaft diggers, crates, and the drone tools and supplies bundles."
+adminTbmDroneToolsBundle,items,Item,,,Dev: Drone Tools Bundle
+adminTbmDroneToolsBundleDesc,items,Item,,,"Iron and steel axes, chainsaws, iron and steel shovels and augers, each in tiers 1 to 6."
+adminTbmSuppliesBundle,items,Item,,,Dev: Worksite Supplies Bundle
+adminTbmSuppliesBundleDesc,items,Item,,,"Gas, repair kits, building materials, torches, paper and gunpowder."

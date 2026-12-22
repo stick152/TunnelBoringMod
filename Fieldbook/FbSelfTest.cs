@@ -91,7 +91,7 @@ namespace Fieldbook
                 {
                     var shown = new List<ItemClass>();
                     ItemClass.GetItemsAndBlocks(shown, _bShowUserHidden: true);
-                    foreach (var name in new[] { "adminTbmRadioBatteryBundle", "adminTbmAutopilotBundle" })
+                    foreach (var name in new[] { "adminTbmRadioBatteryBundle", "adminTbmAutopilotBundle", "adminTbmFreshStartBundle", "adminTbmDroneToolsBundle", "adminTbmSuppliesBundle" })
                     {
                         var cls = ItemClass.GetItemClass(name);
                         Expect(cls != null, name + " is missing");
@@ -99,9 +99,14 @@ namespace Fieldbook
                         var open = cls.Actions[0] as ItemActionOpenBundle;
                         Expect(open != null, name + " has no OpenBundle action");
                         Expect(open.CreateItem.Length == open.CreateItemCount.Length, name + ": " + open.CreateItem.Length + " items, " + open.CreateItemCount.Length + " counts");
-                        foreach (var item in open.CreateItem)
+                        for (var i = 0; i < open.CreateItem.Length; i++)
                         {
-                            Expect(ItemClass.GetItemClass(item) != null, name + " lists an unknown item: " + item);
+                            var item = ItemClass.GetItemClass(open.CreateItem[i]);
+                            Expect(item != null, name + " lists an unknown item: " + open.CreateItem[i]);
+                            // the count is the tier for an item with quality, else the size of one stack
+                            var count = int.Parse(open.CreateItemCount[i]);
+                            var most = item.HasQuality ? 6 : item.Stacknumber.Value;
+                            Expect(count >= 1 && count <= most, name + ": " + open.CreateItem[i] + " count " + count + " is over " + most);
                         }
                     }
                 }
