@@ -30,6 +30,7 @@ namespace TunnelBoringMod
             host.Setting("cbxTenderFull", v => "when the carrier's storage is " + v + "% full", () => Tender.FullPercent, v => Tender.FullPercent = v);
             host.Setting("cbxTenderKeep", v => "keeps " + v + " of each lining stone in the carrier", () => Tender.Reserve, v => Tender.Reserve = v);
             host.Setting("cbxLumRadius", v => v + " m round where you stand", () => Lumber.Radius, v => Lumber.Radius = v);
+            host.Setting("cbxLumReplant", OnOff, () => Lumber.Replant ? 1 : 0, v => Lumber.Replant = v != 0);
             host.Setting("cbxWsSection", v => v == 0 ? "all, one after another" : "section " + v, () => Worksites.PickSection, v => Worksites.PickSection = v);
             host.Setting("cbxWsDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Worksites.PickDrones, v => Worksites.PickDrones = v);
             host.Setting("cbxLumDrones", v => v + (v == 1 ? " drone" : " drones") + (v > Fleet.MaxDrones ? " (capped by Drones allowed: " + Fleet.MaxDrones + ")" : ""), () => Lumber.Drones, v => Lumber.Drones = v);
@@ -214,6 +215,7 @@ namespace TunnelBoringMod
             Fleet.MaxDrones = 3;
             Lumber.Radius = 100;
             Lumber.Drones = 2;
+            Lumber.Replant = false;
             Tender.FullPercent = 50;
             Tender.Reserve = 1500;
             var h = host as AppWindowHost;

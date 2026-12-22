@@ -362,6 +362,8 @@
 					<combobox depth="4" name="cbxLumDrones" pos="424,-113" width="248" height="28" type="ComboBoxInt" value_min="1" value_max="8" value_increment="1" value_wrap="false" />
 					<simplebutton name="btnLumStart" depth="4" pos="0,-152" width="200" height="40" caption="START" font_size="18" defaultcolor="214,160,40,255" hovercolor="232,186,92,255" enabled_font_color="30,27,22,255" hovered_font_color="30,27,22,255" disabledcolor="128,96,24,255" disabled_font_color="79,62,23,255" bordercolor="0,0,0,255" />
 					<simplebutton name="btnLumStop" depth="4" pos="210,-152" width="200" height="40" caption="STOP" font_size="18" defaultcolor="170,60,50,255" hovercolor="200,84,70,255" enabled_font_color="240,232,220,255" hovered_font_color="240,232,220,255" disabledcolor="102,36,30,255" disabled_font_color="171,134,125,255" bordercolor="0,0,0,255" />
+					<label depth="4" pos="424,-158" width="80" height="28" font_size="19" text="Replant" />
+					<combobox depth="4" name="cbxLumReplant" pos="508,-157" width="164" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<tbmSection pos="0,-202" title="LUMBERJACKS" fs="16" tw="672" />
 					<label depth="4" pos="0,-232" width="672" height="208" font_size="16" pivot="topleft" text="{tbmlumstat}" />
 				</rect>

@@ -545,6 +545,16 @@ namespace TunnelBoringMod
                         int lmost;
                         Say(Lumber.Start(logger, lval > 0 ? lval : 40f, _params.Count > 3 && int.TryParse(_params[3], out lmost) ? lmost : 1) ?? "Lumberjack drones are out (tbm drone jobs, tbm drone stop).");
                     }
+                    else if (lverb == "replant")
+                    {
+                        // tbm lumber replant [on|off]: a sapling goes back where a tree was felled
+                        if (_params.Count > 2)
+                        {
+                            Lumber.Replant = _params[2].ToLowerInvariant() == "on";
+                        }
+
+                        Say("Lumberjack replanting is " + (Lumber.Replant ? "on." : "off."));
+                    }
                     else if (lverb == "carry")
                     {
                         Lumber.CarryLimit = (int)lval;
@@ -557,7 +567,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm lumber base (aim at the crate they unload into; it also holds the gas cans for the saws), tbm lumber arm [quality] [fuel] (a chainsaw into each free drone's storage), tbm lumber gas [n] (gas cans into the base crate), tbm lumber start [radius m] [drones], tbm lumber carry <wood> (0: until the storage is full), tbm lumber stop");
+                        Say("Usage: tbm lumber base (aim at the crate they unload into; it also holds the gas cans for the saws), tbm lumber arm [quality] [fuel] (a chainsaw into each free drone's storage), tbm lumber gas [n] (gas cans into the base crate), tbm lumber start [radius m] [drones], tbm lumber carry <wood> (0: until the storage is full), tbm lumber replant [on|off], tbm lumber stop");
                     }
 
                     return;

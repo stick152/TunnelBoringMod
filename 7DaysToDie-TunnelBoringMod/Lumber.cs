@@ -688,6 +688,60 @@ namespace TunnelBoringMod
             return best;
         }
 
+        /// <summary>The "Replant" switch on the Lumberjack tab: a sapling goes back where a tree was felled (never for worksite clearing).</summary>
+        public static bool Replant;
+
+        /// <summary>The sapling a tree gives when it is destroyed (the game's Destroy drop), or false when it gives none (dead trees, burnt maples).</summary>
+        public static bool SeedOf(Block block, out Block.SItemDropProb seed)
+        {
+            seed = default(Block.SItemDropProb);
+            List<Block.SItemDropProb> drops;
+            if (!block.itemsToDrop.TryGetValue(EnumDropEvent.Destroy, out drops))
+            {
+                return false;
+            }
+
+            foreach (var d in drops)
+            {
+                if (d.name != null && d.name.StartsWith("treePlanted") && d.name.EndsWith("1m"))
+                {
+                    seed = d;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>How many saplings felling this tree gives, rolled as the game rolls a Destroy drop.</summary>
+        public static int SeedCount(EntityPlayer owner, ItemValue tool, Block.SItemDropProb seed)
+        {
+            if (seed.prob <= 0.999f && Random.value > seed.prob)
+            {
+                return 0;
+            }
+
+            var mult = EffectManager.GetValue(PassiveEffects.HarvestCount, tool, 1f, owner, null, FastTags<TagGroup.Global>.Parse(seed.tag ?? ""));
+            var n = (int)(Random.Range(seed.minCount, seed.maxCount + 1) * mult);
+            return n > 0 ? Mathf.Max(1, (int)(n * XUiM_Recipes.HarvestingOutputModifier)) : 0;
+        }
+
+        /// <summary>Whether a spot is by one marked as an obstruction (a runway or site): nothing is planted there.</summary>
+        public static bool IsMarked(Vector3i pos)
+        {
+            var spots = new List<Vector2i>(Runway.MarkedColumns());
+            spots.AddRange(RunwaySite.MarkedColumns());
+            foreach (var m in spots)
+            {
+                if (Mathf.Abs(m.x - pos.x) <= 2 && Mathf.Abs(m.y - pos.z) <= 2)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// What cutting this tree gives and how long it takes, by the game's rules for the saw and its owner: the block's Harvest drops, the saw's tool bonuses, the HarvestCount passive effect with the
         /// owner's perks, the harvest output modifier; the time is the tree's hit points over the saw's damage per swing and its swings a second. (The game's own hand-out writes to the local player's

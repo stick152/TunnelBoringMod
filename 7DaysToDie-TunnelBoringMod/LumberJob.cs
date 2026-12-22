@@ -32,12 +32,25 @@ namespace TunnelBoringMod
         private bool hasTree, soundOn, finishing, refuelling;
         private Vector3 hover;
         private Dictionary<string, int> yield;
+        private readonly HashSet<string> seeds = new HashSet<string>();                 // sapling items collected, unloaded at the base like the wood
+        private readonly List<Replanting> pending = new List<Replanting>();            // felled spots waiting for a sapling
+        private int planted;
+        private int honey;           // jars taken from felled trees (the game's drop, only with the Wasteland Treasures honey book)
+        private float plantAt;
+        private int plantNext;       // where the next pass over the waiting spots carries on
+        private const int PlantTries = 4;   // spots looked at in one pass: the game's spacing check reads some 600 blocks
         private int trees, wood, trips, swingsDone, gasTaken;
         private int cutSwings;
         private bool cutChain;           // this cut is by a chainsaw (a looping sound, heat when it starts) and not an axe (a swing and a hit sound a swing)
         private float nextSwing, swingGap, nextHeat;
         private int swingsHeard, heatSent, soundsPlayed;
         private string swingSound = "axe_fire_swinglight";
+
+        private struct Replanting
+        {
+            public Vector3i Pos;
+            public string Sapling;
+        }
 
         public LumberJob(EntityPlayerLocal who, EntityDrone drone, Vector3 centre, float radius)
         {
@@ -64,7 +77,7 @@ namespace TunnelBoringMod
         {
             get
             {
-                return "lumber, " + phase.ToString().ToLowerInvariant() + ", " + trees + " trees, " + wood + " wood, " + trips + " trips, " + DroneTools.ToolText(Drone) + ", " + DroneTools.KitText(Drone);
+                return "lumber, " + phase.ToString().ToLowerInvariant() + ", " + trees + " trees, " + wood + " wood, " + (honey > 0 ? honey + " honey, " : "") + (planted > 0 || pending.Count > 0 ? planted + " replanted, " : "") + trips + " trips, " + DroneTools.ToolText(Drone) + ", " + DroneTools.KitText(Drone);
             }
         }
 
@@ -112,7 +125,7 @@ namespace TunnelBoringMod
 
             if (Drone != null)
             {
-                Lumber.Ended[Drone.entityId] = new KeyValuePair<string, float>(why + ": " + trees + " trees, " + wood + " wood, " + trips + " trips, " + swingsDone + " swings", Time.time);
+                Lumber.Ended[Drone.entityId] = new KeyValuePair<string, float>(why + ": " + trees + " trees, " + wood + " wood, " + honey + " honey, " + planted + " replanted, " + trips + " trips, " + swingsDone + " swings", Time.time);
             }
 
             Tbm.Log.Out($"Lumber ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {trees} trees, {wood} wood, {trips} trips to the base, {swingsDone} swings, {gasTaken} gas cans taken, {Time.time - startedAt:0} s");
@@ -251,6 +264,19 @@ namespace TunnelBoringMod
             return n;
         }
 
+        private bool HasSeeds()
+        {
+            foreach (var name in seeds)
+            {
+                if (Drone.bag.GetItemCount(ItemClass.GetItem(name)) > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool Full()
         {
             if (Lumber.CarryLimit > 0)
@@ -285,6 +311,12 @@ namespace TunnelBoringMod
                 checkedFrom = pos;
                 checkAt = Time.time + 1f;
                 return;
+            }
+
+            if (pending.Count > 0 && Time.time >= plantAt)
+            {
+                plantAt = Time.time + 2f;
+                PlantPending(world);
             }
 
             switch (phase)
@@ -322,6 +354,95 @@ namespace TunnelBoringMod
             }
 
             Stop("done");
+        }
+
+        /// <summary>
+        /// Puts a sapling, taken from the drone's storage, on each waiting spot where the game would let the player plant it. A spot stays waiting while the felled tree is still there, its chunk is not
+        /// loaded, or a neighbouring tree is within the game's spacing rule (it may be cut later in the job).
+        /// </summary>
+        private void PlantPending(World world, int most = PlantTries)
+        {
+            for (var tries = Mathf.Min(most, pending.Count); tries > 0 && pending.Count > 0; tries--)
+            {
+                plantNext = plantNext <= 0 || plantNext > pending.Count ? pending.Count - 1 : plantNext - 1;
+                var i = plantNext;
+                var p = pending[i];
+                if (world.GetChunkFromWorldPos(p.Pos) == null || !world.GetBlock(p.Pos).isair || StillFalling(world, p.Pos))
+                {
+                    continue;
+                }
+
+                var item = ItemClass.GetItem(p.Sapling);
+                var g = Drone.bag.ItemGrid;
+                var slot = -1;
+                for (var k = 0; k < g.Length; k++)
+                {
+                    if (g[k] != null && !g[k].IsEmpty() && g[k].itemValue.type == item.type && !g.IsSlotLocked(k))
+                    {
+                        slot = k;
+                        break;
+                    }
+                }
+
+                if (slot < 0)
+                {
+                    pending.RemoveAt(i); // no sapling of this kind (none dropped, or no room for it)
+                    continue;
+                }
+
+                var bv = Block.GetBlockValue(p.Sapling);
+                var plant = bv.Block as BlockPlant;
+                if (plant != null && !plant.CanGrowOn(world, p.Pos - Vector3i.up, bv))
+                {
+                    pending.RemoveAt(i); // the ground will not take it, now or later
+                    continue;
+                }
+
+                if (!bv.Block.CanPlaceBlockAt(world, p.Pos, bv))
+                {
+                    continue;
+                }
+
+                world.SetBlockRPC(p.Pos, bv.Block.OnBlockPlaced(world, p.Pos, bv, world.GetGameRandom()));
+                var left = g[slot].Clone();
+                left.count--;
+                Drone.bag.SetSlot(slot, left.count > 0 ? left : ItemStack.Empty.Clone());
+                pending.RemoveAt(i);
+                planted++;
+                Tbm.Log.Out($"Lumber: drone {Drone.entityId} replanted {p.Sapling} at {p.Pos}");
+            }
+        }
+
+        /// <summary>
+        /// Whether the falling tree from this spot still exists. The block is air as soon as the fall begins, but the game sets it to air again when the falling tree is removed, which would wipe a sapling
+        /// planted before then.
+        /// </summary>
+        private static bool StillFalling(World world, Vector3i pos)
+        {
+            foreach (var e in world.Entities.list)
+            {
+                var falling = e as EntityFallingTree;
+                if (falling != null && falling.treeBlockPos == pos)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether a felled tree that wants a sapling is still on its way down.</summary>
+        private bool WaitingForFall(World world)
+        {
+            foreach (var p in pending)
+            {
+                if (StillFalling(world, p.Pos))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void Seek(World world, Vector3 pos)
@@ -408,7 +529,23 @@ namespace TunnelBoringMod
                     return; // the section's own read has not yet shown it clear: it is read again as soon as the list runs dry
                 }
 
-                if (Carrying() > 0 && Lumber.HasBase)
+                if (pending.Count > 0)
+                {
+                    if (WaitingForFall(world) && Time.time < cutEnd + 30f)
+                    {
+                        nextSeek = Time.time + 1f;
+                        return; // the last tree is not down yet
+                    }
+
+                    PlantPending(world, pending.Count);
+                    if (pending.Count > 0)
+                    {
+                        Tbm.Log.Out($"Lumber: drone {Drone.entityId} leaves {pending.Count} felled spots unplanted (too close to another tree, ground not fertile, or not loaded)");
+                        pending.Clear(); // the saplings held for them are unloaded now
+                    }
+                }
+
+                if ((Carrying() > 0 || HasSeeds()) && Lumber.HasBase)
                 {
                     finishing = true;
                     phase = Phase.ToBase;
@@ -570,9 +707,28 @@ namespace TunnelBoringMod
                     Drone.bag.SetSlot(slot, Drone.bag.ItemGrid[slot]);
                 }
 
+                Block.SItemDropProb seed;
+                if (Lumber.SeedOf(bv.Block, out seed))
+                {
+                    var n = Lumber.SeedCount(Owner, saw, seed);
+                    var iv = ItemClass.GetItem(seed.name);
+                    if (n > 0 && iv != null && iv.type != 0)
+                    {
+                        Drone.bag.AddItem(new ItemStack(iv, n));
+                        seeds.Add(seed.name);
+                    }
+
+                    if (section == null && Lumber.Replant && !Lumber.IsMarked(tree))
+                    {
+                        pending.Add(new Replanting { Pos = tree, Sapling = seed.name });
+                    }
+                }
+
                 bv.Block.OnBlockDestroyedBy(world, tree, bv, Drone.entityId, false); // the tree falls away from the drone
                 var got = 0;
                 var before = Carrying();
+                var jar = ItemClass.GetItem("foodHoney");
+                var jarsBefore = Drone.bag.GetItemCount(jar);
                 foreach (var kv in yield)
                 {
                     var iv = ItemClass.GetItem(kv.Key);
@@ -598,8 +754,15 @@ namespace TunnelBoringMod
                     Tbm.Log.Out($"Lumber: no room for {wanted - got} of the yield");
                 }
 
+                var jars = Drone.bag.GetItemCount(jar) - jarsBefore;
+                honey += jars;
+                if (jars > 0)
+                {
+                    Tbm.Log.Out($"Lumber: drone {Drone.entityId} found {jars} honey in the tree at {tree}");
+                }
+
                 trees++;
-                wood += got;
+                wood += got - jars;
                 if (section != null)
                 {
                     section.Stale = true;
@@ -655,18 +818,42 @@ namespace TunnelBoringMod
             var from = Drone.bag.ItemGrid;
             var left = 0;
             var put = 0;
+            var kept = new Dictionary<string, int>();
             for (var i = 0; i < from.Length; i++)
             {
                 var s = from[i];
-                if (s == null || s.IsEmpty() || from.IsSlotLocked(i) || !carried.Contains(s.itemValue.ItemClass.GetItemName()))
+                if (s == null || s.IsEmpty() || from.IsSlotLocked(i))
                 {
                     continue;
                 }
 
-                var label = s.count + " x " + s.itemValue.ItemClass.GetItemName();
-                if (Tender.Put(storage.ItemGrid, s.Clone()))
+                var name = s.itemValue.ItemClass.GetItemName();
+                if (!carried.Contains(name) && !seeds.Contains(name))
                 {
-                    Drone.bag.SetSlot(i, ItemStack.Empty.Clone());
+                    continue;
+                }
+
+                var keep = 0; // saplings still wanted for felled spots stay in the drone
+                if (seeds.Contains(name))
+                {
+                    int held;
+                    kept.TryGetValue(name, out held);
+                    keep = Mathf.Min(s.count, Mathf.Max(0, pending.FindAll(p => p.Sapling == name).Count - held));
+                    kept[name] = held + keep;
+                    if (keep == s.count)
+                    {
+                        continue;
+                    }
+                }
+
+                var give = s.Clone();
+                give.count -= keep;
+                var label = give.count + " x " + name;
+                var rest = s.Clone();
+                rest.count = keep;
+                if (Tender.Put(storage.ItemGrid, give))
+                {
+                    Drone.bag.SetSlot(i, keep > 0 ? rest : ItemStack.Empty.Clone());
                     put++;
                     Tbm.Log.Out("Lumber: put " + label + " in the base crate");
                 }
