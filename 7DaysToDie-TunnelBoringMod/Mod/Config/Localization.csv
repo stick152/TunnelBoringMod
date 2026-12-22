@@ -98,3 +98,5 @@ adminTbmSuppliesBundle,items,Item,,,Dev: Worksite Supplies Bundle
 adminTbmSuppliesBundleDesc,items,Item,,,"Gas, repair kits, building materials, torches, paper and gunpowder."
 adminTbmAllSkillsBook,items,Item,,,Dev: Max Skill Tree
 adminTbmAllSkillsBookDesc,items,Item,,,"Sets every attribute, perk, book and crafting skill to its maximum. Costs no skill points; any you have stay unspent."
+tbmShaftLadder,blocks,Block,,,Standoff Shaft Ladder
+tbmShaftSteps,blocks,Block,,,Shaft Step Irons

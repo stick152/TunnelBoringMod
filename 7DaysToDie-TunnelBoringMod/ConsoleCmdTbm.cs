@@ -29,6 +29,7 @@ namespace TunnelBoringMod
                    "tbm smoothfloor [run] [rise 0..1] [width, 0 = whole open floor] | undo - test: ramp the unlined terrain floor ahead of you by changing densities\n" +
                    "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
                    "tbm vehiclefp on|off|up|down|fwd|back <m>|reset - experiment: zooming fully in while driving puts the camera at the eyes (player stays third person)\n" +
+                   "tbm rings [0..8] | standoff [0..8] | undo | measure - developer test: round rings of each size with ladders, north of you; the number is layers underground (default 1)\n" +
                    "tbm list             - show presets\n" +
                    "tbm select <n>       - pick a preset\n" +
                    "tbm undo [job] [step|<metres>] - take back the newest applied program (or that job), its last step or last N metres; refunds supplies; carrier and player return (server / single-player)\n" +
@@ -61,6 +62,7 @@ namespace TunnelBoringMod
                     Say("Selected: " + BoringService.SelectedName);
                     return;
 
+                case "rings": Say(RingTest.Command(_params)); return;
                 case "ladder":
                     int rot;
                     if (_params.Count < 2 || !int.TryParse(_params[1], out rot) || rot < 0 || rot > 31)

@@ -45,6 +45,19 @@
 			<property name="SortOrder2" value="0902"/>
 		</block>
 		<!-- The same plate in cobblestone and in wood, so a lid is made of what paid for it. -->
+		<!-- Ladders for a round shaft lining: StandoffLadder replaces the metal ladder's mesh with its own. Each needs its own ModelOffset, or they would share one mesh. -->
+		<block name="tbmShaftLadder">
+			<property name="Extends" value="ladderSteel"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="ladderMetalDesc"/>
+			<property name="ModelOffset" value="1,0,0.65"/>
+		</block>
+		<block name="tbmShaftSteps">
+			<property name="Extends" value="ladderSteel"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="DescriptionKey" value="ladderMetalDesc"/>
+			<property name="ModelOffset" value="1,0,0.651"/>
+		</block>
 		<block name="tbmPlateCobble">
 			<property name="CustomIcon" value="shapePlate"/>
 			<property name="CreativeMode" value="Player"/>
