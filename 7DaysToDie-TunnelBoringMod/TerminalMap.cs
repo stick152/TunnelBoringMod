@@ -2805,6 +2805,49 @@ namespace TunnelBoringMod
             return s.ToString();
         }
 
+        /// <summary>A survey flight on the map: its path (null: the survey's one path), covered parts green, and a dot where it is reading.</summary>
+        private void FlightPath(ISurveyArea path, double at, bool passedIsDone, float ox, float oz)
+        {
+            var length = path != null ? path.PathLength : Survey.PathLength;
+            var done = new Color32(120, 255, 160, 255);
+            var todo = new Color32(70, 120, 160, 255);
+            double px0 = 0, pz0 = 0;
+            for (double a = 0; a < length + 16; a += 16)
+            {
+                double px1, pz1;
+                if (path != null)
+                {
+                    path.PathPoint(a, out px1, out pz1);
+                }
+                else
+                {
+                    Survey.PathPoint(a, out px1, out pz1);
+                }
+
+                if (a > 0)
+                {
+                    var over = passedIsDone && a <= at || Survey.IsCovered((int)px1, (int)pz1);
+                    Line((float)px0, (float)pz0, (float)px1, (float)pz1, ox, oz, over ? done : todo, 0);
+                }
+
+                px0 = px1;
+                pz0 = pz1;
+            }
+
+            double fx, fz;
+            if (path != null)
+            {
+                path.PathPoint(at, out fx, out fz);
+            }
+            else
+            {
+                Survey.PathPoint(at, out fx, out fz);
+            }
+
+            Dot((float)fx, (float)fz, ox, oz, new Color32(255, 255, 255, 255), 5);
+            Dot((float)fx, (float)fz, ox, oz, new Color32(60, 160, 255, 255), 3);
+        }
+
         private void Marks(World world, EntityPlayer me, float ox, float oz)
         {
             if (!Survey.Hidden)
@@ -2949,31 +2992,16 @@ namespace TunnelBoringMod
                     Line((float)xs[k], (float)zs[k], (float)xs[(k + 1) % 4], (float)zs[(k + 1) % 4], ox, oz, edge, 0);
                 }
 
-                if (SurveyFlight.Flying)
+                if (SurveySwarm.Active)
                 {
-                    var length = Survey.PathLength;
-                    var done = new Color32(120, 255, 160, 255);
-                    var todo = new Color32(70, 120, 160, 255);
-                    double px0, pz0;
-                    Survey.PathPoint(0, out px0, out pz0);
-                    for (double a = 16; a < length + 16; a += 16)
+                    foreach (var piece in SurveySwarm.Paths()) // each drone of a swarm has its own path and dot
                     {
-                        double px1, pz1;
-                        Survey.PathPoint(a, out px1, out pz1);
-                        var over = !SurveySwarm.Active && a <= SurveyFlight.Along || Survey.IsCovered((int)px1, (int)pz1);
-                        Line((float)px0, (float)pz0, (float)px1, (float)pz1, ox, oz, over ? done : todo, 0);
-                        px0 = px1;
-                        pz0 = pz1;
+                        FlightPath(piece.Key, piece.Value, false, ox, oz);
                     }
-
-                    var marks = SurveySwarm.Active ? SurveySwarm.Fronts() : new List<double> { SurveyFlight.Along }; // one dot per drone of a swarm
-                    foreach (var mark in marks)
-                    {
-                        double fx, fz;
-                        Survey.PathPoint(mark, out fx, out fz);
-                        Dot((float)fx, (float)fz, ox, oz, new Color32(255, 255, 255, 255), 5);
-                        Dot((float)fx, (float)fz, ox, oz, new Color32(60, 160, 255, 255), 3);
-                    }
+                }
+                else if (SurveyFlight.Flying)
+                {
+                    FlightPath(null, SurveyFlight.Along, true, ox, oz);
                 }
             }
 

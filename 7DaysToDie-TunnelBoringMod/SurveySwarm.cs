@@ -13,9 +13,6 @@ namespace TunnelBoringMod
         /// <summary>The fewest chunks worth a drone's trip: a piece is never halved below this.</summary>
         public const int MinChunks = 40;
 
-        /// <summary>Metres of path over already surveyed ground that separate two pieces of work.</summary>
-        public const double Gap = 64;
-
         private sealed class Piece
         {
             public Survey.Reader Reader;
@@ -30,29 +27,20 @@ namespace TunnelBoringMod
 
         public static bool Active { get; private set; }
 
-        /// <summary>Where along the path each unfinished piece is being read now (for the map's dots).</summary>
-        public static List<double> Fronts()
+        /// <summary>The path of each unfinished piece and how far along it its reading is (for the maps).</summary>
+        public static List<KeyValuePair<ISurveyArea, double>> Paths()
         {
-            var list = new List<double>();
+            var list = new List<KeyValuePair<ISurveyArea, double>>();
             foreach (var p in pieces)
             {
                 if (!p.Done && p.Job != null && !p.Job.Finished)
                 {
-                    list.Add(p.Reader.LastAlong);
+                    var front = p.Reader.Front;
+                    list.Add(new KeyValuePair<ISurveyArea, double>(p.Reader.Path, front == double.MaxValue ? p.Reader.Path.PathLength : front));
                 }
             }
 
             return list;
-        }
-
-        /// <summary>One position along the path to show as "the flight" where only one is wanted: the first piece's.</summary>
-        public static double Lead
-        {
-            get
-            {
-                var f = Fronts();
-                return f.Count > 0 ? f[0] : 0;
-            }
         }
 
         /// <summary>Whether the SURVEY button should send the swarm: the player's drones fly it, none is picked by hand, and one is free.</summary>
@@ -66,7 +54,7 @@ namespace TunnelBoringMod
         {
             get
             {
-                return Fronts().Count;
+                return Paths().Count;
             }
         }
 
@@ -138,7 +126,7 @@ namespace TunnelBoringMod
 
             var asked = most <= 0 ? 8 : most;
             var allowed = Mathf.Min(Mathf.Min(asked, DronesAllowed(who)), free.Count);
-            var readers = Survey.Split(allowed, MinChunks, Gap);
+            var readers = Survey.Split(allowed, MinChunks);
             plan = p;
             owner = who;
             pieces.Clear();
@@ -162,7 +150,7 @@ namespace TunnelBoringMod
                 foreach (var piece in open)
                 {
                     double x, z;
-                    Survey.PathPoint(piece.Reader.Items[0].Along, out x, out z);
+                    piece.Reader.Path.PathPoint(piece.Reader.Items[0].Along, out x, out z);
                     foreach (var d in free)
                     {
                         var dist = new Vector2(d.position.x - (float)x, d.position.z - (float)z).magnitude;
@@ -189,7 +177,7 @@ namespace TunnelBoringMod
                 chunks += piece.Reader.Items.Count;
             }
 
-            Tbm.Log.Out($"Survey swarm of {p.Name}: {chunks} chunks to read in {pieces.Count} pieces, {allowed} drones allowed ({LimitText(asked, DronesAllowed(who), free.Count, Fleet.List(who).FindAll(f => !f.IsGyro).Count)}), path {Survey.PathLength:0} m");
+            Tbm.Log.Out($"Survey swarm of {p.Name}: {chunks} chunks to read in {pieces.Count} pieces (lanes beginning on the near side), {allowed} drones allowed ({LimitText(asked, DronesAllowed(who), free.Count, Fleet.List(who).FindAll(f => !f.IsGyro).Count)}), path {Survey.PathLength:0} m");
             return null;
         }
 
@@ -303,7 +291,7 @@ namespace TunnelBoringMod
                     if (free.Count > 0)
                     {
                         double x, z;
-                        Survey.PathPoint(System.Math.Max(0.0, p.Reader.Front == double.MaxValue ? 0 : p.Reader.Front), out x, out z);
+                        p.Reader.Path.PathPoint(p.Reader.Front == double.MaxValue ? 0 : p.Reader.Front, out x, out z);
                         EntityDrone best = null;
                         foreach (var d in free)
                         {

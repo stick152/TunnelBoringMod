@@ -21,6 +21,9 @@ namespace TunnelBoringMod
             public readonly int Tier;
             public readonly Instrument Instruments;
 
+            /// <summary>The path this reader's flier takes (a drone of a swarm has its own; null for the survey's one flight).</summary>
+            public ISurveyArea Path;
+
             /// <summary>Where along the path the last of its chunks is.</summary>
             public readonly double LastAlong;
 
@@ -148,81 +151,80 @@ namespace TunnelBoringMod
         private static List<Reader> pieces;
 
         /// <summary>
-        /// Cuts what is still to read into pieces, one reader each, for up to this many drones (slice 3 of Documentation/FleetRefactor.md). The chunks are cut into runs where the path jumps over
-        /// ground already surveyed (more than <paramref name="gap"/> metres of path between two of them); each run is a piece. With more runs than drones the two neighbouring pieces that are
-        /// smallest together are joined; with fewer, the largest piece is halved while both halves keep at least <paramref name="minChunks"/> chunks. The pieces replace the survey's single
-        /// reader until <see cref="Finish"/>.
+        /// Shares what is still to read among up to this many drones (slice 3 of Documentation/FleetRefactor.md): each takes neighbouring lanes of the area, with a path of its own that
+        /// begins at the near end, so that no drone crosses the area before it starts reading. Narrower lanes are laid where there are more drones than lanes. A drone is given about
+        /// <paramref name="minChunks"/> chunks at the least. The pieces replace the survey's single reader until <see cref="Finish"/>.
         /// </summary>
-        internal static List<Reader> Split(int drones, int minChunks, double gap)
+        internal static List<Reader> Split(int drones, int minChunks)
         {
             var items = reader.Items;
-            var cuts = new List<int[]>();
-            if (items.Count > 0)
-            {
-                var start = 0;
-                for (var i = 1; i < items.Count; i++)
-                {
-                    if (items[i].Along - items[i - 1].Along > gap)
-                    {
-                        cuts.Add(new[] { start, i });
-                        start = i;
-                    }
-                }
-
-                cuts.Add(new[] { start, items.Count });
-            }
-
-            drones = Math.Max(1, drones);
-            while (cuts.Count > drones)
-            {
-                var best = 0;
-                for (var i = 1; i < cuts.Count - 1; i++)
-                {
-                    if (Size(cuts[i]) + Size(cuts[i + 1]) < Size(cuts[best]) + Size(cuts[best + 1]))
-                    {
-                        best = i;
-                    }
-                }
-
-                cuts[best] = new[] { cuts[best][0], cuts[best + 1][1] };
-                cuts.RemoveAt(best + 1);
-            }
-
-            while (cuts.Count < drones)
-            {
-                var big = 0;
-                for (var i = 1; i < cuts.Count; i++)
-                {
-                    if (Size(cuts[i]) > Size(cuts[big]))
-                    {
-                        big = i;
-                    }
-                }
-
-                if (cuts.Count == 0 || Size(cuts[big]) < 2 * minChunks)
-                {
-                    break;
-                }
-
-                var mid = cuts[big][0] + Size(cuts[big]) / 2;
-                var end = cuts[big][1];
-                cuts[big] = new[] { cuts[big][0], mid };
-                cuts.Insert(big + 1, new[] { mid, end });
-            }
-
             var list = new List<Reader>();
-            foreach (var c in cuts)
+            var area = shared;
+            if (items.Count == 0 || area == null)
             {
-                list.Add(new Reader(items.GetRange(c[0], Size(c)), reader.Tier, reader.Instruments));
+                return list;
+            }
+
+            drones = Math.Max(1, Math.Min(drones, items.Count / Math.Max(1, minChunks)));
+            var lanes = area.Lanes(drones);
+            if (lanes.Count == 0) // a sliver between lane lines: one drone flies the survey's own path
+            {
+                list.Add(new Reader(new List<Pending>(items), reader.Tier, reader.Instruments) { Path = flown });
+                pieces = list;
+                return list;
+            }
+
+            var byLane = new List<Pending>[lanes.Count];
+            var work = new int[lanes.Count];
+            for (var i = 0; i < lanes.Count; i++)
+            {
+                byLane[i] = new List<Pending>();
+            }
+
+            foreach (var c in items)
+            {
+                var k = SurveyLanes.Nearest(lanes, c.Cx * 16 + 8, c.Cz * 16 + 8);
+                byLane[k].Add(c);
+                work[k]++;
+            }
+
+            var starts = SurveyLanes.Share(work, drones);
+            for (var s = 0; s + 1 < starts.Count; s++)
+            {
+                int first = starts[s], end = starts[s + 1];
+                while (first < end && work[first] == 0) // lanes already surveyed are not flown
+                {
+                    first++;
+                }
+
+                while (end > first && work[end - 1] == 0)
+                {
+                    end--;
+                }
+
+                if (first == end)
+                {
+                    continue;
+                }
+
+                var path = new LanePath(lanes.GetRange(first, end - first));
+                var mine = new List<Pending>();
+                for (var k = first; k < end; k++)
+                {
+                    mine.AddRange(byLane[k]);
+                }
+
+                foreach (var c in mine)
+                {
+                    c.Along = path.ArcOf(c.Cx * 16 + 8, c.Cz * 16 + 8);
+                }
+
+                mine.Sort((m, n) => m.Along.CompareTo(n.Along));
+                list.Add(new Reader(mine, reader.Tier, reader.Instruments) { Path = path });
             }
 
             pieces = list;
             return list;
-        }
-
-        private static int Size(int[] cut)
-        {
-            return cut[1] - cut[0];
         }
 
         // the reader of the survey in progress: over every chunk still to read (one flier, or the player)

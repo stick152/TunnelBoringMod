@@ -240,17 +240,30 @@ namespace TunnelBoringMod
                 }
             }
 
-            // the survey's lane path near the flight
-            if (Survey.Has && Survey.PathLength > 0 && SurveyFlight.Flying)
+            // the survey's lane paths near the flight: one for each drone of a swarm
+            if (Survey.Has && SurveyFlight.Flying)
             {
-                var here = SurveyFlight.Along;
                 var reach = MapBlocks * 0.6;
                 var step = System.Math.Max(2.0, scale * 1.5);
-                for (var a = System.Math.Max(0.0, here - reach); a < System.Math.Min(Survey.PathLength, here + reach); a += step)
+                var paths = SurveySwarm.Active ? SurveySwarm.Paths() : new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<ISurveyArea, double>> { new System.Collections.Generic.KeyValuePair<ISurveyArea, double>(null, SurveyFlight.Along) };
+                foreach (var path in paths)
                 {
-                    double x, z;
-                    Survey.PathPoint(a, out x, out z);
-                    Dot(Mathf.RoundToInt((float)(x - ox) / scale), Mathf.RoundToInt((float)(z - oz) / scale), a < here ? new Color32(80, 220, 255, 255) : new Color32(255, 220, 60, 255), 1);
+                    var here = path.Value;
+                    var length = path.Key != null ? path.Key.PathLength : Survey.PathLength;
+                    for (var a = System.Math.Max(0.0, here - reach); a < System.Math.Min(length, here + reach); a += step)
+                    {
+                        double x, z;
+                        if (path.Key != null)
+                        {
+                            path.Key.PathPoint(a, out x, out z);
+                        }
+                        else
+                        {
+                            Survey.PathPoint(a, out x, out z);
+                        }
+
+                        Dot(Mathf.RoundToInt((float)(x - ox) / scale), Mathf.RoundToInt((float)(z - oz) / scale), a < here ? new Color32(80, 220, 255, 255) : new Color32(255, 220, 60, 255), 1);
+                    }
                 }
             }
 

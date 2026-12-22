@@ -111,10 +111,10 @@ namespace TunnelBoringMod
             }
 
             double x, z, tx, tz;
-            Survey.PathPoint(along, out x, out z);
+            reader.Path.PathPoint(along, out x, out z);
             var near = new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude < SurveyFlight.Leash;
-            Survey.PathPoint(along + d.LookAhead, out tx, out tz);
-            var loaded = along + d.LookAhead >= Survey.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
+            reader.Path.PathPoint(along + d.LookAhead, out tx, out tz);
+            var loaded = along + d.LookAhead >= reader.Path.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
             var caughtUp = along - front < SurveyFlight.Lag;
             if (near && (loaded || waiting > SurveyFlight.PatientFor) && caughtUp)
             {
@@ -138,7 +138,7 @@ namespace TunnelBoringMod
             reader.ReadUpTo(along + 8, SurveySwarm.BudgetEach);
 
             // steer at the path ahead, at a height over the ground there (as the single drone flight does)
-            Survey.PathPoint(along + 8, out tx, out tz);
+            reader.Path.PathPoint(along + 8, out tx, out tz);
             var y = pos.y;
             if (world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null)
             {
@@ -149,7 +149,7 @@ namespace TunnelBoringMod
                     for (var k = -Cruise.Behind; k <= Cruise.Ahead; k += Cruise.Step)
                     {
                         double sx, sz;
-                        Survey.PathPoint(Math.Max(0.0, along + k), out sx, out sz);
+                        reader.Path.PathPoint(Math.Max(0.0, along + k), out sx, out sz);
                         top = Mathf.Max(top, DroneAvoid.Top(world, (float)sx, (float)sz));
                     }
 

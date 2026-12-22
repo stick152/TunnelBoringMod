@@ -5,9 +5,9 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// A survey area drawn as a polygon (a box is the four-cornered one): the ground inside the outline, flown in lanes across it, one way and back the other, beginning at the corner of its
-    /// bounding box nearest the start point. Each lane runs from where it enters the outline to where it leaves it last (a notch in a concave outline is flown across). Pure arithmetic, no game types.
+    /// bounding box nearest the start point. From outside the box the lanes run away from the start point (an area to the north is flown north and south, from its south side). Each lane runs from where it enters the outline to where it leaves it last (a notch in a concave outline is flown across). Pure arithmetic, no game types.
     /// </summary>
-    public sealed class SurveyPolygon : ISurveyArea
+    public sealed class SurveyPolygon : ISurveyArea, ILanedArea
     {
         private struct Lane
         {
@@ -39,7 +39,10 @@ namespace TunnelBoringMod
             }
 
             this.laneWidth = Math.Max(1, laneWidth);
-            alongX = maxX - minX >= maxZ - minZ;
+            // lanes run away from a flier outside the box, so that it records from the moment it arrives; on an exact tie (or inside) along the longer side
+            var gapX = Math.Max(0, Math.Max(minX - startX, startX - maxX));
+            var gapZ = Math.Max(0, Math.Max(minZ - startZ, startZ - maxZ));
+            alongX = gapX > gapZ || (gapX == gapZ && maxX - minX >= maxZ - minZ);
             along = Math.Max(1, alongX ? maxX - minX : maxZ - minZ);
             across = Math.Max(1, alongX ? maxZ - minZ : maxX - minX);
             flipAlong = (alongX ? startX - minX : startZ - minZ) > along / 2;
@@ -78,6 +81,69 @@ namespace TunnelBoringMod
             z = alongX ? minZ + q : minZ + p;
         }
 
+        /// <summary>The same area cut down to a box (the ground still to read), its lanes laid afresh over that for a flier at this point; this area when nothing of the outline is in the box.</summary>
+        public SurveyPolygon Within(double boxMinX, double boxMinZ, double boxMaxX, double boxMaxZ, double fromX, double fromZ)
+        {
+            List<double> cutX, cutZ;
+            SurveyClip.ToBox(xs, zs, boxMinX, boxMinZ, boxMaxX, boxMaxZ, out cutX, out cutZ);
+            return cutX.Count < 3 ? this : new SurveyPolygon(cutX, cutZ, (int)laneWidth, fromX, fromZ);
+        }
+
+        /// <summary>Where lane line q enters and leaves the outline (p, along the lanes); false when it misses.</summary>
+        private bool Cut(double[] lp, double[] lq, double q, out double p0, out double p1)
+        {
+            var hits = new List<double>();
+            for (var i = 0; i < lp.Length; i++)
+            {
+                var j = (i + 1) % lp.Length;
+                double q0 = lq[i], q1 = lq[j];
+                if ((q0 <= q && q < q1) || (q1 <= q && q < q0))
+                {
+                    hits.Add(lp[i] + (q - q0) / (q1 - q0) * (lp[j] - lp[i]));
+                }
+            }
+
+            p0 = p1 = 0;
+            if (hits.Count < 2)
+            {
+                return false;
+            }
+
+            hits.Sort();
+            p0 = Math.Max(0, hits[0]);
+            p1 = Math.Min(along, hits[hits.Count - 1]);
+            return true;
+        }
+
+        /// <summary>The lanes for several fliers abreast: at least this many where the area is wide enough, each from the near side to the far, in order across from the near side.</summary>
+        public List<LaneLine> Lanes(int atLeast)
+        {
+            var n = xs.Length;
+            var lp = new double[n];
+            var lq = new double[n];
+            for (var i = 0; i < n; i++)
+            {
+                ToLocal(xs[i], zs[i], out lp[i], out lq[i]);
+            }
+
+            var count = Math.Max(1, Math.Max((int)Math.Ceiling(across / laneWidth), Math.Min(atLeast, (int)(across / SurveyLanes.Narrowest))));
+            var list = new List<LaneLine>();
+            for (var k = 0; k < count; k++)
+            {
+                var q = (k + 0.5) * across / count;
+                double p0, p1;
+                if (Cut(lp, lq, q, out p0, out p1))
+                {
+                    var line = new LaneLine();
+                    ToWorld(p0, q, out line.X0, out line.Z0);
+                    ToWorld(p1, q, out line.X1, out line.Z1);
+                    list.Add(line);
+                }
+            }
+
+            return list;
+        }
+
         private void BuildLanes()
         {
             var n = xs.Length;
@@ -92,21 +158,10 @@ namespace TunnelBoringMod
             for (var k = 0; k < count; k++)
             {
                 var q = Math.Min(across, (k + 0.5) * laneWidth);
-                var hits = new List<double>();
-                for (var i = 0; i < n; i++)
+                double p0, p1;
+                if (Cut(lp, lq, q, out p0, out p1))
                 {
-                    var j = (i + 1) % n;
-                    double q0 = lq[i], q1 = lq[j];
-                    if ((q0 <= q && q < q1) || (q1 <= q && q < q0))
-                    {
-                        hits.Add(lp[i] + (q - q0) / (q1 - q0) * (lp[j] - lp[i]));
-                    }
-                }
-
-                if (hits.Count >= 2)
-                {
-                    hits.Sort();
-                    lanes.Add(new Lane { Q = q, P0 = Math.Max(0, hits[0]), P1 = Math.Min(along, hits[hits.Count - 1]) });
+                    lanes.Add(new Lane { Q = q, P0 = p0, P1 = p1 });
                 }
             }
 

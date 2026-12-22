@@ -37,7 +37,7 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 | Laptop | `Roadmap/Laptop.md` | 0 | 9 | 58 | Held laptop, desktop OS, apps and windows, terminal map, power, upgrade parts, hacker tool, base terminal |
 | Helmet mods | `Roadmap/Helmet.md` | 0 | 1 | 0 | FPV helmet (only item so far) |
 | Drones | `Roadmap/Drones.md` | 1 | 18 | 72 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
-| Route planning and survey | `Roadmap/Route-Survey.md` | 2 | 6 | 38 | Plan layer, pins, route search, survey, programmes, projects |
+| Route planning and survey | `Roadmap/Route-Survey.md` | 2 | 6 | 39 | Plan layer, pins, route search, survey, programmes, projects |
 | Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 0 | 20 | 22 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
 | Mod-wide | `Roadmap/Misc.md` | 0 | 6 | 10 | Esc menu help, global settings, key controls, naming, the bigger construction mod |
 | Kernel and child mods | `Roadmap/Kernel.md` | 0 | 3 | 3 | Core mod plus children and a bundle; what the game's mod loader allows; the 2026-12-07 spike; thumb-drive and found-laptop ideas (counts are next steps, not yet in the entry-count convention) |

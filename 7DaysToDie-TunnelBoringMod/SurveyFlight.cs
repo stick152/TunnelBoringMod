@@ -85,7 +85,7 @@ namespace TunnelBoringMod
         private static Vector3 homePos, homeRot;
         private static Vector2 savedLimit;
         private static bool limited;
-        public static double Along { get { return SurveySwarm.Active ? SurveySwarm.Lead : along; } }
+        public static double Along { get { return along; } } // the single flight; a swarm has SurveySwarm.Paths
         private static double along;
         private const float LineBack = 110f;  // the point to join the path's line at is this far behind its point, in line with it
         private static bool lineCaught;       // the gyrocopter has come to the line of the path (near its point, or at the entry point)

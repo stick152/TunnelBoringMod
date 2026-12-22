@@ -329,6 +329,7 @@ namespace TunnelBoringMod
         }
 
         private static ISurveyArea flown; // the area of the survey being flown (Begin)
+        private static ILanedArea shared;  // the same, for sharing out lane by lane among a swarm
 
         /// <summary>The corridor along the plan's line, with the lane width and lanes now (the survey area when the pattern is the corridor).</summary>
         public static SurveyCorridor CorridorOf(Plan plan)
@@ -391,7 +392,7 @@ namespace TunnelBoringMod
             return new SurveyCorridor(start.x + 0.5, start.z + 0.5, end.x + 0.5, end.z + 0.5, runway ? Math.Max(LaneWidthNow(), RunwayLane) : LaneWidthNow(), pattern == 2 ? 0 : SideLanes);
         }
 
-        /// <summary>The same ground, flown from whichever end is nearer the flier: the path begins at the START end, or at the END end when the flier is nearer that (the ground covered is the same either way).</summary>
+        /// <summary>The same ground, flown from the side nearer the flier (the ground covered is the same either way). An area, site or box lays its lanes away from the flier; a corridor keeps its lanes along the line and begins at the nearer end.</summary>
         public static ISurveyArea AreaOf(Plan plan, Vector3 flier)
         {
             if (plan.IsArea)
@@ -399,9 +400,13 @@ namespace TunnelBoringMod
                 return PolygonOf(plan, flier.x, flier.z);
             }
 
-            if (plan.IsSite)
+            if (plan.IsSite || (Pattern == 1 && !plan.IsRunway))
             {
-                return SiteArea(plan);
+                var box = AreaOf(plan);
+                var bx = new double[4];
+                var bz = new double[4];
+                box.Corners(bx, bz);
+                return new SurveyPolygon(bx, bz, LaneWidthNow(), flier.x, flier.z);
             }
 
             var normal = AreaOf(plan.Start, plan.End, plan.IsRunway);
@@ -856,7 +861,18 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                pending.Add(new Pending { Cx = c.Key, Cz = c.Value, GroundOnly = done && groundPass, Along = flown.ArcOf(c.Key * 16 + 8, c.Value * 16 + 8) });
+                pending.Add(new Pending { Cx = c.Key, Cz = c.Value, GroundOnly = done && groundPass });
+            }
+
+            shared = flown as ILanedArea;
+            if (flier.HasValue && pending.Count > 0 && pending.Count < region)
+            {
+                LayOverUnread(pending, flier.Value);
+            }
+
+            foreach (var c in pending)
+            {
+                c.Along = flown.ArcOf(c.Cx * 16 + 8, c.Cz * 16 + 8);
             }
 
             pending.Sort((m, n) => m.Along.CompareTo(n.Along));
@@ -864,6 +880,47 @@ namespace TunnelBoringMod
             Columns = region * 256;
             Unreadable = pending.Count * 256;
             return null;
+        }
+
+        /// <summary>
+        /// A survey carried on: the lanes are laid for what is left, so that the flight still begins on the near side of it. An area is cut down to the box round the unread chunks;
+        /// a corridor keeps its passes but flies only those with something left, the first of them outward from the near end.
+        /// </summary>
+        private static void LayOverUnread(List<Pending> pending, Vector3 flier)
+        {
+            var area = flown as SurveyPolygon;
+            if (area != null)
+            {
+                int x0 = int.MaxValue, x1 = int.MinValue, z0 = int.MaxValue, z1 = int.MinValue;
+                foreach (var c in pending)
+                {
+                    x0 = Math.Min(x0, c.Cx);
+                    x1 = Math.Max(x1, c.Cx);
+                    z0 = Math.Min(z0, c.Cz);
+                    z1 = Math.Max(z1, c.Cz);
+                }
+
+                var left = area.Within(x0 * 16, z0 * 16, x1 * 16 + 16, z1 * 16 + 16, flier.x, flier.z);
+                flown = left;
+                shared = left;
+                return;
+            }
+
+            var lanes = shared != null ? shared.Lanes(1) : null;
+            if (lanes == null || lanes.Count == 0)
+            {
+                return;
+            }
+
+            int first = lanes.Count - 1, last = 0;
+            foreach (var c in pending)
+            {
+                var k = SurveyLanes.Nearest(lanes, c.Cx * 16 + 8, c.Cz * 16 + 8);
+                first = Math.Min(first, k);
+                last = Math.Max(last, k);
+            }
+
+            flown = new LanePath(lanes.GetRange(first, last - first + 1));
         }
 
         /// <summary>Close the read: whatever was not loaded is counted as out of reach, and the survey is kept.</summary>

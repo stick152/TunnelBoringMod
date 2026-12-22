@@ -7,7 +7,7 @@ namespace TunnelBoringMod
     /// along one side of the line, the second comes back along the other (the two overlap a little at the line), and with more lanes the next pair
     /// does the same one lane further out. Pure arithmetic (no game types), so it is unit-tested.
     /// </summary>
-    public sealed class SurveyCorridor : ISurveyArea
+    public sealed class SurveyCorridor : ISurveyArea, ILanedArea
     {
         public const int EndMargin = 40;   // metres the passes run on past START and END
         public const int Overlap = 16;     // metres the two inner lanes overlap at the line
@@ -77,6 +77,24 @@ namespace TunnelBoringMod
         }
 
         public double PathLength { get { return arcs[arcs.Length - 1]; } }
+
+        /// <summary>The lanes for several fliers abreast, all beginning at the near (START) end: at least as many as the passes, more where the corridor is wide enough.</summary>
+        public System.Collections.Generic.List<LaneLine> Lanes(int atLeast)
+        {
+            var width = 2 * HalfWidth;
+            var count = Math.Max(Single ? 1 : 2 * SideLanes, Math.Min(atLeast, (int)(width / SurveyLanes.Narrowest)));
+            var list = new System.Collections.Generic.List<LaneLine>();
+            for (var k = 0; k < count; k++)
+            {
+                var offset = -HalfWidth + (k + 0.5) * width / count;
+                var line = new LaneLine();
+                ToWorld(A0, offset, out line.X0, out line.Z0);
+                ToWorld(A1, offset, out line.X1, out line.Z1);
+                list.Add(line);
+            }
+
+            return list;
+        }
 
         /// <summary>Along the line and across it (negative on the left) of a world point.</summary>
         public void ToLine(double x, double z, out double along, out double across)
