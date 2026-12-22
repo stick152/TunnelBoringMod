@@ -70,11 +70,21 @@ Read from `blocks.xml`, `materials.xml`, `biomes.xml`, `BlockPlantGrowing.cs`, `
 - Build: roll the `Destroy` drops into the drone's storage; a "Replant" toggle on the Lumberjack tab (saved in settings); after the falling tree is gone (its block stays until then), set the matching 1m sapling where the tree stood if the ground is fertile and no tree is within the 3-block spacing rule, and use up one seed. Spare seeds go to the base crate.
 - Worksite clearing must never replant.
 
-### Mushroom cleanup of the wasteland (idea)
+### Mushroom cleanup of the wasteland (built and play-tested 2026-12-22)
 - Planting already works there: `plantedMushroom1` has `FertileLevel` 0 and no light need. Wasteland decoration already includes radiated mushrooms.
-- Decided by the user (2026-12-22): one mushroom cleans a 3x3 area (read as 3x3 **blocks**, not chunks; to confirm), and mushrooms planted next to each other have more cleaning power (read as: overlapping ones clean faster).
-- Sketch: a planted mushroom in the wasteland cleans the ground in its 3x3 as it grows (`terrDestroyedGrass` and similar to dirt or forest ground), then turns into a radiated mushroom (`mushroomRadiated02`, harvest gives radiated mushrooms) instead of the normal ripe one. Needs a Harmony patch on `BlockPlantGrowing.UpdateTick`.
-- Open: whether radiated mushrooms stop cleaning; lifting the biome hazard is unchecked.
+- Decided by the user (2026-12-22): one mushroom cleans a 3x3 area of **blocks**, and mushrooms planted next to each other have more cleaning power (read as: overlapping ones clean faster).
+- **Built in `MushroomCleanup.cs`:** when `plantedMushroom2` would ripen with any wasteland column in its 3x3, it becomes `mushroomRadiated02`, the wasteland columns become pine forest, and `terrDestroyedGrass` / `terrDestroyedStone` under them become `terrForestGround`. With no wasteland left there it ripens normally.
+  - Speed: each planted mushroom in the eight cells around adds 50% (one neighbour 1.5x, surrounded 5x). Planting a neighbour shortens the remaining wait of those already there; removing one does not lengthen a wait already set.
+  - Test aid: `tbm mushroom ripen [radius]` moves nearby planted mushrooms on one stage (two runs from sprout to ripe).
+  - Not changed: the stored biome intensity, so sky and fog colour stay as they were (`BiomeAtmosphereEffects` reads it per chunk).
+- **Ground look (first play test: biome and mushrooms worked, ground still looked like wasteland).** In splat-map worlds undisturbed ground is painted by the terrain shader from a biome picture (one dot per 8x8 columns), not from its block; once disturbed, forest ground and destroyed grass draw the same. `MushroomGround.cs` paints cleaned columns into our own copy of the picture (one dot per 4x4) and keeps their top soil whole. Cleaned columns are found as chunks load (chunk says pine forest, world map says wasteland), so nothing extra is saved. Play-tested by the user on North Sufeu Valley. Edges are soft, grass clutter is left as it was, and far unloaded ground still looks like wasteland until visited.
+- Decided: radiated mushrooms stop cleaning.
+- **Biome (checked in code 2026-12-22, not tried in game): it can be changed, per 1x1 column.** `Chunk.SetBiomeId(x, z, 3)` (pine forest); the ids are saved with the chunk and sent over the network (set `isModified`; `ResendChunksToClients` for clients).
+  - Hazard: follows at once. `EntityAlive` reads the chunk's biome under the player's feet and adds that biome's buff; the forest buff removes the wasteland one and the timer recovers. Stepping back onto wasteland brings it back.
+  - Loot stage and game stage bonuses follow the same biome, so cleaned ground loses the wasteland's.
+  - Spawns: decided per 64x64 area (16 chunks) from each chunk's majority biome; a tie goes to forest (lower id). It needs at least 8 chunks each half cleaned: 1024 columns, about 114 mushrooms without overlap. The result is cached and saved (`AreaMasterDominantBiome`), so it must be reset to 255 and the spawn data dropped.
+  - Unchanged: weather, sky and fog (read from the world's biome image, not the chunk), edge-of-map radiation (its own map), POI sleepers.
+  - Unchecked: wasteland storms on cleaned ground; a chunk reset would presumably restore the wasteland.
 - Tie-in: cleaned ground lets trees reach full size.
 - Limit: the wasteland hazard buff and spawns belong to the biome, not the blocks. Changing the biome id per column (`Chunk.SetBiomeId`) may lift them; persistence, client sync and the map colour are unchecked. First slice: blocks only.
 - To decide: radius; whether radiated mushrooms keep cleaning (or are spent, so each patch costs a new planting); POI and player-built blocks left alone (terrain only).

@@ -509,6 +509,26 @@ namespace TunnelBoringMod
                     Say(WildTrees.GrowNear(tworld, tplayer.GetBlockPosition(), Mathf.Clamp(tradius, 1, 60)));
                     break;
                 }
+                case "mushroom":
+                {
+                    // tbm mushroom ripen [radius]: each planted mushroom near you moves on a stage now (a test aid: the real stages take about an hour)
+                    var mworld = GameManager.Instance.World;
+                    var mplayer = mworld != null ? mworld.GetPrimaryPlayer() : null;
+                    if (mplayer == null || mworld.IsRemote() || _params.Count < 2 || _params[1].ToLowerInvariant() != "ripen")
+                    {
+                        Say("Usage: tbm mushroom ripen [radius m] (in your own or a hosted game)");
+                        break;
+                    }
+
+                    int mradius;
+                    if (_params.Count < 3 || !int.TryParse(_params[2], out mradius))
+                    {
+                        mradius = 10;
+                    }
+
+                    Say(MushroomCleanup.RipenNear(mworld, mplayer.GetBlockPosition(), Mathf.Clamp(mradius, 1, 60)));
+                    break;
+                }
                 case "lumber":
                 {
                     var logger = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;

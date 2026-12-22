@@ -225,6 +225,20 @@ namespace Fieldbook
                     Expect(Block.GetBlockByName("treeOakSml01").IsRandomlyTick, "a wild oak is ticked");
                 }
             },
+            new Check
+            {
+                Name = "planted mushrooms have the chain the wasteland cleanup expects, and the radiated one does not grow",
+                Run = () =>
+                {
+                    Expect(NextPlant("plantedMushroom1") == "plantedMushroom2", "sprout grows");
+                    Expect(NextPlant("plantedMushroom2") == "plantedMushroom3HarvestPlayer", "growing mushroom ripens");
+                    Expect(NextPlant("mushroomRadiated02") == null, "a radiated mushroom must not grow");
+                    foreach (var name in new[] { "terrForestGround", "terrDestroyedGrass", "terrDestroyedStone" })
+                    {
+                        Expect(Block.GetBlockByName(name) != null, "block " + name + " is not loaded");
+                    }
+                }
+            },
         };
 
         private static string NextPlant(string block)
