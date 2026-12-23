@@ -73,11 +73,11 @@ namespace TunnelBoringMod
                     {
                         if (_params.Count < 3 || !int.TryParse(_params[2], out var amount) || amount < 0 || amount > 30)
                         {
-                            Say("Usage: tbm round test <depth> | climb <0..3>");
+                            Say("Usage: tbm round test <depth> [levels, e.g. :Y8:XE] | climb <0..3>");
                             return;
                         }
 
-                        Say(choice == "test" ? RoundShaftTest.Dig(System.Math.Max(3, amount)) : RoundShaftTest.Climb(amount));
+                        Say(choice == "test" ? RoundShaftTest.Dig(System.Math.Max(3, amount), _params.Count > 3 ? _params[3].Replace(';', ':') : "") : RoundShaftTest.Climb(amount));
                         return;
                     }
 
@@ -96,7 +96,7 @@ namespace TunnelBoringMod
                     }
 
                     Say("Round shafts are " + (RoundShaft.Enabled ? "on" : "off") + ", ladder: " + (RoundShaft.Rails ? "railed" : "step irons")
-                        + ". Round applies to a new lined shaft straight down with no levels.");
+                        + ". Round applies to a new lined shaft straight down; its levels are square chambers.");
                     return;
                 }
                 case "ladder":

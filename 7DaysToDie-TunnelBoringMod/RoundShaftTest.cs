@@ -12,7 +12,7 @@ namespace TunnelBoringMod
         private static readonly List<Vector3i> Shafts = new List<Vector3i>(); // the start cell of each test shaft
         private static int testDepth;
 
-        public static string Dig(int depth)
+        public static string Dig(int depth, string levels)
         {
             var world = GameManager.Instance?.World;
             var player = world?.GetPrimaryPlayer();
@@ -28,7 +28,7 @@ namespace TunnelBoringMod
 
             // A test block job pays from the player's bag like any other (and so do older test jobs still waiting): stock it, or the shafts stop and wait.
             Stock(player, "resourceForgedIron", 3000);
-            Stock(player, "resourceCobblestones", 6000);
+            Stock(player, "resourceCobblestones", 6000); Stock(player, "meleeToolTorch", 20);
             Shafts.Clear();
             testDepth = depth;
             var x0 = Mathf.FloorToInt(player.position.x) - 15;
@@ -44,7 +44,7 @@ namespace TunnelBoringMod
                 var pos = new Vector3i(x, BoringJobs.GroundTop(world, x, z) + 1, z);
                 var block = Block.GetBlockValue("tbmShaftDigger");
                 GameManager.Instance.SetBlocksRPC(new List<BlockChangeInfo> { new BlockChangeInfo(pos, block, MarchingCubes.DensityAir) });
-                BoringJobs.Start(world, pos, "MD" + depth, i * 2, player.entityId, 1); // headings N, E, S, W, so the ladder takes a different wall each time
+                BoringJobs.Start(world, pos, "MD" + depth + levels, i * 2, player.entityId, 1); // headings N, E, S, W, so the ladder takes a different wall each time
                 Shafts.Add(pos);
                 Tbm.Log.Out($"round test: shaft {i} started at {pos}");
             }

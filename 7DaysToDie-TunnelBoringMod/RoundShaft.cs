@@ -3,8 +3,8 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Round shafts, first slice: a down shaft with no tunnel openings, lined with the vanilla 5 m thin ring (a 4 m round inside, the same 5x5 footprint
-    /// as the square shaft) and laddered with our own blocks, which are shaped to that wall. Off unless "tbm round on".
+    /// Round shafts: a down shaft lined with the vanilla 5 m thin ring (a 4 m round inside, the same 5x5 footprint
+    /// as the square shaft) and laddered with our own blocks, which are shaped to that wall. Its levels are square chambers (<see cref="RoundLevels"/>). Off unless "tbm round on".
     /// </summary>
     internal static class RoundShaft
     {
@@ -69,11 +69,45 @@ namespace TunnelBoringMod
             return name.StartsWith("ladder") || IsShaftLadder(name);
         }
 
-        /// <summary>Whether a new shaft from this program segment is built round: the setting, straight down, lined, and no levels (tunnel openings are not built round yet).</summary>
+        /// <summary>Whether a level gets a square chamber in a round shaft: all but a bare bottom one, which is just the foot of the round shaft.</summary>
+        public static bool IsChamber(ShaftLevel level) => !level.Bottom || level.Exits.Count > 0;
+
+        public static bool HasChambers(Segment seg) => seg != null && seg.Levels.Exists(IsChamber);
+
+        /// <summary>The walls with a doorway, one bit a wall.</summary>
+        public static int Doorways(ShaftLevel level)
+        {
+            var bits = 0;
+            foreach (var e in level.Exits)
+            {
+                bits |= 1 << e.Side;
+            }
+
+            return bits;
+        }
+
+        /// <summary>For the panel: the shape a new shaft from this plan will be, and why when it is square.</summary>
+        public static string ShapeText(Segment seg, int lining)
+        {
+            if (seg == null || seg.Dir != GoDir.ManholeDown)
+            {
+                return "";
+            }
+
+            if (Plans(seg, lining))
+            {
+                var chambers = seg.Levels.FindAll(IsChamber).Count;
+                return chambers == 0 ? "Shaft shape: round." : "Shaft shape: round, with " + chambers + " square chamber" + (chambers > 1 ? "s" : "") + ".";
+            }
+
+            return Enabled ? "Shaft shape: square (an unlined shaft cannot be round)." : "Shaft shape: square (tbm round on for round).";
+        }
+
+        /// <summary>Whether a new shaft from this program segment is built round: the setting, straight down and lined.</summary>
         public static bool Plans(Segment seg, int lining)
         {
             GlobalSettings.EnsureLoaded();
-            return Enabled && seg != null && seg.Dir == GoDir.ManholeDown && seg.Levels.Count == 0 && (seg.ManLining >= 0 ? seg.ManLining : lining) > 0;
+            return Enabled && seg != null && seg.Dir == GoDir.ManholeDown && (seg.ManLining >= 0 ? seg.ManLining : lining) > 0;
         }
 
         /// <summary>The ring piece for the cell at (dx, dz) from the shaft's centre, or air when the ring has none there.</summary>

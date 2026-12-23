@@ -1725,9 +1725,9 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (refit && found.Round && program.Segments[0].Levels.Count > 0)
+            if (refit && found.Round && (RoundShaft.HasChambers(program.Segments[0]) || found.Levels.Exists(RoundShaft.IsChamber)))
             {
-                Notify(ownerEntityId, "This is a round shaft: tunnel openings cannot be added to it yet. Take the levels out of the plan.");
+                Notify(ownerEntityId, "This is a round shaft: its chambers cannot be changed or added after the dig yet.");
                 return;
             }
 
@@ -3012,6 +3012,13 @@ namespace TunnelBoringMod
                     job.RoundLadder = RoundShaft.LadderName;
                     if (job.Round)
                     {
+                        job.LadderL = 0; // a round wall has no corner: the ladder changes walls instead
+                        if (job.RefitFace < 0 && manSeg != null)
+                        {
+                            var first = manSeg.Levels.Find(RoundShaft.IsChamber);
+                            job.ManholeFace = RoundLevels.TopWall(job.ManholeFace, first != null ? RoundShaft.Doorways(first) : 0);
+                        }
+
                         Tbm.Log.Out($"Job {job.Id}: round shaft, ladder {job.RoundLadder}, wall side {job.ManholeFace}");
                     }
                 }
@@ -3853,7 +3860,21 @@ namespace TunnelBoringMod
                 }
 
                 var lbv = world.GetBlock(lc);
-                return lbv.isair || RoundShaft.IsLadder(lbv.Block.GetBlockName());
+                if (lbv.isair || RoundShaft.IsLadder(lbv.Block.GetBlockName()))
+                {
+                    return true;
+                }
+
+                for (var wall = 0; wall < 4; wall++) // a round shaft's ladder changes walls
+                {
+                    var other = world.GetBlock(ShaftCell(centre, wall, 0, 1, cell.y));
+                    if (!other.isair && RoundShaft.IsShaftLadder(other.Block.GetBlockName()))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
 
             return false;
@@ -4714,12 +4735,145 @@ namespace TunnelBoringMod
             return cells.GetRange(0, allowed);
         }
 
+        /// <summary>The layer a level's doorway floor is on. Depth counts from where the shaft started (the console itself has moved to the far end by now; the shaft's top layer is its start plus the two layers of the stamp above the console).</summary>
+        private static int LevelLayer(World world, ShaftLevel lv, bool down, Vector3i center, int lo, int hi, int capY)
+        {
+            if (!lv.Bottom)
+            {
+                return down ? hi - 2 - lv.Depth : lo + lv.Depth;
+            }
+
+            if (!down)
+            {
+                return capY != int.MinValue ? capY - 2 : hi - 1;
+            }
+
+            foreach (var ex in lv.Exits)
+            {
+                for (var k = 2; k <= 3; k++)
+                {
+                    var bc = ShaftCell(center, ex.Side, 0, k, lo);
+                    if (world.GetChunkFromWorldPos(bc) != null && IsBedrock(world.GetBlock(bc)))
+                    {
+                        return lo + 1; // a shaft that ends on bedrock cannot open the bottom layer of a doorway
+                    }
+                }
+            }
+
+            return lo;
+        }
+
+        /// <summary>A round shaft's chambers in the dug part of it, or null when it has none.</summary>
+        private static RoundLevels RoundChambers(World world, BoreJob job, Segment seg, Vector3i center, int face, int lo, int hi, int top, int capY)
+        {
+            if (!job.Round || seg == null)
+            {
+                return null;
+            }
+
+            var floors = new List<int>();
+            var exits = new List<int>();
+            var foot = false;
+            foreach (var lv in seg.Levels)
+            {
+                if (!RoundShaft.IsChamber(lv))
+                {
+                    continue;
+                }
+
+                var y = LevelLayer(world, lv, seg.Dir == GoDir.ManholeDown, center, lo, hi, capY);
+                if (y >= 2 && y >= lo && y + 1 <= top)
+                {
+                    floors.Add(y);
+                    exits.Add(RoundShaft.Doorways(lv));
+                    foot = lv.Bottom;
+                }
+            }
+
+            return floors.Count > 0 ? new RoundLevels(face, floors, exits, foot) : null;
+        }
+
+        private static bool IsRoundLadderCell(Vector3i center, RoundLevels rounds, Vector3i cell)
+        {
+            for (var wall = 0; wall < 4; wall++)
+            {
+                if (cell == ShaftCell(center, wall, 0, 1, cell.y) && rounds.Ladder(wall, cell.y))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The wall-face to hang a chamber's torch by (it hangs to the right of that face): a side with no ladder on it.</summary>
+        private static int TorchFace(RoundLevels rounds, int face, int y)
+        {
+            for (var turn = 1; turn <= 4; turn++)
+            {
+                var side = (face + turn) & 3;
+                if (!rounds.Ladder(side, y) && !rounds.Ladder(side, y + 1) && !rounds.Ladder(side, y + 2))
+                {
+                    return (side + 3) & 3;
+                }
+            }
+
+            return face;
+        }
+
+        /// <summary>The ring's block at a cell of a round shaft: the ring piece, or in a chamber or platform layer a full cube except in the ladder's niches.</summary>
+        private static BlockValue RoundRing(BoreJob job, Vector3i center, RoundLevels rounds, Vector3i cell, BlockValue cube)
+        {
+            var piece = RoundShaft.Piece(job.Lining, cell.x - center.x, cell.z - center.z);
+            if (rounds == null || !rounds.Square(cell.y))
+            {
+                return piece;
+            }
+
+            for (var wall = 0; wall < 4; wall++)
+            {
+                if (cell == ShaftCell(center, wall, 0, 2, cell.y) && rounds.Niche(wall, cell.y))
+                {
+                    return piece;
+                }
+            }
+
+            return cube;
+        }
+
+        /// <summary>
+        /// The dig lays a round shaft's ladder on one wall all the way down: the lengths that belong on another wall are to be taken down and hung where they
+        /// belong. Nothing is changed here: the cells go in <paramref name="emptied"/> and are swapped for what replaces them in the finish pass's own change.
+        /// (Taking a block out first and putting one in after leaves the game's falling check for the cell pending, and it drops the new block.)
+        /// </summary>
+        private static Queue<string> TakeDownRoundLadders(World world, RoundLevels rounds, Vector3i center, int face, int lo, int top, HashSet<Vector3i> emptied)
+        {
+            var taken = new Queue<string>();
+            for (var y = Math.Max(lo, 1); rounds != null && y <= top; y++)
+            {
+                var c = ShaftCell(center, face, 0, 1, y);
+                if (rounds.Ladder(face, y) || world.GetChunkFromWorldPos(c) == null)
+                {
+                    continue;
+                }
+
+                var bv = world.GetBlock(c);
+                if (!bv.isair && RoundShaft.IsShaftLadder(bv.Block.GetBlockName()))
+                {
+                    taken.Enqueue(bv.Block.GetBlockName());
+                    emptied.Add(c);
+                }
+            }
+
+            return taken;
+        }
+
         /// <summary>
         /// The levels of a shaft (the shaft program's stations): at each level's layer a platform over the shaft interior (the ladder cell stays open), a torch,
         /// and for each exit a 1 x 2 hallway from the doorway in the shaft ring, its walls lined (the exit's own lining, or the shaft's), and its door in the last cell.
         /// The hallway cells are cut in a first change of their own and returned, so the lining pass of the shaft leaves them open. Levels outside the dug part of the shaft are skipped.
         /// </summary>
-        private static HashSet<Vector3i> AddLevels(World world, BoreJob job, Segment seg, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int lo, int hi, int top, int capY, BlockValue cube, out HashSet<int> ladderGaps, out List<BlockChangeInfo> doorChanges)
+        private static HashSet<Vector3i> AddLevels(World world, BoreJob job, Segment seg, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int lo, int hi, int top, int capY, BlockValue cube, out HashSet<int> ladderGaps, out List<BlockChangeInfo> doorChanges, RoundLevels rounds, HashSet<Vector3i> emptied)
         {
             var holes = new HashSet<Vector3i>();
             ladderGaps = new HashSet<int>();
@@ -4736,30 +4890,12 @@ namespace TunnelBoringMod
             var stations = new List<int>();
             foreach (var lv in seg.Levels)
             {
-                int y;
-                if (lv.Bottom)
+                if (job.Round && !RoundShaft.IsChamber(lv))
                 {
-                    y = down ? lo : (capY != int.MinValue ? capY - 2 : hi - 1);
-                    if (down)
-                    {
-                        foreach (var ex in lv.Exits)
-                        {
-                            for (var k = 2; k <= 3; k++)
-                            {
-                                var bc = ShaftCell(center, ex.Side, 0, k, lo);
-                                if (world.GetChunkFromWorldPos(bc) != null && IsBedrock(world.GetBlock(bc)))
-                                {
-                                    y = lo + 1; // a shaft that ends on bedrock cannot open the bottom layer of a doorway
-                                }
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    y = down ? hi - 2 - lv.Depth : lo + lv.Depth; // depth counts from where the shaft started (the console itself has moved to the far end by now; the shaft's top layer is its start plus the two layers of the stamp above the console)
+                    continue; // a bare bottom: the round shaft just ends on its floor
                 }
 
+                var y = LevelLayer(world, lv, down, center, lo, hi, capY);
                 if (y < 2 || y < lo || y + 1 > top)
                 {
                     Tbm.Log.Warning($"Job {job.Id}: level at layer {y} is outside the dug shaft ({lo} to {top}), skipped");
@@ -4771,13 +4907,18 @@ namespace TunnelBoringMod
                 {
                     for (var u = -1; u <= 1; u++)
                     {
-                        if (l == job.LadderL && u == 1)
+                        if (rounds == null && l == job.LadderL && u == 1)
                         {
                             continue; // the ladder stays open
                         }
 
                         var pc = ShaftCell(center, face, l, u, y - 1);
-                        if (world.GetChunkFromWorldPos(pc) != null && world.GetBlock(pc).isair && !changes.ContainsKey(pc))
+                        if (rounds != null && IsRoundLadderCell(center, rounds, pc))
+                        {
+                            continue; // the ladder from below comes up here
+                        }
+
+                        if (world.GetChunkFromWorldPos(pc) != null && (world.GetBlock(pc).isair || emptied.Contains(pc)) && !changes.ContainsKey(pc))
                         {
                             order.Add(pc);
                             changes[pc] = new BlockChangeInfo(pc, cube, MarchingCubes.DensityAir);
@@ -4785,7 +4926,7 @@ namespace TunnelBoringMod
                     }
                 }
 
-                HangShaftTorch(world, job, center, face, y + 2, changes, order); // one per level, just above the doorway
+                HangShaftTorch(world, job, center, rounds != null ? TorchFace(rounds, face, y) : face, y + 2, changes, order); // one per level, just above the doorway
                 foreach (var ex in lv.Exits)
                 {
                     var hall = ex.Hall > 0 ? Math.Max(ex.Hall, BoreProgram.MinHallway) : BoreProgram.MinHallway;
@@ -4997,7 +5138,11 @@ namespace TunnelBoringMod
             var top = capY != int.MinValue ? capY - 1 : hi;
             HashSet<int> ladderGaps;
             List<BlockChangeInfo> doorChanges;
-            var holes = AddLevels(world, job, job.Program != null && job.Program.Segments.Count > 0 ? job.Program.Segments[0] : null, changes, order, center, face, lo, hi, top, capY, cube, out ladderGaps, out doorChanges);
+            var plan = job.Program != null && job.Program.Segments.Count > 0 ? job.Program.Segments[0] : null;
+            var rounds = RoundChambers(world, job, plan, center, face, lo, hi, top, capY);
+            var emptied = new HashSet<Vector3i>(); // ladder cells to be swapped out
+            var takenDown = TakeDownRoundLadders(world, rounds, center, face, lo, top, emptied);
+            var holes = AddLevels(world, job, plan, changes, order, center, face, lo, hi, top, capY, cube, out ladderGaps, out doorChanges, rounds, emptied);
 
             // Uphill of where the machine started: open the interior through solid ground up to the cover.
             for (var y = Math.Max(hi + 1, 1); y <= top; y++)
@@ -5025,18 +5170,30 @@ namespace TunnelBoringMod
             // One continuous ladder up the middle of the back wall, including layers the machine did not dig itself
             // (the tunnel level at the start of a shaft, or a box we are continuing from).
             // A deployable digger pays for the ladders it fills in here from its storage (a ladder item, wood or iron); the carrier's shafts get them free as before.
-            var ladder = Block.GetBlockValue(job.Round ? job.RoundLadder : LadderBlock);
-            ladder.rotation = LadderRot(face);
             var gapBag = job.MachineEntityId != 0 ? SupplyBag(world, job, out var gapVehicle) : null;
             var gapsFilled = 0;
             var gapsLeft = 0;
             for (var y = lo; y <= top; y++)
             {
-                var lc = ShaftCell(center, face, job.LadderL, 1, y);
-                if (y >= 1 && !ladderGaps.Contains(y) && world.GetChunkFromWorldPos(lc) != null && (world.GetBlock(lc).isair || changes.ContainsKey(lc)))
+                for (var wall = 0; wall < 4; wall++)
                 {
-                    var gapLadder = ladder;
-                    if (gapBag != null)
+                    if (rounds == null ? wall != face : !rounds.Ladder(wall, y))
+                    {
+                        continue; // one wall, but for a round shaft with chambers
+                    }
+
+                    var lc = ShaftCell(center, wall, job.LadderL, 1, y);
+                    if (y < 1 || ladderGaps.Contains(y) || world.GetChunkFromWorldPos(lc) == null || !world.GetBlock(lc).isair && !changes.ContainsKey(lc))
+                    {
+                        continue;
+                    }
+
+                    var kind = job.Round ? job.RoundLadder : LadderBlock;
+                    if (takenDown.Count > 0)
+                    {
+                        kind = takenDown.Dequeue(); // already paid for
+                    }
+                    else if (gapBag != null)
                     {
                         var paid = TakeLadders(gapBag, 1, job.Round ? job.RoundLadder : null, out _);
                         if (paid == null)
@@ -5045,13 +5202,27 @@ namespace TunnelBoringMod
                             continue; // storage is out of ladders: this cell stays open
                         }
 
-                        gapLadder = Block.GetBlockValue(paid[0]);
-                        gapLadder.rotation = LadderRot(face);
+                        kind = paid[0];
                         gapsFilled++;
                     }
 
-                    order.Add(lc);
-                    changes[lc] = new BlockChangeInfo(lc, gapLadder, MarchingCubes.DensityAir);
+                    var ladder = Block.GetBlockValue(kind);
+                    ladder.rotation = LadderRot(wall);
+                    if (!changes.ContainsKey(lc))
+                    {
+                        order.Add(lc);
+                    }
+
+                    changes[lc] = new BlockChangeInfo(lc, ladder, MarchingCubes.DensityAir);
+                }
+            }
+
+            foreach (var cell in emptied)
+            {
+                if (!changes.ContainsKey(cell))
+                {
+                    order.Add(cell);
+                    changes[cell] = new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir); // no platform takes its place
                 }
             }
 
@@ -5124,7 +5295,7 @@ namespace TunnelBoringMod
                         if (skirt && !IsLiningBlock(bv))
                         {
                             order.Add(cell); // downhill: close the wall from the ground up to the cover (plants included)
-                            var wallPiece = job.Round ? RoundShaft.Piece(job.Lining, cell.x - center.x, cell.z - center.z) : cube;
+                            var wallPiece = job.Round ? RoundRing(job, center, rounds, cell, cube) : cube;
                             changes[cell] = new BlockChangeInfo(cell, y > top ? Plate(job.Lining) : wallPiece, MarchingCubes.DensityAir);
                             continue;
                         }
@@ -5139,13 +5310,17 @@ namespace TunnelBoringMod
                             continue; // this rock is the wall of the tunnel that meets the shaft: a full block there would stick out into the tunnel
                         }
 
-                        order.Add(cell);
-                        changes[cell] = new BlockChangeInfo(cell, job.Round ? RoundShaft.Piece(job.Lining, cell.x - center.x, cell.z - center.z) : cube, MarchingCubes.DensityAir);
+                        if (!changes.ContainsKey(cell))
+                        {
+                            order.Add(cell); // a doorway's frame is already listed: once only, it is paid for by the cell
+                        }
+
+                        changes[cell] = new BlockChangeInfo(cell, job.Round ? RoundRing(job, center, rounds, cell, cube) : cube, MarchingCubes.DensityAir);
                     }
                 }
 
                 // The ring's four inner pieces stand in the corners of the 3x3 interior. Under the lid those corners stay full blocks: the plates lie on them.
-                if (job.Round && job.Lining > 0 && y >= 1 && (capY == int.MinValue || y < capY - 1))
+                if (job.Round && job.Lining > 0 && y >= 1 && (capY == int.MinValue || y < capY - 1) && (rounds == null || !rounds.Square(y)))
                 {
                     foreach (var dx in new[] { -1, 1 })
                     {
@@ -8352,6 +8527,7 @@ namespace TunnelBoringMod
                 sb.Append("\n");
             }
 
+            sb.Append("\n").Append(RoundShaft.ShapeText(seg, lining));
             sb.Append("\nSupplies come from " + source + ".");
             return sb.ToString();
         }

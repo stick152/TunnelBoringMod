@@ -1462,6 +1462,11 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmshcheck":
                     value = check.Length > 0 ? check : removeBlock.Length > 0 && tab == 1 ? removeBlock : startBlock.Length > 0 ? startBlock : status;
+                    if (value.Length == 0 && Editable)
+                    {
+                        value = RoundShaft.ShapeText(Build().Segments[0], (int)cbxLining.Value);
+                    }
+
                     return true;
             }
 
