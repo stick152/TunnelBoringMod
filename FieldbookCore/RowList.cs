@@ -138,6 +138,12 @@ namespace FieldbookCore
         /// <summary>The mouse wheel (and the gamepad stick, which the game sends as the same scroll event) over a row or an arrow button scrolls the list by one row.</summary>
         private void HookWheel(XUiController c, Action changed)
         {
+            HookScroll(c, by => { Scroll(by); changed(); });
+        }
+
+        /// <summary>The same for a list that is not a RowList: <paramref name="scroll"/> gets -1 (up) or 1 (down), and the laptop zoom leaves the wheel alone.</summary>
+        public static void HookScroll(XUiController c, Action<int> scroll)
+        {
             // a simple button is a wrapper: the events come from the button view inside it (itself, or a child named "clickable")
             if (!(c.ViewComponent is XUiV_Button))
             {
@@ -161,19 +167,17 @@ namespace FieldbookCore
 
                 if (hovered)
                 {
-                    hoveredList = this;
-                    hoveredChanged = changed;
+                    hoveredScroll = scroll;
                 }
-                else if (hoveredList == this)
+                else if (hoveredScroll == scroll)
                 {
-                    hoveredList = null;
+                    hoveredScroll = null;
                 }
             };
 
             c.OnScroll += (_, delta) =>
             {
-                Scroll(delta > 0f ? -1 : 1);
-                changed();
+                scroll(delta > 0f ? -1 : 1);
             };
         }
 
@@ -186,15 +190,14 @@ namespace FieldbookCore
             }
         }
 
-        private static RowList hoveredList;
-        private static Action hoveredChanged;
+        private static Action<int> hoveredScroll; // the scroll of what the pointer is over
         private static float padRepeatAt;
 
         /// <summary>The right thumbstick scrolls the list the pointer is over (up scrolls up), repeating while held. Runs every frame from <see cref="RowListPad"/>.</summary>
         internal static void PadTick()
         {
             var pad = InControl.InputManager.ActiveDevice;
-            if (pad == null || hoveredList == null)
+            if (pad == null || hoveredScroll == null)
             {
                 padRepeatAt = 0f;
                 return;
@@ -214,8 +217,7 @@ namespace FieldbookCore
             }
 
             padRepeatAt = now + (Math.Abs(y) > 0.9f ? 0.1f : 0.2f);
-            hoveredList.Scroll(y > 0f ? -1 : 1);
-            hoveredChanged();
+            hoveredScroll(y > 0f ? -1 : 1);
         }
 
         /// <summary>The arrow buttons: choose the row above or below the chosen one (the list scrolls to follow it on the next refresh).</summary>

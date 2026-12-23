@@ -774,6 +774,7 @@ namespace TunnelBoringMod
                 Alignment = h.Alignment,
                 StartChain = h.StartChain + keep,
                 CarrierId = h.CarrierId,
+                CarrierSerial = h.CarrierSerial,
                 Console = h.Console,
                 Program = h.Program + " (after " + keep + " m)",
                 OwnerId = h.OwnerId,

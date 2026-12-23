@@ -39,6 +39,7 @@ namespace TunnelBoringMod
             public int CurSeg = -1;      // the program segment the section being built belongs to
             public Section CurSection;   // the section being built
             public int CarrierId;
+            public int CarrierSerial;    // CarrierIdentity of the carrier (0: no carrier, or recorded before serials)
             public Vector3i Console;
             public string Program;
             public int OwnerId;
@@ -184,8 +185,8 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// History belongs to a player and a carrier (0 = any carrier). A carrier picked up and placed again has a new entity id: entries of a
-        /// carrier that no longer exists are taken over by the carrier that asks for them first.
+        /// History belongs to a player and a carrier (0 = any carrier). Carriers are told apart by their serial, which stays with a carrier that is
+        /// picked up and placed again; the entry then takes the new entity id.
         /// </summary>
         public static bool SameMachine(Entry e, int ownerId, int carrierId = 0)
         {
@@ -194,19 +195,23 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            if (carrierId == 0 || e.CarrierId == 0 || e.CarrierId == carrierId)
+            if (carrierId == 0)
             {
                 return true;
             }
 
-            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
-            if (world != null && world.GetEntity(e.CarrierId) == null)
+            if (e.CarrierSerial == 0 || e.CarrierSerial != CarrierIdentity.Serial(carrierId))
+            {
+                return false;
+            }
+
+            if (e.CarrierId != carrierId)
             {
                 e.CarrierId = carrierId;
-                return true;
+                Dirty = true;
             }
 
-            return false;
+            return true;
         }
 
         /// <summary>Record a started program. Redo entries of the same machine are dropped (a new action ends the redo chain).</summary>
@@ -221,7 +226,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var e = new Entry { RootId = job.Id, Number = ++orderCounter, Started = world.worldTime, CarrierId = job.CarrierId, Console = job.Anchor, Program = job.Program.ToString(), OwnerId = job.OwnerEntityId };
+            var e = new Entry { RootId = job.Id, Number = ++orderCounter, Started = world.worldTime, CarrierId = job.CarrierId, CarrierSerial = CarrierIdentity.Serial(job.CarrierId), Console = job.Anchor, Program = job.Program.ToString(), OwnerId = job.OwnerEntityId };
             var carrier = job.CarrierId != 0 ? world.GetEntity(job.CarrierId) : null;
             if (carrier != null)
             {
@@ -311,7 +316,7 @@ namespace TunnelBoringMod
             Dirty = false;
         }
 
-        private const int FileVersion = 1;
+        private const int FileVersion = 2; // 2: carrier serials
 
         private static string FilePath
         {
@@ -369,6 +374,7 @@ namespace TunnelBoringMod
                         w.Write(e.Alignment ?? "");
                         w.Write(e.StartChain);
                         w.Write(e.CarrierId);
+                        w.Write(e.CarrierSerial);
                         W(w, e.Console);
                         w.Write(e.Program ?? "");
                         w.Write(e.OwnerId);
@@ -450,7 +456,8 @@ namespace TunnelBoringMod
             {
                 using (var r = new BinaryReader(File.OpenRead(path)))
                 {
-                    if (r.ReadInt32() != FileVersion)
+                    var version = r.ReadInt32();
+                    if (version < 1 || version > FileVersion)
                     {
                         return;
                     }
@@ -470,6 +477,7 @@ namespace TunnelBoringMod
                             Alignment = r.ReadString(),
                             StartChain = r.ReadInt32(),
                             CarrierId = r.ReadInt32(),
+                            CarrierSerial = version >= 2 ? r.ReadInt32() : 0,
                             Console = RI(r),
                             Program = r.ReadString(),
                             OwnerId = r.ReadInt32(),

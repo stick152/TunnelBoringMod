@@ -322,8 +322,14 @@ namespace TunnelBoringMod
             Hook("btnHDUndo", () => HistoryAct(Selected(), false));
             Hook("btnHDRedo", () => HistoryAct(Selected(), true));
 
-            Hook("btnHNewer", () => { histPage = Math.Max(0, histPage - 1); RefreshBindings(); });
-            Hook("btnHOlder", () => { histPage++; RefreshBindings(); });
+            Hook("btnHNewer", () => ScrollHistory(-histN));
+            Hook("btnHOlder", () => ScrollHistory(histN));
+            for (var row = 0; row < MaxHist; row++)
+            {
+                HookHistoryWheel("btnHSel" + Slot(row));
+                HookHistoryWheel("btnHUndo" + Slot(row));
+                HookHistoryWheel("btnHRedo" + Slot(row));
+            }
             Hook("btnClose", () => Host.RequestClose());
         }
 
@@ -331,6 +337,7 @@ namespace TunnelBoringMod
         {
             status = "";
             selectedRoot = 0;
+            histFirst = 0;
             ApplyMachine();
             // Each carrier keeps its own queue. A carrier picked up and placed again has a new entity id: it takes over the queue of a carrier that is gone.
             var text = lastText;
@@ -338,7 +345,7 @@ namespace TunnelBoringMod
             {
                 if (!CarrierQueue.TryGet(carrierId, out text))
                 {
-                    text = CarrierQueue.TakeOrphan(GameManager.Instance?.World);
+                    text = "";
                 }
             }
 
@@ -355,7 +362,6 @@ namespace TunnelBoringMod
             LoadText(text, true); // reopen with the queue you left; never an auto-loaded preset
         }
 
-        private int HistRowsPerPage { get { return histN; } }
         private int histN = 6, routeN = 6;
         private const int MaxHist = 20, MaxRoute = 30;
         private int wideDrop;
@@ -363,7 +369,47 @@ namespace TunnelBoringMod
         private static int SlotOf(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1; }
         private bool wide;
 
-        private int histPage;
+        private int histFirst; // the work order shown in the top row (0 = newest)
+
+        private void ScrollHistory(int by)
+        {
+            histFirst = Math.Max(0, Math.Min(histFirst + by, HistRows().Count - histN));
+            RefreshBindings();
+        }
+
+        /// <summary>The mouse wheel over a history row scrolls the list one work order per notch.</summary>
+        private void HookHistoryWheel(string id)
+        {
+            var c = GetChildById(id);
+            if (c != null)
+            {
+                FieldbookCore.RowList.HookScroll(c, by => ScrollHistory(by));
+            }
+        }
+
+        /// <summary>The thin bar right of the history rows: how much of the list shows, and where.</summary>
+        private void PlaceHistThumb()
+        {
+            var thumb = GetChildById("sprHistThumb");
+            if (thumb == null || thumb.ViewComponent == null)
+            {
+                return;
+            }
+
+            var count = HistRows().Count;
+            var show = count > histN && Selected() == null;
+            thumb.ViewComponent.IsVisible = show;
+            if (!show)
+            {
+                return;
+            }
+
+            var track = histN * 44 - 4;
+            var h = Math.Max(20, track * histN / count);
+            var first = Math.Max(0, Math.Min(histFirst, count - histN));
+            thumb.ViewComponent.Size = new Vector2i(5, h);
+            thumb.ViewComponent.Position = new Vector2i(621, -86 - (track - h) * first / (count - histN));
+        }
 
         /// <summary>This player's history entries, newest first (host / single-player: the history lives on the server).</summary>
         private List<UndoHistory.Entry> HistRows()
@@ -502,10 +548,9 @@ namespace TunnelBoringMod
         private UndoHistory.Entry HistRow(int slot)
         {
             var rows = HistRows();
-            var pages = Math.Max(1, (rows.Count + HistRowsPerPage - 1) / HistRowsPerPage);
-            histPage = Math.Max(0, Math.Min(histPage, pages - 1));
-            var at = histPage * HistRowsPerPage + slot;
-            return at < rows.Count ? rows[at] : null;
+            histFirst = Math.Max(0, Math.Min(histFirst, rows.Count - histN));
+            var at = histFirst + slot;
+            return slot >= 0 && slot < histN && at < rows.Count ? rows[at] : null; // the XML has more row elements than a small window shows
         }
 
         /// <summary>The state of a work order in a construction firm's words.</summary>
@@ -690,6 +735,7 @@ namespace TunnelBoringMod
             }
 
             GrowLists();
+            PlaceHistThumb();
             HoldRepeat(_dt);
             if (btnStartMain == null)
             {
@@ -1806,7 +1852,7 @@ namespace TunnelBoringMod
                 case "tbmhpage":
                     HistRow(0);
                     var allRows = HistRows();
-                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No work orders yet" : "Page " + (histPage + 1) + " of " + Math.Max(1, (allRows.Count + HistRowsPerPage - 1) / HistRowsPerPage) + "   " + allRows.Count + " work orders, " + HistNetMetres(allRows) + " m net";
+                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No work orders yet" : (histFirst + 1) + " to " + Math.Min(allRows.Count, histFirst + histN) + " of " + allRows.Count + " work orders, " + HistNetMetres(allRows) + " m net";
                     return true;
                 case "tbmhik0":
                 case "tbmhik1":
