@@ -17,7 +17,8 @@ namespace TunnelBoringMod
         // Cell-centred metres at rotation 0: the wall is toward -z, the shaft's axis is 1 m the other way.
         private const float AxisZ = 1f;
         private const float WallRadius = 2f;
-        private const float Front = -0.80f;  // the climbing face; the player stops 0.4 m short of it, still inside the cell
+        private const float Front = -0.80f;  // where the rungs are
+        private const float Stop = -0.96f;   // the face the climber stops against, at the wall: further out, its top edge holds a player over the open hatch
         private const float Embed = 0.03f;   // fixings go this far into the wall
         private const float Rise = 1f / 3f;  // rung spacing, so the blocks stack without a break
 
@@ -58,9 +59,9 @@ namespace TunnelBoringMod
                 Steps(ladder);
             }
 
-            // A flat face to climb against: without it the player goes on to the wall, out of the ladder's cell, and lets go.
+            // A flat face at the wall, to climb against and to aim at. The climber is then a little past the ladder's cell; ShaftLadderReach keeps them on.
             var collider = new BlockShapeNew.MySimpleMesh();
-            Box(collider, new Vector3(0f, 0f, Front - 0.03f), new Vector3(0.27f, 0f, 0f), new Vector3(0f, 0.5f, 0f), new Vector3(0f, 0f, 0.03f));
+            Box(collider, new Vector3(0f, 0f, Stop - 0.015f), new Vector3(0.27f, 0f, 0f), new Vector3(0f, 0.5f, 0f), new Vector3(0f, 0f, 0.015f));
 
             for (var i = 0; i < __instance.visualMeshes.Length; i++)
             {
@@ -167,6 +168,49 @@ namespace TunnelBoringMod
             foreach (var i in flip ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 })
             {
                 mesh.Indices.Add((ushort)(first + i));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The game counts a player as on a ladder only while their middle is in the ladder's cell. Our ladders stand near a round wall 0.5 m past that cell,
+    /// where the hatch also opens, so the player in the cell beyond, within reach of the wall, is on the ladder too.
+    /// </summary>
+    [HarmonyPatch(typeof(EntityAlive), nameof(EntityAlive.CalcIfInElevator))]
+    internal static class ShaftLadderReach
+    {
+        private const float Reach = 0.3f; // past the edge of the ladder's cell, toward its wall
+
+        private static void Postfix(EntityAlive __instance)
+        {
+            if (!(__instance is EntityPlayerLocal) || __instance.IsInElevator() || __instance.world == null)
+            {
+                return;
+            }
+
+            var x = Utils.Fastfloor(__instance.position.x);
+            var y = Utils.Fastfloor(__instance.boundingBox.min.y);
+            var z = Utils.Fastfloor(__instance.position.z);
+            var chunks = __instance.world.ChunkCache;
+            for (var face = 0; face < 4; face++)
+            {
+                var dx = face == 1 ? 1 : face == 3 ? -1 : 0; // toward the ladder's wall
+                var dz = face == 0 ? 1 : face == 2 ? -1 : 0;
+                var past = dx * (__instance.position.x - x - 0.5f) + dz * (__instance.position.z - z - 0.5f) + 0.5f; // from the shared edge
+                if (past > Reach)
+                {
+                    continue;
+                }
+
+                for (var up = 0; up <= 1; up++)
+                {
+                    var bv = chunks.GetBlock(new Vector3i(x - dx, y + up, z - dz));
+                    if (!bv.isair && bv.rotation == ((face + 2) & 3) && RoundShaft.IsShaftLadder(bv.Block.GetBlockName()))
+                    {
+                        __instance.SetInElevator(true);
+                        return;
+                    }
+                }
             }
         }
     }
