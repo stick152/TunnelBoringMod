@@ -44,7 +44,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadCost.cs" Link="RoadCost.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadFootprint.cs" Link="RoadFootprint.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RidgeFinder.cs" Link="RidgeFinder.cs" />
-        <Compile Include="..\7DaysToDie-TunnelBoringMod\RoundLevels.cs" Link="RoundLevels.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\PadMath.cs" Link="PadMath.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

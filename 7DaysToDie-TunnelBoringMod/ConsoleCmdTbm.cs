@@ -65,13 +65,16 @@ namespace TunnelBoringMod
 
                 case "rings": Say(RingTest.Command(_params)); return;
 
+                case "pad":
+                    Say(_params.Count > 3 && int.TryParse(_params[2], out var padX) && int.TryParse(_params[3], out var padZ) ? PadTest.Run(_params[1].ToLowerInvariant(), padX, padZ) : PadTest.Run(_params.Count > 1 ? _params[1].ToLowerInvariant() : ""));
+                    return;
                 case "round":
                 {
                     GlobalSettings.EnsureLoaded();
                     var choice = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
                     if (choice == "test" || choice == "climb")
                     {
-                        if (_params.Count < 3 || !int.TryParse(_params[2], out var amount) || amount < 0 || amount > 30)
+                        if (_params.Count < 3 || !int.TryParse(_params[2], out var amount) || amount < 0 || amount > 200)
                         {
                             Say("Usage: tbm round test <depth> [levels, e.g. :Y8:XE] | climb <0..3>");
                             return;
@@ -96,7 +99,7 @@ namespace TunnelBoringMod
                     }
 
                     Say("Round shafts are " + (RoundShaft.Enabled ? "on" : "off") + ", ladder: " + (RoundShaft.Rails ? "railed" : "step irons")
-                        + ". Round applies to a new lined shaft straight down; its levels are square chambers.");
+                        + ". Round applies to a new lined shaft straight down with one level or bedrock chamber at most.");
                     return;
                 }
                 case "ladder":

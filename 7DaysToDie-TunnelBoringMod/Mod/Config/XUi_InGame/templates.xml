@@ -717,10 +717,12 @@
 									</rect>
 									
 									<rect name="grpShWide" depth="3" pos="0,-76" width="616" height="36" visible="{tbmshpage1}">
-										<label depth="4" pos="10,-8" width="90" height="28" font_size="18" text="Direction" />
-										<combobox depth="4" name="cbxShDir" pos="100,-6" width="200" height="32" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
-										<label depth="4" pos="320,-8" width="110" height="28" font_size="18" text="Shaft lining" />
-										<combobox depth="4" name="cbxShLining" pos="430,-6" width="180" height="32" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+										<label depth="4" pos="10,-8" width="80" height="28" font_size="18" text="Direction" />
+										<combobox depth="4" name="cbxShDir" pos="92,-6" width="112" height="32" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
+										<label depth="4" pos="216,-8" width="56" height="28" font_size="18" text="Lining" />
+										<combobox depth="4" name="cbxShLining" pos="274,-6" width="152" height="32" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
+										<label depth="4" pos="438,-8" width="54" height="28" font_size="18" text="Shape" />
+										<combobox depth="4" name="cbxShShape" pos="496,-6" width="114" height="32" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 									</rect>
 									<rect name="grpShSupplies" depth="3" pos="0,-76" width="616" height="270" visible="{tbmshpage2}">
 										<label name="lblShSup" depth="4" pos="10,-8" width="596" height="250" font_size="19" text="{tbmshsupplies}" />

@@ -4,7 +4,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// Round shafts: a down shaft lined with the vanilla 5 m thin ring (a 4 m round inside, the same 5x5 footprint
-    /// as the square shaft) and laddered with our own blocks, which are shaped to that wall. Its levels are square chambers (<see cref="RoundLevels"/>). Off unless "tbm round on".
+    /// as the square shaft) and laddered with our own blocks, which are shaped to that wall. Round only with one level or bedrock chamber at most (its doorways are cut in the round wall). Off unless chosen (the digger panel's Shape box, or "tbm round on").
     /// </summary>
     internal static class RoundShaft
     {
@@ -74,40 +74,54 @@ namespace TunnelBoringMod
 
         public static bool HasChambers(Segment seg) => seg != null && seg.Levels.Exists(IsChamber);
 
-        /// <summary>The walls with a doorway, one bit a wall.</summary>
-        public static int Doorways(ShaftLevel level)
-        {
-            var bits = 0;
-            foreach (var e in level.Exits)
-            {
-                bits |= 1 << e.Side;
-            }
-
-            return bits;
-        }
-
-        /// <summary>For the panel: the shape a new shaft from this plan will be, and why when it is square.</summary>
+        /// <summary>For the panel: the shape a new shaft from this plan will be, and why when round is chosen but cannot be had.</summary>
         public static string ShapeText(Segment seg, int lining)
         {
-            if (seg == null || seg.Dir != GoDir.ManholeDown)
+            GlobalSettings.EnsureLoaded();
+            if (!Enabled || seg == null || seg.Dir != GoDir.ManholeDown)
             {
                 return "";
             }
 
             if (Plans(seg, lining))
             {
-                var chambers = seg.Levels.FindAll(IsChamber).Count;
-                return chambers == 0 ? "Shaft shape: round." : "Shaft shape: round, with " + chambers + " square chamber" + (chambers > 1 ? "s" : "") + ".";
+                return "Shaft shape: round.";
             }
 
-            return Enabled ? "Shaft shape: square (an unlined shaft cannot be round)." : "Shaft shape: square (tbm round on for round).";
+            if (seg.Levels.Count > 1)
+            {
+                return "Shaft shape: square. Only a shaft with one level can be round.";
+            }
+
+            return FreeWall(0, seg) < 0 ? "Shaft shape: square. Doorways on all four sides leave no wall for the ladder." : "Shaft shape: square. An unlined shaft cannot be round.";
         }
 
-        /// <summary>Whether a new shaft from this program segment is built round: the setting, straight down and lined.</summary>
+        /// <summary>Whether a shaft from this program segment could be round: straight down, lined, one level or bedrock chamber at most, and a wall left for the ladder.</summary>
+        public static bool Possible(Segment seg, int lining)
+        {
+            return seg != null && seg.Dir == GoDir.ManholeDown && (seg.ManLining >= 0 ? seg.ManLining : lining) > 0 && seg.Levels.Count <= 1 && FreeWall(0, seg) >= 0;
+        }
+
+        /// <summary>The wall for a round shaft's ladder: the preferred one, else the next with no doorway; -1 when every wall has one.</summary>
+        public static int FreeWall(int preferred, Segment seg)
+        {
+            foreach (var turn in new[] { 0, 1, 3, 2 })
+            {
+                var wall = (preferred + turn) & 3;
+                if (seg == null || !seg.Levels.Exists(lv => lv.ExitOn(wall) != null))
+                {
+                    return wall;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>Whether a new shaft from this program segment is built round: it could be, and the setting is on.</summary>
         public static bool Plans(Segment seg, int lining)
         {
             GlobalSettings.EnsureLoaded();
-            return Enabled && seg != null && seg.Dir == GoDir.ManholeDown && (seg.ManLining >= 0 ? seg.ManLining : lining) > 0;
+            return Enabled && Possible(seg, lining);
         }
 
         /// <summary>The ring piece for the cell at (dx, dz) from the shaft's centre, or air when the ring has none there.</summary>

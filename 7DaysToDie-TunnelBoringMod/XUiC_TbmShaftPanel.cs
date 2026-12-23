@@ -27,7 +27,7 @@ namespace TunnelBoringMod
         private float diagAt;
         private Func<string> srcHead;             // carrier mode: which manhole this is
         private Action<int> srcStep;              // carrier mode: choose the previous (-1) or next (1) manhole of the route
-        private XUiC_ComboBoxInt cbxDir, cbxLining;
+        private XUiC_ComboBoxInt cbxDir, cbxLining, cbxShape;
         private XUiC_ComboBoxInt cbxLvDepth, cbxLvSide, cbxLvExit, cbxLvHall, cbxLvDoor, cbxLvLining;
         private RowList levelRows, histRows;
         private XUiC_SimpleButton btnStartShaft, btnRemoveLevel;
@@ -198,6 +198,9 @@ namespace TunnelBoringMod
                 cbxLining.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
                 cbxDir.OnValueChanged += (_, o, n) => { cbxLvDepth.UpdateLabel(); Save(); };
                 cbxLining.OnValueChanged += (_, o, n) => Save();
+                cbxShape = Int("cbxShShape");
+                cbxShape.CustomValueFormatter = v => v == 0 ? "square" : "round";
+                cbxShape.OnValueChanged += (_, o, n) => SetShape((int)n);
             }
 
             InitLevels();
@@ -330,6 +333,43 @@ namespace TunnelBoringMod
             MachineSettings.SetForDigger(digger.Id, v);
             check = "";
             lowLiningOk = false;
+            RefreshBindings();
+        }
+
+        /// <summary>The Shape box is the round shafts setting, for every new shaft. While this plan cannot be round it is greyed and reads square; the setting is kept.</summary>
+        private void ShowShape()
+        {
+            if (cbxShape == null || !Editable)
+            {
+                return;
+            }
+
+            GlobalSettings.EnsureLoaded();
+            var possible = RoundShaft.Possible(Build().Segments[0], (int)cbxLining.Value);
+            var value = possible && RoundShaft.Enabled ? 1 : 0;
+            cbxShape.Enabled = possible;
+            if (cbxShape.Value != value)
+            {
+                var wasLoading = loading;
+                loading = true;
+                cbxShape.Value = value;
+                loading = wasLoading;
+            }
+
+            cbxShape.UpdateLabel();
+        }
+
+        private void SetShape(int n)
+        {
+            if (loading)
+            {
+                return;
+            }
+
+            GlobalSettings.EnsureLoaded();
+            RoundShaft.Enabled = n == 1;
+            GlobalSettings.Save();
+            check = "";
             RefreshBindings();
         }
 
@@ -1196,6 +1236,7 @@ namespace TunnelBoringMod
             if (Time.time - diagAt > 0.15f)
             {
                 diagAt = Time.time;
+                ShowShape();
                 var why = RemoveBlockReason();
                 if (why != removeBlock)
                 {

@@ -198,11 +198,6 @@ namespace TunnelBoringMod
             for (var y = info.Surface; y >= 1; y--)
             {
                 var open = Open(world, cx, y, cz) || (info.Face >= 0 && IsLadder(world.GetBlock(BoringJobs.ShaftCell(centre, info.Face, info.LadderL, 1, y))));
-                for (var wall = 0; !open && info.Round && wall < 4; wall++)
-                {
-                    open = IsLadder(world.GetBlock(BoringJobs.ShaftCell(centre, wall, 0, 1, y))); // a round shaft's ladder changes walls at each chamber
-                }
-
                 if (!open)
                 {
                     break;

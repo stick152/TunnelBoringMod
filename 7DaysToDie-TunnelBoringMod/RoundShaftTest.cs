@@ -28,7 +28,7 @@ namespace TunnelBoringMod
 
             // A test block job pays from the player's bag like any other (and so do older test jobs still waiting): stock it, or the shafts stop and wait.
             Stock(player, "resourceForgedIron", 3000);
-            Stock(player, "resourceCobblestones", 6000); Stock(player, "meleeToolTorch", 20);
+            Stock(player, "resourceCobblestones", 6000);
             Shafts.Clear();
             testDepth = depth;
             var x0 = Mathf.FloorToInt(player.position.x) - 15;
@@ -52,7 +52,7 @@ namespace TunnelBoringMod
             return "Four round shafts, " + depth + " m, digging in a row north of you.";
         }
 
-        private static void Stock(EntityPlayerLocal player, string name, int count)
+        internal static void Stock(EntityPlayerLocal player, string name, int count)
         {
             var item = ItemClass.GetItem(name);
             var had = player.bag.GetItemCount(item);
