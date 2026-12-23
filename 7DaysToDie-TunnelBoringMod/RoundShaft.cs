@@ -3,7 +3,7 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Round shafts: a down shaft lined with the vanilla 5 m thin ring (a 4 m round inside, the same 5x5 footprint
+    /// Round shafts: a shaft, down or up, lined with the vanilla 5 m thin ring (a 4 m round inside, the same 5x5 footprint
     /// as the square shaft) and laddered with our own blocks, which are shaped to that wall. Round only with one level or bedrock chamber at most (its doorways are cut in the round wall). Off unless chosen (the digger panel's Shape box, or "tbm round on").
     /// </summary>
     internal static class RoundShaft
@@ -78,17 +78,24 @@ namespace TunnelBoringMod
         public static bool HasChambers(Segment seg) => seg != null && seg.Levels.Exists(IsChamber);
 
         /// <summary>For the panel: the shape a new shaft from this plan will be, and why when round is chosen but cannot be had.</summary>
-        public static string ShapeText(Segment seg, int lining)
+        public static string ShapeText(Segment seg, int lining, bool fromTunnel = false)
         {
             GlobalSettings.EnsureLoaded();
-            if (!Enabled || seg == null || seg.Dir != GoDir.ManholeDown)
+            if (!Enabled || seg == null || !seg.IsManhole)
             {
                 return "";
             }
 
             if (Plans(seg, lining))
             {
-                return "Shaft shape: round.";
+                var doorways = 0;
+                for (var wall = 0; wall < 4; wall++)
+                {
+                    doorways += seg.Levels.Exists(lv => lv.ExitOn(wall) != null) ? 1 : 0;
+                }
+
+                // Which wall the tunnel's hallway comes in on is only settled when the shaft is started.
+                return fromTunnel && doorways >= 3 ? "Shaft shape: round, or square if the hallway takes the last free wall." : "Shaft shape: round.";
             }
 
             if (seg.Levels.Count > 1)
@@ -99,19 +106,19 @@ namespace TunnelBoringMod
             return FreeWall(0, seg) < 0 ? "Shaft shape: square. Doorways on all four sides leave no wall for the ladder." : "Shaft shape: square. An unlined shaft cannot be round.";
         }
 
-        /// <summary>Whether a shaft from this program segment could be round: straight down, lined, one level or bedrock chamber at most, and a wall left for the ladder.</summary>
+        /// <summary>Whether a shaft from this program segment could be round: down or up, lined, one level or bedrock chamber at most, and a wall left for the ladder.</summary>
         public static bool Possible(Segment seg, int lining)
         {
-            return seg != null && seg.Dir == GoDir.ManholeDown && (seg.ManLining >= 0 ? seg.ManLining : lining) > 0 && seg.Levels.Count <= 1 && FreeWall(0, seg) >= 0;
+            return seg != null && seg.IsManhole && (seg.ManLining >= 0 ? seg.ManLining : lining) > 0 && seg.Levels.Count <= 1 && FreeWall(0, seg) >= 0;
         }
 
-        /// <summary>The wall for a round shaft's ladder: the preferred one, else the next with no doorway; -1 when every wall has one.</summary>
-        public static int FreeWall(int preferred, Segment seg)
+        /// <summary>The wall for a round shaft's ladder: the preferred one, else the next with no doorway (and not the tunnel's hallway); -1 when every wall has one.</summary>
+        public static int FreeWall(int preferred, Segment seg, int hallFace = -1)
         {
             foreach (var turn in new[] { 0, 1, 3, 2 })
             {
                 var wall = (preferred + turn) & 3;
-                if (seg == null || !seg.Levels.Exists(lv => lv.ExitOn(wall) != null))
+                if (wall != hallFace && (seg == null || !seg.Levels.Exists(lv => lv.ExitOn(wall) != null)))
                 {
                     return wall;
                 }

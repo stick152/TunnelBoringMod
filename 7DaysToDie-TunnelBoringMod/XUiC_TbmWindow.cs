@@ -269,6 +269,7 @@ namespace TunnelBoringMod
             if (levelsPanel != null)
             {
                 levelsPanel.GroundSource = GroundInfo;
+                levelsPanel.LiningSource = () => liningMode;
             }
             if (levelsPanel != null)
             {

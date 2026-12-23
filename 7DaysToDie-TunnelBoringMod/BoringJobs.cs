@@ -3125,14 +3125,15 @@ namespace TunnelBoringMod
                         job.LadderL = job.RefitLadderL; // a shaft that is already dug keeps the ladder where it is
                     }
 
-                    job.Round = job.ParentId == 0 && (job.RefitFace >= 0 ? job.RefitRound && job.Lining > 0 : RoundShaft.Plans(manSeg, job.BaseLining));
+                    var hallWall = job.HallLen > 0 ? job.HallFace : -1; // a shaft off a tunnel: its hallway takes a wall too
+                    job.Round = job.RefitFace >= 0 ? job.RefitRound && job.Lining > 0 : RoundShaft.Plans(manSeg, job.BaseLining) && RoundShaft.FreeWall(0, manSeg, hallWall) >= 0;
                     job.RoundLadder = RoundShaft.LadderName;
                     if (job.Round)
                     {
                         if (job.RefitFace < 0)
                         {
                             job.LadderL = 0; // a round wall has no corner: the ladder takes a wall without a doorway instead
-                            job.ManholeFace = Math.Max(0, RoundShaft.FreeWall(job.ManholeFace, manSeg));
+                            job.ManholeFace = Math.Max(0, RoundShaft.FreeWall(hallWall >= 0 ? (hallWall + 2) % 4 : job.ManholeFace, manSeg, hallWall)); // off a tunnel: face the hallway if that wall is free
                         }
 
                         Tbm.Log.Out($"Job {job.Id}: round shaft, ladder {job.RoundLadder}, wall side {job.ManholeFace}");
@@ -5112,6 +5113,57 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
+        /// The room over the lid of a round shaft dug down from a tunnel. The round shaft's hatch opens half over the wall line, so rock
+        /// there would stop the climber: the room runs one block past it on the ladder's side, 3 high, with lined walls and ceiling
+        /// (bare rock bulges into the room). Plates floor the added row beside the hatch.
+        /// </summary>
+        private static void AddHatchRoom(World world, BoreJob job, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, HashSet<Vector3i> overLid, Vector3i center, int face, int capY, BlockValue cube)
+        {
+            for (var y = capY; y <= capY + 3; y++)
+            {
+                for (var l = -2; l <= 2; l++)
+                {
+                    for (var u = -2; u <= 3; u++)
+                    {
+                        var wall = Math.Abs(l) == 2 || u == -2 || u == 3;
+                        var floor = y == capY && !wall && u == 2;
+                        var headroom = y > capY && y < capY + 3 && !wall && u == 2;
+                        var ceiling = y == capY + 3 && !wall;
+                        if (!(wall && y < capY + 3) && !floor && !headroom && !ceiling)
+                        {
+                            continue;
+                        }
+
+                        if (floor && l == job.LadderL)
+                        {
+                            continue; // the hatch, placed with the lid
+                        }
+
+                        var cell = ShaftCell(center, face, l, u, y);
+                        if (world.GetChunkFromWorldPos(cell) == null)
+                        {
+                            continue;
+                        }
+
+                        var bv = world.GetBlock(cell);
+                        if (!IsSolidGround(bv) || IsLiningBlock(bv) || IsBedrock(bv) || bv.Block is BlockShaftDigger)
+                        {
+                            continue; // the doorway and open ground stay open
+                        }
+
+                        if (!changes.ContainsKey(cell))
+                        {
+                            order.Add(cell);
+                        }
+
+                        overLid.Add(cell);
+                        changes[cell] = new BlockChangeInfo(cell, headroom ? BlockValue.Air : floor ? Plate(job.Lining) : cube, MarchingCubes.DensityAir);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Final pass for a shaft: concrete lining on the ring (bottom to top, so nothing is ever placed under a block
         /// that is already standing), a lined floor, and a lid with a hatch over the ladder. Open cells stay open.
         /// </summary>
@@ -5241,6 +5293,18 @@ namespace TunnelBoringMod
                             changes[pc] = new BlockChangeInfo(pc, cube, MarchingCubes.DensityAir);
                         }
                     }
+                }
+            }
+
+            // A round shaft off a tunnel: a full block as the hallway doorway's sill. Before the ring pass, which would lay a round piece there.
+            if (job.Round && job.HallLen > 0 && job.HallY > lo)
+            {
+                var sill = ShaftCell(new Vector3i(center.x, job.HallY, center.z), job.HallFace, 0, 2, job.HallY - 1);
+                if (world.GetChunkFromWorldPos(sill) != null && !changes.ContainsKey(sill) && IsSolidGround(world.GetBlock(sill)) && !IsBedrock(world.GetBlock(sill)))
+                {
+                    order.Add(sill);
+                    changes[sill] = new BlockChangeInfo(sill, cube, MarchingCubes.DensityAir);
+                    holes.Add(sill); // not for the ring pass to replace
                 }
             }
 
@@ -5424,6 +5488,11 @@ namespace TunnelBoringMod
 
             // The hallway to the tunnel: lined on its walls, floor and ceiling from the doorway in the shaft ring to the wall around the door, with the door in the last cell.
             var hallCells = new HashSet<Vector3i>(); // hallway cells are not subject to the shaft's height limit below
+            if (job.Round && job.HallLen > 0 && capY != int.MinValue && capY == job.HallY)
+            {
+                AddHatchRoom(world, job, changes, order, hallCells, center, face, capY, cube); // above the lid too, so exempt like the hallway
+            }
+
             if (job.HallLen > 0 && job.HallFace >= 0)
             {
                 var hc = new Vector3i(center.x, job.HallY, center.z);
@@ -5450,9 +5519,11 @@ namespace TunnelBoringMod
                                 continue;
                             }
 
+                            // In a round shaft the ring stays round round the doorway; the sill, anything under the shaft and the square landing over a lid are full blocks.
+                            var piece = job.Round && k == 2 && !(l == 0 && dy == -1) && wc.y >= lo && (capY == int.MinValue || wc.y < capY) ? RoundShaft.Piece(job.Lining, wc.x - center.x, wc.z - center.z) : cube;
                             order.Add(wc);
                             hallCells.Add(wc);
-                            changes[wc] = new BlockChangeInfo(wc, cube, MarchingCubes.DensityAir);
+                            changes[wc] = new BlockChangeInfo(wc, piece, MarchingCubes.DensityAir);
                         }
                     }
                 }

@@ -84,6 +84,18 @@ namespace TunnelBoringMod
                         return;
                     }
 
+                    if (choice == "tunnel" && _params.Count > 2)
+                    {
+                        Say(RoundShaftTest.Tunnel(_params[2].Replace(';', ':')));
+                        return;
+                    }
+
+                    if (choice == "map" && _params.Count > 4 && int.TryParse(_params[2], out var mx) && int.TryParse(_params[3], out var my) && int.TryParse(_params[4], out var mz))
+                    {
+                        Say(RoundShaftTest.Map(mx, my, mz));
+                        return;
+                    }
+
                     if (choice == "on" || choice == "off")
                     {
                         RoundShaft.Enabled = choice == "on";
@@ -99,7 +111,7 @@ namespace TunnelBoringMod
                     }
 
                     Say("Round shafts are " + (RoundShaft.Enabled ? "on" : "off") + ", ladder: " + (RoundShaft.Rails ? "railed" : "step irons")
-                        + ". Round applies to a new lined shaft straight down with one level or bedrock chamber at most.");
+                        + ". Round applies to a new lined shaft, down or up, with one level or bedrock chamber at most.");
                     return;
                 }
                 case "ladder":

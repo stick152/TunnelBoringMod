@@ -53,6 +53,59 @@ namespace TunnelBoringMod
             return "Four round shafts, " + depth + " m, digging in a row north of you.";
         }
 
+        /// <summary>"tbm round tunnel F6,MD16": a tunnel from a test block 20 m under the ground north of you, so its manhole spawns a real shaft job.</summary>
+        public static string Tunnel(string program)
+        {
+            var world = GameManager.Instance?.World;
+            var player = world?.GetPrimaryPlayer();
+            if (player == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return "tbm round tunnel works in single-player, in the world.";
+            }
+
+            Stock(player, "resourceForgedIron", 3000);
+            Stock(player, "resourceCobblestones", 6000);
+            Stock(player, "meleeToolTorch", 80);
+            var x = Mathf.FloorToInt(player.position.x);
+            var z = Mathf.FloorToInt(player.position.z) + 12;
+            var pos = new Vector3i(x, BoringJobs.GroundTop(world, x, z) - 20, z);
+            GameManager.Instance.SetBlocksRPC(new List<BlockChangeInfo> { new BlockChangeInfo(pos, Block.GetBlockValue("tbmShaftDigger"), MarchingCubes.DensityAir) });
+            BoringJobs.Start(world, pos, program, 0, player.entityId, 1);
+            return "Tunnel started at " + pos + ".";
+        }
+
+        /// <summary>"tbm round map x y z": the blocks of the layers round y, 7 x 7 about (x, z), north up, in the log.</summary>
+        public static string Map(int x, int y, int z)
+        {
+            var world = GameManager.Instance?.World;
+            if (world == null)
+            {
+                return "No world.";
+            }
+
+            var at = world.GetPrimaryPlayer()?.position ?? Vector3.zero;
+            Tbm.Log.Out($"round map: player at {at.x:0.00} {at.y:0.00} {at.z:0.00}");
+            for (var layer = y - 2; layer <= y + 2; layer++)
+            {
+                Tbm.Log.Out($"round map: layer {layer}");
+                for (var dz = 3; dz >= -3; dz--)
+                {
+                    var row = "";
+                    for (var dx = -3; dx <= 3; dx++)
+                    {
+                        var bv = world.GetBlock(new Vector3i(x + dx, layer, z + dz));
+                        var n = bv.isair ? "" : bv.Block.GetBlockName();
+                        row += bv.isair ? '.' : n.Contains("5mRound") ? 'R' : n.EndsWith(":cube") ? '#' : n.EndsWith(":plateHalf") ? 'h'
+                            : RoundShaft.IsShaftLadder(n) || n.StartsWith("ladder") ? 'L' : n.Contains("orch") ? 'T' : n.StartsWith("terr") ? 'g' : '?';
+                    }
+
+                    Tbm.Log.Out("round map: " + row);
+                }
+            }
+
+            return "Mapped to the log.";
+        }
+
         internal static void Stock(EntityPlayerLocal player, string name, int count)
         {
             var item = ItemClass.GetItem(name);

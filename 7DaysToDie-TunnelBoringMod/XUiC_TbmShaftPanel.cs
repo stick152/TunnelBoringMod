@@ -19,6 +19,9 @@ namespace TunnelBoringMod
         private Action<string> srcSet;            // carrier mode: hand the edited segment back
         /// <summary>Carrier mode: the tunnel floor the chosen manhole leaves from and the ground over it, as {start Y, surface Y, 1 if predicted}; null = not known.</summary>
         public Func<int[]> GroundSource;
+
+        /// <summary>In a carrier panel: the carrier's shaft lining, for segments that do not set their own.</summary>
+        public Func<int> LiningSource;
         private int[] diggerGround;               // digger mode: the same, read from the world around the digger (kept for a second, the chunks are walked to find it)
         private float diggerGroundAt = -10f;
         private XUiV_Texture diagView;
@@ -1503,9 +1506,10 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmshcheck":
                     value = check.Length > 0 ? check : removeBlock.Length > 0 && tab == 1 ? removeBlock : startBlock.Length > 0 ? startBlock : status;
-                    if (value.Length == 0 && !carrierMode && Editable) // a tunnel's shafts are always square, and the carrier panel has no lining box
+                    if (value.Length == 0 && Editable)
                     {
-                        value = RoundShaft.ShapeText(Build().Segments[0], (int)cbxLining.Value);
+                        var lining = carrierMode ? (LiningSource != null ? LiningSource() : 1) : (int)cbxLining.Value; // the carrier panel has no lining box of its own
+                        value = RoundShaft.ShapeText(Build().Segments[0], lining, carrierMode);
                     }
 
                     return true;
