@@ -10,6 +10,7 @@ namespace TunnelBoringMod
         public int Cx, Cz;          // the shaft's centre cell
         public int Face = -1;       // the ladder wall (0 N, 1 E, 2 S, 3 W), -1 when no ladder was found
         public int LadderL;         // the ladder's column across that wall
+        public bool Round;          // a round shaft (its ladder is one of ours)
         public int Surface;         // the ground layer at the shaft
         public int Bottom;          // the lowest layer of the open shaft
         public int Stakes;          // corner stakes standing (0 to 4)
@@ -153,7 +154,7 @@ namespace TunnelBoringMod
 
         private static bool IsLadder(BlockValue bv)
         {
-            return !bv.isair && bv.Block.GetBlockName().StartsWith("ladder");
+            return !bv.isair && RoundShaft.IsLadder(bv.Block.GetBlockName());
         }
 
         /// <summary>Read the shaft centred on this cell: where its ladder is, how deep it goes, how much of it is lined, and whether it has a lid.</summary>
@@ -184,6 +185,7 @@ namespace TunnelBoringMod
                             {
                                 info.Face = f;
                                 info.LadderL = l;
+                                info.Round = RoundShaft.IsShaftLadder(lb.Block.GetBlockName());
                                 break;
                             }
                         }

@@ -529,6 +529,12 @@ namespace TunnelBoringMod
             {
                 list.Add(new[] { "resourceMetalPipe" });
             }
+            else if (w.Contains("shaft ladder"))
+            {
+                list.Add(new[] { "tbmShaftSteps" });
+                list.Add(new[] { "tbmShaftLadder" });
+                list.Add(new[] { "resourceForgedIron" });
+            }
             else if (w.Contains("ladder") || w.Contains("hatch"))
             {
                 if (w.Contains("ladder"))

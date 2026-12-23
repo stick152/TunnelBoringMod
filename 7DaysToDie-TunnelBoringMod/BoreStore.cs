@@ -77,6 +77,7 @@ namespace TunnelBoringMod
                         Field(sb, "refit", j.Refit ? 1 : 0);
                         Field(sb, "refitface", j.RefitFace);
                         Field(sb, "refitl", j.RefitLadderL);
+                        Field(sb, "refitround", j.RefitRound ? 1 : 0);
                     }
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
@@ -86,6 +87,8 @@ namespace TunnelBoringMod
                     Field(sb, "bevel", j.Bevel ? 1 : 0);
                     Field(sb, "lining", j.Lining);
                     Field(sb, "baselining", j.BaseLining);
+                    Field(sb, "round", j.Round ? 1 : 0);
+                    Field(sb, "roundladder", j.RoundLadder);
                     Field(sb, "hallface", j.HallFace);
                     Field(sb, "halllen", j.HallLen);
                     Field(sb, "hally", j.HallY);
@@ -239,6 +242,7 @@ namespace TunnelBoringMod
                     if (f.TryGetValue("refit", out sv)) { job.Refit = int.Parse(sv, Inv) != 0; }
                     if (f.TryGetValue("refitface", out sv)) { job.RefitFace = int.Parse(sv, Inv); }
                     if (f.TryGetValue("refitl", out sv)) { job.RefitLadderL = int.Parse(sv, Inv); }
+                    if (f.TryGetValue("refitround", out sv)) { job.RefitRound = sv == "1"; }
                 }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }
@@ -249,6 +253,8 @@ namespace TunnelBoringMod
                 if (f.TryGetValue("lining", out sv)) { job.Lining = int.Parse(sv, Inv); }
                 job.BaseLining = job.Lining;
                 if (f.TryGetValue("baselining", out sv)) { job.BaseLining = int.Parse(sv, Inv); }
+                if (f.TryGetValue("round", out sv)) { job.Round = sv == "1"; }
+                if (f.TryGetValue("roundladder", out sv) && RoundShaft.IsShaftLadder(sv)) { job.RoundLadder = sv; }
                 if (f.TryGetValue("hallface", out sv)) { job.HallFace = int.Parse(sv, Inv); }
                 if (f.TryGetValue("halllen", out sv)) { job.HallLen = int.Parse(sv, Inv); }
                 if (f.TryGetValue("hally", out sv)) { job.HallY = int.Parse(sv, Inv); }
