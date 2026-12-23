@@ -8,10 +8,13 @@ namespace TunnelBoringMod
     /// A level's chamber is 3 layers from its floor layer up, and its platform is the layer under that. In the chamber the ladder walls keep the
     /// round wall's place (a niche one block wide), so the ladder is the same all the way. The run from below comes up through the platform and one
     /// block past it, to step off; the run above starts on the platform.
+    /// Two chambers with fewer than <see cref="MinRound"/> round layers between them are joined by square layers instead: a sliver of round between
+    /// two boxes looks wrong.
     /// </summary>
     internal sealed class RoundLevels
     {
         public const int ChamberHeight = 3;
+        public const int MinRound = 3;
 
         private readonly int[] floors; // the chambers' floor layers, highest first
         private readonly bool bottom;  // the last chamber is the foot of the shaft: nothing comes up into it
@@ -104,8 +107,24 @@ namespace TunnelBoringMod
             return -1;
         }
 
-        /// <summary>Whether this layer is built square (a chamber or a platform) rather than round.</summary>
-        public bool Square(int y) => ChamberAt(y) >= 0 || PlatformAt(y) >= 0;
+        /// <summary>Whether this layer is built square (a chamber, a platform, or a short stretch between two chambers) rather than round.</summary>
+        public bool Square(int y) => ChamberAt(y) >= 0 || PlatformAt(y) >= 0 || ShortStretchAt(y) >= 0;
+
+        /// <summary>The level above this layer, when it is in a stretch to the chamber below that is too short to be round; else -1.</summary>
+        private int ShortStretchAt(int y)
+        {
+            for (var i = 0; i + 1 < floors.Length; i++)
+            {
+                var high = floors[i] - 2;                 // under this level's platform
+                var low = floors[i + 1] + ChamberHeight;  // over the next chamber
+                if (y >= low && y <= high && high - low + 1 < MinRound)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
 
         /// <summary>Whether there is a ladder on this wall at this layer.</summary>
         public bool Ladder(int wall, int y)
@@ -140,8 +159,13 @@ namespace TunnelBoringMod
                 return wall == Above(chamber) || wall == Below(chamber);
             }
 
-            var platform = PlatformAt(y);
-            return platform >= 0 && wall == Below(platform);
+            var level = PlatformAt(y);
+            if (level < 0)
+            {
+                level = ShortStretchAt(y);
+            }
+
+            return level >= 0 && wall == Below(level);
         }
     }
 }

@@ -77,6 +77,26 @@ namespace Fieldbook.Tests
             Assert.False(r.Ladder(W, 38));
         }
 
+        [Theory]
+        [InlineData(36, true)]  // no layer between the chamber below and the platform above
+        [InlineData(35, true)]  // one
+        [InlineData(34, true)]  // two
+        [InlineData(33, false)] // three: round
+        public void AShortStretchBetweenChambersStaysSquare(int lower, bool square)
+        {
+            var r = new RoundLevels(W, new[] { 40, lower }, new[] { Bits(), Bits() }, false);
+
+            for (var y = lower + 3; y <= 38; y++)
+            {
+                Assert.Equal(square, r.Square(y));
+                Assert.Equal(square, r.Niche(E, y)); // the ladder between them keeps its niche
+                Assert.False(r.Niche(W, y));
+                Assert.True(r.Ladder(E, y));
+            }
+
+            Assert.False(r.Square(lower - 2)); // under the lowest chamber it is round, however short
+        }
+
         [Fact]
         public void NothingComesUpIntoAChamberAtTheFoot()
         {
