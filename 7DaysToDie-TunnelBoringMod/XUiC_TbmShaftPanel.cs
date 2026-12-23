@@ -1503,7 +1503,7 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmshcheck":
                     value = check.Length > 0 ? check : removeBlock.Length > 0 && tab == 1 ? removeBlock : startBlock.Length > 0 ? startBlock : status;
-                    if (value.Length == 0 && Editable)
+                    if (value.Length == 0 && !carrierMode && Editable) // a tunnel's shafts are always square, and the carrier panel has no lining box
                     {
                         value = RoundShaft.ShapeText(Build().Segments[0], (int)cbxLining.Value);
                     }

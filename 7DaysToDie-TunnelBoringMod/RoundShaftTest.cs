@@ -29,6 +29,7 @@ namespace TunnelBoringMod
             // A test block job pays from the player's bag like any other (and so do older test jobs still waiting): stock it, or the shafts stop and wait.
             Stock(player, "resourceForgedIron", 3000);
             Stock(player, "resourceCobblestones", 6000);
+            Stock(player, "meleeToolTorch", 40);
             Shafts.Clear();
             testDepth = depth;
             var x0 = Mathf.FloorToInt(player.position.x) - 15;
@@ -107,6 +108,7 @@ namespace TunnelBoringMod
                         }
                     }
                     Count(world, index, start, bottom, cell.y);
+                    Torches(world, start, face, bottom, cell.y);
                     for (var y3 = cell.y; y3 <= cell.y + 4; y3++)
                     {
                         var at = BoringJobs.ShaftCell(start, face, 0, 2, y3);
@@ -173,6 +175,35 @@ namespace TunnelBoringMod
                 }
 
                 Tbm.Log.Out($"round lid: {d:0.0} m from the middle: {(best < 10f ? (1.5f - best).ToString("0.00") + " above the lid's floor" : "open")}");
+            }
+        }
+
+        /// <summary>How far each side-wall torch's model reaches from the shaft's middle; the round wall is at 2.00.</summary>
+        private static void Torches(World world, Vector3i start, int face, int bottom, int top)
+        {
+            for (var y = bottom; y <= top; y++)
+            {
+                var cell = BoringJobs.ShaftCell(start, face, 1, 0, y);
+                if (world.GetBlock(cell).Block.GetBlockName() != RoundShaft.TorchName)
+                {
+                    continue;
+                }
+
+                var model = (world.GetChunkFromWorldPos(cell) as Chunk)?.GetBlockEntity(cell)?.transform;
+                if (model == null)
+                {
+                    Tbm.Log.Out($"round torch {cell}: no model yet");
+                    continue;
+                }
+
+                var side = new Vector3(cell.x - start.x, 0f, cell.z - start.z);
+                var middle = new Vector3(start.x + 0.5f, 0f, start.z + 0.5f) - Origin.position;
+                foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var a = Vector3.Dot(r.bounds.min - middle, side);
+                    var b = Vector3.Dot(r.bounds.max - middle, side);
+                    Tbm.Log.Out($"round torch {cell}: {r.name} reaches {Mathf.Min(a, b):0.00} to {Mathf.Max(a, b):0.00} m from the middle toward the wall");
+                }
             }
         }
 

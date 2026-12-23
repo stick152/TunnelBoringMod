@@ -81,6 +81,7 @@ namespace TunnelBoringMod
                     }
                     Field(sb, "supev", j.SupportEvery);
                     Field(sb, "torchev", j.TorchEvery);
+                    Field(sb, "shtorch", j.ShaftTorchEvery);
                     Field(sb, "framemat", j.FrameMat);
                     Field(sb, "size", j.Size);
                     Field(sb, "tunnellining", j.TunnelLining);
@@ -246,6 +247,7 @@ namespace TunnelBoringMod
                 }
                 if (f.TryGetValue("supev", out sv)) { job.SupportEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("torchev", out sv)) { job.TorchEvery = int.Parse(sv, Inv); }
+                if (f.TryGetValue("shtorch", out sv)) { job.ShaftTorchEvery = int.Parse(sv, Inv); }
                 if (f.TryGetValue("framemat", out sv)) { job.FrameMat = int.Parse(sv, Inv); }
                 if (f.TryGetValue("bevel", out sv)) { job.Bevel = sv == "1"; }
                 if (f.TryGetValue("tunnellining", out sv)) { job.TunnelLining = int.Parse(sv, Inv); }

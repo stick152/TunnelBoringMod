@@ -118,6 +118,7 @@ namespace TunnelBoringMod
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
         public int TorchCount;                 // torches placed so far (alternates the side)
+        public int ShaftTorchEvery;            // shaft jobs: a torch every N metres between the chambers' own (0 = none)
         public Vector3i? LadderPaidFor;        // shaft jobs: the next cell whose ladders are already paid for (so a retry does not pay twice)
         public readonly Queue<string> LadderKinds = new Queue<string>(); // the ladder blocks paid for, placed in order
         public double DiagYaw;                 // the diagonal heading of the current run, and how many steps in a row went that way (torches only)
@@ -1636,6 +1637,8 @@ namespace TunnelBoringMod
                 Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
             };
+            GlobalSettings.EnsureLoaded();
+            job.ShaftTorchEvery = GlobalSettings.Defaults[5]; // used only where the program digs a shaft
             Jobs[job.Id] = job;
             ShaftDiggers.Register(pos); // a console placed before the registry existed joins when it first runs
             UndoHistory.Begin(world, job);
@@ -1768,6 +1771,8 @@ namespace TunnelBoringMod
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
                 Profile = BoreProfile.ForSize(0),
             };
+            GlobalSettings.EnsureLoaded();
+            job.ShaftTorchEvery = GlobalSettings.Defaults[5]; // "torches every", as for tunnels
             Jobs[job.Id] = job;
             UndoHistory.Begin(world, job);
             if (pad != null)
@@ -3957,7 +3962,7 @@ namespace TunnelBoringMod
             }
 
             var n = bv.Block.GetBlockName();
-            if (RoundShaft.IsLadder(n) || n == "wallTorchLightPlayer" || IsHatchName(n))
+            if (RoundShaft.IsLadder(n) || n == "wallTorchLightPlayer" || n == RoundShaft.TorchName || IsHatchName(n))
             {
                 return true;
             }
@@ -4018,10 +4023,11 @@ namespace TunnelBoringMod
             }
 
             var wallFace = rz > 0 ? 0 : rx > 0 ? 1 : rz < 0 ? 2 : 3;
-            var torch = Block.GetBlockValue("wallTorchLightPlayer");
+            var torch = Block.GetBlockValue(job.Round ? RoundShaft.TorchName : "wallTorchLightPlayer"); // a round wall stands half a block further out
             torch.rotation = (byte)(((wallFace + 2 + TorchRotation) % 4 + 4) % 4);
             order.Add(cell);
             changes[cell] = new BlockChangeInfo(cell, torch, MarchingCubes.DensityAir);
+            Tbm.Log.Out($"Job {job.Id}: shaft torch at {cell}");
         }
 
         internal static byte LadderRot(int face)
@@ -4593,6 +4599,7 @@ namespace TunnelBoringMod
                 HallLen = hall,
                 HallY = pos.y,
                 Door = seg.ManDoor,
+                ShaftTorchEvery = parent.TorchEvery,
             };
             Jobs[child.Id] = child;
             ShaftDiggers.NoteSpawned(shaftCentre, parent.Id);
@@ -4837,7 +4844,7 @@ namespace TunnelBoringMod
         /// and for each exit a 1 x 2 hallway from the doorway in the shaft ring, its walls lined (the exit's own lining, or the shaft's), and its door in the last cell.
         /// The hallway cells are cut in a first change of their own and returned, so the lining pass of the shaft leaves them open. Levels outside the dug part of the shaft are skipped.
         /// </summary>
-        private static HashSet<Vector3i> AddLevels(World world, BoreJob job, Segment seg, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int lo, int hi, int top, int capY, BlockValue cube, out HashSet<int> ladderGaps, out List<BlockChangeInfo> doorChanges)
+        private static HashSet<Vector3i> AddLevels(World world, BoreJob job, Segment seg, Dictionary<Vector3i, BlockChangeInfo> changes, List<Vector3i> order, Vector3i center, int face, int lo, int hi, int top, int capY, BlockValue cube, out HashSet<int> ladderGaps, out List<BlockChangeInfo> doorChanges, List<int> torchAt)
         {
             var holes = new HashSet<Vector3i>();
             ladderGaps = new HashSet<int>();
@@ -4908,10 +4915,7 @@ namespace TunnelBoringMod
                     }
                 }
 
-                if (!job.Round)
-                {
-                    HangShaftTorch(world, job, center, face, y + 2, changes, order); // one per level, just above the doorway (on a round wall it would float)
-                }
+                torchAt.Add(y + 2); // one per level, just above the doorway: hung once the walls are listed
 
                 foreach (var ex in lv.Exits)
                 {
@@ -5144,7 +5148,8 @@ namespace TunnelBoringMod
             var top = capY != int.MinValue ? capY - 1 : hi;
             HashSet<int> ladderGaps;
             List<BlockChangeInfo> doorChanges;
-            var holes = AddLevels(world, job, job.Program != null && job.Program.Segments.Count > 0 ? job.Program.Segments[0] : null, changes, order, center, face, lo, hi, top, capY, cube, out ladderGaps, out doorChanges);
+            var torchAt = new List<int>(); // the chambers' torches
+            var holes = AddLevels(world, job, job.Program != null && job.Program.Segments.Count > 0 ? job.Program.Segments[0] : null, changes, order, center, face, lo, hi, top, capY, cube, out ladderGaps, out doorChanges, torchAt);
 
             // Uphill of where the machine started: open the interior through solid ground up to the cover.
             for (var y = Math.Max(hi + 1, 1); y <= top; y++)
@@ -5411,7 +5416,7 @@ namespace TunnelBoringMod
                         }
                     }
 
-                    HangShaftTorch(world, job, center, face, lo + 1, changes, order);
+                    torchAt.Add(lo + 1);
 
                     Tbm.Log.Out($"Job {job.Id}: bottom chamber doorway on side {dir} at layer {yd}");
                 }
@@ -5468,7 +5473,14 @@ namespace TunnelBoringMod
 
             if (capY != int.MinValue && seg0 != null && seg0.Dir == GoDir.Manhole && capY - 2 > lo)
             {
-                HangShaftTorch(world, job, center, face, capY - 2, changes, order); // the chamber under the hatch
+                torchAt.Add(capY - 2); // the chamber under the hatch
+            }
+
+            // The chambers' torches, then more wherever a stretch is longer than the torch spacing. After the walls, so each has one to hang on.
+            torchAt.AddRange(ShaftTorchMath.Between(lo, top, torchAt, job.ShaftTorchEvery));
+            foreach (var y in torchAt)
+            {
+                HangShaftTorch(world, job, center, face, y, changes, order);
             }
 
             if (capY != int.MinValue)
@@ -8435,7 +8447,7 @@ namespace TunnelBoringMod
                 if (world.GetChunkFromWorldPos(torch) != null)
                 {
                     var tbv = world.GetBlock(torch);
-                    if (!tbv.isair && tbv.Block.GetBlockName() == "wallTorchLightPlayer")
+                    if (!tbv.isair && (tbv.Block.GetBlockName() == "wallTorchLightPlayer" || tbv.Block.GetBlockName() == RoundShaft.TorchName))
                     {
                         changes[torch] = new BlockChangeInfo(torch, BlockValue.Air, MarchingCubes.DensityAir);
                     }
@@ -8517,7 +8529,9 @@ namespace TunnelBoringMod
 
             var torchItem = ItemClass.GetItem("meleeToolTorch");
             var torches = torchItem != null ? CountWithBundles(bag, torchItem) : 0;
-            var torchNeed = (seg != null ? seg.Levels.Count : 0) + 1; // one per level and one under the hatch
+            GlobalSettings.EnsureLoaded();
+            var every = GlobalSettings.Defaults[5];
+            var torchNeed = (seg != null ? seg.Levels.Count : 0) + 1 + (known && every > 0 ? metres / every : 0); // one per level, one under the hatch, and along the way
             sb.Append(Light(torches, torchNeed, true)).Append("  Torches: ").Append(torches).Append(" of about ").Append(torchNeed).Append("\n");
             if (lining > 0)
             {

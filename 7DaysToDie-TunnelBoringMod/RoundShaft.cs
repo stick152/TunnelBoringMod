@@ -56,6 +56,9 @@ namespace TunnelBoringMod
             return BlockValue.Air;
         }
 
+        // Our wall torch: the vanilla one with the model half a block further back, so it sits on the curved wall.
+        public const string TorchName = "tbmShaftTorch";
+
         public static string LadderName => Rails ? StandoffLadder.BlockName : StandoffLadder.StepsName;
 
         public static bool IsShaftLadder(string name)

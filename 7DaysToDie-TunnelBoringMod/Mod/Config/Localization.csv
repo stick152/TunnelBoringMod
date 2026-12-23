@@ -102,3 +102,4 @@ tbmShaftLadder,blocks,Block,,,Standoff Shaft Ladder
 tbmShaftSteps,blocks,Block,,,Shaft Step Irons
 tbmShaftHatch,blocks,Block,,,Shaft Manhole Hatch
 tbmShaftHatchWood,blocks,Block,,,Shaft Wooden Hatch
+tbmShaftTorch,blocks,Block,,,Shaft Wall Torch
