@@ -117,8 +117,6 @@ namespace TunnelBoringMod
                 {
                     var x = s * side;
                     Bar(mesh, new Vector3(x, y, z), new Vector3(x, y, WallZ(x) - Embed), radius);
-                    // the raised end that keeps a boot from sliding off
-                    Bar(mesh, new Vector3(x, y, z), new Vector3(x, y + 0.06f, z), radius);
                 }
             }
         }

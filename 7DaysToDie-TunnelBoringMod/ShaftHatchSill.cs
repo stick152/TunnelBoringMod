@@ -6,7 +6,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// The round shaft's hatch is shifted half a block in from its cell, which leaves the outer half of that cell with no lid: a strip 10 cm below the
-    /// plates. Nothing else can go in the cell, so the hatch carries a sill over it.
+    /// plates. Nothing else can go in the cell, so the hatch carries a sill over it. It also lets the player through the open lid (<see cref="ShaftLidPass"/>).
     /// </summary>
     [HarmonyPatch(typeof(BlockShapeModelEntity), nameof(BlockShapeModelEntity.OnBlockEntityTransformBeforeActivated))]
     internal static class ShaftHatchSill
@@ -32,7 +32,14 @@ namespace TunnelBoringMod
             }
 
             var name = _blockValue.Block.GetBlockName();
-            if (name != RoundShaft.HatchName && name != RoundShaft.HatchWoodName)
+            var round = name == RoundShaft.HatchName || name == RoundShaft.HatchWoodName;
+            var pass = root.GetComponent<ShaftLidPass>();
+            if (pass != null)
+            {
+                pass.enabled = round; // reused objects: a vanilla hatch keeps its solid lid
+            }
+
+            if (!round)
             {
                 return;
             }
@@ -44,6 +51,13 @@ namespace TunnelBoringMod
                 Tbm.Log.Warning($"Shaft hatch sill: {name} at {_blockPos} has no renderer or no collider");
                 return;
             }
+
+            if (pass == null)
+            {
+                pass = root.gameObject.AddComponent<ShaftLidPass>();
+            }
+
+            pass.Lid = solid;
 
             // The ladder's wall, from the hatch's rotation (the ladder's own: face + 2).
             var wall = Quaternion.Euler(0f, ((_blockValue.rotation + 2) & 3) * 90f, 0f) * Vector3.forward;
@@ -124,6 +138,53 @@ namespace TunnelBoringMod
             copy.uv = points;
             Tbm.Log.Out($"Shaft hatch sill: {name} uses the texture from {lo:F3} to {hi:F3} ({found} points of the frame's side)");
             return copy;
+        }
+    }
+
+    /// <summary>
+    /// The open lid stands over the ladder side of the opening, less than a player's width from the ladder's wall, and a climber's head catches on it.
+    /// The local player coming up from below passes through it until they are out on the floor. Walking up to it from the floor it is solid, so it still
+    /// stops a step across the hatch; it can be aimed at, to shut it, either way.
+    /// </summary>
+    internal sealed class ShaftLidPass : MonoBehaviour
+    {
+        private const float Standing = 0.25f; // the lid's collider is a few cm tall shut and 70 cm open
+        private const float Below = 0.8f;     // feet this far under the open lid's foot: they are down the shaft
+        private const float Out = 0.12f;      // feet no lower than this under it: they are on the floor
+        public Collider Lid;
+        private bool fromBelow;
+
+        private void FixedUpdate()
+        {
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer();
+            if (player == null || Lid == null || !Lid.enabled || Lid.bounds.size.y <= Standing)
+            {
+                fromBelow = false;
+            }
+            else
+            {
+                var under = Lid.bounds.min.y + Origin.position.y - player.position.y;
+                fromBelow = under > Below || (fromBelow && under > Out);
+            }
+
+            Pass(fromBelow);
+        }
+
+        private void OnDisable()
+        {
+            fromBelow = false;
+            Pass(false);
+        }
+
+        // Set every step: Unity forgets an ignored pair when either collider is switched off.
+        private void Pass(bool through)
+        {
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer();
+            var body = player?.vp_FPController?.CharacterController;
+            if (body != null && Lid != null && body.enabled && Lid.enabled && Lid.gameObject.activeInHierarchy)
+            {
+                Physics.IgnoreCollision(body, Lid, through);
+            }
         }
     }
 }
