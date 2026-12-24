@@ -34,9 +34,9 @@ namespace TunnelBoringMod
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
-            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); Runway.Tick(); RoadBuild.Tick(); ShaftDiggers.Tick(); RigDraw.Tick(); SurveyStations.Tick(); DroneLane.Tick(); FleetSquad.Tick(); Tender.Tick(); Worksites.Tick(); GlobalSettings.Tick(); StartMarker.Tick(); GateMarkers.Tick(); SurveyMarks.Tick(); FarLook.Tick(); DevDefaults.Tick(); MushroomGround.Tick(); });
-            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ShaftDiggers.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); DroneLane.Stop("the world is closing"); Tender.Clear(); Worksites.WorldGone(); Lumber.ForgetBase(); DroneCam.Hide(); Survey.WaitForSave(); Survey.Clear(); RoutePreview.Clear(); MushroomGround.Clear(); });
-            ModEvents.GameStartDone.RegisterHandler((ref ModEvents.SGameStartDoneData _) => { BoringJobs.Load(); Lumber.LoadBase(); Tender.LoadCrate(); Worksites.WorldLoaded(); });
+            ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); Runway.Tick(); RoadBuild.Tick(); ShaftDiggers.Tick(); RigDraw.Tick(); SurveyStations.Tick(); DroneLane.Tick(); FleetSquad.Tick(); Tender.Tick(); Worksites.Tick(); GlobalSettings.Tick(); StartMarker.Tick(); GateMarkers.Tick(); SurveyMarks.Tick(); FarLook.Tick(); DevDefaults.Tick(); MushroomGround.Tick(); ForestRecovery.Tick(); TestCommands.Tick(); });
+            ModEvents.WorldShuttingDown.RegisterHandler((ref ModEvents.SWorldShuttingDownData _) => { BoringJobs.Save(); BoringJobs.Clear(); ShaftDiggers.Clear(); ProjectRecords.SaveIfDirty(); ProjectRecords.Clear(); SurveyFlight.Abandon(); SurveyFlight.WorldGone(); DroneLane.Stop("the world is closing"); Tender.Clear(); Worksites.WorldGone(); Lumber.ForgetBase(); DroneCam.Hide(); Survey.WaitForSave(); Survey.Clear(); RoutePreview.Clear(); MushroomGround.Clear(); ForestRecovery.Save(); ForestRecovery.Clear(); });
+            ModEvents.GameStartDone.RegisterHandler((ref ModEvents.SGameStartDoneData _) => { BoringJobs.Load(); Lumber.LoadBase(); Tender.LoadCrate(); Worksites.WorldLoaded(); ForestRecovery.Load(); });
 
             Log.Out($"[{ModId}] Loaded. Harmony patches applied.");
         }

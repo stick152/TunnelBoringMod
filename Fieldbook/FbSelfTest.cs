@@ -294,6 +294,30 @@ namespace Fieldbook
                     }
                 }
             },
+            new Check
+            {
+                Name = "self-sown saplings load and do not grow on the game's own timer",
+                Run = () =>
+                {
+                    foreach (var name in new[] { "tbmSownOak1m", "tbmSownOak8m", "tbmSownPine1m" })
+                    {
+                        Expect(Block.GetBlockByName(name) is BlockModelTree, name + " is not loaded as a tree");
+                        Expect(NextPlant(name) == null, name + " must not grow, but has Next " + NextPlant(name));
+                    }
+                }
+            },
+            new Check
+            {
+                Name = "every vanilla block the forest cycle places or looks for is loaded",
+                Run = () =>
+                {
+                    foreach (var name in new[] { "treePineBurntLrg", "treePineBurntMed", "treePineBurntFullMed", "treeBurntMaple01", "treeDeadTree01", "treeMountainPineDry21m", "treeStump",
+                        "treeAzalea", "treeJuniper4m", "treeDeadPineLeaf", "treeBrownGrassDiagonal", "treeTallGrassDiagonal", "treeShortGrass", "terrForestGround", "terrBurntForestGround" })
+                    {
+                        Expect(Block.GetBlockByName(name) != null, "block " + name + " is not loaded");
+                    }
+                }
+            },
         };
 
         private static string NextPlant(string block)

@@ -131,9 +131,17 @@ namespace TunnelBoringMod
                 MushroomGround.Refresh(world, pair.Key);
             }
 
+            BiomesChanged(world, changed);
+            return columns.Count;
+        }
+
+        /// <summary>After columns of these chunks changed biome: save them, recount their spawns and send them to clients.</summary>
+        internal static void BiomesChanged(World world, List<Chunk> changed)
+        {
             var keys = new HashSetLong();
             foreach (var chunk in changed)
             {
+                chunk.isModified = true;
                 keys.Add(chunk.Key);
                 var before = chunk.DominantBiome;
                 chunk.CalcDominantBiome();
@@ -147,8 +155,6 @@ namespace TunnelBoringMod
             {
                 world.m_ChunkManager.ResendChunksToClients(keys);
             }
-
-            return columns.Count;
         }
 
         /// <summary>

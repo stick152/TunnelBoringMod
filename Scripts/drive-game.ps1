@@ -47,3 +47,17 @@ function Wait-Log([string]$log, [string]$pattern, [int]$sec = 120) {
   for ($i = 0; $i -lt $sec / 3; $i++) { if (Select-String -Path $log -Pattern $pattern -Quiet) { return $true }; Start-Sleep 3 }
   $false
 }
+# Run a console command without touching the keyboard (preferred: keystrokes can land in the chat or open the map).
+# Needs the game launched with: launch-sandbox.ps1 -Extra "-tbmcmdfile=$TbmCmdFile"
+$TbmCmdFile = Join-Path $env:TEMP 'tbm-commands.txt'
+function Send-Cmd([string]$log, [string]$cmd, [int]$sec = 30) {
+  $seen = @(Select-String -Path $log -SimpleMatch -Pattern "Executing command '$cmd'").Count
+  Set-Content -Path "$TbmCmdFile.new" -Value $cmd
+  Move-Item -Force "$TbmCmdFile.new" $TbmCmdFile
+  for ($i = 0; $i -lt $sec; $i++) {
+    Start-Sleep 1
+    if (@(Select-String -Path $log -SimpleMatch -Pattern "Executing command '$cmd'").Count -gt $seen) { return }
+  }
+  Remove-Item $TbmCmdFile -ErrorAction SilentlyContinue
+  throw "command was not run: $cmd"
+}

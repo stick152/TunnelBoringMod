@@ -89,3 +89,19 @@ Read from `blocks.xml`, `materials.xml`, `biomes.xml`, `BlockPlantGrowing.cs`, `
 - Limit: the wasteland hazard buff and spawns belong to the biome, not the blocks. Changing the biome id per column (`Chunk.SetBiomeId`) may lift them; persistence, client sync and the map colour are unchecked. First slice: blocks only.
 - To decide: radius; whether radiated mushrooms keep cleaning (or are spent, so each patch costs a new planting); POI and player-built blocks left alone (terrain only).
 - Engine fact (from the first play test): a felled tree's block is air at once, but `EntityFallingTree.MarkToUnload` sets it to air again when the falling tree is removed. Plant only after no `EntityFallingTree` has that `treeBlockPos`.
+
+## Natural spread, first slice (built 2026-12-23, not play-tested)
+
+Pine forest meadows only. The design and state are in `Roadmap/Misc.md`; numbers are in `ForestMath.cs`, protections in `ForestRecovery.Refusal`.
+- Self-sown saplings are our own blocks without `PlantGrowing`, because planted saplings grow a stage about every 63 real minutes. The record moves them up by age and never downwards, so wild growth can take a tree further.
+- A chunk is advanced one step at a time, only when it and its eight neighbours are loaded and decorated, about 2 ms of work a frame.
+
+## The forest cycle (built 2026-12-23, not play-tested)
+
+- Order per chunk step (`ForestCycle.Cycle`): falls, fires, tree deaths, burnt recovery, underbrush, then sowing.
+- There is no fire spread in the game; a fire is a repeatable event (`ForestMath.FireAt`) applied to the ground it covers when a chunk reaches that step.
+- A burn only looks burnt on splat-map worlds because `MushroomGround` repaints the biome picture; disturbed burnt ground (texture 288) draws like forest ground.
+- The player's biome label and hazard update only when they move to another block.
+- A save that ran the first slice has chunks already past earlier steps; chunks first seen later replay their past fires, so burn edges there can be cut off.
+- **Catch-up (changed 2026-12-24):** a chunk is brought up to date in one visit, at most `ForestMath.MaxCatchUp` steps (120 days), and a chunk never seen joins at the present, so unvisited land is as the world made it (before, it replayed every skipped step in front of the player). Trade-off: a fire stops at the edge of land that had not been seen yet.
+- **Floating bushes (2026-12-24):** a game bug. A removed block model is only cleared at the chunk's next redraw; if the chunk leaves the screen first, the model stays on the pooled drawing object and reappears elsewhere at the same height. `BlockModelLeak` clears pending removals first.

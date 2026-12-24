@@ -562,6 +562,44 @@ namespace TunnelBoringMod
                     Say(WildTrees.GrowNear(tworld, tplayer.GetBlockPosition(), Mathf.Clamp(tradius, 1, 60)));
                     break;
                 }
+                case "forest":
+                {
+                    // tbm forest [status|here|on|off|skip <days>|fire [small|big]]: the forest cycle (skip and fire are test aids)
+                    var fworld = GameManager.Instance.World;
+                    var fplayer = fworld != null ? fworld.GetPrimaryPlayer() : null;
+                    if (fplayer == null || fworld.IsRemote())
+                    {
+                        Say("Usage: tbm forest [status|here|on|off|skip <days>|fire [small|big]] (in your own or a hosted game)");
+                        break;
+                    }
+
+                    var fverb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "status";
+                    int fdays;
+                    if (fverb == "skip" && _params.Count > 2 && int.TryParse(_params[2], out fdays) && fdays > 0)
+                    {
+                        Say(ForestRecovery.Skip(Mathf.Min(fdays, 1000)));
+                    }
+                    else if (fverb == "fire")
+                    {
+                        Say(ForestRecovery.Ignite(fworld, fplayer.GetBlockPosition(), _params.Count > 2 && _params[2].ToLowerInvariant() == "big"));
+                    }
+                    else if (fverb == "here")
+                    {
+                        Say(ForestRecovery.Here(fworld, fplayer.GetBlockPosition()));
+                    }
+                    else
+                    {
+                        GlobalSettings.EnsureLoaded();
+                        if (fverb == "on" || fverb == "off")
+                        {
+                            ForestRecovery.Enabled = fverb == "on";
+                        }
+
+                        Say(ForestRecovery.Status(fworld));
+                    }
+
+                    break;
+                }
                 case "mushroom":
                 {
                     // tbm mushroom ripen [radius]: each planted mushroom near you moves on a stage now (a test aid: the real stages take about an hour)

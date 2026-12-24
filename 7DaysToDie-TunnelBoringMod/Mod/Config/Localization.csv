@@ -103,3 +103,6 @@ tbmShaftSteps,blocks,Block,,,Shaft Step Irons
 tbmShaftHatch,blocks,Block,,,Shaft Manhole Hatch
 tbmShaftHatchWood,blocks,Block,,,Shaft Wooden Hatch
 tbmShaftTorch,blocks,Block,,,Shaft Wall Torch
+tbmSownOak1m,blocks,Block,,,Oak Seedling
+tbmSownOak8m,blocks,Block,,,Young Oak
+tbmSownPine1m,blocks,Block,,,Pine Seedling

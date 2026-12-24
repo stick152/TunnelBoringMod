@@ -1,0 +1,517 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// Pine forest slowly takes back its meadows. Saplings seed within reach of a grown tree, grow by age, and become parents in turn; some patches
+    /// stay open for good. The rest of the cycle (trees dying, underbrush, fire and burnt ground recovering) is in ForestCycle.cs. The record is our own and is saved with the game: a chunk that was not loaded
+    /// is brought up to date one step at a time when it next is. Server side only. The rules are in <see cref="ForestMath"/>.
+    /// Nothing seeds on land claims or near a bedroll, inside a POI or trader area, on anything but forest ground, or beside built blocks.
+    /// </summary>
+    public static partial class ForestRecovery
+    {
+        public static bool Enabled = true;
+
+        private static readonly string[] Oak = { "tbmSownOak1m", "tbmSownOak8m", "treeOakSml01", "treeOakMed01", "treeOakLrg01" };
+        private static readonly string[] Pine = { "tbmSownPine1m", "treeMountainPine12m", "treeMountainPine19m", "treeMountainPine27m" };
+
+        private class Sapling
+        {
+            public Vector3i Pos;
+            public bool Oak;
+            public int Born;
+        }
+
+        private class Patch
+        {
+            public int Step;
+            public List<Sapling> Saplings = new List<Sapling>();
+            public List<Dead> Dead = new List<Dead>();
+            public int[] Heal;   // per column: the step recovery started, minus the step it burned, or 0
+        }
+
+        private static readonly Dictionary<long, Patch> Patches = new Dictionary<long, Patch>();
+        private static bool loaded;
+        private static ulong startTime;
+        private static int skippedDays;
+        private static bool dirty;
+        private static float nextSave;
+        private static float nextScan;
+        private static int sown;
+        private static readonly List<Chunk> Pending = new List<Chunk>();
+
+        private static string FilePath { get { return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.forest.txt"); } }
+
+        private static long Key(int cx, int cz)
+        {
+            return ((long)cx << 32) | (uint)cz;
+        }
+
+        /// <summary>From the game update: brings loaded chunks up to the current step, a couple of milliseconds a frame.</summary>
+        public static void Tick()
+        {
+            var world = GameManager.Instance.World;
+            GlobalSettings.EnsureLoaded();
+            if (world == null || world.IsRemote() || !loaded)
+            {
+                return;
+            }
+
+            if (dirty && Time.time >= nextSave)
+            {
+                Save();
+            }
+
+            if (!Enabled)
+            {
+                return;
+            }
+
+            var step = ForestMath.Step(world.worldTime, startTime, skippedDays);
+            if (Pending.Count == 0)
+            {
+                if (Time.time < nextScan)
+                {
+                    return;
+                }
+
+                nextScan = Time.time + 1f;
+                // Furthest behind last in the list, so it is taken first: neighbours move on more or less together.
+                Pending.AddRange(world.ChunkCache.GetChunkArrayCopySync().Where(c => StepOf(c) < step).OrderByDescending(StepOf));
+            }
+
+            var clock = Stopwatch.StartNew();
+            while (Pending.Count > 0 && clock.ElapsedMilliseconds < 2)
+            {
+                var chunk = Pending[Pending.Count - 1];
+                Pending.RemoveAt(Pending.Count - 1);
+                if (world.GetChunkSync(chunk.X, chunk.Z) != chunk || !Ready(world, chunk))
+                {
+                    continue;
+                }
+
+                Advance(world, chunk, step);
+            }
+        }
+
+        private static int StepOf(Chunk chunk)
+        {
+            return Patches.TryGetValue(Key(chunk.X, chunk.Z), out var patch) ? patch.Step : -1;
+        }
+
+        /// <summary>The chunk and the eight round it are loaded and decorated: seeds look for parents across the edges.</summary>
+        private static bool Ready(World world, Chunk chunk)
+        {
+            for (var x = -1; x <= 1; x++)
+            {
+                for (var z = -1; z <= 1; z++)
+                {
+                    if (!(world.GetChunkSync(chunk.X + x, chunk.Z + z) is Chunk near) || near.NeedsDecoration || near.InProgressDecorating)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Brings a chunk up to date in one go, so it changes once instead of playing its missed steps back in front of you. A chunk seen for the
+        /// first time starts from now: the land you have not been to is as the world made it.
+        /// </summary>
+        private static void Advance(World world, Chunk chunk, int target)
+        {
+            var key = Key(chunk.X, chunk.Z);
+            if (!Patches.TryGetValue(key, out var patch))
+            {
+                Patches[key] = new Patch { Step = target };
+                dirty = true;
+                return;
+            }
+
+            // Beyond this many the oldest are let go: it bounds the hitch, and trees age by their own dates anyway.
+            patch.Step = Math.Max(patch.Step, target - ForestMath.MaxCatchUp);
+            while (patch.Step < target)
+            {
+                patch.Step++;
+                dirty = true;
+                Step(world, chunk, patch);
+            }
+        }
+
+        private static void Step(World world, Chunk chunk, Patch patch)
+        {
+            Grow(world, patch);
+            Cycle(world, chunk, patch);
+            var forest = world.Biomes.GetBiome("pine_forest");
+            for (var i = 0; forest != null && i < ForestMath.AttemptsPerStep; i++)
+            {
+                ForestMath.Attempt(chunk.X, chunk.Z, patch.Step, i, out var x, out var z, out var turn);
+                if (chunk.GetBiomeId(x, z) != forest.m_Id && !Recovering(patch, x, z))
+                {
+                    continue;
+                }
+
+                var wx = chunk.X * 16 + x;
+                var wz = chunk.Z * 16 + z;
+                var pos = new Vector3i(wx, chunk.GetTerrainHeight(x, z) + 1, wz);
+                var why = Refusal(world, pos, out var oak);
+                // On recovering burnt ground with no parent near, one seed in four still arrives on the wind.
+                if (why != null && !(why.StartsWith("no grown", StringComparison.Ordinal) && Recovering(patch, x, z) && ForestMath.Chance(wx, wz, patch.Step, 90, 0.25)))
+                {
+                    continue;
+                }
+
+                var bv = Block.GetBlockValue(oak ? Oak[0] : Pine[0]);
+                bv.rotation = (byte)turn;
+                world.SetBlockRPC(pos, bv);
+                patch.Saplings.Add(new Sapling { Pos = pos, Oak = oak, Born = patch.Step });
+                sown++;
+            }
+        }
+
+        private static void Grow(World world, Patch patch)
+        {
+            for (var i = patch.Saplings.Count - 1; i >= 0; i--)
+            {
+                var s = patch.Saplings[i];
+                var chain = s.Oak ? Oak : Pine;
+                var bv = world.GetBlock(s.Pos);
+                var size = bv.isair || bv.ischild ? -1 : Array.IndexOf(chain, bv.Block.GetBlockName());
+                if (size < 0)
+                {
+                    // Cut down, or something else is there now.
+                    patch.Saplings.RemoveAt(i);
+                    continue;
+                }
+
+                var want = ForestMath.SizeAt(s.Oak, (patch.Step - s.Born) * ForestMath.StepDays);
+                if (want > size)
+                {
+                    // Never downwards: the game's own wild growth may already have taken it further.
+                    var next = Block.GetBlockValue(chain[want]);
+                    if (WildTrees.HasRoom(world, s.Pos, bv.Block, next.Block))
+                    {
+                        next.rotation = bv.rotation;
+                        world.SetBlockRPC(s.Pos, next);
+                        size = want;
+                    }
+                }
+
+                if (size >= ForestMath.LastSize(s.Oak))
+                {
+                    patch.Saplings.RemoveAt(i);
+                }
+            }
+        }
+
+        private static bool IsGroundPlant(BlockValue bv)
+        {
+            return bv.isair || (!(bv.Block is BlockModelTree) && !bv.Block.isMultiBlock && bv.Block.GetBlockName().StartsWith("tree", StringComparison.Ordinal));
+        }
+
+        /// <summary>Null when a seed could take here (and which kind it would be), otherwise the reason it cannot.</summary>
+        private static string Refusal(World world, Vector3i pos, out bool oak)
+        {
+            oak = false;
+            if (ForestMath.IsClearing(pos.x, pos.z))
+            {
+                return "a permanent clearing";
+            }
+
+            if (pos.y < 2 || pos.y > 225 || world.GetBlock(pos + Vector3i.down).Block.GetBlockName() != "terrForestGround")
+            {
+                return "not on forest ground";
+            }
+
+            for (var y = 0; y < 2; y++)
+            {
+                if (!IsGroundPlant(world.GetBlock(pos + new Vector3i(0, y, 0))))
+                {
+                    return "something is in the way";
+                }
+            }
+
+            if (world.IsWithinTraderArea(pos) || world.ChunkCache.ChunkProvider.GetDynamicPrefabDecorator()?.GetPrefabFromWorldPosInside(pos.x, pos.z) != null)
+            {
+                return "inside a POI or trader area";
+            }
+
+            if (Claimed(pos, 4))
+            {
+                return "on a land claim or near a bedroll";
+            }
+
+            // Roads, paths, floors and walls: forest ground all round, and nothing but plants and terrain just above it.
+            for (var x = -2; x <= 2; x++)
+            {
+                for (var z = -2; z <= 2; z++)
+                {
+                    for (var y = 0; y <= 2; y++)
+                    {
+                        var bv = world.GetBlock(pos + new Vector3i(x, y, z));
+                        if (!bv.isair && !bv.Block.shape.IsTerrain() && !bv.Block.GetBlockName().StartsWith("tree", StringComparison.Ordinal) && !bv.Block.GetBlockName().StartsWith("tbmSown", StringComparison.Ordinal))
+                        {
+                            return "beside something built";
+                        }
+                    }
+                }
+            }
+
+            return Parent(world, pos, out oak);
+        }
+
+        private static bool Claimed(Vector3i pos, int margin)
+        {
+            var list = GameManager.Instance.GetPersistentPlayerList();
+            if (list == null)
+            {
+                return false;
+            }
+
+            var reach = (GameStats.GetInt(EnumGameStats.LandClaimSize) - 1) / 2 + margin;
+            bool Near(Vector3i p) => Math.Abs(p.x - pos.x) <= reach && Math.Abs(p.z - pos.z) <= reach;
+            return list.m_lpBlockMap.Keys.Any(Near) || list.Players.Values.Any(p => p.HasBedrollPos && Near(p.BedrollPos));
+        }
+
+        private enum Kind { None, Oak, Pine, Other }
+
+        private static Kind KindOf(Block block)
+        {
+            if (!(block is BlockModelTree))
+            {
+                return Kind.None;
+            }
+
+            var name = block.GetBlockName();
+            if (name.StartsWith("treeJuniper", StringComparison.Ordinal))
+            {
+                return Kind.None;   // underbrush: a tree may seed beside it
+            }
+
+            var young = name.EndsWith("1m", StringComparison.Ordinal) && (name.StartsWith("treePlanted", StringComparison.Ordinal) || name.StartsWith("tbmSown", StringComparison.Ordinal))
+                || name == "treePlantedOak08m" || name == "tbmSownOak8m";
+            if (young || name.Contains("Dry") || name.Contains("Dead") || name.Contains("Burnt") || name.Contains("Stump"))
+            {
+                return Kind.Other;
+            }
+
+            if (name.StartsWith("treeOak", StringComparison.Ordinal) || name.StartsWith("treePlantedOak", StringComparison.Ordinal))
+            {
+                return Kind.Oak;
+            }
+
+            return name.StartsWith("treeMountainPine", StringComparison.Ordinal) || name.StartsWith("treePlantedMountainPine", StringComparison.Ordinal) || name.StartsWith("treeFir", StringComparison.Ordinal)
+                ? Kind.Pine
+                : Kind.Other;
+        }
+
+        /// <summary>Room from other trees, and the kind of the nearest grown oak or pine within seeding range.</summary>
+        private static string Parent(World world, Vector3i pos, out bool oak)
+        {
+            oak = false;
+            var best = int.MaxValue;
+            for (var x = -ForestMath.SeedRange; x <= ForestMath.SeedRange; x++)
+            {
+                for (var z = -ForestMath.SeedRange; z <= ForestMath.SeedRange; z++)
+                {
+                    var far = x * x + z * z;
+                    if (far > ForestMath.SeedRange * ForestMath.SeedRange)
+                    {
+                        continue;
+                    }
+
+                    var p = new Vector3i(pos.x + x, 0, pos.z + z);
+                    p.y = world.GetTerrainHeight(p.x, p.z) + 1;
+                    var bv = world.GetBlock(p);
+                    var kind = bv.isair ? Kind.None : KindOf(bv.Block);
+                    if (kind == Kind.None)
+                    {
+                        continue;
+                    }
+
+                    if (Math.Abs(x) <= ForestMath.Spacing && Math.Abs(z) <= ForestMath.Spacing)
+                    {
+                        return "too close to another tree";
+                    }
+
+                    if (kind != Kind.Other && far < best)
+                    {
+                        best = far;
+                        oak = kind == Kind.Oak;
+                    }
+                }
+            }
+
+            return best == int.MaxValue ? "no grown oak or pine within " + ForestMath.SeedRange + " blocks" : null;
+        }
+
+        /// <summary>Test aid: moves the forest's clock on; the loaded chunks then catch up over the next seconds.</summary>
+        public static string Skip(int days)
+        {
+            if (!loaded)
+            {
+                return "The forest record is not loaded.";
+            }
+
+            skippedDays += days;
+            dirty = true;
+            Pending.Clear();
+            nextScan = 0f;
+            return $"Skipped {days} days of forest growth ({skippedDays} in all). Loaded chunks catch up over the next while; see tbm forest.";
+        }
+
+        public static string Status(World world)
+        {
+            if (!loaded)
+            {
+                return "The forest record is not loaded.";
+            }
+
+            var step = ForestMath.Step(world.worldTime, startTime, skippedDays);
+            var behind = world.ChunkCache.GetChunkArrayCopySync().Count(c => StepOf(c) < step && Ready(world, c));
+            return $"Forest recovery {(Enabled ? "on" : "off")}: day {step * ForestMath.StepDays} (step {step}, {skippedDays} days skipped), {behind} loaded chunks still catching up, "
+                + $"{Patches.Values.Sum(p => p.Saplings.Count)} young trees on record, {sown} seeded this session. "
+                + $"This session: {died} trees died, {fires} chunks burned; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing.";
+        }
+
+        /// <summary>Why the ground the player stands on can or cannot take a seed.</summary>
+        public static string Here(World world, Vector3i at)
+        {
+            var pos = new Vector3i(at.x, world.GetTerrainHeight(at.x, at.z) + 1, at.z);
+            var forest = world.Biomes.GetBiome("pine_forest");
+            var burnt = world.Biomes.GetBiome("burnt_forest");
+            if (!(world.GetChunkFromWorldPos(pos) is Chunk chunk) || forest == null || burnt == null)
+            {
+                return "Here: not loaded.";
+            }
+
+            var cx = World.toBlockXZ(pos.x);
+            var cz = World.toBlockXZ(pos.z);
+            var biome = chunk.GetBiomeId(cx, cz);
+            if (biome == burnt.m_Id)
+            {
+                var heal = Patches.TryGetValue(Key(chunk.X, chunk.Z), out var patch) && patch.Heal != null ? patch.Heal[cx + cz * 16] : 0;
+                return "Here: burnt forest, " + (heal > 0 ? "recovering for " + (patch.Step - heal) * ForestMath.StepDays + " days" : "not yet recovering (it spreads in from living forest)") + ".";
+            }
+
+            if (biome != forest.m_Id)
+            {
+                return "Here: not pine forest.";
+            }
+
+            var why = Refusal(world, pos, out var oak);
+            return "Here: " + (why ?? (oak ? "an oak" : "a pine") + " seed could take");
+        }
+
+        public static void Load()
+        {
+            Clear();
+            var world = GameManager.Instance.World;
+            if (world == null || world.IsRemote())
+            {
+                return;
+            }
+
+            startTime = world.worldTime;
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    var culture = CultureInfo.InvariantCulture;
+                    Patch patch = null;
+                    foreach (var line in File.ReadAllLines(FilePath))
+                    {
+                        var f = line.Split(' ');
+                        if (f[0] == "T" && f.Length >= 3)
+                        {
+                            startTime = ulong.Parse(f[1], culture);
+                            skippedDays = int.Parse(f[2], culture);
+                        }
+                        else if (f[0] == "C" && f.Length >= 4)
+                        {
+                            patch = new Patch { Step = int.Parse(f[3], culture) };
+                            Patches[Key(int.Parse(f[1], culture), int.Parse(f[2], culture))] = patch;
+                        }
+                        else if (f[0] == "D" && f.Length >= 5 && patch != null)
+                        {
+                            patch.Dead.Add(new Dead { Pos = new Vector3i(int.Parse(f[1], culture), int.Parse(f[2], culture), int.Parse(f[3], culture)), Due = int.Parse(f[4], culture) });
+                        }
+                        else if (f[0] == "H" && f.Length >= 257 && patch != null)
+                        {
+                            patch.Heal = f.Skip(1).Take(256).Select(v => int.Parse(v, culture)).ToArray();
+                        }
+                        else if (f[0] == "S" && f.Length >= 6 && patch != null)
+                        {
+                            patch.Saplings.Add(new Sapling { Pos = new Vector3i(int.Parse(f[1], culture), int.Parse(f[2], culture), int.Parse(f[3], culture)), Oak = f[4] == "1", Born = int.Parse(f[5], culture) });
+                        }
+                    }
+                }
+                else
+                {
+                    dirty = true;
+                }
+            }
+            catch (Exception e)
+            {
+                // Leave the file alone and do nothing this session, so a bad read cannot overwrite the record.
+                Tbm.Log.Out("Forest: could not read " + FilePath + ": " + e.Message);
+                return;
+            }
+
+            loaded = true;
+            Tbm.Log.Out($"Forest: record loaded, {Patches.Count} chunks, started at world time {startTime}");
+        }
+
+        public static void Save()
+        {
+            nextSave = Time.time + 60f;
+            if (!loaded || !dirty)
+            {
+                return;
+            }
+
+            var lines = new List<string> { $"T {startTime} {skippedDays}" };
+            foreach (var pair in Patches)
+            {
+                lines.Add($"C {(int)(pair.Key >> 32)} {(int)pair.Key} {pair.Value.Step}");
+                lines.AddRange(pair.Value.Saplings.Select(s => $"S {s.Pos.x} {s.Pos.y} {s.Pos.z} {(s.Oak ? 1 : 0)} {s.Born}"));
+                lines.AddRange(pair.Value.Dead.Select(d => $"D {d.Pos.x} {d.Pos.y} {d.Pos.z} {d.Due}"));
+                if (pair.Value.Heal != null && pair.Value.Heal.Any(h => h != 0))
+                {
+                    lines.Add("H " + string.Join(" ", pair.Value.Heal));
+                }
+            }
+
+            try
+            {
+                File.WriteAllLines(FilePath, lines);
+                dirty = false;
+            }
+            catch (Exception e)
+            {
+                Tbm.Log.Out("Forest: could not write " + FilePath + ": " + e.Message);
+            }
+        }
+
+        public static void Clear()
+        {
+            Patches.Clear();
+            Pending.Clear();
+            loaded = false;
+            dirty = false;
+            skippedDays = 0;
+            sown = 0;
+            died = 0;
+            fires = 0;
+            nextScan = 0f;
+        }
+    }
+}

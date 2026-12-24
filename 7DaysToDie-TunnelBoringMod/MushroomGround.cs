@@ -4,10 +4,11 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Makes cleaned ground look clean. In a world with splat maps, undisturbed ground is not drawn from its block: the terrain shader paints it from
-    /// a biome picture built from the world's biome map (one dot per 8x8 columns), and forest ground and destroyed grass draw the same once disturbed.
-    /// So cleaned columns are painted into our own, finer copy of that picture and their top soil is marked whole. A column counts as cleaned when its
-    /// chunk says pine forest but the world's biome map says wasteland, so nothing extra is saved; it is found again as chunks load.
+    /// Makes ground whose biome has changed look it (mushroom cleanup, forest fires and their recovery). In a world with splat maps, undisturbed ground
+    /// is not drawn from its block: the terrain shader paints it from a biome picture built from the world's biome map (one dot per 8x8 columns), and
+    /// forest, burnt and destroyed ground draw the same once disturbed. So changed columns are painted into our own, finer copy of that picture and their
+    /// top soil is marked whole. Which columns those are comes from comparing the chunk with the world's map, so nothing extra is saved.
+    /// Recovering burnt ground that is forest ground again is left disturbed, so it draws green.
     /// </summary>
     public static class MushroomGround
     {
@@ -24,7 +25,7 @@ namespace TunnelBoringMod
         private static float nextApply;
         private static List<Chunk> queue;
         private static int queueAt;
-        private static readonly HashSet<Vector2i> cleaned = new HashSet<Vector2i>();
+        private static readonly Dictionary<Vector2i, byte> painted = new Dictionary<Vector2i, byte>();
 
         public static void Clear()
         {
@@ -32,7 +33,7 @@ namespace TunnelBoringMod
             mask1 = mask2 = null; // the game destroys whatever its provider holds
             queue = null;
             dirty = false;
-            cleaned.Clear();
+            painted.Clear();
         }
 
         public static void Tick()
@@ -69,13 +70,13 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Paints any cleaned columns of a chunk and gives them whole top soil again.</summary>
+        /// <summary>Paints any changed columns of a chunk and gives them whole top soil again.</summary>
         public static void Refresh(World world, Chunk chunk)
         {
             var biomes = provider?.GetBiomeProvider();
-            var wasteland = world.Biomes.GetBiome("wasteland");
             var forest = world.Biomes.GetBiome("pine_forest");
-            if (chunk == null || biomes == null || wasteland == null || forest == null)
+            var burnt = world.Biomes.GetBiome("burnt_forest");
+            if (chunk == null || biomes == null || forest == null || burnt == null)
             {
                 return;
             }
@@ -85,20 +86,31 @@ namespace TunnelBoringMod
             {
                 for (var z = 0; z < 16; z++)
                 {
-                    if (chunk.GetBiomeId(x, z) != forest.m_Id)
+                    var here = chunk.GetBiomeId(x, z);
+                    if (here != forest.m_Id && here != burnt.m_Id)
                     {
                         continue;
                     }
 
                     var wx = chunk.X * 16 + x;
                     var wz = chunk.Z * 16 + z;
-                    if (biomes.GetBiomeAt(wx, wz)?.m_Id != wasteland.m_Id)
+                    var map = biomes.GetBiomeAt(wx, wz);
+                    if (map == null)
                     {
                         continue;
                     }
 
+                    var column = new Vector2i(wx, wz);
+                    var was = painted.ContainsKey(column);
+                    if (here == forest.m_Id && map.m_Id == here && !was)
+                    {
+                        continue;
+                    }
+
+                    var ground = TopGround(chunk, x, z);
+                    var whole = ground == (here == burnt.m_Id ? "terrBurntForestGround" : "terrForestGround");
                     var index = x + z * 16;
-                    if (!chunk.IsTopSoil(x, z) && OnForestGround(chunk, x, z))
+                    if (whole && !chunk.IsTopSoil(x, z))
                     {
                         if (soil == null)
                         {
@@ -108,13 +120,21 @@ namespace TunnelBoringMod
                         soil[index / 8] &= (byte)~(1 << (index % 8));
                     }
 
-                    if (cleaned.Add(new Vector2i(wx, wz)))
+                    // Paint where the picture should differ from the world's map, and take the paint off again where it should not.
+                    var want = map.m_Id != here && (here == forest.m_Id || whole);
+                    if (want && (!was || painted[column] != here))
                     {
+                        painted[column] = here;
                         Paint(biomes, wx, wz);
-                        if (cleaned.Count % 9 == 1)
+                        if (painted.Count % 64 == 1)
                         {
-                            Tbm.Log.Out($"ground: cleaned column at {wx}, {wz} ({cleaned.Count} painted so far)");
+                            Tbm.Log.Out($"ground: repainted column at {wx}, {wz} ({painted.Count} painted so far)");
                         }
+                    }
+                    else if (!want && was)
+                    {
+                        painted.Remove(column);
+                        Paint(biomes, wx, wz);
                     }
                 }
             }
@@ -126,7 +146,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private static bool OnForestGround(Chunk chunk, int x, int z)
+        private static string TopGround(Chunk chunk, int x, int z)
         {
             int top = chunk.GetHeight(x, z);
             for (var y = top; y >= top - 4 && y > 0; y--)
@@ -134,11 +154,11 @@ namespace TunnelBoringMod
                 var block = chunk.GetBlock(x, y, z).Block;
                 if (block.shape.IsTerrain())
                 {
-                    return block.GetBlockName() == "terrForestGround";
+                    return block.GetBlockName();
                 }
             }
 
-            return false;
+            return null;
         }
 
         private static void Paint(IBiomeProvider biomes, int wx, int wz)
@@ -150,34 +170,42 @@ namespace TunnelBoringMod
 
             var tx = (wx - min.x) / Dot;
             var tz = (wz - min.z) / Dot;
-            var count = 0;
+            var was = biomes.GetBiomeAt(min.x + tx * Dot, min.z + tz * Dot);
+            Colours(was == null ? 0 : was.m_Id, out var baseFirst, out var baseSecond);
+
+            // The dot is a blend of its columns: each shows its new biome if painted, otherwise what the map had.
+            float r1 = 0, g1 = 0, b1 = 0, a1 = 0, r2 = 0;
             for (var x = 0; x < Dot; x++)
             {
                 for (var z = 0; z < Dot; z++)
                 {
-                    if (cleaned.Contains(new Vector2i(min.x + tx * Dot + x, min.z + tz * Dot + z)))
+                    var first = baseFirst;
+                    var second = baseSecond;
+                    if (painted.TryGetValue(new Vector2i(min.x + tx * Dot + x, min.z + tz * Dot + z), out var id))
                     {
-                        count++;
+                        Colours(id, out first, out second);
                     }
+
+                    r1 += first.r;
+                    g1 += first.g;
+                    b1 += first.b;
+                    a1 += first.a;
+                    r2 += second.r;
                 }
             }
 
-            // The dot is a blend: the wasteland it was, and pine forest for the share of it that has been cleaned.
-            var share = count / (float)(Dot * Dot);
-            Colours(biomes.GetBiomeAt(min.x + tx * Dot, min.z + tz * Dot), out var a, out var b);
-            var forest = new Color32(0, 255, 0, 0);
-            var none = new Color32(0, 0, 0, 0);
-            mask1.SetPixel(tx, tz, Color32.Lerp(a, forest, share));
-            mask2.SetPixel(tx, tz, Color32.Lerp(b, none, share));
+            const float share = 1f / (Dot * Dot);
+            mask1.SetPixel(tx, tz, new Color32((byte)(r1 * share), (byte)(g1 * share), (byte)(b1 * share), (byte)(a1 * share)));
+            mask2.SetPixel(tx, tz, new Color32((byte)(r2 * share), 0, 0, 0));
             dirty = true;
         }
 
         /// <summary>The same channels the game gives each biome (<c>ChunkProviderGenerateWorldFromRaw</c>).</summary>
-        private static void Colours(BiomeDefinition biome, out Color32 first, out Color32 second)
+        private static void Colours(int biome, out Color32 first, out Color32 second)
         {
             first = new Color32(0, 0, 0, 0);
             second = new Color32(0, 0, 0, 0);
-            switch (biome == null ? 0 : biome.m_Id)
+            switch (biome)
             {
                 case 1: first.r = 255; break;
                 case 3: first.g = 255; break;
@@ -199,7 +227,7 @@ namespace TunnelBoringMod
             {
                 for (var x = 0; x < width; x++)
                 {
-                    Colours(biomes.GetBiomeAt(min.x + x * Dot, min.z + z * Dot), out first[x + z * width], out second[x + z * width]);
+                    Colours(biomes.GetBiomeAt(min.x + x * Dot, min.z + z * Dot)?.m_Id ?? 0, out first[x + z * width], out second[x + z * width]);
                 }
             }
 
@@ -220,7 +248,7 @@ namespace TunnelBoringMod
                 material.SetTexture("_ProcTexBiomeMask2", mask2);
             }
 
-            Tbm.Log.Out($"ground: built a {width}x{height} biome picture for cleaned ground in {clock.ElapsedMilliseconds} ms");
+            Tbm.Log.Out($"ground: built a {width}x{height} biome picture for changed ground in {clock.ElapsedMilliseconds} ms");
         }
     }
 }
