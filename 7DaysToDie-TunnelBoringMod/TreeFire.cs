@@ -30,7 +30,22 @@ namespace TunnelBoringMod
             public float Storm = 1f;                                   // more with other trees burning round it
             public float Detail = 1f;                                  // less far off
             public bool Smokes, Lit;
+            public List<Share> Shares;                                 // what it heats, worked out every few seconds
+            public float SharedAt;
         }
+
+        /// <summary>What one burning thing sends one spot each pass.</summary>
+        private struct Share
+        {
+            public Vector3i Pos;
+            public double Rate, Sources, Favour;
+            public FireMath.Fuel Fuel;
+            public bool Many, Low, Tinder;
+        }
+
+        private const float ShareFor = 3f;          // seconds before what a fire heats is worked out again
+        private const double ShareBudget = 2;       // milliseconds a frame for working it out
+        private static float columnsUntil;
 
         private const int MaxFlames = 110;         // trees
         private const int MaxSmoke = 24;
@@ -232,6 +247,7 @@ namespace TunnelBoringMod
 
         public static void Tick()
         {
+            FirePerf.Frame(Time.unscaledDeltaTime);
             if (Alight.Count == 0)
             {
                 return;
@@ -244,10 +260,21 @@ namespace TunnelBoringMod
             }
 
             wait -= Time.deltaTime;
+            var clock = FirePerf.Start();
             foreach (var b in Alight.Values)
             {
-                b.Age += Time.deltaTime;
+                if (!FirePerf.Frozen)
+                {
+                    b.Age += Time.deltaTime;
+                }
+
                 Animate(b, Time.deltaTime);
+            }
+
+            FirePerf.Stop("animate", clock);
+            if (!FirePerf.Hidden.Contains("spread"))
+            {
+                CastSome(world);
             }
 
             if (wait > 0)
@@ -257,11 +284,16 @@ namespace TunnelBoringMod
 
             wait = 1f;
             Gains.Clear();
-            Litter.Clear();
-            Columns.Clear();
             Weather(world);
+            clock = FirePerf.Start();
             foreach (var b in Alight.Values.ToList())
             {
+                if (FirePerf.Frozen)
+                {
+                    Send(b);
+                    continue;
+                }
+
                 if (world.GetChunkFromWorldPos(b.Pos) == null || NameAt(world, b.Pos, out _) != b.Name)
                 {
                     Douse(b);   // felled, or walked away from
@@ -283,9 +315,14 @@ namespace TunnelBoringMod
                     ForestRecovery.Char(world, b.Pos);
                     burntOut++;
                 }
-                else if (b.Age >= (FireMath.IsBig(b.Fuel, b.Name, b.Height) ? 2 : FireMath.SpreadDelay(b.Fuel, b.Height)))
+                else if (Spreading(b))
                 {
-                    Spread(world, b);
+                    if (FirePerf.Hidden.Contains("spread"))
+                    {
+                        continue;
+                    }
+
+                    Send(b);
                     if ((b.Fuel == FireMath.Fuel.Conifer || FireMath.IsBig(b.Fuel, b.Name, b.Height)) && Roll.NextDouble() < FireMath.SpotChance(b.Round))
                     {
                         Spot(world, b);
@@ -293,9 +330,17 @@ namespace TunnelBoringMod
                 }
             }
 
-            Warm(world);
+            FirePerf.Stop("spread pass", clock);
+            if (!FirePerf.Frozen)
+            {
+                clock = FirePerf.Start();
+                Warm(world);
+                FirePerf.Stop("warm", clock);
+            }
 
+            clock = FirePerf.Start();
             Draw(world);
+            FirePerf.Stop("draw pass", clock);
         }
 
         private static void Animate(Burning b, float dt)
@@ -330,9 +375,83 @@ namespace TunnelBoringMod
             return names[(int)Math.Round(Math.Atan2(wind.x, wind.y) * 180 / Math.PI / 45 + 8) % 8];
         }
 
-        /// <summary>Works out the heat one burning thing sends to everything in reach this second.</summary>
-        private static void Spread(World world, Burning from)
+        private static bool Spreading(Burning b)
         {
+            return b.Age >= (FireMath.IsBig(b.Fuel, b.Name, b.Height) ? 2 : FireMath.SpreadDelay(b.Fuel, b.Height));
+        }
+
+        /// <summary>Works out what the fires heat, a few each frame: new ones first, then those whose answer is getting old. Doing all of
+        /// them at once held a frame up long enough to see.</summary>
+        private static void CastSome(World world)
+        {
+            var now = Time.time;
+            if (now >= columnsUntil || now < columnsUntil - ShareFor)
+            {
+                columnsUntil = now + 1f;   // the ground changes as things burn
+                Columns.Clear();
+                Litter.Clear();
+            }
+
+            var clock = FirePerf.Start();
+            var until = clock + (long)(ShareBudget * System.Diagnostics.Stopwatch.Frequency / 1000);
+            var worked = false;
+            foreach (var fresh in new[] { true, false })
+            {
+                foreach (var b in Alight.Values)
+                {
+                    if (!Spreading(b) || (fresh ? b.Shares != null : b.Shares == null || now - b.SharedAt < ShareFor))
+                    {
+                        continue;
+                    }
+
+                    Cast(world, b);
+                    b.SharedAt = now;
+                    worked = true;
+                    if (FirePerf.Start() >= until)
+                    {
+                        FirePerf.Stop("reach", clock);
+                        return;
+                    }
+                }
+            }
+
+            if (worked)
+            {
+                FirePerf.Stop("reach", clock);
+            }
+        }
+
+        /// <summary>Adds one fire's heat to this pass.</summary>
+        private static void Send(Burning from)
+        {
+            if (from.Shares == null || FirePerf.Hidden.Contains("spread"))
+            {
+                return;
+            }
+
+            foreach (var share in from.Shares)
+            {
+                if (Alight.ContainsKey(share.Pos))
+                {
+                    continue;
+                }
+
+                Gains.TryGetValue(share.Pos, out var gain);
+                gain.Fuel = share.Fuel;
+                gain.Low = share.Low;
+                gain.Tinder = share.Tinder;
+                gain.Many |= share.Many;
+                gain.Rate += share.Rate;
+                gain.Sources += share.Sources;
+                gain.Favour += share.Favour;
+                Gains[share.Pos] = gain;
+            }
+        }
+
+        /// <summary>Works out the heat one burning thing sends to everything in reach each pass.</summary>
+        private static void Cast(World world, Burning from)
+        {
+            (from.Shares ?? (from.Shares = new List<Share>())).Clear();
             var far = FireMath.Reach(from.Fuel, from.Height) * reach * (FireMath.GivesHeat(from.Fuel, from.Name) ? Math.Min(1.25, from.Storm) : 1);
             var weight = FireMath.HeatWeight(from.Fuel, from.Name, from.Height);
             if (FireMath.IsBig(from.Fuel, from.Name, from.Height))
@@ -371,15 +490,12 @@ namespace TunnelBoringMod
                     var favour = FireMath.WindFactor(windStrength, cosine) * FireMath.SlopeFactor(rise, flat) * FireMath.RainFactor(rain);
                     var height = Tall(world, pos);
                     var rate = FireMath.CrownChance(from.Name, from.Height, name, distance);
-                    Gains.TryGetValue(pos, out var gain);
-                    gain.Fuel = fuel;
-                    gain.Low = FireMath.IsGround(fuel);
-                    gain.Tinder = tinder;
+                    var share = new Share { Pos = pos, Fuel = fuel, Low = FireMath.IsGround(fuel), Tinder = tinder };
                     if (FireMath.NeedsHeat(name, height))
                     {
-                        gain.Many = true;
-                        gain.Sources += weight;
-                        gain.Favour += weight * favour;
+                        share.Many = true;
+                        share.Sources = weight;
+                        share.Favour = weight * favour;
                     }
                     else if (tinder)
                     {
@@ -394,8 +510,11 @@ namespace TunnelBoringMod
                         }
                     }
 
-                    gain.Rate += rate * favour;
-                    Gains[pos] = gain;
+                    share.Rate = rate * favour;
+                    if (share.Rate > 0 || share.Many)
+                    {
+                        from.Shares.Add(share);
+                    }
                 }
             }
         }
@@ -419,6 +538,7 @@ namespace TunnelBoringMod
                 }
             }
 
+            var full = new bool[3];   // trees, grass, bushes: counting what burns for every spot that is ready took longer than all the rest
             foreach (var entry in Gains)
             {
                 var gain = entry.Value;
@@ -440,12 +560,18 @@ namespace TunnelBoringMod
                 }
 
                 warm.Heat += rate;
-                if (warm.Heat >= warm.Needs && Light(world, entry.Key))
+                var kind = gain.Fuel == FireMath.Fuel.Brush ? 2 : gain.Low ? 1 : 0;
+                if (warm.Heat >= warm.Needs && !full[kind] && Light(world, entry.Key))
                 {
                     Warming.Remove(entry.Key);
                 }
                 else
                 {
+                    if (warm.Heat >= warm.Needs && !full[kind])
+                    {
+                        full[kind] = Full(gain.Fuel);
+                    }
+
                     Warming[entry.Key] = warm;
                 }
             }
@@ -531,15 +657,16 @@ namespace TunnelBoringMod
             var root = GameObject.Find("/Particles");
             var trees = 0;
             var low = 0;
-            var smoking = 0;
-            var lights = 0;
-            var sounds = 0;
-            var smallSounds = 0;
-            var groundSounds = 0;
+            var smoking = FirePerf.Hidden.Contains("smoke") ? MaxSmoke : 0;
+            var lights = FirePerf.Hidden.Contains("lights") ? MaxLights : 0;
+            var quiet = FirePerf.Hidden.Contains("sound");
+            var sounds = quiet ? MaxSounds : 0;
+            var smallSounds = quiet ? MaxSmallSounds : 0;
+            var groundSounds = quiet ? MaxGroundSounds : 0;
             foreach (var b in Alight.Values.OrderBy(v => (v.Pos.ToVector3() - at).sqrMagnitude))
             {
                 var over = b.Low ? low >= MaxGroundFlames : trees >= MaxFlames;
-                if (over || (b.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom || root == null)
+                if (over || FirePerf.Hidden.Contains(b.Low && b.Fuel != FireMath.Fuel.Brush ? "ground" : "trees") || (b.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom || root == null)
                 {
                     Douse(b);
                     continue;
@@ -655,6 +782,37 @@ namespace TunnelBoringMod
             return Alight.Values.Count(b => b.Torch != null && b.Torch.Roaring);
         }
 
+        /// <summary>Test aid: the heat going out as remembered, beside the same worked out afresh.</summary>
+        private static string Verify(World world)
+        {
+            var waiting = Alight.Values.Count(b => Spreading(b) && b.Shares == null);
+            var kept = Totals();
+            Columns.Clear();
+            Litter.Clear();
+            Weather(world);
+            foreach (var b in Alight.Values.Where(Spreading))
+            {
+                Cast(world, b);
+                b.SharedAt = Time.time;
+            }
+
+            var text = $"VERIFY kept {kept} / fresh {Totals()}; {waiting} waiting, {Count(false)} trees, {Count(true)} low.";
+            Gains.Clear();
+            return text;
+        }
+
+        private static string Totals()
+        {
+            Gains.Clear();
+            foreach (var b in Alight.Values.Where(Spreading))
+            {
+                Send(b);
+            }
+
+            var trees = Gains.Values.Where(g => !g.Low).ToList();
+            return $"trees {trees.Sum(g => g.Rate):0.00} heat on {trees.Count} ({trees.Sum(g => g.Sources):0} big sources), low {Gains.Values.Where(g => g.Low).Sum(g => g.Rate):0.0} on {Gains.Count - trees.Count}";
+        }
+
         /// <summary>The <c>tbm fire</c> command: status and test aids.</summary>
         public static string Command(World world, Vector3i at, string verb, string value)
         {
@@ -682,6 +840,18 @@ namespace TunnelBoringMod
                     return "Row now: " + string.Join(", ", RowSpots.Select(p => $"'{NameAt(world, p, out var v)}' rot {v.rotation}"));
                 case "parts":
                     return Parts(value);
+                case "perf":
+                    return FirePerf.Report() + $" {Count(false)} trees, {Count(true)} grass or bushes.";
+                case "verify":
+                    return Verify(world);
+                case "freeze":
+                    FirePerf.Frozen = value != "off";
+                    return $"Fire frozen: {FirePerf.Frozen}.";
+                case "hide":
+                    FirePerf.Hidden.Clear();
+                    FirePerf.Hidden.UnionWith(value.Split(',').Where(v => v.Length > 0 && v != "none"));
+                    wait = 0;
+                    return "Fire parts left out: " + (FirePerf.Hidden.Count == 0 ? "none" : string.Join(", ", FirePerf.Hidden));
                 case "stand":
                     return BiggestStand(at);
                 case "out":
