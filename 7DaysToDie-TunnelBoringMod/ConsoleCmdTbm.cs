@@ -562,6 +562,20 @@ namespace TunnelBoringMod
                     Say(WildTrees.GrowNear(tworld, tplayer.GetBlockPosition(), Mathf.Clamp(tradius, 1, 60)));
                     break;
                 }
+                case "fire":
+                {
+                    // tbm fire [status|light|stand|out|flame <particle>|size <n>|reach <n>|list]: trees alight (everything but status is a test aid)
+                    var bworld = GameManager.Instance.World;
+                    var bplayer = bworld != null ? bworld.GetPrimaryPlayer() : null;
+                    if (bplayer == null || bworld.IsRemote())
+                    {
+                        Say("Usage: tbm fire [status|light|stand|out|flame <particle>|size <n>|reach <n>|list] (in your own or a hosted game)");
+                        break;
+                    }
+
+                    Say(TreeFire.Command(bworld, bplayer.GetBlockPosition(), _params.Count > 1 ? _params[1].ToLowerInvariant() : "status", _params.Count > 2 ? _params[2] : ""));
+                    break;
+                }
                 case "forest":
                 {
                     // tbm forest [status|here|trees|on|off|speed <n>|skip <days>|fire [small|big]]: the forest cycle (skip and fire are test aids)

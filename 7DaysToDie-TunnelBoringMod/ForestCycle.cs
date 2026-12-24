@@ -19,7 +19,6 @@ namespace TunnelBoringMod
         private const string ForestGround = "terrForestGround";
         private const string BurntGround = "terrBurntForestGround";
 
-        private static readonly string[] BurntPines = { "treePineBurntLrg", "treePineBurntMed", "treePineBurntFullMed" };
         private static readonly string[] Brush = { "treeAzalea", "treeJuniper4m", "treeDeadPineLeaf", "treeBrownGrassDiagonal" };
 
         /// <summary>Brush a chunk can hold, and the fuel (brush counts four, a tuft of grass one) a fire needs there.</summary>
@@ -190,7 +189,7 @@ namespace TunnelBoringMod
                 patch.Dead.RemoveAt(i);
                 var bv = world.GetBlock(d.Pos);
                 var name = bv.isair || bv.ischild ? "" : bv.Block.GetBlockName();
-                if (name == "treeStump")
+                if (name == "treeStump" || name.StartsWith("emberPileDeco", StringComparison.Ordinal))
                 {
                     world.SetBlockRPC(d.Pos, BlockValue.Air);
                 }
@@ -335,11 +334,16 @@ namespace TunnelBoringMod
                         }
                         else if (++bigSeen > 0 && ForestMath.Chance(p.x, p.z, patch.Step, 94, fire.Big ? 0.75 : height <= 8 ? 0.5 : 0.08))
                         {
-                            var trunk = BurntPines[ForestMath.Pick(p.x, p.z, patch.Step, 95, BurntPines.Length)];
-                            if ((kind == Kind.Pine && height >= 15 && Replace(world, c, trunk)) || Replace(world, c, "treeBurntMaple01"))
+                            var trunk = FireMath.BurntTree(c.Name, height);
+                            if (trunk != null && Replace(world, c, trunk))
                             {
                                 Stand(patch, p);
+                                CharredWood(world, patch, p);
                                 bigBurnt++;
+                            }
+                            else
+                            {
+                                Set(world, c, null);
                             }
                         }
                     }
@@ -505,6 +509,79 @@ namespace TunnelBoringMod
 
                 Set(world, c, name);
                 count++;
+            }
+        }
+
+        /// <summary>Ground a fire is kept off: claims, bedroll surroundings, POIs and trader areas.</summary>
+        internal static bool OffLimits(World world, Vector3i pos)
+        {
+            return Protected(world, pos, 8);
+        }
+
+        /// <summary>What is left of a plant or tree that has burnt out: the burnt tree of its shape, a stump or nothing, with charred wood round a big one.</summary>
+        internal static void Char(World world, Vector3i pos)
+        {
+            var bv = world.GetBlock(pos);
+            if (bv.isair || bv.ischild)
+            {
+                return;
+            }
+
+            var c = new Column { Pos = pos, Block = bv, Name = bv.Block.GetBlockName() };
+            if (FireMath.IsGround(FireMath.FuelOf(c.Name)))
+            {
+                Set(world, c, null);
+                return;
+            }
+
+            var height = Height(bv.Block);
+            var trunk = FireMath.BurntTree(c.Name, height);
+            if (trunk == null || !Replace(world, c, trunk))
+            {
+                Set(world, c, height >= 5 && ForestMath.Chance(pos.x, pos.z, 0, 82, 0.5) ? "treeStump" : null);
+            }
+
+            if (loaded && world.GetChunkFromWorldPos(pos) is Chunk chunk)
+            {
+                if (!Patches.TryGetValue(Key(chunk.X, chunk.Z), out var patch))
+                {
+                    Patches[Key(chunk.X, chunk.Z)] = patch = new Patch { Step = Target(chunk, Days(world)) };
+                }
+
+                if (!c.Block.isair)
+                {
+                    Stand(patch, pos);
+                }
+
+                if (height >= 5)
+                {
+                    CharredWood(world, patch, pos);
+                }
+
+                dirty = true;
+            }
+        }
+
+        /// <summary>A pile or two of charred wood beside a burnt tree, to be mined for coal or left to rot away.</summary>
+        private static void CharredWood(World world, Patch patch, Vector3i tree)
+        {
+            var piles = 1 + ForestMath.Pick(tree.x, tree.z, patch.Step, 84, 2);
+            for (var i = 0; i < 6 && piles > 0; i++)
+            {
+                var x = tree.x + ForestMath.Pick(tree.x, tree.z, patch.Step, 85 + i * 3, 5) - 2;
+                var z = tree.z + ForestMath.Pick(tree.x, tree.z, patch.Step, 86 + i * 3, 5) - 2;
+                var pos = new Vector3i(x, world.GetTerrainHeight(x, z) + 1, z);
+                var there = world.GetBlock(pos);
+                if ((x == tree.x && z == tree.z) || !(there.isair || FireMath.FuelOf(there.Block.GetBlockName()) == FireMath.Fuel.GreenGrass) || Protected(world, pos, 4))
+                {
+                    continue;
+                }
+
+                var pile = Block.GetBlockValue("emberPileDeco" + (5 + ForestMath.Pick(x, z, patch.Step, 87, 4)));
+                pile.rotation = (byte)ForestMath.Pick(x, z, patch.Step, 88, 4);
+                world.SetBlockRPC(pos, pile);
+                patch.Dead.Add(new Dead { Pos = pos, Due = patch.Step + 8 + ForestMath.Pick(x, z, patch.Step, 89, 9) });
+                piles--;
             }
         }
 
