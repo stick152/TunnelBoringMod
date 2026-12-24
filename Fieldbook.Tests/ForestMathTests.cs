@@ -117,4 +117,36 @@ public class ForestMathTests
 
         Assert.InRange(turned, 400, 600);
     }
+
+    [Fact]
+    public void Each_kind_keeps_its_own_ground()
+    {
+        var oakGround = 0;
+        for (var x = 0; x < 200; x++)
+        {
+            for (var z = 0; z < 200; z++)
+            {
+                var ground = ForestMath.IsOakGround(x * 7, z * 7);
+                oakGround += ground ? 1 : 0;
+                Assert.True(ForestMath.Parent(x * 7, z * 7, 50, 9, out var oak));
+                Assert.Equal(ground, oak);
+            }
+        }
+
+        Assert.InRange(oakGround / 40000.0, 0.3, 0.5);
+    }
+
+    [Fact]
+    public void The_only_kind_in_range_seeds_anywhere()
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            Assert.True(ForestMath.Parent(i * 13, i * 29, 20, int.MaxValue, out var oak));
+            Assert.True(oak);
+            Assert.True(ForestMath.Parent(i * 13, i * 29, int.MaxValue, 20, out oak));
+            Assert.False(oak);
+            Assert.False(ForestMath.Parent(i * 13, i * 29, int.MaxValue, int.MaxValue, out oak));
+            Assert.False(oak);
+        }
+    }
 }

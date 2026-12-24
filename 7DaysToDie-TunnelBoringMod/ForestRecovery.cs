@@ -34,6 +34,7 @@ namespace TunnelBoringMod
             public List<Sapling> Saplings = new List<Sapling>();
             public List<Dead> Dead = new List<Dead>();
             public int[] Heal;   // per column: the step recovery started, minus the step it burned, or 0
+            public bool Far;     // only ever run on the tree list; not worth saving while it holds nothing
         }
 
         private static readonly Dictionary<long, Patch> Patches = new Dictionary<long, Patch>();
@@ -75,6 +76,7 @@ namespace TunnelBoringMod
             }
 
             var days = Days(world);
+            TickFar(world, days);
             if (Pending.Count == 0)
             {
                 if (Time.time < nextScan)
@@ -147,6 +149,7 @@ namespace TunnelBoringMod
                 return;
             }
 
+            patch.Far = false;
             // Beyond this many the oldest are let go: it bounds the hitch, and trees age by their own dates anyway.
             patch.Step = Math.Max(patch.Step, target - ForestMath.MaxCatchUp);
             while (patch.Step < target)
@@ -174,6 +177,11 @@ namespace TunnelBoringMod
                 var wz = chunk.Z * 16 + z;
                 var pos = new Vector3i(wx, chunk.GetTerrainHeight(x, z) + 1, wz);
                 var why = Refusal(world, pos, out var oak);
+                if (why != null && why.StartsWith("no grown", StringComparison.Ordinal))
+                {
+                    oak = ForestMath.IsOakGround(wx, wz);   // carried in on the wind
+                }
+
                 // On recovering burnt ground with no parent near, one seed in four still arrives on the wind.
                 if (why != null && !(why.StartsWith("no grown", StringComparison.Ordinal) && Recovering(patch, x, z) && ForestMath.Chance(wx, wz, patch.Step, 90, 0.25)))
                 {
@@ -331,11 +339,37 @@ namespace TunnelBoringMod
                 : Kind.Other;
         }
 
+        /// <summary>
+        /// Whether the ground round a spot already holds its fill of oaks and pines of any age. Read from the tree record, so built and unbuilt
+        /// land count the same way.
+        /// </summary>
+        private static bool Full(int wx, int wz)
+        {
+            var reach = ForestMath.CrowdRadius;
+            var standing = 0;
+            foreach (var d in Near(wx, wz, reach))
+            {
+                int x = d.pos.x - wx, z = d.pos.z - wz;
+                if (x * x + z * z <= reach * reach && (IsGrownKind(d.bv.Block) || d.bv.Block.GetBlockName().StartsWith("tbmSown", StringComparison.Ordinal))
+                    && ++standing >= ForestMath.CrowdLimit)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Room from other trees, and the kind of the nearest grown oak or pine within seeding range.</summary>
         private static string Parent(World world, Vector3i pos, out bool oak)
         {
             oak = false;
-            var best = int.MaxValue;
+            if (Full(pos.x, pos.z))
+            {
+                return "enough trees round here";
+            }
+
+            int oakFar = int.MaxValue, pineFar = int.MaxValue;
             for (var x = -ForestMath.SeedRange; x <= ForestMath.SeedRange; x++)
             {
                 for (var z = -ForestMath.SeedRange; z <= ForestMath.SeedRange; z++)
@@ -360,15 +394,18 @@ namespace TunnelBoringMod
                         return "too close to another tree";
                     }
 
-                    if (kind != Kind.Other && far < best)
+                    if (kind == Kind.Oak)
                     {
-                        best = far;
-                        oak = kind == Kind.Oak;
+                        oakFar = Math.Min(oakFar, far);
+                    }
+                    else if (kind == Kind.Pine)
+                    {
+                        pineFar = Math.Min(pineFar, far);
                     }
                 }
             }
 
-            return best == int.MaxValue ? "no grown oak or pine within " + ForestMath.SeedRange + " blocks" : null;
+            return ForestMath.Parent(pos.x, pos.z, oakFar, pineFar, out oak) ? null : "no grown oak or pine within " + ForestMath.SeedRange + " blocks";
         }
 
         /// <summary>Test aid: moves the forest's clock on; the loaded chunks then catch up over the next seconds.</summary>
@@ -412,7 +449,8 @@ namespace TunnelBoringMod
             var behind = world.ChunkCache.GetChunkArrayCopySync().Count(c => StepOf(c) < Target(c, days) && Ready(world, c));
             return $"Forest recovery {(Enabled ? "on" : "off")}: forest day {(int)days}, {speed:0.#} forest days to a game day, {behind} loaded chunks still catching up, "
                 + $"{Patches.Values.Sum(p => p.Saplings.Count)} young trees on record, {sown} seeded this session. "
-                + $"This session: {died} trees died, {fires} chunks burned; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing.";
+                + $"This session: {died} trees died, {fires} chunks burned; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing. "
+                + $"Unbuilt land: {farSown} seeded, {farDied} died.";
         }
 
         /// <summary>Why the ground the player stands on can or cannot take a seed.</summary>
@@ -512,7 +550,7 @@ namespace TunnelBoringMod
 
         public static void Save()
         {
-            nextSave = Time.time + 60f;
+            nextSave = Time.time + 300f;   // the record can cover the whole map: not every minute
             if (!loaded || !dirty)
             {
                 return;
@@ -521,6 +559,11 @@ namespace TunnelBoringMod
             var lines = new List<string> { FormattableString.Invariant($"F {anchorTime} {anchorDays} {speed}") };
             foreach (var pair in Patches)
             {
+                if (pair.Value.Far && pair.Value.Saplings.Count == 0 && pair.Value.Dead.Count == 0)
+                {
+                    continue;
+                }
+
                 lines.Add($"C {(int)(pair.Key >> 32)} {(int)pair.Key} {pair.Value.Step}");
                 lines.AddRange(pair.Value.Saplings.Select(s => $"S {s.Pos.x} {s.Pos.y} {s.Pos.z} {(s.Oak ? 1 : 0)} {s.Born}"));
                 lines.AddRange(pair.Value.Dead.Select(d => $"D {d.Pos.x} {d.Pos.y} {d.Pos.z} {d.Due}"));
@@ -550,6 +593,10 @@ namespace TunnelBoringMod
             anchorDays = 0;
             speed = ForestMath.DefaultSpeed;
             sown = 0;
+            farSown = 0;
+            farDied = 0;
+            farCursor = 0;
+            NoForest.Clear();
             died = 0;
             fires = 0;
             nextScan = 0f;

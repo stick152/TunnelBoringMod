@@ -16,6 +16,94 @@ namespace TunnelBoringMod
         private static readonly AccessTools.FieldRef<DecoManager, Dictionary<int, DecoChunk>> DecoChunks =
             AccessTools.FieldRefAccess<DecoManager, Dictionary<int, DecoChunk>>("decoChunks");
 
+        private static readonly AccessTools.FieldRef<DecoManager, bool> Dirty = AccessTools.FieldRefAccess<DecoManager, bool>("bDirty");
+
+        private delegate bool Occupy(DecoManager manager, Block block, int x, int z, byte rotation, bool stopBig);
+
+        private static readonly Occupy Mark = AccessTools.MethodDelegate<Occupy>(AccessTools.Method(typeof(DecoManager), "TryAddToOccupiedMap"));
+
+        private static DecoChunk Area(int x, int z)
+        {
+            DecoChunks(DecoManager.Instance).TryGetValue(DecoChunk.MakeKey16(DecoChunk.ToDecoChunkPos(x), DecoChunk.ToDecoChunkPos(z)), out var area);
+            return area;
+        }
+
+        /// <summary>The standing entry at a position's column, or null.</summary>
+        public static DecoObject At(Vector3i pos)
+        {
+            return Area(pos.x, pos.z)?.GetDecoObjectAt(pos);
+        }
+
+        public static void Remove(Vector3i pos)
+        {
+            DecoManager.Instance.RemoveDecorationAt(pos);
+        }
+
+        /// <summary>Makes an entry another block where it stands; the distant model is made afresh.</summary>
+        public static void Change(DecoObject entry, string name)
+        {
+            var area = Area(entry.pos.x, entry.pos.z);
+            if (area == null)
+            {
+                return;
+            }
+
+            if (OcclusionManager.Instance.cullDecorations && (bool)entry.go)
+            {
+                OcclusionManager.Instance.RemoveDeco(area, entry.go.transform);
+            }
+
+            entry.Destroy();
+            var bv = Block.GetBlockValue(name);
+            bv.rotation = entry.bv.rotation;
+            entry.bv = bv;
+            area.isModelsUpdated = false;
+            Dirty(DecoManager.Instance) = true;
+        }
+
+        /// <summary>Ground a tree can go on as far as the map knows without the chunk: no road, water or POI beside it, and not steep.</summary>
+        public static bool OpenGround(int x, int z)
+        {
+            var here = DecoManager.Instance.GetDecoOccupiedAt(x, z);
+            if (here == EnumDecoOccupied.BigSlope || here == EnumDecoOccupied.NoneAllowed)
+            {
+                return false;
+            }
+
+            for (var dx = -2; dx <= 2; dx++)
+            {
+                for (var dz = -2; dz <= 2; dz++)
+                {
+                    if (DecoManager.Instance.GetDecoOccupiedAt(x + dx, z + dz) == EnumDecoOccupied.POI)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Adds a tree on unbuilt ground. It is marked in the occupancy map too, or the chunk builder puts grass or a rock on the spot and leaves the
+        /// tree out.
+        /// </summary>
+        public static bool Plant(Vector3i pos, float height, BlockValue bv)
+        {
+            var area = Area(pos.x, pos.z);
+            if (area == null || !bv.Block.IsDistantDecoration || area.GetDecoObjectAt(pos) != null)
+            {
+                return false;
+            }
+
+            var entry = new DecoObject();
+            entry.Init(pos, height, bv, DecoState.GeneratedActive);
+            Mark(DecoManager.Instance, bv.Block, pos.x, pos.z, bv.rotation, false);
+            area.AddDecoObject(entry, _tryInstantiate: true);
+            Dirty(DecoManager.Instance) = true;
+            return true;
+        }
+
         /// <summary>The entries of one chunk that stand (a removed tree the world was made with stays in the list, switched off).</summary>
         public static IEnumerable<DecoObject> InChunk(int cx, int cz)
         {
@@ -56,6 +144,7 @@ namespace TunnelBoringMod
 
             var trees = counts.Where(p => p.Key is BlockModelTree).Sum(p => p.Value);
             var grown = counts.Where(p => ForestRecovery.IsGrownKind(p.Key)).Sum(p => p.Value);
+            var young = counts.Where(p => p.Key.GetBlockName().StartsWith("tbmSown", System.StringComparison.Ordinal)).Sum(p => p.Value);
             var table = new StringBuilder();
             foreach (var pair in counts.OrderByDescending(p => p.Value))
             {
@@ -63,7 +152,7 @@ namespace TunnelBoringMod
             }
 
             Tbm.Log.Out("Tree record census:" + table);
-            return $"Tree record: {standing} entries standing on the whole map ({removed} removed), {trees} of them trees, {grown} grown oak or pine. "
+            return $"Tree record: {standing} entries standing on the whole map ({removed} removed), {trees} of them trees, {grown} grown oak or pine and {young} young sown ones. "
                 + $"Read in {clock.ElapsedMilliseconds} ms; the table by block is in the log.";
         }
 

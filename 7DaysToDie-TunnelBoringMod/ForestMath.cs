@@ -23,10 +23,22 @@ namespace TunnelBoringMod
         /// <summary>No new seedling closer than this to another tree.</summary>
         public const int Spacing = 4;
 
+        /// <summary>
+        /// No seed takes where <see cref="CrowdLimit"/> oaks and pines, young ones included, already stand within <see cref="CrowdRadius"/>. It is
+        /// what sets how thick the forest ends up: tuned to about twice the trees a new map starts with.
+        /// </summary>
+        public const int CrowdRadius = 21;
+
+        public const int CrowdLimit = 3;
+
         private const int ClearingCell = 18;
         private const double ClearingThreshold = 0.355;   // about a quarter of the map: see ForestMathTests
 
         private const uint ClearingSalt = 0x5EED0001u;
+
+        private const int GroveCell = 48;
+        private const double GroveThreshold = 0.45;
+        private const uint GroveSalt = 0x0AC00001u;
 
         /// <summary>Fires start somewhere in each square of this many blocks, once every one to two game years.</summary>
         public const int FireCell = 96;
@@ -134,6 +146,22 @@ namespace TunnelBoringMod
         public static bool IsClearing(int x, int z)
         {
             return Noise(x, z, ClearingCell, ClearingSalt) < ClearingThreshold;
+        }
+
+        /// <summary>True where oaks hold the ground: patches covering about two fifths of the map. Elsewhere pines do.</summary>
+        public static bool IsOakGround(int x, int z)
+        {
+            return Noise(x, z, GroveCell, GroveSalt) < GroveThreshold;
+        }
+
+        /// <summary>
+        /// Which kind a seed is, from the squared distance to the nearest oak and pine in range (int.MaxValue for none): the ground's own kind if one
+        /// is in range, otherwise the other. This is what keeps groves together instead of the commoner kind taking over. False with neither in range.
+        /// </summary>
+        public static bool Parent(int x, int z, int oakFar, int pineFar, out bool oak)
+        {
+            oak = IsOakGround(x, z) ? oakFar != int.MaxValue : pineFar == int.MaxValue && oakFar != int.MaxValue;
+            return oakFar != int.MaxValue || pineFar != int.MaxValue;
         }
 
         /// <summary>Smooth noise from 0 to 1 over the map.</summary>
