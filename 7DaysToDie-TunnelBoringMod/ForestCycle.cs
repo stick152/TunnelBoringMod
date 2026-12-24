@@ -531,7 +531,7 @@ namespace TunnelBoringMod
 
                 if (!Patches.TryGetValue(Key(chunk.X, chunk.Z), out var patch))
                 {
-                    Patches[Key(chunk.X, chunk.Z)] = patch = new Patch { Step = ForestMath.Step(world.worldTime, startTime, skippedDays) };
+                    Patches[Key(chunk.X, chunk.Z)] = patch = new Patch { Step = Target(chunk, Days(world)) };
                 }
 
                 var biomes = false;

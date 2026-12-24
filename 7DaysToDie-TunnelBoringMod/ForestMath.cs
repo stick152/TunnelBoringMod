@@ -8,10 +8,10 @@ namespace TunnelBoringMod
     /// </summary>
     public static class ForestMath
     {
-        /// <summary>The forest moves on in steps of this many game days.</summary>
+        /// <summary>The forest moves on in steps of this many forest days (see <see cref="DefaultSpeed"/>).</summary>
         public const int StepDays = 5;
 
-        /// <summary>The most steps a chunk that was away is brought forward at once (120 days).</summary>
+        /// <summary>The most steps a chunk that was away is brought forward at once (120 forest days).</summary>
         public const int MaxCatchUp = 24;
 
         /// <summary>Seeds that try to land in one 16 x 16 chunk each step. Most find no room, no parent tree or a clearing.</summary>
@@ -182,11 +182,23 @@ namespace TunnelBoringMod
             return (oak ? OakDays : PineDays).Length - 1;
         }
 
-        /// <summary>The step the world is in: whole steps since the feature started, plus any days skipped by the test command.</summary>
-        public static int Step(ulong worldTime, ulong startTime, int skippedDays)
+        /// <summary>
+        /// Forest days that pass in one game day. At 12, on 60-minute days, a big burn is forest again after about 26 real hours (280 forest days),
+        /// and a chunk takes a step about every half hour.
+        /// </summary>
+        public const double DefaultSpeed = 12;
+
+        /// <summary>The forest's own clock, in forest days: what it read at the anchor, plus the game days since then times the speed.</summary>
+        public static double Days(ulong worldTime, ulong anchorTime, double anchorDays, double speed)
         {
-            var days = worldTime > startTime ? (int)((worldTime - startTime) / 24000UL) : 0;
-            return (days + skippedDays) / StepDays;
+            return anchorDays + (worldTime > anchorTime ? (worldTime - anchorTime) / 24000.0 * speed : 0);
+        }
+
+        /// <summary>The step a chunk is in. Each chunk turns over at its own point within the step, so they do not all change together.</summary>
+        public static int StepAt(double days, int chunkX, int chunkZ)
+        {
+            var offset = Hash(chunkX, chunkZ, 3, 84) % 1000 * StepDays / 1000.0;
+            return (int)((days + offset) / StepDays);
         }
     }
 }

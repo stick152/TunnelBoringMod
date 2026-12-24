@@ -38,8 +38,9 @@ namespace TunnelBoringMod
 
         private static readonly Dictionary<long, Patch> Patches = new Dictionary<long, Patch>();
         private static bool loaded;
-        private static ulong startTime;
-        private static int skippedDays;
+        private static ulong anchorTime;
+        private static double anchorDays;
+        private static double speed = ForestMath.DefaultSpeed;
         private static bool dirty;
         private static float nextSave;
         private static float nextScan;
@@ -73,7 +74,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var step = ForestMath.Step(world.worldTime, startTime, skippedDays);
+            var days = Days(world);
             if (Pending.Count == 0)
             {
                 if (Time.time < nextScan)
@@ -83,7 +84,7 @@ namespace TunnelBoringMod
 
                 nextScan = Time.time + 1f;
                 // Furthest behind last in the list, so it is taken first: neighbours move on more or less together.
-                Pending.AddRange(world.ChunkCache.GetChunkArrayCopySync().Where(c => StepOf(c) < step).OrderByDescending(StepOf));
+                Pending.AddRange(world.ChunkCache.GetChunkArrayCopySync().Where(c => StepOf(c) < Target(c, days)).OrderByDescending(StepOf));
             }
 
             var clock = Stopwatch.StartNew();
@@ -96,8 +97,18 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                Advance(world, chunk, step);
+                Advance(world, chunk, Target(chunk, days));
             }
+        }
+
+        private static double Days(World world)
+        {
+            return ForestMath.Days(world.worldTime, anchorTime, anchorDays, speed);
+        }
+
+        private static int Target(Chunk chunk, double days)
+        {
+            return ForestMath.StepAt(days, chunk.X, chunk.Z);
         }
 
         private static int StepOf(Chunk chunk)
@@ -283,6 +294,13 @@ namespace TunnelBoringMod
 
         private enum Kind { None, Oak, Pine, Other }
 
+        /// <summary>A grown oak or pine: one that seeds, ages and can burn to a trunk.</summary>
+        internal static bool IsGrownKind(Block block)
+        {
+            var kind = KindOf(block);
+            return kind == Kind.Oak || kind == Kind.Pine;
+        }
+
         private static Kind KindOf(Block block)
         {
             if (!(block is BlockModelTree))
@@ -361,11 +379,26 @@ namespace TunnelBoringMod
                 return "The forest record is not loaded.";
             }
 
-            skippedDays += days;
+            anchorDays += days;
             dirty = true;
             Pending.Clear();
             nextScan = 0f;
-            return $"Skipped {days} days of forest growth ({skippedDays} in all). Loaded chunks catch up over the next while; see tbm forest.";
+            return $"Skipped {days} forest days. Loaded chunks catch up over the next while; see tbm forest.";
+        }
+
+        /// <summary>Sets how many forest days pass in a game day; the clock carries on from where it is. Saved with the game.</summary>
+        public static string SetSpeed(World world, double value)
+        {
+            if (!loaded)
+            {
+                return "The forest record is not loaded.";
+            }
+
+            anchorDays = Days(world);
+            anchorTime = world.worldTime;
+            speed = value;
+            dirty = true;
+            return Status(world);
         }
 
         public static string Status(World world)
@@ -375,9 +408,9 @@ namespace TunnelBoringMod
                 return "The forest record is not loaded.";
             }
 
-            var step = ForestMath.Step(world.worldTime, startTime, skippedDays);
-            var behind = world.ChunkCache.GetChunkArrayCopySync().Count(c => StepOf(c) < step && Ready(world, c));
-            return $"Forest recovery {(Enabled ? "on" : "off")}: day {step * ForestMath.StepDays} (step {step}, {skippedDays} days skipped), {behind} loaded chunks still catching up, "
+            var days = Days(world);
+            var behind = world.ChunkCache.GetChunkArrayCopySync().Count(c => StepOf(c) < Target(c, days) && Ready(world, c));
+            return $"Forest recovery {(Enabled ? "on" : "off")}: forest day {(int)days}, {speed:0.#} forest days to a game day, {behind} loaded chunks still catching up, "
                 + $"{Patches.Values.Sum(p => p.Saplings.Count)} young trees on record, {sown} seeded this session. "
                 + $"This session: {died} trees died, {fires} chunks burned; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing.";
         }
@@ -420,7 +453,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            startTime = world.worldTime;
+            anchorTime = world.worldTime;
             try
             {
                 if (File.Exists(FilePath))
@@ -430,10 +463,17 @@ namespace TunnelBoringMod
                     foreach (var line in File.ReadAllLines(FilePath))
                     {
                         var f = line.Split(' ');
-                        if (f[0] == "T" && f.Length >= 3)
+                        if (f[0] == "F" && f.Length >= 4)
                         {
-                            startTime = ulong.Parse(f[1], culture);
-                            skippedDays = int.Parse(f[2], culture);
+                            anchorTime = ulong.Parse(f[1], culture);
+                            anchorDays = double.Parse(f[2], culture);
+                            speed = double.Parse(f[3], culture);
+                        }
+                        else if (f[0] == "T" && f.Length >= 3)
+                        {
+                            // A record from before the forest had its own clock (start time, days skipped): carry on from the day it was at.
+                            anchorDays = ForestMath.Days(world.worldTime, ulong.Parse(f[1], culture), int.Parse(f[2], culture), 1);
+                            dirty = true;
                         }
                         else if (f[0] == "C" && f.Length >= 4)
                         {
@@ -467,7 +507,7 @@ namespace TunnelBoringMod
             }
 
             loaded = true;
-            Tbm.Log.Out($"Forest: record loaded, {Patches.Count} chunks, started at world time {startTime}");
+            Tbm.Log.Out($"Forest: record loaded, {Patches.Count} chunks, forest day {(int)Days(world)} at {speed:0.#} to a game day");
         }
 
         public static void Save()
@@ -478,7 +518,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var lines = new List<string> { $"T {startTime} {skippedDays}" };
+            var lines = new List<string> { FormattableString.Invariant($"F {anchorTime} {anchorDays} {speed}") };
             foreach (var pair in Patches)
             {
                 lines.Add($"C {(int)(pair.Key >> 32)} {(int)pair.Key} {pair.Value.Step}");
@@ -507,7 +547,8 @@ namespace TunnelBoringMod
             Pending.Clear();
             loaded = false;
             dirty = false;
-            skippedDays = 0;
+            anchorDays = 0;
+            speed = ForestMath.DefaultSpeed;
             sown = 0;
             died = 0;
             fires = 0;

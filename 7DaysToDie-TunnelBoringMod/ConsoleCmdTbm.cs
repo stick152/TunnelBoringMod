@@ -564,12 +564,12 @@ namespace TunnelBoringMod
                 }
                 case "forest":
                 {
-                    // tbm forest [status|here|on|off|skip <days>|fire [small|big]]: the forest cycle (skip and fire are test aids)
+                    // tbm forest [status|here|trees|on|off|speed <n>|skip <days>|fire [small|big]]: the forest cycle (skip and fire are test aids)
                     var fworld = GameManager.Instance.World;
                     var fplayer = fworld != null ? fworld.GetPrimaryPlayer() : null;
                     if (fplayer == null || fworld.IsRemote())
                     {
-                        Say("Usage: tbm forest [status|here|on|off|skip <days>|fire [small|big]] (in your own or a hosted game)");
+                        Say("Usage: tbm forest [status|here|trees|on|off|speed <n>|skip <days>|fire [small|big]] (in your own or a hosted game)");
                         break;
                     }
 
@@ -579,9 +579,18 @@ namespace TunnelBoringMod
                     {
                         Say(ForestRecovery.Skip(Mathf.Min(fdays, 1000)));
                     }
+                    else if (fverb == "speed" && _params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fspeed))
+                    {
+                        Say(ForestRecovery.SetSpeed(fworld, Mathf.Clamp(fspeed, 0.1f, 100f)));
+                    }
                     else if (fverb == "fire")
                     {
                         Say(ForestRecovery.Ignite(fworld, fplayer.GetBlockPosition(), _params.Count > 2 && _params[2].ToLowerInvariant() == "big"));
+                    }
+                    else if (fverb == "trees")
+                    {
+                        Say(TreeRecord.Census());
+                        Say(TreeRecord.Check(fworld, fplayer.GetBlockPosition()));
                     }
                     else if (fverb == "here")
                     {

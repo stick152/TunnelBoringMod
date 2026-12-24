@@ -94,12 +94,27 @@ public class ForestMathTests
     }
 
     [Fact]
-    public void Steps_count_from_the_start_and_include_skipped_days()
+    public void The_forest_clock_runs_from_its_anchor_at_its_speed()
     {
-        Assert.Equal(0, ForestMath.Step(100000, 100000, 0));
-        Assert.Equal(0, ForestMath.Step(100000 + 4 * 24000, 100000, 0));
-        Assert.Equal(1, ForestMath.Step(100000 + 5 * 24000, 100000, 0));
-        Assert.Equal(6, ForestMath.Step(100000, 100000, 30));
-        Assert.Equal(0, ForestMath.Step(0, 100000, 0));
+        Assert.Equal(7, ForestMath.Days(100000, 100000, 7, 12), 6);
+        Assert.Equal(19, ForestMath.Days(100000 + 24000, 100000, 7, 12), 6);
+        Assert.Equal(7, ForestMath.Days(0, 100000, 7, 12), 6);
+    }
+
+    [Fact]
+    public void Chunks_turn_over_at_their_own_point_within_a_step()
+    {
+        var turned = 0;
+        for (var i = 0; i < 1000; i++)
+        {
+            var before = ForestMath.StepAt(100, i, i * 3);
+            var half = ForestMath.StepAt(102.5, i, i * 3);
+            Assert.InRange(before, 20, 20);
+            Assert.InRange(half, 20, 21);
+            Assert.Equal(before + 1, ForestMath.StepAt(105, i, i * 3));
+            turned += half - before;
+        }
+
+        Assert.InRange(turned, 400, 600);
     }
 }
