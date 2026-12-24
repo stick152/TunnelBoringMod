@@ -8,10 +8,23 @@ namespace TunnelBoringMod
         public enum Fuel { None, Brush, Conifer, DeadWood, Broadleaf, DryGrass, GreenGrass }
 
         /// <summary>Most trees alight at once; no more catch until some burn out.</summary>
-        public const int MaxBurning = 160;
+        public const int MaxBurning = 300;
 
         /// <summary>Most grass and bushes alight at once, counted apart so a grass fire cannot crowd the trees out.</summary>
         public const int MaxGroundBurning = 250;
+
+        /// <summary>Most bushes alight at once, apart from grass so a grass fire cannot hold them back.</summary>
+        public const int MaxBrushBurning = 150;
+
+        /// <summary>How far a grass fire, and a burning tree, reach to set tinder off.</summary>
+        public const double TinderReach = 4, TinderFromTrees = 8;
+
+        /// <summary>Junipers, azaleas and knee-high conifers: resin and fine needles, which anything burning close by sets off.</summary>
+        public static bool IsTinder(string name, int height)
+        {
+            var fuel = FuelOf(name);
+            return fuel == Fuel.Brush || (fuel == Fuel.Conifer && !BareTrunk(name) && height <= 5);
+        }
 
         /// <summary>Green grass this close to a conifer lies on fallen needles, which carry a creeping fire.</summary>
         public const int LitterReach = 3;
@@ -79,6 +92,41 @@ namespace TunnelBoringMod
             return fuel == Fuel.Conifer && !BareTrunk(name);
         }
 
+        /// <summary>How far, trunk to trunk, a big burning tree sets others off.</summary>
+        public const double CrownReach = 16;
+
+        /// <summary>A tree of any kind tall enough that, once alight, it drives the fire: living, dead or oak.</summary>
+        public static bool IsBig(Fuel fuel, string name, int height)
+        {
+            return (fuel == Fuel.Conifer || fuel == Fuel.DeadWood || fuel == Fuel.Broadleaf) && Metres(name, height) >= 15;
+        }
+
+        /// <summary>
+        /// The chance each second that a big burning tree sets another off across <see cref="CrownReach"/>. Grass, bushes and young trees
+        /// cannot do this; grown oaks still go by heat.
+        /// </summary>
+        public static double CrownChance(string source, int sourceHeight, string target, double distance)
+        {
+            if (!IsBig(FuelOf(source), source, sourceHeight) || distance > CrownReach)
+            {
+                return 0;
+            }
+
+            switch (FuelOf(target))
+            {
+                case Fuel.Conifer:
+                case Fuel.DeadWood: return 0.5 * Damp(target);
+                case Fuel.Broadleaf: return 0.25 * Damp(target);
+                default: return 0;
+            }
+        }
+
+        /// <summary>How much a burning thing adds to the heat that lights grown oaks: a big tree counts double a young conifer.</summary>
+        public static int HeatWeight(Fuel fuel, string name, int height)
+        {
+            return IsBig(fuel, name, height) ? 2 : GivesHeat(fuel, name) ? 1 : 0;
+        }
+
         /// <summary>The chance each second that such a tree goes up, with this many burning conifers reaching it.</summary>
         public static double HeatChance(Fuel target, int sources)
         {
@@ -113,10 +161,14 @@ namespace TunnelBoringMod
         /// <summary>The chance one torch blow sets it alight.</summary>
         public static double TorchChance(string name, int height)
         {
+            if (IsTinder(name, height))
+            {
+                return 1;
+            }
+
             double chance;
             switch (FuelOf(name))
             {
-                case Fuel.Brush: chance = 1; break;
                 case Fuel.DryGrass: chance = 0.9; break;
                 case Fuel.GreenGrass: chance = 0.12; break;
                 case Fuel.DeadWood: chance = 0.6; break;
@@ -135,7 +187,7 @@ namespace TunnelBoringMod
             {
                 case Fuel.DryGrass: return 2.5;
                 case Fuel.GreenGrass: return 2;
-                case Fuel.Brush: return 3.5;
+                case Fuel.Brush: return 5;
                 case Fuel.Conifer: return Math.Min(18, 9 + height / 3.0);
                 default: return Math.Min(11, 5 + height / 5.0);
             }
@@ -185,7 +237,7 @@ namespace TunnelBoringMod
         /// <summary>The chance each second that a conifer torching among others throws a burning ember far ahead, starting a new spot.</summary>
         public static double SpotChance(int burningRound)
         {
-            return burningRound < 3 ? 0 : Math.Min(0.06, 0.01 * (burningRound - 2));
+            return burningRound < 2 ? 0 : Math.Min(0.12, 0.02 * (burningRound - 1));
         }
 
         /// <summary>The same for green grass lying on conifer needles. Tuned to creep: each burning tuft lights about one more.</summary>
@@ -224,6 +276,62 @@ namespace TunnelBoringMod
                 case Fuel.Broadleaf: return height >= 15 ? "treeBurntMaple04" : height >= 5 ? "treeBurntMaple02" : null;
                 default: return null;
             }
+        }
+
+        /// <summary>The compass bearing the wind blows toward (0 north, 90 east). The game has a wind speed and no direction, so ours wanders.</summary>
+        public static double WindBearing(double hours)
+        {
+            var bearing = 225 + 100 * Math.Sin(hours / 7) + 60 * Math.Sin(hours / 2.9 + 1);
+            return ((bearing % 360) + 360) % 360;
+        }
+
+        /// <summary>The game's wind speed as 0 (calm) to 1 (as strong as it matters to a fire).</summary>
+        public static double WindStrength(double speed)
+        {
+            return Math.Max(0, Math.Min(1, speed / 30));
+        }
+
+        /// <summary>How much faster heat arrives downwind, or slower upwind. <paramref name="cosine"/> is 1 straight downwind, -1 straight into it.</summary>
+        public static double WindFactor(double strength, double cosine)
+        {
+            return Math.Exp(1.1 * strength * cosine);
+        }
+
+        /// <summary>Downwind, flames lean over and reach further: the factor on reach.</summary>
+        public static double WindStretch(double strength, double cosine)
+        {
+            return 1 + 0.4 * strength * Math.Max(0, cosine);
+        }
+
+        /// <summary>
+        /// Fire runs uphill: about twice as fast for every 10 degrees of slope, and slower downhill. Short gaps count as 6 blocks, so one
+        /// step in bumpy ground does not read as a cliff.
+        /// </summary>
+        public static double SlopeFactor(double rise, double distance)
+        {
+            var degrees = Math.Atan2(rise, Math.Max(6, distance)) * 180 / Math.PI;
+            return Math.Max(0.35, Math.Min(4, Math.Pow(2, degrees / 10)));
+        }
+
+        /// <summary>What rain leaves of the heating: nothing catches in a downpour.</summary>
+        public static double RainFactor(double rain)
+        {
+            return Math.Max(0, Math.Min(1, 1 - 1.5 * rain));
+        }
+
+        /// <summary>The chance each second that rain puts a fire out. Grass goes out in a shower, a burning tree takes heavy rain.</summary>
+        public static double DouseChance(bool low, double rain)
+        {
+            return low ? rain > 0.2 ? rain * 0.5 : 0 : rain > 0.5 ? (rain - 0.5) * 0.15 : 0;
+        }
+
+        /// <summary>
+        /// The heat a plant has to take in before it lights, from a number 0 to 1 of its own. Trees vary a little about 1. Grass varies as
+        /// chance does, so a single weak tuft still sometimes passes fire on, as the creeping fire was tuned to.
+        /// </summary>
+        public static double IgnitionHeat(bool low, double own)
+        {
+            return low ? -Math.Log(1 - Math.Min(0.999, own)) : 0.6 + 0.8 * own;
         }
 
         private static bool Starts(string name, string start)

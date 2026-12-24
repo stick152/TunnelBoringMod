@@ -45,7 +45,7 @@ namespace Fieldbook.Tests
             Assert.False(FireMath.NeedsHeat("treeOakMed01", 15));
             Assert.True(FireMath.SpreadChance(FireMath.Fuel.Conifer, FireMath.Fuel.Broadleaf, "treeOakSml01", 4, 15)
                 > 5 * FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.Broadleaf, "treeOakSml01", 1, 2.5));
-            Assert.Equal(0, FireMath.SpotChance(2));
+            Assert.Equal(0, FireMath.SpotChance(1));
             Assert.True(FireMath.SpotChance(8) > 0);
             Assert.False(FireMath.GivesHeat(FireMath.Fuel.DryGrass, "treeBrownGrassDiagonal"));
             Assert.Equal(0, FireMath.HeatChance(FireMath.Fuel.Conifer, 2));
@@ -97,6 +97,54 @@ namespace Fieldbook.Tests
         public void WhatIsLeftStanding(string name, int height, string left)
         {
             Assert.Equal(left, FireMath.BurntTree(name, height));
+        }
+
+        [Fact]
+        public void CrownFireRunsBetweenTallPines()
+        {
+            Assert.True(FireMath.CrownChance("treeMountainPine27m", 20, "treeMountainPine41m", 10) > 0);
+            Assert.True(FireMath.CrownChance("treeMountainPine19m", 20, "treeMountainPine27m", 6) > 0);
+            Assert.Equal(0, FireMath.CrownChance("treeMountainPine12m", 12, "treeMountainPine27m", 3));
+            Assert.Equal(0, FireMath.CrownChance("treeMountainPine27m", 20, "treeMountainPine27m", 17));
+            Assert.True(FireMath.CrownChance("treeMountainPineDry21m", 20, "treeMountainPine27m", 12) > 0);
+            Assert.Equal(0, FireMath.CrownChance("treeDeadTree01", 4, "treeMountainPine27m", 3));
+            Assert.Equal(2, FireMath.HeatWeight(FireMath.Fuel.DeadWood, "treeMountainPineDry21m", 20));
+        }
+
+        [Fact]
+        public void FireRunsUphillAndDownwind()
+        {
+            Assert.Equal(1, FireMath.SlopeFactor(0, 8), 6);
+            Assert.Equal(2, FireMath.SlopeFactor(10 * System.Math.Tan(System.Math.PI / 18), 10), 6);
+            Assert.True(FireMath.SlopeFactor(-4, 8) < 1);
+            Assert.Equal(4, FireMath.SlopeFactor(40, 6));
+            Assert.True(FireMath.WindFactor(0.5, 1) > 1);
+            Assert.True(FireMath.WindFactor(0.5, -1) < 1);
+            Assert.Equal(1, FireMath.WindFactor(0, 1), 6);
+            Assert.Equal(1, FireMath.WindStretch(1, -1), 6);
+            Assert.InRange(FireMath.WindBearing(12345.6), 0, 360);
+        }
+
+        [Fact]
+        public void RainStopsIt()
+        {
+            Assert.Equal(1, FireMath.RainFactor(0), 6);
+            Assert.Equal(0, FireMath.RainFactor(0.8), 6);
+            Assert.True(FireMath.DouseChance(true, 0.4) > 0);
+            Assert.Equal(0, FireMath.DouseChance(false, 0.4));
+            Assert.True(FireMath.DouseChance(false, 0.9) > 0);
+            Assert.InRange(FireMath.IgnitionHeat(false, 0.5), 0.6, 1.4);
+            Assert.True(FireMath.IgnitionHeat(true, 0.01) < 0.05);
+        }
+
+        [Fact]
+        public void TinderAlwaysTakesATorch()
+        {
+            Assert.True(FireMath.IsTinder("treeJuniper4m", 4));
+            Assert.True(FireMath.IsTinder("tbmSownPine1m", 2));
+            Assert.False(FireMath.IsTinder("treeMountainPine19m", 19));
+            Assert.False(FireMath.IsTinder("treePlantedOak1m", 2));
+            Assert.Equal(1, FireMath.TorchChance("treeJuniper4m", 4));
         }
     }
 }

@@ -32,17 +32,31 @@ namespace TunnelBoringMod
             public bool Smokes, Lit;
         }
 
-        private const int MaxFlames = 70;         // trees
+        private const int MaxFlames = 110;         // trees
         private const int MaxSmoke = 24;
         private const int MaxGroundFlames = 60;
         private const int MaxLights = 8;
         private const int MaxSounds = 6;          // roaring trees
+        private const int MaxSmallSounds = 5;     // young trees crackling, counted apart from the big ones
         private const int MaxGroundSounds = 3;    // counted apart: grass must not silence the trees
         private const float SeenFrom = 200f;
 
         private static readonly Dictionary<Vector3i, Burning> Alight = new Dictionary<Vector3i, Burning>();
         private static readonly System.Random Roll = new System.Random();
-        private static readonly Dictionary<Vector3i, (FireMath.Fuel Fuel, int Sources)> Heat = new Dictionary<Vector3i, (FireMath.Fuel, int)>();
+        private struct Gain
+        {
+            public double Rate;                 // heat this pass, from burning neighbours
+            public double Sources, Favour;      // for the ones that go by the heat of many: how many, and how wind and slope serve them
+            public FireMath.Fuel Fuel;
+            public bool Many, Low, Tinder;
+        }
+
+        private static readonly Dictionary<Vector3i, Gain> Gains = new Dictionary<Vector3i, Gain>();
+        private static readonly Dictionary<Vector3i, (double Heat, double Needs)> Warming = new Dictionary<Vector3i, (double, double)>();
+        private static readonly Dictionary<Vector3i, bool> Litter = new Dictionary<Vector3i, bool>();
+        private static Vector2 wind = new Vector2(0, 1);   // the way it blows, east and north
+        private static double windStrength;
+        private static double rain;
         private static float wait;
         private static int caught;
         private static int burntOut;
@@ -59,6 +73,7 @@ namespace TunnelBoringMod
             }
 
             Alight.Clear();
+            Warming.Clear();
             caught = burntOut = 0;
         }
 
@@ -79,13 +94,27 @@ namespace TunnelBoringMod
             return Alight.Values.Count(b => b.Low == low);
         }
 
-        /// <summary>Sets the tree or plant at a spot alight. False when it cannot burn, already is, sits on protected ground or the fire is at its cap.</summary>
-        private static bool Light(World world, Vector3i pos)
+        /// <summary>Grass, bushes and trees each have their own limit, so one cannot crowd out another.</summary>
+        private static bool Full(FireMath.Fuel fuel)
+        {
+            if (fuel == FireMath.Fuel.Brush)
+            {
+                return Alight.Values.Count(b => b.Fuel == fuel) >= FireMath.MaxBrushBurning;
+            }
+
+            return FireMath.IsGround(fuel)
+                ? Alight.Values.Count(b => b.Low && b.Fuel != FireMath.Fuel.Brush) >= FireMath.MaxGroundBurning
+                : Count(false) >= FireMath.MaxBurning;
+        }
+
+        /// <summary>Sets the tree or plant at a spot alight. False when it cannot burn, already is, sits on protected ground or the fire is at its cap
+        /// (which holds back spreading only: a torch in the hand always may).</summary>
+        private static bool Light(World world, Vector3i pos, bool byHand = false)
         {
             var name = NameAt(world, pos, out var bv);
             var fuel = FireMath.FuelOf(name);
             var low = FireMath.IsGround(fuel);
-            if (fuel == FireMath.Fuel.None || Alight.ContainsKey(pos) || Count(low) >= (low ? FireMath.MaxGroundBurning : FireMath.MaxBurning)
+            if (fuel == FireMath.Fuel.None || Alight.ContainsKey(pos) || (!byHand && Full(fuel))
                 || ForestRecovery.OffLimits(world, pos))
             {
                 return false;
@@ -173,9 +202,31 @@ namespace TunnelBoringMod
 
         private static void Try(World world, EntityPlayerLocal player, Vector3i pos, string name, int height)
         {
-            if (!Alight.ContainsKey(pos) && Roll.NextDouble() < FireMath.TorchChance(name, height) && Light(world, pos))
+            if (Alight.ContainsKey(pos))
             {
-                GameManager.ShowTooltip(player, "It catches fire!");
+                return;
+            }
+
+            if (ForestRecovery.OffLimits(world, pos))
+            {
+                GameManager.ShowTooltip(player, "This ground is protected: nothing burns here.");
+                return;
+            }
+
+            Weather(world);
+            if (Roll.NextDouble() >= FireMath.TorchChance(name, height) * (FireMath.IsTinder(name, height) ? 1 : FireMath.RainFactor(rain)))
+            {
+                if (rain > 0.1)
+                {
+                    GameManager.ShowTooltip(player, "Too wet to catch easily.");
+                }
+
+                return;
+            }
+
+            if (Light(world, pos, true))
+            {
+                GameManager.ShowTooltip(player, windStrength < 0.1 ? "It catches fire!" : $"It catches fire! The wind is blowing {Compass()}.");
             }
         }
 
@@ -205,14 +256,25 @@ namespace TunnelBoringMod
             }
 
             wait = 1f;
-            Heat.Clear();
+            Gains.Clear();
+            Litter.Clear();
             Columns.Clear();
+            Weather(world);
             foreach (var b in Alight.Values.ToList())
             {
                 if (world.GetChunkFromWorldPos(b.Pos) == null || NameAt(world, b.Pos, out _) != b.Name)
                 {
                     Douse(b);   // felled, or walked away from
                     Alight.Remove(b.Pos);
+                }
+                else if (Roll.NextDouble() < FireMath.DouseChance(b.Low, rain))
+                {
+                    Douse(b, false);
+                    Alight.Remove(b.Pos);
+                    if (b.Age > b.Life / 2)
+                    {
+                        ForestRecovery.Char(world, b.Pos);   // burnt enough to show it
+                    }
                 }
                 else if (b.Age >= b.Life)
                 {
@@ -221,24 +283,17 @@ namespace TunnelBoringMod
                     ForestRecovery.Char(world, b.Pos);
                     burntOut++;
                 }
-                else if (b.Age >= FireMath.SpreadDelay(b.Fuel, b.Height))
+                else if (b.Age >= (FireMath.IsBig(b.Fuel, b.Name, b.Height) ? 2 : FireMath.SpreadDelay(b.Fuel, b.Height)))
                 {
                     Spread(world, b);
-                    if (FireMath.GivesHeat(b.Fuel, b.Name) && Roll.NextDouble() < FireMath.SpotChance(b.Round))
+                    if ((b.Fuel == FireMath.Fuel.Conifer || FireMath.IsBig(b.Fuel, b.Name, b.Height)) && Roll.NextDouble() < FireMath.SpotChance(b.Round))
                     {
                         Spot(world, b);
                     }
                 }
             }
 
-            // Big oaks and bare-trunk pines only go up when enough young conifers burn round them.
-            foreach (var hot in Heat)
-            {
-                if (Roll.NextDouble() < FireMath.HeatChance(hot.Value.Fuel, hot.Value.Sources))
-                {
-                    Light(world, hot.Key);
-                }
-            }
+            Warm(world);
 
             Draw(world);
         }
@@ -258,67 +313,155 @@ namespace TunnelBoringMod
                 b.Torch.Flare(b.Storm);
             }
 
-            b.Torch.Step(dt, strength, b.Storm, b.Detail, b.Smokes, b.Lit);
+            b.Torch.Step(dt, strength, b.Storm, b.Detail, b.Smokes, b.Lit, new Vector3(wind.x, 0, wind.y) * (float)windStrength);
         }
 
+        private static void Weather(World world)
+        {
+            var bearing = FireMath.WindBearing(world.GetWorldTime() / 1000.0) * Math.PI / 180;
+            wind = new Vector2((float)Math.Sin(bearing), (float)Math.Cos(bearing));
+            windStrength = FireMath.WindStrength(WeatherManager.GetWindSpeed());
+            rain = WeatherManager.Instance == null ? 0 : Math.Max(0, WeatherManager.Instance.GetCurrentRainfallPercent());
+        }
+
+        private static string Compass()
+        {
+            var names = new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            return names[(int)Math.Round(Math.Atan2(wind.x, wind.y) * 180 / Math.PI / 45 + 8) % 8];
+        }
+
+        /// <summary>Works out the heat one burning thing sends to everything in reach this second.</summary>
         private static void Spread(World world, Burning from)
         {
-            var heats = FireMath.GivesHeat(from.Fuel, from.Name);
-            var far = FireMath.Reach(from.Fuel, from.Height) * reach * (heats ? Math.Min(1.25, from.Storm) : 1);
-            var cells = (int)Math.Ceiling(far);
+            var far = FireMath.Reach(from.Fuel, from.Height) * reach * (FireMath.GivesHeat(from.Fuel, from.Name) ? Math.Min(1.25, from.Storm) : 1);
+            var weight = FireMath.HeatWeight(from.Fuel, from.Name, from.Height);
+            if (FireMath.IsBig(from.Fuel, from.Name, from.Height))
+            {
+                far = Math.Max(far, FireMath.CrownReach * reach);
+            }
+
+            var cells = (int)Math.Ceiling(far * FireMath.WindStretch(windStrength, 1));
             for (var x = -cells; x <= cells; x++)
             {
                 for (var z = -cells; z <= cells; z++)
                 {
-                    var distance = Math.Sqrt(x * x + z * z);
-                    if (distance > far || (x == 0 && z == 0))
+                    var flat = Math.Sqrt(x * x + z * z);
+                    if (flat > cells || (x == 0 && z == 0))
                     {
                         continue;
                     }
 
-                    if (!FindOnce(world, from.Pos.x + x, from.Pos.z + z, out var pos, out var name, out var fuel) || Alight.ContainsKey(pos))
+                    var cosine = (x * wind.x + z * wind.y) / flat;
+                    var stretch = FireMath.WindStretch(windStrength, cosine);
+                    if (flat > far * stretch || !FindOnce(world, from.Pos.x + x, from.Pos.z + z, out var pos, out var name, out var fuel) || Alight.ContainsKey(pos))
                     {
                         continue;
                     }
 
-                    if (!from.Low && FireMath.IsGround(fuel) && distance > FireMath.EmberReach)
+                    // As the flames see it: the true distance, shortened downwind.
+                    var rise = pos.y - from.Pos.y;
+                    var distance = Math.Sqrt(flat * flat + (double)rise * rise) / stretch;
+                    var within = from.Low ? FireMath.TinderReach : FireMath.TinderFromTrees;
+                    var tinder = distance <= within && FireMath.IsTinder(name, Tall(world, pos));
+                    if (!tinder && (distance > far || (!from.Low && FireMath.IsGround(fuel) && distance > FireMath.EmberReach)))
                     {
                         continue;
                     }
 
+                    var favour = FireMath.WindFactor(windStrength, cosine) * FireMath.SlopeFactor(rise, flat) * FireMath.RainFactor(rain);
                     var height = Tall(world, pos);
+                    var rate = FireMath.CrownChance(from.Name, from.Height, name, distance);
+                    Gains.TryGetValue(pos, out var gain);
+                    gain.Fuel = fuel;
+                    gain.Low = FireMath.IsGround(fuel);
+                    gain.Tinder = tinder;
                     if (FireMath.NeedsHeat(name, height))
                     {
-                        if (heats)
+                        gain.Many = true;
+                        gain.Sources += weight;
+                        gain.Favour += weight * favour;
+                    }
+                    else if (tinder)
+                    {
+                        rate = 1 * FireMath.Damp(name);
+                    }
+                    else
+                    {
+                        rate = Math.Max(rate, FireMath.SpreadChance(from.Fuel, fuel, name, distance, far));
+                        if (fuel == FireMath.Fuel.GreenGrass && UnderConiferOnce(world, pos))
                         {
-                            Heat.TryGetValue(pos, out var hot);
-                            Heat[pos] = (fuel, hot.Sources + 1);
+                            rate = Math.Max(rate, FireMath.LitterChance(distance, far));
                         }
-
-                        continue;
                     }
 
-                    var roll = Roll.NextDouble();
-                    var chance = FireMath.SpreadChance(from.Fuel, fuel, name, distance, far);
-                    if (roll >= chance && fuel == FireMath.Fuel.GreenGrass
-                        && roll < FireMath.LitterChance(distance, far) && UnderConifer(world, pos))
-                    {
-                        chance = 1;
-                    }
-
-                    if (roll < chance)
-                    {
-                        Light(world, pos);
-                    }
+                    gain.Rate += rate * favour;
+                    Gains[pos] = gain;
                 }
             }
         }
 
-        /// <summary>A burning ember carried off a firestorm: it lands well ahead and takes any conifer or dry grass it finds there.</summary>
+        /// <summary>Heat builds in everything near the fire, and leaks away again where the fire has passed. What has taken enough lights.</summary>
+        private static void Warm(World world)
+        {
+            foreach (var pos in Warming.Keys.ToList())
+            {
+                if (!Gains.ContainsKey(pos))
+                {
+                    var (heat, needs) = Warming[pos];
+                    if (heat * 0.93 < 0.02)
+                    {
+                        Warming.Remove(pos);
+                    }
+                    else
+                    {
+                        Warming[pos] = (heat * 0.93, needs);
+                    }
+                }
+            }
+
+            foreach (var entry in Gains)
+            {
+                var gain = entry.Value;
+                var rate = gain.Rate;
+                if (gain.Many && gain.Sources > 0)
+                {
+                    // Big oaks and bare-trunk pines also go up when enough burns round them.
+                    rate += FireMath.HeatChance(gain.Fuel, (int)gain.Sources) * gain.Favour / gain.Sources;
+                }
+
+                if (rate <= 0)
+                {
+                    continue;
+                }
+
+                if (!Warming.TryGetValue(entry.Key, out var warm))
+                {
+                    warm = (0, gain.Tinder ? 0.4 : FireMath.IgnitionHeat(gain.Low, Roll.NextDouble()));
+                }
+
+                warm.Heat += rate;
+                if (warm.Heat >= warm.Needs && Light(world, entry.Key))
+                {
+                    Warming.Remove(entry.Key);
+                }
+                else
+                {
+                    Warming[entry.Key] = warm;
+                }
+            }
+        }
+
+        /// <summary>A burning ember carried off a firestorm: it flies downwind and takes any conifer or dry grass it finds there.</summary>
         private static void Spot(World world, Burning from)
         {
-            var angle = Roll.NextDouble() * Math.PI * 2;
-            var distance = 15 + Roll.NextDouble() * 20;
+            if (Roll.NextDouble() < rain)
+            {
+                return;
+            }
+
+            // Anywhere in calm air, a narrowing cone downwind as it blows harder.
+            var angle = Math.Atan2(wind.y, wind.x) + (Roll.NextDouble() * 2 - 1) * Math.PI * (1 - 0.75 * windStrength);
+            var distance = (15 + Roll.NextDouble() * 20) * (1 + windStrength);
             var x = from.Pos.x + (int)Math.Round(Math.Cos(angle) * distance);
             var z = from.Pos.z + (int)Math.Round(Math.Sin(angle) * distance);
             for (var dx = -3; dx <= 3; dx++)
@@ -332,6 +475,16 @@ namespace TunnelBoringMod
                     }
                 }
             }
+        }
+
+        private static bool UnderConiferOnce(World world, Vector3i at)
+        {
+            if (!Litter.TryGetValue(at, out var under))
+            {
+                Litter[at] = under = UnderConifer(world, at);
+            }
+
+            return under;
         }
 
         private static bool UnderConifer(World world, Vector3i at)
@@ -381,6 +534,7 @@ namespace TunnelBoringMod
             var smoking = 0;
             var lights = 0;
             var sounds = 0;
+            var smallSounds = 0;
             var groundSounds = 0;
             foreach (var b in Alight.Values.OrderBy(v => (v.Pos.ToVector3() - at).sqrMagnitude))
             {
@@ -445,7 +599,7 @@ namespace TunnelBoringMod
                 b.Detail = (b.Pos.ToVector3() - at).sqrMagnitude > 70f * 70f ? 0.45f : 1f;
                 b.Smokes = !b.Low && smoking++ < MaxSmoke;
                 b.Lit = lights++ < MaxLights;
-                var heard = !b.Low && sounds++ < MaxSounds;
+                var heard = (!b.Low || b.Fuel == FireMath.Fuel.Brush) && (FireMath.IsBig(b.Fuel, b.Name, b.Height) ? sounds++ < MaxSounds : smallSounds++ < MaxSmallSounds);
                 b.Torch.Sound(heard, 0.55f + near * 0.06f);
             }
         }
@@ -462,7 +616,7 @@ namespace TunnelBoringMod
             var bare = FireMath.BareTrunk(b.Name);
             var radius = Mathf.Clamp(metres * (bare ? 0.14f : conical ? 0.19f : 0.26f), 0.9f, 7f) * size;
             var from = bare ? 0.6f : conical ? 0.08f : b.Fuel == FireMath.Fuel.Brush ? 0.1f : 0.35f;
-            return FireEffects.Torch.Create(root, Foot(b), metres, radius, from, conical);
+            return FireEffects.Torch.Create(root, Foot(b), metres, radius, from, conical, FireMath.IsBig(b.Fuel, b.Name, b.Height));
         }
 
         private static GameObject Make(Transform root, Vector3 worldPos, float scale)
@@ -553,7 +707,8 @@ namespace TunnelBoringMod
                 case "list":
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
-                    return $"{Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}.";
+                    Weather(world);
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}.";
             }
         }
 

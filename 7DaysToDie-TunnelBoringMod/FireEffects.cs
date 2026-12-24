@@ -24,6 +24,7 @@ namespace TunnelBoringMod
         private static AudioClip roarHigh;
         private static AudioClip roarLow;
         private static AudioClip whoosh;
+        private static AudioClip crackle;
         private static AudioMixerGroup mixer;
 
         private static bool Ready()
@@ -43,6 +44,12 @@ namespace TunnelBoringMod
             roarHigh = DataLoader.LoadAsset<AudioClip>("@:Sounds/Hazards/Flame/flametrap_lp.wav");
             roarLow = DataLoader.LoadAsset<AudioClip>("@:Sounds/Vehicles/Common/engine_fire_lrg1_lp.wav");
             whoosh = DataLoader.LoadAsset<AudioClip>("@:Sounds/Hazards/Flame/flametrap_start.wav");
+            crackle = DataLoader.LoadAsset<AudioClip>("@:Sounds/Ambient_Loops/a_fire_med_lp.wav");
+            if (!crackle)
+            {
+                Tbm.Log.Out("Fire: the game's crackle sound did not load.");
+            }
+
             var prefab = DataLoader.LoadAsset<GameObject>("@:Sounds/Prefabs/AudioSource_Hazard.prefab");
             mixer = prefab ? prefab.GetComponent<AudioSource>()?.outputAudioMixerGroup : null;
             return flame != null && smoke != null && ember != null;
@@ -71,26 +78,43 @@ namespace TunnelBoringMod
             return look;
         }
 
+        /// <summary>Lets the sounds of a burnt-out tree die away instead of stopping dead.</summary>
+        private class FadeOut : MonoBehaviour
+        {
+            private const float Seconds = 4f;
+
+            private void Update()
+            {
+                foreach (var source in GetComponents<AudioSource>())
+                {
+                    source.volume = Mathf.MoveTowards(source.volume, 0f, Time.deltaTime / Seconds);
+                }
+            }
+        }
+
         /// <summary>One burning tree's fire.</summary>
         public class Torch
         {
             private GameObject root;
             private ParticleSystem flames, smokes, embers;
             private Light light;
-            private AudioSource high, low;
+            private AudioSource high, low, snap, puff;
+            private GameObject speaker;
+            private bool big;
+            private float roarWanted, snapWanted;
             private float metres, radius, crownFrom, crownTo;
             private bool conical;
             private float flameDue, smokeDue, emberDue, flicker;
 
             /// <param name="shape">Height in blocks, crown width, where the branches start and whether they narrow to a point.</param>
-            public static Torch Create(Transform parent, Vector3 foot, float metres, float radius, float crownFrom, bool conical)
+            public static Torch Create(Transform parent, Vector3 foot, float metres, float radius, float crownFrom, bool conical, bool big)
             {
                 if (!Ready())
                 {
                     return null;
                 }
 
-                var t = new Torch { metres = metres, radius = radius, crownFrom = metres * crownFrom, crownTo = metres * 0.95f, conical = conical, flicker = Random.value * 100f };
+                var t = new Torch { big = big, metres = metres, radius = radius, crownFrom = metres * crownFrom, crownTo = metres * 0.95f, conical = conical, flicker = Random.value * 100f };
                 t.root = new GameObject("tbmTreeFire");
                 t.root.transform.SetParent(parent, false);
                 t.root.transform.position = foot - Origin.position;
@@ -106,6 +130,10 @@ namespace TunnelBoringMod
                 t.light.color = new Color(1f, 0.55f, 0.18f);
                 t.light.range = 14f + metres * 0.6f;
                 t.light.shadows = LightShadows.None;
+
+                t.speaker = new GameObject("sound");
+                t.speaker.transform.SetParent(t.root.transform, false);
+                t.speaker.transform.localPosition = lamp.transform.localPosition;
                 return t;
             }
 
@@ -175,12 +203,14 @@ namespace TunnelBoringMod
                 return conical ? radius * (1f - 0.85f * up) : radius * Mathf.Sqrt(Mathf.Max(0.1f, 1f - (2f * up - 1f) * (2f * up - 1f)));
             }
 
+            private Vector3 lean;
+
             private void Tongue(float size, Vector3 at, float rise, float life)
             {
                 var p = new ParticleSystem.EmitParams
                 {
                     position = at,
-                    velocity = new Vector3(Random.Range(-0.4f, 0.4f), rise, Random.Range(-0.4f, 0.4f)),
+                    velocity = new Vector3(Random.Range(-0.4f, 0.4f), rise, Random.Range(-0.4f, 0.4f)) + lean * 3f,
                     startSize3D = new Vector3(size, size * 1.5f, size),
                     startLifetime = life,
                     // Deep orange and thinned out: many of these add together, and at full colour they burn out to white.
@@ -219,13 +249,15 @@ namespace TunnelBoringMod
             }
 
             /// <summary>A frame's worth of fire. Strength runs 0 to 1; storm is 1 alone and more in the middle of others burning.</summary>
-            public void Step(float dt, float strength, float storm, float detail, bool withSmoke, bool withLight)
+            public void Step(float dt, float strength, float storm, float detail, bool withSmoke, bool withLight, Vector3 wind)
             {
                 if (!root)
                 {
                     return;
                 }
 
+                lean = wind;
+                Volumes(dt, strength);
                 var rate = Mathf.Clamp(35f + metres * 6f, 45f, 230f) * strength * detail;
                 var scale = storm * (detail < 1f ? 1.35f : 1f) * Mathf.Lerp(0.55f, 1f, strength);
                 flameDue += rate * dt;
@@ -241,7 +273,7 @@ namespace TunnelBoringMod
                     var p = new ParticleSystem.EmitParams
                     {
                         position = new Vector3(around.x, Random.Range(crownFrom, metres), around.y),
-                        velocity = new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(3f, 9f), Random.Range(-1.5f, 1.5f)),
+                        velocity = new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(3f, 9f), Random.Range(-1.5f, 1.5f)) + wind * 5f,
                         startSize = Random.Range(0.06f, 0.18f),
                         startLifetime = Random.Range(1.5f, 4f),
                         startColor = new Color(1f, 0.6f, 0.2f),
@@ -258,7 +290,7 @@ namespace TunnelBoringMod
                         var p = new ParticleSystem.EmitParams
                         {
                             position = new Vector3(around.x, metres * Random.Range(0.8f, 1.1f), around.y),
-                            velocity = new Vector3(Random.Range(-0.3f, 1.2f), Random.Range(3f, 5f), Random.Range(-0.3f, 0.8f)),
+                            velocity = new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(3f, 5f), Random.Range(-0.5f, 0.5f)) + wind * 6f,
                             startSize = (2f + radius * 1.2f) * storm * Random.Range(0.8f, 1.3f),
                             startLifetime = Random.Range(5f, 8f),
                             startColor = new Color(0.22f, 0.19f, 0.17f, 0.85f),
@@ -286,16 +318,18 @@ namespace TunnelBoringMod
                     Flame(1f, storm * 1.5f);
                 }
 
-                if (whoosh && high)
+                if (whoosh && puff)
                 {
-                    high.PlayOneShot(whoosh, 1f);
+                    puff.PlayOneShot(whoosh, big ? 1f : 0.4f);
                 }
             }
 
             /// <summary>Really being played: not stopped, silent or dropped by the engine for lack of voices.</summary>
-            public bool Roaring => high && high.isPlaying && !high.isVirtual && high.volume > 0f;
+            public bool Roaring => high && high.isPlaying && !high.isVirtual && high.volume > 0.01f;
 
-            /// <summary>Turns the roar of this tree on or off: only the nearest few are heard.</summary>
+            /// <summary>
+            /// Whether this tree is one of the few heard. Big trees roar and crackle; young ones only whoosh as they go up, and crackle.
+            /// </summary>
             public void Sound(bool heard, float volume)
             {
                 if (!root)
@@ -303,28 +337,45 @@ namespace TunnelBoringMod
                     return;
                 }
 
+                roarWanted = heard && big ? Mathf.Clamp01(volume) : 0f;
+                snapWanted = heard ? 1f : 0f;
                 if (!heard)
                 {
-                    if (high)
-                    {
-                        high.volume = low.volume = 0f;
-                    }
-
                     return;
                 }
 
-                if (!high)
+                if (!snap)
+                {
+                    // A small tree spits and pops higher than a big one.
+                    snap = Source(crackle, Random.Range(0.95f, 1.1f) + Mathf.Clamp01((20f - metres) / 20f) * 0.25f);
+                    puff = Source(null, 1f);
+                    puff.volume = 1f;
+                }
+
+                if (big && !high)
                 {
                     high = Source(roarHigh, Random.Range(0.65f, 0.8f));
                     low = Source(roarLow, Random.Range(0.75f, 0.95f));
                 }
+            }
 
-                high.volume = low.volume = Mathf.Clamp01(volume);
+            /// <summary>Eases the sounds toward what is wanted: they swell as the fire takes hold and sink as it dies.</summary>
+            private void Volumes(float dt, float strength)
+            {
+                if (high)
+                {
+                    high.volume = low.volume = Mathf.MoveTowards(high.volume, roarWanted * strength, dt * 0.2f);
+                }
+
+                if (snap)
+                {
+                    snap.volume = Mathf.MoveTowards(snap.volume, snapWanted * Mathf.Lerp(0.5f, 1f, strength), dt * 0.35f);
+                }
             }
 
             private AudioSource Source(AudioClip clip, float pitch)
             {
-                var source = light.gameObject.AddComponent<AudioSource>();
+                var source = speaker.AddComponent<AudioSource>();
                 source.outputAudioMixerGroup = mixer;
                 source.clip = clip;
                 source.loop = true;
@@ -356,6 +407,11 @@ namespace TunnelBoringMod
                 if (light)
                 {
                     Object.Destroy(light.gameObject);
+                }
+
+                if (!atOnce && speaker)
+                {
+                    speaker.AddComponent<FadeOut>();
                 }
 
                 Object.Destroy(root, atOnce ? 0f : 8f);
