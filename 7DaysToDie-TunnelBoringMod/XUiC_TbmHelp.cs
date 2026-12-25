@@ -72,6 +72,8 @@ namespace TunnelBoringMod
             Setting("cbxDefSupport", v => v == 0 ? "off" : v + " m", () => GlobalSettings.Defaults[4], v => GlobalSettings.Defaults[4] = v);
             Setting("cbxDefTorch", v => v == 0 ? "off" : v + " m", () => GlobalSettings.Defaults[5], v => GlobalSettings.Defaults[5] = v);
             Setting("cbxDefSpeed", v => v + "%", () => GlobalSettings.Defaults[6], v => GlobalSettings.Defaults[6] = v);
+            Setting("cbxSetFire", v => v == 0 ? "light (better frame rate)" : v == 1 ? "standard" : "realistic (long burns)", () => (int)FireRealism.Current, v => FireRealism.Current = (FireRealism.Level)v);
+            Setting("cbxSetNatural", OnOff, () => TreeFire.Natural ? 1 : 0, v => TreeFire.Natural = v != 0);
         }
 
         public override void Init()

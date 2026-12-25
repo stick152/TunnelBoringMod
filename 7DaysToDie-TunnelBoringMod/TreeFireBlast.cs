@@ -6,7 +6,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// What an exploding conifer leaves behind: a shower of embers that sets off what stands round it as it comes down, spot fires further
-    /// downwind, and a row of its broken wood burning beside the stump. Runs on the host; not saved.
+    /// downwind, and pieces of its broken wood burning where they were flung. Runs on the host; not saved.
     /// </summary>
     public static partial class TreeFire
     {
@@ -20,11 +20,8 @@ namespace TunnelBoringMod
 
         private class Wreckage
         {
-            public Vector3 Middle;
             public float Age;
             public readonly List<(Vector3i Pos, FireEffects.Torch Torch)> Heaps = new List<(Vector3i, FireEffects.Torch)>();
-
-            public double Kw => HeapKw * Heaps.Count * Strength;
             public float Strength => Mathf.Clamp01(3f * (1f - Age / WreckageBurns));
         }
 
@@ -33,6 +30,10 @@ namespace TunnelBoringMod
         private const float CatchBeside = 0.12f;    // the chance each second that a plant right by a burning heap catches (assumed)
         private static float besideWait;
         private const int FarEmbers = 8;
+        private const float ScatterFrom = 3f;       // blocks from the stump the nearest piece lands (the rest of these are choices for play)
+        private const int ScatterApart = 3;         // the least between two pieces
+        private const double LandsIn = 0.95;        // the chance the plant a piece lands in catches
+        private const double LandsBeside = 0.45;    // and each plant next to it
 
         private static readonly List<Ember> Embers = new List<Ember>();
         private static readonly List<Wreckage> Wrecks = new List<Wreckage>();
@@ -67,35 +68,51 @@ namespace TunnelBoringMod
                 Wrecks.Add(wreck);
             }
 
-            Tbm.Log.Out($"Fire: {b.Name} explodes at {b.Pos.x}, {b.Pos.y}, {b.Pos.z}; embers coming down on {thrown} things, {wreck.Heaps.Count} heaps burning");
+            Tbm.Log.Out($"Fire: {b.Name} explodes at {b.Pos.x}, {b.Pos.y}, {b.Pos.z}; embers coming down on {thrown} things, {wreck.Heaps.Count} heaps scattered and burning");
         }
 
-        /// <summary>Lays the broken wood out from the stump, downwind, two wide in places, with small flames on each heap.</summary>
+        /// <summary>
+        /// Flings the broken wood all round the stump like shrapnel, further downwind, each piece a small burning heap well apart from the rest.
+        /// What a piece comes down on or beside is likely to catch.
+        /// </summary>
         private static Wreckage Heap(World world, Burning from, GameObject root)
         {
-            var wreck = new Wreckage { Middle = Foot(from) };
-            var angle = windStrength > 0.1 ? Math.Atan2(wind.y, wind.x) : Roll.NextDouble() * 2 * Math.PI;
-            var along = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
-            var length = Mathf.Clamp(FireMath.Metres(from.Name, from.Height) * 0.4f, 7f, 14f);
-            var tried = new HashSet<Vector2Int>();
-            var sum = Vector3.zero;
-            for (var d = 1.5f; d <= length; d += 1f)
+            var wreck = new Wreckage();
+            var metres = FireMath.Metres(from.Name, from.Height);
+            var pieces = Mathf.Clamp(Mathf.RoundToInt(metres * 0.5f), 10, 18);
+            var reach = Mathf.Clamp(metres * 0.6f, 10f, 18f);
+            var turn = Roll.NextDouble() * 2 * Math.PI;
+            var landed = new List<Vector2Int>();
+            for (var i = 0; i < pieces; i++)
             {
-                for (var side = 0; side < 2; side++)
+                for (var go = 0; go < 4; go++)
                 {
-                    if (side == 1 && Roll.NextDouble() < 0.4)
+                    // One slice of the circle each, so they do not all go the same way.
+                    var angle = turn + 2 * Math.PI * (i + Roll.NextDouble()) / pieces;
+                    double cos = Math.Cos(angle), sin = Math.Sin(angle);
+                    var far = (ScatterFrom + (reach - ScatterFrom) * Math.Sqrt(Roll.NextDouble()))
+                        * FireMath.WindStretch(windStrength, cos * wind.x + sin * wind.y);
+                    var x = from.Pos.x + Mathf.RoundToInt((float)(cos * far));
+                    var z = from.Pos.z + Mathf.RoundToInt((float)(sin * far));
+                    if (landed.Exists(l => (l.x - x) * (l.x - x) + (l.y - z) * (l.y - z) < ScatterApart * ScatterApart))
                     {
                         continue;
                     }
 
-                    var off = side == 0 ? 0f : Roll.NextDouble() < 0.5 ? 1f : -1f;
-                    var x = from.Pos.x + Mathf.RoundToInt(along.x * d - along.y * off);
-                    var z = from.Pos.z + Mathf.RoundToInt(along.y * d + along.x * off);
-                    if (!tried.Add(new Vector2Int(x, z)) || !ForestRecovery.PileAt(world, x, z, out var pos))
+                    var heaped = ForestRecovery.PileAt(world, x, z, out var pos);
+                    var sparked = Spark(world, x, z, far);
+                    if (!heaped)
                     {
-                        continue;
+                        if (sparked > 0)
+                        {
+                            landed.Add(new Vector2Int(x, z));     // it went into a bush or the like
+                            break;
+                        }
+
+                        continue;     // nowhere to lie: throw it somewhere else
                     }
 
+                    landed.Add(new Vector2Int(x, z));
                     piles++;
                     FireEffects.Torch torch = null;
                     if (root != null && !GameManager.IsDedicatedServer)
@@ -110,16 +127,38 @@ namespace TunnelBoringMod
                     }
 
                     wreck.Heaps.Add((pos, torch));
-                    sum += pos.ToVector3() + new Vector3(0.5f, 0.3f, 0.5f);
+                    break;
                 }
             }
 
-            if (wreck.Heaps.Count > 0)
+            return wreck;
+        }
+
+        /// <summary>Sets embers into the plants where a piece comes down and right beside it; returns how many will catch.</summary>
+        private static int Spark(World world, int x, int z, double far)
+        {
+            var found = 0;
+            var at = Time.time + 0.5f + (float)far * 0.05f;
+            for (var dx = -1; dx <= 1; dx++)
             {
-                wreck.Middle = sum / wreck.Heaps.Count;
+                for (var dz = -1; dz <= 1; dz++)
+                {
+                    if (!FindOnce(world, x + dx, z + dz, out var pos, out var name, out _) || Alight.ContainsKey(pos))
+                    {
+                        continue;
+                    }
+
+                    var tall = Tall(world, pos);
+                    var chance = (dx == 0 && dz == 0 ? LandsIn : LandsBeside) * FireMath.Damp(name) * FireMath.RainFactor(RainOn(world, pos, tall));
+                    if (!FireMath.NeedsHeat(name, tall) && Roll.NextDouble() < chance)
+                    {
+                        Embers.Add(new Ember { Pos = pos, At = at + (float)Roll.NextDouble() });
+                        found++;
+                    }
+                }
             }
 
-            return wreck;
+            return found;
         }
 
         /// <summary>The grass, bushes and saplings right round a burning heap.</summary>

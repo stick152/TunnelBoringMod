@@ -628,7 +628,7 @@ namespace TunnelBoringMod
             FirePerf.Stop("spread pass", clock);
             if (!FirePerf.Frozen)
             {
-                if (BuildingFire.Any || VehicleFire.Any || Wrecks.Count > 0)
+                if (BuildingFire.Any || VehicleFire.Any)
                 {
                     clock = FirePerf.Start();
                     Radiate(world);
@@ -1011,7 +1011,6 @@ namespace TunnelBoringMod
         {
             var hot = BuildingFire.Hot();
             VehicleFire.AddHot(hot);
-            hot.AddRange(Wrecks.Select(w => (w.Middle, w.Kw)));
             var range = (int)Math.Min(20, Math.Ceiling(hot.Sum(h => HeatMath.Range(h.Kw, HeatMath.LeastIgniting))));
             foreach (var column in BuildingFire.Around(hot, range))
             {
