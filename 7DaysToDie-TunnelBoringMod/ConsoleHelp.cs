@@ -352,6 +352,8 @@ namespace TunnelBoringMod
                     T("tbm smoothfloor undo", "Restore it."),
                     T("tbm rings [0..8]", "Rings with ladders north of you; the number is layers underground."),
                     T("tbm rings standoff [0..8]|measure|undo", "Ladder trials, measure, remove."),
+                    T("tbm bore test [length] [width]", "Round lining with a flat floor to drive through: 7 and 11 wide, or one width."),
+                    T("tbm bore undo", "Remove it."),
                     T("tbm pad find|dig|up|look|dump [x z]", "Shaft pad on a slope."),
                     T("tbm vehiclefp on|off|reset", "Eye camera while driving."),
                     T("tbm vehiclefp up|down|fwd|back <metres>", "Move that camera."),

@@ -128,7 +128,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Diagnostics: placed blocks by layer, how many are still there and their stability values.</summary>
-        private static void LogBlocks(World world, Dictionary<Vector3i, BlockChangeInfo> changes, string when)
+        internal static void LogBlocks(World world, Dictionary<Vector3i, BlockChangeInfo> changes, string when)
         {
             var layers = new SortedDictionary<int, SortedDictionary<string, int>>();
             foreach (var c in changes)
@@ -185,10 +185,10 @@ namespace TunnelBoringMod
             }
         }
 
-        private static System.Collections.IEnumerator LogLater(World world, Dictionary<Vector3i, BlockChangeInfo> changes)
+        internal static System.Collections.IEnumerator LogLater(World world, Dictionary<Vector3i, BlockChangeInfo> changes, string when = "after 8s")
         {
             yield return new WaitForSeconds(8f);
-            LogBlocks(world, changes, "after 8s");
+            LogBlocks(world, changes, when);
         }
 
         /// <summary>Mesh facts for each ring and ladder: how far the inner and outer faces are from the axis all the way round.</summary>
@@ -211,7 +211,7 @@ namespace TunnelBoringMod
                 for (var deg = 0; deg < 360; deg += 3)
                 {
                     var rad = (deg + 0.5f) * Mathf.Deg2Rad; // off the cell edges
-                    if (!Cast(tris, new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)), out var near, out var far))
+                    if (!Cast(tris, new Vector3(0f, 0.013f, 0f), new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)), out var near, out var far))
                     {
                         misses++;
                         continue;
@@ -260,7 +260,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Triangle corners of a shape, rotated and moved to a cell centred on at.</summary>
-        private static void AddTriangles(List<Vector3> tris, string name, byte rotation, Vector3 at)
+        internal static void AddTriangles(List<Vector3> tris, string name, byte rotation, Vector3 at)
         {
             var bv = Block.GetBlockValue(name);
             var meshes = bv.isair ? null : (bv.Block.shape as BlockShapeNew)?.visualMeshes;
@@ -287,11 +287,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Nearest and farthest surface a level ray from the axis crosses, at mid layer height.</summary>
-        private static bool Cast(List<Vector3> tris, Vector3 dir, out float near, out float far)
+        internal static bool Cast(List<Vector3> tris, Vector3 origin, Vector3 dir, out float near, out float far)
         {
             near = 99f;
             far = 0f;
-            var origin = new Vector3(0f, 0.013f, 0f);
             for (var i = 0; i + 2 < tris.Count; i += 3)
             {
                 var e1 = tris[i + 1] - tris[i];

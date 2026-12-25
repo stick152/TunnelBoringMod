@@ -45,6 +45,7 @@ namespace TunnelBoringMod
                     return;
 
                 case "rings": Say(RingTest.Command(_params)); return;
+                case "bore": Say(BoreTest.Command(_params)); return;
 
                 case "pad":
                     Say(_params.Count > 3 && int.TryParse(_params[2], out var padX) && int.TryParse(_params[3], out var padZ) ? PadTest.Run(_params[1].ToLowerInvariant(), padX, padZ) : PadTest.Run(_params.Count > 1 ? _params[1].ToLowerInvariant() : ""));
