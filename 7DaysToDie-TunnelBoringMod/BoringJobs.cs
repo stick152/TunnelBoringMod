@@ -3440,8 +3440,9 @@ namespace TunnelBoringMod
             {
                 var step = new Vector3i(Math.Sign(next.x - pos.x), 0, Math.Sign(next.z - pos.z));
                 string missing;
+                var mouths = new List<KeyValuePair<Vector3i, Vector3i>>();
                 round = RoundBore.Targets(cells, next, step, profile.HalfWidth, job.TunnelLining,
-                    (x, z) => world.GetChunkFromWorldPos(new Vector3i(x, next.y, z)) == null ? (int?)null : GroundTop(world, x, z), out missing);
+                    (x, z) => world.GetChunkFromWorldPos(new Vector3i(x, next.y, z)) == null ? (int?)null : GroundTop(world, x, z), mouths, out missing);
                 if (round == null && missing == null)
                 {
                     return; // ground beside the bore not loaded: wait, keep the pending cell
@@ -3451,6 +3452,15 @@ namespace TunnelBoringMod
                 {
                     Finish(job, JobState.Blocked, missing);
                     return;
+                }
+
+                foreach (var mouth in mouths)
+                {
+                    var cube = Block.GetBlockValue((job.TunnelLining == 2 ? "concreteShapes:" : "cobblestoneShapes:") + "cube");
+                    if (!PortalSite.Add(world, round, mouth.Key, mouth.Value, profile.HalfWidth, cube))
+                    {
+                        return; // the site round a mouth is not loaded: wait
+                    }
                 }
 
                 cells = new List<Vector3i>(round.Keys);
@@ -3484,7 +3494,7 @@ namespace TunnelBoringMod
                         continue; // a torch from an earlier run, still on its wall
                     }
 
-                    if (!target.isair && bv.type == target.type && bv.rotation == target.rotation)
+                    if (!target.isair && bv.type == target.type && bv.rotation == target.rotation && (!target.Block.shape.IsTerrain() || world.GetDensity(cell.x, cell.y, cell.z) == MarchingCubes.DensityTerrain))
                     {
                         continue; // already lined: the end of an earlier program
                     }
@@ -3536,7 +3546,7 @@ namespace TunnelBoringMod
                     continue; // a new program that starts on the end of a ramp drives over it instead of digging it away
                 }
 
-                if (!bv.isair && !bv.ischild)
+                if (!bv.isair && !bv.ischild && (round == null || bv.type != target.type))
                 {
                     drops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
                 }
@@ -3546,8 +3556,9 @@ namespace TunnelBoringMod
                     order.Add(cell);
                 }
 
-                changes[cell] = new BlockChangeInfo(cell, target, MarchingCubes.DensityAir);
-                roundCells += target.isair ? 0 : 1;
+                var ground = !target.isair && target.Block.shape.IsTerrain(); // the levelled site round a mouth
+                changes[cell] = new BlockChangeInfo(cell, target, ground ? MarchingCubes.DensityTerrain : MarchingCubes.DensityAir);
+                roundCells += target.isair || ground ? 0 : 1;
             }
 
             // Paid for before anything is dug: without the lining the machine does not move.

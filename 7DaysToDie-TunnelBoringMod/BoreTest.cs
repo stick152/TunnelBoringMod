@@ -33,7 +33,7 @@ namespace TunnelBoringMod
                 return "tbm bore works in single-player, in the world.";
             }
 
-            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 0..30] [7|11] | hill | undo";
+            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 0..30] [7|11] | hill | face full|narrow | undo";
             var verb = args.Count > 1 ? args[1].ToLowerInvariant() : "";
             if (verb == "undo")
             {
@@ -52,6 +52,18 @@ namespace TunnelBoringMod
             if (verb == "roof")
             {
                 return Roof(world, player, args, usage);
+            }
+
+            if (verb == "face")
+            {
+                var want = args.Count > 2 ? args[2].ToLowerInvariant() : "";
+                if (want != "full" && want != "narrow")
+                {
+                    return "The mouths of round bores get a " + (RoundPortal.FullFace ? "full" : "narrow") + " face wall. Change with: tbm bore face full|narrow";
+                }
+
+                RoundPortal.FullFace = want == "full";
+                return "Round bores dug from now get a " + want + " face wall (until the game closes).";
             }
 
             if (verb == "hill")

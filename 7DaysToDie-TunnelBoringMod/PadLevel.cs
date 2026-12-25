@@ -155,7 +155,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>What may be cleared or covered: air, ground, wild growth, boulders and loose debris. Anything else was built or put there.</summary>
-        private static bool IsNatural(BlockValue bv)
+        internal static bool IsNatural(BlockValue bv)
         {
             if (bv.isair || bv.Block == null || (bv.Block.shape != null && bv.Block.shape.IsTerrain()) || BoringJobs.IsDebris(bv))
             {

@@ -35,12 +35,13 @@ namespace TunnelBoringMod
         /// <summary>
         /// What each cell of the slices the machine is about to reach must hold. cells are the machine's new stamp (level, moving along step);
         /// the result covers the whole cross-section of every slice they touch, floor blocks included, air where the tunnel is open.
-        /// The two shoulders outside the circle are left out under ground. A slice without ground over it is an open cut, and a headwall
-        /// stands where the two meet (RoundPortal). groundTop gives the highest ground in a column, or null when it is not loaded.
+        /// The two shoulders outside the circle are left out under ground. A slice outside the tunnel is the paving with open air over it, and
+        /// the first and last slices inside carry the headwall (RoundPortal); mouths gets those, with the way out of each, for the site prep.
+        /// groundTop gives the highest ground in a column, or null when it is not loaded.
         /// Null when a block is missing, or (with no error) when the ground is not loaded.
         /// </summary>
         internal static Dictionary<Vector3i, BlockValue> Targets(List<Vector3i> cells, Vector3i next, Vector3i step, int halfWidth, int lining,
-            Func<int, int, int?> groundTop, out string error)
+            Func<int, int, int?> groundTop, List<KeyValuePair<Vector3i, Vector3i>> mouths, out string error)
         {
             var heading = step.z > 0 ? 0 : step.x > 0 ? 1 : step.z < 0 ? 2 : 3;
             var pieces = Section(lining == 2 ? "concreteShapes:" : "cobblestoneShapes:", halfWidth * 2 + 1, heading, out error);
@@ -75,39 +76,58 @@ namespace TunnelBoringMod
                 return top ?? 0;
             }
 
-            bool Covered(int along) => RoundPortal.Covered(Ground(halfWidth, along), floorY, Rows);
+            var covered = new Dictionary<int, bool>();
+            bool Covered(int along)
+            {
+                if (!covered.TryGetValue(along, out var is_))
+                {
+                    covered[along] = is_ = RoundPortal.Covered(Ground(halfWidth, along), floorY, Rows);
+                }
+
+                return is_;
+            }
 
             var targets = new Dictionary<Vector3i, BlockValue>();
             foreach (var along in slices)
             {
-                if (Covered(along))
+                if (!RoundPortal.Inside(Covered, along))
                 {
                     foreach (var piece in pieces)
                     {
-                        targets[At(piece.C, piece.R, along)] = piece.Block;
+                        targets[At(piece.C, piece.R, along)] = piece.R == 0 ? piece.Block : BlockValue.Air;
                     }
 
-                    if (!Covered(along - 1) || !Covered(along + 1))
-                    {
-                        foreach (var cell in RoundPortal.Headwall(width, Rows))
-                        {
-                            targets[At(cell.Key, cell.Value, along)] = cube;
-                        }
-                    }
-
+                    // The corners outside the circle would be left hanging in the open.
+                    targets[At(0, Rows - 1, along)] = BlockValue.Air;
+                    targets[At(width - 1, Rows - 1, along)] = BlockValue.Air;
                     continue;
                 }
 
-                var leftRise = Ground(-1, along) - floorY;
-                var rightRise = Ground(width, along) - floorY;
                 foreach (var piece in pieces)
                 {
-                    targets[At(piece.C, piece.R, along)] = RoundPortal.StandsOpen(piece.C, piece.R, width, Rows, leftRise, rightRise) ? piece.Block : BlockValue.Air;
+                    targets[At(piece.C, piece.R, along)] = piece.Block;
                 }
 
-                // The corners outside the circle would be left hanging in the open.
-                targets[At(0, Rows - 1, along)] = BlockValue.Air;
-                targets[At(width - 1, Rows - 1, along)] = BlockValue.Air;
+                var back = !RoundPortal.Inside(Covered, along - 1);
+                var front = !RoundPortal.Inside(Covered, along + 1);
+                if (back || front)
+                {
+                    foreach (var cell in RoundPortal.Headwall(width, Rows))
+                    {
+                        targets[At(cell.Key, cell.Value, along)] = cube;
+                    }
+
+                    var face = At(halfWidth, 0, along);
+                    if (back)
+                    {
+                        mouths.Add(new KeyValuePair<Vector3i, Vector3i>(face, new Vector3i(-step.x, 0, -step.z)));
+                    }
+
+                    if (front)
+                    {
+                        mouths.Add(new KeyValuePair<Vector3i, Vector3i>(face, step));
+                    }
+                }
             }
 
             return loaded ? targets : null;

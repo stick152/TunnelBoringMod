@@ -356,6 +356,7 @@ namespace TunnelBoringMod
                     T("tbm bore roof <width> <cover> stone|dirt|ground [bare]", "Ground over one piece; reports what falls."),
                     T("tbm bore drive <metres> [cobblestone|concrete] [depth] [7|11]", "Start a round job on a carrier beside you (or a new one)."),
                     T("tbm bore hill", "Find hillsides nearby to try a tunnel mouth on."),
+            T("tbm bore face full|narrow", "Tunnel mouths: a concrete wall over the whole cut face, or only a frame."),
                     T("tbm bore undo", "Remove it."),
                     T("tbm pad find|dig|up|look|dump [x z]", "Shaft pad on a slope."),
                     T("tbm vehiclefp on|off|reset", "Eye camera while driving."),

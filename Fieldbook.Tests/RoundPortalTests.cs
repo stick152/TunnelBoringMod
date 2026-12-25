@@ -8,29 +8,25 @@ namespace Fieldbook.Tests
     {
         [Theory]
         [InlineData(10, false)] // flat ground: the floor block is the ground
-        [InlineData(16, false)] // ground level with the ring's top pieces
-        [InlineData(17, true)]  // one layer over the ring
-        public void Covered_NeedsGroundOverTheRing(int groundTop, bool covered) => Assert.Equal(covered, RoundPortal.Covered(groundTop, 10, 7));
+        [InlineData(17, false)] // one layer over the ring
+        [InlineData(18, true)]  // two
+        public void Covered_NeedsTwoLayersOverTheRing(int groundTop, bool covered) => Assert.Equal(covered, RoundPortal.Covered(groundTop, 10, 7));
 
         [Fact]
-        public void OpenOnFlatGround_IsOnlyTheFloor()
+        public void Inside_RunsFromTheFirstCoveredSliceToTheLast_BridgingShortDips()
         {
-            var built = from c in Enumerable.Range(0, 7)
-                        from r in Enumerable.Range(0, 7)
-                        where RoundPortal.StandsOpen(c, r, 7, 7, 0, 0)
-                        select r;
-            Assert.Equal(Enumerable.Repeat(0, 7), built);
+            bool Covered(int s) => s >= 0 && s <= 5 || s >= 12 && s <= 20 || s >= 60;
+            Assert.False(RoundPortal.Inside(Covered, -1));
+            Assert.True(RoundPortal.Inside(Covered, 0));
+            Assert.True(RoundPortal.Inside(Covered, 9));   // dip of 6
+            Assert.False(RoundPortal.Inside(Covered, 21)); // 39 m of open ground
+            Assert.False(RoundPortal.Inside(Covered, 40));
         }
 
         [Fact]
-        public void OpenWalls_FollowEachSide_AndNeverCloseOver()
+        public void Apron_WidensOneColumnEachSideEveryTwoMetres()
         {
-            Assert.True(RoundPortal.StandsOpen(0, 2, 7, 7, 2, 0));
-            Assert.False(RoundPortal.StandsOpen(0, 3, 7, 7, 2, 0));
-            Assert.False(RoundPortal.StandsOpen(6, 1, 7, 7, 2, 0));
-            Assert.True(RoundPortal.StandsOpen(6, 5, 7, 7, 0, 40));
-            Assert.False(RoundPortal.StandsOpen(6, 6, 7, 7, 0, 40));
-            Assert.False(RoundPortal.StandsOpen(1, 1, 7, 7, -3, 3));
+            Assert.Equal(new[] { 0, 0, 1, 1, 5 }, new[] { 0, 1, 2, 3, 10 }.Select(RoundPortal.Flare));
         }
 
         [Fact]
