@@ -3440,7 +3440,13 @@ namespace TunnelBoringMod
             {
                 var step = new Vector3i(Math.Sign(next.x - pos.x), 0, Math.Sign(next.z - pos.z));
                 string missing;
-                round = RoundBore.Targets(cells, next, step, profile.HalfWidth, job.TunnelLining, out missing);
+                round = RoundBore.Targets(cells, next, step, profile.HalfWidth, job.TunnelLining,
+                    (x, z) => world.GetChunkFromWorldPos(new Vector3i(x, next.y, z)) == null ? (int?)null : GroundTop(world, x, z), out missing);
+                if (round == null && missing == null)
+                {
+                    return; // ground beside the bore not loaded: wait, keep the pending cell
+                }
+
                 if (round == null)
                 {
                     Finish(job, JobState.Blocked, missing);

@@ -33,7 +33,7 @@ namespace TunnelBoringMod
                 return "tbm bore works in single-player, in the world.";
             }
 
-            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 0..30] [7|11] | undo";
+            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 0..30] [7|11] | hill | undo";
             var verb = args.Count > 1 ? args[1].ToLowerInvariant() : "";
             if (verb == "undo")
             {
@@ -52,6 +52,11 @@ namespace TunnelBoringMod
             if (verb == "roof")
             {
                 return Roof(world, player, args, usage);
+            }
+
+            if (verb == "hill")
+            {
+                return Hill(world, player);
             }
 
             if (verb == "drive")
@@ -149,6 +154,52 @@ namespace TunnelBoringMod
             RingTest.LogBlocks(world, changes, "bore at once");
             ThreadManager.StartCoroutine(RingTest.LogLater(world, changes, "bore after 8s"));
             return $"Bore test placed {Ahead} m ahead, {length} m long, left to right: {string.Join("; ", report.ToArray())}. tbm bore undo removes it.";
+        }
+
+        /// <summary>Finds hillsides in the loaded area to try a portal on: level ground for 10 m, then a rise of at least 8 m within 14 m, to a compass side.</summary>
+        private static string Hill(World world, EntityPlayerLocal player)
+        {
+            var found = new List<KeyValuePair<int, string>>();
+            var origin = World.worldToBlockPos(player.position);
+            var names = new[] { "north", "east", "south", "west" };
+            var ways = new[] { new Vector3i(0, 0, 1), new Vector3i(1, 0, 0), new Vector3i(0, 0, -1), new Vector3i(-1, 0, 0) };
+            int? Ground(Vector3i p) => world.GetChunkFromWorldPos(p) == null ? (int?)null : BoringJobs.GroundTop(world, p.x, p.z);
+            for (var dx = -200; dx <= 200; dx += 6)
+            {
+                for (var dz = -200; dz <= 200; dz += 6)
+                {
+                    var p = origin + new Vector3i(dx, 0, dz);
+                    var here = Ground(p);
+                    for (var h = 0; h < 4 && here.HasValue; h++)
+                    {
+                        var back = Ground(p - ways[h] * 10);
+                        var mid = Ground(p - ways[h] * 5);
+                        var far = Ground(p + ways[h] * 14);
+                        var side = new Vector3i(ways[h].z, 0, -ways[h].x) * 5;
+                        var left = Ground(p - side);
+                        var right = Ground(p + side);
+                        if (back.HasValue && mid.HasValue && far.HasValue && left.HasValue && right.HasValue && Mathf.Abs(back.Value - here.Value) <= 1
+                            && Mathf.Abs(mid.Value - here.Value) <= 1 && Mathf.Abs(left.Value - here.Value) <= 2 && Mathf.Abs(right.Value - here.Value) <= 2 && far.Value - here.Value >= 8)
+                        {
+                            var at = p - ways[h] * 10;
+                            found.Add(new KeyValuePair<int, string>(far.Value - here.Value, $"rise {far.Value - here.Value} to the {names[h]}: stand at {at.x} {back.Value + 1} {at.z}"));
+                        }
+                    }
+                }
+            }
+
+            found.Sort((a, b) => b.Key.CompareTo(a.Key));
+            var lines = new List<string>();
+            foreach (var f in found)
+            {
+                if (lines.Count < 5)
+                {
+                    lines.Add(f.Value);
+                    Tbm.Log.Out("bore hill: " + f.Value);
+                }
+            }
+
+            return lines.Count == 0 ? "No hillside like that in the loaded area." : string.Join("\n", lines.ToArray());
         }
 
         /// <summary>

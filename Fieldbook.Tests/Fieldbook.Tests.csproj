@@ -9,6 +9,7 @@
         <!-- the pure arithmetic of the mod, compiled in so the tests need no game assemblies -->
         <Compile Include="..\Fieldbook\BatteryMath.cs" Link="BatteryMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ConsoleHelp.cs" Link="ConsoleHelp.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\RoundPortal.cs" Link="RoundPortal.cs" />
         <Compile Include="..\FieldbookCore\Palette.cs" Link="Palette.cs" />
         <Compile Include="..\FieldbookCore\Led.cs" Link="Led.cs" />
         <Compile Include="..\FieldbookCore\RowFit.cs" Link="RowFit.cs" />

@@ -35,9 +35,12 @@ namespace TunnelBoringMod
         /// <summary>
         /// What each cell of the slices the machine is about to reach must hold. cells are the machine's new stamp (level, moving along step);
         /// the result covers the whole cross-section of every slice they touch, floor blocks included, air where the tunnel is open.
-        /// The two shoulders outside the circle are left out. Null when a block is missing.
+        /// The two shoulders outside the circle are left out under ground. A slice without ground over it is an open cut, and a headwall
+        /// stands where the two meet (RoundPortal). groundTop gives the highest ground in a column, or null when it is not loaded.
+        /// Null when a block is missing, or (with no error) when the ground is not loaded.
         /// </summary>
-        internal static Dictionary<Vector3i, BlockValue> Targets(List<Vector3i> cells, Vector3i next, Vector3i step, int halfWidth, int lining, out string error)
+        internal static Dictionary<Vector3i, BlockValue> Targets(List<Vector3i> cells, Vector3i next, Vector3i step, int halfWidth, int lining,
+            Func<int, int, int?> groundTop, out string error)
         {
             var heading = step.z > 0 ? 0 : step.x > 0 ? 1 : step.z < 0 ? 2 : 3;
             var pieces = Section(lining == 2 ? "concreteShapes:" : "cobblestoneShapes:", halfWidth * 2 + 1, heading, out error);
@@ -53,18 +56,61 @@ namespace TunnelBoringMod
                 slices.Add((cell.x - next.x) * step.x + (cell.z - next.z) * step.z);
             }
 
+            var width = halfWidth * 2 + 1;
+            var floorY = next.y - 1;
+            var cube = Block.GetBlockValue((lining == 2 ? "concreteShapes:" : "cobblestoneShapes:") + "cube");
+            Vector3i At(int c, int r, int along)
+            {
+                var p = next + right * (c - halfWidth) + step * along;
+                p.y = floorY + r;
+                return p;
+            }
+
+            var loaded = true;
+            int Ground(int c, int along)
+            {
+                var p = At(c, 0, along);
+                var top = groundTop(p.x, p.z);
+                loaded &= top.HasValue;
+                return top ?? 0;
+            }
+
+            bool Covered(int along) => RoundPortal.Covered(Ground(halfWidth, along), floorY, Rows);
+
             var targets = new Dictionary<Vector3i, BlockValue>();
             foreach (var along in slices)
             {
+                if (Covered(along))
+                {
+                    foreach (var piece in pieces)
+                    {
+                        targets[At(piece.C, piece.R, along)] = piece.Block;
+                    }
+
+                    if (!Covered(along - 1) || !Covered(along + 1))
+                    {
+                        foreach (var cell in RoundPortal.Headwall(width, Rows))
+                        {
+                            targets[At(cell.Key, cell.Value, along)] = cube;
+                        }
+                    }
+
+                    continue;
+                }
+
+                var leftRise = Ground(-1, along) - floorY;
+                var rightRise = Ground(width, along) - floorY;
                 foreach (var piece in pieces)
                 {
-                    var p = next + right * (piece.C - halfWidth) + step * along;
-                    p.y = next.y - 1 + piece.R;
-                    targets[p] = piece.Block;
+                    targets[At(piece.C, piece.R, along)] = RoundPortal.StandsOpen(piece.C, piece.R, width, Rows, leftRise, rightRise) ? piece.Block : BlockValue.Air;
                 }
+
+                // The corners outside the circle would be left hanging in the open.
+                targets[At(0, Rows - 1, along)] = BlockValue.Air;
+                targets[At(width - 1, Rows - 1, along)] = BlockValue.Air;
             }
 
-            return targets;
+            return loaded ? targets : null;
         }
 
         /// <summary>Whether the lining has a piece directly beside this open cell.</summary>
