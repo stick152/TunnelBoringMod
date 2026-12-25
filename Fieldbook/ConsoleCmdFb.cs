@@ -17,7 +17,11 @@ namespace Fieldbook
 
         public override string getHelp()
         {
-            return "fieldbook laptop ...: the held laptop's placement (see HeldLaptop.Set). fieldbook signal: link strength to every carrier, digger and drone. fieldbook battery [percent]: the held laptop's battery, or set its charge.";
+            return "fieldbook open               open the laptop without holding it\n" +
+                   "fieldbook battery [percent]  show or set the held laptop's battery\n" +
+                   "fieldbook signal             link strength to every carrier, digger and drone\n" +
+                   "fieldbook laptop ...         held model placement: pos|rot|hand <x> <y> <z>, scale <n>, hand off, reset, dump\n" +
+                   "All TunnelBoringMod commands: tbm help";
         }
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)

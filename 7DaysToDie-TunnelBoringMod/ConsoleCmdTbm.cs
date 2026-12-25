@@ -5,46 +5,27 @@ using UnityEngine;
 
 namespace TunnelBoringMod
 {
-    /// <summary>
-    /// F1 console: "tbm program N100 NE50 MD*" sets a custom program for the next Start, "tbm list" shows presets,
-    /// "tbm select &lt;n&gt;" picks one, "tbm status" lists running jobs (server / single-player only).
-    /// </summary>
+    /// <summary>The "tbm" F1 console command. Its help text is in <see cref="ConsoleHelp"/>: list every new sub-command there.</summary>
     public class ConsoleCmdTbm : ConsoleCmdAbstract
     {
         public override bool IsExecuteOnClient => true;
 
         public override string[] getCommands() => new[] { "tbm" };
 
-        public override string getDescription() => "Tunnel boring machine: choose a boring program, list presets, show job status.";
+        public override string getDescription() => "Tunnel boring mod. Type tbm help for every command, by topic.";
 
-        public override string getHelp()
-        {
-            return "tbm program <tokens>  - set a custom program, e.g. tbm program N100 NE50 L90/8 F50 D1:4x*\n" +
-                   "   N NE E SE S SW W NW <metres|*> go that way; F forward; M/MD manhole up/down (options :L/:R/:A side, :3-24 hallway, :s/:c/:- lining, :dw/:di/:ds door);\n" +
-                   "   L/R<deg>/<radius> turn relative to the current heading; U/D<rise>:<run>x<metres|*> slope; grades 1:8 1:6 1:4 1:3 1:2 1:1 (climb at most 1:3)\n" +
-                   "tbm survey cost on|off / tier 1|2 - survey costs paper (and gunpowder for the deep one); free for testing / the deepest survey on offer\n" +
-                   "tbm records          - projects, alignments and the newest sections with their chainage (server / single-player)\n" +
-                   "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
-                   "tbm smoothslopes on|off - smooth the steps of unlined slopes into floor and ceiling ramps (on by default; carrier jobs)\n" +
-                   "tbm smoothfloor [run] [rise 0..1] [width, 0 = whole open floor] | undo - test: ramp the unlined terrain floor ahead of you by changing densities\n" +
-                   "tbm look [more]      - name the block you are aiming at; more: every block in the 5x5x5 around it (with rotation)\n" +
-                   "tbm vehiclefp on|off|up|down|fwd|back <m>|reset - experiment: zooming fully in while driving puts the camera at the eyes (player stays third person)\n" +
-                   "tbm round [on|off|steps|rails] - round shafts: a new lined shaft straight down with no levels gets a 4 m round inside and our own ladder\n" +
-                   "tbm rings [0..8] | standoff [0..8] | undo | measure - developer test: round rings of each size with ladders, north of you; the number is layers underground (default 1)\n" +
-                   "tbm list             - show presets\n" +
-                   "tbm select <n>       - pick a preset\n" +
-                   "tbm undo [job] [step|<metres>] - take back the newest applied program (or that job), its last step or last N metres; refunds supplies; carrier and player return (server / single-player)\n" +
-                   "tbm redo [job]      - replay the oldest undone program (or that job)\n" +
-                   "tbm history         - list the programs run this session and their state\n" +
-                   "tbm status           - show running jobs (server / single-player)\n" +
-                   "tbm                  - show the selected program";
-        }
+        public override string getHelp() => ConsoleHelp.Index();
 
         public override void Execute(List<string> _params, CommandSenderInfo _senderInfo)
         {
             var sub = _params.Count > 0 ? _params[0].ToLowerInvariant() : "";
             switch (sub)
             {
+                case "help":
+                case "?":
+                    Say(ConsoleHelp.Help(_params.Count > 1 ? _params[1] : ""));
+                    return;
+
                 case "program":
                     if (_params.Count < 2)
                     {
@@ -1508,7 +1489,7 @@ namespace TunnelBoringMod
                     return;
 
                 default:
-                    Say("Selected: " + BoringService.SelectedName + "\n(tbm help for usage)");
+                    Say((sub.Length > 0 ? "No command 'tbm " + sub + "'." : "Selected: " + BoringService.SelectedName) + "\nType tbm help for the commands.");
                     return;
             }
         }
