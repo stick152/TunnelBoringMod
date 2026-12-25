@@ -98,6 +98,19 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void ABrushInPassingLightsFineFuelAndClothButNotLivingGrass()
+        {
+            var flux = HeatMath.BodyFlux(0.5);
+            Assert.True(HeatMath.BodyProgress(HeatMath.DryGrass, flux, 1) > 1);
+            Assert.True(HeatMath.BodyProgress(HeatMath.Juniper, flux, 1) > 1);
+            Assert.True(HeatMath.BodyProgress(HeatMath.Litter, flux, 1) > 1);
+            Assert.True(HeatMath.BodyProgress(HeatMath.Cloth, flux, 1) >= 1);
+            Assert.True(HeatMath.BodyProgress(HeatMath.GreenGrass, flux, 1) < 0.1);
+            Assert.Equal(HeatMath.Progress(HeatMath.Timber, flux, 1), HeatMath.BodyProgress(HeatMath.Timber, flux, 1));
+            Assert.Equal(0, HeatMath.BodyProgress(HeatMath.DryGrass, 0, 1));
+        }
+
+        [Fact]
         public void TanksFailSoonerTheHotterAndNotBelowTheirThreshold()
         {
             Assert.True(double.IsPositiveInfinity(HeatMath.SecondsToFail(39, 12, true)));

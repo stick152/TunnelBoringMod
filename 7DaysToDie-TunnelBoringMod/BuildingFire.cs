@@ -153,12 +153,12 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Adds heat toward lighting a block, 1 being enough; at that it catches, or an appliance is wrecked.</summary>
-        public static void Take(World world, Vector3i pos, double progress)
+        public static bool Take(World world, Vector3i pos, double progress)
         {
             var fuel = At(world, ref pos, out var bv);
             if (fuel == BuildingFireMath.Fuel.None || Alight.ContainsKey(pos))
             {
-                return;
+                return false;
             }
 
             Warming.TryGetValue(pos, out var warm);
@@ -166,12 +166,12 @@ namespace TunnelBoringMod
             if (heat < 1)
             {
                 Warming[pos] = (heat, Time.time);
-                return;
+                return false;
             }
 
             if (Charred(world, pos) || Protected(world, pos, bv))
             {
-                return;
+                return false;
             }
 
             if (fuel == BuildingFireMath.Fuel.Appliance)
@@ -185,6 +185,12 @@ namespace TunnelBoringMod
             {
                 Light(world, pos, bv, fuel);
             }
+            else
+            {
+                return false;
+            }
+
+            return true;
         }
 
         /// <summary>Everything burning here, for what it does to anything alive.</summary>

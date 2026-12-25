@@ -50,25 +50,27 @@ namespace TunnelBoringMod
         {
             public double Critical, Dose;
             public bool Thick;
+            public double Brush;    // seconds of a burning body's flames on it that light it; 0 means only as any other heat does
 
-            public Material(double critical, double dose, bool thick = false)
+            public Material(double critical, double dose, bool thick = false, double brush = 0)
             {
                 Critical = critical;
                 Dose = dose;
                 Thick = thick;
+                Brush = brush;
             }
         }
 
         // Critical flux: dry wood measured (10-13); the rest assumed round it, higher for living and damp things. Doses: assumed.
-        public static readonly Material DryGrass = new Material(10, 60);
+        public static readonly Material DryGrass = new Material(10, 60, brush: 0.8);
         public static readonly Material GreenGrass = new Material(20, 600);   // living: hardly ever
-        public static readonly Material Litter = new Material(12, 150);       // green grass lying on conifer needles
-        public static readonly Material Juniper = new Material(8, 60);        // resin and fine needles
+        public static readonly Material Litter = new Material(12, 150, brush: 0.8);       // green grass lying on conifer needles
+        public static readonly Material Juniper = new Material(8, 60, brush: 0.8);        // resin and fine needles
         public static readonly Material ConiferCrown = new Material(13, 150);
         public static readonly Material DeadWood = new Material(11, 150);
         public static readonly Material LeafyCrown = new Material(18, 250);   // young broadleaf, low enough to burn whole
         public static readonly Material Trunk = new Material(18, 300, true);  // bark: grown oaks and bare pines
-        public static readonly Material Cloth = new Material(10, 200);
+        public static readonly Material Cloth = new Material(10, 200, brush: 1);
         public static readonly Material Timber = new Material(12, 100, true);
         public static readonly Material Reinforced = new Material(15, 150, true);
 
@@ -90,6 +92,16 @@ namespace TunnelBoringMod
         {
             var t = SecondsToLight(m, flux);
             return double.IsPositiveInfinity(t) ? 0 : seconds / t;
+        }
+
+        /// <summary>
+        /// The same for a burning body against it. Fine fuel and cloth light from a brush in passing, faster than the steady-flux figures
+        /// give (assumed): a walking zombie is only on one spot for about a second.
+        /// </summary>
+        public static double BodyProgress(Material m, double flux, double seconds)
+        {
+            var steady = Progress(m, flux, seconds);
+            return m.Brush > 0 ? Math.Max(steady, seconds / m.Brush * flux / Contact) : steady;
         }
 
         /// <summary>What is left of that progress after a spell with no heat: it cools (assumed, about 20 s).</summary>

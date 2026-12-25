@@ -19,6 +19,9 @@ namespace TunnelBoringMod
         private static readonly List<EntityAlive> Others = new List<EntityAlive>();
         private static float next;
 
+        /// <summary>What burning bodies have been against since the last one went out: each logged once.</summary>
+        public static readonly HashSet<string> Noted = new HashSet<string>();
+
         public static int Count => Feet.Count;
 
         public static void Clear()
@@ -26,6 +29,7 @@ namespace TunnelBoringMod
             Feet.Clear();
             Touched.Clear();
             Spent.Clear();
+            Noted.Clear();
             next = 0;
         }
 
@@ -54,7 +58,10 @@ namespace TunnelBoringMod
                 {
                     Burning.Add(alive);
                     Feet.Add(alive.position);
-                    Spent.Add(alive.entityId);
+                    if (Spent.Add(alive.entityId))
+                    {
+                        Tbm.Log.Out($"Fire: burning {alive.EntityName} at {alive.position.x:0}, {alive.position.y:0}, {alive.position.z:0}");
+                    }
                 }
                 else
                 {
@@ -66,6 +73,7 @@ namespace TunnelBoringMod
             {
                 Touched.Clear();
                 Spent.Clear();
+                Noted.Clear();
                 return Feet;
             }
 

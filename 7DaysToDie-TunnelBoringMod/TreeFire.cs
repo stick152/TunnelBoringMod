@@ -85,6 +85,7 @@ namespace TunnelBoringMod
         private struct Gain
         {
             public double Radiant, Touch;       // kW/m2: heat from all round adds up, flames touching do not
+            public double Body;                 // and the flames of a burning zombie or animal against it
             public HeatMath.Material Material;
             public double Damp;
             public FireMath.Fuel Fuel;
@@ -956,7 +957,7 @@ namespace TunnelBoringMod
                         var dx = at.x + x + 0.5 - feet.x;
                         var dz = at.z + z + 0.5 - feet.z;
                         var flux = HeatMath.BodyFlux(Math.Sqrt(dx * dx + dz * dz));
-                        for (var y = 0; y <= 2 && flux > 0; y++)
+                        for (var y = -1; y <= 2 && flux > 0; y++)   // one below: on a slope the grass can sit under its feet
                         {
                             Touch(world, at + new Vector3i(x, y, z), flux);
                         }
@@ -986,13 +987,19 @@ namespace TunnelBoringMod
                 return;
             }
 
+            if (BurningBodies.Noted.Add(name))
+            {
+                var takes = material.Brush > 0 ? "lights from a brush" : $"takes {HeatMath.SecondsToLight(material, HeatMath.Contact):0} s against it";
+                Tbm.Log.Out($"Fire: a burning body is against {name} at {pos.x}, {pos.y}, {pos.z} ({takes})");
+            }
+
             Gains.TryGetValue(pos, out var gain);
             gain.Fuel = fuel;
             gain.Building = fuel == FireMath.Fuel.None;
             gain.Low = !gain.Building && FireMath.IsGround(fuel);
             gain.Material = material;
             gain.Damp = gain.Building ? 1 : FireMath.Damp(name);
-            gain.Touch = Math.Max(gain.Touch, flux);
+            gain.Body = Math.Max(gain.Body, flux);
             Gains[pos] = gain;
         }
 
@@ -1022,7 +1029,7 @@ namespace TunnelBoringMod
             {
                 var gain = entry.Value;
                 var flux = Math.Min(HeatMath.MostFlux, gain.Radiant + gain.Touch);
-                var rate = HeatMath.Progress(gain.Material, flux, seconds) * gain.Damp * wet;
+                var rate = Math.Max(HeatMath.Progress(gain.Material, flux, seconds), HeatMath.BodyProgress(gain.Material, gain.Body, seconds)) * gain.Damp * wet;
                 if (rate <= 0)
                 {
                     continue;
@@ -1030,7 +1037,11 @@ namespace TunnelBoringMod
 
                 if (gain.Building)
                 {
-                    BuildingFire.Take(world, entry.Key, rate);
+                    if (BuildingFire.Take(world, entry.Key, rate) && gain.Body > 0)
+                    {
+                        Tbm.Log.Out($"Fire: lit by a burning body, a building block at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
+                    }
+
                     continue;
                 }
 
@@ -1044,6 +1055,10 @@ namespace TunnelBoringMod
                 if (warm.Heat >= warm.Needs && !full[kind] && Light(world, entry.Key))
                 {
                     Warming.Remove(entry.Key);
+                    if (gain.Body > 0)
+                    {
+                        Tbm.Log.Out($"Fire: lit by a burning body, {NameAt(world, entry.Key, out _)} at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
+                    }
                 }
                 else
                 {
