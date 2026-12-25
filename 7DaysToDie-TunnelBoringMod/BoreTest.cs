@@ -6,6 +6,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// Developer test ("tbm bore test"): short lengths of round tunnel lining with a flat floor, to drive through. The shape is the 7 m thin ring
     /// of "tbm rings" turned on its side. Wider than 7, the ring is split and flat ceiling slabs go between the two halves.
+    /// "tbm bore roof" puts ground over one such piece and reports what falls.
     /// Cross-section cells are (c, r): c across from the left wall, r up from the floor blocks (r = 0).
     /// </summary>
     internal static class BoreTest
@@ -28,7 +29,11 @@ namespace TunnelBoringMod
             public BlockValue Block;
         }
 
+        private const int Bank = 3;          // roof test: thickness of the stone at each side of a piece built above ground
+        private const int RoofLength = 10;
+
         private static readonly List<BlockChangeInfo> Before = new List<BlockChangeInfo>();
+        private static int placement; // goes up with every undo, so a roof test still counting gives up
 
         public static string Command(List<string> args)
         {
@@ -39,7 +44,7 @@ namespace TunnelBoringMod
                 return "tbm bore works in single-player, in the world.";
             }
 
-            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | undo";
+            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | undo";
             var verb = args.Count > 1 ? args[1].ToLowerInvariant() : "";
             if (verb == "undo")
             {
@@ -49,8 +54,15 @@ namespace TunnelBoringMod
                 }
 
                 GameManager.Instance.SetBlocksRPC(new List<BlockChangeInfo>(Before));
+                StaleFalls.Cancel(world, Before);
                 Before.Clear();
+                placement++;
                 return "Bore test removed.";
+            }
+
+            if (verb == "roof")
+            {
+                return Roof(world, player, args, usage);
             }
 
             var length = 12;
@@ -143,6 +155,202 @@ namespace TunnelBoringMod
             RingTest.LogBlocks(world, changes, "bore at once");
             ThreadManager.StartCoroutine(RingTest.LogLater(world, changes, "bore after 8s"));
             return $"Bore test placed {Ahead} m ahead, {length} m long, left to right: {string.Join("; ", report.ToArray())}. tbm bore undo removes it.";
+        }
+
+        /// <summary>
+        /// One piece with a chosen amount of ground over it. "stone" and "dirt" build it on the surface between two stone banks and pile that much
+        /// on top; "ground" sinks it into the real ground with that many layers over the roof. "bare" leaves the lining out, as the hole is before lining.
+        /// </summary>
+        private static string Roof(World world, EntityPlayerLocal player, List<string> args, string usage)
+        {
+            var kind = args.Count > 4 ? args[4].ToLowerInvariant() : "";
+            var bare = args.Count > 5 && args[5].ToLowerInvariant() == "bare";
+            if (args.Count < 5 || !int.TryParse(args[2], out var width) || width < 7 || width > 21 || !int.TryParse(args[3], out var cover)
+                || cover < 1 || cover > 20 || kind != "stone" && kind != "dirt" && kind != "ground" || args.Count > 5 && !bare)
+            {
+                return usage;
+            }
+
+            if (Before.Count > 0)
+            {
+                return "A bore test is already placed: tbm bore undo first.";
+            }
+
+            if (!GameStats.GetBool(EnumGameStats.ChunkStabilityEnabled) || !GameManager.bPhysicsActive)
+            {
+                return "Block stability is off in this game, so a roof test would tell nothing.";
+            }
+
+            var heading = Mathf.RoundToInt(player.rotation.y / 90f) & 3;
+            var forward = new[] { new Vector3i(0, 0, 1), new Vector3i(1, 0, 0), new Vector3i(0, 0, -1), new Vector3i(-1, 0, 0) }[heading];
+            var right = new[] { new Vector3i(1, 0, 0), new Vector3i(0, 0, -1), new Vector3i(-1, 0, 0), new Vector3i(0, 0, 1) }[heading];
+            var mouth = new Vector3i(Mathf.FloorToInt(player.position.x), 0, Mathf.FloorToInt(player.position.z)) + forward * Ahead - right * (width / 2);
+            var pieces = Section(width, heading, out var error);
+            if (pieces == null)
+            {
+                return error;
+            }
+
+            var stone = Block.GetBlockValue("terrStone");
+            var top = Block.GetBlockValue(kind == "dirt" ? "terrDirt" : "terrStone");
+            if (stone.isair || top.isair)
+            {
+                return "Bore test: no terrain block found.";
+            }
+
+            var sunk = kind == "ground";
+            var middle = mouth + right * (width / 2);
+            if (world.GetChunkFromWorldPos(middle) == null)
+            {
+                return "Part of the test area is not loaded; nothing placed.";
+            }
+
+            var ground = BoringJobs.GroundTop(world, middle.x, middle.z);
+            var floorY = sunk ? ground - cover - (Rows - 1) : ground;
+            var roofY = floorY + Rows - 1; // the layer of the ring's top pieces
+            var side = sunk ? 0 : Bank;
+
+            // Everything a collapse could reach, so that undo puts it all back.
+            var box = new List<Vector3i>();
+            for (var s = -1; s <= RoofLength; s++)
+            {
+                for (var c = -Bank; c < width + Bank; c++)
+                {
+                    var column = mouth + right * c + forward * s;
+                    if (world.GetChunkFromWorldPos(column) == null)
+                    {
+                        return "Part of the test area is not loaded; nothing placed.";
+                    }
+
+                    var highest = Mathf.Max(roofY + cover, BoringJobs.GroundTop(world, column.x, column.z)) + 2;
+                    for (var y = Mathf.Max(1, Mathf.Min(floorY, ground) - MaxFill); y <= highest; y++)
+                    {
+                        box.Add(new Vector3i(column.x, y, column.z));
+                    }
+                }
+            }
+
+            var changes = new Dictionary<Vector3i, BlockChangeInfo>();
+            var lining = new HashSet<Vector3i>();
+            for (var s = 0; s < RoofLength; s++)
+            {
+                var slice = mouth + forward * s;
+                foreach (var piece in pieces)
+                {
+                    var p = slice + right * piece.C;
+                    p.y = floorY + piece.R;
+                    var block = bare && piece.R > 0 ? BlockValue.Air : piece.Block;
+                    changes[p] = new BlockChangeInfo(p, block, MarchingCubes.DensityAir);
+                    if (piece.R > 0 && !block.isair)
+                    {
+                        lining.Add(p);
+                    }
+                }
+
+                if (sunk)
+                {
+                    continue;
+                }
+
+                for (var c = -side; c < width + side; c++)
+                {
+                    var column = slice + right * c;
+                    var bank = c < 0 || c >= width;
+                    var from = Mathf.Max(BoringJobs.GroundTop(world, column.x, column.z) + 1, floorY - MaxFill);
+                    for (var y = from; y <= roofY + cover; y++)
+                    {
+                        var p = new Vector3i(column.x, y, column.z);
+                        // The banks, the two shoulders outside the circle, then the cover.
+                        var shoulder = y == roofY && (c == 0 || c == width - 1);
+                        if (changes.ContainsKey(p) || !bank && !shoulder && y <= roofY && y >= floorY)
+                        {
+                            continue;
+                        }
+
+                        changes[p] = new BlockChangeInfo(p, y > roofY ? top : stone, MarchingCubes.DensityTerrain);
+                    }
+                }
+            }
+
+            foreach (var p in box)
+            {
+                Before.Add(new BlockChangeInfo(p, world.GetBlock(p), world.GetDensity(p.x, p.y, p.z)));
+            }
+
+            GameManager.Instance.SetBlocksRPC(new List<BlockChangeInfo>(changes.Values));
+            StaleFalls.Cancel(world, changes.Values);
+
+            // What should stay up: the lining and all ground above the floor in and beside the piece.
+            var watched = new Dictionary<Vector3i, int>();
+            foreach (var p in box)
+            {
+                var bv = world.GetBlock(p);
+                if (p.y > floorY && !bv.isair && !bv.ischild && (lining.Contains(p) || bv.Block.shape.IsTerrain()))
+                {
+                    watched[p] = bv.type;
+                }
+            }
+
+            var name = $"{width} wide, {cover} {(sunk ? "layers of real ground" : kind)}, {(bare ? "bare" : "lined")}";
+            Tbm.Log.Out($"bore roof {name}: floor y={floorY}, ground y={ground}, x={middle.x} z={middle.z}, watching {watched.Count} blocks ({lining.Count} lining)");
+            ThreadManager.StartCoroutine(CountFalls(world, name, watched, lining, placement));
+            return $"Roof test placed: {name}. The result follows in about 20 s. tbm bore undo removes it.";
+        }
+
+        /// <summary>Puts every watched block through the game's weight check (after a big change it only queues 200 itself), then counts what is gone.</summary>
+        private static System.Collections.IEnumerator CountFalls(World world, string name, Dictionary<Vector3i, int> watched, HashSet<Vector3i> lining, int mine)
+        {
+            yield return new WaitForSeconds(4f);
+            var calc = world.ChunkCache.stabilityCalcMainThread;
+            var atOnce = Gone(world, watched, lining, out var liningAtOnce);
+            for (var pass = 0; pass < 2 && mine == placement; pass++)
+            {
+                foreach (var w in watched)
+                {
+                    if (world.GetBlock(w.Key).type == w.Value)
+                    {
+                        calc.queueStabilityAvail.Enqueue(w.Key);
+                    }
+                }
+
+                for (var i = 0; i < 120 && calc.queueStabilityAvail.Count + calc.queueStabilityEmpty.Count > 0; i++)
+                {
+                    yield return new WaitForSeconds(0.5f);
+                }
+
+                yield return new WaitForSeconds(3f);
+            }
+
+            if (mine != placement)
+            {
+                yield break;
+            }
+
+            var gone = Gone(world, watched, lining, out var liningGone);
+            var text = $"bore roof result, {name}: {(gone == 0 ? "STOOD" : "FELL")}, {gone} of {watched.Count} blocks gone ({liningGone} of {lining.Count} lining); "
+                       + $"before the weight check {atOnce} ({liningAtOnce} lining)";
+            Tbm.Log.Out(text);
+            var player = world.GetPrimaryPlayer();
+            if (player != null)
+            {
+                GameManager.ShowTooltip(player, text);
+            }
+        }
+
+        private static int Gone(World world, Dictionary<Vector3i, int> watched, HashSet<Vector3i> lining, out int liningGone)
+        {
+            var gone = 0;
+            liningGone = 0;
+            foreach (var w in watched)
+            {
+                if (world.GetBlock(w.Key).type != w.Value)
+                {
+                    gone++;
+                    liningGone += lining.Contains(w.Key) ? 1 : 0;
+                }
+            }
+
+            return gone;
         }
 
         /// <summary>One slice of the lining for this width, pointing along the heading (0 north, 1 east, 2 south, 3 west). Air cells are included.</summary>
