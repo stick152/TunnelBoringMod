@@ -261,6 +261,19 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Heaps of burnt wood a tree sheds as it burns: more the bigger it is, none from a sapling.</summary>
+        public static int PileCount(int height)
+        {
+            return height < 5 ? 0 : height < 15 ? 1 : height < 30 ? 3 : 5;
+        }
+
+        /// <summary>How many of them lie by now, this far through the burning (0 to 1): the first once it has had time to char, the last shortly before the end.</summary>
+        public static int PilesBy(int height, double done)
+        {
+            var count = PileCount(height);
+            return Math.Max(0, Math.Min(count, (int)Math.Floor((done - 0.3) / 0.6 * count + 1e-9)));
+        }
+
         /// <summary>The burnt tree left standing in place of this one, or null when the game has none its size.</summary>
         public static string BurntTree(string name, int height)
         {

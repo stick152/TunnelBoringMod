@@ -518,7 +518,7 @@ namespace TunnelBoringMod
             return Protected(world, pos, 8);
         }
 
-        /// <summary>What is left of a plant or tree that has burnt out: the burnt tree of its shape, a stump or nothing, with charred wood round a big one.</summary>
+        /// <summary>What is left of a plant or tree that has burnt out: the burnt tree of its shape, a stump or nothing.</summary>
         internal static void Char(World world, Vector3i pos)
         {
             var bv = world.GetBlock(pos);
@@ -553,13 +553,61 @@ namespace TunnelBoringMod
                     Stand(patch, pos);
                 }
 
-                if (height >= 5)
-                {
-                    CharredWood(world, patch, pos);
-                }
-
                 dirty = true;
             }
+        }
+
+        /// <summary>One heap of burnt wood dropped by a tree that is still burning, on open ground or grass round its foot (taller trees throw it
+        /// further). False when no spot tried would take it.</summary>
+        internal static bool Pile(World world, Vector3i tree, int height, int number)
+        {
+            if (!loaded || !(world.GetChunkFromWorldPos(tree) is Chunk chunk))
+            {
+                return false;
+            }
+
+            if (!Patches.TryGetValue(Key(chunk.X, chunk.Z), out var patch))
+            {
+                Patches[Key(chunk.X, chunk.Z)] = patch = new Patch { Step = Target(chunk, Days(world)) };
+            }
+
+            var reach = height >= 30 ? 4 : height >= 15 ? 3 : 2;
+            for (var i = 0; i < 8; i++)
+            {
+                var salt = 200 + number * 16 + i;
+                var x = tree.x + ForestMath.Pick(tree.x, tree.z, patch.Step, salt, reach * 2 + 1) - reach;
+                var z = tree.z + ForestMath.Pick(tree.z, tree.x, patch.Step, salt, reach * 2 + 1) - reach;
+                if ((x != tree.x || z != tree.z) && DropPile(world, patch, x, z))
+                {
+                    dirty = true;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool DropPile(World world, Patch patch, int x, int z)
+        {
+            var pos = new Vector3i(x, world.GetTerrainHeight(x, z) + 1, z);
+            if (world.GetChunkFromWorldPos(pos) == null)
+            {
+                return false;
+            }
+
+            var there = world.GetBlock(pos);
+            var fuel = there.isair || there.ischild ? FireMath.Fuel.None : FireMath.FuelOf(there.Block.GetBlockName());
+            var grass = (fuel == FireMath.Fuel.GreenGrass || fuel == FireMath.Fuel.DryGrass) && !TreeFire.IsAlight(pos);
+            if (!(there.isair || grass) || Protected(world, pos, 4))
+            {
+                return false;
+            }
+
+            var pile = Block.GetBlockValue("emberPileDeco" + (5 + ForestMath.Pick(x, z, patch.Step, 87, 4)));
+            pile.rotation = (byte)ForestMath.Pick(x, z, patch.Step, 88, 4);
+            world.SetBlockRPC(pos, pile);
+            patch.Dead.Add(new Dead { Pos = pos, Due = patch.Step + 8 + ForestMath.Pick(x, z, patch.Step, 89, 9) });
+            return true;
         }
 
         /// <summary>A pile or two of charred wood beside a burnt tree, to be mined for coal or left to rot away.</summary>
@@ -570,18 +618,10 @@ namespace TunnelBoringMod
             {
                 var x = tree.x + ForestMath.Pick(tree.x, tree.z, patch.Step, 85 + i * 3, 5) - 2;
                 var z = tree.z + ForestMath.Pick(tree.x, tree.z, patch.Step, 86 + i * 3, 5) - 2;
-                var pos = new Vector3i(x, world.GetTerrainHeight(x, z) + 1, z);
-                var there = world.GetBlock(pos);
-                if ((x == tree.x && z == tree.z) || !(there.isair || FireMath.FuelOf(there.Block.GetBlockName()) == FireMath.Fuel.GreenGrass) || Protected(world, pos, 4))
+                if ((x != tree.x || z != tree.z) && DropPile(world, patch, x, z))
                 {
-                    continue;
+                    piles--;
                 }
-
-                var pile = Block.GetBlockValue("emberPileDeco" + (5 + ForestMath.Pick(x, z, patch.Step, 87, 4)));
-                pile.rotation = (byte)ForestMath.Pick(x, z, patch.Step, 88, 4);
-                world.SetBlockRPC(pos, pile);
-                patch.Dead.Add(new Dead { Pos = pos, Due = patch.Step + 8 + ForestMath.Pick(x, z, patch.Step, 89, 9) });
-                piles--;
             }
         }
 

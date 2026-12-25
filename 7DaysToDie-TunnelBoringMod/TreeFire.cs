@@ -32,6 +32,7 @@ namespace TunnelBoringMod
             public bool Smokes, Lit;
             public List<Share> Shares;                                 // what it heats, worked out every few seconds
             public float SharedAt;
+            public int Piles;                                          // heaps of burnt wood shed so far
         }
 
         /// <summary>What one burning thing sends one spot each pass.</summary>
@@ -75,6 +76,7 @@ namespace TunnelBoringMod
         private static float wait;
         private static int caught;
         private static int burntOut;
+        private static int piles;
 
         private static string flame = "campfire";
         private static float size = 1f;
@@ -89,7 +91,24 @@ namespace TunnelBoringMod
 
             Alight.Clear();
             Warming.Clear();
-            caught = burntOut = 0;
+            caught = burntOut = piles = 0;
+        }
+
+        internal static bool IsAlight(Vector3i pos)
+        {
+            return Alight.ContainsKey(pos);
+        }
+
+        /// <summary>A burning tree sheds its burnt wood as it goes, so the heaps build up under a fire.</summary>
+        private static void Shed(World world, Burning b)
+        {
+            while (!b.Low && b.Piles < FireMath.PilesBy(b.Height, b.Age / b.Life))
+            {
+                if (ForestRecovery.Pile(world, b.Pos, b.Height, b.Piles++))
+                {
+                    piles++;
+                }
+            }
         }
 
         private static string NameAt(World world, Vector3i pos, out BlockValue bv)
@@ -317,6 +336,7 @@ namespace TunnelBoringMod
                 }
                 else if (Spreading(b))
                 {
+                    Shed(world, b);
                     if (FirePerf.Hidden.Contains("spread"))
                     {
                         continue;
@@ -878,7 +898,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}.";
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {piles} heaps of burnt wood). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}.";
             }
         }
 

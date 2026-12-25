@@ -146,5 +146,16 @@ namespace Fieldbook.Tests
             Assert.False(FireMath.IsTinder("treePlantedOak1m", 2));
             Assert.Equal(1, FireMath.TorchChance("treeJuniper4m", 4));
         }
+
+        [Fact]
+        public void BurntWoodPilesUpAsATreeBurns()
+        {
+            Assert.Equal(0, FireMath.PilesBy(4, 1));
+            Assert.Equal(0, FireMath.PilesBy(31, 0.3));
+            Assert.Equal(2, FireMath.PilesBy(31, 0.55));
+            Assert.Equal(5, FireMath.PilesBy(31, 0.9));
+            Assert.Equal(1, FireMath.PilesBy(10, 0.95));
+            Assert.Equal(3, FireMath.PilesBy(21, 1.2));
+        }
     }
 }
