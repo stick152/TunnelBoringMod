@@ -113,6 +113,19 @@ namespace TunnelBoringMod
             return Has(name ?? "", "Winter") ? 0.4 : 1;
         }
 
+        /// <summary>Shovel blows it takes to put this out: one for a tuft of grass, a few for a bush or sapling. 0 for anything too big to
+        /// beat out, which wants a break cut round it.</summary>
+        public static int ShovelStrokes(string name, int height)
+        {
+            var fuel = FuelOf(name);
+            if (fuel == Fuel.DryGrass || fuel == Fuel.GreenGrass)
+            {
+                return 1;
+            }
+
+            return fuel == Fuel.Brush || (fuel != Fuel.None && !BareTrunk(name) && height <= 4) ? 3 : 0;
+        }
+
         /// <summary>The chance one torch blow sets it alight.</summary>
         public static double TorchChance(string name, int height)
         {

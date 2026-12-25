@@ -26,6 +26,7 @@ namespace TunnelBoringMod
             public List<GameObject> Flames = new List<GameObject>();   // on the ground
             public FireEffects.Torch Torch;                            // trees and bushes
             public bool Flared;
+            public int Strokes;                                        // shovel blows taken so far
             public int Round;                                          // other trees burning close by
             public float Storm = 1f;                                   // more with other trees burning round it
             public float Detail = 1f;                                  // less far off
@@ -101,6 +102,10 @@ namespace TunnelBoringMod
         private static int caught;
         private static int burntOut;
         private static int piles;
+        private static int beaten;
+
+        private const float SmotheredFor = 30f;    // seconds thrown dirt keeps a spot from catching again (assumed)
+        private static readonly Dictionary<Vector2Int, float> Smothered = new Dictionary<Vector2Int, float>();
 
         private static string flame = "campfire";
         private static float size = 1f;
@@ -115,6 +120,7 @@ namespace TunnelBoringMod
 
             Alight.Clear();
             Warming.Clear();
+            Smothered.Clear();
             foreach (var s in Smoulders)
             {
                 s.Torch?.Remove(true);
@@ -124,7 +130,7 @@ namespace TunnelBoringMod
             FireHarm.Clear();
             BuildingFire.Clear();
             BurningBodies.Clear();
-            caught = burntOut = piles = 0;
+            caught = burntOut = piles = beaten = 0;
         }
 
         internal static bool IsAlight(Vector3i pos)
@@ -182,7 +188,7 @@ namespace TunnelBoringMod
             var fuel = FireMath.FuelOf(name);
             var low = FireMath.IsGround(fuel);
             if (fuel == FireMath.Fuel.None || Alight.ContainsKey(pos) || (!byHand && Full(fuel))
-                || ForestRecovery.OffLimits(world, pos))
+                || ForestRecovery.OffLimits(world, pos) || (!byHand && IsSmothered(pos)))
             {
                 return false;
             }
@@ -296,6 +302,123 @@ namespace TunnelBoringMod
                         Try(world, player, near, nearName, 1);
                     }
                 }
+            }
+        }
+
+        private static bool IsSmothered(Vector3i pos)
+        {
+            return Smothered.TryGetValue(new Vector2Int(pos.x, pos.z), out var until) && Time.time < until;
+        }
+
+        /// <summary>A shovel blow on the ground or a plant: what burns low within a block of it is beaten and buried. True when there was
+        /// fire there to work on, so the blow digs nothing.</summary>
+        private static bool ShovelHit(World world, EntityPlayerLocal player, Vector3i pos)
+        {
+            var at = new List<Burning>();
+            for (var x = -1; x <= 1; x++)
+            {
+                for (var z = -1; z <= 1; z++)
+                {
+                    foreach (var y in new[] { -1, 0, 1 })
+                    {
+                        if (Alight.TryGetValue(pos + new Vector3i(x, y, z), out var b))
+                        {
+                            at.Add(b);
+                        }
+                    }
+                }
+            }
+
+            var worked = false;
+            var tooBig = false;
+            var out_ = false;
+            foreach (var b in at)
+            {
+                var strokes = FireMath.ShovelStrokes(b.Name, b.Height);
+                if (strokes == 0)
+                {
+                    tooBig |= b.Pos == pos;
+                    continue;
+                }
+
+                worked = true;
+                if (++b.Strokes < strokes)
+                {
+                    continue;
+                }
+
+                Douse(b, false);
+                Alight.Remove(b.Pos);
+                if (b.Age > b.Life / 2)
+                {
+                    ForestRecovery.Char(world, b.Pos);
+                }
+
+                beaten++;
+                out_ = true;
+            }
+
+            if (worked)
+            {
+                for (var x = -1; x <= 1; x++)
+                {
+                    for (var z = -1; z <= 1; z++)
+                    {
+                        Smothered[new Vector2Int(pos.x + x, pos.z + z)] = Time.time + SmotheredFor;
+                        foreach (var y in new[] { -1, 0, 1 })
+                        {
+                            Warming.Remove(pos + new Vector3i(x, y, z));
+                        }
+                    }
+                }
+
+                if (out_)
+                {
+                    Audio.Manager.BroadcastPlay(pos.ToVector3() + new Vector3(0.5f, 0.5f, 0.5f), "buff_burn_extinguish");
+                }
+            }
+            else if (tooBig)
+            {
+                GameManager.ShowTooltip(player, "Too big to beat out: cut a break round it.");
+            }
+
+            return worked;
+        }
+
+        /// <summary>A shovel in the local player's hand, on the host: beating at a fire takes the place of digging.</summary>
+        [HarmonyPatch(typeof(Block), nameof(Block.DamageBlock))]
+        private static class ShovelBlows
+        {
+            private static bool Prefix(WorldBase _world, BlockValueRef _blockValueRef, BlockValue _blockValue, int _damagePoints,
+                int _entityIdThatDamaged, ref int __result)
+            {
+                if (Alight.Count == 0 || _damagePoints <= 0 || !(_world is World world) || world.IsRemote()
+                    || !(world.GetEntity(_entityIdThatDamaged) is EntityPlayerLocal player)
+                    || player.inventory.holdingItem?.ItemTags.Test_AnySet(FastTags<TagGroup.Global>.Parse("shovel")) != true
+                    || !_blockValueRef.TryGetBlockPos(out var pos))
+                {
+                    return true;
+                }
+
+                var hit = world.GetBlock(pos);
+                if (hit.ischild)
+                {
+                    pos = hit.Block.multiBlockPos.GetParentPos(pos, hit);
+                    hit = world.GetBlock(pos);
+                }
+
+                if (!hit.Block.shape.IsTerrain() && FireMath.FuelOf(hit.Block.GetBlockName()) == FireMath.Fuel.None)
+                {
+                    return true;
+                }
+
+                if (!ShovelHit(world, player, pos))
+                {
+                    return true;
+                }
+
+                __result = _blockValue.damage;      // as it was: nothing dug, nothing harvested
+                return false;
             }
         }
 
@@ -1222,7 +1345,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
             }
         }
 

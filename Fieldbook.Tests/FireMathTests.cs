@@ -101,6 +101,16 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void AShovelPutsOutWhatIsSmallAndNoBiggerThing()
+        {
+            Assert.Equal(1, FireMath.ShovelStrokes("treePlainsGrass", 1));
+            Assert.Equal(3, FireMath.ShovelStrokes("treeJuniper4m", 4));
+            Assert.Equal(3, FireMath.ShovelStrokes("treeMountainPine6m", 4));
+            Assert.Equal(0, FireMath.ShovelStrokes("treeMountainPine12m", 12));
+            Assert.Equal(0, FireMath.ShovelStrokes("resourceWood", 1));
+        }
+
+        [Fact]
         public void BurntWoodPilesUpAsATreeBurns()
         {
             Assert.Equal(0, FireMath.PilesBy(4, 1));
