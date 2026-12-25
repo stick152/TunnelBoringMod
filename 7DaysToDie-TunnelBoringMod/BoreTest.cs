@@ -237,9 +237,10 @@ namespace TunnelBoringMod
                 carrier.bag.AddItem(new ItemStack(item.Clone(), 1000));
             }
 
+            carrier.bag.AddItem(new ItemStack(ItemClass.GetItem("meleeToolTorch"), 50));
             carrier.SetBagModified();
             Tbm.Log.Out($"bore drive: carrier {carrier.entityId} at {carrier.position}, yaw {carrier.rotation.y:0}, F{metres}");
-            BoringJobs.StartCarrier(world, carrier.entityId, "F" + metres, owner, size: size, tunnel: mat);
+            BoringJobs.StartCarrier(world, carrier.entityId, "F" + metres, owner, torchEvery: 6, size: size, tunnel: mat);
         }
 
         /// <summary>

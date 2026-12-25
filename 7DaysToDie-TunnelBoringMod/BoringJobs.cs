@@ -2039,8 +2039,6 @@ namespace TunnelBoringMod
                     Notify(ownerEntityId, refusal);
                     return;
                 }
-
-                torchEvery = 0; // torches are placed for square walls only
             }
 
             var job = new BoreJob
@@ -3475,6 +3473,11 @@ namespace TunnelBoringMod
                 if (round != null)
                 {
                     target = round[cell];
+                    if (target.isair && !bv.isair && bv.Block.GetBlockName() == RoundBore.TorchName && RoundBore.HasWallBeside(round, cell))
+                    {
+                        continue; // a torch from an earlier run, still on its wall
+                    }
+
                     if (!target.isair && bv.type == target.type && bv.rotation == target.rotation)
                     {
                         continue; // already lined: the end of an earlier program
@@ -6225,7 +6228,7 @@ namespace TunnelBoringMod
                 {
                     need = BuildTorch(world, job, order, changes);
                     item = ItemClass.GetItem("meleeToolTorch");
-                    if (need == 0 && changes.Count == 0 && HasCover(world, order.Cell, job.Profile.Height) && order.Tries < 3 && (order.Step.x != 0 || order.Step.z != 0))
+                    if (need == 0 && changes.Count == 0 && (job.Profile.Round || HasCover(world, order.Cell, job.Profile.Height)) && order.Tries < 3 && (order.Step.x != 0 || order.Step.z != 0))
                     {
                         // Both side cells are taken (a frame stands here): try the next cell along the tunnel.
                         order.Cell = order.Cell + order.Step;
@@ -7935,6 +7938,11 @@ namespace TunnelBoringMod
         {
             var c = o.Cell;
             var hw = job.Profile.HalfWidth;
+            if (job.Profile.Round)
+            {
+                return BuildRoundTorch(world, job, o, changes); // the ring is its own roof, so no cover is asked for
+            }
+
             if (!HasCover(world, c, job.Profile.Height))
             {
                 Diag.Out($"[{Tbm.Tag}] Torch at {c} skipped: no solid cover above (block {BlockName(world, new Vector3i(c.x, c.y + job.Profile.Height, c.z))})");
@@ -7969,6 +7977,32 @@ namespace TunnelBoringMod
                 // The wall the torch hangs on lies in direction "face": 0 N(+Z), 1 E(+X), 2 S(-Z), 3 W(-X).
                 var face = o.AlongX ? (side > 0 ? 0 : 2) : (side > 0 ? 1 : 3);
                 var torch = Block.GetBlockValue("wallTorchLightPlayer");
+                torch.rotation = (byte)(((face + 2 + TorchRotation) % 4 + 4) % 4);
+                changes.Add(new BlockChangeInfo(cell, torch, MarchingCubes.DensityAir));
+                return 1;
+            }
+
+            return 0;
+        }
+
+        /// <summary>A torch on the curved wall of a round bore, alternating sides: the cell next to the ring, its model pushed back to the wall.</summary>
+        private static int BuildRoundTorch(World world, BoreJob job, SupplyOrder o, List<BlockChangeInfo> changes)
+        {
+            var hw = job.Profile.HalfWidth;
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var side = ((job.TorchCount + attempt) & 1) == 0 ? 1 : -1;
+                var across = o.AlongX ? new Vector3i(0, 0, side) : new Vector3i(side, 0, 0);
+                var cell = o.Cell + across * (hw - 1) + new Vector3i(0, RoundBore.TorchRise, 0);
+                var wall = cell + across;
+                if (world.GetChunkFromWorldPos(cell) == null || !world.GetBlock(cell).isair || !IsLiningBlock(world.GetBlock(wall)))
+                {
+                    Diag.Out($"[{Tbm.Tag}] Torch at {o.Cell} side {side}: no room or no wall at {cell}");
+                    continue;
+                }
+
+                var face = o.AlongX ? (side > 0 ? 0 : 2) : (side > 0 ? 1 : 3);
+                var torch = Block.GetBlockValue(RoundBore.TorchName);
                 torch.rotation = (byte)(((face + 2 + TorchRotation) % 4 + 4) % 4);
                 changes.Add(new BlockChangeInfo(cell, torch, MarchingCubes.DensityAir));
                 return 1;

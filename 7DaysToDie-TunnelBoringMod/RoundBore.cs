@@ -15,6 +15,10 @@ namespace TunnelBoringMod
         internal const int Width = 7;      // the plain ring
         internal const int WideWidth = 11; // the ring split, three columns of flat ceiling
 
+        // Our wall torch with the model three quarters of a block further back: the curved wall stands that far beyond the cell the torch is in.
+        internal const string TorchName = "tbmBoreTorch";
+        internal const int TorchRise = 2;  // layers above the bottom of the bore: where the wall is upright
+
         /// <summary>Lining cells in one metre: the ring pieces, the flat ceiling slabs and the floor blocks.</summary>
         internal static int CellsPerMetre(int width) => width == Width ? 19 + width : 20 + (width - 8) + width;
 
@@ -61,6 +65,20 @@ namespace TunnelBoringMod
             }
 
             return targets;
+        }
+
+        /// <summary>Whether the lining has a piece directly beside this open cell.</summary>
+        internal static bool HasWallBeside(Dictionary<Vector3i, BlockValue> targets, Vector3i cell)
+        {
+            foreach (var side in new[] { new Vector3i(1, 0, 0), new Vector3i(-1, 0, 0), new Vector3i(0, 0, 1), new Vector3i(0, 0, -1) })
+            {
+                if (targets.TryGetValue(cell + side, out var beside) && !beside.isair)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Why this program cannot be dug round from this heading, or null when it can: level, straight, and one compass direction.</summary>
