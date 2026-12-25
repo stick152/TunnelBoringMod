@@ -199,7 +199,7 @@ namespace TunnelBoringMod
             foreach (var b in Alight.Values)
             {
                 var curve = b.Curve;
-                into.Add(new FireHarm.Source(b.Pos.ToVector3() + new Vector3(0.5f, 0f, 0.5f), 0, 2f, b.Peak * curve, 0.8f, curve * HeatMath.Contact));
+                into.Add(new FireHarm.Source(b.Pos.ToVector3() + new Vector3(0.5f, 0f, 0.5f), 0, 2f, b.Peak * curve, 1f, curve * HeatMath.Contact));
             }
         }
 
@@ -575,6 +575,8 @@ namespace TunnelBoringMod
                             }
                         }
                     }
+
+                    Drop(world, cell, flux);
                 }
             }
 
@@ -604,6 +606,33 @@ namespace TunnelBoringMod
                 {
                     Take(world, pos, HeatMath.Progress(MaterialOf(fuel, bv.Block.GetBlockName()), Math.Min(HeatMath.MostFlux, gain.Value), seconds));
                 }
+            }
+        }
+
+        /// <summary>Burning pieces falling from a block with nothing under it.</summary>
+        private static void Drop(World world, Vector3i from, double flux)
+        {
+            for (var down = 1; down <= BuildingFireMath.DropReach; down++)
+            {
+                var to = from + new Vector3i(0, -down, 0);
+                if (to.y <= 0)
+                {
+                    return;
+                }
+
+                if (world.GetBlock(to).isair)
+                {
+                    continue;
+                }
+
+                // One straight below is already heated as a neighbour.
+                if (down > 1 && At(world, ref to, out _) != BuildingFireMath.Fuel.None && !Alight.ContainsKey(to))
+                {
+                    Gains.TryGetValue(to, out var gain);
+                    Gains[to] = gain + BuildingFireMath.DropShare * flux;
+                }
+
+                return;
             }
         }
 

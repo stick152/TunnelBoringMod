@@ -85,6 +85,7 @@ namespace TunnelBoringMod
         private struct Gain
         {
             public double Radiant, Touch;       // kW/m2: heat from all round adds up, flames touching do not
+            public bool Hearth;                 // a campfire is beside it
             public double Body;                 // and the flames of a burning zombie or animal against it
             public HeatMath.Material Material;
             public double Damp;
@@ -133,6 +134,7 @@ namespace TunnelBoringMod
             FireHarm.Clear();
             BuildingFire.Clear();
             BurningBodies.Clear();
+            ClearNatural();
             caught = burntOut = piles = beaten = 0;
         }
 
@@ -471,7 +473,8 @@ namespace TunnelBoringMod
             }
 
             var bodies = BurningBodies.Where(world);
-            if (Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway)
+            Elements(world);
+            if (Campfires.Count == 0 && Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway)
             {
                 passedAt = Time.time;
                 FireHarm.Clear();
@@ -586,6 +589,7 @@ namespace TunnelBoringMod
                 }
 
                 Touch(world, bodies);
+                Hearths(world, passed);
                 clock = FirePerf.Start();
                 Warm(world, passed);
                 FirePerf.Stop("warm", clock);
@@ -959,14 +963,14 @@ namespace TunnelBoringMod
                         var flux = HeatMath.BodyFlux(Math.Sqrt(dx * dx + dz * dz));
                         for (var y = -1; y <= 2 && flux > 0; y++)   // one below: on a slope the grass can sit under its feet
                         {
-                            Touch(world, at + new Vector3i(x, y, z), flux);
+                            Touch(world, at + new Vector3i(x, y, z), flux, true);
                         }
                     }
                 }
             }
         }
 
-        private static void Touch(World world, Vector3i pos, double flux)
+        private static void Touch(World world, Vector3i pos, double flux, bool body)
         {
             var name = NameAt(world, pos, out _);
             var fuel = FireMath.FuelOf(name);
@@ -987,7 +991,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (BurningBodies.Noted.Add(name))
+            if (body && BurningBodies.Noted.Add(name))
             {
                 var takes = material.Brush > 0 ? "lights from a brush" : $"takes {HeatMath.SecondsToLight(material, HeatMath.Contact):0} s against it";
                 Tbm.Log.Out($"Fire: a burning body is against {name} at {pos.x}, {pos.y}, {pos.z} ({takes})");
@@ -999,7 +1003,16 @@ namespace TunnelBoringMod
             gain.Low = !gain.Building && FireMath.IsGround(fuel);
             gain.Material = material;
             gain.Damp = gain.Building ? 1 : FireMath.Damp(name);
-            gain.Body = Math.Max(gain.Body, flux);
+            if (body)
+            {
+                gain.Body = Math.Max(gain.Body, flux);
+            }
+            else
+            {
+                gain.Touch = Math.Max(gain.Touch, flux);
+                gain.Hearth = true;
+            }
+
             Gains[pos] = gain;
         }
 
@@ -1037,9 +1050,9 @@ namespace TunnelBoringMod
 
                 if (gain.Building)
                 {
-                    if (BuildingFire.Take(world, entry.Key, rate) && gain.Body > 0)
+                    if (BuildingFire.Take(world, entry.Key, rate) && (gain.Body > 0 || gain.Hearth))
                     {
-                        Tbm.Log.Out($"Fire: lit by a burning body, a building block at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
+                        Tbm.Log.Out($"Fire: lit by {(gain.Body > 0 ? "a burning body" : "a campfire")}, a building block at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
                     }
 
                     continue;
@@ -1055,9 +1068,9 @@ namespace TunnelBoringMod
                 if (warm.Heat >= warm.Needs && !full[kind] && Light(world, entry.Key))
                 {
                     Warming.Remove(entry.Key);
-                    if (gain.Body > 0)
+                    if (gain.Body > 0 || gain.Hearth)
                     {
-                        Tbm.Log.Out($"Fire: lit by a burning body, {NameAt(world, entry.Key, out _)} at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
+                        Tbm.Log.Out($"Fire: lit by {(gain.Body > 0 ? "a burning body" : "a campfire")}, {NameAt(world, entry.Key, out _)} at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
                     }
                 }
                 else
@@ -1370,6 +1383,24 @@ namespace TunnelBoringMod
                     return "Fire parts left out: " + (FirePerf.Hidden.Count == 0 ? "none" : string.Join(", ", FirePerf.Hidden));
                 case "stand":
                     return BiggestStand(at);
+                case "natural":
+                    GlobalSettings.EnsureLoaded();
+                    if (value == "on" || value == "off")
+                    {
+                        Natural = value == "on";
+                    }
+
+                    Weather(world);
+                    return NaturalStatus();
+                case "strike":
+                {
+                    // Test aid: lightning 25 m ahead of you that always lights what will burn.
+                    var me = world.GetPrimaryPlayer();
+                    var ahead = me.GetForwardVector();
+                    ahead.y = 0;
+                    Weather(world);
+                    return Strike(world, me.position + ahead.normalized * 25f, true);
+                }
                 case "mortal":
                 {
                     // Test aid: god mode off, to see what a fire does to you.
@@ -1403,7 +1434,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + " " + NaturalStatus();
             }
         }
 

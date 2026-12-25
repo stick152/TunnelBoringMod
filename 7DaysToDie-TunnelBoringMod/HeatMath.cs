@@ -220,10 +220,11 @@ namespace TunnelBoringMod
             return flux <= Harmless ? 0 : seconds / 60 * Math.Pow(flux, 1.33) / 16.7;
         }
 
-        /// <summary>Degrees Fahrenheit the air feels hotter, for the game's temperature survival (assumed: the game's degrees are not physics).</summary>
+        /// <summary>Degrees Fahrenheit the air feels hotter, for the game's temperature survival (assumed: the game's degrees are not physics). About 15 a kW/m2 at
+        /// first, levelling off toward 500: some 430 to 470 against a burning wall (user, 2026-12-25).</summary>
         public static double FeltHeat(double flux)
         {
-            return Math.Min(150, flux * 15);
+            return 500 * (1 - Math.Exp(-Math.Max(0, flux) / 33));
         }
     }
 }

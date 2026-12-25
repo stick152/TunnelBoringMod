@@ -46,17 +46,26 @@ namespace TunnelBoringMod
             return fuel == Fuel.Soft ? 10 : fuel == Fuel.Wood ? 20 : fuel == Fuel.Tough ? 28 : 0;
         }
 
+        /// <summary>The share that goes down (assumed).</summary>
+        private const double Downward = 0.55;
+
+        /// <summary>Burning pieces fall through open air onto the first thing below, this many blocks down at most, with this share
+        /// (both assumed): how a roof sets the rooms under it alight.</summary>
+        public const int DropReach = 6;
+        public const double DropShare = 0.55;
+
         /// <summary>
         /// The share of flame contact's flux that reaches a block this far off (blocks east, up, north). Flames climb, so up is fastest and down slowest. Across a gap of
-        /// air they still lick up to three blocks, or one sideways. Zero for anything further. A thin thing (fence, pole) passes
-        /// it down as strongly as sideways: its burning pieces drop onto what is below.
+        /// air they still lick up to three blocks, or one sideways. Zero for anything further. Down, straight or slantwise, is
+        /// slower than sideways but does happen, as burning pieces fall; a thin thing (fence, pole) passes it down as strongly
+        /// as sideways. One burning block must be enough to light wood either way, or a sloped roof never catches.
         /// </summary>
         public static double Heat(int x, int y, int z, bool thin = false)
         {
             var side = Math.Abs(x) + Math.Abs(z);
             if (side == 0)
             {
-                return y == 1 ? 1 : y == 2 ? 0.35 : y == 3 ? 0.2 : y == -1 ? thin ? 0.6 : 0.15 : 0;
+                return y == 1 ? 1 : y == 2 ? 0.35 : y == 3 ? 0.2 : y == -1 ? thin ? 0.6 : Downward : 0;
             }
 
             if (y == 0)
@@ -64,7 +73,7 @@ namespace TunnelBoringMod
                 return side == 1 ? 0.6 : side == 2 && (x == 0 || z == 0) ? 0.15 : 0;
             }
 
-            return side == 1 && y == 1 ? 0.2 : 0;
+            return side != 1 ? 0 : y == 1 ? 0.8 : y == -1 ? thin ? 0.6 : Downward : 0;
         }
 
         /// <summary>
@@ -89,10 +98,11 @@ namespace TunnelBoringMod
             return Thin.Any(t => name.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
-        /// <summary>Whether a burnt-out wall or floor stays, charred, from a number 0 to 1 of its own. The rest burns through.</summary>
+        /// <summary>Whether a burnt-out wall or floor stays, charred, from a number 0 to 1 of its own. Few do: an unfought house fire
+        /// burns down to the slab (user, 2026-12-25).</summary>
         public static bool StaysStanding(double own)
         {
-            return own < 0.55;
+            return own < 0.1;
         }
     }
 }

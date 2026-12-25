@@ -65,7 +65,25 @@ public class BuildingFireMathTests
         }
 
         Assert.True(progress >= 1, $"only {progress:0.00} of the way");
-        Assert.True(HeatMath.Contact * BuildingFireMath.Heat(0, -1, 0) < HeatMath.Timber.Critical);   // a floor above does not fire the one below
+        Assert.True(BuildingFireMath.Heat(0, -1, 0) < BuildingFireMath.Heat(1, 0, 0));   // slower down than sideways
+    }
+
+    [Theory]
+    [InlineData(1, -1, false)]   // down a roof slope
+    [InlineData(1, 1, false)]    // and up it
+    [InlineData(0, -1, false)]
+    [InlineData(0, -1, true)]    // falling onto what is below
+    public void OneBurningWoodBlockLightsAlongASlopeAndBelow(int x, int y, bool dropped)
+    {
+        var share = dropped ? BuildingFireMath.DropShare : BuildingFireMath.Heat(x, y, 0);
+        var life = HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Wood) / 60, 60) * 0.8;
+        var progress = 0.0;
+        for (var age = 1; age < life; age++)
+        {
+            progress += HeatMath.Progress(HeatMath.Timber, HeatMath.Contact * share * HeatMath.Curve(age, life, 8), 1);
+        }
+
+        Assert.True(progress >= 1, $"only {progress:0.00} of the way");
     }
 
     [Fact]

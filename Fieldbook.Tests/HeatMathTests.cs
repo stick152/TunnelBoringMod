@@ -111,6 +111,16 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void TheFeltHeatClimbsTowardFiveHundredAndTellsFiresApart()
+        {
+            Assert.Equal(0, HeatMath.FeltHeat(0));
+            Assert.InRange(HeatMath.FeltHeat(2.5), 30, 40);
+            Assert.InRange(HeatMath.FeltHeat(70), 420, 470);     // against a burning wall, on top of the weather
+            Assert.True(HeatMath.FeltHeat(HeatMath.MostFlux) <= 500);
+            Assert.True(HeatMath.FeltHeat(40) > HeatMath.FeltHeat(10) + 150);
+        }
+
+        [Fact]
         public void TanksFailSoonerTheHotterAndNotBelowTheirThreshold()
         {
             Assert.True(double.IsPositiveInfinity(HeatMath.SecondsToFail(39, 12, true)));
