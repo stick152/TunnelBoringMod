@@ -144,15 +144,14 @@ namespace TunnelBoringMod
             var key = Key(chunk.X, chunk.Z);
             if (!Patches.TryGetValue(key, out var patch))
             {
-                Patches[key] = new Patch { Step = target };
+                Patches[key] = patch = new Patch { Step = target - skipped };
                 dirty = true;
-                return;
             }
 
             patch.Far = false;
-            // Beyond this many the oldest are let go: it bounds the hitch, and trees age by their own dates anyway.
-            patch.Step = Math.Max(patch.Step, target - ForestMath.MaxCatchUp);
-            while (patch.Step < target)
+            // Beyond this many the oldest are let go (skipped days are all kept), and no more than that many in one turn: it bounds the hitch.
+            patch.Step = Math.Max(patch.Step, target - ForestMath.MaxCatchUp - skipped);
+            for (var turn = 0; turn < ForestMath.MaxCatchUp && patch.Step < target; turn++)
             {
                 patch.Step++;
                 dirty = true;
@@ -408,7 +407,9 @@ namespace TunnelBoringMod
             return ForestMath.Parent(pos.x, pos.z, oakFar, pineFar, out oak) ? null : "no grown oak or pine within " + ForestMath.SeedRange + " blocks";
         }
 
-        /// <summary>Test aid: moves the forest's clock on; the loaded chunks then catch up over the next seconds.</summary>
+        private static int skipped;     // steps skipped this session, all to be played back
+
+        /// <summary>Test aid: moves the forest's clock on; the land then catches up, loaded and nearby first, playing every skipped day.</summary>
         public static string Skip(int days)
         {
             if (!loaded)
@@ -417,10 +418,12 @@ namespace TunnelBoringMod
             }
 
             anchorDays += days;
+            skipped += (days + ForestMath.StepDays - 1) / ForestMath.StepDays;
+            QueueNearest();
             dirty = true;
             Pending.Clear();
             nextScan = 0f;
-            return $"Skipped {days} forest days. Loaded chunks catch up over the next while; see tbm forest.";
+            return $"Skipped {days} forest days. They are played out over the next while, the land round you first; see tbm forest.";
         }
 
         /// <summary>Sets how many forest days pass in a game day; the clock carries on from where it is. Saved with the game.</summary>
@@ -450,7 +453,7 @@ namespace TunnelBoringMod
             return $"Forest recovery {(Enabled ? "on" : "off")}: forest day {(int)days}, {speed:0.#} forest days to a game day, {behind} loaded chunks still catching up, "
                 + $"{Patches.Values.Sum(p => p.Saplings.Count)} young trees on record, {sown} seeded this session. "
                 + $"This session: {died} trees died, {fires} chunks burned; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing. "
-                + $"Unbuilt land: {farSown} seeded, {farDied} died.";
+                + $"Unbuilt land: {farSown} seeded, {farDied} died, {Nearest.Count} nearby chunks still to look at.";
         }
 
         /// <summary>Why the ground the player stands on can or cannot take a seed.</summary>
@@ -588,6 +591,8 @@ namespace TunnelBoringMod
         {
             Patches.Clear();
             Pending.Clear();
+            Nearest.Clear();
+            skipped = 0;
             loaded = false;
             dirty = false;
             anchorDays = 0;

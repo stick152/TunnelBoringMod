@@ -591,7 +591,7 @@ namespace TunnelBoringMod
                     int fdays;
                     if (fverb == "skip" && _params.Count > 2 && int.TryParse(_params[2], out fdays) && fdays > 0)
                     {
-                        Say(ForestRecovery.Skip(Mathf.Min(fdays, 1000)));
+                        Say(ForestRecovery.Skip(Mathf.Min(fdays, 10000)));
                     }
                     else if (fverb == "speed" && _params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fspeed))
                     {

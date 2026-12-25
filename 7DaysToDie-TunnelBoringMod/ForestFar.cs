@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -12,17 +13,21 @@ namespace TunnelBoringMod
     public static partial class ForestRecovery
     {
         /// <summary>
-        /// No changes this close to a player, in chunks: the game builds chunks from the list on other threads, so the list is left alone well beyond
-        /// where it is being read.
+        /// Chunks past a player's view distance that are still left alone. The game builds chunks out to one past the view distance, on other
+        /// threads, reading the list; the rest is room for a player who is moving.
         /// </summary>
-        private const int FarMargin = 20;
+        private const int FarMargin = 4;
+
+        private const int SkipReach = 60;   // chunks round the player that a skip does first: about a kilometre
 
         private static int farCursor;
         private static int farSown;
         private static int farDied;
         private static readonly HashSet<long> NoForest = new HashSet<long>();
+        private static readonly Queue<Vector2Int> Nearest = new Queue<Vector2Int>();
 
-        /// <summary>Goes round the whole map a millisecond a frame, bringing unbuilt chunks to their step.</summary>
+        /// <summary>Goes round the whole map a millisecond a frame, bringing unbuilt chunks to their step. After a skip the land round the player
+        /// goes first, with more of each frame.</summary>
         private static void TickFar(World world, double days)
         {
             if (!world.GetWorldExtent(out var min, out var max) || !(world.ChunkCache.ChunkProvider is ChunkProviderGenerateWorld provider))
@@ -41,45 +46,88 @@ namespace TunnelBoringMod
             }
 
             var clock = Stopwatch.StartNew();
-            for (var looked = 0; looked < 2000 && clock.ElapsedMilliseconds < 1; looked++)
+            var budget = Nearest.Count > 0 ? 4 : 1;
+            for (var looked = 0; looked < 2000 && clock.ElapsedMilliseconds < budget; looked++)
             {
-                farCursor = (farCursor + 1) % (wide * deep);
-                int cx = x0 + farCursor % wide, cz = z0 + farCursor / wide;
-                var key = Key(cx, cz);
-                var target = ForestMath.StepAt(days, cx, cz);
-                Patches.TryGetValue(key, out var patch);
-                if ((patch != null && patch.Step >= target) || NoForest.Contains(key))
+                Vector2Int at;
+                var near = Nearest.Count > 0;
+                if (near)
                 {
-                    continue;
+                    at = Nearest.Dequeue();
+                }
+                else
+                {
+                    farCursor = (farCursor + 1) % (wide * deep);
+                    at = new Vector2Int(x0 + farCursor % wide, z0 + farCursor / wide);
                 }
 
-                if (!Unbuilt(world, provider, cx, cz))
+                if (FarChunk(world, provider, biomes, ground, forest.m_Id, at.x, at.y, ForestMath.StepAt(days, at.x, at.y)) && near)
                 {
-                    continue;
+                    Nearest.Enqueue(at);    // more to play back: round again once the others have had a turn
+                }
+            }
+        }
+
+        /// <summary>Brings one unbuilt chunk up to as many steps on as a turn allows. True when it still has some to go.</summary>
+        private static bool FarChunk(World world, ChunkProviderGenerateWorld provider, IBiomeProvider biomes, ITerrainGenerator ground, byte forest,
+            int cx, int cz, int target)
+        {
+            var key = Key(cx, cz);
+            Patches.TryGetValue(key, out var patch);
+            if ((patch != null && patch.Step >= target) || NoForest.Contains(key) || !Unbuilt(world, provider, cx, cz))
+            {
+                return false;
+            }
+
+            if (patch == null)
+            {
+                if (!AnyForest(biomes, forest, cx, cz))
+                {
+                    NoForest.Add(key);
+                    return false;
                 }
 
-                if (patch == null)
+                // From now on, as for land first walked into: nothing is played back but what a skip asked for.
+                Patches[key] = patch = new Patch { Step = target - skipped, Far = true };
+            }
+
+            patch.Step = Math.Max(patch.Step, target - ForestMath.MaxCatchUp - skipped);
+            for (var i = 0; i < ForestMath.MaxCatchUp && patch.Step < target; i++)
+            {
+                patch.Step++;
+                dirty = true;
+                FarStep(world, biomes, ground, forest, cx, cz, patch);
+            }
+
+            return patch.Step < target;
+        }
+
+        /// <summary>Lines up the chunks round the player for a skip, nearest first.</summary>
+        private static void QueueNearest()
+        {
+            Nearest.Clear();
+            var player = GameManager.Instance.World?.GetPrimaryPlayer();
+            if (player == null)
+            {
+                return;
+            }
+
+            var at = player.GetBlockPosition();
+            var spots = new List<Vector2Int>();
+            for (var x = -SkipReach; x <= SkipReach; x++)
+            {
+                for (var z = -SkipReach; z <= SkipReach; z++)
                 {
-                    // From now on, as for land first walked into: nothing is played back.
-                    if (AnyForest(biomes, forest.m_Id, cx, cz))
+                    if (x * x + z * z <= SkipReach * SkipReach)
                     {
-                        Patches[key] = new Patch { Step = target, Far = true };
+                        spots.Add(new Vector2Int(x, z));
                     }
-                    else
-                    {
-                        NoForest.Add(key);
-                    }
-
-                    continue;
                 }
+            }
 
-                patch.Step = Math.Max(patch.Step, target - ForestMath.MaxCatchUp);
-                while (patch.Step < target)
-                {
-                    patch.Step++;
-                    dirty = true;
-                    FarStep(world, biomes, ground, forest.m_Id, cx, cz, patch);
-                }
+            foreach (var spot in spots.OrderBy(s => s.sqrMagnitude))
+            {
+                Nearest.Enqueue(new Vector2Int(World.toChunkXZ(at.x) + spot.x, World.toChunkXZ(at.z) + spot.y));
             }
         }
 
@@ -88,7 +136,8 @@ namespace TunnelBoringMod
             foreach (var player in world.Players.list)
             {
                 var at = player.GetBlockPosition();
-                if (Math.Abs(World.toChunkXZ(at.x) - cx) <= FarMargin && Math.Abs(World.toChunkXZ(at.z) - cz) <= FarMargin)
+                var margin = (player.ChunkObserver?.viewDim ?? 12) + FarMargin;
+                if (Math.Abs(World.toChunkXZ(at.x) - cx) <= margin && Math.Abs(World.toChunkXZ(at.z) - cz) <= margin)
                 {
                     return false;
                 }

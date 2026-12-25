@@ -379,7 +379,7 @@ namespace TunnelBoringMod
 
             foreach (var b in Alight.Values)
             {
-                if (!FirePerf.Frozen)
+                if (!FirePerf.Frozen && world.GetChunkFromWorldPos(b.Pos) != null)
                 {
                     b.Age += Time.deltaTime;
                 }
@@ -434,10 +434,16 @@ namespace TunnelBoringMod
             var rain = WeatherManager.Instance == null ? 0 : Math.Max(0, WeatherManager.Instance.GetCurrentRainfallPercent());
             foreach (var b in Alight.Values.ToList())
             {
-                var bv = world.GetChunkFromWorldPos(b.Pos) is Chunk chunk ? world.GetBlock(b.Pos) : BlockValue.Air;
+                if (world.GetChunkFromWorldPos(b.Pos) == null)
+                {
+                    Douse(b, true);      // walked away from: it waits, to go on when someone is back
+                    continue;
+                }
+
+                var bv = world.GetBlock(b.Pos);
                 if (bv.isair || bv.type != b.Type)
                 {
-                    Douse(b, true);      // broken, fallen, or walked away from
+                    Douse(b, true);      // broken or fallen
                     Alight.Remove(b.Pos);
                     continue;
                 }

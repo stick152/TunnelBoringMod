@@ -12,7 +12,7 @@ namespace TunnelBoringMod
     /// effects, scaled to the tree, with a cap on how many are drawn. When a tree has burnt out it is left as a burnt trunk. Runs on the host; the
     /// fire is not saved, so quitting puts it out. Rules in <see cref="FireMath"/>.
     /// </summary>
-    public static class TreeFire
+    public static partial class TreeFire
     {
         private class Burning
         {
@@ -120,6 +120,8 @@ namespace TunnelBoringMod
 
             Alight.Clear();
             Warming.Clear();
+            Gone.Clear();
+            Scorched.Clear();
             Smothered.Clear();
             foreach (var s in Smoulders)
             {
@@ -184,6 +186,11 @@ namespace TunnelBoringMod
         /// (which holds back spreading only: a torch in the hand always may).</summary>
         private static bool Light(World world, Vector3i pos, bool byHand = false)
         {
+            if (world.GetChunkFromWorldPos(pos) == null)
+            {
+                return LightListed(world, pos);
+            }
+
             var name = NameAt(world, pos, out var bv);
             var fuel = FireMath.FuelOf(name);
             var low = FireMath.IsGround(fuel);
@@ -463,10 +470,15 @@ namespace TunnelBoringMod
             }
 
             var bodies = BurningBodies.Where(world);
-            if (Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0)
+            if (Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway)
             {
                 passedAt = Time.time;
                 FireHarm.Clear();
+                if (awayWritten)
+                {
+                    SaveAway();     // all out: the file goes with it
+                }
+
                 return;
             }
 
@@ -502,6 +514,13 @@ namespace TunnelBoringMod
             passedAt = Time.time;
             Gains.Clear();
             Weather(world);
+            if (!FirePerf.Frozen)
+            {
+                clock = FirePerf.Start();
+                Away(world, passed);
+                FirePerf.Stop("away", clock);
+            }
+
             clock = FirePerf.Start();
             foreach (var b in Alight.Values.ToList())
             {
@@ -511,9 +530,15 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                if (world.GetChunkFromWorldPos(b.Pos) == null || NameAt(world, b.Pos, out _) != b.Name)
+                if (world.GetChunkFromWorldPos(b.Pos) == null)
                 {
-                    Douse(b);   // felled, or walked away from
+                    Leave(b);   // walked away from: it goes on out of sight
+                    Douse(b);
+                    Alight.Remove(b.Pos);
+                }
+                else if (NameAt(world, b.Pos, out _) != b.Name)
+                {
+                    Douse(b);   // felled
                     Alight.Remove(b.Pos);
                 }
                 else if (Roll.NextDouble() < FireMath.DouseChance(b.Low, rain))
@@ -710,7 +735,7 @@ namespace TunnelBoringMod
             var power = from.Peak * curve;
             foreach (var share in from.Shares)
             {
-                if (Alight.ContainsKey(share.Pos))
+                if (Alight.ContainsKey(share.Pos) || Gone.ContainsKey(share.Pos) || Scorched.ContainsKey(share.Pos))
                 {
                     continue;
                 }
@@ -754,7 +779,7 @@ namespace TunnelBoringMod
         private static void Cast(World world, Burning from)
         {
             (from.Shares ?? (from.Shares = new List<Share>())).Clear();
-            var far = Math.Min(18, Math.Max(HeatMath.Range(from.Peak, HeatMath.LeastIgniting), from.Width)) * reach;
+            var far = Far(from);
             var touching = from.Low ? GrassTouch : HeatMath.Contact;
             var cells = (int)Math.Ceiling(Math.Max(far, FireMath.TinderFromTrees) * FireMath.WindStretch(windStrength, 1));
             for (var x = -cells; x <= cells; x++)
@@ -781,37 +806,54 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    // As the flames see it: the true distance, shortened downwind.
-                    var rise = pos.y - from.Pos.y;
-                    var down = rise - from.Up;
-                    var distance = Math.Sqrt(flat * flat + down * down) / stretch;
-                    var height = Tall(world, pos);
-                    var low = FireMath.IsGround(fuel);
-                    var trunk = FireMath.NeedsHeat(name, height);
-                    var within = from.Low ? FireMath.TinderReach : FireMath.TinderFromTrees;
-                    var tinder = distance <= within && FireMath.IsTinder(name, height);
-                    if (!tinder && distance > far)
-                    {
-                        continue;
-                    }
-
-                    var favour = FireMath.WindFactor(windStrength, cosine) * FireMath.SlopeFactor(rise, flat);
-
-                    // Flames at the foot of a trunk do not get through the bark: it takes the radiated heat of something big.
-                    var touch = !trunk && (tinder || distance <= from.Width) ? touching * Math.Min(1.5, favour) : 0;
-                    var perKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour;
-                    if (trunk && from.Low)
-                    {
-                        continue;
-                    }
-
-                    from.Shares.Add(new Share
-                    {
-                        Pos = pos, Fuel = fuel, Low = low, PerKw = perKw, Touch = touch,
-                        Material = MaterialOf(world, pos, name, fuel, height), Damp = FireMath.Damp(name),
-                    });
+                    Reach(world, from, pos, name, fuel, Tall(world, pos), far);
                 }
             }
+        }
+
+        private static double Far(Burning from)
+        {
+            return Math.Min(18, Math.Max(HeatMath.Range(from.Peak, HeatMath.LeastIgniting), from.Width)) * reach;
+        }
+
+        /// <summary>Adds one tree or plant to what a fire heats, when the flames get that far.</summary>
+        private static void Reach(World world, Burning from, Vector3i pos, string name, FireMath.Fuel fuel, int height, double far)
+        {
+            var x = pos.x - from.Pos.x;
+            var z = pos.z - from.Pos.z;
+            var flat = Math.Sqrt(x * x + z * z);
+            var cosine = flat < 0.5 ? 0 : (x * wind.x + z * wind.y) / flat;
+            var stretch = FireMath.WindStretch(windStrength, cosine);
+
+            // As the flames see it: the true distance, shortened downwind.
+            var rise = pos.y - from.Pos.y;
+            var down = rise - from.Up;
+            var distance = Math.Sqrt(flat * flat + down * down) / stretch;
+            var low = FireMath.IsGround(fuel);
+            var trunk = FireMath.NeedsHeat(name, height);
+            var within = from.Low ? FireMath.TinderReach : FireMath.TinderFromTrees;
+            var tinder = distance <= within && FireMath.IsTinder(name, height);
+            if (!tinder && distance > far)
+            {
+                return;
+            }
+
+            var favour = FireMath.WindFactor(windStrength, cosine) * FireMath.SlopeFactor(rise, flat);
+
+            // Flames at the foot of a trunk do not get through the bark: it takes the radiated heat of something big.
+            var touching = from.Low ? GrassTouch : HeatMath.Contact;
+            var touch = !trunk && (tinder || distance <= from.Width) ? touching * Math.Min(1.5, favour) : 0;
+            var perKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour;
+            if (trunk && from.Low)
+            {
+                return;
+            }
+
+            from.Shares.Add(new Share
+            {
+                Pos = pos, Fuel = fuel, Low = low, PerKw = perKw, Touch = touch,
+                Material = MaterialOf(world, pos, name, fuel, height), Damp = FireMath.Damp(name),
+            });
         }
 
         private const double GrassTouch = 40;       // kW/m2 from a burning tuft on its neighbour (assumed)
@@ -1322,8 +1364,9 @@ namespace TunnelBoringMod
                     return "God mode off.";
                 }
                 case "out":
-                    var count = Alight.Count;
+                    var count = Alight.Count + Gone.Count;
                     Clear();
+                    SaveAway();
                     return $"Put out {count} burning.";
                 case "flame":
                     if (!ParticleEffect.IsAvailable(value))
@@ -1345,7 +1388,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
             }
         }
 
