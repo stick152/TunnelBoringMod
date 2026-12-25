@@ -285,7 +285,7 @@ namespace TunnelBoringMod
                     {
                         if (dig < 0)
                         {
-                            Stop("the drone has no shovel or auger and no base crate is set (tbm lumber crate, then tbm lumber give shovel 2 0 crate)");
+                            Stop("the drone has no shovel or auger and no base crate is set: put a shovel in a crate, stand by it and press SET BASE (WORKSITES tab)");
                             return;
                         }
                     }
@@ -299,7 +299,7 @@ namespace TunnelBoringMod
 
                 if (DigSlot() < 0)
                 {
-                    Stop("the auger is out of gas and the drone has no shovel (tbm lumber gas 600 puts gas cans in the base crate)");
+                    Stop("the auger is out of gas and the drone has no shovel: put gas cans or a shovel in the base crate");
                     return;
                 }
             }
@@ -308,7 +308,7 @@ namespace TunnelBoringMod
             {
                 if (!Lumber.HasBase)
                 {
-                    Stop("no base crate is set for the concrete mix (tbm lumber base)");
+                    Stop("no base crate is set for the concrete mix: stand by the crate and press SET BASE (WORKSITES tab)");
                     return;
                 }
 
@@ -584,7 +584,7 @@ namespace TunnelBoringMod
                 Tbm.Log.Out($"Worksite build: drone {Drone.entityId} at the base for a digging tool:{(traded != null ? traded : " nothing changed")}{(gas > 0 ? ", " + gas + " gas cans" : "")}");
                 if (best < 0)
                 {
-                    Stop("no shovel or auger in the base crate (tbm lumber give shovel 2 0 crate)");
+                    Stop("no shovel or auger in the base crate: put one in it");
                     return;
                 }
 

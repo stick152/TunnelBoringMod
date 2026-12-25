@@ -347,7 +347,8 @@ namespace TunnelBoringMod
                             wplan = ProjectRecords.ActivePlan;
                         }
 
-                        Say(Worksites.Show(wplan));
+                        int wleg;
+                        Say(wplan != null && _params.Count > 3 && int.TryParse(_params[3], out wleg) ? Worksites.Show(wplan, wleg - 1) : Worksites.Show(wplan));
                     }
                     else if (wverb == "test" && _params.Count > 5)
                     {
@@ -518,7 +519,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm worksite show [plan id] (the active runway plan if none), tbm worksite hide, tbm worksite status, tbm worksite section <metres>, tbm worksite clear [section] [drones], tbm worksite stop [section]");
+                        Say("Usage: tbm worksite show [plan id] [leg] (the active plan if none), tbm worksite hide, tbm worksite status, tbm worksite section <metres>, tbm worksite clear [section] [drones], tbm worksite stop [section]");
                     }
 
                     break;

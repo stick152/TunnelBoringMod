@@ -74,6 +74,7 @@ namespace TunnelBoringMod
         public string Problem;            // why the design could not be made, or why a stage stopped
         public bool Registered;           // the finished strip has been recorded as a runway
         public string[] Src;              // plan id, name, start, end and width as staked (to stake it again after a reload); a road adds its via points
+        public bool Tunnel;               // a tunnel leg: only its two portals are cleared (the carrier bores it)
         public bool Road;                 // a road: bent, paved to a design profile with side slopes, not a straight strip
         public float HalfWidth;           // a road's paving, half its width
         public double[] RoadDesign;       // a road's design height at each station
@@ -129,8 +130,14 @@ namespace TunnelBoringMod
 
         public static Worksite Current { get { return current; } }
 
-        /// <summary>Stakes out a runway plan: the sections, and a box for each.</summary>
+        /// <summary>Stakes out the plan's current leg: the sections, and a box for each.</summary>
         public static string Show(Plan plan)
+        {
+            return Show(plan, plan != null ? plan.CurrentLegIndex : -1);
+        }
+
+        /// <summary>Stakes a road or runway leg that is the plan's current one (see <see cref="Show(Plan, int)"/>).</summary>
+        private static string ShowCurrent(Plan plan)
         {
             if (plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd)
             {
@@ -368,7 +375,7 @@ namespace TunnelBoringMod
             reading = -1;
         }
 
-        public static string Status()
+        public static string Status(bool brief = false)
         {
             if (current == null)
             {
@@ -376,10 +383,39 @@ namespace TunnelBoringMod
             }
 
             var s = new StringBuilder();
-            s.Append(current.Name + ": " + current.Sections.Count + " sections of about " + SectionLength.ToString("0") + " m. " + DesignText(current) + "\n");
+            if (current.Tunnel)
+            {
+                s.Append(current.Name + ": tunnel portals.\n" + DigStatus(current) + "\n");
+            }
+            else
+            {
+                s.Append(current.Name + ": " + current.Sections.Count + " sections of about " + SectionLength.ToString("0") + " m. " + DesignText(current) + "\n");
+            }
+
+            // the tab is short of room: it lists the first few sections that are not done and counts the rest
+            int done = 0, listed = 0, more = 0;
             foreach (var sec in current.Sections)
             {
-                s.Append("Section " + (sec.Index + 1) + " (" + Mathf.RoundToInt(sec.Along0) + " to " + Mathf.RoundToInt(sec.Along1) + " m): " + StageText(sec) + "\n");
+                if (brief && sec.ReadAt >= 0f && sec.Stage == WorksiteMath.Stage.Done)
+                {
+                    done++;
+                    continue;
+                }
+
+                if (brief && listed >= 4)
+                {
+                    more++;
+                    continue;
+                }
+
+                listed++;
+                var label = current.Tunnel ? (sec.Index == 0 ? "START portal" : "END portal") : "Section " + (sec.Index + 1) + " (" + Mathf.RoundToInt(sec.Along0) + " to " + Mathf.RoundToInt(sec.Along1) + " m)";
+                s.Append(label + ": " + StageText(sec) + "\n");
+            }
+
+            if (more > 0 || done > 0)
+            {
+                s.Append((more > 0 ? more + " more to do. " : "") + (done > 0 ? done + " done." : "") + "\n");
             }
 
             return s.ToString().TrimEnd('\n');
@@ -817,7 +853,7 @@ namespace TunnelBoringMod
         private static void Finish()
         {
             var ws = current;
-            if (ws == null || ws.Registered || !ws.DesignReady)
+            if (ws == null || ws.Registered || ws.Tunnel || !ws.DesignReady)
             {
                 return;
             }
@@ -834,9 +870,19 @@ namespace TunnelBoringMod
             if (ws.Road)
             {
                 var plan = ProjectRecords.Plans.Find(p => p.Id == ws.PlanId);
-                if (plan != null)
+                var leg = LegOf(plan, ws);
+                if (leg >= 0)
                 {
-                    RoadBuild.Register(plan, ws.StripId);
+                    WithLeg(plan, leg, () =>
+                    {
+                        RoadBuild.Register(plan, ws.StripId);   // records the plan's current leg: the one that was staked, not what the map is on now
+                        return null;
+                    });
+                }
+                else if (plan != null)
+                {
+                    Tbm.Log.Out($"Worksite {ws.Name}: the plan was changed, the road is not recorded as built (journal #{ws.StripId})");
+                    plan = null;
                 }
 
                 ws.Registered = true;

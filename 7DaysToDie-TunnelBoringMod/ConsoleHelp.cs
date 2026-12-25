@@ -252,7 +252,7 @@ namespace TunnelBoringMod
                 Key = "worksite", Title = "Worksites (staked construction)",
                 Entries = new[]
                 {
-                    C("tbm worksite show [plan]", "Stake out a plan (the active runway plan if none)."),
+                    C("tbm worksite show [plan] [leg]", "Stake a road, runway or tunnel leg (the active plan's current leg if none)."),
                     C("tbm worksite hide", "Remove the boxes."),
                     C("tbm worksite status", "Read each section."),
                     C("tbm worksite section <metres>", "Section length, 20-300. Run show again to re-cut."),

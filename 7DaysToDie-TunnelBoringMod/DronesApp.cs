@@ -60,9 +60,12 @@ namespace TunnelBoringMod
             host.Press("btnDrTab0", () => tab = 0);
             host.Press("btnDrTab1", () => tab = 1);
             host.Press("btnDrTab2", () => tab = 2);
-            host.Press("btnWsStake", () => host.Say(Worksites.Show(ProjectRecords.ActivePlan)));
+            host.Press("btnWsStake", () => { host.Say(Worksites.StakePicked()); host.RefreshBindings(); });
+            host.Press("btnWsPrev", () => { Worksites.StepPick(-1); host.RefreshBindings(); });
+            host.Press("btnWsNext", () => { Worksites.StepPick(1); host.RefreshBindings(); });
             host.Press("btnWsHide", () => { Worksites.Hide(); host.Say("Worksite boxes removed."); });
             host.Press("btnWsStart", () => host.Say(Worksites.StartClear(host.Player, Worksites.PickSection, Mathf.Min(Worksites.PickDrones, Fleet.MaxDrones)) ?? "Clearing drones are out."));
+            host.Press("btnWsBase", () => { host.Say(Lumber.SetBaseNear(host.Player)); host.RefreshBindings(); });
             host.Press("btnWsStop", () => host.Say("Stopped " + Worksites.StopClear(0) + " worksite drone job(s)."));
             host.Press("btnLumBase", () => host.Say(Lumber.SetBaseNear(host.Player)));
             host.Press("btnLumStart", () => host.Say(Lumber.Start(host.Player, Lumber.Radius, Mathf.Min(Lumber.Drones, Fleet.MaxDrones)) ?? "Lumberjack drones are out."));
@@ -330,7 +333,7 @@ namespace TunnelBoringMod
             if (tab >= 1 && Time.unscaledTime >= lumAt)
             {
                 lumAt = Time.unscaledTime + 1f;
-                var ls = tab == 1 ? LumberText() : WorksiteText();
+                var ls = tab == 1 ? LumberText() : Worksites.PickText() + CrateText() + WorksiteText();
                 if (ls != lumSig)
                 {
                     lumSig = ls;
@@ -409,6 +412,12 @@ namespace TunnelBoringMod
                 case "tbmsitepage":
                     value = PageIs(2) ? "true" : "false";
                     return true;
+                case "tbmwsleg":
+                    value = Worksites.PickText();
+                    return true;
+                case "tbmwscrate":
+                    value = CrateText();
+                    return true;
                 case "tbmwsstat":
                     value = WorksiteText();
                     return true;
@@ -462,16 +471,28 @@ namespace TunnelBoringMod
             return tab == which && LaptopWindows.Open[i] && !LaptopWindows.Settings[i];
         }
 
+        /// <summary>The base crate on the Worksites tab: where it is and what the drones can take from it.</summary>
+        private static string CrateText()
+        {
+            if (!Lumber.HasBase)
+            {
+                return "No base crate. Stand by a storage crate and press SET BASE. Builders take shovels, augers and concrete mix from it.";
+            }
+
+            var at = Lumber.BaseCrate;
+            return "Base crate at " + at.x + ", " + at.y + ", " + at.z + ": " + Lumber.InBase("resourceConcreteMix") + " concrete mix, " + Lumber.InBase("ammoGasCan") + " gas cans, " + Lumber.InBase("resourceWood") + " wood\n" + Lumber.BaseTools();
+        }
+
         /// <summary>The Worksites tab: each section's stage, then the drones clearing them.</summary>
         private string WorksiteText()
         {
-            var s = new StringBuilder(Worksites.Status());
+            var s = new StringBuilder(Worksites.Status(true));
             foreach (var j in Fleet.Jobs())
             {
-                var lj = j as LumberJob;
-                if (lj != null && lj.Section != null && !lj.Finished && lj.Drone != null)
+                var sec = Worksites.SectionOf(j);
+                if (sec != null && !j.Finished && j.Drone != null)
                 {
-                    s.Append("\nDrone " + lj.Drone.entityId + " T" + DroneTools.Tier(lj.Drone) + " on section " + (lj.Section.Index + 1) + ": " + lj.Status);
+                    s.Append("\nDrone " + j.Drone.entityId + " T" + DroneTools.Tier(j.Drone) + " on section " + (sec.Index + 1) + ": " + j.Status);
                 }
             }
 

@@ -210,7 +210,7 @@ namespace TunnelBoringMod
                 return "every tool the drone may use is worn out and there is no repair kit";
             }
 
-            return tooHigh ? "the drone (tier " + tier + ") may not use the tool it holds (a chainsaw needs tier 3)" : "no axe or chainsaw in the drone's storage (tbm lumber arm)";
+            return tooHigh ? "the drone (tier " + tier + ") may not use the tool it holds (a chainsaw needs tier 3)" : "no axe or chainsaw in the drone's storage: put one in it or in the base crate";
         }
 
         /// <summary>Gas cans from the drone's storage and then the base crate into the saw's magazine, as the game's reload does (one can a round).</summary>
@@ -473,7 +473,7 @@ namespace TunnelBoringMod
             {
                 if (!Lumber.HasBase)
                 {
-                    Stop("the saw is out of fuel and no base crate is set (tbm lumber base)");
+                    Stop("the saw is out of fuel and no base crate is set (SET BASE in the Drones app)");
                     return;
                 }
 
@@ -487,7 +487,7 @@ namespace TunnelBoringMod
             {
                 if (!Lumber.HasBase)
                 {
-                    Stop("the drone is full and no base crate is set (tbm lumber base)");
+                    Stop("the drone is full and no base crate is set (SET BASE in the Drones app)");
                     return;
                 }
 

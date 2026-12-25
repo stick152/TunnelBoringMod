@@ -205,10 +205,11 @@ namespace TunnelBoringMod
                 }
 
                 string said;
+                var tunnel = resumeSite.Length > 7 && resumeSite[7].StartsWith(TunnelMark);
                 if (resumeSite.Length > 7)
                 {
                     var pts = new List<RoadPoint> { new RoadPoint(sx, 0, sz) };
-                    foreach (var vt in resumeSite[7].Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
+                    foreach (var vt in (tunnel ? resumeSite[7].Substring(TunnelMark.Length) : resumeSite[7]).Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
                     {
                         var xz = vt.Split(',');
                         float vx, vz;
@@ -219,7 +220,7 @@ namespace TunnelBoringMod
                     }
 
                     pts.Add(new RoadPoint(ex, 0, ez));
-                    said = ShowRoad(resumeSite[0], resumeSite[1], pts, w, resumeSite[7]);
+                    said = tunnel ? ShowTunnel(resumeSite[0], resumeSite[1], pts, resumeSite[7].Substring(TunnelMark.Length)) : ShowRoad(resumeSite[0], resumeSite[1], pts, w, resumeSite[7]);
                 }
                 else
                 {

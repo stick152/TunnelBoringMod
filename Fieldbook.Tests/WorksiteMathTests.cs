@@ -107,5 +107,16 @@ namespace Fieldbook.Tests
                 Assert.Equal(i, slices[i].Index);
             }
         }
+
+        [Fact]
+        public void APortalBoxIsCentredOnThePortalAlongTheTunnel()
+        {
+            float x0, z0, x1, z1;
+            WorksiteMath.PortalBox(100f, 50f, 100f, 250f, out x0, out z0, out x1, out z1);
+            Assert.Equal(100f, x0, 3);
+            Assert.Equal(38f, z0, 3);
+            Assert.Equal(100f, x1, 3);
+            Assert.Equal(62f, z1, 3);
+        }
     }
 }

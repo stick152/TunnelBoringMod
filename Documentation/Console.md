@@ -230,7 +230,7 @@ CAREFUL: tbm runway with no arguments BUILDS a runway in front of you. Host only
 
 | Command | What it does |
 |---|---|
-| `tbm worksite show [plan]` | Stake out a plan (the active runway plan if none). |
+| `tbm worksite show [plan] [leg]` | Stake a road, runway or tunnel leg (the active plan's current leg if none). |
 | `tbm worksite hide` | Remove the boxes. |
 | `tbm worksite status` | Read each section. |
 | `tbm worksite section <metres>` | Section length, 20-300. Run show again to re-cut. |

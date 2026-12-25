@@ -69,6 +69,23 @@ namespace TunnelBoringMod
             return list;
         }
 
+        /// <summary>The box cleared at a tunnel portal: how far it reaches in front of and behind the portal along the tunnel, and its width.</summary>
+        public const float PortalReach = 12f, PortalWidth = 14f;
+
+        /// <summary>The two ends of the middle line of a portal's box: centred on the portal (px, pz), lying along the way to the tunnel's next point (nx, nz).</summary>
+        public static void PortalBox(float px, float pz, float nx, float nz, out float x0, out float z0, out float x1, out float z1)
+        {
+            var dx = nx - px;
+            var dz = nz - pz;
+            var len = (float)Math.Sqrt(dx * dx + dz * dz);
+            var ux = len < 0.01f ? 0f : dx / len;
+            var uz = len < 0.01f ? 1f : dz / len;
+            x0 = px - ux * PortalReach;
+            z0 = pz - uz * PortalReach;
+            x1 = px + ux * PortalReach;
+            z1 = pz + uz * PortalReach;
+        }
+
         /// <summary>The slice an along position is in (a boundary belongs to the later slice, the very end to the last), or -1.</summary>
         public static int SliceAt(IList<Slice> slices, float along)
         {
