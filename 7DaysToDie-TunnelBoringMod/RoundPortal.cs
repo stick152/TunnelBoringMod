@@ -43,6 +43,38 @@ namespace TunnelBoringMod
         /// <summary>How many columns outside the bore the level floor reaches, d metres in front of the face: one more every 2 m on each side.</summary>
         internal static int Flare(int d) => d / 2;
 
+        private const int WallGap = 2; // columns of low ground the face wall carries straight across
+
+        /// <summary>
+        /// The face wall's outline. It has one level top, at the tallest ground under it (never lower than the headwall), and runs from
+        /// column -left to column right of the centre: out to the last column whose ground reaches the bank, past dips of up to WallGap.
+        /// rise(x) is the ground's height above the floor blocks in column x.
+        /// </summary>
+        internal static void Wall(Func<int, int> rise, int halfWidth, int rows, out int left, out int right, out int top)
+        {
+            left = Reach(rise, halfWidth, -1);
+            right = Reach(rise, halfWidth, 1);
+            top = rows;
+            for (var x = -left; x <= right; x++)
+            {
+                top = Math.Max(top, Math.Min(rise(x), MaxBank));
+            }
+        }
+
+        private static int Reach(Func<int, int> rise, int halfWidth, int side)
+        {
+            var last = 1; // the headwall's own column
+            for (var beyond = 2; beyond <= MaxBank && beyond - last <= WallGap + 1; beyond++)
+            {
+                if (rise(side * (halfWidth + beyond)) >= beyond)
+                {
+                    last = beyond;
+                }
+            }
+
+            return halfWidth + last;
+        }
+
         /// <summary>The solid cells round the mouth: one column outside each wall, the row over the ring, and the two corners outside the circle.</summary>
         internal static IEnumerable<KeyValuePair<int, int>> Headwall(int width, int rows)
         {
