@@ -432,6 +432,24 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>The rain that reaches a place: none under a roof. Leaves and grass overhead are no roof.</summary>
+        private static double RainOn(World world, Vector3i pos, int height = 1)
+        {
+            if (rain <= 0 || !(world.GetChunkFromWorldPos(pos) is Chunk chunk))
+            {
+                return rain;
+            }
+
+            int top = chunk.GetHeight(World.toBlockXZ(pos.x), World.toBlockXZ(pos.z));
+            if (top < pos.y + Math.Max(1, height))
+            {
+                return rain;
+            }
+
+            var over = world.GetBlock(new Vector3i(pos.x, top, pos.z)).Block;
+            return FireMath.FuelOf(over.GetBlockName()) == FireMath.Fuel.None ? 0 : rain;
+        }
+
         private static void Try(World world, EntityPlayerLocal player, Vector3i pos, string name, int height)
         {
             if (Alight.ContainsKey(pos))
@@ -446,9 +464,9 @@ namespace TunnelBoringMod
             }
 
             Weather(world);
-            if (Roll.NextDouble() >= FireMath.TorchChance(name, height) * (FireMath.IsTinder(name, height) ? 1 : FireMath.RainFactor(rain)))
+            if (Roll.NextDouble() >= FireMath.TorchChance(name, height) * (FireMath.IsTinder(name, height) ? 1 : FireMath.RainFactor(RainOn(world, pos, height))))
             {
-                if (rain > 0.1)
+                if (RainOn(world, pos, height) > 0.1)
                 {
                     GameManager.ShowTooltip(player, "Too wet to catch easily.");
                 }
@@ -545,7 +563,7 @@ namespace TunnelBoringMod
                     Douse(b);   // felled
                     Alight.Remove(b.Pos);
                 }
-                else if (Roll.NextDouble() < FireMath.DouseChance(b.Low, rain))
+                else if (Roll.NextDouble() < FireMath.DouseChance(b.Low, RainOn(world, b.Pos, b.Height)))
                 {
                     Douse(b, false);
                     Alight.Remove(b.Pos);
@@ -848,17 +866,34 @@ namespace TunnelBoringMod
             // Flames at the foot of a trunk do not get through the bark: it takes the radiated heat of something big.
             var touching = from.Low ? GrassTouch : HeatMath.Contact;
             var touch = !trunk && (tinder || distance <= from.Width) ? touching * Math.Min(1.5, favour) : 0;
-            var perKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour;
             if (trunk && from.Low)
             {
                 return;
             }
+
+            var passes = Passes(world, from, height * 0.5f, new Vector3(pos.x + 0.5f, pos.y + Math.Max(0.8f, height * 0.5f), pos.z + 0.5f));
+            if (passes <= 0)
+            {
+                return;
+            }
+
+            touch = passes > 0.5 ? touch : 0;
+            var perKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour * passes;
 
             from.Shares.Add(new Share
             {
                 Pos = pos, Fuel = fuel, Low = low, PerKw = perKw, Touch = touch,
                 Material = MaterialOf(world, pos, name, fuel, height), Damp = FireMath.Damp(name),
             });
+        }
+
+        /// <summary>What gets past walls and hills from a fire's flames, looked at from as near the wanted height as the flames come.</summary>
+        private static double Passes(World world, Burning from, double height, Vector3 to)
+        {
+            var low = from.Up + 0.5;
+            var high = Math.Max(low, (from.Low ? 1.5 : FireMath.Metres(from.Name, from.Height)) - 0.5);
+            var up = (float)Math.Max(low, Math.Min(high, Math.Max(0.8, height)));
+            return HeatShade.Through(world, new Vector3(from.Pos.x + 0.5f, from.Pos.y + up, from.Pos.z + 0.5f), to);
         }
 
         private const double GrassTouch = 40;       // kW/m2 from a burning tuft on its neighbour (assumed)
@@ -901,11 +936,17 @@ namespace TunnelBoringMod
                 var down = rise - from.Up;
                 var distance = Math.Sqrt(flat * flat + down * down) / stretch;
                 var favour = FireMath.WindFactor(windStrength, cosine) * FireMath.SlopeFactor(rise, flat);
+                var passes = Passes(world, from, rise + 0.5f, pos.ToVector3() + new Vector3(0.5f, 0.5f, 0.5f));
+                if (passes <= 0)
+                {
+                    continue;
+                }
+
                 from.Shares.Add(new Share
                 {
                     Pos = pos, Building = true, Material = material, Damp = 1,
-                    PerKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour,
-                    Touch = distance <= from.Width ? touching : 0,
+                    PerKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour * passes,
+                    Touch = distance <= from.Width && passes > 0.5 ? touching : 0,
                 });
             }
         }
@@ -929,7 +970,8 @@ namespace TunnelBoringMod
                     var away = at - middle;
                     var flat = Math.Sqrt(away.x * away.x + away.z * away.z);
                     var cosine = flat < 0.5 ? 0 : (away.x * wind.x + away.z * wind.y) / flat;
-                    flux += HeatMath.Flux(kw, away.magnitude) * FireMath.WindFactor(windStrength, cosine);
+                    var one = HeatMath.Flux(kw, away.magnitude) * FireMath.WindFactor(windStrength, cosine);
+                    flux += one < 0.1 ? one : one * HeatShade.Through(world, middle + new Vector3(0.5f, 0.5f, 0.5f), at + new Vector3(0.5f, 0.8f, 0.5f));
                 }
 
                 if (flux < HeatMath.LeastIgniting)
@@ -1036,13 +1078,13 @@ namespace TunnelBoringMod
                 }
             }
 
-            var wet = FireMath.RainFactor(rain);
             var full = new bool[3];   // trees, grass, bushes: counting what burns for every spot that is ready took longer than all the rest
             foreach (var entry in Gains)
             {
                 var gain = entry.Value;
                 var flux = Math.Min(HeatMath.MostFlux, gain.Radiant + gain.Touch);
-                var rate = Math.Max(HeatMath.Progress(gain.Material, flux, seconds), HeatMath.BodyProgress(gain.Material, gain.Body, seconds)) * gain.Damp * wet;
+                var rate = Math.Max(HeatMath.Progress(gain.Material, flux, seconds), HeatMath.BodyProgress(gain.Material, gain.Body, seconds)) * gain.Damp;
+                rate *= rate > 0 ? FireMath.RainFactor(RainOn(world, entry.Key)) : 0;
                 if (rate <= 0)
                 {
                     continue;

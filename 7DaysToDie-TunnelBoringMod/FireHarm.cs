@@ -8,7 +8,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// What a fire does to anything alive: the heat reaching each player, person and animal hurts by the burn-injury figures in
     /// <see cref="HeatMath"/>, sets them alight when strong enough, and makes the player feel hot to the game's temperature survival. Runs on the
-    /// host. Walls do not yet shade from it.
+    /// host. Walls, floors and hills shade from it (<see cref="HeatShade"/>).
     /// </summary>
     internal static class FireHarm
     {
@@ -44,12 +44,13 @@ namespace TunnelBoringMod
             Owed.Clear();
             felt = 0;
             FireBlasts.Clear();
+            HeatShade.Clear();
         }
 
         public static string Status(World world)
         {
             var player = world.GetPrimaryPlayer();
-            return $"Harm: {(player == null ? 0 : FluxAt(player.position + Vector3.up)):0.0} kW/m2 on you, {felt:0} degrees hotter; {hurt} hurts dealt, {died} killed. " + FireBlasts.Status();
+            return $"Harm: {(player == null ? 0 : FluxAt(world, player.position + Vector3.up)):0.0} kW/m2 on you, {felt:0} degrees hotter; {hurt} hurts dealt, {died} killed. " + FireBlasts.Status();
         }
 
         public static void Tick(World world)
@@ -67,7 +68,7 @@ namespace TunnelBoringMod
             FireBlasts.Step(world, Fires, Every);
 
             var player = world.GetPrimaryPlayer();
-            felt = player == null ? 0 : (float)HeatMath.FeltHeat(FluxAt(player.position + Vector3.up));
+            felt = player == null ? 0 : (float)HeatMath.FeltHeat(FluxAt(world, player.position + Vector3.up));
 
             var entities = world.Entities.list;
             for (var i = entities.Count - 1; i >= 0; i--)
@@ -79,7 +80,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                Burn(alive, FluxAt(alive.position + Vector3.up));
+                Burn(alive, FluxAt(world, alive.position + Vector3.up));
             }
         }
 
@@ -118,7 +119,14 @@ namespace TunnelBoringMod
             }
         }
 
-        private static double FluxAt(Vector3 at)
+        private static double FluxAt(World world, Vector3 at)
+        {
+            // Unshaded first: looking for walls is only worth it where the heat could matter.
+            var open = FluxAt(world, at, false);
+            return open < 0.3 ? open : FluxAt(world, at, true);
+        }
+
+        private static double FluxAt(World world, Vector3 at, bool walls)
         {
             double radiant = 0, touch = 0;
             foreach (var f in Fires)
@@ -129,13 +137,15 @@ namespace TunnelBoringMod
                 var above = at.y - f.Foot.y;
                 var off = above < f.From ? f.From - above : above > f.To ? above - f.To : 0;
                 var distance = Math.Sqrt(flat * flat + off * off);
-                if (distance <= f.Radius)
+                // From the flames' edge outward the whole fire counts; a person is not at its middle.
+                var one = HeatMath.Flux(f.Kw, Math.Max(distance, f.Radius + 1));
+                var passes = walls && (one >= 0.01 || distance <= f.Radius) ? HeatShade.From(world, f, at) : 1;
+                if (distance <= f.Radius && passes > 0.5)
                 {
                     touch = Math.Max(touch, f.Touch);
                 }
 
-                // From the flames' edge outward the whole fire counts; a person is not at its middle.
-                radiant += HeatMath.Flux(f.Kw, Math.Max(distance, f.Radius + 1));
+                radiant += one * passes;
             }
 
             return Math.Min(HeatMath.MostFlux, radiant + touch);

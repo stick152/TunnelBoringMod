@@ -65,7 +65,7 @@ namespace TunnelBoringMod
                 }
 
                 var pressurised = bv.Block.GetBlockName().StartsWith("tankPropane", StringComparison.Ordinal);
-                var flux = FluxOn(BuildingFire.Cells(world, pos, bv), fires, pressurised);
+                var flux = FluxOn(world, BuildingFire.Cells(world, pos, bv), fires, pressurised);
                 hottest = Math.Max(hottest, flux);
 
                 var real = HeatMath.SecondsToFail(flux, pressurised ? 12 : 0.2, pressurised);   // volumes assumed
@@ -98,7 +98,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Radiant heat at its middle, plus flames from whatever is burning against any of its cells.</summary>
-        private static double FluxOn(List<Vector3i> cells, List<FireHarm.Source> fires, bool pressurised)
+        private static double FluxOn(World world, List<Vector3i> cells, List<FireHarm.Source> fires, bool pressurised)
         {
             var middle = cells.Aggregate(Vector3.zero, (sum, c) => sum + c.ToVector3()) / cells.Count + new Vector3(0.5f, 0.5f, 0.5f);
             double radiant = 0, touching = 0;
@@ -110,7 +110,8 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                radiant += HeatMath.Flux(f.Kw, Math.Max(away, f.Radius + 1));
+                var one = HeatMath.Flux(f.Kw, Math.Max(away, f.Radius + 1));
+                radiant += one < 0.1 ? one : one * HeatShade.From(world, f, middle, cells);
                 if (away <= Reach / 2 && cells.Any(c => Distance(c.ToVector3() + new Vector3(0.5f, 0.5f, 0.5f), f) <= f.Radius + 0.7))
                 {
                     touching += f.Kw;

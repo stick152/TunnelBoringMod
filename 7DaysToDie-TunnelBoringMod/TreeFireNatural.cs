@@ -190,7 +190,7 @@ namespace TunnelBoringMod
 
             var head = new Vector3(target.x + 0.5f, top, target.z + 0.5f);
             Bolt(head);
-            EnvironmentAudioManager.Instance?.TriggerThunder(head);
+            Thunder.Clap(head, world.GetPrimaryPlayer());
 
             var lit = false;
             var chance = surely ? 1 : StrikeLights * (tree && fuel == FireMath.Fuel.DeadWood ? 2 : 1);

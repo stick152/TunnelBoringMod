@@ -40,6 +40,8 @@ namespace TunnelBoringMod
         private static readonly System.Random Roll = new System.Random();
         private static float wait, passedAt;
         private static int burnedThrough, charred, wrecked;
+        private static int burntOut, rainedOut;      // how blocks stopped burning, since the fire began
+        private static float rainSaid;
 
         public static void Clear()
         {
@@ -50,7 +52,7 @@ namespace TunnelBoringMod
 
             Alight.Clear();
             Warming.Clear();
-            burnedThrough = charred = wrecked = 0;
+            burnedThrough = charred = wrecked = burntOut = rainedOut = 0;
         }
 
         public static bool Any => Alight.Count > 0;
@@ -98,7 +100,12 @@ namespace TunnelBoringMod
                 }
 
                 var at = pos.ToVector3();
-                var flux = hot.Sum(h => HeatMath.Flux(h.Kw, Vector3.Distance(h.Middle, at)));
+                var middle = at + new Vector3(0.5f, 0.8f, 0.5f);
+                var flux = hot.Sum(h =>
+                {
+                    var one = HeatMath.Flux(h.Kw, Vector3.Distance(h.Middle, at));
+                    return one < 0.1 ? one : one * HeatShade.Through(world, h.Middle + new Vector3(0.5f, 0.5f, 0.5f), middle);
+                });
                 if (flux >= HeatMath.LeastIgniting)
                 {
                     Gains.TryGetValue(pos, out var gain);
@@ -201,6 +208,11 @@ namespace TunnelBoringMod
                 var curve = b.Curve;
                 into.Add(new FireHarm.Source(b.Pos.ToVector3() + new Vector3(0.5f, 0f, 0.5f), 0, 2f, b.Peak * curve, 1f, curve * HeatMath.Contact));
             }
+        }
+
+        public static bool IsAlight(Vector3i pos)
+        {
+            return Alight.ContainsKey(pos);
         }
 
         public static string Status()
@@ -408,8 +420,14 @@ namespace TunnelBoringMod
                 var clock = FirePerf.Start();
                 var changes = new List<BlockChangeInfo>();
                 var chars = new List<Vector3i>();
+                var before = Alight.Count;
                 BurnDown(world, changes, chars);
                 Warm(world, passed);
+                if (before > 0 && Alight.Count == 0)
+                {
+                    Tbm.Log.Out($"Fire: no building block is burning now: {burntOut} burnt out, {rainedOut} put out by rain");
+                    burntOut = rainedOut = 0;
+                }
                 if (changes.Count > 0)
                 {
                     GameManager.Instance.SetBlocksRPC(changes);
@@ -459,6 +477,7 @@ namespace TunnelBoringMod
                 {
                     Douse(b, false);
                     Alight.Remove(b.Pos);
+                    rainedOut++;
                     continue;
                 }
 
@@ -475,7 +494,16 @@ namespace TunnelBoringMod
 
                 Douse(b, false);
                 Alight.Remove(b.Pos);
+                burntOut++;
                 Finish(world, b, bv, changes, chars);
+            }
+
+            // So that "did the rain put it out?" can be answered from the log.
+            if (rain > 0.5 && Alight.Count > 0 && Time.time - rainSaid > 15f)
+            {
+                rainSaid = Time.time;
+                var open = Alight.Keys.Count(p => world.GetChunkFromWorldPos(p) is Chunk c && p.y >= c.GetHeight(World.toBlockXZ(p.x), World.toBlockXZ(p.z)));
+                Tbm.Log.Out($"Fire: rain {rain * 100:0}%: {open} of {Alight.Count} burning building blocks are open to the sky; {rainedOut} put out by rain, {burntOut} burnt out");
             }
         }
 
