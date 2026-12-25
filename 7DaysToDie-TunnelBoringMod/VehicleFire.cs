@@ -123,6 +123,33 @@ namespace TunnelBoringMod
             return new Vector3(middle.x, at.y, middle.z);
         }
 
+        /// <summary>A tank, barrel or pump the game can blow up, or any parked vehicle: locked police cars have no such feature.</summary>
+        public static bool CanGoUp(World world, TileEntity entity)
+        {
+            return entity is TileEntityComposite c
+                && (c.GetFeature<TEFeatureExplodable>() != null || VehicleFireMath.IsVehicle(world.GetBlock(c.ToWorldPos()).Block.GetBlockName()));
+        }
+
+        /// <summary>The game's own blast; a locked police car has only the settings for it on its block, not the feature.</summary>
+        private static void Blast(World world, Vector3i pos, BlockValue bv)
+        {
+            var feature = (world.GetTileEntity(pos) as TileEntityComposite)?.GetFeature<TEFeatureExplodable>();
+            if (feature != null)
+            {
+                feature.Explode(pos, bv);
+                return;
+            }
+
+            if (!bv.Block.Properties.Classes.ContainsKey("Explosion"))
+            {
+                return;
+            }
+
+            var model = world.ChunkCache.GetBlockEntity(pos)?.transform;
+            GameManager.Instance.ExplosionServer(model ? model.position + Origin.position : pos.ToVector3(), pos,
+                model ? model.rotation : Quaternion.identity, new ExplosionData(bv.Block.Properties), -1, 0.1f, false);
+        }
+
         /// <summary>Test aid: lights the nearest parked vehicle.</summary>
         public static string LightNear(World world, Vector3i at, string how)
         {
@@ -134,7 +161,7 @@ namespace TunnelBoringMod
                     if (world.GetChunkSync(World.toChunkXZ(at.x) + x, World.toChunkXZ(at.z) + z) is Chunk chunk)
                     {
                         found.AddRange(chunk.GetTileEntities().list
-                            .Where(e => e is TileEntityComposite c && c.GetFeature<TEFeatureExplodable>() != null)
+                            .Where(e => CanGoUp(world, e))
                             .Select(e => e.ToWorldPos()));
                     }
                 }
@@ -253,7 +280,7 @@ namespace TunnelBoringMod
                     {
                         blown++;
                         Tbm.Log.Out($"Fire: {b.Name} blows up");
-                        (world.GetTileEntity(b.Pos) as TileEntityComposite)?.GetFeature<TEFeatureExplodable>()?.Explode(b.Pos, bv);
+                        Blast(world, b.Pos, bv);
                         Wreck(world, b, bv);     // what is left burns on
                         continue;
                     }

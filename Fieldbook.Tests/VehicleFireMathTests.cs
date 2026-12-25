@@ -18,6 +18,12 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void A_cardboard_box_is_not_a_car()
+        {
+            Assert.False(VehicleFireMath.IsVehicle("cntCardboardBox"));
+        }
+
+        [Fact]
         public void Tanks_and_barrels_are_not_vehicles()
         {
             Assert.False(VehicleFireMath.IsVehicle("tankPropane"));

@@ -10,7 +10,7 @@ namespace TunnelBoringMod
 
         private static readonly string[] Vehicles =
         {
-            "cntCar", "cntSedan", "cntFrontCrumpledSedan", "cntMinivan", "cntSUV", "cntPickupTruck", "cntSemiTruck", "cntPoliceCar", "cntBus",
+            "cntCar0", "cntSedan", "cntFrontCrumpledSedan", "cntMinivan", "cntSUV", "cntPickupTruck", "cntSemiTruck", "cntPoliceCar", "cntBus",
             "cntAmbulance", "cntFireTruck", "cntServiceTruck", "cntBoxTruck", "cntArmyTruck", "cntFarmTruck", "tractor", "excavator", "backhoe", "forklift",
         };
 

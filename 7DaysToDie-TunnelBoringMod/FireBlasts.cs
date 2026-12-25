@@ -50,7 +50,7 @@ namespace TunnelBoringMod
 
             // Listed first: a blast changes the chunk's tile entities.
             var tanks = chunks.SelectMany(c => c.GetTileEntities().list)
-                .Where(e => e is TileEntityComposite c && c.GetFeature<TEFeatureExplodable>() != null)
+                .Where(e => VehicleFire.CanGoUp(world, e))
                 .Select(e => e.ToWorldPos()).ToList();
 
             hottest = 0;
