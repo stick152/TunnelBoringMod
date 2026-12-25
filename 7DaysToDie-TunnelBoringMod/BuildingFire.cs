@@ -200,6 +200,12 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>How far a block is toward lighting, 1 being there.</summary>
+        public static double Warmth(World world, Vector3i pos)
+        {
+            return At(world, ref pos, out _) != BuildingFireMath.Fuel.None && Warming.TryGetValue(pos, out var warm) ? warm.Heat : 0;
+        }
+
         /// <summary>Everything burning here, for what it does to anything alive.</summary>
         internal static void Sources(List<FireHarm.Source> into)
         {
@@ -633,6 +639,10 @@ namespace TunnelBoringMod
                 if (fuel != BuildingFireMath.Fuel.None)
                 {
                     Take(world, pos, HeatMath.Progress(MaterialOf(fuel, bv.Block.GetBlockName()), Math.Min(HeatMath.MostFlux, gain.Value), seconds));
+                    if (YardPlant(bv.Block.GetBlockName()))
+                    {
+                        PreSmoke.Report(pos.ToVector3() + new Vector3(0.5f, 0.8f, 0.5f), Warmth(world, pos), 0.8f);   // radiated, not touched
+                    }
                 }
             }
         }

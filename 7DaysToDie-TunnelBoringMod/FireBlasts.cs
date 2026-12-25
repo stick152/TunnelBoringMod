@@ -6,8 +6,8 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Things that blow up when shot (LP gas tanks, gas pumps, fuel barrels, parked vehicles) also blow up when a fire heats them long
-    /// enough. The blast is the game's own: the block is destroyed the way a bullet destroys it. Failure times in <see cref="HeatMath"/>,
+    /// Things that blow up when shot (LP gas tanks, gas pumps, fuel barrels) also blow up when a fire heats them long
+    /// enough. Parked vehicles catch fire instead: <see cref="VehicleFire"/>. The blast is the game's own: the block is destroyed the way a bullet destroys it. Failure times in <see cref="HeatMath"/>,
     /// run on the game's clock like the burning. Runs on the host; not saved. Driven vehicles are entities and are not covered.
     /// </summary>
     internal static class FireBlasts
@@ -27,7 +27,7 @@ namespace TunnelBoringMod
 
         public static string Status()
         {
-            return $"Blasts: {blown} blown, {Heating.Count} heating, {hottest:0} kW/m2 on the hottest tank or vehicle.";
+            return $"Blasts: {blown} blown, {Heating.Count} heating, {hottest:0} kW/m2 on the hottest tank or vehicle. " + VehicleFire.Status();
         }
 
         public static void Step(World world, List<FireHarm.Source> fires, float seconds)
@@ -68,6 +68,12 @@ namespace TunnelBoringMod
                 var flux = FluxOn(world, BuildingFire.Cells(world, pos, bv), fires, pressurised);
                 hottest = Math.Max(hottest, flux);
 
+                if (VehicleFireMath.IsVehicle(bv.Block.GetBlockName()))
+                {
+                    VehicleFire.Heat(world, pos, bv, flux, seconds);
+                    continue;
+                }
+
                 var real = HeatMath.SecondsToFail(flux, pressurised ? 12 : 0.2, pressurised);   // volumes assumed
                 Heating.TryGetValue(pos, out var heat);
                 if (double.IsPositiveInfinity(real))
@@ -87,6 +93,11 @@ namespace TunnelBoringMod
                 else if (heat >= 0.02)
                 {
                     Heating[pos] = heat;
+                    if (!double.IsPositiveInfinity(real))
+                    {
+                        PreSmoke.Report(pos.ToVector3() + new Vector3(0.5f, 1.2f, 0.5f), heat, 0.8f);
+                    }
+
                     seen.Add(pos);
                 }
             }

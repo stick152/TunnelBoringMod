@@ -139,6 +139,19 @@ namespace TunnelBoringMod
                 return t;
             }
 
+            /// <summary>A lone puff of smoke emitter at a spot in the world, for what has not caught yet.</summary>
+            public static ParticleSystem Wisp(Transform parent, Vector3 at)
+            {
+                if (!Ready())
+                {
+                    return null;
+                }
+
+                var system = System(parent, "tbmPreSmoke", smoke, 60, false, -1f);
+                system.transform.position = at - Origin.position;
+                return system;
+            }
+
             private static ParticleSystem System(Transform parent, string name, Look look, int most, bool grows, float order)
             {
                 var go = new GameObject(name);

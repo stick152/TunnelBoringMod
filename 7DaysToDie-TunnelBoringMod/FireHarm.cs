@@ -65,6 +65,7 @@ namespace TunnelBoringMod
             Fires.Clear();
             TreeFire.Sources(Fires);
             BuildingFire.Sources(Fires);
+            VehicleFire.AddSources(Fires);
             FireBlasts.Step(world, Fires, Every);
 
             var player = world.GetPrimaryPlayer();

@@ -133,6 +133,8 @@ namespace TunnelBoringMod
             Smoulders.Clear();
             FireHarm.Clear();
             BuildingFire.Clear();
+            VehicleFire.Clear();
+            PreSmoke.Clear();
             BurningBodies.Clear();
             ClearNatural();
             caught = burntOut = piles = beaten = 0;
@@ -484,6 +486,8 @@ namespace TunnelBoringMod
         {
             FirePerf.Frame(Time.unscaledDeltaTime);
             BuildingFire.Tick();
+            VehicleFire.Tick();
+            PreSmoke.Tick(new Vector3(wind.x, 0, wind.y) * (float)windStrength);
             var world = GameManager.Instance.World;
             if (world == null || world.IsRemote())
             {
@@ -492,7 +496,7 @@ namespace TunnelBoringMod
 
             var bodies = BurningBodies.Where(world);
             Elements(world);
-            if (Campfires.Count == 0 && Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway)
+            if (Campfires.Count == 0 && Alight.Count == 0 && !BuildingFire.Any && !VehicleFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway)
             {
                 passedAt = Time.time;
                 FireHarm.Clear();
@@ -599,7 +603,7 @@ namespace TunnelBoringMod
             FirePerf.Stop("spread pass", clock);
             if (!FirePerf.Frozen)
             {
-                if (BuildingFire.Any)
+                if (BuildingFire.Any || VehicleFire.Any)
                 {
                     clock = FirePerf.Start();
                     Radiate(world);
@@ -955,6 +959,7 @@ namespace TunnelBoringMod
         private static void Radiate(World world)
         {
             var hot = BuildingFire.Hot();
+            VehicleFire.AddHot(hot);
             var range = (int)Math.Min(20, Math.Ceiling(hot.Sum(h => HeatMath.Range(h.Kw, HeatMath.LeastIgniting))));
             foreach (var column in BuildingFire.Around(hot, range))
             {
@@ -1083,6 +1088,7 @@ namespace TunnelBoringMod
             {
                 var gain = entry.Value;
                 var flux = Math.Min(HeatMath.MostFlux, gain.Radiant + gain.Touch);
+                var radiated = gain.Radiant > gain.Touch && gain.Body <= 0 && !gain.Hearth;
                 var rate = Math.Max(HeatMath.Progress(gain.Material, flux, seconds), HeatMath.BodyProgress(gain.Material, gain.Body, seconds)) * gain.Damp;
                 rate *= rate > 0 ? FireMath.RainFactor(RainOn(world, entry.Key)) : 0;
                 if (rate <= 0)
@@ -1095,6 +1101,11 @@ namespace TunnelBoringMod
                     if (BuildingFire.Take(world, entry.Key, rate) && (gain.Body > 0 || gain.Hearth))
                     {
                         Tbm.Log.Out($"Fire: lit by {(gain.Body > 0 ? "a burning body" : "a campfire")}, a building block at {entry.Key.x}, {entry.Key.y}, {entry.Key.z}");
+                    }
+
+                    else if (radiated)
+                    {
+                        PreSmoke.Report(entry.Key.ToVector3() + new Vector3(0.5f, 0.8f, 0.5f), BuildingFire.Warmth(world, entry.Key), 0.6f);
                     }
 
                     continue;
@@ -1123,6 +1134,11 @@ namespace TunnelBoringMod
                     }
 
                     Warming[entry.Key] = warm;
+                    if (radiated)
+                    {
+                        var tall = gain.Low ? 1 : Tall(world, entry.Key);
+                        PreSmoke.Report(entry.Key.ToVector3() + new Vector3(0.5f, Mathf.Clamp(tall * 0.35f, 0.3f, 4f), 0.5f), warm.Heat / warm.Needs, Mathf.Clamp(tall * 0.12f, 0.3f, 1.8f));
+                    }
                 }
             }
         }
@@ -1405,6 +1421,8 @@ namespace TunnelBoringMod
 
                     return "Nothing within 20 blocks that can be lit.";
                 }
+                case "car":
+                    return VehicleFire.LightNear(world, at, value);
                 case "row":
                     return Row(world, at, value);
                 case "check":
@@ -1476,7 +1494,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + " " + NaturalStatus();
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + $" {PreSmoke.Count} spots smoking." + " " + NaturalStatus();
             }
         }
 

@@ -74,6 +74,9 @@ namespace TunnelBoringMod
         public static readonly Material Timber = new Material(12, 100, true);
         public static readonly Material Reinforced = new Material(15, 150, true);
 
+        // A parked car: tyres and plastics catch at about 10-20 kW/m2; the dose is assumed (some 12 s in flames, 75 s at 20 kW/m2).
+        public static readonly Material Vehicle = new Material(12, 600);
+
         /// <summary>Seconds at this steady flux before it lights; never, at or below its critical flux.</summary>
         public static double SecondsToLight(Material m, double flux)
         {
