@@ -6,7 +6,7 @@ namespace TunnelBoringMod
     /// <summary>The game-free rules of a fire in a building: which blocks burn, how they pass it on and what is left.</summary>
     public static class BuildingFireMath
     {
-        public enum Fuel { None, Soft, Wood, Tough, Appliance }
+        public enum Fuel { None, Soft, Wood, Tough, Appliance, Burnt }
 
         public const int MaxBurning = 400;
 
@@ -15,11 +15,16 @@ namespace TunnelBoringMod
         private static readonly string[] Tough = { "MwoodReinforced", "Mplastics", "MFuelBarrelPolymer" };
         private static readonly string[] Appliances = { "Fridge", "Stove", "Oven", "WashingMachine", "Washer", "Dryer", "Dishwasher", "Microwave" };
 
-        /// <summary>What a block is to a fire, from its material and name. Trees and terrain are left to the forest fire; what is burnt stays burnt.</summary>
+        /// <summary>What a block is to a fire, from its material and name. Trees and terrain are left to the forest fire. The game's burnt wood still burns; other burnt things do not.</summary>
         public static Fuel Of(string material, string name)
         {
             material = material ?? "";
             name = name ?? "";
+            if (name.StartsWith("burntWood", StringComparison.Ordinal))
+            {
+                return Fuel.Burnt;
+            }
+
             if (name.StartsWith("tree", StringComparison.Ordinal) || name.StartsWith("tbmSown", StringComparison.Ordinal) || name.StartsWith("terr", StringComparison.Ordinal)
                 || name.StartsWith("emberPile", StringComparison.Ordinal) || name.IndexOf("burnt", StringComparison.OrdinalIgnoreCase) >= 0)
             {
@@ -37,13 +42,13 @@ namespace TunnelBoringMod
         /// <summary>The chance one torch blow sets it alight. Reinforced wood, plastics and appliances never take from a torch.</summary>
         public static double TorchChance(Fuel fuel)
         {
-            return fuel == Fuel.Soft ? 0.9 : fuel == Fuel.Wood ? 0.2 : 0;
+            return fuel == Fuel.Soft ? 0.9 : fuel == Fuel.Burnt ? 0.5 : fuel == Fuel.Wood ? 0.2 : 0;
         }
 
         /// <summary>Real minutes one block of it burns (assumed); the game's clock shortens them.</summary>
         public static double BurnMinutes(Fuel fuel)
         {
-            return fuel == Fuel.Soft ? 10 : fuel == Fuel.Wood ? 20 : fuel == Fuel.Tough ? 28 : 0;
+            return fuel == Fuel.Soft ? 10 : fuel == Fuel.Wood ? 20 : fuel == Fuel.Tough ? 28 : fuel == Fuel.Burnt ? 12 : 0;     // charred: less left of it
         }
 
         /// <summary>The share that goes down (assumed).</summary>
@@ -103,6 +108,12 @@ namespace TunnelBoringMod
         public static bool StaysStanding(double own)
         {
             return own < 0.1;
+        }
+
+        /// <summary>The chance a block that burns away leaves a pile of embers to fall (assumed): cloth leaves little.</summary>
+        public static double EmberChance(Fuel fuel)
+        {
+            return fuel == Fuel.Soft ? 0.08 : fuel == Fuel.Wood || fuel == Fuel.Tough || fuel == Fuel.Burnt ? 0.2 : 0;
         }
     }
 }

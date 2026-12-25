@@ -121,6 +121,7 @@ namespace TunnelBoringMod
                         if (torch != null)
                         {
                             torch.Flames = 0.45f;
+                            torch.Glow = 0.6f;
                             torch.Loudness = 0.2f;
                             torch.Sound(wreck.Heaps.Count < 2, 0.5f);
                         }
@@ -162,7 +163,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The grass, bushes and saplings right round a burning heap.</summary>
-        private static void CatchRound(World world, Vector3i heap)
+        internal static void CatchRound(World world, Vector3i heap)
         {
             for (var x = -2; x <= 2; x++)
             {

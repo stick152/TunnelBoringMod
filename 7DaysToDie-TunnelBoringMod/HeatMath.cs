@@ -73,6 +73,7 @@ namespace TunnelBoringMod
         public static readonly Material Cloth = new Material(10, 200, brush: 1);
         public static readonly Material Timber = new Material(12, 100, true);
         public static readonly Material Reinforced = new Material(15, 150, true);
+        public static readonly Material CharredWood = new Material(10, 60, true);  // dry and already scorched: takes sooner than sound timber
 
         // A parked car: tyres and plastics catch at about 10-20 kW/m2; the dose is assumed (some 12 s in flames, 75 s at 20 kW/m2).
         public static readonly Material Vehicle = new Material(12, 600);

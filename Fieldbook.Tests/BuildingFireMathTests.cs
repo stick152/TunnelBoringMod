@@ -12,7 +12,7 @@ public class BuildingFireMathTests
     [InlineData("Mmetal_weak", "cntStoveOldVer1Closed", Fuel.Appliance)]
     [InlineData("Mmetal", "cntRetroFridgeVer1Closed", Fuel.Appliance)]
     [InlineData("Mconcrete_shapes", "concreteShapes:cube", Fuel.None)]
-    [InlineData("Mwood_regular", "burntWoodBlock1", Fuel.None)]
+    [InlineData("Mwood_regular", "burntWoodBlock1", Fuel.Burnt)]
     [InlineData("MtreeWoodSmall", "treeDeadTree01", Fuel.None)]
     [InlineData("Mwood_regular", "terrDestroyedWoodDebris", Fuel.None)]
     public void WhatBurns(string material, string name, Fuel fuel)
@@ -103,5 +103,13 @@ public class BuildingFireMathTests
         Assert.Equal("burntWoodBlock6", BuildingFireMath.BurntVariant("woodShapes:cube", 0.999));
         Assert.Equal("burntWoodWedge7", BuildingFireMath.BurntVariant("woodShapes:wedge60", 0.5));
         Assert.Null(BuildingFireMath.BurntVariant("woodShapes:plate", 0.5));
+    }
+
+    [Fact]
+    public void BurntWoodCatchesSoonerThanSoundWood()
+    {
+        Assert.True(BuildingFireMath.TorchChance(Fuel.Burnt) > BuildingFireMath.TorchChance(Fuel.Wood));
+        Assert.True(HeatMath.SecondsToLight(HeatMath.CharredWood, 20) < HeatMath.SecondsToLight(HeatMath.Timber, 20));
+        Assert.True(BuildingFireMath.BurnMinutes(Fuel.Burnt) < BuildingFireMath.BurnMinutes(Fuel.Wood));
     }
 }

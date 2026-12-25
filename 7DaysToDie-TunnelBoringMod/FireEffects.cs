@@ -104,6 +104,7 @@ namespace TunnelBoringMod
             private float roarWanted, snapWanted;
             public float Flames = 1f;               // how big and tall they are and how many; a tree is 1
             public float Loudness = 1f;             // of the crackle and the whoosh; a tree is 1, a block of a building much less
+            public float Glow = 1f;                 // how strongly it lights what is round it
             private float metres, radius, crownFrom, crownTo;
             private bool conical;
             private float flameDue, smokeDue, emberDue, flicker;
@@ -130,7 +131,7 @@ namespace TunnelBoringMod
                 t.light = lamp.AddComponent<Light>();
                 t.light.type = LightType.Point;
                 t.light.color = new Color(1f, 0.55f, 0.18f);
-                t.light.range = 14f + metres * 0.6f;
+                t.light.range = 12f + metres * 0.5f;
                 t.light.shadows = LightShadows.None;
 
                 t.speaker = new GameObject("sound");
@@ -326,7 +327,8 @@ namespace TunnelBoringMod
 
                 light.enabled = withLight;
                 flicker += dt * 9f;
-                light.intensity = (1.6f + Mathf.PerlinNoise(flicker, 0f) * 1.6f) * strength * storm * (big ? 1.5f : 1f);
+                // Many of these overlap: much brighter and the ground round a fire washes out.
+                light.intensity = (1.1f + Mathf.PerlinNoise(flicker, 0f) * 1.1f) * Glow * strength * storm * (big ? 1.3f : 1f);
             }
 
             /// <summary>A shower of burning pieces flung out from this height, arcing down.</summary>

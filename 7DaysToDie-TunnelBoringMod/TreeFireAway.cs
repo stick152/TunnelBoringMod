@@ -237,6 +237,10 @@ namespace TunnelBoringMod
                     {
                         BuildingFire.Load(pos, line);
                     }
+                    else if (f[0] == "P" || f[0] == "C")
+                    {
+                        BuildingFire.LoadEmbers(pos, f);
+                    }
                     else if (f[0] == "V" || f[0] == "X")
                     {
                         VehicleFire.Load(pos, line);

@@ -191,6 +191,12 @@ namespace TunnelBoringMod
 
         /// <summary>Sets the tree or plant at a spot alight. False when it cannot burn, already is, sits on protected ground or the fire is at its cap
         /// (which holds back spreading only: a torch in the hand always may).</summary>
+        /// <summary>Embers on a plant.</summary>
+        internal static void Ignite(World world, Vector3i pos)
+        {
+            Light(world, pos);
+        }
+
         private static bool Light(World world, Vector3i pos, bool byHand = false)
         {
             if (world.GetChunkFromWorldPos(pos) == null)
