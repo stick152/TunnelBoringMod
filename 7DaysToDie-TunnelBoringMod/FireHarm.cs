@@ -43,12 +43,13 @@ namespace TunnelBoringMod
             Fires.Clear();
             Owed.Clear();
             felt = 0;
+            FireBlasts.Clear();
         }
 
         public static string Status(World world)
         {
             var player = world.GetPrimaryPlayer();
-            return $"Harm: {(player == null ? 0 : FluxAt(player.position + Vector3.up)):0.0} kW/m2 on you, {felt:0} degrees hotter; {hurt} hurts dealt, {died} killed.";
+            return $"Harm: {(player == null ? 0 : FluxAt(player.position + Vector3.up)):0.0} kW/m2 on you, {felt:0} degrees hotter; {hurt} hurts dealt, {died} killed. " + FireBlasts.Status();
         }
 
         public static void Tick(World world)
@@ -63,6 +64,7 @@ namespace TunnelBoringMod
             Fires.Clear();
             TreeFire.Sources(Fires);
             BuildingFire.Sources(Fires);
+            FireBlasts.Step(world, Fires, Every);
 
             var player = world.GetPrimaryPlayer();
             felt = player == null ? 0 : (float)HeatMath.FeltHeat(FluxAt(player.position + Vector3.up));

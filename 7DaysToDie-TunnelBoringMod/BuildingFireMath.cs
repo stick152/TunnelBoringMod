@@ -48,22 +48,45 @@ namespace TunnelBoringMod
 
         /// <summary>
         /// The share of flame contact's flux that reaches a block this far off (blocks east, up, north). Flames climb, so up is fastest and down slowest. Across a gap of
-        /// air they still lick up to three blocks, or one sideways. Zero for anything further.
+        /// air they still lick up to three blocks, or one sideways. Zero for anything further. A thin thing (fence, pole) passes
+        /// it down as strongly as sideways: its burning pieces drop onto what is below.
         /// </summary>
-        public static double Heat(int x, int y, int z)
+        public static double Heat(int x, int y, int z, bool thin = false)
         {
             var side = Math.Abs(x) + Math.Abs(z);
             if (side == 0)
             {
-                return y == 1 ? 1 : y == 2 ? 0.35 : y == 3 ? 0.2 : y == -1 ? 0.15 : 0;
+                return y == 1 ? 1 : y == 2 ? 0.35 : y == 3 ? 0.2 : y == -1 ? thin ? 0.6 : 0.15 : 0;
             }
 
             if (y == 0)
             {
-                return side == 1 ? 0.5 : side == 2 && (x == 0 || z == 0) ? 0.15 : 0;
+                return side == 1 ? 0.6 : side == 2 && (x == 0 || z == 0) ? 0.15 : 0;
             }
 
             return side == 1 && y == 1 ? 0.2 : 0;
+        }
+
+        /// <summary>
+        /// The game's burnt model for a wooden building shape, or null for a shape it has none for. The pairs are the ones the game's own
+        /// burnt blocks upgrade back to.
+        /// </summary>
+        public static string BurntVariant(string name, double roll)
+        {
+            if (name.EndsWith("Shapes:cube", StringComparison.Ordinal))
+            {
+                return "burntWoodBlock" + (1 + Math.Min(5, (int)(roll * 6)));
+            }
+
+            return name.EndsWith("Shapes:wedge60", StringComparison.Ordinal) ? "burntWoodWedge7" : null;
+        }
+
+        private static readonly string[] Thin = { "fence", "pole", "post", "rail", "ladder" };
+
+        /// <summary>Fences, poles and rails: too little wood to be left standing once it has burnt.</summary>
+        public static bool BurnsAway(string name)
+        {
+            return Thin.Any(t => name.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         /// <summary>Whether a burnt-out wall or floor stays, charred, from a number 0 to 1 of its own. The rest burns through.</summary>

@@ -25,12 +25,13 @@ namespace TunnelBoringMod
             public List<Vector3i> Cells;            // all the cells of a block that covers several
             public FireEffects.Torch Torch;
             public bool Smokes, Lit;
+            public bool Turned, Swapped;            // gone over to its burnt look; and to one of the game's burnt blocks
         }
 
         private const int MaxFlames = 60;
         private const int MaxSmoke = 8;
         private const int MaxLights = 6;
-        private const int MaxSounds = 5;
+        private const int MaxSounds = 3;
         private const float SeenFrom = 120f;
 
         private static readonly Dictionary<Vector3i, Burning> Alight = new Dictionary<Vector3i, Burning>();
@@ -227,7 +228,8 @@ namespace TunnelBoringMod
                 bv = world.GetBlock(pos);
             }
 
-            if (bv.isair || bv.Block.shape.IsTerrain())
+            // The game's burnt wood has had its fire.
+            if (bv.isair || bv.Block.shape.IsTerrain() || bv.Block.GetBlockName().StartsWith("burntWood", StringComparison.Ordinal))
             {
                 return BuildingFireMath.Fuel.None;
             }
@@ -236,7 +238,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>With the trader setting protecting, fire keeps off trader areas, land claims and what players have put down.</summary>
-        private static bool Protected(World world, Vector3i pos, BlockValue bv)
+        internal static bool Protected(World world, Vector3i pos, BlockValue bv)
         {
             if (ForestRecovery.Kept(world, pos, 0))
             {
@@ -323,6 +325,19 @@ namespace TunnelBoringMod
 
         private static void Light(World world, Vector3i pos, BlockValue bv, BuildingFireMath.Fuel fuel)
         {
+            var cells = Cells(world, pos, bv);
+
+            var seconds = Math.Max(20, HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(fuel) / 60, GameStats.GetInt(EnumGameStats.DayNightLength)));
+            var life = (float)(seconds * (0.8 + 0.4 * Roll.NextDouble()));
+            var soft = fuel == BuildingFireMath.Fuel.Soft;
+            var peak = soft ? HeatMath.ClothBlock : fuel == BuildingFireMath.Fuel.Wood ? HeatMath.TimberBlock : HeatMath.ReinforcedBlock;
+            Alight[pos] = new Burning { Pos = pos, Type = bv.type, Fuel = fuel, Life = life, Cells = cells, Peak = peak, Grow = soft ? 3f : 8f };
+            Warming.Remove(pos);
+        }
+
+        /// <summary>All the cells of the block whose parent cell this is.</summary>
+        internal static List<Vector3i> Cells(World world, Vector3i pos, BlockValue bv)
+        {
             var cells = new List<Vector3i> { pos };
             if (bv.Block.isMultiBlock)
             {
@@ -345,12 +360,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            var seconds = Math.Max(20, HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(fuel) / 60, GameStats.GetInt(EnumGameStats.DayNightLength)));
-            var life = (float)(seconds * (0.8 + 0.4 * Roll.NextDouble()));
-            var soft = fuel == BuildingFireMath.Fuel.Soft;
-            var peak = soft ? HeatMath.ClothBlock : fuel == BuildingFireMath.Fuel.Wood ? HeatMath.TimberBlock : HeatMath.ReinforcedBlock;
-            Alight[pos] = new Burning { Pos = pos, Type = bv.type, Fuel = fuel, Life = life, Cells = cells, Peak = peak, Grow = soft ? 3f : 8f };
-            Warming.Remove(pos);
+            return cells;
         }
 
         public static void Tick()
@@ -399,6 +409,14 @@ namespace TunnelBoringMod
                     GameManager.Instance.SetBlocksRPC(changes);
                 }
 
+                foreach (var change in changes)
+                {
+                    if (!change.blockValue.isair && change.blockValue.Block.GetBlockName().StartsWith("burntWood", StringComparison.Ordinal))
+                    {
+                        GameManager.Instance.SetBlockTextureServer(change.blockValueRef.BlockPosition, BlockFace.None, 0, -1);
+                    }
+                }
+
                 var paint = Paint("txName_WoodPaneling_burnt");
                 foreach (var pos in chars)
                 {
@@ -434,6 +452,12 @@ namespace TunnelBoringMod
 
                 if (b.Age < b.Life)
                 {
+                    if (!b.Turned && b.Age >= b.Life / 2)
+                    {
+                        Turn(b, bv, changes, chars);
+                    }
+
+
                     continue;
                 }
 
@@ -441,6 +465,30 @@ namespace TunnelBoringMod
                 Alight.Remove(b.Pos);
                 Finish(world, b, bv, changes, chars);
             }
+        }
+
+        /// <summary>Halfway through, wood takes its burnt look: the game's burnt block where one fits the shape, or else burnt paint.</summary>
+        private static void Turn(Burning b, BlockValue bv, List<BlockChangeInfo> changes, List<Vector3i> chars)
+        {
+            b.Turned = true;
+            var name = bv.Block.GetBlockName();
+            if (b.Fuel != BuildingFireMath.Fuel.Wood || !name.Contains("Shapes:"))
+            {
+                return;
+            }
+
+            var variant = BuildingFireMath.BurntVariant(name, Roll.NextDouble());
+            var burnt = variant == null ? BlockValue.Air : Block.GetBlockValue(variant);
+            if (burnt.isair)
+            {
+                chars.Add(b.Pos);
+                return;
+            }
+
+            burnt.rotation = bv.rotation;
+            changes.Add(new BlockChangeInfo(b.Pos, burnt, true));
+            b.Type = burnt.type;
+            b.Swapped = true;
         }
 
         private static void Finish(World world, Burning b, BlockValue bv, List<BlockChangeInfo> changes, List<Vector3i> chars)
@@ -453,9 +501,13 @@ namespace TunnelBoringMod
                 changes.Add(new BlockChangeInfo(b.Pos, down, true));
                 burnedThrough++;
             }
-            else if (name.Contains("Shapes:") && BuildingFireMath.StaysStanding(Roll.NextDouble()))
+            else if ((b.Swapped || name.Contains("Shapes:")) && !BuildingFireMath.BurnsAway(name) && BuildingFireMath.StaysStanding(Roll.NextDouble()))
             {
-                chars.Add(b.Pos);
+                if (!b.Swapped)
+                {
+                    chars.Add(b.Pos);
+                }
+
                 charred++;
             }
             else
@@ -485,6 +537,7 @@ namespace TunnelBoringMod
             foreach (var b in Alight.Values)
             {
                 var flux = HeatMath.Contact * b.Curve;
+                var thin = BuildingFireMath.BurnsAway(world.GetBlock(b.Pos).Block.GetBlockName());
                 foreach (var cell in b.Cells)
                 {
                     for (var x = -2; x <= 2; x++)
@@ -493,7 +546,7 @@ namespace TunnelBoringMod
                         {
                             for (var y = -1; y <= 3; y++)
                             {
-                                var share = BuildingFireMath.Heat(x, y, z);
+                                var share = BuildingFireMath.Heat(x, y, z, thin);
                                 if (share <= 0 || !OpenTo(world, cell, x, y, z))
                                 {
                                     continue;
@@ -616,6 +669,9 @@ namespace TunnelBoringMod
 
                 b.Smokes = drawn < MaxSmoke;
                 b.Lit = drawn < MaxLights;
+                var thin = BuildingFireMath.BurnsAway(world.GetBlock(b.Pos).Block.GetBlockName());
+                b.Torch.Loudness = thin ? 0.12f : 0.25f;
+                b.Torch.Flames = thin ? 0.45f : 0.65f;
                 b.Torch.Sound(drawn < MaxSounds, 0.6f);
                 drawn++;
             }

@@ -150,6 +150,42 @@ namespace TunnelBoringMod
 
         public const double SmoulderPower = 150;
 
+        // Tanks, pumps and fuel tanks failing in a fire. Cozzani, Gubinelli and Salzano 2006 (J. Hazard. Mater. 129), read from later
+        // papers that quote them, not the original: seconds to failure from the flux received and the vessel's volume, and the flux
+        // below which it is not expected to fail.
+
+        /// <summary>Pressurised vessels (LP gas). Quoted as 40-50 kW/m2.</summary>
+        public const double PressurisedThreshold = 40;
+
+        /// <summary>Unpressurised ones (drums, and here fuel pumps and vehicle tanks, which is assumed).</summary>
+        public const double AtmosphericThreshold = 15;
+
+        // How much fire against it, in kW, wraps the whole vessel (assumed: a big tank takes a pool of fire under it, a drum or a car far less).
+        public const double EngulfsTank = 20000, EngulfsSmall = 2000;
+
+        /// <summary>
+        /// The flux on a vessel: what radiates onto it, plus flame contact for the share of it the flames against it can cover. A small fire
+        /// touching one end heats a patch, and the contents carry that away.
+        /// </summary>
+        public static double VesselFlux(double radiant, double touchingKw, bool pressurised)
+        {
+            var covered = Math.Min(1, touchingKw / (pressurised ? EngulfsTank : EngulfsSmall));
+            return Math.Min(MostFlux, radiant + Contact * covered);
+        }
+
+        /// <summary>Seconds of the real world at this steady flux before it goes; never, below the threshold.</summary>
+        public static double SecondsToFail(double flux, double cubicMetres, bool pressurised)
+        {
+            if (flux < (pressurised ? PressurisedThreshold : AtmosphericThreshold))
+            {
+                return double.PositiveInfinity;
+            }
+
+            return Math.Exp(pressurised
+                ? -0.947 * Math.Log(flux) + 8.835 * Math.Pow(cubicMetres, 0.032)
+                : -1.128 * Math.Log(flux) - 2.667e-5 * cubicMetres + 9.877);
+        }
+
         // Harm. Exposure runs in real seconds: the player reacts in real time.
 
         public const double Harmless = 2.5;

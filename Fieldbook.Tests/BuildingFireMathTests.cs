@@ -38,4 +38,52 @@ public class BuildingFireMathTests
         Assert.True(wall < HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Soft) / 60, 60) * 1.5);
         Assert.True(wall < HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Wood) / 60, 60) * 0.8);
     }
+
+    [Fact]
+    public void AFencePassesItOnAlongItsLengthEvenFromAShortBurn()
+    {
+        // The shortest a wooden block burns at the 60 minute day, taken a second at a time as the fire does.
+        var life = HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Wood) / 60, 60) * 0.8;
+        var progress = 0.0;
+        for (var age = 1; age < life; age++)
+        {
+            var flux = HeatMath.Contact * BuildingFireMath.Heat(1, 0, 0) * HeatMath.Curve(age, life, 8);
+            progress += HeatMath.Progress(HeatMath.Timber, flux, 1);
+        }
+
+        Assert.True(progress >= 1, $"only {progress:0.00} of the way");
+    }
+
+    [Fact]
+    public void AFenceLitAtTheTopBurnsDownToTheBottom()
+    {
+        var life = HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Wood) / 60, 60) * 0.8;
+        var progress = 0.0;
+        for (var age = 1; age < life; age++)
+        {
+            progress += HeatMath.Progress(HeatMath.Timber, HeatMath.Contact * BuildingFireMath.Heat(0, -1, 0, true) * HeatMath.Curve(age, life, 8), 1);
+        }
+
+        Assert.True(progress >= 1, $"only {progress:0.00} of the way");
+        Assert.True(HeatMath.Contact * BuildingFireMath.Heat(0, -1, 0) < HeatMath.Timber.Critical);   // a floor above does not fire the one below
+    }
+
+    [Fact]
+    public void FencesBurnAwayAndWallsMayStay()
+    {
+        Assert.True(BuildingFireMath.BurnsAway("woodShapes:fence"));
+        Assert.True(BuildingFireMath.BurnsAway("woodShapes:fenceBroken2"));
+        Assert.True(BuildingFireMath.BurnsAway("woodShapes:pole"));
+        Assert.False(BuildingFireMath.BurnsAway("woodShapes:plate"));
+        Assert.False(BuildingFireMath.BurnsAway("woodShapes:cube"));
+    }
+
+    [Fact]
+    public void OnlyShapesTheGameHasABurntModelForAreSwapped()
+    {
+        Assert.Equal("burntWoodBlock1", BuildingFireMath.BurntVariant("woodShapes:cube", 0));
+        Assert.Equal("burntWoodBlock6", BuildingFireMath.BurntVariant("woodShapes:cube", 0.999));
+        Assert.Equal("burntWoodWedge7", BuildingFireMath.BurntVariant("woodShapes:wedge60", 0.5));
+        Assert.Null(BuildingFireMath.BurntVariant("woodShapes:plate", 0.5));
+    }
 }

@@ -27,7 +27,7 @@ namespace TunnelBoringMod
                    "tbm project rename <name> / new <name> - rename the current project (its code stays), or start a new one (the next carrier programs open new alignments in it)\n" +
                    "tbm smoothslopes on|off - smooth the steps of unlined slopes into floor and ceiling ramps (on by default; carrier jobs)\n" +
                    "tbm smoothfloor [run] [rise 0..1] [width, 0 = whole open floor] | undo - test: ramp the unlined terrain floor ahead of you by changing densities\n" +
-                   "tbm look             - name the block you are aiming at and every block in the 5x5x5 around it (with rotation), to report odd pieces\n" +
+                   "tbm look [more]      - name the block you are aiming at; more: every block in the 5x5x5 around it (with rotation)\n" +
                    "tbm vehiclefp on|off|up|down|fwd|back <m>|reset - experiment: zooming fully in while driving puts the camera at the eyes (player stays third person)\n" +
                    "tbm round [on|off|steps|rails] - round shafts: a new lined shaft straight down with no levels gets a 4 m round inside and our own ladder\n" +
                    "tbm rings [0..8] | standoff [0..8] | undo | measure - developer test: round rings of each size with ladders, north of you; the number is layers underground (default 1)\n" +
@@ -1376,6 +1376,12 @@ namespace TunnelBoringMod
 
                     var at = viewer.HitInfo.hit.blockPos;
                     var lw = GameManager.Instance.World;
+                    Say("Aiming at: " + Block.list[lw.GetBlock(at).type].GetBlockName());
+                    if (_params.Count < 2 || !_params[1].EqualsCaseInsensitive("more"))
+                    {
+                        return;     // "tbm look more" lists everything around it
+                    }
+
                     Say("Looking at " + at + ", you face " + viewer.rotation.y.ToString("0") + " degrees (0 = +Z, 90 = +X).");
                     for (var dy = 2; dy >= -2; dy--)
                     {

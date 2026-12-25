@@ -102,6 +102,8 @@ namespace TunnelBoringMod
             private GameObject speaker;
             private bool big;
             private float roarWanted, snapWanted;
+            public float Flames = 1f;               // how big and tall they are and how many; a tree is 1
+            public float Loudness = 1f;             // of the crackle and the whoosh; a tree is 1, a block of a building much less
             private float metres, radius, crownFrom, crownTo;
             private bool conical;
             private float flameDue, smokeDue, emberDue, flicker;
@@ -210,8 +212,8 @@ namespace TunnelBoringMod
                 var p = new ParticleSystem.EmitParams
                 {
                     position = at,
-                    velocity = new Vector3(Random.Range(-0.4f, 0.4f), rise, Random.Range(-0.4f, 0.4f)) + lean * 3f,
-                    startSize3D = new Vector3(size, size * 1.5f, size),
+                    velocity = (new Vector3(Random.Range(-0.4f, 0.4f), rise, Random.Range(-0.4f, 0.4f)) + lean * 3f) * Flames,
+                    startSize3D = new Vector3(size, size * 1.5f, size) * Flames,
                     startLifetime = life,
                     // Deep orange and thinned out: many of these add together, and at full colour they burn out to white.
                     startColor = Color.Lerp(new Color(0.75f, 0.2f, 0.03f, 0.55f), new Color(0.95f, 0.5f, 0.12f, 0.6f), Random.value),
@@ -258,7 +260,7 @@ namespace TunnelBoringMod
 
                 lean = wind;
                 Volumes(dt, strength);
-                var rate = Mathf.Clamp(35f + metres * 6f, 45f, 230f) * strength * detail;
+                var rate = Mathf.Clamp(35f + metres * 6f, 45f, 230f) * strength * detail * Flames;
                 var scale = storm * (detail < 1f ? 1.35f : 1f) * Mathf.Lerp(0.55f, 1f, strength);
                 flameDue += rate * dt;
                 for (var i = 0; flameDue >= 1f && i < 60; i++, flameDue -= 1f)
@@ -266,7 +268,7 @@ namespace TunnelBoringMod
                     Flame(strength, scale);
                 }
 
-                emberDue += Mathf.Clamp(metres * 0.6f, 4f, 20f) * strength * storm * detail * dt;
+                emberDue += Mathf.Clamp(metres * 0.6f, 4f, 20f) * strength * storm * detail * Flames * dt;
                 for (; emberDue >= 1f; emberDue -= 1f)
                 {
                     var around = Random.insideUnitCircle * radius;
@@ -291,7 +293,7 @@ namespace TunnelBoringMod
                         {
                             position = new Vector3(around.x, metres * Random.Range(0.8f, 1.1f), around.y),
                             velocity = new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(3f, 5f), Random.Range(-0.5f, 0.5f)) + wind * 6f,
-                            startSize = (2f + radius * 1.2f) * storm * Random.Range(0.8f, 1.3f),
+                            startSize = (2f + radius * 1.2f) * Flames * storm * Random.Range(0.8f, 1.3f),
                             startLifetime = Random.Range(5f, 8f),
                             startColor = new Color(0.22f, 0.19f, 0.17f, 0.85f),
                             rotation = Random.Range(0f, 360f),
@@ -313,14 +315,14 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                for (var i = 0; i < 50; i++)
+                for (var i = 0; i < (int)(50 * Flames); i++)
                 {
                     Flame(1f, storm * 1.5f);
                 }
 
                 if (whoosh && puff)
                 {
-                    puff.PlayOneShot(whoosh, big ? 1f : 0.4f);
+                    puff.PlayOneShot(whoosh, (big ? 1f : 0.4f) * Loudness);
                 }
             }
 
@@ -338,7 +340,7 @@ namespace TunnelBoringMod
                 }
 
                 roarWanted = heard && big ? Mathf.Clamp01(volume) : 0f;
-                snapWanted = heard ? 1f : 0f;
+                snapWanted = heard ? Loudness : 0f;
                 if (!heard)
                 {
                     return;
@@ -384,7 +386,7 @@ namespace TunnelBoringMod
                 source.spatialBlend = 1f;
                 source.dopplerLevel = 0f;
                 source.rolloffMode = AudioRolloffMode.Linear;
-                source.minDistance = 10f;
+                source.minDistance = Loudness < 1f ? 3f : 10f;
                 source.maxDistance = 120f;
                 source.volume = 0f;
                 if (clip)

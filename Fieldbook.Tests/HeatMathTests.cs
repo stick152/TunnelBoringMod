@@ -71,5 +71,30 @@ namespace Fieldbook.Tests
             Assert.Equal(1200, HeatMath.OnGameClock(4, 120), 6);
             Assert.Equal(0, HeatMath.SmoulderHours(5));
         }
+
+        [Fact]
+        public void AFenceFireAgainstABigTankIsNotEnoughButAWallIs()
+        {
+            // Three fence blocks alight against it, two metres or so from its middle.
+            var fence = HeatMath.VesselFlux(3 * HeatMath.Flux(HeatMath.TimberBlock, 2), 3 * HeatMath.TimberBlock, true);
+            Assert.True(fence < HeatMath.PressurisedThreshold);
+
+            // Thirty blocks of a building, a few metres off.
+            var wall = HeatMath.VesselFlux(30 * HeatMath.Flux(HeatMath.TimberBlock, 4), 30 * HeatMath.TimberBlock, true);
+            Assert.True(wall > HeatMath.PressurisedThreshold);
+
+            // The same fence does for a fuel drum.
+            Assert.True(HeatMath.VesselFlux(3 * HeatMath.Flux(HeatMath.TimberBlock, 2), 3 * HeatMath.TimberBlock, false) > HeatMath.AtmosphericThreshold);
+        }
+
+        [Fact]
+        public void TanksFailSoonerTheHotterAndNotBelowTheirThreshold()
+        {
+            Assert.True(double.IsPositiveInfinity(HeatMath.SecondsToFail(39, 12, true)));
+            Assert.InRange(HeatMath.SecondsToFail(40, 12, true), 350, 600);     // some minutes, as tank fire tests find
+            Assert.True(HeatMath.SecondsToFail(100, 12, true) < HeatMath.SecondsToFail(40, 12, true));
+            Assert.True(double.IsPositiveInfinity(HeatMath.SecondsToFail(14, 0.2, false)));
+            Assert.InRange(HeatMath.SecondsToFail(60, 0.2, false), 120, 300);
+        }
     }
 }
