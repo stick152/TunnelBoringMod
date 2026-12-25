@@ -2,12 +2,12 @@ using System.Collections.Generic;
 
 namespace Fieldbook
 {
-    /// <summary>The <c>fb</c> console command: the held laptop's placement while it is being tuned.</summary>
+    /// <summary>The <c>fieldbook</c> console command: the held laptop's placement while it is being tuned.</summary>
     public class ConsoleCmdFb : ConsoleCmdAbstract
     {
         public override string[] getCommands()
         {
-            return new[] { "fb", "fieldbook" }; // vanilla has an "fb" (falling blocks) that wins the name, so "fieldbook" is the one that always works
+            return new[] { "fieldbook" }; // not "fb": the game's falling blocks command has that name
         }
 
         public override string getDescription()

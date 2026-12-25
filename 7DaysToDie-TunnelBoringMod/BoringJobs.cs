@@ -12,8 +12,11 @@ namespace TunnelBoringMod
     {
         public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
 
-        // Selectable tunnel sizes (index 0..3): 3x3, 3x4, 5x3, 5x4 (width x height). Odd widths keep a centre column.
-        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4) };
+        // Selectable tunnel sizes (index 0..4): 3x3, 3x4, 5x3, 5x4 (width x height), 7 round. Odd widths keep a centre column.
+        // The round one is 7 wide and 6 high above its floor blocks (RoundBore).
+        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4), new BoreProfile(RoundBore.HalfWidth, RoundBore.Rows - 1, true) };
+
+        public static int LastSize => Sizes.Length - 1;
 
         public static BoreProfile ForSize(int size)
         {
@@ -23,14 +26,22 @@ namespace TunnelBoringMod
         public static string SizeName(int size)
         {
             var p = ForSize(size);
+            if (p.Round)
+            {
+                return (p.HalfWidth * 2 + 1) + " round";
+            }
+
             return (p.HalfWidth * 2 + 1) + " x " + p.Height;
         }
 
         public readonly int HalfWidth;
         public readonly int Height;
 
-        public BoreProfile(int halfWidth, int height)
+        public readonly bool Round; // lined as it is dug, straight and level only
+
+        public BoreProfile(int halfWidth, int height, bool round = false)
         {
+            Round = round;
             HalfWidth = halfWidth;
             Height = height;
         }
@@ -1633,7 +1644,7 @@ namespace TunnelBoringMod
                 NextStep = Time.time,
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
-                Size = Math.Max(0, Math.Min(size, 3)),
+                Size = Math.Max(0, Math.Min(size, BoreProfile.LastSize)),
                 TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 2)),
                 Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
@@ -2020,6 +2031,18 @@ namespace TunnelBoringMod
 
             var fwd = vehicle.PhysicsTransform != null ? vehicle.PhysicsTransform.forward : vehicle.transform.forward;
             var yaw = (((Mathf.RoundToInt(Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg / 45f) % 8) + 8) % 8) * 45.0;
+            if (BoreProfile.ForSize(size).Round)
+            {
+                var refusal = RoundBore.Refusal(program, yaw, tunnel & 15);
+                if (refusal != null)
+                {
+                    Notify(ownerEntityId, refusal);
+                    return;
+                }
+
+                torchEvery = 0; // torches are placed for square walls only
+            }
+
             var job = new BoreJob
             {
                 Id = nextId++,
@@ -2034,7 +2057,7 @@ namespace TunnelBoringMod
                 FrameMat = Math.Max(0, Math.Min(frame, 3)),
                 Lining = Math.Max(0, Math.Min(lining, 2)),
                 BaseLining = Math.Max(0, Math.Min(lining, 2)),
-                Size = Math.Max(0, Math.Min(size, 3)),
+                Size = Math.Max(0, Math.Min(size, BoreProfile.LastSize)),
                 TunnelLining = Math.Max(0, Math.Min(tunnel & 15, 2)),
                 Bevel = ((tunnel >> 4) & 1) != 0,
                 Profile = BoreProfile.ForSize(size),
@@ -3412,6 +3435,23 @@ namespace TunnelBoringMod
             var order = new List<Vector3i>();
             var drops = new List<KeyValuePair<BlockValue, Vector3i>>();
 
+            // A round bore is lined in the same change that digs it (an unlined hole that wide falls in), so each cell has a block to end up as.
+            Dictionary<Vector3i, BlockValue> round = null;
+            var roundCells = 0;
+            if (!manhole && profile.Round)
+            {
+                var step = new Vector3i(Math.Sign(next.x - pos.x), 0, Math.Sign(next.z - pos.z));
+                string missing;
+                round = RoundBore.Targets(cells, next, step, job.TunnelLining, out missing);
+                if (round == null)
+                {
+                    Finish(job, JobState.Blocked, missing);
+                    return;
+                }
+
+                cells = new List<Vector3i>(round.Keys);
+            }
+
             foreach (var cell in cells)
             {
                 if (world.GetChunkFromWorldPos(cell) == null)
@@ -3431,6 +3471,16 @@ namespace TunnelBoringMod
                 }
 
                 var bv = world.GetBlock(cell);
+                var target = BlockValue.Air;
+                if (round != null)
+                {
+                    target = round[cell];
+                    if (!target.isair && bv.type == target.type && bv.rotation == target.rotation)
+                    {
+                        continue; // already lined: the end of an earlier program
+                    }
+                }
+
                 if (!bv.isair && bv.Block.blockMaterial != null && bv.Block.blockMaterial.id == "Mbedrock")
                 {
                     if (EndSlope(job, pos, "bedrock"))
@@ -3462,7 +3512,7 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                if (bv.isair)
+                if (bv.isair && target.isair)
                 {
                     continue;
                 }
@@ -3477,7 +3527,7 @@ namespace TunnelBoringMod
                     continue; // a new program that starts on the end of a ramp drives over it instead of digging it away
                 }
 
-                if (!bv.ischild)
+                if (!bv.isair && !bv.ischild)
                 {
                     drops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
                 }
@@ -3487,7 +3537,24 @@ namespace TunnelBoringMod
                     order.Add(cell);
                 }
 
-                changes[cell] = new BlockChangeInfo(cell, BlockValue.Air, MarchingCubes.DensityAir);
+                changes[cell] = new BlockChangeInfo(cell, target, MarchingCubes.DensityAir);
+                roundCells += target.isair ? 0 : 1;
+            }
+
+            // Paid for before anything is dug: without the lining the machine does not move.
+            if (roundCells > 0 && carrier != null)
+            {
+                var what = LiningName(TunnelMat(job)) + " for the round lining";
+                if (LiningAvailable(carrier.bag, TunnelMat(job)) < roundCells * LiningPerCell)
+                {
+                    WaitFor(job, what);
+                    return;
+                }
+
+                var paid = false;
+                TakeLining(carrier.bag, TunnelMat(job), roundCells * LiningPerCell, ref paid);
+                carrier.SetBagModified();
+                ClearWaiting(job);
             }
 
             // Move the console: old cell -> air, new cell -> console.
@@ -3784,6 +3851,10 @@ namespace TunnelBoringMod
             }
 
             Apply(job, list);
+            if (round != null)
+            {
+                StaleFalls.Cancel(world, list);
+            }
 
             job.ConsolePos = next;
             if (job.MachineEntityId != 0)
@@ -5957,7 +6028,7 @@ namespace TunnelBoringMod
             }
 
             var diagonal = diagYaw && job.DiagRun >= StraightNeeded && !NearAnyShaft(job, to);
-            if (job.TunnelLining > 0 && job.CarrierId != 0)
+            if (job.TunnelLining > 0 && job.CarrierId != 0 && !job.Profile.Round)
             {
                 // The lining and smoothing lag is shorter than the frame lag: slot the order in by release step, so it runs before
                 // the frame that was queued earlier (a frame first would leave its posts standing in the bevel as loose triangles).
@@ -8175,7 +8246,7 @@ namespace TunnelBoringMod
             var sb = new System.Text.StringBuilder();
             sb.Append(known ? "Need is estimated for " + metres + " m of tunnel.\n\n" : "Open-ended program (*): needs cannot be estimated.\n\n");
 
-            long ringCells = (2 * hw + 3) * (prof.Height + 2) - (2 * hw + 1) * prof.Height;
+            long ringCells = prof.Round ? 26 : (2 * hw + 3) * (prof.Height + 2) - (2 * hw + 1) * prof.Height; // round: 19 ring pieces and 7 floor blocks
             if (tunnel > 0)
             {
                 var have = LiningAvailable(bag, tunnel) / LiningPerCell;

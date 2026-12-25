@@ -196,7 +196,7 @@ namespace Fieldbook
             return "[" + colour + "]BAT " + pct + "%[-]";
         }
 
-        /// <summary>fb battery [percent]: shows the held laptop's battery, or sets its charge (a test aid).</summary>
+        /// <summary>fieldbook battery [percent]: shows the held laptop's battery, or sets its charge (a test aid).</summary>
         public static string Console(string[] args)
         {
             var battery = FindBattery(HeldLaptop());

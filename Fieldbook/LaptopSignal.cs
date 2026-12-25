@@ -171,7 +171,7 @@ namespace Fieldbook
             return "[" + colour + "]SIG " + bars + "/" + SignalMath.Bars + "[-]";
         }
 
-        /// <summary>fb signal: every device with distance, depth and link strength (a test aid).</summary>
+        /// <summary>fieldbook signal: every device with distance, depth and link strength (a test aid).</summary>
         public static string Console()
         {
             var me = GameManager.Instance.World.GetPrimaryPlayer();

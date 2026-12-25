@@ -12,22 +12,11 @@ namespace TunnelBoringMod
     internal static class BoreTest
     {
         private const string Material = "concreteShapes:";
-        private const int Rows = 7;          // the ring's footprint, floor blocks to ceiling
         private const int Ahead = 6;         // cells between the player and the mouth
         private const int Gap = 3;           // cells between the two test pieces
         private const int MaxFill = 8;       // cells filled under the floor where the ground falls away
         private const float ArcCentre = 3.5f; // the circle's centre, across from the left wall and up from the bottom of the floor blocks
         private const float FloorTop = 1f;
-
-        // The 7 m thin ring, "c,r,shape,rotation" as an upright shaft ring ("tbm rings"), without its bottom row (the flat floor takes that place).
-        private const string Ring =
-            "0,1,05,1;0,2,04,1;0,3,03,1;0,4,02,1;0,5,01,1;1,1,Filler,0;1,5,Filler,1;1,6,05,2;2,6,04,2;3,6,03,2;4,6,02,2;5,1,Filler,3;5,5,Filler,2;5,6,01,2;6,1,01,3;6,2,02,3;6,3,03,3;6,4,04,3;6,5,05,3";
-
-        private struct Piece
-        {
-            public int C, R;
-            public BlockValue Block;
-        }
 
         private const int Bank = 3;          // roof test: thickness of the stone at each side of a piece built above ground
         private const int RoofLength = 10;
@@ -44,7 +33,7 @@ namespace TunnelBoringMod
                 return "tbm bore works in single-player, in the world.";
             }
 
-            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | undo";
+            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 1..30] | undo";
             var verb = args.Count > 1 ? args[1].ToLowerInvariant() : "";
             if (verb == "undo")
             {
@@ -63,6 +52,11 @@ namespace TunnelBoringMod
             if (verb == "roof")
             {
                 return Roof(world, player, args, usage);
+            }
+
+            if (verb == "drive")
+            {
+                return Drive(world, player, args, usage);
             }
 
             var length = 12;
@@ -96,7 +90,7 @@ namespace TunnelBoringMod
             var across = -total / 2;
             foreach (var w in widths)
             {
-                var pieces = Section(w, heading, out var error);
+                var pieces = RoundBore.Section(Material, w, heading, out var error);
                 if (pieces == null)
                 {
                     return error;
@@ -158,6 +152,90 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
+        /// Starts a "7 round" job on the nearest carrier without the window: puts one out ahead of the player, square to the compass, when none is near,
+        /// and puts the lining material in its storage. The job itself is an ordinary one ("tbm status", "tbm undo").
+        /// </summary>
+        private static string Drive(World world, EntityPlayerLocal player, List<string> args, string usage)
+        {
+            var mat = args.Count > 3 && args[3].ToLowerInvariant() == "cobblestone" ? 1 : 2;
+            if (args.Count < 3 || !int.TryParse(args[2], out var metres) || metres < 1 || metres > 200
+                || args.Count > 3 && mat == 2 && args[3].ToLowerInvariant() != "concrete")
+            {
+                return usage;
+            }
+
+            var depth = 0; // layers of ground over the roof; 0 = on the surface
+            if (args.Count > 4 && (!int.TryParse(args[4], out depth) || depth < 1 || depth > 30))
+            {
+                return usage;
+            }
+
+            EntityVehicle carrier = null;
+            foreach (var entity in world.Entities.list)
+            {
+                if (entity is EntityVehicle v && EntityClass.list[v.entityClass].entityClassName == CarrierInfo.EntityName
+                    && (v.position - player.position).magnitude < 15f && (carrier == null || (v.position - player.position).magnitude < (carrier.position - player.position).magnitude))
+                {
+                    carrier = depth == 0 ? v : null; // a sunk run gets its own carrier
+                }
+            }
+
+            var spawned = carrier == null;
+            if (spawned)
+            {
+                var heading = Mathf.RoundToInt(player.rotation.y / 90f) & 3;
+                var forward = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left }[heading];
+                var at = player.position + forward * 6f;
+                at = new Vector3(Mathf.Floor(at.x) + 0.5f, BoringJobs.GroundTop(world, Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z)) + 1.2f, Mathf.Floor(at.z) + 0.5f);
+                if (depth > 0)
+                {
+                    // A pocket for it to stand in; the job's first stamp digs and lines round it. tbm undo does not fill the pocket.
+                    var feet = World.worldToBlockPos(at);
+                    feet.y = BoringJobs.GroundTop(world, feet.x, feet.z) - depth - (RoundBore.Rows - 2);
+                    var pocket = new List<BlockChangeInfo>();
+                    for (var dx = -1; dx <= 1; dx++)
+                    {
+                        for (var dz = -1; dz <= 1; dz++)
+                        {
+                            for (var dy = 0; dy < 3; dy++)
+                            {
+                                pocket.Add(new BlockChangeInfo(feet + new Vector3i(dx, dy, dz), BlockValue.Air, MarchingCubes.DensityAir));
+                            }
+                        }
+                    }
+
+                    GameManager.Instance.SetBlocksRPC(pocket);
+                    at.y = feet.y + 0.2f;
+                }
+
+                carrier = EntityFactory.CreateEntity(EntityClass.FromString(CarrierInfo.EntityName), at, new Vector3(0f, heading * 90f, 0f)) as EntityVehicle;
+                if (carrier == null)
+                {
+                    return "Could not make a carrier.";
+                }
+
+                world.SpawnEntityInWorld(carrier);
+            }
+
+            ThreadManager.StartCoroutine(StartLater(world, carrier, player.entityId, metres, mat));
+            return (spawned ? "Carrier placed ahead of you. " : "Using the carrier beside you. ") + "Round job of " + metres + " m starts in 3 s.";
+        }
+
+        private static System.Collections.IEnumerator StartLater(World world, EntityVehicle carrier, int owner, int metres, int mat)
+        {
+            yield return new WaitForSeconds(3f);
+            var item = ItemClass.GetItem(mat == 1 ? "resourceCobblestones" : "resourceConcreteMix");
+            for (var i = 0; i < 8; i++)
+            {
+                carrier.bag.AddItem(new ItemStack(item.Clone(), 1000));
+            }
+
+            carrier.SetBagModified();
+            Tbm.Log.Out($"bore drive: carrier {carrier.entityId} at {carrier.position}, yaw {carrier.rotation.y:0}, F{metres}");
+            BoringJobs.StartCarrier(world, carrier.entityId, "F" + metres, owner, size: BoreProfile.LastSize, tunnel: mat);
+        }
+
+        /// <summary>
         /// One piece with a chosen amount of ground over it. "stone" and "dirt" build it on the surface between two stone banks and pile that much
         /// on top; "ground" sinks it into the real ground with that many layers over the roof. "bare" leaves the lining out, as the hole is before lining.
         /// </summary>
@@ -185,7 +263,7 @@ namespace TunnelBoringMod
             var forward = new[] { new Vector3i(0, 0, 1), new Vector3i(1, 0, 0), new Vector3i(0, 0, -1), new Vector3i(-1, 0, 0) }[heading];
             var right = new[] { new Vector3i(1, 0, 0), new Vector3i(0, 0, -1), new Vector3i(-1, 0, 0), new Vector3i(0, 0, 1) }[heading];
             var mouth = new Vector3i(Mathf.FloorToInt(player.position.x), 0, Mathf.FloorToInt(player.position.z)) + forward * Ahead - right * (width / 2);
-            var pieces = Section(width, heading, out var error);
+            var pieces = RoundBore.Section(Material, width, heading, out var error);
             if (pieces == null)
             {
                 return error;
@@ -206,8 +284,8 @@ namespace TunnelBoringMod
             }
 
             var ground = BoringJobs.GroundTop(world, middle.x, middle.z);
-            var floorY = sunk ? ground - cover - (Rows - 1) : ground;
-            var roofY = floorY + Rows - 1; // the layer of the ring's top pieces
+            var floorY = sunk ? ground - cover - (RoundBore.Rows - 1) : ground;
+            var roofY = floorY + RoundBore.Rows - 1; // the layer of the ring's top pieces
             var side = sunk ? 0 : Bank;
 
             // Everything a collapse could reach, so that undo puts it all back.
@@ -353,121 +431,10 @@ namespace TunnelBoringMod
             return gone;
         }
 
-        /// <summary>One slice of the lining for this width, pointing along the heading (0 north, 1 east, 2 south, 3 west). Air cells are included.</summary>
-        private static List<Piece> Section(int width, int heading, out string error)
-        {
-            error = null;
-            var ring = new Dictionary<Vector2i, string[]>();
-            foreach (var entry in Ring.Split(';'))
-            {
-                var f = entry.Split(',');
-                ring[new Vector2i(int.Parse(f[0]), int.Parse(f[1]))] = f;
-            }
-
-            var floor = Block.GetBlockValue(Material + "cube");
-            var slab = CeilingSlab();
-            if (floor.isair || width > 7 && slab.isair)
-            {
-                error = "Bore test: no " + (floor.isair ? "concrete cube" : "quarter-height concrete slab") + " block found.";
-                return null;
-            }
-
-            // Upright ring to tunnel ring: stand it up (the ring's north becomes up), then turn it to the heading.
-            var turn = Quaternion.AngleAxis(heading * 90f, Vector3.up) * Quaternion.AngleAxis(270f, Vector3.right);
-            var flat = Mathf.Max(0, width - 8); // columns of flat ceiling; from 8 wide the middle ring column is there twice
-            var pieces = new List<Piece>();
-            for (var c = 0; c < width; c++)
-            {
-                // -1 marks a flat column
-                var source = width == 7 || c <= 3 ? c : c < 4 + flat ? -1 : c - flat - 1;
-                pieces.Add(new Piece { C = c, R = 0, Block = floor });
-                for (var r = 1; r < Rows; r++)
-                {
-                    var block = BlockValue.Air;
-                    if (source < 0)
-                    {
-                        block = r == Rows - 1 ? slab : BlockValue.Air;
-                    }
-                    else if (ring.TryGetValue(new Vector2i(source, r), out var f))
-                    {
-                        block = Block.GetBlockValue(Material + "cubeQuarter7mRound" + f[2]);
-                        var rotation = Turned(byte.Parse(f[3]), turn);
-                        if (block.isair || rotation < 0)
-                        {
-                            error = "Bore test: ring piece " + f[2] + (block.isair ? " not found." : " has no rotation that stands it up.");
-                            return null;
-                        }
-
-                        block.rotation = (byte)rotation;
-                    }
-                    else if (r == Rows - 1 && (source == 0 || source == Rows - 1))
-                    {
-                        continue; // above the shoulders, outside the circle: left as it is
-                    }
-
-                    pieces.Add(new Piece { C = c, R = r, Block = block });
-                }
-            }
-
-            return pieces;
-        }
-
-        /// <summary>The game rotation that equals this one followed by the turn, or -1.</summary>
-        private static int Turned(byte rotation, Quaternion turn)
-        {
-            var wanted = turn * BlockShapeNew.rotationsToQuats[rotation];
-            for (var r = 0; r < 24; r++)
-            {
-                if (Mathf.Abs(Quaternion.Dot(BlockShapeNew.rotationsToQuats[r], wanted)) > 0.999f)
-                {
-                    return r;
-                }
-            }
-
-            return -1;
-        }
-
-        /// <summary>A slab a quarter block thick, lying at the top of its cell (where the ring's inner face is at the top of the circle).</summary>
-        private static BlockValue CeilingSlab()
-        {
-            foreach (var shape in new[] { "cubeQuarter", "cube0.25m" })
-            {
-                var bv = Block.GetBlockValue(Material + shape);
-                if (bv.isair)
-                {
-                    continue;
-                }
-
-                for (byte r = 0; r < 24; r++)
-                {
-                    var tris = new List<Vector3>();
-                    RingTest.AddTriangles(tris, Material + shape, r, Vector3.zero);
-                    if (tris.Count == 0)
-                    {
-                        break;
-                    }
-
-                    var bounds = new Bounds(tris[0], Vector3.zero);
-                    foreach (var v in tris)
-                    {
-                        bounds.Encapsulate(v);
-                    }
-
-                    if (bounds.size.x > 0.95f && bounds.size.z > 0.95f && Mathf.Abs(bounds.min.y - 0.25f) < 0.02f && Mathf.Abs(bounds.max.y - 0.5f) < 0.02f)
-                    {
-                        bv.rotation = r;
-                        return bv;
-                    }
-                }
-            }
-
-            return BlockValue.Air;
-        }
-
         /// <summary>Checks the section from the real meshes: ceiling height over the floor across the width, and the floor's width between the walls.</summary>
         private static void Measure(int width)
         {
-            var pieces = Section(width, 0, out _);
+            var pieces = RoundBore.Section(Material, width, 0, out _);
             var tris = new List<Vector3>();
             foreach (var piece in pieces)
             {
