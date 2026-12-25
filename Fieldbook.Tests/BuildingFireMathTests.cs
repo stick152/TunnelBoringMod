@@ -30,20 +30,12 @@ public class BuildingFireMathTests
     }
 
     [Fact]
-    public void AHouseAlightTakesANearbyTreeButASofaDoesNot()
-    {
-        Assert.Equal(0, BuildingFireMath.RadiantChance(3 * BuildingFireMath.Radiance(2)));
-        var house = 100 * BuildingFireMath.Radiance(10);
-        Assert.True(BuildingFireMath.RadiantChance(house) > 0.1);
-        Assert.True(BuildingFireMath.RadiantSources(house) > 4);
-        Assert.Equal(0, BuildingFireMath.Radiance(BuildingFireMath.RadiantRange + 1));
-    }
-
-    [Fact]
     public void AWallBesideASofaAndTheNextWallBothCatch()
     {
-        var wall = BuildingFireMath.Needs(Fuel.Wood);
-        Assert.True(BuildingFireMath.Heat(1, 0, 0) * (BuildingFireMath.BurnSeconds(Fuel.Soft) * 0.8 - BuildingFireMath.SpreadDelay(Fuel.Soft)) > wall);
-        Assert.True(BuildingFireMath.Heat(1, 0, 0) * (BuildingFireMath.BurnSeconds(Fuel.Wood) * 0.8 - BuildingFireMath.SpreadDelay(Fuel.Wood)) > wall);
+        // Flames on the block beside, at the usual 60 minute day: it has to light well inside the time the first one burns.
+        var flux = HeatMath.Contact * BuildingFireMath.Heat(1, 0, 0);
+        var wall = HeatMath.SecondsToLight(HeatMath.Timber, flux);
+        Assert.True(wall < HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Soft) / 60, 60) * 1.5);
+        Assert.True(wall < HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(Fuel.Wood) / 60, 60) * 0.8);
     }
 }

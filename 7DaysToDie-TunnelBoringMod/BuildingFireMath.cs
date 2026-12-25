@@ -40,32 +40,14 @@ namespace TunnelBoringMod
             return fuel == Fuel.Soft ? 0.9 : fuel == Fuel.Wood ? 0.2 : 0;
         }
 
-        /// <summary>The heat it takes to light, or for an appliance to be wrecked.</summary>
-        public static double Needs(Fuel fuel)
+        /// <summary>Real minutes one block of it burns (assumed); the game's clock shortens them.</summary>
+        public static double BurnMinutes(Fuel fuel)
         {
-            switch (fuel)
-            {
-                case Fuel.Soft: return 3;
-                case Fuel.Wood: return 8;
-                case Fuel.Tough: return 18;
-                case Fuel.Appliance: return 25;
-                default: return double.MaxValue;
-            }
-        }
-
-        public static double BurnSeconds(Fuel fuel)
-        {
-            return fuel == Fuel.Soft ? 25 : fuel == Fuel.Wood ? 50 : fuel == Fuel.Tough ? 70 : 0;
-        }
-
-        /// <summary>Seconds a block has to burn before it heats others.</summary>
-        public static double SpreadDelay(Fuel fuel)
-        {
-            return fuel == Fuel.Soft ? 1.5 : fuel == Fuel.Wood ? 4 : 6;
+            return fuel == Fuel.Soft ? 10 : fuel == Fuel.Wood ? 20 : fuel == Fuel.Tough ? 28 : 0;
         }
 
         /// <summary>
-        /// The heat sent each second to a block this far off (blocks east, up, north). Flames climb, so up is fastest and down slowest. Across a gap of
+        /// The share of flame contact's flux that reaches a block this far off (blocks east, up, north). Flames climb, so up is fastest and down slowest. Across a gap of
         /// air they still lick up to three blocks, or one sideways. Zero for anything further.
         /// </summary>
         public static double Heat(int x, int y, int z)
@@ -82,30 +64,6 @@ namespace TunnelBoringMod
             }
 
             return side == 1 && y == 1 ? 0.2 : 0;
-        }
-
-        /// <summary>How far, in blocks, the heat of a burning building lights things outside it.</summary>
-        public const int RadiantRange = 16;
-
-        /// <summary>What one burning block counts for at this distance.</summary>
-        public static double Radiance(double distance)
-        {
-            return distance > RadiantRange ? 0 : 1 / (1 + distance * distance / 16);
-        }
-
-        /// <summary>
-        /// The chance each second that such radiated heat lights a plant or ordinary tree. A few burning blocks do nothing at any distance;
-        /// a house well alight takes a tree close by in seconds.
-        /// </summary>
-        public static double RadiantChance(double power)
-        {
-            return Math.Max(0, Math.Min(0.5, (power - 3) * 0.02));
-        }
-
-        /// <summary>The same heat counted as burning conifers, for grown oaks and bare-trunk pines.</summary>
-        public static int RadiantSources(double power)
-        {
-            return (int)(Math.Max(0, power) / 2);
         }
 
         /// <summary>Whether a burnt-out wall or floor stays, charred, from a number 0 to 1 of its own. The rest burns through.</summary>

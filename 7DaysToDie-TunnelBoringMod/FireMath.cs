@@ -29,9 +29,6 @@ namespace TunnelBoringMod
         /// <summary>Green grass this close to a conifer lies on fallen needles, which carry a creeping fire.</summary>
         public const int LitterReach = 3;
 
-        /// <summary>How far a burning tree throws fire down into grass and bushes.</summary>
-        public const double EmberReach = 5;
-
         /// <summary>What a tree or plant is to a fire, from its block name. Cactus, stumps and burnt trunks do not burn.</summary>
         public static Fuel FuelOf(string name)
         {
@@ -86,52 +83,10 @@ namespace TunnelBoringMod
             return BareTrunk(name) || (FuelOf(name) == Fuel.Broadleaf && height > 15);
         }
 
-        /// <summary>Young conifers, branched to the ground, are what builds that heat.</summary>
-        public static bool GivesHeat(Fuel fuel, string name)
-        {
-            return fuel == Fuel.Conifer && !BareTrunk(name);
-        }
-
-        /// <summary>How far, trunk to trunk, a big burning tree sets others off.</summary>
-        public const double CrownReach = 16;
-
         /// <summary>A tree of any kind tall enough that, once alight, it drives the fire: living, dead or oak.</summary>
         public static bool IsBig(Fuel fuel, string name, int height)
         {
             return (fuel == Fuel.Conifer || fuel == Fuel.DeadWood || fuel == Fuel.Broadleaf) && Metres(name, height) >= 15;
-        }
-
-        /// <summary>
-        /// The chance each second that a big burning tree sets another off across <see cref="CrownReach"/>. Grass, bushes and young trees
-        /// cannot do this; grown oaks still go by heat.
-        /// </summary>
-        public static double CrownChance(string source, int sourceHeight, string target, double distance)
-        {
-            if (!IsBig(FuelOf(source), source, sourceHeight) || distance > CrownReach)
-            {
-                return 0;
-            }
-
-            switch (FuelOf(target))
-            {
-                case Fuel.Conifer:
-                case Fuel.DeadWood: return 0.5 * Damp(target);
-                case Fuel.Broadleaf: return 0.25 * Damp(target);
-                default: return 0;
-            }
-        }
-
-        /// <summary>How much a burning thing adds to the heat that lights grown oaks: a big tree counts double a young conifer.</summary>
-        public static int HeatWeight(Fuel fuel, string name, int height)
-        {
-            return IsBig(fuel, name, height) ? 2 : GivesHeat(fuel, name) ? 1 : 0;
-        }
-
-        /// <summary>The chance each second that such a tree goes up, with this many burning conifers reaching it.</summary>
-        public static double HeatChance(Fuel target, int sources)
-        {
-            var over = sources - (target == Fuel.Broadleaf ? 4 : 2);
-            return over <= 0 ? 0 : Math.Min(0.2, 0.04 * over);
         }
 
         /// <summary>How tall the tree stands: the block stops at 20, the name of a pine says more.</summary>
@@ -180,70 +135,10 @@ namespace TunnelBoringMod
             return chance * Damp(name);
         }
 
-        /// <summary>How far, in blocks, a burning thing of this height throws fire.</summary>
-        public static double Reach(Fuel fuel, int height)
-        {
-            switch (fuel)
-            {
-                case Fuel.DryGrass: return 2.5;
-                case Fuel.GreenGrass: return 2;
-                case Fuel.Brush: return 5;
-                case Fuel.Conifer: return Math.Min(18, 9 + height / 3.0);
-                default: return Math.Min(11, 5 + height / 5.0);
-            }
-        }
-
-        /// <summary>Seconds a thing has to burn before it can set others alight.</summary>
-        public static double SpreadDelay(Fuel fuel, int height)
-        {
-            if (fuel == Fuel.Conifer)
-            {
-                return height <= 12 ? 1.5 : 3;
-            }
-
-            return fuel == Fuel.DryGrass || fuel == Fuel.GreenGrass ? 1.5 : fuel == Fuel.Brush ? 3 : 6;
-        }
-
-        /// <summary>The chance each second that a neighbour <paramref name="distance"/> blocks away catches from one burning thing.</summary>
-        public static double SpreadChance(Fuel source, Fuel target, string targetName, double distance, double reach)
-        {
-            if (distance > reach || reach <= 0 || BareTrunk(targetName))
-            {
-                return 0;
-            }
-
-            double chance;
-            switch (target)
-            {
-                case Fuel.DryGrass: chance = 0.35; break;
-                case Fuel.GreenGrass: chance = 0.006; break;
-                case Fuel.Brush: chance = 0.2; break;
-                case Fuel.DeadWood: chance = 0.15; break;
-                case Fuel.Conifer: chance = source == Fuel.Conifer ? 0.3 : 0.16; break;
-                // Young ones, branched low; the grown ones go by heat (NeedsHeat) and never get here.
-                case Fuel.Broadleaf: chance = source == Fuel.Conifer ? 0.1 : 0.008; break;
-                default: return 0;
-            }
-
-            // Conifers whose branches meet hand fire straight across.
-            if (source == Fuel.Conifer && target == Fuel.Conifer && distance <= 5)
-            {
-                chance *= 2.5;
-            }
-
-            return Math.Min(1, chance * Damp(targetName)) * (1 - 0.7 * (distance / reach) * (distance / reach));
-        }
-
         /// <summary>The chance each second that a conifer torching among others throws a burning ember far ahead, starting a new spot.</summary>
         public static double SpotChance(int burningRound)
         {
             return burningRound < 2 ? 0 : Math.Min(0.12, 0.02 * (burningRound - 1));
-        }
-
-        /// <summary>The same for green grass lying on conifer needles. Tuned to creep: each burning tuft lights about one more.</summary>
-        public static double LitterChance(double distance, double reach)
-        {
-            return distance > reach || reach <= 0 ? 0 : 0.035 * (1 - 0.7 * (distance / reach) * (distance / reach));
         }
 
         /// <summary>Seconds from catching to burnt out.</summary>
@@ -336,15 +231,6 @@ namespace TunnelBoringMod
         public static double DouseChance(bool low, double rain)
         {
             return low ? rain > 0.2 ? rain * 0.5 : 0 : rain > 0.5 ? (rain - 0.5) * 0.15 : 0;
-        }
-
-        /// <summary>
-        /// The heat a plant has to take in before it lights, from a number 0 to 1 of its own. Trees vary a little about 1. Grass varies as
-        /// chance does, so a single weak tuft still sometimes passes fire on, as the creeping fire was tuned to.
-        /// </summary>
-        public static double IgnitionHeat(bool low, double own)
-        {
-            return low ? -Math.Log(1 - Math.Min(0.999, own)) : 0.6 + 0.8 * own;
         }
 
         private static bool Starts(string name, string start)

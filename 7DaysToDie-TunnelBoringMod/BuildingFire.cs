@@ -18,6 +18,10 @@ namespace TunnelBoringMod
             public int Type;
             public BuildingFireMath.Fuel Fuel;
             public float Age, Life;
+            public double Peak;                     // kW at its height
+            public float Grow;
+
+            public double Curve => HeatMath.Curve(Age, Life, Grow);
             public List<Vector3i> Cells;            // all the cells of a block that covers several
             public FireEffects.Torch Torch;
             public bool Smokes, Lit;
@@ -30,10 +34,10 @@ namespace TunnelBoringMod
         private const float SeenFrom = 120f;
 
         private static readonly Dictionary<Vector3i, Burning> Alight = new Dictionary<Vector3i, Burning>();
-        private static readonly Dictionary<Vector3i, double> Warming = new Dictionary<Vector3i, double>();
-        private static readonly Dictionary<Vector3i, double> Gains = new Dictionary<Vector3i, double>();
+        private static readonly Dictionary<Vector3i, (double Heat, float At)> Warming = new Dictionary<Vector3i, (double, float)>();
+        private static readonly Dictionary<Vector3i, double> Gains = new Dictionary<Vector3i, double>();   // kW/m2 this pass
         private static readonly System.Random Roll = new System.Random();
-        private static float wait;
+        private static float wait, passedAt;
         private static int burnedThrough, charred, wrecked;
 
         public static void Clear()
@@ -50,16 +54,16 @@ namespace TunnelBoringMod
 
         public static bool Any => Alight.Count > 0;
 
-        /// <summary>Where the heat is: the burning blocks gathered into groups a few blocks across, each with its middle and number.</summary>
-        public static List<(Vector3 Middle, int Blocks)> Hot()
+        /// <summary>Where the heat is: the burning blocks gathered into groups a few blocks across, each with its middle and power in kW.</summary>
+        public static List<(Vector3 Middle, double Kw)> Hot()
         {
-            return Alight.Keys.GroupBy(p => (p.x >> 2, p.y >> 2, p.z >> 2))
-                .Select(g => (g.Aggregate(Vector3.zero, (sum, p) => sum + p.ToVector3()) / g.Count(), g.Count()))
+            return Alight.Values.GroupBy(b => (b.Pos.x >> 2, b.Pos.y >> 2, b.Pos.z >> 2))
+                .Select(g => (g.Aggregate(Vector3.zero, (sum, b) => sum + b.Pos.ToVector3()) / g.Count(), g.Sum(b => b.Peak * b.Curve)))
                 .ToList();
         }
 
         /// <summary>Every column of ground within a distance of any of the heat.</summary>
-        public static HashSet<Vector2Int> Around(List<(Vector3 Middle, int Blocks)> hot, int range)
+        public static HashSet<Vector2Int> Around(List<(Vector3 Middle, double Kw)> hot, int range)
         {
             var columns = new HashSet<Vector2Int>();
             foreach (var (middle, _) in hot)
@@ -87,24 +91,108 @@ namespace TunnelBoringMod
             {
                 var pos = new Vector3i(column.x, world.GetTerrainHeight(column.x, column.y) + 1, column.y);
                 var bv = world.GetBlock(pos);
-                if (bv.isair || bv.ischild || Alight.ContainsKey(pos))
-                {
-                    continue;
-                }
-
-                var name = bv.Block.GetBlockName();
-                if (!name.StartsWith("plantShrub", StringComparison.Ordinal) && !name.StartsWith("plantHedge", StringComparison.Ordinal))
+                if (bv.isair || bv.ischild || Alight.ContainsKey(pos) || !YardPlant(bv.Block.GetBlockName()))
                 {
                     continue;
                 }
 
                 var at = pos.ToVector3();
-                var power = hot.Sum(h => h.Blocks * BuildingFireMath.Radiance(Vector3.Distance(h.Middle, at)));
-                if (power > 3)
+                var flux = hot.Sum(h => HeatMath.Flux(h.Kw, Vector3.Distance(h.Middle, at)));
+                if (flux >= HeatMath.LeastIgniting)
                 {
                     Gains.TryGetValue(pos, out var gain);
-                    Gains[pos] = gain + Math.Min(1, (power - 3) * 0.05);
+                    Gains[pos] = gain + flux;
                 }
+            }
+        }
+
+        private static bool YardPlant(string name)
+        {
+            return name.StartsWith("plantShrub", StringComparison.Ordinal) || name.StartsWith("plantHedge", StringComparison.Ordinal);
+        }
+
+        private static HeatMath.Material MaterialOf(BuildingFireMath.Fuel fuel, string name)
+        {
+            if (YardPlant(name))
+            {
+                return HeatMath.LeafyCrown;
+            }
+
+            switch (fuel)
+            {
+                case BuildingFireMath.Fuel.Soft: return HeatMath.Cloth;
+                case BuildingFireMath.Fuel.Wood: return HeatMath.Timber;
+                case BuildingFireMath.Fuel.Tough: return HeatMath.Reinforced;
+                default: return Appliance;
+            }
+        }
+
+        // Takes a room well alight to wreck one (assumed).
+        private static readonly HeatMath.Material Appliance = new HeatMath.Material(30, 500);
+
+        /// <summary>Whether fire from outside can do anything to the block in this cell, and what it is made of.</summary>
+        public static bool Burnable(World world, Vector3i pos, out HeatMath.Material material)
+        {
+            material = default;
+            var bv = world.GetBlock(pos);
+            if (bv.isair || bv.ischild)
+            {
+                return false;
+            }
+
+            var at = pos;
+            var fuel = At(world, ref at, out bv);
+            if (fuel == BuildingFireMath.Fuel.None)
+            {
+                return false;
+            }
+
+            material = MaterialOf(fuel, bv.Block.GetBlockName());
+            return true;
+        }
+
+        /// <summary>Adds heat toward lighting a block, 1 being enough; at that it catches, or an appliance is wrecked.</summary>
+        public static void Take(World world, Vector3i pos, double progress)
+        {
+            var fuel = At(world, ref pos, out var bv);
+            if (fuel == BuildingFireMath.Fuel.None || Alight.ContainsKey(pos))
+            {
+                return;
+            }
+
+            Warming.TryGetValue(pos, out var warm);
+            var heat = warm.Heat + progress;
+            if (heat < 1)
+            {
+                Warming[pos] = (heat, Time.time);
+                return;
+            }
+
+            if (Charred(world, pos) || Protected(world, pos, bv))
+            {
+                return;
+            }
+
+            if (fuel == BuildingFireMath.Fuel.Appliance)
+            {
+                var changes = new List<BlockChangeInfo>();
+                Wreck(world, pos, changes);
+                GameManager.Instance.SetBlocksRPC(changes);
+                Warming.Remove(pos);
+            }
+            else if (Alight.Count < BuildingFireMath.MaxBurning)
+            {
+                Light(world, pos, bv, fuel);
+            }
+        }
+
+        /// <summary>Everything burning here, for what it does to anything alive.</summary>
+        internal static void Sources(List<FireHarm.Source> into)
+        {
+            foreach (var b in Alight.Values)
+            {
+                var curve = b.Curve;
+                into.Add(new FireHarm.Source(b.Pos.ToVector3() + new Vector3(0.5f, 0f, 0.5f), 0, 2f, b.Peak * curve, 0.8f, curve * HeatMath.Contact));
             }
         }
 
@@ -257,16 +345,19 @@ namespace TunnelBoringMod
                 }
             }
 
-            var life = (float)(BuildingFireMath.BurnSeconds(fuel) * (0.8 + 0.4 * Roll.NextDouble()));
-            Alight[pos] = new Burning { Pos = pos, Type = bv.type, Fuel = fuel, Life = life, Cells = cells };
+            var seconds = Math.Max(20, HeatMath.OnGameClock(BuildingFireMath.BurnMinutes(fuel) / 60, GameStats.GetInt(EnumGameStats.DayNightLength)));
+            var life = (float)(seconds * (0.8 + 0.4 * Roll.NextDouble()));
+            var soft = fuel == BuildingFireMath.Fuel.Soft;
+            var peak = soft ? HeatMath.ClothBlock : fuel == BuildingFireMath.Fuel.Wood ? HeatMath.TimberBlock : HeatMath.ReinforcedBlock;
+            Alight[pos] = new Burning { Pos = pos, Type = bv.type, Fuel = fuel, Life = life, Cells = cells, Peak = peak, Grow = soft ? 3f : 8f };
             Warming.Remove(pos);
         }
 
         public static void Tick()
         {
-            if (Alight.Count == 0)
+            if (Alight.Count == 0 && Warming.Count == 0)
             {
-                Warming.Clear();
+                passedAt = Time.time;
                 return;
             }
 
@@ -294,13 +385,15 @@ namespace TunnelBoringMod
             }
 
             wait = 1f;
+            var passed = Mathf.Clamp(Time.time - passedAt, 0f, 1.5f);
+            passedAt = Time.time;
             if (!FirePerf.Frozen)
             {
                 var clock = FirePerf.Start();
                 var changes = new List<BlockChangeInfo>();
                 var chars = new List<Vector3i>();
                 BurnDown(world, changes, chars);
-                Warm(world, changes);
+                Warm(world, passed);
                 if (changes.Count > 0)
                 {
                     GameManager.Instance.SetBlocksRPC(changes);
@@ -385,16 +478,13 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Warm(World world, List<BlockChangeInfo> changes)
+        /// <summary>Flames on the blocks round each burning one, climbing fastest, and the building's heat on the shrubs outside.</summary>
+        private static void Warm(World world, float seconds)
         {
             Gains.Clear();
             foreach (var b in Alight.Values)
             {
-                if (b.Age < BuildingFireMath.SpreadDelay(b.Fuel))
-                {
-                    continue;
-                }
-
+                var flux = HeatMath.Contact * b.Curve;
                 foreach (var cell in b.Cells)
                 {
                     for (var x = -2; x <= 2; x++)
@@ -403,8 +493,8 @@ namespace TunnelBoringMod
                         {
                             for (var y = -1; y <= 3; y++)
                             {
-                                var heat = BuildingFireMath.Heat(x, y, z);
-                                if (heat <= 0 || !OpenTo(world, cell, x, y, z))
+                                var share = BuildingFireMath.Heat(x, y, z);
+                                if (share <= 0 || !OpenTo(world, cell, x, y, z))
                                 {
                                     continue;
                                 }
@@ -416,7 +506,7 @@ namespace TunnelBoringMod
                                 }
 
                                 Gains.TryGetValue(to, out var gain);
-                                Gains[to] = gain + heat;
+                                Gains[to] = gain + share * flux;
                             }
                         }
                     }
@@ -424,11 +514,20 @@ namespace TunnelBoringMod
             }
 
             WarmYard(world);
-            foreach (var pos in Warming.Keys.Where(p => !Gains.ContainsKey(p)).ToList())
+            foreach (var pos in Warming.Keys.ToList())
             {
-                if ((Warming[pos] *= 0.93) < 0.05)
+                var (heat, at) = Warming[pos];
+                if (!Gains.ContainsKey(pos) && Time.time - at > 1.5f)
                 {
-                    Warming.Remove(pos);
+                    heat = HeatMath.Cooled(heat, seconds);
+                    if (heat < 0.02)
+                    {
+                        Warming.Remove(pos);
+                    }
+                    else
+                    {
+                        Warming[pos] = (heat, at);
+                    }
                 }
             }
 
@@ -436,22 +535,9 @@ namespace TunnelBoringMod
             {
                 var pos = gain.Key;
                 var fuel = At(world, ref pos, out var bv);
-                Warming.TryGetValue(pos, out var heat);
-                heat += gain.Value;
-                Warming[pos] = heat;
-                if (heat < BuildingFireMath.Needs(fuel) || Charred(world, pos) || Protected(world, pos, bv))
+                if (fuel != BuildingFireMath.Fuel.None)
                 {
-                    continue;
-                }
-
-                if (fuel == BuildingFireMath.Fuel.Appliance)
-                {
-                    Wreck(world, pos, changes);
-                    Warming.Remove(pos);
-                }
-                else if (Alight.Count < BuildingFireMath.MaxBurning)
-                {
-                    Light(world, pos, bv, fuel);
+                    Take(world, pos, HeatMath.Progress(MaterialOf(fuel, bv.Block.GetBlockName()), Math.Min(HeatMath.MostFlux, gain.Value), seconds));
                 }
             }
         }

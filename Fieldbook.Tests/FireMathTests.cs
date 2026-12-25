@@ -34,24 +34,15 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
-        public void BareTrunksAndBigOaksTakeTheHeatOfSeveralConifers()
+        public void BigOaksAndBarePinesAreTheHardOnes()
         {
-            Assert.Equal(0, FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.Conifer, "treeMountainPine48m", 1, 2.5));
             Assert.True(FireMath.NeedsHeat("treeMountainPine27m", 20));
             Assert.True(FireMath.NeedsHeat("treeOakLrg01", 20));
             Assert.False(FireMath.NeedsHeat("treeFirLrg01", 20));
-            Assert.False(FireMath.NeedsHeat("treePlantedOak1m", 2));
             Assert.False(FireMath.NeedsHeat("treeOakSml01", 7));
             Assert.False(FireMath.NeedsHeat("treeOakMed01", 15));
-            Assert.True(FireMath.SpreadChance(FireMath.Fuel.Conifer, FireMath.Fuel.Broadleaf, "treeOakSml01", 4, 15)
-                > 5 * FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.Broadleaf, "treeOakSml01", 1, 2.5));
             Assert.Equal(0, FireMath.SpotChance(1));
             Assert.True(FireMath.SpotChance(8) > 0);
-            Assert.False(FireMath.GivesHeat(FireMath.Fuel.DryGrass, "treeBrownGrassDiagonal"));
-            Assert.Equal(0, FireMath.HeatChance(FireMath.Fuel.Conifer, 2));
-            Assert.True(FireMath.HeatChance(FireMath.Fuel.Conifer, 3) > 0);
-            Assert.Equal(0, FireMath.HeatChance(FireMath.Fuel.Broadleaf, 4));
-            Assert.True(FireMath.HeatChance(FireMath.Fuel.Broadleaf, 6) > 0);
         }
 
         [Theory]
@@ -61,30 +52,6 @@ namespace Fieldbook.Tests
         public void TallnessFromTheName(string name, int block, int metres)
         {
             Assert.Equal(metres, FireMath.Metres(name, block));
-        }
-
-        [Fact]
-        public void DryGrassCarriesFireFarBetterThanGreen()
-        {
-            Assert.True(FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.DryGrass, "treeBrownGrassDiagonal", 1, 2.5)
-                > 5 * FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.GreenGrass, "treeShortGrass", 1, 2.5));
-        }
-
-        [Fact]
-        public void NeedleLitterSitsBetweenGreenAndDry()
-        {
-            var green = FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.GreenGrass, "treeShortGrass", 1, 2.5);
-            var dry = FireMath.SpreadChance(FireMath.Fuel.DryGrass, FireMath.Fuel.DryGrass, "treeBrownGrassDiagonal", 1, 2.5);
-            var litter = FireMath.LitterChance(1, 2.5);
-            Assert.True(green < litter && litter < dry / 5);
-        }
-
-        [Fact]
-        public void NothingCatchesBeyondReach()
-        {
-            var reach = FireMath.Reach(FireMath.Fuel.Conifer, 27);
-            Assert.True(FireMath.SpreadChance(FireMath.Fuel.Conifer, FireMath.Fuel.Conifer, "treeFirLrg01", reach, reach) > 0);
-            Assert.Equal(0, FireMath.SpreadChance(FireMath.Fuel.Conifer, FireMath.Fuel.Conifer, "treeFirLrg01", reach + 0.1, reach));
         }
 
         [Theory]
@@ -97,18 +64,6 @@ namespace Fieldbook.Tests
         public void WhatIsLeftStanding(string name, int height, string left)
         {
             Assert.Equal(left, FireMath.BurntTree(name, height));
-        }
-
-        [Fact]
-        public void CrownFireRunsBetweenTallPines()
-        {
-            Assert.True(FireMath.CrownChance("treeMountainPine27m", 20, "treeMountainPine41m", 10) > 0);
-            Assert.True(FireMath.CrownChance("treeMountainPine19m", 20, "treeMountainPine27m", 6) > 0);
-            Assert.Equal(0, FireMath.CrownChance("treeMountainPine12m", 12, "treeMountainPine27m", 3));
-            Assert.Equal(0, FireMath.CrownChance("treeMountainPine27m", 20, "treeMountainPine27m", 17));
-            Assert.True(FireMath.CrownChance("treeMountainPineDry21m", 20, "treeMountainPine27m", 12) > 0);
-            Assert.Equal(0, FireMath.CrownChance("treeDeadTree01", 4, "treeMountainPine27m", 3));
-            Assert.Equal(2, FireMath.HeatWeight(FireMath.Fuel.DeadWood, "treeMountainPineDry21m", 20));
         }
 
         [Fact]
@@ -133,8 +88,6 @@ namespace Fieldbook.Tests
             Assert.True(FireMath.DouseChance(true, 0.4) > 0);
             Assert.Equal(0, FireMath.DouseChance(false, 0.4));
             Assert.True(FireMath.DouseChance(false, 0.9) > 0);
-            Assert.InRange(FireMath.IgnitionHeat(false, 0.5), 0.6, 1.4);
-            Assert.True(FireMath.IgnitionHeat(true, 0.01) < 0.05);
         }
 
         [Fact]
