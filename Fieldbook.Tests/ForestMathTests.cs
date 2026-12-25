@@ -47,36 +47,11 @@ public class ForestMathTests
     }
 
     [Fact]
-    public void Each_square_burns_every_one_to_two_years_and_mostly_small()
+    public void A_fire_takes_its_middle_and_nothing_past_its_reach()
     {
-        var fires = 0;
-        var big = 0;
-        for (var cell = 0; cell < 200; cell++)
-        {
-            var last = 0;
-            for (var step = 1; step <= 1460; step++)
-            {
-                if (!ForestMath.FireAt(cell, -cell, step, out var fire))
-                {
-                    continue;
-                }
-
-                if (last > 0)
-                {
-                    Assert.InRange((step - last) * ForestMath.StepDays, 365, 730);
-                }
-
-                Assert.True(step > ForestMath.FireGraceSteps);
-                Assert.True(fire.Radius * 1.3 <= ForestMath.FireReach);
-                Assert.True(ForestMath.Burns(fire, fire.X, fire.Z));
-                Assert.False(ForestMath.Burns(fire, fire.X + ForestMath.FireReach + 1, fire.Z));
-                last = step;
-                fires++;
-                big += fire.Big ? 1 : 0;
-            }
-        }
-
-        Assert.InRange(big / (double)fires, 0.18, 0.32);
+        var fire = new ForestMath.Fire { X = 10, Z = -20, Radius = 36 };
+        Assert.True(ForestMath.Burns(fire, fire.X, fire.Z));
+        Assert.False(ForestMath.Burns(fire, fire.X + ForestMath.FireReach + 1, fire.Z));
     }
 
     [Fact]

@@ -40,12 +40,6 @@ namespace TunnelBoringMod
         private const double GroveThreshold = 0.45;
         private const uint GroveSalt = 0x0AC00001u;
 
-        /// <summary>Fires start somewhere in each square of this many blocks, once every one to two game years.</summary>
-        public const int FireCell = 96;
-
-        /// <summary>No fire in the first steps after the feature starts.</summary>
-        public const int FireGraceSteps = 12;
-
         /// <summary>The furthest a fire reaches from its middle, its ragged edge included.</summary>
         public const int FireReach = 64;
 
@@ -55,29 +49,6 @@ namespace TunnelBoringMod
             public int Z;
             public int Radius;
             public bool Big;
-        }
-
-        /// <summary>The fire one square has in one step, if it has one. Three in four are small.</summary>
-        public static bool FireAt(int cellX, int cellZ, int step, out Fire fire)
-        {
-            fire = default(Fire);
-            if (step <= FireGraceSteps)
-            {
-                return false;
-            }
-
-            var period = 365 / StepDays + (int)(Hash(cellX, cellZ, 1, 71) % (365 / StepDays + 1));
-            if (step % period != (int)(Hash(cellX, cellZ, 2, 71) % period))
-            {
-                return false;
-            }
-
-            var h = Hash(cellX, cellZ, step, 72);
-            fire.Big = (h & 3) == 0;
-            fire.Radius = fire.Big ? 28 + (int)((h >> 2) % 21) : 10 + (int)((h >> 2) % 9);
-            fire.X = cellX * FireCell + (int)((h >> 8) % FireCell);
-            fire.Z = cellZ * FireCell + (int)((h >> 18) % FireCell);
-            return true;
         }
 
         public static bool Burns(Fire fire, int x, int z)

@@ -10,7 +10,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// Pine forest slowly takes back its meadows. Saplings seed within reach of a grown tree, grow by age, and become parents in turn; some patches
-    /// stay open for good. The rest of the cycle (trees dying, underbrush, fire and burnt ground recovering) is in ForestCycle.cs. The record is our own and is saved with the game: a chunk that was not loaded
+    /// stay open for good. The rest of the cycle (trees dying, underbrush and burnt ground recovering) is in ForestCycle.cs. The record is our own and is saved with the game: a chunk that was not loaded
     /// is brought up to date one step at a time when it next is. Server side only. The rules are in <see cref="ForestMath"/>.
     /// Nothing seeds on land claims or near a bedroll, inside a POI or trader area, on anything but forest ground, or beside built blocks.
     /// </summary>
@@ -70,6 +70,7 @@ namespace TunnelBoringMod
                 Save();
             }
 
+            ScorchTick(world);
             if (!Enabled)
             {
                 return;
@@ -452,7 +453,7 @@ namespace TunnelBoringMod
             var behind = world.ChunkCache.GetChunkArrayCopySync().Count(c => StepOf(c) < Target(c, days) && Ready(world, c));
             return $"Forest recovery {(Enabled ? "on" : "off")}: forest day {(int)days}, {speed:0.#} forest days to a game day, {behind} loaded chunks still catching up, "
                 + $"{Patches.Values.Sum(p => p.Saplings.Count)} young trees on record, {sown} seeded this session. "
-                + $"This session: {died} trees died, {fires} chunks burned; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing. "
+                + $"This session: {died} trees died, {scorched} columns scorched by fire; {Patches.Values.Sum(p => p.Dead.Count)} dead trunks and stumps standing. "
                 + $"Unbuilt land: {farSown} seeded, {farDied} died, {Nearest.Count} nearby chunks still to look at.";
         }
 
@@ -603,7 +604,8 @@ namespace TunnelBoringMod
             farCursor = 0;
             NoForest.Clear();
             died = 0;
-            fires = 0;
+            scorched = 0;
+            ToScorch.Clear();
             nextScan = 0f;
         }
     }

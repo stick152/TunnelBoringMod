@@ -5,7 +5,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// The rest of the forest's life, one step of one chunk at a time: old and crowded trees die, stand, fall and leave a stump; underbrush thickens
-    /// and dies back; a fire clears a patch with enough of it (a big one leaves burnt forest); and burnt forest recovers inwards from living forest.
+    /// and dies back; and burnt ground recovers inwards from living forest. Fires are real ones now (TreeFire.cs, scorching in ForestScorch.cs).
     /// Nothing here touches land claims, bedroll surroundings, POIs, trader areas or ground that is not forest or burnt forest.
     /// </summary>
     public static partial class ForestRecovery
@@ -21,12 +21,10 @@ namespace TunnelBoringMod
 
         private static readonly string[] Brush = { "treeAzalea", "treeJuniper4m", "treeDeadPineLeaf", "treeBrownGrassDiagonal" };
 
-        /// <summary>Brush a chunk can hold, and the fuel (brush counts four, a tuft of grass one) a fire needs there.</summary>
+        /// <summary>Brush a chunk can hold.</summary>
         private const int BrushCap = 36;
-        private const int FuelToBurn = 24;
 
         private static int died;
-        private static int fires;
         private static int bigSeen;     // grown trees the last test fire met, and how many it left as burnt trunks
         private static int bigBurnt;
 
@@ -125,7 +123,6 @@ namespace TunnelBoringMod
             }
 
             Fall(world, patch);
-            var biomesChanged = NaturalFires(world, chunk, patch, forest.m_Id, burnt.m_Id);
 
             var grown = new List<Vector3i>();
             var brush = new List<Column>();
@@ -142,13 +139,14 @@ namespace TunnelBoringMod
                     }
 
                     var biome = chunk.GetBiomeId(x, z);
-                    if (biome == burnt.m_Id)
-                    {
-                        burntColumns.Add(c);
-                    }
-                    else if (biome != forest.m_Id)
+                    if (biome != burnt.m_Id && biome != forest.m_Id)
                     {
                         continue;
+                    }
+
+                    if (biome == burnt.m_Id || c.Ground == BurntGround)
+                    {
+                        burntColumns.Add(c);
                     }
 
                     if (IsGrown(c))
@@ -167,7 +165,7 @@ namespace TunnelBoringMod
             }
 
             Age(world, patch, trees);
-            biomesChanged |= Heal(world, chunk, patch, burntColumns, grown, forest.m_Id, burnt.m_Id);
+            var biomesChanged = Heal(world, chunk, patch, burntColumns, grown, forest.m_Id, burnt.m_Id);
             Underbrush(world, chunk, patch, brush, grown, forest.m_Id);
             if (biomesChanged)
             {
@@ -253,47 +251,8 @@ namespace TunnelBoringMod
             }
         }
 
-        private static bool NaturalFires(World world, Chunk chunk, Patch patch, byte forest, byte burnt)
-        {
-            var x0 = chunk.X * 16;
-            var z0 = chunk.Z * 16;
-            var changed = false;
-            for (var cx = FloorDiv(x0 - ForestMath.FireReach, ForestMath.FireCell); cx <= FloorDiv(x0 + 15 + ForestMath.FireReach, ForestMath.FireCell); cx++)
-            {
-                for (var cz = FloorDiv(z0 - ForestMath.FireReach, ForestMath.FireCell); cz <= FloorDiv(z0 + 15 + ForestMath.FireReach, ForestMath.FireCell); cz++)
-                {
-                    if (ForestMath.FireAt(cx, cz, patch.Step, out var fire) && Fuel(chunk) >= FuelToBurn)
-                    {
-                        Burn(world, chunk, patch, fire, forest, burnt, ref changed);
-                    }
-                }
-            }
-
-            return changed;
-        }
-
-        private static int FloorDiv(int a, int b)
-        {
-            return a >= 0 ? a / b : -((-a + b - 1) / b);
-        }
-
-        private static int Fuel(Chunk chunk)
-        {
-            var fuel = 0;
-            for (var x = 0; x < 16; x++)
-            {
-                for (var z = 0; z < 16; z++)
-                {
-                    var name = Read(chunk, x, z)?.Name ?? "";
-                    fuel += Array.IndexOf(Brush, name) >= 0 ? 4 : name == "treeTallGrassDiagonal" ? 1 : 0;
-                }
-            }
-
-            return fuel;
-        }
-
         /// <summary>
-        /// What one fire leaves in one chunk. A small one takes brush, saplings, half the young trees and a few big ones, and the ground stays forest.
+        /// What the test fire (tbm forest fire) leaves in one chunk. A small one takes brush, saplings, half the young trees and a few big ones, and the ground stays forest.
         /// A big one leaves most trees as burnt trunks and turns its ground and biome to burnt forest.
         /// </summary>
         private static int Burn(World world, Chunk chunk, Patch patch, ForestMath.Fire fire, byte forest, byte burnt, ref bool biomesChanged)
@@ -365,7 +324,6 @@ namespace TunnelBoringMod
 
             if (columns > 0)
             {
-                fires++;
                 patch.Saplings.RemoveAll(s => ForestMath.Burns(fire, s.Pos.x, s.Pos.z) && !(world.GetBlock(s.Pos).Block is BlockModelTree));
                 dirty = true;
             }
@@ -426,6 +384,12 @@ namespace TunnelBoringMod
                     if (c.Name == "treeBrownGrassDiagonal" || (c.Block.isair && ForestMath.Chance(c.Pos.x, c.Pos.z, patch.Step, 96, 0.35)))
                     {
                         Set(world, c, "treeShortGrass");
+                    }
+
+                    if (chunk.GetBiomeId(x, z) == forest)
+                    {
+                        patch.Heal[i] = 0;    // scorched soil only: green again, nothing left to do
+                        continue;
                     }
                 }
 
@@ -537,11 +501,21 @@ namespace TunnelBoringMod
             var c = new Column { Pos = pos, Block = bv, Name = bv.Block.GetBlockName() };
             if (FireMath.IsGround(FireMath.FuelOf(c.Name)))
             {
+                if (loaded)
+                {
+                    Scorch(pos, 1);
+                }
+
                 Set(world, c, null);
                 return;
             }
 
             var height = Height(bv.Block);
+            if (loaded)
+            {
+                Scorch(pos, height);
+            }
+
             var trunk = FireMath.BurntTree(c.Name, height);
             if (trunk == null || !Replace(world, c, trunk))
             {

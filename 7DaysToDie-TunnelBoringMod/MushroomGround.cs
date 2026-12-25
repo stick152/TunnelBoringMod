@@ -4,7 +4,7 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Makes ground whose biome has changed look it (mushroom cleanup, forest fires and their recovery). In a world with splat maps, undisturbed ground
+    /// Makes ground whose biome has changed look it (mushroom cleanup, forest fires and their recovery), and scorched forest ground look burnt. In a world with splat maps, undisturbed ground
     /// is not drawn from its block: the terrain shader paints it from a biome picture built from the world's biome map (one dot per 8x8 columns), and
     /// forest, burnt and destroyed ground draw the same once disturbed. So changed columns are painted into our own, finer copy of that picture and their
     /// top soil is marked whole. Which columns those are comes from comparing the chunk with the world's map, so nothing extra is saved.
@@ -102,13 +102,16 @@ namespace TunnelBoringMod
 
                     var column = new Vector2i(wx, wz);
                     var was = painted.ContainsKey(column);
-                    if (here == forest.m_Id && map.m_Id == here && !was)
+                    // Scorched soil looks burnt while its biome is still forest.
+                    var scorch = here == forest.m_Id && chunk.GetBlock(x, chunk.GetTerrainHeight(x, z), z).Block.GetBlockName() == "terrBurntForestGround";
+                    var shown = scorch ? burnt.m_Id : here;
+                    if (shown == forest.m_Id && map.m_Id == shown && !was)
                     {
                         continue;
                     }
 
-                    var ground = TopGround(chunk, x, z);
-                    var whole = ground == (here == burnt.m_Id ? "terrBurntForestGround" : "terrForestGround");
+                    var ground = scorch ? "terrBurntForestGround" : TopGround(chunk, x, z);
+                    var whole = ground == (shown == burnt.m_Id ? "terrBurntForestGround" : "terrForestGround");
                     var index = x + z * 16;
                     if (whole && !chunk.IsTopSoil(x, z))
                     {
@@ -121,10 +124,10 @@ namespace TunnelBoringMod
                     }
 
                     // Paint where the picture should differ from the world's map, and take the paint off again where it should not.
-                    var want = map.m_Id != here && (here == forest.m_Id || whole);
-                    if (want && (!was || painted[column] != here))
+                    var want = map.m_Id != shown && (shown == forest.m_Id || whole);
+                    if (want && (!was || painted[column] != shown))
                     {
-                        painted[column] = here;
+                        painted[column] = shown;
                         Paint(biomes, wx, wz);
                         if (painted.Count % 64 == 1)
                         {
