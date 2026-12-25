@@ -98,6 +98,15 @@ namespace TunnelBoringMod
             return progress * Math.Exp(-seconds / 20);
         }
 
+        /// <summary>
+        /// The flux a body on fire puts on something this far from it, along the ground to the middle of the block: flames on it, half that
+        /// within arm's reach, nothing past it (assumed). A burning body keeps up only 20-60 kW (DeHaan), too little to radiate further.
+        /// </summary>
+        public static double BodyFlux(double metres)
+        {
+            return metres <= 0.9 ? Contact : metres <= 1.5 ? Contact / 2 : 0;
+        }
+
         // Peak power, kW.
 
         /// <summary>A conifer torching: 500 h^2 gives 9 MW for a 4.2 m tree, as measured; no more than 100 MW (assumed, from crown fuel mass).</summary>

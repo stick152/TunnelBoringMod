@@ -88,6 +88,16 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void ABurningBodyLightsWhatItTouchesInSecondsAndNothingFurtherOff()
+        {
+            var flux = HeatMath.BodyFlux(0.5);
+            Assert.InRange(HeatMath.SecondsToLight(HeatMath.DryGrass, flux), 0.5, 2);
+            Assert.InRange(HeatMath.SecondsToLight(HeatMath.Cloth, flux), 2, 8);     // within the 10 s a torched zombie burns
+            Assert.True(HeatMath.SecondsToLight(HeatMath.Reinforced, flux) > 10);
+            Assert.Equal(0, HeatMath.BodyFlux(1.6));
+        }
+
+        [Fact]
         public void TanksFailSoonerTheHotterAndNotBelowTheirThreshold()
         {
             Assert.True(double.IsPositiveInfinity(HeatMath.SecondsToFail(39, 12, true)));

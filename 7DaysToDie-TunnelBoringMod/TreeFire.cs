@@ -123,6 +123,7 @@ namespace TunnelBoringMod
             Smoulders.Clear();
             FireHarm.Clear();
             BuildingFire.Clear();
+            BurningBodies.Clear();
             caught = burntOut = piles = 0;
         }
 
@@ -332,16 +333,17 @@ namespace TunnelBoringMod
         {
             FirePerf.Frame(Time.unscaledDeltaTime);
             BuildingFire.Tick();
-            if (Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0)
-            {
-                passedAt = Time.time;
-                FireHarm.Clear();
-                return;
-            }
-
             var world = GameManager.Instance.World;
             if (world == null || world.IsRemote())
             {
+                return;
+            }
+
+            var bodies = BurningBodies.Where(world);
+            if (Alight.Count == 0 && !BuildingFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0)
+            {
+                passedAt = Time.time;
+                FireHarm.Clear();
                 return;
             }
 
@@ -434,6 +436,7 @@ namespace TunnelBoringMod
                     FirePerf.Stop("radiate", clock);
                 }
 
+                Touch(world, bodies);
                 clock = FirePerf.Start();
                 Warm(world, passed);
                 FirePerf.Stop("warm", clock);
@@ -773,6 +776,59 @@ namespace TunnelBoringMod
                 gain.Radiant += flux;
                 Gains[pos] = gain;
             }
+        }
+
+        /// <summary>Burning zombies and animals heat the plants and the parts of buildings they are against, from their feet to over their heads.</summary>
+        private static void Touch(World world, List<Vector3> bodies)
+        {
+            foreach (var feet in bodies)
+            {
+                var at = World.worldToBlockPos(feet + new Vector3(0, 0.1f, 0));
+                for (var x = -1; x <= 1; x++)
+                {
+                    for (var z = -1; z <= 1; z++)
+                    {
+                        var dx = at.x + x + 0.5 - feet.x;
+                        var dz = at.z + z + 0.5 - feet.z;
+                        var flux = HeatMath.BodyFlux(Math.Sqrt(dx * dx + dz * dz));
+                        for (var y = 0; y <= 2 && flux > 0; y++)
+                        {
+                            Touch(world, at + new Vector3i(x, y, z), flux);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void Touch(World world, Vector3i pos, double flux)
+        {
+            var name = NameAt(world, pos, out _);
+            var fuel = FireMath.FuelOf(name);
+            HeatMath.Material material;
+            var height = 1;
+            if (fuel != FireMath.Fuel.None)
+            {
+                height = Tall(world, pos);
+                if (Alight.ContainsKey(pos) || FireMath.NeedsHeat(name, height))
+                {
+                    return;     // flames at the foot of a trunk do not get through the bark
+                }
+
+                material = MaterialOf(world, pos, name, fuel, height);
+            }
+            else if (!BuildingFire.Burnable(world, pos, out material))
+            {
+                return;
+            }
+
+            Gains.TryGetValue(pos, out var gain);
+            gain.Fuel = fuel;
+            gain.Building = fuel == FireMath.Fuel.None;
+            gain.Low = !gain.Building && FireMath.IsGround(fuel);
+            gain.Material = material;
+            gain.Damp = gain.Building ? 1 : FireMath.Damp(name);
+            gain.Touch = Math.Max(gain.Touch, flux);
+            Gains[pos] = gain;
         }
 
         /// <summary>Heat builds in everything near the fire, and leaks away again where the fire has passed. What has taken enough lights.</summary>
@@ -1166,7 +1222,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world);
             }
         }
 
