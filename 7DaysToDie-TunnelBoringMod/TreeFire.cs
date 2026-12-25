@@ -55,6 +55,7 @@ namespace TunnelBoringMod
             public double Damp;
             public FireMath.Fuel Fuel;
             public bool Low, Building;
+            public bool Crown;      // the heat arrives in its branches, not at its bark
         }
 
         /// <summary>A burnt trunk still glowing and smoking.</summary>
@@ -89,6 +90,7 @@ namespace TunnelBoringMod
             public double Damp;
             public FireMath.Fuel Fuel;
             public bool Low, Building;
+            public bool Crown;                  // a burning crown heats its branches
         }
 
         private static readonly Dictionary<Vector3i, Gain> Gains = new Dictionary<Vector3i, Gain>();
@@ -258,8 +260,7 @@ namespace TunnelBoringMod
                     b.Peak = fuel == FireMath.Fuel.Conifer ? HeatMath.ConiferPeak(metres)
                         : fuel == FireMath.Fuel.DeadWood ? HeatMath.DeadPeak(metres) : HeatMath.BroadleafPeak(metres);
                     b.Grow = (float)Math.Min(fuel == FireMath.Fuel.Broadleaf ? 12 : 8, 2 + metres / 2);
-                    var spread = bare ? 0.14 : fuel == FireMath.Fuel.Conifer ? 0.19 : 0.26;
-                    b.Width = (float)Math.Max(0.9, Math.Min(7, metres * spread)) + 1f;   // and half the width of what it touches
+                    b.Width = (float)FireMath.CrownRadius(name, height) + 1f;   // and half the width of what it touches
                     b.Up = bare ? (float)(0.6 * metres) : 0;
                     break;
             }
@@ -654,7 +655,9 @@ namespace TunnelBoringMod
             }
 
             // Catches, roars up within a few seconds, and dies down over the last quarter.
-            var strength = Mathf.Clamp01(0.25f + b.Age / 4f) * Mathf.Clamp(4f * (1f - b.Age / b.Crown), 0.3f, 1f);
+            // A long burner's trunk and limbs stay well alight after the crown, settling only slowly (for the eye: its heat is in Curve).
+            var floor = b.Crown < b.Life ? Mathf.Lerp(0.8f, 0.4f, (b.Age - b.Crown) / (b.Life - b.Crown)) : 0.3f;
+            var strength = Mathf.Clamp01(0.25f + b.Age / 4f) * Mathf.Clamp(4f * (1f - b.Age / b.Crown), floor, 1f);
             if (!b.Flared && b.Age >= 3f)
             {
                 b.Flared = true;
@@ -803,7 +806,8 @@ namespace TunnelBoringMod
                 gain.Fuel = share.Fuel;
                 gain.Low = share.Low;
                 gain.Building = share.Building;
-                gain.Material = share.Material;
+                gain.Crown |= share.Crown;
+                gain.Material = gain.Crown && !share.Crown ? gain.Material : share.Material;    // leaves or needles catch first, whatever the bark would take
                 gain.Damp = share.Damp;
                 gain.Radiant += share.PerKw * power;
                 gain.Touch = Math.Max(gain.Touch, share.Touch * curve);
@@ -832,6 +836,12 @@ namespace TunnelBoringMod
                 case FireMath.Fuel.DeadWood: return HeatMath.DeadWood;
                 default: return HeatMath.LeafyCrown;
             }
+        }
+
+        /// <summary>What a burning tree's heat meets when it reaches another's branches.</summary>
+        private static HeatMath.Material CrownOf(FireMath.Fuel fuel)
+        {
+            return fuel == FireMath.Fuel.Conifer ? HeatMath.ConiferCrown : fuel == FireMath.Fuel.DeadWood ? HeatMath.DeadWood : HeatMath.LeafyCrown;
         }
 
         /// <summary>Works out what one burning thing can heat: each spot's share of its power, with wind and slope.</summary>
@@ -887,12 +897,21 @@ namespace TunnelBoringMod
             // As the flames see it: the true distance, shortened downwind.
             var rise = pos.y - from.Pos.y;
             var down = rise - from.Up;
-            var distance = Math.Sqrt(flat * flat + down * down) / stretch;
             var low = FireMath.IsGround(fuel);
+            var trees = !from.Low && !low;
+            if (trees)
+            {
+                down = (float)FireMath.CrownGap(from.Name, from.Height, name, height, rise);    // flames to branches, not to the foot of the trunk
+            }
+
+            var distance = Math.Sqrt(flat * flat + down * down) / stretch;
+            var inCrown = trees && down <= 0;
             var trunk = FireMath.NeedsHeat(name, height);
             var within = from.Low ? FireMath.TinderReach : FireMath.TinderFromTrees;
             var tinder = distance <= within && FireMath.IsTinder(name, height);
-            if (!tinder && distance > far)
+            // Branches in the flames: crown to crown, however high up, bare trunk below or not.
+            var crown = !from.Low && FireMath.CrownsTouch(from.Name, from.Height, name, height, flat, rise, stretch);
+            if (!tinder && !crown && distance > far)
             {
                 return;
             }
@@ -908,18 +927,18 @@ namespace TunnelBoringMod
             }
 
             var passes = Passes(world, from, height * 0.5f, new Vector3(pos.x + 0.5f, pos.y + Math.Max(0.8f, height * 0.5f), pos.z + 0.5f));
-            if (passes <= 0)
+            if (passes <= 0 && !crown)
             {
                 return;
             }
 
-            touch = passes > 0.5 ? touch : 0;
+            touch = crown ? HeatMath.Contact * Math.Min(1.5, favour) : passes > 0.5 ? touch : 0;
             var perKw = HeatMath.Radiative / (4 * Math.PI * Math.Max(1, distance * distance)) * favour * passes;
 
             from.Shares.Add(new Share
             {
-                Pos = pos, Fuel = fuel, Low = low, PerKw = perKw, Touch = touch,
-                Material = MaterialOf(world, pos, name, fuel, height), Damp = FireMath.Damp(name),
+                Pos = pos, Fuel = fuel, Low = low, PerKw = perKw, Touch = touch, Crown = inCrown,
+                Material = inCrown ? CrownOf(fuel) : MaterialOf(world, pos, name, fuel, height), Damp = FireMath.Damp(name),
             });
         }
 
@@ -1021,7 +1040,7 @@ namespace TunnelBoringMod
                 Gains.TryGetValue(pos, out var gain);
                 gain.Fuel = fuel;
                 gain.Low = FireMath.IsGround(fuel);
-                gain.Material = MaterialOf(world, pos, name, fuel, height);
+                gain.Material = gain.Crown ? gain.Material : MaterialOf(world, pos, name, fuel, height);
                 gain.Damp = FireMath.Damp(name);
                 gain.Radiant += flux;
                 Gains[pos] = gain;
@@ -1322,7 +1341,8 @@ namespace TunnelBoringMod
                 var near = Alight.Values.Count(o => o != b && !o.Low && (o.Pos.x - b.Pos.x) * (o.Pos.x - b.Pos.x) + (o.Pos.z - b.Pos.z) * (o.Pos.z - b.Pos.z) <= 100);
                 b.Round = near;
                 b.Storm = 1f + Mathf.Min(0.7f, near * 0.08f);
-                b.Detail = (b.Pos.ToVector3() - at).sqrMagnitude > 70f * 70f ? 0.45f : FireRealism.Detail;
+                // The nearest get everything; a big fire's further trees get less, for the frame rate.
+                b.Detail = (b.Pos.ToVector3() - at).sqrMagnitude > 70f * 70f ? 0.45f : trees > 30 ? Math.Min(0.6f, FireRealism.Detail) : FireRealism.Detail;
                 b.Smokes = !b.Low && smoking++ < FireRealism.TreeSmoke;
                 b.Lit = lights++ < FireRealism.TreeLights;
                 var heard = (!b.Low || b.Fuel == FireMath.Fuel.Brush) && (FireMath.IsBig(b.Fuel, b.Name, b.Height) ? sounds++ < MaxSounds : smallSounds++ < MaxSmallSounds);
@@ -1454,6 +1474,8 @@ namespace TunnelBoringMod
 
                     return "Nothing within 20 blocks that can be lit.";
                 }
+                case "tree":
+                    return LightTree(world, at, value == "explode");
                 case "car":
                     return VehicleFire.LightNear(world, at, value);
                 case "explode":
@@ -1556,6 +1578,49 @@ namespace TunnelBoringMod
                     Weather(world);
                     return $"Level {FireRealism.Current}. Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + $" {PreSmoke.Count} spots smoking." + " " + NaturalStatus();
             }
+        }
+
+        /// <summary>Test aid: sets the nearest standing tree of 15 m or more alight, conifers first, however hard it is to light by hand.
+        /// With <c>explode</c>, a conifer of 20 m or more, which goes off a few seconds after it is in full flame.</summary>
+        private static string LightTree(World world, Vector3i at, bool explode)
+        {
+            const int Near = 40;
+            var found = new List<(Vector3i Pos, string Name, int Metres, bool Conifer, int Away)>();
+            for (var x = -Near; x <= Near; x++)
+            {
+                for (var z = -Near; z <= Near; z++)
+                {
+                    if (!Find(world, at.x + x, at.z + z, out var pos, out var name, out var fuel) || FireMath.IsGround(fuel) || Alight.ContainsKey(pos))
+                    {
+                        continue;
+                    }
+
+                    var metres = FireMath.Metres(name, Tall(world, pos));
+                    var conifer = fuel == FireMath.Fuel.Conifer;
+                    if (metres >= (explode ? FireRealism.BlowsFrom : 15) && (conifer || !explode))
+                    {
+                        found.Add((pos, name, metres, conifer, x * x + z * z));
+                    }
+                }
+            }
+
+            foreach (var tree in found.OrderBy(t => t.Conifer ? 0 : 1).ThenBy(t => t.Away))
+            {
+                if (!Light(world, tree.Pos, true))
+                {
+                    continue;
+                }
+
+                if (explode)
+                {
+                    var fire = Alight[tree.Pos];
+                    fire.BlowAt = fire.Grow + 3f;
+                }
+
+                return $"Lit {tree.Name} at {tree.Pos.x}, {tree.Pos.z}, {Math.Sqrt(tree.Away):0} blocks away{(explode ? "; it will explode" : "")}.";
+            }
+
+            return explode ? "No pine or fir of 20 m or more within 40 blocks." : "No tree of 15 m or more within 40 blocks.";
         }
 
         /// <summary>The largest group of pines, firs and dead trees within 400 blocks, each close enough to the next for fire to pass along.</summary>

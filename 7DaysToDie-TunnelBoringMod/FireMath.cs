@@ -83,6 +83,44 @@ namespace TunnelBoringMod
             return BareTrunk(name) || (FuelOf(name) == Fuel.Broadleaf && height > 15);
         }
 
+        /// <summary>How far a tree's branches reach from its trunk, in blocks (assumed, from the look of the models).</summary>
+        public static double CrownRadius(string name, int height)
+        {
+            var spread = BareTrunk(name) ? 0.14 : FuelOf(name) == Fuel.Conifer ? 0.19 : 0.26;
+            return Math.Max(0.9, Math.Min(7, Metres(name, height) * spread));
+        }
+
+        /// <summary>How high up its branches begin.</summary>
+        public static double CrownBase(string name, int height)
+        {
+            return Metres(name, height) * (BareTrunk(name) ? 0.6 : FuelOf(name) == Fuel.Conifer ? 0.08 : 0.35);
+        }
+
+        /// <summary>
+        /// Blocks of height between the flames of a burning crown and another tree's branches: 0 when they are level with each other. Flames
+        /// stand a fifth above the tree (assumed). <paramref name="rise"/> is how much higher the second tree stands.
+        /// </summary>
+        public static double CrownGap(string from, int fromHeight, string to, int toHeight, double rise)
+        {
+            var under = CrownBase(to, toHeight) + rise - 1.2 * Metres(from, fromHeight);
+            var over = CrownBase(from, fromHeight) - (Metres(to, toHeight) + rise);
+            return Math.Max(0, Math.Max(under, over));
+        }
+
+        /// <summary>Whether a burning crown's flames are in another's branches: the two crowns meet along the ground and in height. Grass and
+        /// bushes have no crown.</summary>
+        public static bool CrownsTouch(string from, int fromHeight, string to, int toHeight, double flat, double rise, double stretch)
+        {
+            var a = FuelOf(from);
+            var b = FuelOf(to);
+            if (a == Fuel.None || IsGround(a) || b == Fuel.None || IsGround(b))
+            {
+                return false;
+            }
+
+            return flat <= (CrownRadius(from, fromHeight) + CrownRadius(to, toHeight)) * stretch && CrownGap(from, fromHeight, to, toHeight, rise) <= 0;
+        }
+
         /// <summary>A tree of any kind tall enough that, once alight, it drives the fire: living, dead or oak.</summary>
         public static bool IsBig(Fuel fuel, string name, int height)
         {

@@ -120,7 +120,7 @@ namespace TunnelBoringMod
                 t.root = new GameObject("tbmTreeFire");
                 t.root.transform.SetParent(parent, false);
                 t.root.transform.position = foot - Origin.position;
-                t.flames = System(t.root.transform, "flames", flame, 800, true, 0f);
+                t.flames = System(t.root.transform, "flames", flame, big ? 1500 : 800, true, 0f);
                 t.smokes = System(t.root.transform, "smoke", smoke, 80, false, -1f);
                 t.embers = System(t.root.transform, "embers", ember, 120, false, 1f);
 
@@ -229,7 +229,9 @@ namespace TunnelBoringMod
                     startSize3D = new Vector3(size, size * 1.5f, size) * Flames,
                     startLifetime = life,
                     // Deep orange and thinned out: many of these add together, and at full colour they burn out to white.
-                    startColor = Color.Lerp(new Color(0.75f, 0.2f, 0.03f, 0.55f), new Color(0.95f, 0.5f, 0.12f, 0.6f), Random.value),
+                    // A big tree has some yellow-hot hearts among them.
+                    startColor = big && Random.value < 0.12f ? new Color(1f, 0.78f, 0.3f, 0.7f)
+                        : Color.Lerp(new Color(0.75f, 0.2f, 0.03f, 0.55f), new Color(0.95f, 0.5f, 0.12f, 0.6f), Random.value),
                     rotation = Random.Range(-18f, 18f),
                 };
                 flames.Emit(p, 1);
@@ -238,7 +240,14 @@ namespace TunnelBoringMod
             private void Flame(float strength, float scale)
             {
                 var pick = Random.value;
-                if (pick < 0.2f)
+                if (big && strength > 0.6f && Random.value < 0.12f)
+                {
+                    // Sheets of flame torn off the crown, standing as high again above it.
+                    var around = Random.insideUnitCircle * radius * 0.5f;
+                    var at = new Vector3(around.x, metres * Random.Range(0.65f, 0.95f), around.y);
+                    Tongue(Random.Range(1f, 1.6f) * (1f + radius * 0.8f) * scale * strength, at, Random.Range(7f, 13f), Random.Range(0.8f, 1.5f));
+                }
+                else if (pick < 0.2f)
                 {
                     // Licking up the trunk.
                     var around = Random.insideUnitCircle * 0.6f;
@@ -273,8 +282,8 @@ namespace TunnelBoringMod
 
                 lean = wind;
                 Volumes(dt, strength);
-                var rate = Mathf.Clamp(35f + metres * 6f, 45f, 230f) * strength * detail * Flames;
-                var scale = storm * (detail < 1f ? 1.35f : 1f) * Mathf.Lerp(0.55f, 1f, strength);
+                var rate = (big ? Mathf.Clamp(60f + metres * 10f, 200f, 380f) : Mathf.Clamp(35f + metres * 6f, 45f, 230f)) * strength * detail * Flames;
+                var scale = storm * (detail < 1f ? 1.35f : 1f) * Mathf.Lerp(0.55f, 1f, strength) * (big ? 1.25f : 1f);
                 flameDue += rate * dt;
                 for (var i = 0; flameDue >= 1f && i < 60; i++, flameDue -= 1f)
                 {
@@ -317,7 +326,7 @@ namespace TunnelBoringMod
 
                 light.enabled = withLight;
                 flicker += dt * 9f;
-                light.intensity = (1.6f + Mathf.PerlinNoise(flicker, 0f) * 1.6f) * strength * storm;
+                light.intensity = (1.6f + Mathf.PerlinNoise(flicker, 0f) * 1.6f) * strength * storm * (big ? 1.5f : 1f);
             }
 
             /// <summary>A shower of burning pieces flung out from this height, arcing down.</summary>

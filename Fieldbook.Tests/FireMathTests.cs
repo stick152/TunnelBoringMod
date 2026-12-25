@@ -81,6 +81,18 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void CrownsThatMeetPassFlame()
+        {
+            const string tall = "treeMountainPine27m";
+            Assert.True(FireMath.CrownsTouch(tall, 20, tall, 20, 5, 0, 1));
+            Assert.False(FireMath.CrownsTouch(tall, 20, tall, 20, 9, 0, 1));                 // too far apart
+            Assert.False(FireMath.CrownsTouch("treeFir05m", 5, tall, 20, 2, 0, 1));          // flames end below the branches
+            Assert.False(FireMath.CrownsTouch("treeDeadPineLeaf", 1, tall, 20, 1, 0, 1));    // grass has no crown
+            Assert.True(FireMath.CrownsTouch("treeOakLrg01", 20, "treeOakLrg01", 20, 10, 0, 1));   // big oaks' wide crowns meet
+            Assert.Equal(0, FireMath.CrownGap(tall, 20, tall, 20, 0));
+        }
+
+        [Fact]
         public void RainStopsIt()
         {
             Assert.Equal(1, FireMath.RainFactor(0), 6);
