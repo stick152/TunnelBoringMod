@@ -512,10 +512,17 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Ground a fire is kept off: claims, bedroll surroundings, POIs and trader areas.</summary>
+        /// <summary>Ground a fire is kept off.</summary>
         internal static bool OffLimits(World world, Vector3i pos)
         {
-            return Protected(world, pos, 8);
+            return Kept(world, pos, 8);
+        }
+
+        /// <summary>With the trader protection setting on, fire keeps off trader areas, land claims and bedroll surroundings; with it off,
+        /// nothing is spared. POIs burn either way.</summary>
+        internal static bool Kept(World world, Vector3i pos, int margin)
+        {
+            return World.SandboxUseTraderArea == TraderAreaStates.Default && (world.IsWithinTraderArea(pos) || Claimed(pos, margin));
         }
 
         /// <summary>What is left of a plant or tree that has burnt out: the burnt tree of its shape, a stump or nothing.</summary>

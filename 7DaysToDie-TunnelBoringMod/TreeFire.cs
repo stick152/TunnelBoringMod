@@ -91,6 +91,7 @@ namespace TunnelBoringMod
 
             Alight.Clear();
             Warming.Clear();
+            BuildingFire.Clear();
             caught = burntOut = piles = 0;
         }
 
@@ -267,7 +268,8 @@ namespace TunnelBoringMod
         public static void Tick()
         {
             FirePerf.Frame(Time.unscaledDeltaTime);
-            if (Alight.Count == 0)
+            BuildingFire.Tick();
+            if (Alight.Count == 0 && !BuildingFire.Any)
             {
                 return;
             }
@@ -353,6 +355,13 @@ namespace TunnelBoringMod
             FirePerf.Stop("spread pass", clock);
             if (!FirePerf.Frozen)
             {
+                if (BuildingFire.Any)
+                {
+                    clock = FirePerf.Start();
+                    Radiate(world);
+                    FirePerf.Stop("radiate", clock);
+                }
+
                 clock = FirePerf.Start();
                 Warm(world);
                 FirePerf.Stop("warm", clock);
@@ -536,6 +545,55 @@ namespace TunnelBoringMod
                         from.Shares.Add(share);
                     }
                 }
+            }
+        }
+
+        /// <summary>A burning building heats the trees and grass round it, more the more of it is alight.</summary>
+        private static void Radiate(World world)
+        {
+            var hot = BuildingFire.Hot();
+            var wet = FireMath.RainFactor(rain);
+            foreach (var column in BuildingFire.Around(hot, BuildingFireMath.RadiantRange))
+            {
+                if (!FindOnce(world, column.x, column.y, out var pos, out var name, out var fuel) || Alight.ContainsKey(pos))
+                {
+                    continue;
+                }
+
+                var at = pos.ToVector3();
+                var power = 0.0;
+                foreach (var (middle, blocks) in hot)
+                {
+                    var away = at - middle;
+                    var flat = Math.Sqrt(away.x * away.x + away.z * away.z);
+                    var cosine = flat < 0.5 ? 0 : (away.x * wind.x + away.z * wind.y) / flat;
+                    power += blocks * BuildingFireMath.Radiance(away.magnitude) * FireMath.WindFactor(windStrength, cosine);
+                }
+
+                var chance = BuildingFireMath.RadiantChance(power);
+                if (chance <= 0)
+                {
+                    continue;
+                }
+
+                var height = Tall(world, pos);
+                Gains.TryGetValue(pos, out var gain);
+                gain.Fuel = fuel;
+                gain.Low = FireMath.IsGround(fuel);
+                gain.Tinder |= FireMath.IsTinder(name, height);
+                if (FireMath.NeedsHeat(name, height))
+                {
+                    var sources = BuildingFireMath.RadiantSources(power);
+                    gain.Many = true;
+                    gain.Sources += sources;
+                    gain.Favour += sources * wet;
+                }
+                else
+                {
+                    gain.Rate += chance * FireMath.Damp(name) * (fuel == FireMath.Fuel.GreenGrass ? 0.1 : 1) * wet;
+                }
+
+                Gains[pos] = gain;
             }
         }
 
@@ -841,6 +899,8 @@ namespace TunnelBoringMod
             {
                 case "light" when value == "row":
                     return $"Lit {RowSpots.Count(p => Light(world, p))} of the row.";
+                case "light" when value == "house":
+                    return BuildingFire.LightNear(world, at);
                 case "light":
                 {
                     // Trees before brush: the nearest thing is nearly always a bush.
@@ -898,7 +958,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {piles} heaps of burnt wood). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}.";
+                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {piles} heaps of burnt wood). Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status();
             }
         }
 
@@ -1090,7 +1150,10 @@ namespace TunnelBoringMod
                     pos = hit.Block.multiBlockPos.GetParentPos(pos, hit);
                 }
 
-                TorchHit(world, player, pos, _blockValue.Block);
+                if (!BuildingFire.TorchHit(world, player, pos))
+                {
+                    TorchHit(world, player, pos, _blockValue.Block);
+                }
             }
         }
     }

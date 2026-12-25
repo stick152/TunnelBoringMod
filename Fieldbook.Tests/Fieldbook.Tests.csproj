@@ -24,6 +24,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\GyroMath.cs" Link="GyroMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RunwayMath.cs" Link="RunwayMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\FireMath.cs" Link="FireMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\BuildingFireMath.cs" Link="BuildingFireMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadRails.cs" Link="RoadRails.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadBlend.cs" Link="RoadBlend.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\LayoutMath.cs" Link="LayoutMath.cs" />
