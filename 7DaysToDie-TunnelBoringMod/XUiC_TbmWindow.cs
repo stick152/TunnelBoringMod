@@ -225,7 +225,7 @@ namespace TunnelBoringMod
             cbxTunnel.OnValueChanged += (_, o, n) => { tunnelMode = (int)cbxTunnel.Value; SaveMachine(); };
             cbxSize = Int("cbxSize");
             cbxSize.Value = sizeMode;
-            cbxSize.CustomValueFormatter = v => BoreProfile.SizeName((int)v) + " (width x height)";
+            cbxSize.CustomValueFormatter = v => BoreProfile.SizeName((int)v) + (BoreProfile.ForSize((int)v).Round ? " - straight, level, N/E/S/W only" : " (width x height)");
             cbxSize.OnValueChanged += (_, o, n) => { sizeMode = (int)cbxSize.Value; SaveMachine(); };
             cbxFrame = Int("cbxFrame");
             cbxFrame.Value = frameMode;
