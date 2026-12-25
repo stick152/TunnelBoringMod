@@ -564,12 +564,12 @@ namespace TunnelBoringMod
                 }
                 case "fire":
                 {
-                    // tbm fire [status|natural on|off|strike|light|stand|out|flame <particle>|size <n>|reach <n>|list]: trees alight (everything but status is a test aid)
+                    // tbm fire [status|level light|standard|realistic|natural on|off|strike|light|stand|out|flame <particle>|size <n>|reach <n>|list]: trees alight (everything but status is a test aid)
                     var bworld = GameManager.Instance.World;
                     var bplayer = bworld != null ? bworld.GetPrimaryPlayer() : null;
                     if (bplayer == null || bworld.IsRemote())
                     {
-                        Say("Usage: tbm fire [status|natural|strike|light|stand|out|flame <particle>|size <n>|reach <n>|list] (in your own or a hosted game)");
+                        Say("Usage: tbm fire [status|level|natural|strike|light|stand|out|flame <particle>|size <n>|reach <n>|list] (in your own or a hosted game)");
                         break;
                     }
 

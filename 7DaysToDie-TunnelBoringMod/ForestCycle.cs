@@ -568,6 +568,28 @@ namespace TunnelBoringMod
             return false;
         }
 
+        /// <summary>A heap of burnt wood on this column, for a tree that has blown apart. False where there is no room for one.</summary>
+        internal static bool PileAt(World world, int x, int z, out Vector3i pos)
+        {
+            pos = new Vector3i(x, world.GetTerrainHeight(x, z) + 1, z);
+            if (!loaded || !(world.GetChunkFromWorldPos(pos) is Chunk chunk))
+            {
+                return false;
+            }
+
+            if (!Patches.TryGetValue(Key(chunk.X, chunk.Z), out var patch))
+            {
+                Patches[Key(chunk.X, chunk.Z)] = patch = new Patch { Step = Target(chunk, Days(world)) };
+            }
+
+            if (!DropPile(world, patch, x, z))
+            {
+                return false;
+            }
+
+            return dirty = true;
+        }
+
         private static bool DropPile(World world, Patch patch, int x, int z)
         {
             var pos = new Vector3i(x, world.GetTerrainHeight(x, z) + 1, z);

@@ -28,7 +28,6 @@ namespace TunnelBoringMod
             public bool Turned, Swapped;            // gone over to its burnt look; and to one of the game's burnt blocks
         }
 
-        private const int MaxFlames = 60;
         private const int MaxSmoke = 8;
         private const int MaxLights = 6;
         private const int MaxSounds = 3;
@@ -188,7 +187,7 @@ namespace TunnelBoringMod
                 GameManager.Instance.SetBlocksRPC(changes);
                 Warming.Remove(pos);
             }
-            else if (Alight.Count < BuildingFireMath.MaxBurning)
+            else if (Alight.Count < FireRealism.BuildingBlocks)
             {
                 Light(world, pos, bv, fuel);
             }
@@ -723,7 +722,7 @@ namespace TunnelBoringMod
             var drawn = 0;
             foreach (var b in Alight.Values.OrderBy(v => (v.Pos.ToVector3() - at).sqrMagnitude))
             {
-                if (root == null || drawn >= MaxFlames || (b.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom)
+                if (root == null || drawn >= FireRealism.BuildingFlames || (b.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom)
                 {
                     Douse(b, true);
                     continue;

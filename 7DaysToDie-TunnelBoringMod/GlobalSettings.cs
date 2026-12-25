@@ -54,6 +54,7 @@ namespace TunnelBoringMod
             f.Add("lumberDrones", () => Lumber.Drones, v => Lumber.Drones = Math.Max(1, Math.Min(v, 8)));
             f.Add("forestRecovery", () => ForestRecovery.Enabled, v => ForestRecovery.Enabled = v);
             f.Add("naturalFire", () => TreeFire.Natural, v => TreeFire.Natural = v);
+            f.Add("fireLevel", () => (int)FireRealism.Current, v => FireRealism.Current = (FireRealism.Level)Math.Max(0, Math.Min(v, 2)));
             f.Add("lumberReplant", () => Lumber.Replant, v => Lumber.Replant = v);
             f.Add("surveyLanes", () => Survey.SideLanes, v => Survey.SideLanes = Math.Max(1, Math.Min(v, 4)));
             f.Add("ambushSeismic", () => SurveyAmbush.SeismicPercent, v => SurveyAmbush.SeismicPercent = Math.Max(0, Math.Min(v, 100)));

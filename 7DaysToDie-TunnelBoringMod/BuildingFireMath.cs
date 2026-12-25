@@ -21,7 +21,7 @@ namespace TunnelBoringMod
             material = material ?? "";
             name = name ?? "";
             if (name.StartsWith("tree", StringComparison.Ordinal) || name.StartsWith("tbmSown", StringComparison.Ordinal) || name.StartsWith("terr", StringComparison.Ordinal)
-                || name.IndexOf("burnt", StringComparison.OrdinalIgnoreCase) >= 0)
+                || name.StartsWith("emberPile", StringComparison.Ordinal) || name.IndexOf("burnt", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 return Fuel.None;
             }

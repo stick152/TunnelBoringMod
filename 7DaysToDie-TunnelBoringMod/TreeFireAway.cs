@@ -88,7 +88,7 @@ namespace TunnelBoringMod
                 if (rained || b.Age >= b.Life)
                 {
                     Gone.Remove(b.Pos);
-                    if (!rained || b.Age > b.Life / 2)
+                    if (!rained || b.Age > b.Crown / 2)
                     {
                         Scorched[b.Pos] = b.Name;
                     }
@@ -144,7 +144,7 @@ namespace TunnelBoringMod
         private static bool LightListed(World world, Vector3i pos)
         {
             var entry = TreeRecord.At(pos);
-            if (entry == null || entry.pos != pos || Gone.Count >= FireMath.MaxBurning || Gone.ContainsKey(pos) || Scorched.ContainsKey(pos)
+            if (entry == null || entry.pos != pos || Gone.Count >= FireRealism.Trees || Gone.ContainsKey(pos) || Scorched.ContainsKey(pos)
                 || ForestRecovery.OffLimits(world, pos))
             {
                 return false;
@@ -159,7 +159,7 @@ namespace TunnelBoringMod
             }
 
             var height = block.isMultiBlock ? block.multiBlockPos.dim.y : 1;
-            Gone[pos] = Make(pos, name, fuel, height, (float)(FireMath.BurnSeconds(fuel, height) * (0.8 + 0.4 * Roll.NextDouble())));
+            Gone[pos] = Make(pos, name, fuel, height, Lifetime(name, fuel, height));
             caught++;
             return true;
         }

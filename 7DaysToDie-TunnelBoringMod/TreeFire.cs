@@ -39,7 +39,10 @@ namespace TunnelBoringMod
             public float Width;                                        // how far its flames touch
             public float Up;                                           // how high up they start
 
-            public double Curve => HeatMath.Curve(Age, Life, Grow);
+            public float Crown;                                        // seconds of crown fire; less than Life when the trunk burns on
+            public float BlowAt;                                       // when it explodes; 0 for never
+
+            public double Curve => FireRealism.TreeCurve(Age, Crown, Life, Grow);
             public double Power => Peak * Curve;
         }
 
@@ -65,16 +68,11 @@ namespace TunnelBoringMod
 
         private static readonly List<Smoulder> Smoulders = new List<Smoulder>();
         private const int MaxSmoulders = 200;
-        private const int DrawnSmoulders = 16;
 
         private const float ShareFor = 3f;          // seconds before what a fire heats is worked out again
         private const double ShareBudget = 2;       // milliseconds a frame for working it out
         private static float columnsUntil;
 
-        private const int MaxFlames = 110;         // trees
-        private const int MaxSmoke = 24;
-        private const int MaxGroundFlames = 60;
-        private const int MaxLights = 8;
         private const int MaxSounds = 6;          // roaring trees
         private const int MaxSmallSounds = 5;     // young trees crackling, counted apart from the big ones
         private const int MaxGroundSounds = 3;    // counted apart: grass must not silence the trees
@@ -137,6 +135,7 @@ namespace TunnelBoringMod
             PreSmoke.Clear();
             BurningBodies.Clear();
             ClearNatural();
+            ClearBlasts();
             caught = burntOut = piles = beaten = 0;
         }
 
@@ -179,12 +178,12 @@ namespace TunnelBoringMod
         {
             if (fuel == FireMath.Fuel.Brush)
             {
-                return Alight.Values.Count(b => b.Fuel == fuel) >= FireMath.MaxBrushBurning;
+                return Alight.Values.Count(b => b.Fuel == fuel) >= FireRealism.Bushes;
             }
 
             return FireMath.IsGround(fuel)
-                ? Alight.Values.Count(b => b.Low && b.Fuel != FireMath.Fuel.Brush) >= FireMath.MaxGroundBurning
-                : Count(false) >= FireMath.MaxBurning;
+                ? Alight.Values.Count(b => b.Low && b.Fuel != FireMath.Fuel.Brush) >= FireRealism.Grass
+                : Count(false) >= FireRealism.Trees;
         }
 
         /// <summary>Sets the tree or plant at a spot alight. False when it cannot burn, already is, sits on protected ground or the fire is at its cap
@@ -206,8 +205,13 @@ namespace TunnelBoringMod
             }
 
             var height = bv.Block.isMultiBlock ? bv.Block.multiBlockPos.dim.y : 1;
-            var life = (float)(FireMath.BurnSeconds(fuel, height) * (0.8 + 0.4 * Roll.NextDouble()));
-            Alight[pos] = Make(pos, name, fuel, height, life);
+            var fire = Make(pos, name, fuel, height, Lifetime(name, fuel, height));
+            if (FireRealism.Realistic && fuel == FireMath.Fuel.Conifer && FireMath.Metres(name, height) >= FireRealism.BlowsFrom && Roll.NextDouble() < FireRealism.BlowChance)
+            {
+                fire.BlowAt = fire.Grow + (float)(0.3 * fire.Crown * Roll.NextDouble());
+            }
+
+            Alight[pos] = fire;
             caught++;
             if (!low)
             {
@@ -218,12 +222,25 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>Seconds from catching to burnt out: on the realistic level, trunk and limbs of a bigger tree go on by the game's clock.</summary>
+        private static float Lifetime(string name, FireMath.Fuel fuel, int height)
+        {
+            var seconds = FireMath.BurnSeconds(fuel, height) * (0.8 + 0.4 * Roll.NextDouble());
+            if (FireRealism.Realistic && !FireMath.IsGround(fuel))
+            {
+                seconds += HeatMath.OnGameClock(FireRealism.ResidualHours(FireMath.Metres(name, height)), GameStats.GetInt(EnumGameStats.DayNightLength));
+            }
+
+            return (float)seconds;
+        }
+
         /// <summary>A fire with its power and the shape of its flames.</summary>
         private static Burning Make(Vector3i pos, string name, FireMath.Fuel fuel, int height, float life)
         {
             var metres = (double)FireMath.Metres(name, height);
             var bare = FireMath.BareTrunk(name);
             var b = new Burning { Pos = pos, Name = name, Fuel = fuel, Height = height, Life = life, Low = FireMath.IsGround(fuel) };
+            b.Crown = (float)FireRealism.CrownSeconds(life, FireMath.BurnSeconds(fuel, height));
             switch (fuel)
             {
                 case FireMath.Fuel.DryGrass:
@@ -361,7 +378,7 @@ namespace TunnelBoringMod
 
                 Douse(b, false);
                 Alight.Remove(b.Pos);
-                if (b.Age > b.Life / 2)
+                if (b.Age > b.Crown / 2)
                 {
                     ForestRecovery.Char(world, b.Pos);
                 }
@@ -496,7 +513,7 @@ namespace TunnelBoringMod
 
             var bodies = BurningBodies.Where(world);
             Elements(world);
-            if (Campfires.Count == 0 && Alight.Count == 0 && !BuildingFire.Any && !VehicleFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway)
+            if (Campfires.Count == 0 && Alight.Count == 0 && !BuildingFire.Any && !VehicleFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway && !Aftermath)
             {
                 passedAt = Time.time;
                 FireHarm.Clear();
@@ -522,6 +539,7 @@ namespace TunnelBoringMod
 
             FirePerf.Stop("animate", clock);
             Glow(Time.deltaTime);
+            Blasts(world, Time.deltaTime);
             clock = FirePerf.Start();
             FireHarm.Tick(world);
             FirePerf.Stop("harm", clock);
@@ -571,7 +589,7 @@ namespace TunnelBoringMod
                 {
                     Douse(b, false);
                     Alight.Remove(b.Pos);
-                    if (b.Age > b.Life / 2)
+                    if (b.Age > b.Crown / 2)
                     {
                         ForestRecovery.Char(world, b.Pos);   // burnt enough to show it
                     }
@@ -583,6 +601,12 @@ namespace TunnelBoringMod
                     ForestRecovery.Char(world, b.Pos);
                     KeepGlowing(world, b);
                     burntOut++;
+                }
+                else if (b.BlowAt > 0 && b.Age >= b.BlowAt)
+                {
+                    Douse(b);
+                    Alight.Remove(b.Pos);
+                    Explode(world, b);
                 }
                 else
                 {
@@ -603,7 +627,7 @@ namespace TunnelBoringMod
             FirePerf.Stop("spread pass", clock);
             if (!FirePerf.Frozen)
             {
-                if (BuildingFire.Any || VehicleFire.Any)
+                if (BuildingFire.Any || VehicleFire.Any || Wrecks.Count > 0)
                 {
                     clock = FirePerf.Start();
                     Radiate(world);
@@ -630,7 +654,7 @@ namespace TunnelBoringMod
             }
 
             // Catches, roars up within a few seconds, and dies down over the last quarter.
-            var strength = Mathf.Clamp01(0.25f + b.Age / 4f) * Mathf.Clamp(4f * (1f - b.Age / b.Life), 0.3f, 1f);
+            var strength = Mathf.Clamp01(0.25f + b.Age / 4f) * Mathf.Clamp(4f * (1f - b.Age / b.Crown), 0.3f, 1f);
             if (!b.Flared && b.Age >= 3f)
             {
                 b.Flared = true;
@@ -691,6 +715,14 @@ namespace TunnelBoringMod
         /// <summary>Everything giving off heat in the woods, for what it does to anything alive.</summary>
         internal static void Sources(List<FireHarm.Source> into)
         {
+            foreach (var w in Wrecks)
+            {
+                foreach (var heap in w.Heaps)
+                {
+                    into.Add(new FireHarm.Source(heap.Pos.ToVector3() + new Vector3(0.5f, 0, 0.5f), 0, 1f, HeapKw / 3 * w.Strength, 0.6f, HeatMath.Contact * w.Strength));
+                }
+            }
+
             foreach (var b in Alight.Values)
             {
                 var curve = b.Curve;
@@ -960,6 +992,7 @@ namespace TunnelBoringMod
         {
             var hot = BuildingFire.Hot();
             VehicleFire.AddHot(hot);
+            hot.AddRange(Wrecks.Select(w => (w.Middle, w.Kw)));
             var range = (int)Math.Min(20, Math.Ceiling(hot.Sum(h => HeatMath.Range(h.Kw, HeatMath.LeastIgniting))));
             foreach (var column in BuildingFire.Around(hot, range))
             {
@@ -1223,15 +1256,15 @@ namespace TunnelBoringMod
             var root = GameObject.Find("/Particles");
             var trees = 0;
             var low = 0;
-            var smoking = FirePerf.Hidden.Contains("smoke") ? MaxSmoke : 0;
-            var lights = FirePerf.Hidden.Contains("lights") ? MaxLights : 0;
+            var smoking = FirePerf.Hidden.Contains("smoke") ? FireRealism.TreeSmoke : 0;
+            var lights = FirePerf.Hidden.Contains("lights") ? FireRealism.TreeLights : 0;
             var quiet = FirePerf.Hidden.Contains("sound");
             var sounds = quiet ? MaxSounds : 0;
             var smallSounds = quiet ? MaxSmallSounds : 0;
             var groundSounds = quiet ? MaxGroundSounds : 0;
             foreach (var b in Alight.Values.OrderBy(v => (v.Pos.ToVector3() - at).sqrMagnitude))
             {
-                var over = b.Low ? low >= MaxGroundFlames : trees >= MaxFlames;
+                var over = b.Low ? low >= FireRealism.GroundFlames : trees >= FireRealism.TreeFlames;
                 if (over || FirePerf.Hidden.Contains(b.Low && b.Fuel != FireMath.Fuel.Brush ? "ground" : "trees") || (b.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom || root == null)
                 {
                     Douse(b);
@@ -1261,7 +1294,7 @@ namespace TunnelBoringMod
 
                         foreach (var light in flames.GetComponentsInChildren<Light>(true))
                         {
-                            light.gameObject.SetActive(lights++ < MaxLights);
+                            light.gameObject.SetActive(lights++ < FireRealism.TreeLights);
                         }
                     }
 
@@ -1289,9 +1322,9 @@ namespace TunnelBoringMod
                 var near = Alight.Values.Count(o => o != b && !o.Low && (o.Pos.x - b.Pos.x) * (o.Pos.x - b.Pos.x) + (o.Pos.z - b.Pos.z) * (o.Pos.z - b.Pos.z) <= 100);
                 b.Round = near;
                 b.Storm = 1f + Mathf.Min(0.7f, near * 0.08f);
-                b.Detail = (b.Pos.ToVector3() - at).sqrMagnitude > 70f * 70f ? 0.45f : 1f;
-                b.Smokes = !b.Low && smoking++ < MaxSmoke;
-                b.Lit = lights++ < MaxLights;
+                b.Detail = (b.Pos.ToVector3() - at).sqrMagnitude > 70f * 70f ? 0.45f : FireRealism.Detail;
+                b.Smokes = !b.Low && smoking++ < FireRealism.TreeSmoke;
+                b.Lit = lights++ < FireRealism.TreeLights;
                 var heard = (!b.Low || b.Fuel == FireMath.Fuel.Brush) && (FireMath.IsBig(b.Fuel, b.Name, b.Height) ? sounds++ < MaxSounds : smallSounds++ < MaxSmallSounds);
                 b.Torch.Sound(heard, 0.55f + near * 0.06f);
             }
@@ -1299,7 +1332,7 @@ namespace TunnelBoringMod
             var glowing = 0;
             foreach (var s in Smoulders.OrderBy(v => (v.Pos.ToVector3() - at).sqrMagnitude))
             {
-                if (root == null || glowing >= DrawnSmoulders || (s.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom)
+                if (root == null || glowing >= FireRealism.Smoulders || (s.Pos.ToVector3() - at).sqrMagnitude > SeenFrom * SeenFrom)
                 {
                     s.Torch?.Remove(true);
                     s.Torch = null;
@@ -1423,6 +1456,33 @@ namespace TunnelBoringMod
                 }
                 case "car":
                     return VehicleFire.LightNear(world, at, value);
+                case "explode":
+                {
+                    // Test aid: the nearest burning tall conifer goes off now, whatever the level.
+                    var tree = Alight.Values.Where(b => b.Fuel == FireMath.Fuel.Conifer && FireMath.Metres(b.Name, b.Height) >= FireRealism.BlowsFrom)
+                        .OrderBy(b => (b.Pos.ToVector3() - at.ToVector3()).sqrMagnitude).FirstOrDefault();
+                    if (tree == null)
+                    {
+                        return "Light a tall pine or fir first (20 m or more).";
+                    }
+
+                    tree.BlowAt = Math.Max(0.01f, tree.Age);
+                    return $"Exploding {tree.Name} at {tree.Pos.x} {tree.Pos.y} {tree.Pos.z}.";
+                }
+                case "level":
+                    GlobalSettings.EnsureLoaded();
+                    if (value.Length > 0)
+                    {
+                        if (!Enum.TryParse(value, true, out FireRealism.Level chosen) || !Enum.IsDefined(typeof(FireRealism.Level), chosen))
+                        {
+                            return "Usage: tbm fire level light|standard|realistic";
+                        }
+
+                        FireRealism.Current = chosen;
+                        wait = 0;
+                    }
+
+                    return $"Fire level: {FireRealism.Current} (light: less burns and much less is drawn; standard; realistic: bigger trees burn long, the odd conifer explodes).";
                 case "row":
                     return Row(world, at, value);
                 case "check":
@@ -1494,7 +1554,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + $" {PreSmoke.Count} spots smoking." + " " + NaturalStatus();
+                    return $"Level {FireRealism.Current}. Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + $" {PreSmoke.Count} spots smoking." + " " + NaturalStatus();
             }
         }
 

@@ -320,6 +320,32 @@ namespace TunnelBoringMod
                 light.intensity = (1.6f + Mathf.PerlinNoise(flicker, 0f) * 1.6f) * strength * storm;
             }
 
+            /// <summary>A shower of burning pieces flung out from this height, arcing down.</summary>
+            public void Burst(float height)
+            {
+                if (!root)
+                {
+                    return;
+                }
+
+                var sparks = System(root.transform, "sparks", ember, 350, false, 1f);
+                var main = sparks.main;
+                main.gravityModifier = 0.6f;
+                for (var i = 0; i < 350; i++)
+                {
+                    var way = Random.insideUnitCircle.normalized * Random.Range(2f, 10f);
+                    var p = new ParticleSystem.EmitParams
+                    {
+                        position = new Vector3(0f, height + Random.Range(-2f, 2f), 0f),
+                        velocity = new Vector3(way.x, Random.Range(-1f, 10f), way.y) + lean * 4f,
+                        startSize = Random.Range(0.12f, 0.45f),
+                        startLifetime = Random.Range(2f, 4.5f),
+                        startColor = Color.Lerp(new Color(1f, 0.35f, 0.05f), new Color(1f, 0.75f, 0.25f), Random.value),
+                    };
+                    sparks.Emit(p, 1);
+                }
+            }
+
             /// <summary>The whoomph as the crown goes up.</summary>
             public void Flare(float storm)
             {

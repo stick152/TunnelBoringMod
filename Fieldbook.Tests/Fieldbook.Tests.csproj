@@ -53,6 +53,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\PadMath.cs" Link="PadMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ShaftTorchMath.cs" Link="ShaftTorchMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ForestMath.cs" Link="ForestMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\FireRealism.cs" Link="FireRealism.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
