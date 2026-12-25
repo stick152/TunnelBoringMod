@@ -328,7 +328,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm rings standoff [0..8]\|measure\|undo` | [test] Ladder trials, measure, remove. |
 | `tbm bore test [length] [width]` | [test] Round lining with a flat floor to drive through: 7 and 11 wide, or one width. |
 | `tbm bore roof <width> <cover> stone\|dirt\|ground [bare]` | [test] Ground over one piece; reports what falls. |
-| `tbm bore drive <metres> [cobblestone\|concrete] [depth]` | [test] Start a 7 round job on a carrier beside you (or a new one). |
+| `tbm bore drive <metres> [cobblestone\|concrete] [depth] [7\|11]` | [test] Start a round job on a carrier beside you (or a new one). |
 | `tbm bore undo` | [test] Remove it. |
 | `tbm pad find\|dig\|up\|look\|dump [x z]` | [test] Shaft pad on a slope. |
 | `tbm vehiclefp on\|off\|reset` | [test] Eye camera while driving. |

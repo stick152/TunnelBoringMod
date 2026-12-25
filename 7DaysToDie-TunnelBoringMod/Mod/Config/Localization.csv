@@ -63,7 +63,7 @@ tbmTip_cbxRadius,UI,Tooltip,,,"Turn radius in metres. Wider curves are gentler o
 tbmTip_cbxAscend,UI,Tooltip,,,"Climb or dive. The machine climbs at most 1 in 3."
 tbmTip_cbxGrade,UI,Tooltip,,,"Rise per metre of run: 1:8 is gentle, 1:1 is 45 degrees."
 tbmTip_cbxSlopeLen,UI,Tooltip,,,"Horizontal length of the slope in whole runs (steps by one run). 0 means until stopped."
-tbmTip_cbxSize,UI,Tooltip,,,"Tunnel width x height in blocks. 5 wide leaves room for two tracks. 7 round is lined as it is dug: straight and level, north, east, south or west."
+tbmTip_cbxSize,UI,Tooltip,,,"Tunnel width x height in blocks. 5 wide leaves room for two tracks. 7 and 11 round are lined as they are dug: straight and level, north, east, south or west."
 tbmTip_cbxTunnel,UI,Tooltip,,,"Line and smooth the tunnel behind the machine with cobblestone or concrete (uses storage)."
 tbmTip_cbxFrame,UI,Tooltip,,,"Material for the support frames: wood, cobblestone, concrete or steel."
 tbmTip_cbxSupport,UI,Tooltip,,,"Place a support frame every N metres. 0 is off. Lined tunnels skip frames."

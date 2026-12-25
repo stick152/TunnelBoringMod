@@ -5,14 +5,18 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The round bore with a flat floor: the vanilla 7 m thin ring on its side. Used by the carrier's "7 round" size and by "tbm bore test".
+    /// The round bore with a flat floor: the vanilla 7 m thin ring on its side, split with a flat ceiling between the halves when wider.
+    /// Used by the carrier's "7 round" and "11 round" sizes and by "tbm bore test".
     /// Cross-section cells are (c, r): c across from the left wall, r up from the floor blocks (r = 0).
     /// </summary>
     internal static class RoundBore
     {
         internal const int Rows = 7;       // the ring's footprint, floor blocks to ceiling
         internal const int Width = 7;      // the plain ring
-        internal const int HalfWidth = 3;
+        internal const int WideWidth = 11; // the ring split, three columns of flat ceiling
+
+        /// <summary>Lining cells in one metre: the ring pieces, the flat ceiling slabs and the floor blocks.</summary>
+        internal static int CellsPerMetre(int width) => width == Width ? 19 + width : 20 + (width - 8) + width;
 
         // The 7 m thin ring, "c,r,shape,rotation" as an upright shaft ring ("tbm rings"), without its bottom row (the flat floor takes that place).
         private const string Ring =
@@ -29,10 +33,10 @@ namespace TunnelBoringMod
         /// the result covers the whole cross-section of every slice they touch, floor blocks included, air where the tunnel is open.
         /// The two shoulders outside the circle are left out. Null when a block is missing.
         /// </summary>
-        internal static Dictionary<Vector3i, BlockValue> Targets(List<Vector3i> cells, Vector3i next, Vector3i step, int lining, out string error)
+        internal static Dictionary<Vector3i, BlockValue> Targets(List<Vector3i> cells, Vector3i next, Vector3i step, int halfWidth, int lining, out string error)
         {
             var heading = step.z > 0 ? 0 : step.x > 0 ? 1 : step.z < 0 ? 2 : 3;
-            var pieces = Section(lining == 2 ? "concreteShapes:" : "cobblestoneShapes:", Width, heading, out error);
+            var pieces = Section(lining == 2 ? "concreteShapes:" : "cobblestoneShapes:", halfWidth * 2 + 1, heading, out error);
             if (pieces == null)
             {
                 return null;
@@ -50,7 +54,7 @@ namespace TunnelBoringMod
             {
                 foreach (var piece in pieces)
                 {
-                    var p = next + right * (piece.C - HalfWidth) + step * along;
+                    var p = next + right * (piece.C - halfWidth) + step * along;
                     p.y = next.y - 1 + piece.R;
                     targets[p] = piece.Block;
                 }

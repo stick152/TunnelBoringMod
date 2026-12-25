@@ -568,7 +568,7 @@
 		<tbmCarrierMachine pos="0,0" depth="4">
 			<rect pos="${pos}" depth="${depth}" width="672" height="480">
 			<label depth="4" pos="0,-140" width="170" height="28" font_size="19" color="214,160,40,255" text="Tunnel size" />
-			<combobox depth="4" name="cbxSize" tooltip_key="tbmTip_cbxSize" pos="176,-139" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="4" value_increment="1" value_wrap="true" />
+			<combobox depth="4" name="cbxSize" tooltip_key="tbmTip_cbxSize" pos="176,-139" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="5" value_increment="1" value_wrap="true" />
 			<label depth="4" pos="0,-190" width="170" height="28" font_size="19" color="214,160,40,255" text="Tunnel lining" />
 			<combobox depth="4" name="cbxTunnel" tooltip_key="tbmTip_cbxTunnel" pos="176,-189" width="460" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
 			<label depth="4" pos="0,-240" width="170" height="28" font_size="19" color="214,160,40,255" text="Frame timber" />

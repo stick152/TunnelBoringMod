@@ -33,7 +33,7 @@ namespace TunnelBoringMod
                 return "tbm bore works in single-player, in the world.";
             }
 
-            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 1..30] | undo";
+            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 0..30] [7|11] | undo";
             var verb = args.Count > 1 ? args[1].ToLowerInvariant() : "";
             if (verb == "undo")
             {
@@ -152,7 +152,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// Starts a "7 round" job on the nearest carrier without the window: puts one out ahead of the player, square to the compass, when none is near,
+        /// Starts a "7 round" or "11 round" job on the nearest carrier without the window: puts one out ahead of the player, square to the compass, when none is near,
         /// and puts the lining material in its storage. The job itself is an ordinary one ("tbm status", "tbm undo").
         /// </summary>
         private static string Drive(World world, EntityPlayerLocal player, List<string> args, string usage)
@@ -165,11 +165,18 @@ namespace TunnelBoringMod
             }
 
             var depth = 0; // layers of ground over the roof; 0 = on the surface
-            if (args.Count > 4 && (!int.TryParse(args[4], out depth) || depth < 1 || depth > 30))
+            if (args.Count > 4 && (!int.TryParse(args[4], out depth) || depth < 0 || depth > 30))
             {
                 return usage;
             }
 
+            var width = RoundBore.Width;
+            if (args.Count > 5 && (!int.TryParse(args[5], out width) || width != RoundBore.Width && width != RoundBore.WideWidth))
+            {
+                return usage;
+            }
+
+            var size = width == RoundBore.Width ? BoreProfile.LastSize - 1 : BoreProfile.LastSize;
             EntityVehicle carrier = null;
             foreach (var entity in world.Entities.list)
             {
@@ -217,11 +224,11 @@ namespace TunnelBoringMod
                 world.SpawnEntityInWorld(carrier);
             }
 
-            ThreadManager.StartCoroutine(StartLater(world, carrier, player.entityId, metres, mat));
-            return (spawned ? "Carrier placed ahead of you. " : "Using the carrier beside you. ") + "Round job of " + metres + " m starts in 3 s.";
+            ThreadManager.StartCoroutine(StartLater(world, carrier, player.entityId, metres, mat, size));
+            return (spawned ? "Carrier placed ahead of you. " : "Using the carrier beside you. ") + "Round job of " + width + " wide, " + metres + " m starts in 3 s.";
         }
 
-        private static System.Collections.IEnumerator StartLater(World world, EntityVehicle carrier, int owner, int metres, int mat)
+        private static System.Collections.IEnumerator StartLater(World world, EntityVehicle carrier, int owner, int metres, int mat, int size)
         {
             yield return new WaitForSeconds(3f);
             var item = ItemClass.GetItem(mat == 1 ? "resourceCobblestones" : "resourceConcreteMix");
@@ -232,7 +239,7 @@ namespace TunnelBoringMod
 
             carrier.SetBagModified();
             Tbm.Log.Out($"bore drive: carrier {carrier.entityId} at {carrier.position}, yaw {carrier.rotation.y:0}, F{metres}");
-            BoringJobs.StartCarrier(world, carrier.entityId, "F" + metres, owner, size: BoreProfile.LastSize, tunnel: mat);
+            BoringJobs.StartCarrier(world, carrier.entityId, "F" + metres, owner, size: size, tunnel: mat);
         }
 
         /// <summary>

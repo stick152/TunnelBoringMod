@@ -12,9 +12,9 @@ namespace TunnelBoringMod
     {
         public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
 
-        // Selectable tunnel sizes (index 0..4): 3x3, 3x4, 5x3, 5x4 (width x height), 7 round. Odd widths keep a centre column.
-        // The round one is 7 wide and 6 high above its floor blocks (RoundBore).
-        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4), new BoreProfile(RoundBore.HalfWidth, RoundBore.Rows - 1, true) };
+        // Selectable tunnel sizes (index 0..5): 3x3, 3x4, 5x3, 5x4 (width x height), 7 round, 11 round. Odd widths keep a centre column.
+        // The round ones are 7 and 11 wide and 6 high above their floor blocks (RoundBore).
+        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4), new BoreProfile(RoundBore.Width / 2, RoundBore.Rows - 1, true), new BoreProfile(RoundBore.WideWidth / 2, RoundBore.Rows - 1, true) };
 
         public static int LastSize => Sizes.Length - 1;
 
@@ -3442,7 +3442,7 @@ namespace TunnelBoringMod
             {
                 var step = new Vector3i(Math.Sign(next.x - pos.x), 0, Math.Sign(next.z - pos.z));
                 string missing;
-                round = RoundBore.Targets(cells, next, step, job.TunnelLining, out missing);
+                round = RoundBore.Targets(cells, next, step, profile.HalfWidth, job.TunnelLining, out missing);
                 if (round == null)
                 {
                     Finish(job, JobState.Blocked, missing);
@@ -8246,7 +8246,7 @@ namespace TunnelBoringMod
             var sb = new System.Text.StringBuilder();
             sb.Append(known ? "Need is estimated for " + metres + " m of tunnel.\n\n" : "Open-ended program (*): needs cannot be estimated.\n\n");
 
-            long ringCells = prof.Round ? 26 : (2 * hw + 3) * (prof.Height + 2) - (2 * hw + 1) * prof.Height; // round: 19 ring pieces and 7 floor blocks
+            long ringCells = prof.Round ? RoundBore.CellsPerMetre(2 * hw + 1) : (2 * hw + 3) * (prof.Height + 2) - (2 * hw + 1) * prof.Height;
             if (tunnel > 0)
             {
                 var have = LiningAvailable(bag, tunnel) / LiningPerCell;

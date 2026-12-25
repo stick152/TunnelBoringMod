@@ -354,7 +354,7 @@ namespace TunnelBoringMod
                     T("tbm rings standoff [0..8]|measure|undo", "Ladder trials, measure, remove."),
                     T("tbm bore test [length] [width]", "Round lining with a flat floor to drive through: 7 and 11 wide, or one width."),
                     T("tbm bore roof <width> <cover> stone|dirt|ground [bare]", "Ground over one piece; reports what falls."),
-                    T("tbm bore drive <metres> [cobblestone|concrete] [depth]", "Start a 7 round job on a carrier beside you (or a new one)."),
+                    T("tbm bore drive <metres> [cobblestone|concrete] [depth] [7|11]", "Start a round job on a carrier beside you (or a new one)."),
                     T("tbm bore undo", "Remove it."),
                     T("tbm pad find|dig|up|look|dump [x z]", "Shaft pad on a slope."),
                     T("tbm vehiclefp on|off|reset", "Eye camera while driving."),
