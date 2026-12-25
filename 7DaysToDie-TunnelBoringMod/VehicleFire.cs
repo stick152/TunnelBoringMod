@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// Parked vehicles (the blocks) on fire. Heat lights them; they burn, and either burn out, flare at the fuel tank, or blow with the
-    /// game's own blast. Runs on the host; not saved. Driven vehicles are entities and are not covered. Rules in <see cref="VehicleFireMath"/>.
+    /// game's own blast. Runs on the host; goes on out of sight and is saved with the game. Driven vehicles are entities and are not covered. Rules in <see cref="VehicleFireMath"/>.
     /// </summary>
     internal static class VehicleFire
     {
@@ -37,7 +38,64 @@ namespace TunnelBoringMod
         private static float wait, passedAt;
         private static int caught, flared, blown;
 
-        public static bool Any => Alight.Count > 0;
+        private static readonly Dictionary<Vector3i, string> Saved = new Dictionary<Vector3i, string>();   // from the last session, waiting for their ground
+
+        public static bool Any => Alight.Count > 0 || Saved.Count > 0;
+
+        public static void Where(List<Vector3i> into)
+        {
+            into.AddRange(Alight.Keys);
+            into.AddRange(Saved.Keys);
+        }
+
+        /// <summary>Lines for the fire's save file: V for one burning, X for one burnt out and left standing (it does not burn twice).</summary>
+        public static IEnumerable<string> Save()
+        {
+            return Alight.Values
+                .Select(b => FormattableString.Invariant(
+                    $"V {b.Pos.x} {b.Pos.y} {b.Pos.z} {Block.list[b.Type].GetBlockName()} {b.Name} {b.Age:0.#} {b.Life:0.#} {b.EndAt:0.#} {(int)b.End} {(b.Ended ? 1 : 0)} {(b.Wrecked ? 1 : 0)}"))
+                .Concat(Saved.Values)
+                .Concat(Spent.Select(p => $"X {p.x} {p.y} {p.z}"));
+        }
+
+        public static void Load(Vector3i pos, string line)
+        {
+            if (line.StartsWith("X", StringComparison.Ordinal))
+            {
+                Spent.Add(pos);
+            }
+            else
+            {
+                Saved[pos] = line;
+            }
+        }
+
+        private static void Restore(World world)
+        {
+            foreach (var saved in Saved.ToList())
+            {
+                if (!TreeFire.Ready(world, saved.Key))
+                {
+                    continue;
+                }
+
+                Saved.Remove(saved.Key);
+                var f = saved.Value.Split(' ');
+                var bv = world.GetBlock(saved.Key);
+                if (f.Length < 12 || bv.isair || bv.ischild || bv.Block.GetBlockName() != f[4])
+                {
+                    continue;
+                }
+
+                var c = CultureInfo.InvariantCulture;
+                Alight[saved.Key] = new Burning
+                {
+                    Pos = saved.Key, Type = bv.type, Name = f[5], Foot = Middle(world, saved.Key), Peak = VehicleFireMath.PeakKw(f[5]),
+                    Age = float.Parse(f[6], c), Life = float.Parse(f[7], c), EndAt = float.Parse(f[8], c), End = (VehicleFireMath.End)int.Parse(f[9], c),
+                    Ended = f[10] == "1", Wrecked = f[11] == "1",
+                };
+            }
+        }
 
         public static void Clear()
         {
@@ -49,6 +107,7 @@ namespace TunnelBoringMod
             Alight.Clear();
             Warming.Clear();
             Spent.Clear();
+            Saved.Clear();
             caught = flared = blown = 0;
         }
 
@@ -206,7 +265,7 @@ namespace TunnelBoringMod
         public static void Tick()
         {
             var world = GameManager.Instance.World;
-            if (world == null || world.IsRemote() || (Alight.Count == 0 && Warming.Count == 0))
+            if (world == null || world.IsRemote() || (!Any && Warming.Count == 0))
             {
                 passedAt = Time.time;
                 return;
@@ -233,6 +292,7 @@ namespace TunnelBoringMod
             wait = 1f;
             var passed = Mathf.Clamp(Time.time - passedAt, 0f, 1.5f);
             passedAt = Time.time;
+            Restore(world);
             if (!FirePerf.Frozen)
             {
                 BurnDown(world, passed);
@@ -253,7 +313,7 @@ namespace TunnelBoringMod
             {
                 if (world.GetChunkFromWorldPos(b.Pos) == null)
                 {
-                    b.Torch?.Remove(true);   // walked away from: it waits
+                    b.Torch?.Remove(true);   // unloaded: it waits
                     b.Torch = null;
                     continue;
                 }
@@ -378,6 +438,7 @@ namespace TunnelBoringMod
                 var big = VehicleFireMath.IsBig(b.Name);
                 if (b.Torch == null)
                 {
+                    b.Foot = Middle(world, b.Pos);     // the model may not have been there when it was lit
                     b.Torch = FireEffects.Torch.Create(root.transform, b.Foot, big ? 3f : 2f, big ? 2.4f : 1.6f, 0.15f, false, big);
                     if (b.Torch == null)
                     {

@@ -134,6 +134,7 @@ namespace TunnelBoringMod
             FireHarm.Clear();
             BuildingFire.Clear();
             VehicleFire.Clear();
+            FireAnchors.Clear();
             PreSmoke.Clear();
             BurningBodies.Clear();
             ClearNatural();
@@ -504,6 +505,7 @@ namespace TunnelBoringMod
         {
             FirePerf.Frame(Time.unscaledDeltaTime);
             BuildingFire.Tick();
+            FireLoose.Tick();
             VehicleFire.Tick();
             PreSmoke.Tick(new Vector3(wind.x, 0, wind.y) * (float)windStrength);
             var world = GameManager.Instance.World;
@@ -513,6 +515,7 @@ namespace TunnelBoringMod
             }
 
             var bodies = BurningBodies.Where(world);
+            FireAnchors.Tick();
             Elements(world);
             if (Campfires.Count == 0 && Alight.Count == 0 && !BuildingFire.Any && !VehicleFire.Any && Smoulders.Count == 0 && Warming.Count == 0 && bodies.Count == 0 && !AnyAway && !Aftermath)
             {
@@ -1522,6 +1525,8 @@ namespace TunnelBoringMod
                     FirePerf.Hidden.UnionWith(value.Split(',').Where(v => v.Length > 0 && v != "none"));
                     wait = 0;
                     return "Fire parts left out: " + (FirePerf.Hidden.Count == 0 ? "none" : string.Join(", ", FirePerf.Hidden));
+                case "loose":
+                    return $"Cleared {FireLoose.SweepNear(world, at, 20)} pieces hanging in the air within 20 blocks.";
                 case "stand":
                     return BiggestStand(at);
                 case "natural":
@@ -1575,7 +1580,7 @@ namespace TunnelBoringMod
                     return "Fire and smoke particles: " + string.Join(", ", ParticleNames().Where(p => new[] { "fire", "flame", "smoke", "burn", "torch" }.Any(k => p.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)));
                 default:
                     Weather(world);
-                    return $"Level {FireRealism.Current}. Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + " " + FireHarm.Status(world) + $" {PreSmoke.Count} spots smoking." + " " + NaturalStatus();
+                    return $"Level {FireRealism.Current}. Wind toward {Compass()} at {windStrength * 100:0}%, rain {rain * 100:0}%. {Roars()} roars playing. {Count(false)} trees and {Count(true)} grass or bushes burning ({caught} caught, {burntOut} burnt out, {Smoulders.Count} trunks smouldering, {piles} heaps of burnt wood, {BurningBodies.Count} burning bodies, {beaten} beaten out). Out of sight: {Gone.Count} burning, {Scorched.Count} burnt and waiting to be charred. Flames '{flame}' size x{size:0.##}, reach x{reach:0.##}. " + BuildingFire.Status() + $" Areas held loaded: {FireAnchors.Count}. " + FireHarm.Status(world) + $" {PreSmoke.Count} spots smoking." + " " + NaturalStatus();
             }
         }
 

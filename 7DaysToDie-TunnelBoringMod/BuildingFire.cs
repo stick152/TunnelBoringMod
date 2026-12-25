@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine;
 
@@ -7,7 +8,8 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// Fire in buildings: a torch can set furniture, cloth and wood alight, and it passes block to block. Burnt-out walls stay charred or burn
-    /// through (the game then collapses what they held up), furniture and loot are destroyed, appliances are wrecked. Runs on the host; not saved.
+    /// through (the game then collapses what they held up), furniture and loot are destroyed, appliances are wrecked. Runs on the host; goes on out of sight
+    /// (<see cref="FireAnchors"/>) and is saved with the game.
     /// Rules in <see cref="BuildingFireMath"/>.
     /// </summary>
     internal static class BuildingFire
@@ -41,6 +43,7 @@ namespace TunnelBoringMod
         private static int burnedThrough, charred, wrecked;
         private static int burntOut, rainedOut;      // how blocks stopped burning, since the fire began
         private static float rainSaid;
+        private static readonly Dictionary<Vector3i, string> Saved = new Dictionary<Vector3i, string>();   // from the last session, waiting for their ground
 
         public static void Clear()
         {
@@ -51,10 +54,60 @@ namespace TunnelBoringMod
 
             Alight.Clear();
             Warming.Clear();
+            Saved.Clear();
+            FireLoose.Clear();
             burnedThrough = charred = wrecked = burntOut = rainedOut = 0;
         }
 
-        public static bool Any => Alight.Count > 0;
+        public static bool Any => Alight.Count > 0 || Saved.Count > 0;
+
+        /// <summary>Every burning block, for holding its ground loaded.</summary>
+        public static void Where(List<Vector3i> into)
+        {
+            into.AddRange(Alight.Keys);
+            into.AddRange(Saved.Keys);
+        }
+
+        /// <summary>A line a burning block for the fire's save file, and the reading of one.</summary>
+        public static IEnumerable<string> Save()
+        {
+            return Alight.Values
+                .Select(b => FormattableString.Invariant(
+                    $"H {b.Pos.x} {b.Pos.y} {b.Pos.z} {Block.list[b.Type].GetBlockName()} {(int)b.Fuel} {b.Age:0.#} {b.Life:0.#} {b.Peak:0.#} {b.Grow:0.#} {(b.Turned ? 1 : 0)} {(b.Swapped ? 1 : 0)}"))
+                .Concat(Saved.Values);
+        }
+
+        public static void Load(Vector3i pos, string line)
+        {
+            Saved[pos] = line;
+        }
+
+        /// <summary>Sets alight again what was burning, as its ground comes back; what has changed since is let go.</summary>
+        private static void Restore(World world)
+        {
+            foreach (var saved in Saved.ToList())
+            {
+                if (!TreeFire.Ready(world, saved.Key))
+                {
+                    continue;
+                }
+
+                Saved.Remove(saved.Key);
+                var f = saved.Value.Split(' ');
+                var bv = world.GetBlock(saved.Key);
+                if (f.Length < 12 || bv.isair || bv.ischild || bv.Block.GetBlockName() != f[4])
+                {
+                    continue;
+                }
+
+                var c = CultureInfo.InvariantCulture;
+                Alight[saved.Key] = new Burning
+                {
+                    Pos = saved.Key, Type = bv.type, Fuel = (BuildingFireMath.Fuel)int.Parse(f[5], c), Age = float.Parse(f[6], c), Life = float.Parse(f[7], c),
+                    Peak = double.Parse(f[8], c), Grow = float.Parse(f[9], c), Turned = f[10] == "1", Swapped = f[11] == "1", Cells = Cells(world, saved.Key, bv),
+                };
+            }
+        }
 
         /// <summary>Where the heat is: the burning blocks gathered into groups a few blocks across, each with its middle and power in kW.</summary>
         public static List<(Vector3 Middle, double Kw)> Hot()
@@ -185,6 +238,7 @@ namespace TunnelBoringMod
                 var changes = new List<BlockChangeInfo>();
                 Wreck(world, pos, changes);
                 GameManager.Instance.SetBlocksRPC(changes);
+                FireLoose.Note(pos);
                 Warming.Remove(pos);
             }
             else if (Alight.Count < FireRealism.BuildingBlocks)
@@ -388,7 +442,7 @@ namespace TunnelBoringMod
 
         public static void Tick()
         {
-            if (Alight.Count == 0 && Warming.Count == 0)
+            if (!Any && Warming.Count == 0)
             {
                 passedAt = Time.time;
                 return;
@@ -420,6 +474,7 @@ namespace TunnelBoringMod
             wait = 1f;
             var passed = Mathf.Clamp(Time.time - passedAt, 0f, 1.5f);
             passedAt = Time.time;
+            Restore(world);
             if (!FirePerf.Frozen)
             {
                 var clock = FirePerf.Start();
@@ -436,6 +491,11 @@ namespace TunnelBoringMod
                 if (changes.Count > 0)
                 {
                     GameManager.Instance.SetBlocksRPC(changes);
+                }
+
+                foreach (var change in changes.Where(c => c.blockValue.isair))
+                {
+                    FireLoose.Note(change.blockValueRef.BlockPosition);
                 }
 
                 foreach (var change in changes)
@@ -465,7 +525,7 @@ namespace TunnelBoringMod
             {
                 if (world.GetChunkFromWorldPos(b.Pos) == null)
                 {
-                    Douse(b, true);      // walked away from: it waits, to go on when someone is back
+                    Douse(b, true);      // unloaded (more fires than are held loaded): it waits, to go on when someone is back
                     continue;
                 }
 
@@ -564,7 +624,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Destroys what a container holds, loot not yet looked at included, so none of it drops.</summary>
-        private static void Empty(World world, Vector3i pos)
+        internal static void Empty(World world, Vector3i pos)
         {
             var entity = world.GetTileEntity(pos) as ITileEntity;
             var storage = entity?.GetSelfOrFeature<TEFeatureStorage>();

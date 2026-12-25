@@ -10,7 +10,8 @@ namespace TunnelBoringMod
     /// <summary>
     /// The fire goes on where nobody is. A tree burning in a chunk that unloads keeps burning and heating the trees round it, found in the
     /// game's whole-map tree list (<see cref="TreeRecord"/>); what burns out there is charred when the chunk loads again, and what is still
-    /// burning flares up. Grass is not in the list and buildings are not, so neither spreads out of sight. Saved with the game.
+    /// burning flares up. Grass is not in the list, so it does not spread out of sight. Buildings and vehicles are not either: their ground is held loaded
+    /// instead (<see cref="FireAnchors"/>). All of it is saved with the game.
     /// </summary>
     public static partial class TreeFire
     {
@@ -28,7 +29,7 @@ namespace TunnelBoringMod
 
         private static string AwayFile => Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.fire.txt");
 
-        private static bool Ready(World world, Vector3i pos)
+        internal static bool Ready(World world, Vector3i pos)
         {
             return world.GetChunkFromWorldPos(pos) is Chunk chunk && !chunk.NeedsDecoration && !chunk.InProgressDecorating;
         }
@@ -177,6 +178,8 @@ namespace TunnelBoringMod
                 .Where(b => b.Fuel != FireMath.Fuel.DryGrass && b.Fuel != FireMath.Fuel.GreenGrass)
                 .Select(b => FormattableString.Invariant($"B {b.Pos.x} {b.Pos.y} {b.Pos.z} {b.Name} {b.Height} {b.Age:0.#} {b.Life:0.#}"))
                 .Concat(Scorched.Select(s => $"S {s.Key.x} {s.Key.y} {s.Key.z} {s.Value}"))
+                .Concat(BuildingFire.Save())
+                .Concat(VehicleFire.Save())
                 .ToList();
             try
             {
@@ -196,6 +199,17 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>
+        /// The world is closing: write the fire and forget there is a game. Otherwise, loading again without restarting finds nothing
+        /// burning yet and clears the file away before it has been read.
+        /// </summary>
+        public static void EndSession()
+        {
+            SaveAway();
+            awayLoaded = awayWritten = false;
+            Clear();
+        }
+
         public static void LoadAway()
         {
             Clear();
@@ -213,13 +227,21 @@ namespace TunnelBoringMod
                 foreach (var line in File.ReadAllLines(AwayFile))
                 {
                     var f = line.Split(' ');
-                    if (f.Length < 5)
+                    if (f.Length < 4)
                     {
                         continue;
                     }
 
                     var pos = new Vector3i(int.Parse(f[1], culture), int.Parse(f[2], culture), int.Parse(f[3], culture));
-                    if (f[0] == "S")
+                    if (f[0] == "H")
+                    {
+                        BuildingFire.Load(pos, line);
+                    }
+                    else if (f[0] == "V" || f[0] == "X")
+                    {
+                        VehicleFire.Load(pos, line);
+                    }
+                    else if (f[0] == "S" && f.Length >= 5)
                     {
                         Scorched[pos] = f[4];
                     }
@@ -231,7 +253,7 @@ namespace TunnelBoringMod
                     }
                 }
 
-                Tbm.Log.Out($"Fire: {Gone.Count} still burning and {Scorched.Count} to char, from the last session");
+                Tbm.Log.Out($"Fire: {Gone.Count} still burning and {Scorched.Count} to char, from the last session. " + BuildingFire.Status() + " " + VehicleFire.Status());
             }
             catch (Exception e)
             {
