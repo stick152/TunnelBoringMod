@@ -21,7 +21,7 @@ namespace TunnelBoringMod
     /// <summary>Where a following drone should wait and when it should move. Game-free and unit-tested; <c>DroneCompanion</c> does the flying.</summary>
     public static class CompanionMath
     {
-        public const float TooClose = 1.5f, CalmMax = 5f, BusyMax = 7f, BusyAngle = 110f, CalmAngle = 60f, Arrived = 0.6f, KeepClear = 1.3f, LookHold = 6f;
+        public const float TooClose = 1.5f, CalmMax = 5f, BusyMax = 7f, BusyAngle = 110f, CalmAngle = 60f, Arrived = 0.6f, KeepClear = 1.3f, LookHold = 6f, InputGap = 0.8f;
 
         /// <summary>Stations to try in order (the first one with a clear line from the owner wins). <paramref name="side"/> is +1 right, -1 left.</summary>
         public static CompanionSpot[] Stations(CompanionMood mood, int side)
@@ -50,8 +50,9 @@ namespace TunnelBoringMod
         /// <summary>
         /// Whether the drone should be flying to its station. Calm: it holds still while looked at and while the owner stands still (so it can be walked up to),
         /// unless it is too close or too far. Busy: it has to be well behind, looked at or not. Once moving it carries on until it arrives.
+        /// Working but with the controls let go (<paramref name="working"/> false): it holds still, so turning round to it doesn't send it off again.
         /// </summary>
-        public static bool ShouldMove(CompanionMood mood, CompanionSpot now, CompanionSpot station, bool moving, bool ownerWalking, bool lookedAt)
+        public static bool ShouldMove(CompanionMood mood, CompanionSpot now, CompanionSpot station, bool moving, bool ownerWalking, bool lookedAt, bool working = true)
         {
             float ds = now.Side - station.Side, da = now.Ahead - station.Ahead, du = now.Up - station.Up;
             var arrived = ds * ds + da * da + du * du <= Arrived * Arrived;
@@ -65,6 +66,7 @@ namespace TunnelBoringMod
                 return ownerWalking && now.Angle < CalmAngle;
             }
 
+            if (mood == CompanionMood.Working && !working && far >= TooClose && far <= BusyMax) return false;
             if (moving) return !arrived;
             var good = now.Angle >= BusyAngle && far >= TooClose && far <= BusyMax && now.Up >= -0.5f;
             return !good && !arrived;

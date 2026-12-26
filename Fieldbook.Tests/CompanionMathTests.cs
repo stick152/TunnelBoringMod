@@ -30,6 +30,17 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void Once_the_button_is_let_go_it_waits_to_be_turned_to()
+        {
+            var station = CompanionMath.Stations(CompanionMood.Working, 1)[0];
+            var inFront = new CompanionSpot(0f, 3f, 0.5f);
+            Assert.False(CompanionMath.ShouldMove(CompanionMood.Working, inFront, station, false, false, false, working: false));
+            Assert.False(CompanionMath.ShouldMove(CompanionMood.Working, inFront, station, true, false, false, working: false));
+            Assert.True(CompanionMath.ShouldMove(CompanionMood.Working, new CompanionSpot(0f, 1f, 0f), station, false, false, false, working: false));
+            Assert.True(CompanionMath.ShouldMove(CompanionMood.Fighting, inFront, CompanionMath.Stations(CompanionMood.Fighting, 1)[0], false, false, false, working: false));
+        }
+
+        [Fact]
         public void Well_behind_while_mining_it_holds()
         {
             Assert.False(Move(CompanionMood.Working, new CompanionSpot(-1f, -3f, 0.5f)));

@@ -219,7 +219,8 @@ namespace TunnelBoringMod
 
             var look = owner.GetLookRay().direction;
             var looked = mood == CompanionMood.Calm && (Vector3.Angle(look, drone.position - owner.getHeadPosition()) < 25f || LookedAt(drone));
-            me.Moving = found && CompanionMath.ShouldMove(mood, here, station, me.Moving, watch.Walking, looked);
+            me.Moving = found && CompanionMath.ShouldMove(mood, here, station, me.Moving, watch.Walking, looked,
+                now < watch.BusyUntil - BusyHold + CompanionMath.InputGap); // a report arrived just now: the button is still down
 
             if (me.Moving)
             {
