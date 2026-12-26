@@ -101,5 +101,32 @@
 				<property name="text_type" value="Distance"/>
 			</onscreen_settings>
 		</nav_object_class>
+		<!-- every airport on the compass, white; the departed or active one amber and drawn on top (AirportMarks.cs) -->
+		<nav_object_class name="tbmAirport">
+			<property name="use_override_icon" value="true" />
+			<compass_settings>
+				<property name="sprite_name" value="ui_game_symbol_tbm_airport"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="-1"/>
+				<property name="max_scale_distance" value="1024"/>
+				<property name="color" value="255,255,255,255"/>
+				<property name="depth_offset" value="0"/>
+				<property name="has_pulse" value="false"/>
+				<property name="icon_clamped" value="false" />
+			</compass_settings>
+		</nav_object_class>
+		<nav_object_class name="tbmAirportActive">
+			<property name="use_override_icon" value="true" />
+			<compass_settings>
+				<property name="sprite_name" value="ui_game_symbol_tbm_airport"/>
+				<property name="min_distance" value="0"/>
+				<property name="max_distance" value="-1"/>
+				<property name="max_scale_distance" value="1024"/>
+				<property name="color" value="255,180,0,255"/>
+				<property name="depth_offset" value="1"/>
+				<property name="has_pulse" value="false"/>
+				<property name="icon_clamped" value="false" />
+			</compass_settings>
+		</nav_object_class>
 	</append>
 </configs>
