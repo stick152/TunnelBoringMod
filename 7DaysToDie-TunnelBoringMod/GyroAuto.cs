@@ -620,7 +620,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The best runway to land on from here: the way in whose line-up point is nearest, preferring one the aircraft is already lined up on (in front of the touchdown point and within 40 degrees of the landing heading).</summary>
-        private static bool RunwayChoice(World world, Vector3 pos, out Runway.Approach best, out bool aligned, out bool high)
+        internal static bool RunwayChoice(World world, Vector3 pos, out Runway.Approach best, out bool aligned, out bool high)
         {
             best = default(Runway.Approach);
             aligned = false;
@@ -689,6 +689,22 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The side of a strip the circuit is flown on and its height: the side with the lower ground and trees under it, and 15 m over the tallest of those (never under 30 m). Worked out each flight.</summary>
+        /// <summary>The runway end whose pattern is being flown now (the autopilot's circuit or landing), if any.</summary>
+        internal static bool PatternInUse(out Runway.Approach a)
+        {
+            a = circApp;
+            return Active && (mode == Mode.Circuit || mode == Mode.Landing) && circApp.Length > 0f;
+        }
+
+        internal static float StripLevel(World world, float x, float z) { return LevelAt(world, x, z); }
+
+        /// <summary>The side, height over the strip and strip level of the circuit this autopilot would fly here.</summary>
+        internal static void TrainingCircuit(World world, Runway.Approach a, out int side, out float height, out float ground)
+        {
+            PlanCircuit(world, a, out side, out height);
+            ground = LevelAt(world, a.TX, a.TZ);
+        }
+
         private static void PlanCircuit(World world, Runway.Approach a, out int side, out float height)
         {
             var ground = LevelAt(world, a.TX, a.TZ);
@@ -1069,6 +1085,16 @@ namespace TunnelBoringMod
             {
                 Stop("switched off");
                 return "Autopilot off.";
+            }
+
+            if (verb == "rings")
+            {
+                if (p.Count > 2 && (p[2] == "on" || p[2] == "off"))
+                {
+                    PatternRings.Enabled = p[2] == "on";
+                }
+
+                return "Pattern rings are " + (PatternRings.Enabled ? "on: they show round a runway when you drive a gyrocopter near it" : "off") + ". Usage: tbm gyro rings on|off.";
             }
 
             var player = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;

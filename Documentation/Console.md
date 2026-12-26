@@ -187,6 +187,7 @@ Sit in the driver's seat with an autopilot fitted. Backspace or P takes the cont
 | `tbm gyro takeoff [height]` | Take off by itself. Tier 5. |
 | `tbm gyro land` | Find a strip and land. Tier 5. |
 | `tbm gyro pattern [landings]` | Fly the runway circuit. Tier 5. |
+| `tbm gyro rings on\|off` | Training rings round the runway pattern. |
 | `tbm gyro off` | Autopilot off. |
 | `tbm flight rules off\|bloodmoon` | Let autopilots fly any time, or ground them on the blood moon. |
 | `tbm gyro engineout` | [test] Simulate an engine failure. Tier 5. |

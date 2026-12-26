@@ -204,6 +204,7 @@ namespace TunnelBoringMod
                     C("tbm gyro takeoff [height]", "Take off by itself. Tier 5."),
                     C("tbm gyro land", "Find a strip and land. Tier 5."),
                     C("tbm gyro pattern [landings]", "Fly the runway circuit. Tier 5."),
+                    C("tbm gyro rings on|off", "Training rings round the runway pattern."),
                     C("tbm gyro off", "Autopilot off."),
                     C("tbm flight rules off|bloodmoon", "Let autopilots fly any time, or ground them on the blood moon."),
                     T("tbm gyro engineout", "Simulate an engine failure. Tier 5."),

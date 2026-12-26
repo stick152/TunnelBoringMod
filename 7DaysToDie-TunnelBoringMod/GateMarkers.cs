@@ -816,7 +816,7 @@ namespace TunnelBoringMod
             return text;
         }
 
-        private static void EnsureDrawer()
+        internal static void EnsureDrawer()
         {
             if (drawer == null)
             {
@@ -876,7 +876,7 @@ namespace TunnelBoringMod
             cols.Clear();
             tris.Clear();
             var cam = Camera.main;
-            if (Gates.Count > 0 && cam != null)
+            if ((Gates.Count > 0 || PatternRings.Shown.Count > 0) && cam != null)
             {
                 Build(cam);
             }
@@ -899,6 +899,7 @@ namespace TunnelBoringMod
             var right = cam.transform.right;
             right.y = 0f;
             right = right.sqrMagnitude > 1e-4f ? right.normalized : Vector3.right;
+            BuildPattern(camPos);
             var active = Active();
             var activeAt = active != null ? Gates.IndexOf(active) : -1;
             for (var gi = 0; gi < Gates.Count; gi++)
@@ -964,6 +965,22 @@ namespace TunnelBoringMod
                 }
             }
 
+        }
+
+        /// <summary>The flight training rings: the next in the next gate's colour, the three after it fainter.</summary>
+        private static void BuildPattern(Vector3 camPos)
+        {
+            for (var i = 0; i < PatternRings.Shown.Count; i++)
+            {
+                var g = PatternRings.Shown[i];
+                fade = i == 0 ? 1f : 0.65f - 0.15f * i;
+                var c = new Vector3(g.X, g.Y, g.Z) - Origin.position;
+                var scale = Mathf.Max(1f, (c - camPos).magnitude / 80f);
+                var u = Vector3.Cross(Vector3.up, new Vector3(g.NX, 0f, g.NZ));
+                var col = i == 0 ? Next : Waiting;
+                Tube(c, u, Vector3.up, g.Radius, 0.3f * scale, WithAlpha(col, 0.9f));
+                DiscFill(c, u, Vector3.up, g.Radius, WithAlpha(col, 0.10f));
+            }
         }
 
         private static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a * fade); }
