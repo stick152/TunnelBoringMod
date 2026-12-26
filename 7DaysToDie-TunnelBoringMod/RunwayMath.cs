@@ -24,6 +24,16 @@ namespace TunnelBoringMod
         public const float FalloffMin = 12f;    // and the narrowest
         public const float FalloffSlope = 0.22f; // the falloff is made wide enough that the ground blends back at this much rise per metre on average (about 1 in 4.5; the steepest part of the smooth blend is 1.5 times that)
 
+        /// <summary>Metres from a point to the centre line of a strip (0 anywhere along it).</summary>
+        public static float DistanceToStrip(float sx, float sz, float heading, float length, float x, float z)
+        {
+            var r = heading * Math.PI / 180.0;
+            double ax = Math.Sin(r), az = Math.Cos(r), dx = x - sx, dz = z - sz;
+            var along = Math.Max(0.0, Math.Min(length, dx * ax + dz * az));
+            double ex = dx - ax * along, ez = dz - az * along;
+            return (float)Math.Sqrt(ex * ex + ez * ez);
+        }
+
         /// <summary>How wide the falloff is for a site where the ground beside the strip is <paramref name="delta"/> blocks off the paving's level at the worst: just wide enough for <see cref="FalloffSlope"/>, between <see cref="FalloffMin"/> and <paramref name="max"/>.</summary>
         public static float FalloffFor(float delta, float max)
         {

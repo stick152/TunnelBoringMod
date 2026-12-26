@@ -883,18 +883,24 @@ namespace TunnelBoringMod
                 string next;
                 if ((complete || goHome) && GyroAuto.Active)
                 {
-                    float ax, az;
-                    string airportName;
-                    var airport = Runway.Airport(base_.x, base_.z, player.position.x, player.position.z, out ax, out az, out airportName);
-                    var homeX = airport ? ax : base_.x;
-                    var homeZ = airport ? az : base_.z;
+                    Runway.RunwayInfo to;
+                    var airport = Runway.Airport(AirportMarks.Departed, base_.x, base_.z, player.position.x, player.position.z, out to);
+                    var r = to.Heading * Mathf.Deg2Rad;
+                    var homeX = airport ? to.X + Mathf.Sin(r) * to.Length / 2f : base_.x;
+                    var homeZ = airport ? to.Z + Mathf.Cos(r) * to.Length / 2f : base_.z;
                     GyroAuto.ReturnAndLand(homeX, homeZ);
+                    if (airport)
+                    {
+                        GyroAuto.LandOn(to.X, to.Z);
+                    }
+
+                    Tbm.Log.Out($"Flying back to {(airport ? to.Label : "where it began")} ({homeX:0} {homeZ:0}); began at {base_.x:0} {base_.z:0}, departed strip {AirportMarks.Departed}");
                     if (byGyroFlight && GameManager.Instance.World != null)
                     {
                         Raise(TopOnLeg(GameManager.Instance.World, player.position.x, player.position.z, homeX, homeZ), "the way home");
                         GyroAuto.HoldLevelHome(CruiseFloor);
                     }
-                    next = airport ? "Flying back to " + airportName + " to land." : "Flying back to where it began to land.";
+                    next = airport ? "Flying back to " + to.Label + " to land." : "Flying back to where it began to land.";
                 }
                 else
                 {

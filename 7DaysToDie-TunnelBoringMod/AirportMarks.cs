@@ -27,6 +27,9 @@ namespace TunnelBoringMod
         private static int shownActive;
         private static float nextAt;
 
+        /// <summary>The strip last stood on in this world, 0 when none yet: where a flight departed from.</summary>
+        public static int Departed => lastOn;
+
         public static void Tick()
         {
             if (Time.time < nextAt)

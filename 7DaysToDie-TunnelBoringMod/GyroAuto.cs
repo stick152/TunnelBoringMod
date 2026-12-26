@@ -200,6 +200,18 @@ namespace TunnelBoringMod
             hasPoint = true;
             led = true;
             returnLand = true;
+            landOnStrip = false;
+        }
+
+        private static bool landOnStrip;          // the way home ends on one strip, not whichever suits best on arrival (two runways near each other)
+        private static float landStripX, landStripZ; // its start
+
+        /// <summary>After <see cref="ReturnAndLand"/>: land on the strip that starts here.</summary>
+        internal static void LandOn(float sx, float sz)
+        {
+            landOnStrip = true;
+            landStripX = sx;
+            landStripZ = sz;
         }
 
         public static int VehicleId => vehicleId;
@@ -620,7 +632,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The best runway to land on from here: the way in whose line-up point is nearest, preferring one the aircraft is already lined up on (in front of the touchdown point and within 40 degrees of the landing heading).</summary>
-        internal static bool RunwayChoice(World world, Vector3 pos, out Runway.Approach best, out bool aligned, out bool high)
+        internal static bool RunwayChoice(World world, Vector3 pos, out Runway.Approach best, out bool aligned, out bool high, bool wantedStripOnly = false)
         {
             best = default(Runway.Approach);
             aligned = false;
@@ -628,6 +640,11 @@ namespace TunnelBoringMod
             var bestScore = float.MaxValue;
             foreach (var a in Runway.Approaches(pos.x, pos.z, 700f))
             {
+                if (wantedStripOnly && (Mathf.Abs(a.SX - landStripX) > 1f || Mathf.Abs(a.SZ - landStripZ) > 1f))
+                {
+                    continue;
+                }
+
                 if (Time.time < badUntil && Mathf.Pow(a.TX - badX, 2f) + Mathf.Pow(a.TZ - badZ, 2f) < 60f * 60f)
                 {
                     continue; // the rays found something near there
@@ -1581,6 +1598,18 @@ namespace TunnelBoringMod
                     led = false;
                     returnLand = false;
                     hasPoint = false;
+                    Runway.Approach ha;
+                    bool haligned, hhigh;
+                    if (landOnStrip && Tier(v) >= TierLanding && RunwayChoice(world, pos, out ha, out haligned, out hhigh, true))
+                    {
+                        goArounds = 0;
+                        patternLaps = 0;
+                        patternJoin = false;
+                        EnterCircuit(world, pos, ha, false, 0f, 0f);
+                        GameManager.ShowTooltip(player, "Back at the airport: joining its circuit to land.");
+                        return;
+                    }
+
                     GameManager.ShowTooltip(player, Command(new List<string> { "gyro", "land" }));
                     return;
                 }

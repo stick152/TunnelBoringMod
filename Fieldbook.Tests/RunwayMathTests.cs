@@ -8,6 +8,15 @@ namespace Fieldbook.Tests
     public class RunwayMathTests
     {
         [Fact]
+        public void TheEndOfALongStripIsOnTheStrip()
+        {
+            // the bug: took off from the start of a 608 m strip heading 180, 302 m from its middle
+            Assert.True(RunwayMath.DistanceToStrip(1278f, -2041f, 180f, 608f, 1277.6f, -2043.3f) < 1f);
+            Assert.Equal(50f, RunwayMath.DistanceToStrip(1278f, -2041f, 180f, 608f, 1328f, -2345f), 2);
+            Assert.Equal(100f, RunwayMath.DistanceToStrip(1278f, -2041f, 180f, 608f, 1278f, -1941f), 2);
+        }
+
+        [Fact]
         public void AStripHeadingNorthCoversItsLengthAndWidth()
         {
             var cols = RunwayMath.Footprint(100.5f, 200.5f, 0f, 80f, 9f);   // heading 0 = +Z

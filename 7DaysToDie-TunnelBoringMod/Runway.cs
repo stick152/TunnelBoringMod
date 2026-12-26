@@ -168,26 +168,26 @@ namespace TunnelBoringMod
             public float Displace;                 // how far in the touchdown point is moved past TouchMargin so the glide path clears the trees in this strip end's lane
         }
 
-        /// <summary>The airport to fly back to: the runway the flight started from (its middle within 150 m of <paramref name="startX"/>, <paramref name="startZ"/>), else the one nearest the aircraft. False when there are no runways.</summary>
-        public static bool Airport(float startX, float startZ, float nowX, float nowZ, out float x, out float z, out string name)
+        /// <summary>
+        /// The airport to fly back to: the departed one (<paramref name="departed"/>, the strip last stood on: the amber one on the compass), else the strip the flight started beside (within
+        /// 150 m of any part of it), else the home airport, else the one nearest the aircraft. False when there are no runways.
+        /// </summary>
+        public static bool Airport(int departed, float startX, float startZ, float nowX, float nowZ, out RunwayInfo to)
         {
-            x = z = 0f;
-            name = "";
+            to = default(RunwayInfo);
             var best = float.MaxValue;
-            foreach (var s in All())
+            foreach (var s in List())
             {
                 var r = s.Heading * Mathf.Deg2Rad;
                 var cx = s.X + Mathf.Sin(r) * s.Length / 2f;
                 var cz = s.Z + Mathf.Cos(r) * s.Length / 2f;
-                var fromStart = Mathf.Sqrt((cx - startX) * (cx - startX) + (cz - startZ) * (cz - startZ));
+                var fromStart = RunwayMath.DistanceToStrip(s.X, s.Z, s.Heading, s.Length, startX, startZ);
                 var fromNow = Mathf.Sqrt((cx - nowX) * (cx - nowX) + (cz - nowZ) * (cz - nowZ));
-                var score = fromStart < 150f ? fromStart - 200000f : s.Home ? -100000f : fromNow; // the one it took off from wins, then the home airport, then the nearest
+                var score = s.Id == departed ? -300000f : fromStart < 150f ? fromStart - 200000f : s.Home ? -100000f : fromNow;
                 if (score < best)
                 {
                     best = score;
-                    x = cx;
-                    z = cz;
-                    name = Label(s);
+                    to = s;
                 }
             }
 
