@@ -734,6 +734,18 @@ namespace TunnelBoringMod
 
                         Say(DroneLane.Start(flyer, metres, laneId) ?? "Your drone sets off along the way you face, " + metres + " m. Backspace or tbm drone stop ends it.");
                     }
+                    else if (verb == "standaside")
+                    {
+                        GlobalSettings.EnsureLoaded();
+                        var want = _params.Count > 2 ? _params[2].ToLowerInvariant() : "";
+                        if (want == "on" || want == "off")
+                        {
+                            DroneCompanion.Enabled = want == "on";
+                            GlobalSettings.Save();
+                        }
+
+                        Say("A following drone stays out of the way: " + (DroneCompanion.Enabled ? "on" : "off") + " (set it on the host or server).");
+                    }
                     else if (verb == "lanes")
                     {
                         // every drone of yours flies a lane at the same moment, from where it is (a test of drones sharing the air)

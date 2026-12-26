@@ -145,6 +145,7 @@ namespace TunnelBoringMod
                     C("tbm drone jobs", "What each drone is doing."),
                     C("tbm drone stop", "Stop survey, tender, lumber and lane jobs. Drones stay where they are."),
                     C("tbm drone home", "The drone follows you again and comes back."),
+                    C("tbm drone standaside on|off", "A following drone keeps out of the way while you mine or fight."),
                     C("tbm drone lane [metres] [id]", "Fly a straight lane the way you face. Default 400 m."),
                     C("tbm drone lanes [metres]", "Every drone flies a lane at once. Default 150 m."),
                     C("tbm drone cam [off]", "Drone camera in the corner of the screen."),

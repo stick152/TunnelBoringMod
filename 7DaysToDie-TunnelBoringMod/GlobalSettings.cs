@@ -82,6 +82,7 @@ namespace TunnelBoringMod
             f.Add("vehicleEye", () => VehicleView.Enabled, v => VehicleView.Enabled = v);
             f.Add("roundShafts", () => RoundShaft.Enabled, v => RoundShaft.Enabled = v);
             f.Add("roundRails", () => RoundShaft.Rails, v => RoundShaft.Rails = v);
+            f.Add("droneStandAside", () => DroneCompanion.Enabled, v => DroneCompanion.Enabled = v);
             f.Add("workAway", () => BoringJobs.KeepRunningAway, v => BoringJobs.KeepRunningAway = v);
             return f;
         }

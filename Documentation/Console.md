@@ -133,6 +133,7 @@ Plan ids look like BD-P01: see tbm plan list. Host or single player.
 | `tbm drone jobs` | What each drone is doing. |
 | `tbm drone stop` | Stop survey, tender, lumber and lane jobs. Drones stay where they are. |
 | `tbm drone home` | The drone follows you again and comes back. |
+| `tbm drone standaside on\|off` | A following drone keeps out of the way while you mine or fight. |
 | `tbm drone lane [metres] [id]` | Fly a straight lane the way you face. Default 400 m. |
 | `tbm drone lanes [metres]` | Every drone flies a lane at once. Default 150 m. |
 | `tbm drone cam [off]` | Drone camera in the corner of the screen. |
