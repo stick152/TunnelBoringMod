@@ -463,7 +463,7 @@ namespace TunnelBoringMod
             return started == 0 ? last : null;
         }
 
-        /// <summary>The standing, unfelled tree in this column (the position of its parent block), or false. A tree already falling is not one to cut; <paramref name="minHits"/> is the least hit points it may have (the plain search skips saplings; a marked obstruction is cleared however small).</summary>
+        /// <summary>The standing, unfelled tree in this column (the position of its parent block), or false. A tree already falling is not one to cut; <paramref name="minHits"/> is the least hit points it may have (the plain search skips saplings, <see cref="SaplingHits"/>; a marked obstruction is cleared however small).</summary>
         internal static bool TreeAt(World world, int x, int z, int minHits, out Vector3i pos)
         {
             pos = Vector3i.zero;
@@ -496,11 +496,14 @@ namespace TunnelBoringMod
             public List<Vector3i> Building = new List<Vector3i>();
             public int Row, Col;          // the sweep's cursor, in chunks
             public int Rows, Cols, X0, Z0;
-            public float NextSweep, LastUsed, SweepStart;
+            public float NextSweep, LastUsed, SweepStart, SweptAt;
             public int Loaded;
             public bool Sweeping;
             public int Frame = -1;
         }
+
+        /// <summary>The hit points of a one-metre planted sapling: the plain search takes anything tougher, so the small trees (300) are cut too.</summary>
+        private const int SaplingHits = 10;
 
         private const float Resweep = 20f;
         private const double SweepMs = 3.0;   // the most one frame spends on sweeping
@@ -522,6 +525,24 @@ namespace TunnelBoringMod
             var added = new TreeIndex { Centre = centre, Radius = radius, LastUsed = now, NextSweep = 0f };
             indexes.Add(added);
             return added;
+        }
+
+        /// <summary>Carries on the sweeps under way, every frame: driven only by a drone looking for a tree, a wide sweep took minutes while the drones were busy cutting.</summary>
+        internal static void Tick()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null)
+            {
+                return;
+            }
+
+            foreach (var ix in indexes)
+            {
+                if (ix.Sweeping)
+                {
+                    Sweep(world, ix);
+                }
+            }
         }
 
         /// <summary>Spends a few milliseconds of this frame on the sweep of the area (once a frame however many drones ask).</summary>
@@ -579,7 +600,7 @@ namespace TunnelBoringMod
                             var dx = x - ix.Centre.x;
                             var dz = z - ix.Centre.z;
                             Vector3i pos;
-                            if (dx * dx + dz * dz <= r2 && TreeAt(world, x, z, 400, out pos) && ix.Seen.Add(pos))
+                            if (dx * dx + dz * dz <= r2 && TreeAt(world, x, z, SaplingHits + 1, out pos) && ix.Seen.Add(pos))
                             {
                                 ix.Building.Add(pos);
                             }
@@ -596,13 +617,14 @@ namespace TunnelBoringMod
             ix.Trees = ix.Building;
             Tbm.Log.Out($"Lumber: swept {ix.Radius:0} m round {ix.Centre}: {ix.Trees.Count} trees in {ix.Loaded} loaded chunks, {Time.time - ix.SweepStart:0.0} s");
             ix.Sweeping = false;
+            ix.SweptAt = Time.time;
             ix.NextSweep = Time.time + Mathf.Max(Resweep, (Time.time - ix.SweepStart) * 3f);   // a long sweep is not started again at once: at most a quarter of the time is spent sweeping
         }
 
         /// <summary>
         /// The nearest standing tree (to <paramref name="from"/>) within the radius of the centre that nobody has claimed: the trees marked as obstructions (the runway and site markers) first, whatever
         /// their distance from the drone, the rest only when none of those is left. Returns the position of its parent block, or zero. Zero is also returned while the first sweep of the area is still under way
-        /// (<paramref name="sweeping"/>), so the caller waits instead of calling the area clear.
+        /// (<paramref name="sweeping"/>), and while the area is read again after the list runs out, so the caller waits instead of calling the area clear.
         /// </summary>
         public static Vector3i FindTree(World world, Vector3 centre, float radius, Vector3 from, out bool sweeping)
         {
@@ -646,6 +668,17 @@ namespace TunnelBoringMod
             if (gone > 0)
             {
                 ix.Trees.RemoveRange(ix.Trees.Count - gone, gone);
+            }
+
+            // nothing left on the list, which may be old (chunks load as the drones move): read the area again before calling it clear
+            if (best == Vector3i.zero && (ix.Sweeping || Time.time - ix.SweptAt > Resweep))
+            {
+                if (!ix.Sweeping)
+                {
+                    ix.NextSweep = Time.time;
+                }
+
+                sweeping = true;
             }
 
             return best;
