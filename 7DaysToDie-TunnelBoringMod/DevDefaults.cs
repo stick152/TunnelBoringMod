@@ -4,6 +4,7 @@ namespace TunnelBoringMod
     /// Test-session defaults. Only active when the game was started with the launch argument <c>-tbmdebug</c> (Scripts\launch-sandbox.ps1 passes it):
     /// once the local player has spawned, turn the debug menu on (what the <c>dm</c> command toggles, so the Q key works) and switch god mode on
     /// without flight or no-collision (the debug menu's own God Mode button also turns those on; this does not). Once per world load.
+    /// Never in a game joined as a client: the switch ships with the mod, and there it would be a cheat that needs no admin.
     /// </summary>
     internal static class DevDefaults
     {
@@ -25,6 +26,11 @@ namespace TunnelBoringMod
             }
 
             if (done)
+            {
+                return;
+            }
+
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return;
             }

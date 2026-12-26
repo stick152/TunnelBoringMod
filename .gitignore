@@ -12,3 +12,4 @@ obj/
 
 # Rider/IDE settings are personal
 .idea/
+dist/
