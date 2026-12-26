@@ -19,6 +19,7 @@ namespace TunnelBoringMod
             public int Index;            // place in the chain, from 1
             public float Progress01;       // how far the station in the ring has read, 0 to 1
             public bool Stationed, Reading; // a survey station stands in the marker's ring: not started yet / reading now (the marker stays until the read is finished)
+            public double Arc;            // a ring: how far along the survey path it stands
             public bool Settled;         // a marker moved off whatever stood on the spot once its chunks loaded (ClearSpot)
             public bool Spot;            // a runway plan's survey spot: done by standing in the ring for RunwayLayouts.StandSeconds, not by a station
             public string SpotPlan = "";
@@ -53,6 +54,7 @@ namespace TunnelBoringMod
         }
         private static string chainPlanId = "";
         private static float chainAgl, nextRefresh;
+        private static bool chainCruise;   // the rings stand at the survey flight's cruise altitude
         private static float chainOffsets;
         private static float fade = 1f;
         private const float KeepAfterPass = 4f;
@@ -303,15 +305,21 @@ namespace TunnelBoringMod
         public static bool Auto = true;
 
         /// <summary>Called when a survey starts: the gates of its lane, for the ones who fly (gyrocopter) or walk and drive (ground) it. Null when none were made.</summary>
-        public static string ForSurvey(EntityPlayerLocal me, Plan plan)
+        public static string ForSurvey(EntityPlayerLocal me, Plan plan, ISurveyArea path = null, double from = 0, bool cruise = false)
         {
-            if (!Auto || me == null || plan == null || !plan.HasEnd || GameManager.Instance.World == null)
+            if (!Auto || me == null || plan == null || !HasPath(me, plan) || GameManager.Instance.World == null)
             {
                 return null;
             }
 
-            var text = Lane(me, GameManager.Instance.World, plan, 60f, DroneLane.Clearance);
+            var text = Lane(me, GameManager.Instance.World, plan, 60f, DroneLane.Clearance, path, from, cruise);
             return text != null && text.StartsWith("No ") ? null : text;
+        }
+
+        /// <summary>The flight has jumped on along its path: the rings it leaves behind go.</summary>
+        public static void SkipTo(double arc)
+        {
+            Gates.RemoveAll(x => x.Chain && x.Gate.Ring && x.PassedAt < 0f && x.Arc < arc - 1);
         }
 
         /// <summary>The plan the markers on the ground belong to ("" when there are none).</summary>
@@ -396,17 +404,23 @@ namespace TunnelBoringMod
             return Lane(me, world, ProjectRecords.ActivePlan, spacing, agl);
         }
 
-        private static string Lane(EntityPlayerLocal me, World world, Plan plan, float spacing, float agl)
+        /// <summary>A plan with a path to put gates on: a START and an END, or for the gyrocopter's rings a survey area (its lanes). An area has no line for station markers.</summary>
+        private static bool HasPath(EntityPlayerLocal me, Plan plan)
         {
-            if (plan == null || !plan.HasEnd)
+            return plan.HasEnd || (plan.IsArea && me.AttachedToEntity is EntityVGyroCopter);
+        }
+
+        private static string Lane(EntityPlayerLocal me, World world, Plan plan, float spacing, float agl, ISurveyArea path = null, double from = 0, bool cruise = false)
+        {
+            if (plan == null || !HasPath(me, plan))
             {
                 return "No plan with a START and an END: plan a route on the map first.";
             }
 
             var ring = me.AttachedToEntity is EntityVGyroCopter; // rings for the gyrocopter; markers on foot and for any other vehicle
-            var area = Survey.AreaOf(plan, me.position);
+            var area = path ?? Survey.AreaOf(plan, me.position); // a flight's own path: carried on, it is laid over only what is left
             // markers are where survey stations stand: along the plan's line itself (the tunnel's), as far apart as the stations' radius and overlap allow, from the end nearer the player
-            var spots = ring ? GateMath.Chain(area, spacing) : StationLane(plan, me.position);
+            var spots = ring ? GateMath.Chain(area, spacing, from) : StationLane(plan, me.position);
             spacing = ring ? spacing : SurveyStations.Spacing;
             Gates.RemoveAll(x => x.Chain);
             for (var i = 0; i < spots.Count; i++)
@@ -416,7 +430,7 @@ namespace TunnelBoringMod
                 var settled = false;
                 if (ring)
                 {
-                    g.Y = RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ) + agl;
+                    g.Y = (cruise ? SurveyFlight.CruiseFloor : RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ)) + agl;
                 }
                 else
                 {
@@ -424,9 +438,10 @@ namespace TunnelBoringMod
                     settled = Settle(world, ref g);
                 }
 
-                Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1, Settled = settled });
+                Gates.Add(new Placed { Gate = g, Chain = true, Index = i + 1, Settled = settled, Arc = ring ? sp.Arc : 0 });
             }
 
+            chainCruise = ring && cruise;
             chainAgl = agl;
             chainPlanId = plan.Id;
             chainFirst = new Vector3(spots[0].X, 0f, spots[0].Z);
@@ -598,7 +613,20 @@ namespace TunnelBoringMod
                     }
                 }
 
-                for (var k = act; k < Gates.Count && k <= act + 3; k++)
+                if (chainCruise)
+                {
+                    foreach (var placed in Gates)
+                    {
+                        if (placed.Chain && placed.Gate.Ring && placed.PassedAt < 0f)
+                        {
+                            var ringGate = placed.Gate;
+                            ringGate.Y = SurveyFlight.CruiseFloor + chainAgl; // where the autopilot flies
+                            placed.Gate = ringGate;
+                        }
+                    }
+                }
+
+                for (var k = act; !chainCruise && k < Gates.Count && k <= act + 3; k++)
                 {
                     var gr = Gates[k].Gate;
                     if (Gates[k].Chain && gr.Ring && (new Vector3(gr.X, 0f, gr.Z) - new Vector3(now.x, 0f, now.z)).sqrMagnitude > 120f * 120f)
@@ -817,7 +845,7 @@ namespace TunnelBoringMod
                 mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
                 mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
                 mat.SetInt("_ZWrite", 0);
-                mat.renderQueue = 3000;
+                mat.renderQueue = 2999; // before the see-through things: a gyrocopter's windscreen drawn first hid the gates behind it
                 renderer.sharedMaterial = mat;
             }
         }

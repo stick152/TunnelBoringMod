@@ -482,6 +482,12 @@ namespace TunnelBoringMod
             maxZ = (((int)Math.Ceiling(Math.Max(Math.Max(zs[0], zs[1]), Math.Max(zs[2], zs[3]))) >> 4) << 4) + 15;
         }
 
+        /// <summary>The path of the survey being flown or last flown (null when there is none).</summary>
+        public static ISurveyArea FlownPath { get { return flown == null || !RoundTurns ? flown : new RoundedPath(flown); } }
+
+        /// <summary>The path is being flown by the gyrocopter: its turns are rounded to what it can fly.</summary>
+        public static bool RoundTurns;
+
         public static double PathLength { get { return flown != null ? flown.PathLength : 0; } }
 
         /// <summary>Where the path is after this much of it.</summary>
@@ -493,7 +499,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            flown.PathPoint(arc, out x, out z);
+            FlownPath.PathPoint(arc, out x, out z);
         }
 
         /// <summary>The corners of the corridor of the survey being flown or last flown, for drawing; false when there is none.</summary>

@@ -60,7 +60,7 @@ namespace TunnelBoringMod
             nz = (float)Math.Cos(r);
         }
 
-        public struct Spot { public float X, Z, NX, NZ; }
+        public struct Spot { public double Arc;  public float X, Z, NX, NZ; }
 
         /// <summary>
         /// Gate positions along a survey path: one every spacing metres of path (and one at its end), each facing the way the path runs there. The path may turn at a lane end:
@@ -219,7 +219,7 @@ namespace TunnelBoringMod
             return total == 0 ? 1.0 : (double)covered / total;
         }
 
-        public static System.Collections.Generic.List<Spot> Chain(ISurveyArea area, float spacing)
+        public static System.Collections.Generic.List<Spot> Chain(ISurveyArea area, float spacing, double from = 0)
         {
             var list = new System.Collections.Generic.List<Spot>();
             var length = area.PathLength;
@@ -228,10 +228,11 @@ namespace TunnelBoringMod
                 spacing = 5f;
             }
 
-            var count = (int)Math.Ceiling(length / spacing);
+            from = Math.Max(0.0, Math.Min(length, from)); // a survey carried on: the chain begins where the flight picks up
+            var count = (int)Math.Ceiling((length - from) / spacing);
             for (var i = 0; i <= count; i++)
             {
-                var arc = Math.Min(length, i * (double)spacing);
+                var arc = Math.Min(length, from + i * (double)spacing);
                 double x, z, bx, bz, fx, fz;
                 area.PathPoint(arc, out x, out z);
                 area.PathPoint(Math.Max(0.0, arc - 2.0), out bx, out bz);
@@ -244,7 +245,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                list.Add(new Spot { X = (float)x, Z = (float)z, NX = (float)(dx / m), NZ = (float)(dz / m) });
+                list.Add(new Spot { Arc = arc, X = (float)x, Z = (float)z, NX = (float)(dx / m), NZ = (float)(dz / m) });
             }
 
             return list;

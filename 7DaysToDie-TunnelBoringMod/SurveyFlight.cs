@@ -96,6 +96,63 @@ namespace TunnelBoringMod
         private static Vector3 shown, shownVelocity; // where the drone is drawn: the path point, eased so its corners are rounded
         private static float nextLog, started, waitedTotal, nextFuelCheck;
 
+        /// <summary>The gyrocopter survey's cruise: one altitude above sea level for the whole trip, this high ground plus the drone altitude setting. Kept after the flight for the rings still up.</summary>
+        public static float CruiseFloor { get; private set; }
+        private static float nextLevel;
+        private const float Unseen = 20f; // trees not loaded yet: at least this far over the bare ground, so they seldom raise the cruise
+
+        private static float TopAt(World world, double x, double z)
+        {
+            return Mathf.Max(DroneAvoid.Top(world, (float)x, (float)z), world.GetHeightAt((float)x, (float)z) + Unseen);
+        }
+
+        private static float TopAlongPath(World world, double from, double to)
+        {
+            var top = 0f;
+            for (var a = from; a <= Math.Min(Survey.PathLength, to); a += 10)
+            {
+                double x, z;
+                Survey.PathPoint(a, out x, out z);
+                top = Mathf.Max(top, TopAt(world, x, z));
+            }
+
+            return top;
+        }
+
+        private static float TopOnLeg(World world, double x0, double z0, double x1, double z1)
+        {
+            var n = (int)Math.Ceiling(Math.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 10.0);
+            var top = 0f;
+            for (var i = 0; i <= n; i++)
+            {
+                var t = n == 0 ? 0.0 : i / (double)n;
+                top = Mathf.Max(top, TopAt(world, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t));
+            }
+
+            return top;
+        }
+
+        private static void Raise(float top, string why)
+        {
+            if (top > CruiseFloor + 0.5f)
+            {
+                Tbm.Log.Out($"Survey cruise raised {top - CruiseFloor:0} m ({why}), to {top + DroneLane.Clearance:0} m above sea level");
+                CruiseFloor = top;
+            }
+        }
+
+        /// <summary>Hold the cruise altitude, raising it when something higher has loaded on the stretch ahead.</summary>
+        private static void FlyLevel(World world)
+        {
+            if (Time.time >= nextLevel)
+            {
+                nextLevel = Time.time + 1f;
+                Raise(TopAlongPath(world, along, along + 900), "higher ground loaded ahead");
+            }
+
+            GyroAuto.FollowLevel(CruiseFloor);
+        }
+
         public static string Start(EntityPlayerLocal who, Plan p, int tier)
         {
             if (Flying)
@@ -111,6 +168,7 @@ namespace TunnelBoringMod
                     return stop;
                 }
 
+                Survey.RoundTurns = true;
                 var refused = Survey.Begin(p, tier, who.AttachedToEntity != null ? who.AttachedToEntity.position : who.position);
                 if (refused != null)
                 {
@@ -144,6 +202,10 @@ namespace TunnelBoringMod
                 lineCaught = false;
                 base_ = who.AttachedToEntity.position;
                 along = 0;
+                var world = GameManager.Instance.World;
+                CruiseFloor = Mathf.Max(TopAlongPath(world, first, Survey.PathLength), Mathf.Max(TopOnLeg(world, from.x, from.z, sx, sz), TopOnLeg(world, ex, ez, from.x, from.z)));
+                nextLevel = 0f;
+                Tbm.Log.Out($"Survey cruise: {CruiseFloor + DroneLane.Clearance:0} m above sea level (highest ground {CruiseFloor:0} plus {DroneLane.Clearance:0})");
                 waiting = 0f;
                 flying = true;
                 started = Time.time;
@@ -154,6 +216,7 @@ namespace TunnelBoringMod
                 return null;
             }
 
+            Survey.RoundTurns = false;
             var useDrone = Drone ? Fleet.Drone(who) : null;
             if (Drone && useDrone == null)
             {
@@ -342,11 +405,15 @@ namespace TunnelBoringMod
             }
             else if (Survey.ReadFront - along > 100)
             {
+                var skipped = Survey.ReadFront - 30 - along;
+                GateMarkers.SkipTo(Survey.ReadFront - 30); // the rings go with it
+                Tbm.Log.Out($"Survey flight: ground already surveyed, the path point jumps {skipped:0} m, to {Survey.ReadFront - 30:0}");
                 along = Survey.ReadFront - 30; // ground already surveyed is not flown again: on to the next chunk still to read
                 waiting = 0f;
             }
 
             double x, z, tx, tz;
+            FlyLevel(world);
             Survey.PathPoint(along, out x, out z);
             var near = new Vector2(craftPos.x - (float)x, craftPos.z - (float)z).magnitude < Leash;
             Survey.PathPoint(along + d.LookAhead, out tx, out tz);
@@ -796,6 +863,7 @@ namespace TunnelBoringMod
         private static void Land(string why, bool complete, bool goHome = false)
         {
             flying = false;
+            var byGyroFlight = ByGyro;
             if (ByGyro)
             {
                 ByGyro = false;
@@ -818,7 +886,14 @@ namespace TunnelBoringMod
                     float ax, az;
                     string airportName;
                     var airport = Runway.Airport(base_.x, base_.z, player.position.x, player.position.z, out ax, out az, out airportName);
-                    GyroAuto.ReturnAndLand(airport ? ax : base_.x, airport ? az : base_.z);
+                    var homeX = airport ? ax : base_.x;
+                    var homeZ = airport ? az : base_.z;
+                    GyroAuto.ReturnAndLand(homeX, homeZ);
+                    if (byGyroFlight && GameManager.Instance.World != null)
+                    {
+                        Raise(TopOnLeg(GameManager.Instance.World, player.position.x, player.position.z, homeX, homeZ), "the way home");
+                        GyroAuto.HoldLevelHome(CruiseFloor);
+                    }
                     next = airport ? "Flying back to " + airportName + " to land." : "Flying back to where it began to land.";
                 }
                 else

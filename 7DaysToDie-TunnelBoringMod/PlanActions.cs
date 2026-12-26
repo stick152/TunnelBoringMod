@@ -298,8 +298,8 @@ namespace TunnelBoringMod
             var carryOn = Survey.Resumable(plan, tier) ? " Carrying on: " + (chunks - missing) + " of " + chunks + " chunks are surveyed already." : "";
             var swarm = local != null && SurveySwarm.Wanted(local);
             var failed = local == null ? "Only the player at the map can fly a survey." : swarm ? SurveySwarm.Start(local, plan, tier, Survey.SwarmDrones) : SurveyFlight.Start(local, plan, tier);
-            var gates = failed == null && SurveyFlight.Gyro && local != null && !plan.IsRunway ? GateMarkers.ForSurvey(local, plan) : null;
-            GameManager.ShowTooltip(player, failed ?? (swarm ? SurveySwarm.Reading + " of your drones are surveying " + plan.Name + "." : "Surveying " + plan.Name + " from the air.") + carryOn + cost + " Backspace cancels." + (gates != null ? " " + gates : ""));
+            var gates = failed == null && SurveyFlight.Gyro && local != null && !plan.IsRunway ? GateMarkers.ForSurvey(local, plan, swarm ? null : Survey.FlownPath, swarm ? 0 : Math.Max(0.0, Survey.ReadFront - 30), !swarm) : null; // from where a carried-on flight picks up (SurveyFlight goes there the same way)
+            GameManager.ShowTooltip(player, failed ?? (swarm ? SurveySwarm.Reading + " of your drones are surveying " + plan.Name + "." : "Surveying " + plan.Name + " from the air.") + carryOn + cost + " Backspace cancels." + (!swarm && SurveyFlight.Gyro && failed == null ? " Cruise altitude " + (SurveyFlight.CruiseFloor + DroneLane.Clearance).ToString("0") + " m." : "") + (gates != null ? " " + gates : ""));
             return;
         }
 

@@ -52,6 +52,24 @@ namespace TunnelBoringMod
         public static float LeadHeight => leadHeight; // metres above the ground under it
 
         public static string StopReason = "";
+        private static float pathLevel, pathUntil;
+        private static bool holdHome;
+        private const float PathClear = 25f; // holding a survey's cruise altitude, the look ahead only keeps this much over what stands there
+        private const float HomeLetDown = 1000f; // metres from home where the way back leaves the cruise altitude
+
+        /// <summary>A survey's cruise: hold the height over this level (not over the ground) for the next second.</summary>
+        internal static void FollowLevel(float level)
+        {
+            pathLevel = level;
+            pathUntil = Time.time + 1f;
+        }
+
+        /// <summary>The way home from a survey keeps its cruise altitude until near.</summary>
+        internal static void HoldLevelHome(float level)
+        {
+            pathLevel = level;
+            holdHome = true;
+        }
 
         /// <summary>Whether a survey could be flown by this player's gyrocopter now: null when it could, else what is missing.</summary>
         internal static string SurveyCheck(EntityPlayerLocal player, out EntityVGyroCopter gyro)
@@ -1326,6 +1344,8 @@ namespace TunnelBoringMod
         {
             vehicleId = gyro.entityId;
             mode = Mode.Cruise;
+            holdHome = false;
+            pathUntil = 0f;
             trim = 0f;
             cruiseTop = -1f;
             smoothTop = -1f;
@@ -1797,7 +1817,8 @@ namespace TunnelBoringMod
 
                 // the level held over is eased toward that (a ramp, not a step), so a tree or a chunk loading in does not jolt the climb command
                 smoothTop = smoothTop < 0f ? cruiseTop : cruiseTop < 0f ? smoothTop : GyroMath.EaseLevel(smoothTop, cruiseTop, dtime);
-                ground = smoothTop;
+                var onPath = mode == Mode.Cruise && (Time.time < pathUntil || (holdHome && returnLand && new Vector2(pointX - pos.x, pointZ - pos.z).magnitude > HomeLetDown));
+                ground = onPath ? Mathf.Max(pathLevel, smoothTop - Mathf.Max(0f, agl - PathClear)) : smoothTop;
 
                 // the nose ray: something in the way ahead that the heights do not show (an overhang, a wire) raises the level until the way is clear. Cast from above the nose and
                 // only once off the ground, or the run-up itself is "something in the way" (the first take-off log: 21 m of climb asked for on the ground)
@@ -1818,7 +1839,7 @@ namespace TunnelBoringMod
                 // a band, not a number: inside it nothing is asked (a pilot lets the height wander a few metres; chasing every one was a hunting cycle of 8 to 10 s, pitch +12 to -4 and
                 // 93 to 109 m up around a 100 m hold, in the 15:32 log). The band shrinks near the ground, where the search holds 15 m
                 var holdAgl = mode == Mode.Search ? Mathf.Min(agl, GyroMath.SearchHeight) : agl;
-                var band = Mathf.Min(5f, 0.1f * holdAgl);
+                var band = onPath ? 1f : Mathf.Min(5f, 0.1f * holdAgl);
                 var heightPush = Mathf.Sign(heightErr) * Mathf.Max(Mathf.Abs(heightErr) - band, 0f);
                 climbWanted = Mathf.Clamp(heightPush * 0.12f + trim, -4f, 4f);
                 if (hspeed < 12.5f)

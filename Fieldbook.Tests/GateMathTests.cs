@@ -94,6 +94,16 @@ namespace Fieldbook.Tests
         }
     
         [Fact]
+        public void ACarriedOnChainStartsWhereTheFlightPicksUp()
+        {
+            var area = new SurveyCorridor(0.0, 0.0, 0.0, 200.0, 60, 0); // 280 m of path, from z -40
+            var chain = GateMath.Chain(area, 70f, 150.0);
+            Assert.Equal(3, chain.Count);            // 150, 220 and the end at 280
+            Assert.Equal(110f, chain[0].Z, 1);
+            Assert.Equal(240f, chain[chain.Count - 1].Z, 1);
+        }
+
+        [Fact]
         public void StationSpacingIsTheDiameterLessTheOverlap()
         {
             Assert.Equal(36f, GateMath.StationSpacing(24f, 0.25f), 3);

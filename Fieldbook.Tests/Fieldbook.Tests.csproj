@@ -41,6 +41,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SiteMath.cs" Link="SiteMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\WorksiteMath.cs" Link="WorksiteMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\GateMath.cs" Link="GateMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\RoundedPath.cs" Link="RoundedPath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\StationMath.cs" Link="StationMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\PlacementBonus.cs" Link="PlacementBonus.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\FloorSmoothMath.cs" Link="FloorSmoothMath.cs" />
