@@ -2713,6 +2713,8 @@ namespace TunnelBoringMod
                 SyncAnchors();
             }
 
+            CarrierDrive.ServerUpdate(world); // before the no-jobs return: a rider still has to hear that the last job ended
+
             if (Jobs.Count == 0)
             {
                 return;

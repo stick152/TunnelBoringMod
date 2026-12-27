@@ -1568,6 +1568,9 @@ namespace TunnelBoringMod
 
         private const string Green = "[5FD35F]", Amber = "[F0B429]", Red = "[E0533D]", Dim = "[8A8478]", Off = "[-]";
 
+        /// <summary>The server's last status answer is about this machine. A carrier is known by its id (it moves), a standing machine by its cell.</summary>
+        private bool StatusIsMine => NetPackageTbmStatus.CachedCarrier == carrierId && (carrierId != 0 || NetPackageTbmStatus.CachedPos == consolePos);
+
         /// <summary>
         /// The segment being worked on or stopped at (0-based, -1 if none) with its traffic-light colour, marker and header word, read from the
         /// live status line (running: green, paused or waiting: amber) or the halted text (blocked by air, water, bedrock, protection: red;
@@ -1750,9 +1753,9 @@ namespace TunnelBoringMod
                 case "tbmcbtn1":
                 case "tbmcbtn2":
                 {
-                    // START when idle, STOP while it runs, RESUME and DISCARD when it is stopped part way; a client cannot see the host's jobs, so it gets them all
-                    var state = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? BoringJobs.ControlState(carrierId, consolePos) : -1;
-                    value = state < 0 || state == bindingName[7] - '0' ? "true" : "false";
+                    // START when idle, STOP while it runs, RESUME and DISCARD when it is stopped part way; a client cannot see the host's jobs, so it shows the server's last answer (START until there is one)
+                    var state = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? BoringJobs.ControlState(carrierId, consolePos) : StatusIsMine ? NetPackageTbmStatus.CachedControl : 0;
+                    value = state == bindingName[7] - '0' ? "true" : "false";
                     return true;
                 }
                 case "tbmtitle":
@@ -1782,12 +1785,12 @@ namespace TunnelBoringMod
                             haltedText = BoringJobs.DescribeHalted(carrierId, consolePos);
                             liveText = BoringJobs.DescribeLive(carrierId, consolePos, out liveProgress);
                         }
-                        else
+                        else if (carrierId != 0 || consolePos != Vector3i.zero) // no machine yet while the window is being built
                         {
                             // Not the host: ask the server, and show its last answer for this machine.
                             SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(
                                 NetPackageManager.GetPackage<NetPackageTbmCommand>().Setup(consolePos, false, "", 0, carrierId, 0, 0, 0, 4));
-                            var fresh = NetPackageTbmStatus.CachedCarrier == carrierId && NetPackageTbmStatus.CachedPos == consolePos;
+                            var fresh = StatusIsMine;
                             haltedText = fresh ? NetPackageTbmStatus.CachedHalted : "";
                             liveText = fresh ? NetPackageTbmStatus.CachedLive : "";
                             liveProgress = fresh ? NetPackageTbmStatus.CachedProgress : 0f;

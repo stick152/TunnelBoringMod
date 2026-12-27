@@ -126,7 +126,7 @@ namespace TunnelBoringMod
                 float progress;
                 var live = BoringJobs.DescribeLive(carrierId, pos, out progress);
                 var halted = BoringJobs.DescribeHalted(carrierId, pos);
-                Sender.SendPackage(NetPackageManager.GetPackage<NetPackageTbmStatus>().Setup(carrierId, pos, live, halted, progress));
+                Sender.SendPackage(NetPackageManager.GetPackage<NetPackageTbmStatus>().Setup(carrierId, pos, live, halted, progress, BoringJobs.ControlState(carrierId, pos)));
             }
             else if (action == 2)
             {

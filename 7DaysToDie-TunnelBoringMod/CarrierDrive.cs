@@ -7,13 +7,21 @@ namespace TunnelBoringMod
     /// <summary>
     /// Drives a TBM carrier vehicle for its boring job: the vehicle's rigidbody is moved by us (kinematic), so wheel
     /// physics never matter. It glides along the cells the job digs, keeps the vehicle awake (a driverless vehicle is
-    /// otherwise put to sleep every tick), tilts with the slope and never rolls. Runs where the vehicle is simulated.
+    /// otherwise put to sleep every tick), tilts with the slope and never rolls. Runs where the vehicle is simulated: on the
+    /// server, or, while a player on another machine is seated, on that player's game, which the server feeds with the dug cells.
     /// </summary>
     public static class CarrierDrive
     {
         public sealed class State
         {
-            public BoreJob Job;
+            public BoreJob Job;       // null on a rider's game: the job lives on the server, which sends what follows
+            public JobState LinkPhase = JobState.Running;
+            public int LinkSpeed = 100;
+            public readonly List<Vector3> Unsent = new List<Vector3>(); // server: dug cells the rider has not been told about
+            public int Rider;         // server: the entity id of the remote player this drive is being sent to, 0 if none
+            public bool HadRider;     // server: a remote player has had this carrier during this job
+            public JobState SentPhase;
+            public int SentSpeed;
             public readonly List<Vector3> Trail = new List<Vector3>();
             public Vector3i Last;
             public Vector3 Dir;
@@ -48,7 +56,8 @@ namespace TunnelBoringMod
 
         public static void Bind(BoreJob job, EntityVehicle vehicle)
         {
-            if (States.ContainsKey(vehicle.entityId))
+            State old;
+            if (States.TryGetValue(vehicle.entityId, out old) && old.Job == job)
             {
                 return;
             }
@@ -58,14 +67,15 @@ namespace TunnelBoringMod
             var s = new State { Job = job, Last = job.ConsolePos };
             var yaw = (float)job.Walker.Yaw * Mathf.Deg2Rad;
             s.Dir = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
-            var here = rb != null ? rb.position + Origin.position : vehicle.position;
+            var here = rb != null && !vehicle.isEntityRemote ? rb.position + Origin.position : vehicle.position;
             // Rest height of the vehicle above the real ground (measured with a ray, not from the entity position).
             float gy;
             Vector3 gn;
             var rest = 0.3f;
-            if (rb != null && CarrierSpike.GroundAt(vehicle, rb.position, out gy, out gn))
+            var at = here - Origin.position; // a ridden carrier's rigidbody on the server lags: go by the entity
+            if (rb != null && CarrierSpike.GroundAt(vehicle, at, out gy, out gn))
             {
-                rest = rb.position.y - gy;
+                rest = at.y - gy;
             }
 
             if (HeightOverride >= 0f)
@@ -123,6 +133,12 @@ namespace TunnelBoringMod
         private static bool Hold(EntityVehicle vehicle, State s)
         {
             States.Remove(vehicle.entityId);
+            if (s.Job == null && vehicle.vehicleRB != null)
+            {
+                var end = s.Trail.Count > 0 ? s.Trail[s.Trail.Count - 1] : Vector3.zero;
+                Tbm.Log.Out($"Carrier {vehicle.entityId}: stopped at {vehicle.vehicleRB.position + Origin.position}, {s.LinkPhase}, last cell sent {end}");
+            }
+
             ParkedRest[vehicle.entityId] = s.OffsetY;
             if (vehicle.vehicleRB != null)
             {
@@ -137,6 +153,102 @@ namespace TunnelBoringMod
             return new Vector3(c.x + 0.5f, c.y + offsetY, c.z + 0.5f);
         }
 
+        private static JobState PhaseOf(State s)
+        {
+            return s.Job != null ? s.Job.State : s.LinkPhase;
+        }
+
+        private static bool IsOver(State s)
+        {
+            var phase = PhaseOf(s);
+            return (s.Job != null && !BoringJobs.IsActive(s.Job)) || (phase != JobState.Running && phase != JobState.Paused);
+        }
+
+        /// <summary>Add the cell the cutter has just reached to the trail (on a rider's game the cells arrive from the server instead).</summary>
+        private static void TakeCell(State s)
+        {
+            if (s.Job == null || s.Job.ConsolePos == s.Last)
+            {
+                return;
+            }
+
+            s.Last = s.Job.ConsolePos;
+            var point = Point(s.Last, s.OffsetY);
+            s.Trail.Add(point);
+            s.Unsent.Add(point);
+        }
+
+        /// <summary>
+        /// Server, every frame: a carrier with a rider on another machine is simulated by that player's game, so send it the trail.
+        /// The server's own drive state is kept up to date and takes over again when the rider gets off.
+        /// </summary>
+        public static void ServerUpdate(World world)
+        {
+            foreach (var pair in States)
+            {
+                var s = pair.Value;
+                var vehicle = world.GetEntity(pair.Key) as EntityVehicle;
+                if (vehicle == null || !vehicle.isEntityRemote)
+                {
+                    s.Rider = 0; // the next rider is told everything again, the same player too
+                    continue;
+                }
+
+                TakeCell(s);
+                // Drop the points the rider has driven past, or they would be driven again when the server takes the carrier back.
+                while (s.Trail.Count > 1 && (s.Trail[1] - vehicle.position).sqrMagnitude <= (s.Trail[0] - vehicle.position).sqrMagnitude)
+                {
+                    s.Trail.RemoveAt(0);
+                }
+
+                var rider = vehicle.GetFirstAttached();
+                var client = rider != null ? SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(rider.entityId) : null;
+                if (client == null)
+                {
+                    continue;
+                }
+
+                var phase = IsOver(s) && PhaseOf(s) != JobState.Done ? JobState.Stopped : PhaseOf(s);
+                var speed = BoringJobs.SpeedPercent(pair.Key);
+                // Everything again for a new rider, and when a stopped program is resumed (the rider's game dropped the drive when it stopped).
+                var full = s.Rider != rider.entityId || (s.SentPhase != JobState.Running && s.SentPhase != JobState.Paused && phase != s.SentPhase);
+                if (!full && s.Unsent.Count == 0 && phase == s.SentPhase && speed == s.SentSpeed)
+                {
+                    continue;
+                }
+
+                client.SendPackage(NetPackageManager.GetPackage<NetPackageTbmDrive>().Setup(pair.Key, full, phase, speed, s.OffsetY, (float)s.Job.Walker.Yaw, full ? s.Trail : s.Unsent));
+                s.Rider = rider.entityId;
+                s.HadRider = true;
+                s.SentPhase = phase;
+                s.SentSpeed = speed;
+                s.Unsent.Clear();
+            }
+        }
+
+        /// <summary>Rider's game: the server's news of the carrier this player is seated on.</summary>
+        public static void FromServer(EntityVehicle vehicle, bool full, JobState phase, int speed, float offsetY, float yaw, List<Vector3> points)
+        {
+            State s;
+            if (!States.TryGetValue(vehicle.entityId, out s) || full)
+            {
+                if (!full || (phase != JobState.Running && phase != JobState.Paused && phase != JobState.Done))
+                {
+                    return; // the drive here is already over, or there is nothing left to follow
+                }
+
+                var rad = yaw * Mathf.Deg2Rad;
+                s = new State { OffsetY = offsetY, Dir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)) };
+                States[vehicle.entityId] = s;
+                Parked.Remove(vehicle.entityId);
+                Tbm.Log.Out($"Carrier {vehicle.entityId}: the server is digging, driving it from here");
+            }
+
+            s.LinkPhase = phase;
+            s.LinkSpeed = speed;
+            s.Trail.AddRange(points);
+        }
+
         /// <summary>One physics tick of the drive for this vehicle; returns false if it is not (or no longer) driven.</summary>
         public static bool Tick(EntityVehicle vehicle)
         {
@@ -146,8 +258,20 @@ namespace TunnelBoringMod
                 return Park(vehicle);
             }
 
-            var over = !BoringJobs.IsActive(s.Job) || (s.Job.State != JobState.Running && s.Job.State != JobState.Paused);
-            if (over && !s.Finishing && s.Job.State == JobState.Done && vehicle.vehicleRB != null)
+            var phase = PhaseOf(s);
+            var over = IsOver(s);
+            if (over && s.HadRider && s.Trail.Count > 0 && vehicle.vehicleRB != null)
+            {
+                // A rider on another machine had it when the job ended and has since left it somewhere else: leave it there.
+                var end = s.Trail[s.Trail.Count - 1] - Origin.position - vehicle.vehicleRB.position;
+                if (new Vector2(end.x, end.z).magnitude > 6f)
+                {
+                    States.Remove(vehicle.entityId);
+                    return false;
+                }
+            }
+
+            if (over && !s.Finishing && phase == JobState.Done && vehicle.vehicleRB != null)
             {
                 s.Finishing = true; // a program that ran to its end: the carrier was still trailing the cutter, let it reach the last cell
             }
@@ -171,12 +295,7 @@ namespace TunnelBoringMod
                 rb.isKinematic = true;
             }
 
-            var c = s.Job.ConsolePos;
-            if (c != s.Last)
-            {
-                s.Last = c;
-                s.Trail.Add(Point(c, s.OffsetY));
-            }
+            TakeCell(s);
 
             // Glide behind the cutter like a follower with a rope: the speed is proportional to how far the carrier trails the newest dug cell,
             // so it settles at the rate the machine drills (cells per second follow the throttle) and never reaches the cell and waits for the next.
@@ -189,7 +308,7 @@ namespace TunnelBoringMod
                 from = to;
             }
 
-            var pace = CellsPerSecond * BoringJobs.SpeedPercent(s.Job.CarrierId) / 100f;
+            var pace = CellsPerSecond * (s.Job != null ? BoringJobs.SpeedPercent(s.Job.CarrierId) : s.LinkSpeed) / 100f;
             // The gap grows by a whole cell each time the cutter digs one, so a plain proportional speed pulses with every step. Hold the throttle
             // pace while the gap stays in a comfortable band (one cell either side of the follow distance) and only slow down or speed up outside it,
             // then low-pass the factor so even that changes gently.
@@ -303,6 +422,13 @@ namespace TunnelBoringMod
             if (!__instance.isEntityRemote)
             {
                 CarrierDrive.Tick(__instance);
+                return;
+            }
+
+            CarrierDrive.State s;
+            if (CarrierDrive.States.TryGetValue(__instance.entityId, out s) && s.Job == null)
+            {
+                CarrierDrive.States.Remove(__instance.entityId); // got off: the server has the carrier again
             }
         }
     }
