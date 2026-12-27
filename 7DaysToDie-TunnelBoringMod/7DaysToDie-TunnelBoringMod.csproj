@@ -37,6 +37,7 @@
         <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(ManagedPath)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>false</Private></Reference>
         <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedPath)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
         <Reference Include="UnityEngine.VehiclesModule"><HintPath>$(ManagedPath)\UnityEngine.VehiclesModule.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="UnityEngine.TerrainModule"><HintPath>$(ManagedPath)\UnityEngine.TerrainModule.dll</HintPath><Private>false</Private></Reference>
         <Reference Include="UnityEngine.UI"><HintPath>$(ManagedPath)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
         <Reference Include="NGUI"><HintPath>$(ManagedPath)\NGUI.dll</HintPath><Private>false</Private></Reference>
         <Reference Include="Unity.Addressables"><HintPath>$(ManagedPath)/Unity.Addressables.dll</HintPath><Private>false</Private></Reference>

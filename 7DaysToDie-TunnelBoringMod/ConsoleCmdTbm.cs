@@ -606,6 +606,7 @@ namespace TunnelBoringMod
 
                     break;
                 }
+                case "farterrain": Say(FarTerrain.Command(_params)); return;
                 case "mushroom":
                 {
                     // tbm mushroom ripen [radius]: each planted mushroom near you moves on a stage now (a test aid: the real stages take about an hour)

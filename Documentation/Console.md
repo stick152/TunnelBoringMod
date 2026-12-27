@@ -45,6 +45,8 @@ Pick a program here, then start it from the machine.
 | `tbm heading <0..7>` | Turn every program by compass steps. 4 flips the direction. |
 | `tbm height <metres>` | Carrier height above the floor for the next job. -1 measures it. |
 | `tbm diggers` | List the shaft diggers the host knows about. |
+| `tbm farterrain [on\|off\|status\|clear\|paint on\|off]` | Show your earthworks and roads in the distance (experiment). Records the ground near you; on by default. |
+| `tbm farterrain probe <x> <z>` | [test] Far terrain heights at a point: held, the world's own, drawn and paving. |
 
 ## Program tokens (for tbm program)
 
