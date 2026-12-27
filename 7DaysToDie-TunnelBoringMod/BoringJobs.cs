@@ -1498,7 +1498,8 @@ namespace TunnelBoringMod
         /// <summary>
         /// Floor, ramp and lining blocks are built behind the machine, and a player standing there (the floor rises under them on a climb)
         /// would be inside the new blocks. Anyone whose feet or head ended up inside a block just placed is set on top of it, on the first
-        /// spot with two open cells above.
+        /// spot with two open cells above. Not a seated player: teleporting one drags the vehicle along (a carrier's rider was thrown to
+        /// the surface), and a seated player's position can read low enough to look buried. The carrier's drive lifts itself over floors.
         /// </summary>
         private static void LiftBuriedPlayers(World world, List<BlockChangeInfo> changes)
         {
@@ -1510,7 +1511,7 @@ namespace TunnelBoringMod
             HashSet<Vector3i> placed = null;
             foreach (var player in world.Players.list)
             {
-                if (player == null || player.IsDead())
+                if (player == null || player.IsDead() || player.AttachedToEntity != null)
                 {
                     continue;
                 }
