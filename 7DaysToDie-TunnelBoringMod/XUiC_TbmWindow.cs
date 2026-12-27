@@ -411,35 +411,21 @@ namespace TunnelBoringMod
             thumb.ViewComponent.Position = new Vector2i(621, -86 - (track - h) * first / (count - histN));
         }
 
-        /// <summary>This player's history entries, newest first (host / single-player: the history lives on the server).</summary>
-        private List<UndoHistory.Entry> HistRows()
+        /// <summary>This player's work orders, newest first (a joined player's come from the server).</summary>
+        private List<HistRecord> HistRows()
         {
-            var list = new List<UndoHistory.Entry>();
-            if (opener == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
-            {
-                return list;
-            }
-
-            for (var i = UndoHistory.All.Count - 1; i >= 0; i--)
-            {
-                if (UndoHistory.SameMachine(UndoHistory.All[i], opener.entityId, carrierId))
-                {
-                    list.Add(UndoHistory.All[i]);
-                }
-            }
-
-            return list;
+            return opener == null ? new List<HistRecord>() : HistoryLink.Carrier(opener.entityId, carrierId, consolePos);
         }
 
         /// <summary>Metres of tunnel that stand (voided work orders do not count).</summary>
-        private static int HistNetMetres(List<UndoHistory.Entry> rows)
+        private static int HistNetMetres(List<HistRecord> rows)
         {
             var sum = 0;
             foreach (var r in rows)
             {
                 if (!r.Undone)
                 {
-                    sum += r.Trail.Count;
+                    sum += r.Metres;
                 }
             }
 
@@ -447,9 +433,10 @@ namespace TunnelBoringMod
         }
 
         private int selectedRoot;
+        private int histSeen;
 
         /// <summary>The work order open in the detail view (null: the list shows).</summary>
-        private UndoHistory.Entry Selected()
+        private HistRecord Selected()
         {
             if (selectedRoot == 0)
             {
@@ -495,7 +482,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The whole work order as a job record: where, when, result, materials and the full program (ten lines at most).</summary>
-        private static string HistDetail(UndoHistory.Entry e)
+        internal static string HistDetail(UndoHistory.Entry e)
         {
             var lines = new List<string>();
             lines.Add("WO-" + e.Number.ToString("000") + "   " + HistStatus(e) + "   " + e.Trail.Count + " m");
@@ -545,7 +532,7 @@ namespace TunnelBoringMod
             return string.Join("\n", lines.ToArray());
         }
 
-        private UndoHistory.Entry HistRow(int slot)
+        private HistRecord HistRow(int slot)
         {
             var rows = HistRows();
             histFirst = Math.Max(0, Math.Min(histFirst, rows.Count - histN));
@@ -633,7 +620,7 @@ namespace TunnelBoringMod
             HistoryAct(HistRow(slot), redo);
         }
 
-        private void HistoryAct(UndoHistory.Entry e, bool redo)
+        private void HistoryAct(HistRecord e, bool redo)
         {
             if (e == null)
             {
@@ -647,6 +634,7 @@ namespace TunnelBoringMod
 
             BoringService.RequestJob(consolePos, opener, carrierId, redo ? 8 : 7, e.RootId, redo ? 0 : UndoAmounts[undoMode]);
             status = (redo ? "Redo" : "Undo") + " requested.";
+            HistoryLink.Refresh();
             tallyAt = -10f;
             RefreshBindings();
         }
@@ -736,6 +724,12 @@ namespace TunnelBoringMod
 
             GrowLists();
             PlaceHistThumb();
+            if (histSeen != HistoryLink.Version)
+            {
+                histSeen = HistoryLink.Version; // the server has sent a joined player's work orders
+                RefreshBindings();
+            }
+
             HoldRepeat(_dt);
             if (btnStartMain == null)
             {
@@ -1842,7 +1836,7 @@ namespace TunnelBoringMod
                     return true;
                 case "tbmhdetailtext":
                     var chosen = Selected();
-                    value = chosen != null ? HistDetail(chosen) : "";
+                    value = chosen != null ? chosen.Detail : "";
                     return true;
                 case "tbmhdundo":
                     var du = Selected();
@@ -1855,7 +1849,7 @@ namespace TunnelBoringMod
                 case "tbmhpage":
                     HistRow(0);
                     var allRows = HistRows();
-                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host" : allRows.Count == 0 ? "No work orders yet" : (histFirst + 1) + " to " + Math.Min(allRows.Count, histFirst + histN) + " of " + allRows.Count + " work orders, " + HistNetMetres(allRows) + " m net";
+                    value = !HistoryLink.Answered ? "Asking the server..." : allRows.Count == 0 ? "No work orders yet" : (histFirst + 1) + " to " + Math.Min(allRows.Count, histFirst + histN) + " of " + allRows.Count + " work orders, " + HistNetMetres(allRows) + " m net";
                     return true;
                 case "tbmhik0":
                 case "tbmhik1":
@@ -1887,7 +1881,7 @@ namespace TunnelBoringMod
                         value = row != null && Selected() == null ? "true" : "false";
                         return true;
                     case "tbmhrow":
-                        value = row != null ? HistText(row) : "";
+                        value = row != null ? row.Text : "";
                         return true;
                     case "tbmhundo":
                         value = row != null && !row.Undone ? "true" : "false";

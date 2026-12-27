@@ -432,6 +432,7 @@ namespace TunnelBoringMod
             UndoHistory.Clear();
             ProjectRecords.Clear();
             CarrierDrive.Reset();
+            HistoryLink.Reset();
             Events.Clear();
             nextId = 1;
             dirty = false;

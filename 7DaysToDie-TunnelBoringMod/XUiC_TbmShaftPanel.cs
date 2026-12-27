@@ -905,40 +905,13 @@ namespace TunnelBoringMod
             histRows.Wire(this, () => { histRows.Refresh(); RefreshBindings(); });
         }
 
-        /// <summary>The work orders this digger has run, newest first (the history lives on the host).</summary>
-        private System.Collections.Generic.List<UndoHistory.Entry> HistEntries()
+        /// <summary>The work orders this digger has run, newest first (a joined player's come from the server).</summary>
+        private System.Collections.Generic.List<HistRecord> HistEntries()
         {
-            var list = new System.Collections.Generic.List<UndoHistory.Entry>();
             var player = Player;
-            if (digger == null || digger.Spawned || player == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
-            {
-                return list;
-            }
-
-            for (var i = UndoHistory.All.Count - 1; i >= 0; i--)
-            {
-                var e = UndoHistory.All[i];
-                if (e.OwnerId == player.entityId && e.CarrierId == 0 && SameDigger(e.Console, digger))
-                {
-                    list.Add(e);
-                }
-            }
-
-            return list;
-        }
-
-        /// <summary>
-        /// Whether a work order's recorded position is this digger's. A console block matches exactly; a deployable rig is registered where it was placed, but its jobs
-        /// record the cell it stands in (floor of its position, a block lower or off by one), so a rig matches within a block sideways and two up and down.
-        /// </summary>
-        private static bool SameDigger(Vector3i recorded, Digger d)
-        {
-            if (recorded == d.Pos)
-            {
-                return true;
-            }
-
-            return d.EntityId != 0 && Math.Abs(recorded.x - d.Pos.x) <= 1 && Math.Abs(recorded.z - d.Pos.z) <= 1 && Math.Abs(recorded.y - d.Pos.y) <= 2;
+            return digger == null || digger.Spawned || player == null || tab != 3 // only while the list is on show, so nothing is asked of the server otherwise
+                ? new System.Collections.Generic.List<HistRecord>()
+                : HistoryLink.Shaft(player.entityId, digger.Pos, digger.EntityId);
         }
 
         private System.Collections.Generic.List<RowList.Row> HistoryRows()
@@ -946,7 +919,7 @@ namespace TunnelBoringMod
             var rows = new System.Collections.Generic.List<RowList.Row>();
             foreach (var e in HistEntries())
             {
-                rows.Add(new RowList.Row { Text = XUiC_TbmWindow.HistText(e), Progress = -1f });
+                rows.Add(new RowList.Row { Text = e.Text, Progress = -1f });
             }
 
             return rows;
@@ -970,6 +943,7 @@ namespace TunnelBoringMod
 
             BoringService.RequestJob(digger.Pos, Player, 0, redo ? 8 : 7, e.RootId, 0);
             status = (redo ? "Redo" : "Undo") + " requested.";
+            HistoryLink.Refresh();
             suppliesAt = -10f;
             RefreshBindings();
         }
@@ -1463,7 +1437,7 @@ namespace TunnelBoringMod
                     value = Supplies();
                     return true;
                 case "tbmshhistnote":
-                    value = !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer ? "History is shown on the host."
+                    value = !HistoryLink.Answered ? "Asking the server..."
                         : histRows != null && histRows.Count == 0 ? "No work orders yet. Each START is one work order; UNDO takes the shaft back out." : "";
                     return true;
                 case "tbmshbtn0":

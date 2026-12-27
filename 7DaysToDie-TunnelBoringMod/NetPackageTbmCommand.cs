@@ -22,7 +22,7 @@ namespace TunnelBoringMod
         private int tunnel;
         private int jobId; // undo / redo of one history entry
         private int amount; // undo: 0 whole program, -1 last instruction, N metres
-        private int action = -1; // 2 resume, 3 clear, 4 status, 5 undo, 6 redo; otherwise start / stop by the flag
+        private int action = -1; // 2 resume, 3 clear, 4 status, 5 undo, 6 redo, 7 / 8 undo / redo one work order, 9 speed, 10 / 11 carrier / shaft history; otherwise start / stop by the flag
 
         public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
@@ -121,7 +121,15 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (action == 4)
+            if (action == HistoryLink.CarrierRequest)
+            {
+                Sender.SendPackage(NetPackageManager.GetPackage<NetPackageTbmHistory>().Setup(carrierId, 0, pos, HistoryLink.CarrierHere(player.entityId, carrierId)));
+            }
+            else if (action == HistoryLink.ShaftRequest)
+            {
+                Sender.SendPackage(NetPackageManager.GetPackage<NetPackageTbmHistory>().Setup(0, jobId, pos, HistoryLink.ShaftHere(player.entityId, pos, jobId)));
+            }
+            else if (action == 4)
             {
                 float progress;
                 var live = BoringJobs.DescribeLive(carrierId, pos, out progress);
