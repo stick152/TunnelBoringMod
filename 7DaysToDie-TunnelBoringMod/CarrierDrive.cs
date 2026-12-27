@@ -90,7 +90,7 @@ namespace TunnelBoringMod
             States[vehicle.entityId] = s;
         }
 
-        /// <summary>Hold a finished carrier in place (no handbrake exists for a driverless vehicle) until a player gets on it.</summary>
+        /// <summary>Hold a finished carrier in place (the game has no handbrake) until someone drives it off: getting on it is not enough, the rider has to press the throttle.</summary>
         private static bool Park(EntityVehicle vehicle)
         {
             Vector3 at;
@@ -100,7 +100,9 @@ namespace TunnelBoringMod
             }
 
             var rb = vehicle.vehicleRB;
-            if (rb == null || vehicle.HasDriver)
+            // A driver with no input here plays on another machine, whose game simulates the vehicle from now on.
+            var input = vehicle.movementInput;
+            if (rb == null || (vehicle.HasDriver && (input == null || input.moveForward != 0f)))
             {
                 Parked.Remove(vehicle.entityId);
                 return false;
@@ -424,6 +426,9 @@ namespace TunnelBoringMod
                 CarrierDrive.Tick(__instance);
                 return;
             }
+
+            // Simulated elsewhere now: a hold kept here would pull the carrier back to the old spot once it is ours again.
+            CarrierDrive.Parked.Remove(__instance.entityId);
 
             CarrierDrive.State s;
             if (CarrierDrive.States.TryGetValue(__instance.entityId, out s) && s.Job == null)
