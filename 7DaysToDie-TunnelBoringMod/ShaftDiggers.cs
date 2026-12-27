@@ -35,7 +35,7 @@ namespace TunnelBoringMod
         private static bool loaded;
         private static bool dirty;
 
-        private static string FilePath { get { return Path.Combine(GameIO.GetSaveGameDir(), FileName); } }
+        private static string FilePath { get { return Path.Combine(Tbm.SaveDir, FileName); } }
 
         public static IList<Digger> List { get { return All; } }
 

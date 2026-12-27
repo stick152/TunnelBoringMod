@@ -34,7 +34,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Who is flying the survey now, for messages: "drone 123", "your gyrocopter" or "you" (reading on foot).</summary>
-        public static string FlierName => SurveySwarm.Active ? "your drones" : ByGyro ? "your gyrocopter" : ByDrone && craft != null ? "drone " + craft.entityId : "you";
+        public static string FlierName => SurveySwarm.Active ? "your drones" : ByGyro ? "your gyrocopter" : ByDrone ? "drone " + craftId : "you";
 
         public static bool Gyro = false;   // the flight is the player's gyrocopter (tier 6 autopilot), the player sitting in it
 
@@ -50,6 +50,7 @@ namespace TunnelBoringMod
         internal const float Reach = 3.5f;  // the drone's sentry point is a short step from it: beyond 5 m its own state plans a path instead of flying straight
         internal const float DroneView = 6; // chunks kept loaded round the drone
         private static EntityDrone craft;
+        private static int craftId;
         private static ChunkManager.ChunkObserver observer;
         private static float boost, checkAt;
         private static DroneAvoid avoid = new DroneAvoid();
@@ -59,7 +60,7 @@ namespace TunnelBoringMod
         /// <summary>What the map follows during a flight: the drone, or the player when the player flies.</summary>
         public static Vector3 Focus(EntityPlayerLocal me)
         {
-            return ByDrone && craft != null ? craft.position : me.position;
+            return ByDrone && Tbm.Joined ? RemoteDrone.Position(craftId) : ByDrone && craft != null ? craft.position : me.position;
         }
 
         /// <summary>Whether a flight started now would be made by a drone of the player's (and which); null when the player would fly it or there is none.</summary>
@@ -240,9 +241,18 @@ namespace TunnelBoringMod
             {
                 ByDrone = true;
                 craft = useDrone;
-                craft.SentryMode(); // order Stay: the game does not pull it back to its owner
-                craft.SpeedFlying = Mathf.Min(SurveyDrone.Current.Speed, 14f);
-                observer = GameManager.Instance.AddChunkObserver(craft.position, false, (int)DroneView, -1);
+                craftId = craft.entityId;
+                if (Tbm.Joined)
+                {
+                    RemoteDrone.Begin(craft); // the drone is the server's: it is flown there
+                }
+                else
+                {
+                    craft.SentryMode(); // order Stay: the game does not pull it back to its owner
+                    craft.SpeedFlying = Mathf.Min(SurveyDrone.Current.Speed, 14f);
+                    observer = GameManager.Instance.AddChunkObserver(craft.position, false, (int)DroneView, -1);
+                }
+
                 along = 0;
                 waiting = 0f;
                 boost = 0f;
@@ -378,7 +388,7 @@ namespace TunnelBoringMod
 
             Place(false);
             Aim();
-            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
+            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength && !Survey.Awaiting)
             {
                 Land("Survey flight complete", true);
             }
@@ -493,7 +503,7 @@ namespace TunnelBoringMod
                 GyroAuto.Steer((float)tx, (float)tz);
             }
 
-            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
+            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength && !Survey.Awaiting)
             {
                 Land("Survey flight complete", true);
             }
@@ -502,18 +512,31 @@ namespace TunnelBoringMod
         /// <summary>The flight by drone: the path point moves on while the drone is near it and the reading keeps up; the drone is steered at it, over the ground there.</summary>
         private static void DroneTick(World world)
         {
-            if (craft == null || craft.IsDead() || craft.GetState() == EntityDrone.State.Shutdown)
+            var joined = Tbm.Joined;
+            if (joined ? RemoteDrone.Gone(craftId) : craft == null || craft.IsDead() || craft.GetState() == EntityDrone.State.Shutdown)
             {
                 Land("Survey flight ended: the drone is lost or shut down", false);
                 return;
             }
 
-            var pos = craft.position;
-            observer.SetPosition(pos);
-            DroneLane.RevealFor(player, world, pos);
+            var pos = joined ? RemoteDrone.Position(craftId) : craft.position;
+            if (!joined)
+            {
+                observer.SetPosition(pos);
+                DroneLane.RevealFor(player, world, pos);
+            }
+
             if (LinkHold.Lost(pos))
             {
-                craft.SentryPos = pos; // no radio link: it hovers where it is
+                if (joined)
+                {
+                    RemoteDrone.Fly(craftId, Survey.FlownPath, along, 0f, true);
+                }
+                else
+                {
+                    craft.SentryPos = pos; // no radio link: it hovers where it is
+                }
+
                 return;
             }
 
@@ -533,7 +556,7 @@ namespace TunnelBoringMod
             Survey.PathPoint(along, out x, out z);
             var near = new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude < Leash;
             Survey.PathPoint(along + d.LookAhead, out tx, out tz);
-            var loaded = along + d.LookAhead >= Survey.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
+            var loaded = joined || along + d.LookAhead >= Survey.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
             var caughtUp = along - Survey.ReadFront < Lag;
             if (near && (loaded || waiting > PatientFor) && caughtUp)
             {
@@ -557,6 +580,16 @@ namespace TunnelBoringMod
             }
 
             Survey.ReadUpTo(along + 8, Budget);
+            if (joined)
+            {
+                RemoteDrone.Fly(craftId, Survey.FlownPath, along, speed, false);
+                if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength && !Survey.Awaiting)
+                {
+                    Land("Survey flight complete", true);
+                }
+
+                return;
+            }
 
             // steer at the path ahead, at a height over the ground there; lifted when it has hardly moved in a second (something in the way), eased down when it is moving again
             Survey.PathPoint(along + 8, out tx, out tz);
@@ -600,7 +633,7 @@ namespace TunnelBoringMod
             craft.SentryPos = avoid.Steer(craft, pos + step, near && loaded && caughtUp && along < Survey.PathLength);
             craft.currentSpeedFlying = speed;
 
-            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength)
+            if (along >= Survey.PathLength && Survey.ReadFront > Survey.PathLength && !Survey.Awaiting)
             {
                 Land("Survey flight complete", true);
             }
@@ -726,7 +759,7 @@ namespace TunnelBoringMod
 
         private static string HomeFile()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.flight.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.flight.txt");
         }
 
         private static void Remember(bool god)
@@ -924,7 +957,17 @@ namespace TunnelBoringMod
                 }
 
                 // home while its chunks are still loaded: the game brings a following drone to its owner from beyond 32 m (and recovers one that was left unloaded)
-                var home = DroneLane.Home(player);
+                string home;
+                if (Tbm.Joined)
+                {
+                    RemoteDrone.End(craftId);
+                    home = "Your drone is coming home.";
+                }
+                else
+                {
+                    home = DroneLane.Home(player);
+                }
+
                 if (observer != null)
                 {
                     GameManager.Instance.RemoveChunkObserver(observer);

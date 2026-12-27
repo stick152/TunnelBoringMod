@@ -70,7 +70,7 @@ namespace TunnelBoringMod
             string save;
             try
             {
-                save = GameIO.GetSaveGameDir();
+                save = Tbm.SaveDir;
             }
             catch (Exception)
             {

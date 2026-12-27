@@ -65,7 +65,7 @@ namespace TunnelBoringMod
 
         private static string PathFor()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.runways.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.runways.txt");
         }
 
         private static List<Strip> All()

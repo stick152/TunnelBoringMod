@@ -175,11 +175,11 @@ namespace TunnelBoringMod
         public static int Tier;
         public static int Version;
         public static int Columns, Unreadable;
-        internal static readonly SurveyStore Hazards = new SurveyStore(); // what lies in each column
+        internal static SurveyStore Hazards = new SurveyStore(); // what lies in each column
         public static int[] Counts { get { return Hazards.Kinds; } }
 
         // the lowest ground surface in each 8 x 8 cell of what was read: the route search needs it for the rock cover over the roof
-        private static readonly Dictionary<long, int> GroundMin = new Dictionary<long, int>();
+        private static Dictionary<long, int> GroundMin = new Dictionary<long, int>();
 
         private static long GroundKey(int gx, int gz)
         {
@@ -831,9 +831,14 @@ namespace TunnelBoringMod
         public static string Begin(Plan plan, int tier, Vector3? flier)
         {
             var world = GameManager.Instance.World;
-            if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (world == null)
             {
-                return "The survey needs the host's world.";
+                return "No world.";
+            }
+
+            if (Tbm.Joined && !flier.HasValue)
+            {
+                return "On a server a survey has to be flown (tbm survey flight on).";
             }
 
             if (!plan.IsSite && !plan.IsArea && Math.Abs(plan.End.x - plan.Start.x) + Math.Abs(plan.End.z - plan.Start.z) < 1)
@@ -882,6 +887,7 @@ namespace TunnelBoringMod
             }
 
             pending.Sort((m, n) => m.Along.CompareTo(n.Along));
+            RemoteSurvey.Forget();
             reader = new Reader(pending, tier, instruments);
             Columns = region * 256;
             Unreadable = pending.Count * 256;
@@ -961,7 +967,7 @@ namespace TunnelBoringMod
 
         private static string WorldFile()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.survey.txt");
         }
 
         /// <summary>Forget what the survey holds of this plan's corridor (the player asked): the chunks read, their hazards and ground heights, and the station discs. Ground the corridor shares with another plan is forgotten for it too. Returns the chunks forgotten.</summary>
@@ -1004,7 +1010,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance.World;
             if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                return "The survey needs the host's world.";
+                return "Survey stations do not work on a server yet.";
             }
 
             Follow(plan);
@@ -1258,7 +1264,7 @@ namespace TunnelBoringMod
                 }
 
                 var old = new List<KeyValuePair<int, string>>();
-                foreach (var path in Directory.GetFiles(GameIO.GetSaveGameDir(), "TunnelBoringMod.survey.*.txt"))
+                foreach (var path in Directory.GetFiles(Tbm.SaveDir, "TunnelBoringMod.survey.*.txt"))
                 {
                     old.Add(new KeyValuePair<int, string>(HeaderTier(path), path));
                 }

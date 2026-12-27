@@ -48,7 +48,7 @@ namespace TunnelBoringMod
 
         private static string PathFor()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.runwayreads.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.runwayreads.txt");
         }
 
         private static Dictionary<string, State> All()

@@ -192,7 +192,7 @@ namespace TunnelBoringMod
 
         private static string CratePath()
         {
-            return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.tendercrate.txt");
+            return System.IO.Path.Combine(Tbm.SaveDir, "TunnelBoringMod.tendercrate.txt");
         }
 
         private static void SaveCrate()

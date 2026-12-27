@@ -27,7 +27,7 @@ namespace TunnelBoringMod
 
         private static bool AnyAway => Gone.Count > 0 || Scorched.Count > 0;
 
-        private static string AwayFile => Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.fire.txt");
+        private static string AwayFile => Path.Combine(Tbm.SaveDir, "TunnelBoringMod.fire.txt");
 
         internal static bool Ready(World world, Vector3i pos)
         {

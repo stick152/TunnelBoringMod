@@ -352,6 +352,16 @@ namespace TunnelBoringMod
             ForgetResume();
         }
 
+        /// <summary>A plan has been deleted: its worksite, boxes and saved jobs go with it.</summary>
+        internal static void PlanRemoved(string planId)
+        {
+            if (current != null && current.PlanId == planId)
+            {
+                Teardown("plan deleted");
+                ForgetResume();
+            }
+        }
+
         private static void Teardown(string why)
         {
             if (current != null)
@@ -696,7 +706,7 @@ namespace TunnelBoringMod
 
         private static string DesignPath()
         {
-            return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.worksites.txt");
+            return System.IO.Path.Combine(Tbm.SaveDir, "TunnelBoringMod.worksites.txt");
         }
 
         private static void LoadDesign(Worksite ws)

@@ -38,12 +38,12 @@ namespace TunnelBoringMod
 
         private static string PathFor()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.roads.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.roads.txt");
         }
 
         private static string StagePath()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.roadstage.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.roadstage.txt");
         }
 
         private static void Load()

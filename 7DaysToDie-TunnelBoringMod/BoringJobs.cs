@@ -2823,7 +2823,7 @@ namespace TunnelBoringMod
         private static readonly Dictionary<int, CarriedRamps> CarryOver = new Dictionary<int, CarriedRamps>();
         private static string carryLoadedFrom = "";
 
-        private static string CarryPath { get { return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.carry.txt"); } }
+        private static string CarryPath { get { return System.IO.Path.Combine(Tbm.SaveDir, "TunnelBoringMod.carry.txt"); } }
 
         /// <summary>Unfinished ramps survive a relog: they are kept in a small text file in the save folder (one line per carrier).</summary>
         private static void EnsureCarryLoaded()

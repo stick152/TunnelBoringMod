@@ -24,7 +24,7 @@ namespace TunnelBoringMod
 
         private static string PathFor(int rootId)
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.undo." + rootId + ".bin");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.undo." + rootId + ".bin");
         }
 
         public static Dictionary<Vector3i, Entry> Get(int rootId)

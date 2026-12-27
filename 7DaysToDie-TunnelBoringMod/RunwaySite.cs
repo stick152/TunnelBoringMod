@@ -124,7 +124,7 @@ namespace TunnelBoringMod
 
         private static string PathFor()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.structures.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.structures.txt");
         }
 
         private static void EnsureLoaded()

@@ -56,6 +56,28 @@ namespace TunnelBoringMod
                 waiting = missed.Count;
             }
 
+            /// <summary>On a server: chunks tried are still on their way from it.</summary>
+            public bool Awaiting
+            {
+                get
+                {
+                    if (!Tbm.Joined)
+                    {
+                        return false;
+                    }
+
+                    foreach (var j in missed)
+                    {
+                        if (items[j] != null && RemoteSurvey.Expected(items[j].Cx, items[j].Cz))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+            }
+
             /// <summary>Columns still unread whose chunk was to be read in full (what the survey counts as out of reach).</summary>
             public int UnreadColumns()
             {
@@ -110,6 +132,11 @@ namespace TunnelBoringMod
 
             private bool ReadChunk(World world, Pending c)
             {
+                if (Tbm.Joined)
+                {
+                    return RemoteSurvey.Read(c.Cx, c.Cz, Tier, Instruments, c.GroundOnly); // the server reads; the answer is put in the survey as it arrives
+                }
+
                 if (world.GetChunkFromWorldPos(new Vector3i(c.Cx * 16 + 8, 64, c.Cz * 16 + 8)) == null)
                 {
                     return false;
@@ -232,6 +259,9 @@ namespace TunnelBoringMod
 
         /// <summary>How far along the path the reading has got (what is behind it is read, or waiting for its chunk to load).</summary>
         public static double ReadFront { get { return reader.Front; } }
+
+        /// <summary>On a server: chunks of the survey's one flight are still on their way.</summary>
+        public static bool Awaiting { get { return reader.Awaiting; } }
 
         /// <summary>Read chunks, in the order the path reaches them, up to this far along it and for at most this many milliseconds; a chunk that is not loaded is tried again later.</summary>
         public static void ReadUpTo(double along, double milliseconds)

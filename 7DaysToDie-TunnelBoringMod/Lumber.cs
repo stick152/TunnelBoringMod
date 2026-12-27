@@ -148,7 +148,7 @@ namespace TunnelBoringMod
 
         private static string BasePath()
         {
-            return System.IO.Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.lumberbase.txt");
+            return System.IO.Path.Combine(Tbm.SaveDir, "TunnelBoringMod.lumberbase.txt");
         }
 
         private static void SaveBase()

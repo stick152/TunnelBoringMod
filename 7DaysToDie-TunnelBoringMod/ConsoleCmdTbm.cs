@@ -715,7 +715,22 @@ namespace TunnelBoringMod
                 {
                     var flyer = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
                     var verb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
-                    if (flyer == null)
+                    if (verb == "max")
+                    {
+                        // before the player check: a dedicated server's console has no player, and its own number is the one that counts there
+                        GlobalSettings.EnsureLoaded();
+                        int cap;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out cap))
+                        {
+                            Fleet.MaxDrones = Mathf.Clamp(cap, 1, 8);
+                            GlobalSettings.Save();
+                        }
+
+                        var joined = GameManager.Instance.World != null && GameManager.Instance.World.IsRemote();
+                        Say("You may own up to " + Fleet.MaxDrones + " drones (the game allows 1). Change it: tbm drone max <1-8>" +
+                            (joined ? ". This is your own game's number: the server has its own, set from the server console." : ""));
+                    }
+                    else if (flyer == null)
                     {
                         Say("No player.");
                     }
@@ -896,17 +911,6 @@ namespace TunnelBoringMod
                         {
                             Say(DroneCam.Show(flyer) ?? "Drone cam on, top right of the screen (tbm drone cam off).");
                         }
-                    }
-                    else if (verb == "max")
-                    {
-                        int cap;
-                        if (_params.Count > 2 && int.TryParse(_params[2], out cap))
-                        {
-                            Fleet.MaxDrones = Mathf.Clamp(cap, 1, 8);
-                            GlobalSettings.Save();
-                        }
-
-                        Say("You may own up to " + Fleet.MaxDrones + " drones (the game allows 1). Change it: tbm drone max <1-8>");
                     }
                     else if (verb == "fleet")
                     {
@@ -1228,12 +1232,6 @@ namespace TunnelBoringMod
 
                 case "plan":
                     // a way to build and read back multi-leg plans without the map: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id>
-                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
-                    {
-                        Say("The project records live on the host.");
-                        return;
-                    }
-
                     ProjectRecords.EnsureLoadedPublic();
                     var planVerb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "list";
                     if (planVerb == "list")

@@ -412,7 +412,7 @@ namespace TunnelBoringMod
             {
                 // a plan always sits in a project: with none yet, one is started (as the first carrier program would)
                 var world = GameManager.Instance != null ? GameManager.Instance.World : null;
-                project = NewProject(PresetNames.GetName(PresetNames.SeedOf(GameIO.GetSaveGameDir() + "|plan")), world != null ? world.worldTime : 0UL);
+                project = NewProject(PresetNames.GetName(PresetNames.SeedOf(Tbm.SaveDir + "|plan")), world != null ? world.worldTime : 0UL);
             }
 
             var code = project.Code;
@@ -471,6 +471,7 @@ namespace TunnelBoringMod
         public static void RemovePlan(Plan plan)
         {
             Plans.Remove(plan);
+            Worksites.PlanRemoved(plan.Id);
             foreach (var a in Alignments)
             {
                 // a route dug for this plan stays in the records, but a plan made later at the same place is not that route
@@ -907,7 +908,7 @@ namespace TunnelBoringMod
         private static string loadedFor;
         private static bool dirty;
 
-        private static string FilePath { get { return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.records.txt"); } }
+        private static string FilePath { get { return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.records.txt"); } }
 
         /// <summary>0+450 style station text: kilometres, a plus, metres.</summary>
         public static string Chain(int metres)
@@ -1352,7 +1353,7 @@ namespace TunnelBoringMod
             var project = Current;
             if (project == null)
             {
-                var seed = PresetNames.SeedOf(GameIO.GetSaveGameDir() + "|" + job.Program);
+                var seed = PresetNames.SeedOf(Tbm.SaveDir + "|" + job.Program);
                 project = NewProject(PresetNames.GetName(seed), world.worldTime);
             }
 

@@ -17,7 +17,7 @@ namespace TunnelBoringMod
 
         private static string FilePath
         {
-            get { return Path.Combine(GameIO.GetSaveGameDir(), FileName); }
+            get { return Path.Combine(Tbm.SaveDir, FileName); }
         }
 
         public static void Save(IEnumerable<BoreJob> jobs, int nextId, IEnumerable<string> events)

@@ -26,7 +26,7 @@ namespace TunnelBoringMod
 
         private static string ResumePath()
         {
-            return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.worksitejobs.txt");
+            return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.worksitejobs.txt");
         }
 
         private static string Num(string s)

@@ -11,6 +11,8 @@ namespace TunnelBoringMod
     {
         private readonly Survey.Reader reader;
         private ChunkManager.ChunkObserver observer;
+        private int droneId;
+        private bool joined; // the drone is the server's: it is flown there
         private DroneAvoid avoid;
         private Cruise cruise;
         private double along;
@@ -44,9 +46,19 @@ namespace TunnelBoringMod
 
         public override string Start()
         {
-            Drone.SentryMode(); // order Stay: the game does not pull it back to its owner
-            Drone.SpeedFlying = Mathf.Min(SurveyDrone.Current.Speed, 14f);
-            observer = GameManager.Instance.AddChunkObserver(Drone.position, false, (int)SurveyFlight.DroneView, -1);
+            droneId = Drone.entityId;
+            joined = Tbm.Joined;
+            if (joined)
+            {
+                RemoteDrone.Begin(Drone);
+            }
+            else
+            {
+                Drone.SentryMode(); // order Stay: the game does not pull it back to its owner
+                Drone.SpeedFlying = Mathf.Min(SurveyDrone.Current.Speed, 14f);
+                observer = GameManager.Instance.AddChunkObserver(Drone.position, false, (int)SurveyFlight.DroneView, -1);
+            }
+
             avoid = new DroneAvoid();
             cruise = new Cruise();
             along = 0;
@@ -68,7 +80,16 @@ namespace TunnelBoringMod
                 observer = null;
             }
 
-            if (Drone != null && !Drone.IsDead() && Drone.GetState() != EntityDrone.State.Shutdown)
+            if (joined)
+            {
+                if (!Completed)
+                {
+                    reader.ReadUpTo(along + 8, 500);
+                }
+
+                RemoteDrone.End(droneId);
+            }
+            else if (Drone != null && !Drone.IsDead() && Drone.GetState() != EntityDrone.State.Shutdown)
             {
                 if (!Completed)
                 {
@@ -79,25 +100,38 @@ namespace TunnelBoringMod
                 Drone.FollowMode(); // the game brings a following drone to its owner from beyond 32 m
             }
 
-            Tbm.Log.Out($"Survey piece ended ({why}): drone {(Drone != null ? Drone.entityId : 0)}, {(Completed ? "read to its end" : "not finished")}, {Time.time - started:0} s, held up {waitedTotal:0} s");
+            Tbm.Log.Out($"Survey piece ended ({why}): drone {droneId}, {(Completed ? "read to its end" : "not finished")}, {Time.time - started:0} s, held up {waitedTotal:0} s");
         }
 
         public override void Tick()
         {
             var world = GameManager.Instance.World;
-            if (world == null || Drone == null || Drone.IsDead() || Drone.GetState() == EntityDrone.State.Shutdown || Owner == null || Owner.IsDead())
+            var lost = joined ? RemoteDrone.Gone(droneId) : Drone == null || Drone.IsDead() || Drone.GetState() == EntityDrone.State.Shutdown;
+            if (world == null || lost || Owner == null || Owner.IsDead())
             {
                 Stop("the drone is lost or shut down");
                 return;
             }
 
             var craft = Drone;
-            var pos = craft.position;
-            observer.SetPosition(pos);
-            DroneLane.Reveal(Owner, world, pos, ref lastCx, ref lastCz);
+            var pos = joined ? RemoteDrone.Position(droneId) : craft.position;
+            if (!joined)
+            {
+                observer.SetPosition(pos);
+                DroneLane.Reveal(Owner, world, pos, ref lastCx, ref lastCz);
+            }
+
             if (Link.Lost(pos))
             {
-                craft.SentryPos = pos; // no radio link: it hovers where it is
+                if (joined)
+                {
+                    RemoteDrone.Fly(droneId, reader.Path, along, 0f, true);
+                }
+                else
+                {
+                    craft.SentryPos = pos; // no radio link: it hovers where it is
+                }
+
                 return;
             }
 
@@ -114,7 +148,7 @@ namespace TunnelBoringMod
             reader.Path.PathPoint(along, out x, out z);
             var near = new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude < SurveyFlight.Leash;
             reader.Path.PathPoint(along + d.LookAhead, out tx, out tz);
-            var loaded = along + d.LookAhead >= reader.Path.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
+            var loaded = joined || along + d.LookAhead >= reader.Path.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
             var caughtUp = along - front < SurveyFlight.Lag;
             if (near && (loaded || waiting > SurveyFlight.PatientFor) && caughtUp)
             {
@@ -132,10 +166,16 @@ namespace TunnelBoringMod
                 nextLog = Time.time + 30f;
                 int left, missing;
                 reader.Progress(out left, out missing);
-                Tbm.Log.Out($"Survey piece: drone {craft.entityId} at {along:0} of {reader.LastAlong:0} m along, {left} chunks to read ({missing} waiting to load), held up {waitedTotal:0} s, {new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude:0} m from its path point, height {pos.y:0}");
+                Tbm.Log.Out($"Survey piece: drone {droneId} at {along:0} of {reader.LastAlong:0} m along, {left} chunks to read ({missing} waiting to load), held up {waitedTotal:0} s, {new Vector2(pos.x - (float)x, pos.z - (float)z).magnitude:0} m from its path point, height {pos.y:0}");
             }
 
             reader.ReadUpTo(along + 8, SurveySwarm.BudgetEach);
+            if (joined)
+            {
+                RemoteDrone.Fly(droneId, reader.Path, along, speed, false);
+                Finish();
+                return;
+            }
 
             // steer at the path ahead, at a height over the ground there (as the single drone flight does)
             reader.Path.PathPoint(along + 8, out tx, out tz);
@@ -178,7 +218,12 @@ namespace TunnelBoringMod
             craft.SentryPos = avoid.Steer(craft, Fleet.Apart(craft, pos + step), near && loaded && caughtUp && left2);
             craft.currentSpeedFlying = speed;
 
-            if (reader.Front == double.MaxValue)
+            Finish();
+        }
+
+        private void Finish()
+        {
+            if (reader.Front == double.MaxValue && !reader.Awaiting)
             {
                 reader.ReadUpTo(along + 8, 1e9); // what the reading was behind with, before it is counted
                 Completed = true;

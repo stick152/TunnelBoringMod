@@ -320,7 +320,7 @@ namespace TunnelBoringMod
 
         private static string FilePath
         {
-            get { return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.history.bin"); }
+            get { return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.history.bin"); }
         }
 
         private static void W(BinaryWriter w, Vector3 v)

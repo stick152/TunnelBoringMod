@@ -48,7 +48,7 @@ namespace TunnelBoringMod
         private static int sown;
         private static readonly List<Chunk> Pending = new List<Chunk>();
 
-        private static string FilePath { get { return Path.Combine(GameIO.GetSaveGameDir(), "TunnelBoringMod.forest.txt"); } }
+        private static string FilePath { get { return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.forest.txt"); } }
 
         private static long Key(int cx, int cz)
         {
