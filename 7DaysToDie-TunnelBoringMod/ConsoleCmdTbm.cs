@@ -413,7 +413,11 @@ namespace TunnelBoringMod
                             int.TryParse(_params[3], out wdr);
                         }
 
-                        if (wverb == "stop")
+                        if (wverb == "stop" && Tbm.Joined)
+                        {
+                            Say(WorksiteNet.Send(WorksiteNet.Op.Stop, wsec.ToString()));
+                        }
+                        else if (wverb == "stop")
                         {
                             Say("Stopped " + Worksites.StopClear(wsec) + " worksite drone job(s).");
                         }
@@ -605,6 +609,11 @@ namespace TunnelBoringMod
                     }
                     else if (lverb == "stop")
                     {
+                        if (Tbm.Joined)
+                        {
+                            WorksiteNet.Send(WorksiteNet.Op.LumberStop);
+                        }
+
                         Fleet.StopAll<LumberJob>("stopped");
                         Say("Stopped.");
                     }
@@ -897,6 +906,11 @@ namespace TunnelBoringMod
                     }
                     else if (verb == "stop")
                     {
+                        if (Tbm.Joined)
+                        {
+                            WorksiteNet.Send(WorksiteNet.Op.DroneStop);
+                        }
+
                         Tender.Stop("stopped");
                         SurveySwarm.Stop("Survey stopped");
                         Fleet.StopAll<LumberJob>("stopped");

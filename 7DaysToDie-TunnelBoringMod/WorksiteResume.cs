@@ -61,7 +61,14 @@ namespace TunnelBoringMod
                 n++;
             }
 
-            return n == 0 ? null : sb.ToString();
+            foreach (var r in resumeJobs)   // drones whose owner is away
+            {
+                sb.Append("job|").Append(r.Drone).Append('|').Append(r.Build ? "build" : "lumber").Append('|').Append(r.Section).Append('|').Append(r.Auto ? 1 : 0).Append('|').Append(r.Only).Append('\n');
+                n++;
+            }
+
+            // a server's worksite stays staked with no drone on it: it is everyone's, and whoever comes back finds it
+            return n == 0 && !GameManager.IsDedicatedServer ? null : sb.ToString();
         }
 
         private static void SaveResume()
@@ -119,6 +126,11 @@ namespace TunnelBoringMod
             resumeSite = null;
             resumeJobs.Clear();
             resumeSaved = "";
+            if (Tbm.Joined)
+            {
+                return; // the worksite is the server's
+            }
+
             try
             {
                 var path = ResumePath();
@@ -142,7 +154,7 @@ namespace TunnelBoringMod
                     }
                 }
 
-                if (resumeSite == null || resumeJobs.Count == 0)
+                if (resumeSite == null || resumeJobs.Count == 0 && !GameManager.IsDedicatedServer)
                 {
                     resumeSite = null;
                     resumeJobs.Clear();
@@ -174,16 +186,30 @@ namespace TunnelBoringMod
             resumeSaved = "";
         }
 
-        private static void Resume()
+        /// <summary>A worksite drone's owner has left: pick the job up again when the drone is back.</summary>
+        internal static void OwnerLeft(DroneJob j)
         {
-            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
-            var me = world != null ? world.GetPrimaryPlayer() : null;
-            if (me == null || me.IsDead())
+            var sec = SectionOf(j);
+            if (sec == null || ReferenceEquals(j.Drone, null))
             {
                 return;
             }
 
-            if (Time.time - resumeFrom > ResumeGiveUp)
+            var lj = j as LumberJob;
+            var sj = j as SiteJob;
+            resumeFrom = Time.time;
+            resumeJobs.Add(new Resuming { Drone = j.Drone.entityId, Build = sj != null, Section = sec.Index, Auto = lj != null && lj.Auto, Only = sj != null && sj.Only != null ? sj.Only.Index : -1, Attached = true });
+        }
+
+        private static void Resume()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || !GameManager.IsDedicatedServer && world.GetPrimaryPlayer() == null)
+            {
+                return;
+            }
+
+            if (!GameManager.IsDedicatedServer && Time.time - resumeFrom > ResumeGiveUp)
             {
                 Tbm.Log.Out($"Worksite resume: gave up on {resumeJobs.Count} drone jobs (the drones did not turn up)");
                 resumeSite = null;
@@ -194,6 +220,13 @@ namespace TunnelBoringMod
 
             if (current == null)
             {
+                if (resumeSite == null)
+                {
+                    resumeJobs.Clear();
+                    return;
+                }
+
+                var pending = new List<Resuming>(resumeJobs);   // staking clears what was pending for an earlier site
                 float sx, sz, ex, ez, w;
                 var ci = CultureInfo.InvariantCulture;
                 if (!float.TryParse(resumeSite[2], NumberStyles.Float, ci, out sx) || !float.TryParse(resumeSite[3], NumberStyles.Float, ci, out sz)
@@ -232,8 +265,12 @@ namespace TunnelBoringMod
                     Tbm.Log.Out("Worksite resume: could not stake it again: " + said);
                     resumeSite = null;
                     resumeJobs.Clear();
+                    return;
                 }
 
+                resumeJobs.Clear();
+                resumeJobs.AddRange(pending);
+                resumeSite = null;
                 return;
             }
 
@@ -265,12 +302,31 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                EntityPlayer owner = null;
+                foreach (var p in world.Players.list)
+                {
+                    if (drone.belongsToPlayerId(p.entityId))
+                    {
+                        owner = p;
+                    }
+                }
+
+                if (owner == null || owner.IsDead())
+                {
+                    continue;
+                }
+
+                if (sec.Observer == null)
+                {
+                    Attach(sec);
+                }
+
                 if (r.Build && !sec.ClearDone)
                 {
                     continue;   // a builder needs its section's trees read as clear first
                 }
 
-                var job = r.Build ? (DroneJob)new SiteJob(me, drone, r.Only >= 0 && r.Only < current.Sections.Count ? current.Sections[r.Only] : null) : new LumberJob(me, drone, sec, r.Auto);
+                var job = r.Build ? (DroneJob)new SiteJob(owner, drone, r.Only >= 0 && r.Only < current.Sections.Count ? current.Sections[r.Only] : null) : new LumberJob(owner, drone, sec, r.Auto);
                 var why = Fleet.Assign(job);
                 Tbm.Log.Out(why == null ? $"Worksite resume: drone {r.Drone} is back to {(r.Build ? "building" : "clearing")} section {r.Section + 1}" : $"Worksite resume: drone {r.Drone} could not go back to work: {why}");
                 resumeJobs.RemoveAt(i);

@@ -30,7 +30,7 @@ namespace TunnelBoringMod
         public static int Selected;
 
         /// <summary>Every loaded drone of the player's, then the gyrocopter they sit in (if any). The drones' loadout is <see cref="SurveyDrone.Current"/> until drone items carry modules.</summary>
-        public static List<Flier> List(EntityPlayerLocal who)
+        public static List<Flier> List(EntityPlayer who)
         {
             var list = new List<Flier>();
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -48,8 +48,8 @@ namespace TunnelBoringMod
                 }
             }
 
-            EntityVGyroCopter gyro;
-            var missing = GyroAuto.SurveyCheck(who, out gyro);
+            EntityVGyroCopter gyro = null;
+            var missing = who is EntityPlayerLocal local ? GyroAuto.SurveyCheck(local, out gyro) : null;
             if (gyro != null)
             {
                 list.Add(new Flier { Id = gyro.entityId, IsGyro = true, Entity = gyro, Loadout = SurveyDrone.Current, Name = "gyrocopter", Unavailable = missing });
@@ -239,10 +239,19 @@ namespace TunnelBoringMod
                 return;
             }
 
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             foreach (var j in new List<DroneJob>(jobs.Values))
             {
+                // a player who has left takes their drones with them; a worksite drone is remembered and goes back to work when they return
+                if (!j.Finished && world != null && !ReferenceEquals(j.Owner, null) && !ReferenceEquals(world.GetEntity(j.Owner.entityId), j.Owner))
+                {
+                    Worksites.OwnerLeft(j);
+                    j.Stop("its owner left");
+                }
+
                 if (!j.Finished && Time.time >= j.StartAt)
                 {
+                    j.KeepOnStation();
                     j.Tick();
                 }
             }

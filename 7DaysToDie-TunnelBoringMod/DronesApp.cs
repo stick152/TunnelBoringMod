@@ -66,10 +66,10 @@ namespace TunnelBoringMod
             host.Press("btnWsHide", () => { Worksites.Hide(); host.Say("Worksite boxes removed."); });
             host.Press("btnWsStart", () => host.Say(Worksites.StartClear(host.Player, Worksites.PickSection, Mathf.Min(Worksites.PickDrones, Fleet.MaxDrones)) ?? "Clearing drones are out."));
             host.Press("btnWsBase", () => { host.Say(Lumber.SetBaseNear(host.Player)); host.RefreshBindings(); });
-            host.Press("btnWsStop", () => host.Say("Stopped " + Worksites.StopClear(0) + " worksite drone job(s)."));
+            host.Press("btnWsStop", () => host.Say(Tbm.Joined ? WorksiteNet.Send(WorksiteNet.Op.Stop, "0") : "Stopped " + Worksites.StopClear(0) + " worksite drone job(s)."));
             host.Press("btnLumBase", () => host.Say(Lumber.SetBaseNear(host.Player)));
             host.Press("btnLumStart", () => host.Say(Lumber.Start(host.Player, Lumber.Radius, Mathf.Min(Lumber.Drones, Fleet.MaxDrones)) ?? "Lumberjack drones are out."));
-            host.Press("btnLumStop", () => { Fleet.StopAll<LumberJob>("stopped"); host.Say("Lumberjacks stopped."); });
+            host.Press("btnLumStop", () => { if (Tbm.Joined) { host.Say(WorksiteNet.Send(WorksiteNet.Op.LumberStop)); return; } Fleet.StopAll<LumberJob>("stopped"); host.Say("Lumberjacks stopped."); });
             host.Press("btnPickPrev", () => Step(-1));
             host.Press("btnPickNext", () => Step(1));
             host.Press("btnPickAuto", () => { Fleet.Selected = 0; Refeed(); });
@@ -139,9 +139,10 @@ namespace TunnelBoringMod
             {
                 var d = f.Entity as EntityDrone;
                 var job = Fleet.JobOf(f.Id);
-                var state = job != null ? job.Status : d != null ? d.GetState().ToString().ToLowerInvariant() : "?";
+                var theirs = WorksiteNet.JobStatus(f.Id); // on a server the jobs are the server's
+                var state = job != null ? job.Status : theirs ?? (d != null ? d.GetState().ToString().ToLowerInvariant() : "?");
                 var away = d != null ? Mathf.RoundToInt(Vector3.Distance(d.position, me.position)) : 0;
-                var led = job != null ? Led.Warn : state == "idle" ? Led.Good : Led.Idle;
+                var led = job != null || theirs != null ? Led.Warn : state == "idle" ? Led.Good : Led.Idle;
                 rows.Add(new FleetRow { Id = f.Id, Loaded = true, Row = new RowList.Row { Text = "[ffc828]Drone " + f.Id + "[-]  " + state + ", " + away + " m away", Progress = -1f, Led = led } });
             }
 
@@ -177,7 +178,7 @@ namespace TunnelBoringMod
         private static string FlownText(EntityPlayer me, int id, Vector3 pos)
         {
             var job = Fleet.JobOf(id);
-            return (job != null ? job.Status : "surveying") + ", " + Mathf.RoundToInt(Vector3.Distance(pos, me.position)) + " m away at " + Mathf.RoundToInt(pos.x) + ", " + Mathf.RoundToInt(pos.z);
+            return (job != null ? job.Status : WorksiteNet.JobStatus(id) ?? "surveying") + ", " + Mathf.RoundToInt(Vector3.Distance(pos, me.position)) + " m away at " + Mathf.RoundToInt(pos.x) + ", " + Mathf.RoundToInt(pos.z);
         }
 
         /// <summary>The chosen row: the one clicked last, else the drone the camera and survey use.</summary>
@@ -508,80 +509,19 @@ namespace TunnelBoringMod
             return tab == which && LaptopWindows.Open[i] && !LaptopWindows.Settings[i];
         }
 
-        /// <summary>The base crate on the Worksites tab: where it is and what the drones can take from it.</summary>
         private static string CrateText()
         {
-            if (!Lumber.HasBase)
-            {
-                return "No base crate. Stand by a storage crate and press SET BASE. Builders take shovels, augers and concrete mix from it.";
-            }
-
-            var at = Lumber.BaseCrate;
-            return "Base crate at " + at.x + ", " + at.y + ", " + at.z + ": " + Lumber.InBase("resourceConcreteMix") + " concrete mix, " + Lumber.InBase("ammoGasCan") + " gas cans, " + Lumber.InBase("resourceWood") + " wood\n" + Lumber.BaseTools();
+            return Tbm.Joined ? WorksiteNet.CrateTabText() : WorksiteNet.CrateText();
         }
 
-        /// <summary>The Worksites tab: each section's stage, then the drones clearing them.</summary>
         private string WorksiteText()
         {
-            var s = new StringBuilder(Worksites.Status(true));
-            foreach (var j in Fleet.Jobs())
-            {
-                var sec = Worksites.SectionOf(j);
-                if (sec != null && !j.Finished && j.Drone != null)
-                {
-                    s.Append("\nDrone " + j.Drone.entityId + " T" + DroneTools.Tier(j.Drone) + " on section " + (sec.Index + 1) + ": " + j.Status);
-                }
-            }
-
-            return s.ToString();
+            return Tbm.Joined ? WorksiteNet.SiteTabText() : WorksiteNet.SiteText();
         }
 
-        /// <summary>The Lumberjack tab: the base crate, then what each lumberjack drone is doing.</summary>
         private string LumberText()
         {
-            var s = new StringBuilder();
-            if (Lumber.HasBase)
-            {
-                s.Append("Base crate at " + Lumber.BaseCrate.x + ", " + Lumber.BaseCrate.y + ", " + Lumber.BaseCrate.z + ": " + Lumber.InBase("ammoGasCan") + " gas cans, " + Lumber.InBase("resourceWood") + " wood, " + Lumber.BaseTools() + ".\n");
-            }
-            else
-            {
-                s.Append("No base crate yet. Stand next to a storage crate and press SET BASE. Drones unload wood there and take gas cans from it.\n");
-            }
-
-            var me = host != null ? host.Player : null;
-            var any = false;
-            foreach (var j in Fleet.Jobs())
-            {
-                if (j is LumberJob && !j.Finished && j.Drone != null)
-                {
-                    any = true;
-                    s.Append("Drone " + j.Drone.entityId + " T" + DroneTools.Tier(j.Drone) + ": " + j.Status + "\n");
-                }
-            }
-
-            var free = me != null ? SurveySwarm.FreeDrones(me) : new System.Collections.Generic.List<EntityDrone>();
-            if (!any)
-            {
-                s.Append("No lumberjack is out. Free drones: " + free.Count + ".\n");
-            }
-
-            foreach (var d in free)
-            {
-                s.Append("Free, drone " + d.entityId + " T" + DroneTools.Tier(d) + ": " + DroneTools.ToolText(d) + ", " + DroneTools.KitText(d) + "\n");
-            }
-
-            foreach (var kv in Lumber.Ended)
-            {
-                var running = Fleet.JobOf(kv.Key) as LumberJob;
-                if (running == null || running.Finished)
-                {
-                    s.Append("Last, drone " + kv.Key + ": " + kv.Value.Key + " (" + Mathf.RoundToInt(Time.time - kv.Value.Value) + " s ago)\n");
-                }
-            }
-
-            s.Append("Trees marked as obstructions (runway or road markers on) are cut first.");
-            return s.ToString();
+            return Tbm.Joined ? WorksiteNet.LumberTabText() : WorksiteNet.LumberText(host != null ? host.Player : null);
         }
 
         private string DronesText()

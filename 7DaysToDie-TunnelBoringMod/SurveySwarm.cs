@@ -82,13 +82,13 @@ namespace TunnelBoringMod
             return Fleet.MaxDrones;
         }
 
-        internal static List<EntityDrone> FreeDrones(EntityPlayerLocal who)
+        internal static List<EntityDrone> FreeDrones(EntityPlayer who)
         {
             var list = new List<EntityDrone>();
             foreach (var f in Fleet.List(who))
             {
                 var d = f.Entity as EntityDrone;
-                if (!f.IsGyro && d != null && Fleet.JobOf(d.entityId) == null)
+                if (!f.IsGyro && d != null && Fleet.JobOf(d.entityId) == null && !RemoteDrone.Piloted(d.entityId) && WorksiteNet.JobStatus(d.entityId) == null)
                 {
                     list.Add(d);
                 }

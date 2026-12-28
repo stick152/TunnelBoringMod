@@ -52,7 +52,7 @@ namespace TunnelBoringMod
             public string Sapling;
         }
 
-        public LumberJob(EntityPlayerLocal who, EntityDrone drone, Vector3 centre, float radius)
+        public LumberJob(EntityPlayer who, EntityDrone drone, Vector3 centre, float radius)
         {
             Owner = who;
             Drone = drone;
@@ -61,7 +61,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A lumberjack that clears one worksite section (slice W2): every tree in the box, saplings too, then it is done.</summary>
-        internal LumberJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection section, bool auto = false) : this(who, drone, section.Centre, section.Length)
+        internal LumberJob(EntityPlayer who, EntityDrone drone, WorksiteSection section, bool auto = false) : this(who, drone, section.Centre, section.Length)
         {
             this.section = section;
             this.auto = auto;
@@ -297,7 +297,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (TbmKey.BackspacePressed())
+            if (Owner is EntityPlayerLocal && TbmKey.BackspacePressed())
             {
                 Stop("stopped");
                 return;
@@ -305,7 +305,7 @@ namespace TunnelBoringMod
 
             var pos = Drone.position;
             observer.SetPosition(pos);
-            if (Link.Lost(pos))
+            if (Owner is EntityPlayerLocal && Link.Lost(pos))
             {
                 Drone.SentryPos = pos;
                 checkedFrom = pos;
@@ -669,7 +669,9 @@ namespace TunnelBoringMod
                 // an axe: the tool's own swing sound and the hit on the wood, a swing at a time over the length of the cut
                 while (swingsHeard < cutSwings && Time.time >= nextSwing)
                 {
-                    soundsPlayed += (Audio.Manager.Play(Drone, swingSound, 1f, true) != null ? 1 : 0) + (Audio.Manager.Play(tree.ToVector3Center(), "metalhitwood", -1, true) != null ? 1 : 0);
+                    WorksiteNet.Sound(Drone, swingSound);
+                    Audio.Manager.BroadcastPlay(tree.ToVector3Center(), "metalhitwood");
+                    soundsPlayed += 2;
                     MakeNoise(swingSound);
                     MakeNoise("metalhitwood");
                     swingsHeard++;
@@ -724,7 +726,11 @@ namespace TunnelBoringMod
                     }
                 }
 
-                bv.Block.OnBlockDestroyedBy(world, tree, bv, Drone.entityId, false); // the tree falls away from the drone
+                // a tree that topples removes itself; one that does not (a planted sapling) is left to the caller, and would stand there for good
+                if (bv.Block.OnBlockDestroyedBy(world, tree, bv, Drone.entityId, false) != Block.DestroyedResult.Keep) // the tree falls away from the drone
+                {
+                    world.SetBlockRPC(tree, BlockValue.Air);
+                }
                 var got = 0;
                 var before = Carrying();
                 var jar = ItemClass.GetItem("foodHoney");

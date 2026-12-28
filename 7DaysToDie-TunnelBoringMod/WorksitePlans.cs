@@ -74,6 +74,7 @@ namespace TunnelBoringMod
 
         public static string PickText()
         {
+            var staked = Tbm.Joined ? WorksiteNet.Stub : current;
             var legs = Legs();
             var i = PickedIndex(legs);
             if (i < 0)
@@ -86,7 +87,7 @@ namespace TunnelBoringMod
             var a = p.Chain.NodeById(leg.From).At;
             var b = p.Chain.NodeById(leg.To).At;
             var metres = Math.Sqrt((double)(b.X - a.X) * (b.X - a.X) + (double)(b.Z - a.Z) * (b.Z - a.Z));
-            var state = leg.IsBuilt ? (leg.Mode == ChainLeg.Tunnel ? "dug" : "built") : current != null && current.PlanId == p.Id && LegOf(p, current) == legs[i].Leg ? "[ffc828]staked[-]" : "not built";
+            var state = leg.IsBuilt ? (leg.Mode == ChainLeg.Tunnel ? "dug" : "built") : staked != null && staked.PlanId == p.Id && LegOf(p, staked) == legs[i].Leg ? "[ffc828]staked[-]" : "not built";
             return p.Name + ", leg " + (legs[i].Leg + 1) + " of " + p.LegCount + ": " + leg.Mode + " " + metres.ToString("0") + " m, " + state;
         }
 
@@ -157,6 +158,19 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>A bent line as words for the server: id, name, width, via text, then x and z of each point.</summary>
+        private static string[] LineWords(string id, string name, float width, string via, List<RoadPoint> line)
+        {
+            var words = new List<string> { id, name, WorksiteNet.F(width), via ?? "" };
+            foreach (var p in line)
+            {
+                words.Add(WorksiteNet.F((float)p.X));
+                words.Add(WorksiteNet.F((float)p.Z));
+            }
+
+            return words.ToArray();
+        }
+
         /// <summary>Which of the plan's legs the worksite was staked on (by its end points, so it holds after a reload), or -1 when the plan was changed since.</summary>
         private static int LegOf(Plan plan, Worksite ws)
         {
@@ -189,11 +203,16 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Stakes a tunnel leg: one box on the ground at each portal, to be cleared of trees, stumps and boulders. Nothing is levelled or paved.</summary>
-        private static string ShowTunnel(string id, string name, List<RoadPoint> line, string via)
+        internal static string ShowTunnel(string id, string name, List<RoadPoint> line, string via)
         {
             if (line.Count < 2)
             {
                 return "The tunnel has no ends.";
+            }
+
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.Send(WorksiteNet.Op.StakeTunnel, LineWords(id, name, 0f, via, line), null);
             }
 
             Teardown("worksite removed");

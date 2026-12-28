@@ -184,7 +184,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Gas cans from the drone's storage and then the crate into the fuelled tool in a slot, as the game's reload does (one can a round, up to the magazine). Returns the cans taken.</summary>
-        public static int Refuel(EntityDrone d, EntityPlayerLocal owner, int slot, TEFeatureStorage storage)
+        public static int Refuel(EntityDrone d, EntityPlayer owner, int slot, TEFeatureStorage storage)
         {
             var tool = slot >= 0 ? d.bag.ItemGrid[slot].itemValue : null;
             var ranged = tool != null && tool.ItemClass != null ? tool.ItemClass.Actions[0] as ItemActionRanged : null;

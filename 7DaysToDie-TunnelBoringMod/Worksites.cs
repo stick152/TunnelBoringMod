@@ -169,6 +169,11 @@ namespace TunnelBoringMod
         /// <summary>Stakes a strip between two points, whatever plan it comes from (the plan's own numbers, or the console's <c>tbm worksite test</c>).</summary>
         public static string Show(string id, string name, float sx, float sz, float ex, float ez, float width)
         {
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.Send(WorksiteNet.Op.StakeStrip, id, name, WorksiteNet.F(sx), WorksiteNet.F(sz), WorksiteNet.F(ex), WorksiteNet.F(ez), WorksiteNet.F(width));
+            }
+
             var span = new Vector2(ex - sx, ez - sz).magnitude;
             foreach (var built in Runway.List())
             {
@@ -226,7 +231,7 @@ namespace TunnelBoringMod
         /// Stakes a road: its bent centreline is cut into sections that each run along one straight leg, the design profile is solved once (the loaded ground where there is some, the survey elsewhere) and kept,
         /// and each section gets its paving columns and the side-slope columns beside them. <paramref name="via"/> is the via points as "x,z;x,z" (kept to stake it again after a reload).
         /// </summary>
-        public static string ShowRoad(string id, string name, List<RoadPoint> line, float width, string via)
+        public static string ShowRoad(string id, string name, List<RoadPoint> line, float width, string via, double[] given = null)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
             if (world == null || line == null || line.Count < 2)
@@ -234,11 +239,22 @@ namespace TunnelBoringMod
                 return "Not in a world, or the road has no ends.";
             }
 
-            Teardown("worksite removed");
             var ci = System.Globalization.CultureInfo.InvariantCulture;
             double walked;
             var stations = RoadBuild.Stations(line, out walked);
             var step = walked / System.Math.Max(1, stations.Count - 1);
+            if (Tbm.Joined)
+            {
+                // the player's game has the survey and the ground round the player: it works out the design heights and the server keeps them
+                RoadLayer.Load();
+                double[] mine;
+                var first0 = line[0];
+                var last0 = line[line.Count - 1];
+                var no = RoadBuild.SolveDesign(world, line, stations, step, RoadPlanner.SurveyBias(world, (int)first0.X, (int)first0.Z, (int)last0.X, (int)last0.Z), out mine);
+                return no ?? WorksiteNet.Send(WorksiteNet.Op.StakeRoad, LineWords(id, name, width, via, line), mine);
+            }
+
+            Teardown("worksite removed");
             var half = width / 2f;
             var key = new StringBuilder(id + ":road:" + width.ToString("0"));
             var legLen = new List<float>();
@@ -271,8 +287,8 @@ namespace TunnelBoringMod
 
             if (!ws.DesignReady)
             {
-                double[] solved;
-                var why = RoadBuild.SolveDesign(world, line, stations, step, RoadPlanner.SurveyBias(world, (int)first.X, (int)first.Z, (int)last.X, (int)last.Z), out solved);
+                var solved = given != null && given.Length == stations.Count ? given : null;
+                var why = solved != null ? null : RoadBuild.SolveDesign(world, line, stations, step, RoadPlanner.SurveyBias(world, (int)first.X, (int)first.Z, (int)last.X, (int)last.Z), out solved);
                 if (why != null)
                 {
                     return why;
@@ -348,6 +364,12 @@ namespace TunnelBoringMod
         /// <summary>The player takes the worksite away: its drones stop and it is not picked up again after a reload.</summary>
         public static void Hide()
         {
+            if (Tbm.Joined)
+            {
+                WorksiteNet.Send(WorksiteNet.Op.Hide);
+                return;
+            }
+
             Teardown("worksite removed");
             ForgetResume();
         }
@@ -355,6 +377,16 @@ namespace TunnelBoringMod
         /// <summary>A plan has been deleted: its worksite, boxes and saved jobs go with it.</summary>
         internal static void PlanRemoved(string planId)
         {
+            if (Tbm.Joined)
+            {
+                if (WorksiteNet.Stub != null && WorksiteNet.Stub.PlanId == planId)
+                {
+                    WorksiteNet.Send(WorksiteNet.Op.Hide);
+                }
+
+                return;
+            }
+
             if (current != null && current.PlanId == planId)
             {
                 Teardown("plan deleted");
@@ -364,6 +396,7 @@ namespace TunnelBoringMod
 
         private static void Teardown(string why)
         {
+            resumeJobs.Clear();
             if (current != null)
             {
                 foreach (var j in new List<DroneJob>(Fleet.Jobs()))
@@ -387,6 +420,11 @@ namespace TunnelBoringMod
 
         public static string Status(bool brief = false)
         {
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.StatusText();
+            }
+
             if (current == null)
             {
                 return "No worksite staked. tbm worksite show [plan id] (default: the active runway plan).";
@@ -562,8 +600,13 @@ namespace TunnelBoringMod
         /// Slice W2: sends lumberjack drones to clear a section. <paramref name="number"/> is the section's number (1 to n), or 0 for the first one that is not cleared and not being worked. The section's
         /// chunks are kept loaded while any drone works it. Returns a message for the player, or null when the drones are out.
         /// </summary>
-        public static string StartClear(EntityPlayerLocal who, int number, int most)
+        public static string StartClear(EntityPlayer who, int number, int most)
         {
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.Send(WorksiteNet.Op.Start, number.ToString(), most.ToString());
+            }
+
             if (current == null)
             {
                 return "No worksite staked. Stake a runway plan first (tbm worksite show).";
@@ -648,13 +691,13 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Stops the drones clearing worksite sections (all of them, or only one section's).</summary>
-        public static int StopClear(int number)
+        public static int StopClear(int number, int owner = -1)
         {
             var n = 0;
             foreach (var j in new List<DroneJob>(Fleet.Jobs()))
             {
                 var sec = SectionOf(j);
-                if (sec != null && !j.Finished && (number <= 0 || sec.Index == number - 1))
+                if (sec != null && !j.Finished && (number <= 0 || sec.Index == number - 1) && (owner < 0 || j.Owner != null && j.Owner.entityId == owner))
                 {
                     j.Stop("stopped");
                     n++;
@@ -975,9 +1018,33 @@ namespace TunnelBoringMod
             return true;
         }
 
+        /// <summary>The boxes as the players' games should draw them.</summary>
+        internal static void Boxes(List<WorksiteNet.Box> into)
+        {
+            foreach (var s in current.Sections)
+            {
+                into.Add(new WorksiteNet.Box { Centre = s.Centre, Yaw = s.Yaw, Length = s.Length, Width = s.Width, State = (byte)StateOf(s) });
+            }
+        }
+
+        /// <summary>A joined player's side: the server's worksite is finished; the plan it was staked from, when it is this player's, reads as built.</summary>
+        internal static void MarkBuilt(Worksite ws)
+        {
+            var plan = ProjectRecords.Plans.Find(p => p.Id == ws.PlanId);
+            var leg = LegOf(plan, ws);
+            if (leg >= 0)
+            {
+                WithLeg(plan, leg, () =>
+                {
+                    ProjectRecords.MarkPlanBuilt(plan);
+                    return null;
+                });
+            }
+        }
+
         private static void Draw()
         {
-            if (current == null)
+            if (current == null || GameManager.IsDedicatedServer)
             {
                 return;
             }
@@ -991,7 +1058,7 @@ namespace TunnelBoringMod
 
         public static void Tick()
         {
-            if (resumeSite != null)
+            if (resumeSite != null || resumeJobs.Count > 0)
             {
                 Resume();
             }

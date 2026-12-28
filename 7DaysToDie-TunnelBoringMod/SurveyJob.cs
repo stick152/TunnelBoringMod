@@ -118,7 +118,7 @@ namespace TunnelBoringMod
             if (!joined)
             {
                 observer.SetPosition(pos);
-                DroneLane.Reveal(Owner, world, pos, ref lastCx, ref lastCz);
+                DroneLane.Reveal((EntityPlayerLocal)Owner, world, pos, ref lastCx, ref lastCz);
             }
 
             if (Link.Lost(pos))

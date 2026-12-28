@@ -46,7 +46,7 @@ namespace TunnelBoringMod
         private const float HeatEvery = 8f;
         private const string AugerSound = "Auger_Fire_Start";
 
-        internal SiteJob(EntityPlayerLocal who, EntityDrone drone, WorksiteSection only)
+        internal SiteJob(EntityPlayer who, EntityDrone drone, WorksiteSection only)
         {
             Owner = who;
             Drone = drone;
@@ -146,7 +146,7 @@ namespace TunnelBoringMod
                 return;
             }
 
-            if (TbmKey.BackspacePressed())
+            if (Owner is EntityPlayerLocal && TbmKey.BackspacePressed())
             {
                 Stop("stopped");
                 return;
@@ -165,7 +165,7 @@ namespace TunnelBoringMod
                 StopAuger();
             }
 
-            if (Link.Lost(pos))
+            if (Owner is EntityPlayerLocal && Link.Lost(pos))
             {
                 Drone.SentryPos = pos;
                 checkedFrom = pos;
@@ -464,7 +464,7 @@ namespace TunnelBoringMod
             }
 
             nextSwing = Time.time + 0.8f;
-            Audio.Manager.Play(Drone, "axe_fire_swinglight", 1f, true);
+            WorksiteNet.Sound(Drone, "axe_fire_swinglight");
         }
 
         private void StopAuger()

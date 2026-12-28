@@ -26,11 +26,16 @@ namespace TunnelBoringMod
         public static int Drones = 2;
 
         /// <summary>The nearest storage crate within 8 m of the player becomes the base (the panel's way: a laptop is open, so nothing is aimed at).</summary>
-        public static string SetBaseNear(EntityPlayerLocal who)
+        public static string SetBaseNear(EntityPlayer who)
         {
             if (who == null)
             {
                 return "No player.";
+            }
+
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.Send(WorksiteNet.Op.SetBase);
             }
 
             var world = GameManager.Instance.World;
@@ -59,9 +64,21 @@ namespace TunnelBoringMod
                 return "No storage crate within 8 m. Stand next to the one the drones should unload into.";
             }
 
-            baseCrate = best;
+            return SetBaseAt(best);
+        }
+
+        /// <summary>This storage block becomes the base.</summary>
+        internal static string SetBaseAt(Vector3i at)
+        {
+            if (Tender.StorageAt(GameManager.Instance.World, at) == null)
+            {
+                return "That block (" + at + ") is not a storage crate.";
+            }
+
+            baseCrate = at;
             hasBase = true;
-            return "Base crate set at " + best + ".";
+            SaveBase();
+            return "Base crate set at " + at + ".";
         }
 
         /// <summary>The summed zombie activity (heat) over the chunks the director tracks, for the log (0 when it tracks none or the game's heat meter is off).</summary>
@@ -205,6 +222,11 @@ namespace TunnelBoringMod
             }
 
             var pos = who.HitInfo.hit.blockPos;
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.Send(WorksiteNet.Op.SetBase, pos.x.ToString(), pos.y.ToString(), pos.z.ToString());
+            }
+
             if (Tender.StorageAt(GameManager.Instance.World, pos) == null)
             {
                 return "That block (" + pos + ") is not a storage crate.";
@@ -430,11 +452,16 @@ namespace TunnelBoringMod
             claimed.Remove(tree);
         }
 
-        public static string Start(EntityPlayerLocal who, float radius, int most)
+        public static string Start(EntityPlayer who, float radius, int most)
         {
             if (who == null)
             {
                 return "No player.";
+            }
+
+            if (Tbm.Joined)
+            {
+                return WorksiteNet.Send(WorksiteNet.Op.LumberStart, WorksiteNet.F(radius), most.ToString());
             }
 
             var free = SurveySwarm.FreeDrones(who);

@@ -45,13 +45,41 @@ namespace TunnelBoringMod
                     yield return new KeyValuePair<int, Vector3>(pair.Key, pair.Value.Pos);
                 }
             }
+
+            var me = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+            foreach (var job in WorksiteNet.Jobs())
+            {
+                if (me != null && job.Owner == me.entityId)
+                {
+                    yield return new KeyValuePair<int, Vector3>(job.Drone, job.Pos);
+                }
+            }
         }
 
         /// <summary>The server is flying this drone, so what it says beats what this game holds.</summary>
         public static bool Flies(int id)
         {
             Seen s;
-            return seen.TryGetValue(id, out s) && !s.Gone;
+            if (seen.TryGetValue(id, out s) && !s.Gone)
+            {
+                return true;
+            }
+
+            foreach (var flown in Flown())
+            {
+                if (flown.Key == id)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Server side: a player is flying this drone on a survey.</summary>
+        public static bool Piloted(int id)
+        {
+            return pilots.ContainsKey(id);
         }
 
         public static bool Gone(int id)
@@ -145,7 +173,7 @@ namespace TunnelBoringMod
             if (p == null)
             {
                 var d = world.GetEntity(droneId) as EntityDrone;
-                if (d == null || d.IsDead() || !d.belongsToPlayerId(playerId))
+                if (d == null || d.IsDead() || !d.belongsToPlayerId(playerId) || Fleet.JobOf(droneId) != null)
                 {
                     Report(playerId, droneId, Vector3.zero, true);
                     return;

@@ -101,7 +101,7 @@ namespace TunnelBoringMod
             maxSide = Mathf.Max(maxSide, Mathf.Abs(side));
             maxPlayer = Mathf.Max(maxPlayer, (pos - player.position).magnitude);
             observer.SetPosition(pos);
-            DroneLane.Reveal(player, world, pos, ref lastCx, ref lastCz);
+            DroneLane.Reveal((EntityPlayerLocal)Owner, world, pos, ref lastCx, ref lastCz);
 
             if (along >= length)
             {
