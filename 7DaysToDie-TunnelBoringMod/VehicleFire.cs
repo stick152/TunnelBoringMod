@@ -10,7 +10,7 @@ namespace TunnelBoringMod
     /// Parked vehicles (the blocks) on fire. Heat lights them; they burn, and either burn out, flare at the fuel tank, or blow with the
     /// game's own blast. Runs on the host; goes on out of sight and is saved with the game. Driven vehicles are entities and are not covered. Rules in <see cref="VehicleFireMath"/>.
     /// </summary>
-    internal static class VehicleFire
+    internal static partial class VehicleFire
     {
         private class Burning
         {
@@ -265,7 +265,13 @@ namespace TunnelBoringMod
         public static void Tick()
         {
             var world = GameManager.Instance.World;
-            if (world == null || world.IsRemote() || (!Any && Warming.Count == 0))
+            if (world != null && world.IsRemote())
+            {
+                ClientTick(world);
+                return;
+            }
+
+            if (world == null || (!Any && Warming.Count == 0))
             {
                 passedAt = Time.time;
                 return;

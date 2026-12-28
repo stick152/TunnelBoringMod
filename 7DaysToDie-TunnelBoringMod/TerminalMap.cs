@@ -3310,10 +3310,16 @@ namespace TunnelBoringMod
                     foreach (var f in Fleet.List(local))
                     {
                         var d = f.Entity as EntityDrone;
-                        if (d != null)
+                        if (d != null && !RemoteDrone.Flies(d.entityId))
                         {
                             DroneIcon(d.position.x, d.position.z, ox, oz, yellow, d == picked ? 6 : 4);
                         }
+                    }
+
+                    // on a server: the drones it is flying for us, loaded here or not
+                    foreach (var flown in RemoteDrone.Flown())
+                    {
+                        DroneIcon(flown.Value.x, flown.Value.z, ox, oz, yellow, picked != null && picked.entityId == flown.Key ? 6 : 4);
                     }
 
                     // not loaded: the same icon, dim, at its last known position
@@ -3812,7 +3818,7 @@ namespace TunnelBoringMod
                 foreach (var f in Fleet.List(local))
                 {
                     var drone = f.Entity as EntityDrone;
-                    if (drone == null)
+                    if (drone == null || RemoteDrone.Flies(drone.entityId))
                     {
                         continue;
                     }
@@ -3822,6 +3828,16 @@ namespace TunnelBoringMod
                     {
                         best = d;
                         text = "DRONE " + drone.entityId + (drone == picked ? " (IN USE)" : "") + "   " + drone.GetState().ToString().ToUpper() + (drone == picked && SurveyFlight.Flying ? ", SURVEYING" : "") + metres(drone.position.x, drone.position.z) + "   (RIGHT CLICK: MENU)";
+                    }
+                }
+
+                foreach (var flown in RemoteDrone.Flown())
+                {
+                    var d = Vector2.Distance(new Vector2(flown.Value.x, flown.Value.z), at) / scale;
+                    if (d <= DronePx && d < best)
+                    {
+                        best = d;
+                        text = "DRONE " + flown.Key + "   SURVEYING" + metres(flown.Value.x, flown.Value.z);
                     }
                 }
 

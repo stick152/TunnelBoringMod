@@ -85,6 +85,24 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Joined player's side: the heat on the player from the copies of the server's fires, for the temperature reading.</summary>
+        public static void FeelOnly(World world)
+        {
+            wait -= Time.deltaTime;
+            if (wait > 0)
+            {
+                return;
+            }
+
+            wait = Every;
+            Fires.Clear();
+            TreeFire.Sources(Fires);
+            BuildingFire.Sources(Fires);
+            VehicleFire.AddSources(Fires);
+            var player = world.GetPrimaryPlayer();
+            felt = player == null || Fires.Count == 0 ? 0 : (float)HeatMath.FeltHeat(FluxAt(world, player.position + Vector3.up));
+        }
+
         private static void Burn(EntityAlive alive, double flux)
         {
             var share = HeatMath.Harm(flux, Every);

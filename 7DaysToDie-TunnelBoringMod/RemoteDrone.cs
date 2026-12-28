@@ -35,6 +35,25 @@ namespace TunnelBoringMod
             return seen.TryGetValue(id, out s) ? s.Pos : Vector3.zero;
         }
 
+        /// <summary>The drones the server is flying for this player, where it last said they were: the game unloads them here once they are far off.</summary>
+        public static IEnumerable<KeyValuePair<int, Vector3>> Flown()
+        {
+            foreach (var pair in seen)
+            {
+                if (!pair.Value.Gone)
+                {
+                    yield return new KeyValuePair<int, Vector3>(pair.Key, pair.Value.Pos);
+                }
+            }
+        }
+
+        /// <summary>The server is flying this drone, so what it says beats what this game holds.</summary>
+        public static bool Flies(int id)
+        {
+            Seen s;
+            return seen.TryGetValue(id, out s) && !s.Gone;
+        }
+
         public static bool Gone(int id)
         {
             Seen s;
@@ -98,6 +117,8 @@ namespace TunnelBoringMod
             public ChunkManager.ChunkObserver Observer;
             public readonly DroneAvoid Avoid = new DroneAvoid();
             public readonly Cruise Cruise = new Cruise();
+            public readonly HashSet<long> Mapped = new HashSet<long>(); // chunks whose map picture this flight has sent
+            public float MapAt;
         }
 
         private static readonly Dictionary<int, Pilot> pilots = new Dictionary<int, Pilot>();
@@ -177,6 +198,7 @@ namespace TunnelBoringMod
                 }
 
                 Steer(world, p);
+                RevealMap(world, p);
                 if (Time.time >= p.ReportAt)
                 {
                     p.ReportAt = Time.time + SendEvery;
@@ -229,6 +251,60 @@ namespace TunnelBoringMod
 
             d.SentryPos = p.Avoid.Steer(d, pos + step, going);
             d.currentSpeedFlying = p.Speed;
+        }
+
+        /// <summary>
+        /// Uncover the map within four chunks of the drone, as the game does round a player. A joined game has no blocks that far off to draw it from,
+        /// so the server notes it in the map it keeps for that player and sends the pictures on.
+        /// </summary>
+        private static void RevealMap(World world, Pilot p)
+        {
+            if (Time.time < p.MapAt)
+            {
+                return;
+            }
+
+            p.MapAt = Time.time + 0.5f; // a chunk that is still loading is picked up on a later turn
+            var owner = world.GetEntity(p.Owner) as EntityPlayer;
+            var client = SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(p.Owner);
+            if (owner == null || client == null)
+            {
+                return;
+            }
+
+            var db = owner.ChunkObserver != null ? owner.ChunkObserver.mapDatabase : null;
+            var pos = p.Drone.position;
+            int cx = World.toChunkXZ((int)pos.x), cz = World.toChunkXZ((int)pos.z);
+            var keys = new List<int>();
+            var pieces = new List<ushort[]>();
+            for (var i = -4; i <= 4; i++)
+            {
+                for (var j = -4; j <= 4; j++)
+                {
+                    var key = WorldChunkCache.MakeChunkKey(cx + i, cz + j);
+                    if (p.Mapped.Contains(key))
+                    {
+                        continue;
+                    }
+
+                    var chunk = world.GetChunkSync(cx + i, cz + j) as Chunk;
+                    if (chunk == null || chunk.NeedsDecoration)
+                    {
+                        continue;
+                    }
+
+                    var colours = chunk.GetMapColors();
+                    p.Mapped.Add(key);
+                    db?.Add(cx + i, cz + j, colours);
+                    keys.Add(IMapChunkDatabase.ToChunkDBKey(cx + i, cz + j));
+                    pieces.Add(colours);
+                }
+            }
+
+            if (keys.Count > 0)
+            {
+                client.SendPackage(NetPackageManager.GetPackage<NetPackageMapChunks>().Setup(p.Owner, keys, pieces));
+            }
         }
 
         private static void Report(int playerId, int droneId, Vector3 pos, bool gone)

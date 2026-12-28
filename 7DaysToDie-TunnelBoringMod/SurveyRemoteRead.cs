@@ -61,7 +61,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Server side: read a loaded chunk into an empty survey of its own, so that nothing the server holds is mixed into what the player gets.</summary>
-        internal static ChunkReading ReadForClient(World world, int cx, int cz, int tier, Instrument instruments, bool groundOnly)
+        internal static ChunkReading ReadForClient(World world, int cx, int cz, int tier, Instrument instruments, bool groundOnly, Func<int, int, bool> wanted = null)
         {
             var reading = new ChunkReading();
             var keptHazards = Hazards;
@@ -74,6 +74,11 @@ namespace TunnelBoringMod
                 {
                     for (var z = cz * 16; z < cz * 16 + 16; z++)
                     {
+                        if (wanted != null && !wanted(x, z))
+                        {
+                            continue;
+                        }
+
                         reading.Top[(x & 15) * 16 + (z & 15)] = (byte)Math.Max(0, Math.Min(255, (int)world.GetHeightAt(x + 0.5f, z + 0.5f)));
                         if (groundOnly)
                         {
@@ -125,7 +130,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Joined player's side: put the server's reading of a chunk into the survey, keeping from an earlier one what these instruments cannot see (as a read on the host does).</summary>
-        internal static void TakeReading(int cx, int cz, int tier, Instrument instruments, bool groundOnly, ChunkReading reading)
+        internal static void TakeReading(int cx, int cz, int tier, Instrument instruments, bool groundOnly, ChunkReading reading, Func<int, int, bool> wanted = null)
         {
             Follow(null);
             for (var i = 0; i < 4; i++)
@@ -149,6 +154,11 @@ namespace TunnelBoringMod
             for (var c = 0; c < 256; c++)
             {
                 int x = cx * 16 + c / 16, z = cz * 16 + c % 16;
+                if (wanted != null && !wanted(x, z))
+                {
+                    continue; // outside a station's disc: what is held stays as it is
+                }
+
                 ColumnRuns old;
                 var had = Hazards.TryGetValue(x, z, out old);
                 var count = 0;
@@ -174,8 +184,55 @@ namespace TunnelBoringMod
                 Hazards.Set(x, z, fresh, count);
             }
 
-            Covered.Set(Key(cx, cz), tier);
+            if (wanted == null)
+            {
+                Covered.Set(Key(cx, cz), tier); // only a whole chunk counts as surveyed
+            }
+
             Hazards.Pack(cx, cz);
+        }
+
+        /// <summary>The columns a station reads: those whose middle is within the radius.</summary>
+        internal static Func<int, int, bool> Disc(UnityEngine.Vector3 centre, int radius)
+        {
+            return (x, z) =>
+            {
+                var dx = x + 0.5f - centre.x;
+                var dz = z + 0.5f - centre.z;
+                return dx * dx + dz * dz <= radius * radius;
+            };
+        }
+
+        /// <summary>Joined player's side: a station's read has come from the server; keep it as <see cref="ReadDisc"/> does on the host.</summary>
+        internal static string TakeDisc(Plan plan, UnityEngine.Vector3 centre, int radius, List<StationChunk> chunks)
+        {
+            var world = GameManager.Instance.World;
+            Follow(plan);
+            PlanId = plan.Id;
+            PlanName = plan.Name;
+            Time = world.worldTime;
+            Tier = Math.Max(Tier, 2);
+            var before = (int[])Counts.Clone();
+            var wanted = Disc(centre, radius);
+            var columns = 0;
+            var unloaded = 0;
+            foreach (var c in chunks)
+            {
+                if (c.Reading == null)
+                {
+                    unloaded++;
+                    continue;
+                }
+
+                for (var i = 0; i < 256; i++)
+                {
+                    columns += wanted(c.Cx * 16 + i / 16, c.Cz * 16 + i % 16) ? 1 : 0;
+                }
+
+                TakeReading(c.Cx, c.Cz, 2, SurveyStations.StationInstruments, false, c.Reading, wanted);
+            }
+
+            return NoteDisc(centre, radius, 2, world.worldTime, columns, unloaded, before);
         }
 
         /// <summary>An exact reading held from before beats the new blur of the same thing.</summary>

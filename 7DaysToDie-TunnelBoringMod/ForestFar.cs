@@ -106,13 +106,12 @@ namespace TunnelBoringMod
         private static void QueueNearest()
         {
             Nearest.Clear();
-            var player = GameManager.Instance.World?.GetPrimaryPlayer();
-            if (player == null)
+            var world = GameManager.Instance.World;
+            if (world == null)
             {
                 return;
             }
 
-            var at = player.GetBlockPosition();
             var spots = new List<Vector2Int>();
             for (var x = -SkipReach; x <= SkipReach; x++)
             {
@@ -125,9 +124,14 @@ namespace TunnelBoringMod
                 }
             }
 
-            foreach (var spot in spots.OrderBy(s => s.sqrMagnitude))
+            spots = spots.OrderBy(s => s.sqrMagnitude).ToList();
+            foreach (var player in world.Players.list) // every player's surroundings: a dedicated server has no player of its own
             {
-                Nearest.Enqueue(new Vector2Int(World.toChunkXZ(at.x) + spot.x, World.toChunkXZ(at.z) + spot.y));
+                var at = player.GetBlockPosition();
+                foreach (var spot in spots)
+                {
+                    Nearest.Enqueue(new Vector2Int(World.toChunkXZ(at.x) + spot.x, World.toChunkXZ(at.z) + spot.y));
+                }
             }
         }
 

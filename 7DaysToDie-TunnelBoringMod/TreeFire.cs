@@ -316,7 +316,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A torch blow at a cell. Grass and the ground itself are knocked aside by the blow, so what grows round them is tried.</summary>
-        public static void TorchHit(World world, EntityPlayerLocal player, Vector3i pos, Block struck)
+        public static void TorchHit(World world, EntityPlayer player, Vector3i pos, Block struck)
         {
             var name = NameAt(world, pos, out var bv);
             if (FireMath.FuelOf(name) != FireMath.Fuel.None)
@@ -349,7 +349,7 @@ namespace TunnelBoringMod
 
         /// <summary>A shovel blow on the ground or a plant: what burns low within a block of it is beaten and buried. True when there was
         /// fire there to work on, so the blow digs nothing.</summary>
-        private static bool ShovelHit(World world, EntityPlayerLocal player, Vector3i pos)
+        internal static bool ShovelHit(World world, EntityPlayer player, Vector3i pos)
         {
             var at = new List<Burning>();
             for (var x = -1; x <= 1; x++)
@@ -416,7 +416,7 @@ namespace TunnelBoringMod
             }
             else if (tooBig)
             {
-                GameManager.ShowTooltip(player, "Too big to beat out: cut a break round it.");
+                FireNet.Tell(player, "Too big to beat out: cut a break round it.");
             }
 
             return worked;
@@ -477,7 +477,7 @@ namespace TunnelBoringMod
             return FireMath.FuelOf(over.GetBlockName()) == FireMath.Fuel.None ? 0 : rain;
         }
 
-        private static void Try(World world, EntityPlayerLocal player, Vector3i pos, string name, int height)
+        private static void Try(World world, EntityPlayer player, Vector3i pos, string name, int height)
         {
             if (Alight.ContainsKey(pos))
             {
@@ -486,7 +486,7 @@ namespace TunnelBoringMod
 
             if (ForestRecovery.OffLimits(world, pos))
             {
-                GameManager.ShowTooltip(player, "This ground is protected: nothing burns here.");
+                FireNet.Tell(player, "This ground is protected: nothing burns here.");
                 return;
             }
 
@@ -495,7 +495,7 @@ namespace TunnelBoringMod
             {
                 if (RainOn(world, pos, height) > 0.1)
                 {
-                    GameManager.ShowTooltip(player, "Too wet to catch easily.");
+                    FireNet.Tell(player, "Too wet to catch easily.");
                 }
 
                 return;
@@ -503,7 +503,7 @@ namespace TunnelBoringMod
 
             if (Light(world, pos, true))
             {
-                GameManager.ShowTooltip(player, windStrength < 0.1 ? "It catches fire!" : $"It catches fire! The wind is blowing {Compass()}.");
+                FireNet.Tell(player, windStrength < 0.1 ? "It catches fire!" : $"It catches fire! The wind is blowing {Compass()}.");
             }
         }
 
@@ -515,11 +515,19 @@ namespace TunnelBoringMod
             VehicleFire.Tick();
             PreSmoke.Tick(new Vector3(wind.x, 0, wind.y) * (float)windStrength);
             var world = GameManager.Instance.World;
-            if (world == null || world.IsRemote())
+            if (world == null)
             {
                 return;
             }
 
+            if (world.IsRemote())
+            {
+                ClientTick(world);
+                FireHarm.FeelOnly(world); // the server does the hurting; how hot it is here is shown by this game
+                return;
+            }
+
+            FireNet.ServerTick(world);
             var bodies = BurningBodies.Where(world);
             FireAnchors.Tick();
             Elements(world);
@@ -1460,7 +1468,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The <c>tbm fire</c> command: status and test aids.</summary>
-        public static string Command(World world, Vector3i at, string verb, string value)
+        public static string Command(World world, Vector3i at, string verb, string value, EntityPlayer who)
         {
             var number = float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0f;
             switch (verb)
@@ -1547,7 +1555,7 @@ namespace TunnelBoringMod
                 case "strike":
                 {
                     // Test aid: lightning 25 m ahead of you that always lights what will burn.
-                    var me = world.GetPrimaryPlayer();
+                    var me = who;
                     var ahead = me.GetForwardVector();
                     ahead.y = 0;
                     Weather(world);
@@ -1556,7 +1564,11 @@ namespace TunnelBoringMod
                 case "mortal":
                 {
                     // Test aid: god mode off, to see what a fire does to you.
-                    var player = world.GetPrimaryPlayer();
+                    if (!(who is EntityPlayerLocal player))
+                    {
+                        return "That only works in your own game: turn god mode off with dm on a server.";
+                    }
+
                     player.IsGodMode.Value = false;
                     player.Buffs.RemoveBuff("god");
                     return "God mode off.";

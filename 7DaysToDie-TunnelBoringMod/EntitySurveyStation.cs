@@ -74,10 +74,7 @@ namespace TunnelBoringMod
         public override void OnAddedToWorld()
         {
             base.OnAddedToWorld();
-            if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
-            {
-                SurveyStations.Register(this);
-            }
+            SurveyStations.Register(this); // a joined player's game keeps the list too: the map and the markers use it
         }
 
         public override void OnUpdateEntity()

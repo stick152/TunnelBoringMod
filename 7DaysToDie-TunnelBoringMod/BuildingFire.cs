@@ -340,7 +340,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A torch blow on a block. True when the block is one for this fire (whether or not it caught).</summary>
-        public static bool TorchHit(World world, EntityPlayerLocal player, Vector3i pos)
+        public static bool TorchHit(World world, EntityPlayer player, Vector3i pos)
         {
             var fuel = At(world, ref pos, out var bv);
             if (fuel == BuildingFireMath.Fuel.None)
@@ -355,14 +355,14 @@ namespace TunnelBoringMod
 
             if (Protected(world, pos, bv))
             {
-                GameManager.ShowTooltip(player, "This is protected: it will not burn.");
+                FireNet.Tell(player, "This is protected: it will not burn.");
                 return true;
             }
 
             if (Roll.NextDouble() < BuildingFireMath.TorchChance(fuel))
             {
                 Light(world, pos, bv, fuel);
-                GameManager.ShowTooltip(player, "It catches fire!");
+                FireNet.Tell(player, "It catches fire!");
             }
 
             return true;
@@ -448,15 +448,16 @@ namespace TunnelBoringMod
 
         public static void Tick()
         {
-            if (!Any && Warming.Count == 0)
+            var world = GameManager.Instance.World;
+            if (world != null && world.IsRemote())
             {
-                passedAt = Time.time;
+                ClientTick(world);
                 return;
             }
 
-            var world = GameManager.Instance.World;
-            if (world == null || world.IsRemote())
+            if (world == null || (!Any && Warming.Count == 0))
             {
+                passedAt = Time.time;
                 return;
             }
 

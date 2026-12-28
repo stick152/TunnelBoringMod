@@ -189,8 +189,13 @@ namespace TunnelBoringMod
             }
 
             var head = new Vector3(target.x + 0.5f, top, target.z + 0.5f);
-            Bolt(head);
-            Thunder.Clap(head, world.GetPrimaryPlayer());
+            if (!GameManager.IsDedicatedServer)
+            {
+                Bolt(head);
+                Thunder.Clap(head, world.GetPrimaryPlayer());
+            }
+
+            FireNet.Struck(head);
 
             var lit = false;
             var chance = surely ? 1 : StrikeLights * (tree && fuel == FireMath.Fuel.DeadWood ? 2 : 1);

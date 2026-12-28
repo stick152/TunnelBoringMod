@@ -526,107 +526,12 @@ namespace TunnelBoringMod
                     break;
                 }
                 case "trees":
-                {
-                    // tbm trees grow [radius]: each wild tree near you grows a stage now (a test aid: the real rate is 7 game days)
-                    var tworld = GameManager.Instance.World;
-                    var tplayer = tworld != null ? tworld.GetPrimaryPlayer() : null;
-                    if (tplayer == null || tworld.IsRemote() || _params.Count < 2 || _params[1].ToLowerInvariant() != "grow")
-                    {
-                        Say("Usage: tbm trees grow [radius m] (in your own or a hosted game)");
-                        break;
-                    }
-
-                    int tradius;
-                    if (_params.Count < 3 || !int.TryParse(_params[2], out tradius))
-                    {
-                        tradius = 15;
-                    }
-
-                    Say(WildTrees.GrowNear(tworld, tplayer.GetBlockPosition(), Mathf.Clamp(tradius, 1, 60)));
-                    break;
-                }
-                case "fire":
-                {
-                    // tbm fire [status|level light|standard|realistic|natural on|off|strike|light|tree [explode]|car|stand|loose|out|flame <particle>|size <n>|reach <n>|list]: trees alight (everything but status is a test aid)
-                    var bworld = GameManager.Instance.World;
-                    var bplayer = bworld != null ? bworld.GetPrimaryPlayer() : null;
-                    if (bplayer == null || bworld.IsRemote())
-                    {
-                        Say("Usage: tbm fire [status|level|natural|strike|light|tree [explode]|car|stand|loose|out|flame <particle>|size <n>|reach <n>|list] (in your own or a hosted game)");
-                        break;
-                    }
-
-                    Say(TreeFire.Command(bworld, bplayer.GetBlockPosition(), _params.Count > 1 ? _params[1].ToLowerInvariant() : "status", _params.Count > 2 ? _params[2] : ""));
-                    break;
-                }
                 case "forest":
-                {
-                    // tbm forest [status|here|trees|on|off|speed <n>|skip <days>|fire [small|big]]: the forest cycle (skip and fire are test aids)
-                    var fworld = GameManager.Instance.World;
-                    var fplayer = fworld != null ? fworld.GetPrimaryPlayer() : null;
-                    if (fplayer == null || fworld.IsRemote())
-                    {
-                        Say("Usage: tbm forest [status|here|trees|on|off|speed <n>|skip <days>|fire [small|big]] (in your own or a hosted game)");
-                        break;
-                    }
-
-                    var fverb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "status";
-                    int fdays;
-                    if (fverb == "skip" && _params.Count > 2 && int.TryParse(_params[2], out fdays) && fdays > 0)
-                    {
-                        Say(ForestRecovery.Skip(Mathf.Min(fdays, 10000)));
-                    }
-                    else if (fverb == "speed" && _params.Count > 2 && float.TryParse(_params[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fspeed))
-                    {
-                        Say(ForestRecovery.SetSpeed(fworld, Mathf.Clamp(fspeed, 0.1f, 100f)));
-                    }
-                    else if (fverb == "fire")
-                    {
-                        Say(ForestRecovery.Ignite(fworld, fplayer.GetBlockPosition(), _params.Count > 2 && _params[2].ToLowerInvariant() == "big"));
-                    }
-                    else if (fverb == "trees")
-                    {
-                        Say(TreeRecord.Census());
-                        Say(TreeRecord.Check(fworld, fplayer.GetBlockPosition()));
-                    }
-                    else if (fverb == "here")
-                    {
-                        Say(ForestRecovery.Here(fworld, fplayer.GetBlockPosition()));
-                    }
-                    else
-                    {
-                        GlobalSettings.EnsureLoaded();
-                        if (fverb == "on" || fverb == "off")
-                        {
-                            ForestRecovery.Enabled = fverb == "on";
-                        }
-
-                        Say(ForestRecovery.Status(fworld));
-                    }
-
-                    break;
-                }
-                case "farterrain": Say(FarTerrain.Command(_params)); return;
                 case "mushroom":
-                {
-                    // tbm mushroom ripen [radius]: each planted mushroom near you moves on a stage now (a test aid: the real stages take about an hour)
-                    var mworld = GameManager.Instance.World;
-                    var mplayer = mworld != null ? mworld.GetPrimaryPlayer() : null;
-                    if (mplayer == null || mworld.IsRemote() || _params.Count < 2 || _params[1].ToLowerInvariant() != "ripen")
-                    {
-                        Say("Usage: tbm mushroom ripen [radius m] (in your own or a hosted game)");
-                        break;
-                    }
-
-                    int mradius;
-                    if (_params.Count < 3 || !int.TryParse(_params[2], out mradius))
-                    {
-                        mradius = 10;
-                    }
-
-                    Say(MushroomCleanup.RipenNear(mworld, mplayer.GetBlockPosition(), Mathf.Clamp(mradius, 1, 60)));
+                case "fire":
+                    WorldCommands.FromConsole(_params);
                     break;
-                }
+                case "farterrain": Say(FarTerrain.Command(_params)); return;
                 case "lumber":
                 {
                     var logger = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal : null;
@@ -715,7 +620,18 @@ namespace TunnelBoringMod
                 {
                     var flyer = GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
                     var verb = _params.Count > 1 ? _params[1].ToLowerInvariant() : "";
-                    if (verb == "max")
+                    if (verb == "max" && Tbm.Joined)
+                    {
+                        WorldCommands.FromConsole(_params); // the server's number is the one that counts; this game takes it too when the server agrees
+                        GlobalSettings.EnsureLoaded();
+                        int own;
+                        if (_params.Count > 2 && int.TryParse(_params[2], out own))
+                        {
+                            Fleet.MaxDrones = Mathf.Clamp(own, 1, 8);
+                            GlobalSettings.Save();
+                        }
+                    }
+                    else if (verb == "max")
                     {
                         // before the player check: a dedicated server's console has no player, and its own number is the one that counts there
                         GlobalSettings.EnsureLoaded();
@@ -726,9 +642,7 @@ namespace TunnelBoringMod
                             GlobalSettings.Save();
                         }
 
-                        var joined = GameManager.Instance.World != null && GameManager.Instance.World.IsRemote();
-                        Say("You may own up to " + Fleet.MaxDrones + " drones (the game allows 1). Change it: tbm drone max <1-8>" +
-                            (joined ? ". This is your own game's number: the server has its own, set from the server console." : ""));
+                        Say("You may own up to " + Fleet.MaxDrones + " drones (the game allows 1). Change it: tbm drone max <1-8>");
                     }
                     else if (flyer == null)
                     {

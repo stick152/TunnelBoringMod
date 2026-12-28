@@ -154,26 +154,9 @@ namespace TunnelBoringMod
             return Mathf.Sqrt(cx * cx + cz * cz);
         }
 
-        /// <summary>The player used the station: start its read (paying the survey charge when that is on). Returns what to tell the player.</summary>
-        public static string Start(EntitySurveyStation e, EntityPlayerLocal player)
+        /// <summary>Why the station's battery will not do for a read, or null.</summary>
+        internal static string BatteryRefusal(EntitySurveyStation e)
         {
-            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
-            {
-                return "Survey stations only work on the host for now.";
-            }
-
-            var s = Register(e);
-            if (s.Reading)
-            {
-                return "The station is reading: " + Mathf.Max(0, Mathf.CeilToInt(s.ReadyAt - Time.time)) + " s left.";
-            }
-
-            var plan = PlanNear(e.position);
-            if (plan == null)
-            {
-                return "No plan near this station: make one on the map first.";
-            }
-
             var battery = e.Battery();
             if (battery == null)
             {
@@ -187,17 +170,64 @@ namespace TunnelBoringMod
                     + Mathf.CeilToInt(StationMath.ReadCost / capacity * 100f) + "%. Swap in a charged battery.";
             }
 
+            return null;
+        }
+
+        internal static float SecondsFor(EntitySurveyStation e)
+        {
+            return StationMath.ReadSeconds(Mathf.Max(1, (int)(e.OriginalItemValue?.Quality ?? 1)));
+        }
+
+        private static int askedEntity; // a joined player's read waiting for the server's answer
+        private static float askedAt = -100f;
+
+        /// <summary>The player used the station: start its read (paying the survey charge when that is on). Returns what to tell the player.</summary>
+        public static string Start(EntitySurveyStation e, EntityPlayerLocal player)
+        {
+            var s = Register(e);
+            if (s.Reading)
+            {
+                return "The station is reading: " + Mathf.Max(0, Mathf.CeilToInt(s.ReadyAt - Time.time)) + " s left.";
+            }
+
+            ProjectRecords.EnsureLoadedPublic();
+            var plan = PlanNear(e.position);
+            if (plan == null)
+            {
+                return "No plan near this station: make one on the map first.";
+            }
+
+            var refusal = BatteryRefusal(e);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
             if (!Survey.CanAfford(player, 0, 1))
             {
                 return "The station needs " + Survey.CostText(0, 1) + " for its charge.";
             }
 
+            if (Tbm.Joined)
+            {
+                askedEntity = e.entityId;
+                askedAt = Time.time;
+                SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(NetPackageManager.GetPackage<NetPackageTbmStation>().Setup(e.entityId, Radius));
+                return "Starting the station for " + plan.Name + "...";
+            }
+
+            return Begin(s, e, plan, player, SecondsFor(e));
+        }
+
+        /// <summary>The charge is paid and the read is on: the timer and what the player is told.</summary>
+        private static string Begin(Station s, EntitySurveyStation e, Plan plan, EntityPlayerLocal player, float seconds)
+        {
             Survey.Pay(player, 0, 1);
             s.Reading = true;
             s.Done = false;
             s.Tries = 0;
             s.PlanId = plan.Id;
-            s.Seconds = StationMath.ReadSeconds(Mathf.Max(1, (int)(e.OriginalItemValue?.Quality ?? 1)));
+            s.Seconds = seconds;
             s.ReadyAt = Time.time + s.Seconds;
             s.LastDrain = Time.time;
             var placed = PlacementText(e.position);
@@ -206,6 +236,98 @@ namespace TunnelBoringMod
             var siteText = plan.IsArea ? " " + plan.Name + " is " + Mathf.RoundToInt((float)deepRead * 100f) + "% read deep: set stations on its markers until it is covered."
                 : plan.IsSite ? " The site is " + plan.SiteRadius + " m round and " + Mathf.RoundToInt((float)deepRead * 100f) + "% is read deep: set stations until it is covered." : "";
             return "Station reading for " + plan.Name + ": " + Mathf.RoundToInt(s.Seconds) + " s, " + Radius + " m round." + (placed.Length > 0 ? " Placement: " + placed + "." : "") + siteText;
+        }
+
+        // ---- a joined player's reads: the server runs them, this is what it sends back ----
+
+        private sealed class Waiting
+        {
+            public string PlanId;
+            public Vector3 At, Entity;
+            public Vector3i Pos;
+            public int Radius;
+        }
+
+        private static readonly Dictionary<int, Waiting> waiting = new Dictionary<int, Waiting>(); // kept apart from the list: the station may unload here while it reads
+
+        internal static void RemoteStarted(int entityId, float seconds, string refusal)
+        {
+            var world = GameManager.Instance.World;
+            var player = world.GetPrimaryPlayer();
+            var e = world.GetEntity(entityId) as EntitySurveyStation;
+            if (player == null || entityId != askedEntity || Time.time - askedAt > 30f)
+            {
+                return;
+            }
+
+            askedEntity = 0;
+            var plan = e != null ? PlanNear(e.position) : null;
+            if (refusal.Length > 0 || plan == null)
+            {
+                GameManager.ShowTooltip(player, refusal.Length > 0 ? refusal : "No plan near this station.");
+                return;
+            }
+
+            var s = Register(e);
+            var text = Begin(s, e, plan, player, seconds);
+            waiting[entityId] = new Waiting
+            {
+                PlanId = plan.Id, Entity = e.position, Pos = s.Pos, Radius = Radius, At = s.Pos.ToVector3() + new Vector3(0.5f, 0f, 0.5f)
+            };
+            GameManager.ShowTooltip(player, text);
+        }
+
+        internal static void RemoteDone(int entityId, string cancelled, List<StationChunk> chunks)
+        {
+            var player = GameManager.Instance.World.GetPrimaryPlayer();
+            Waiting w;
+            if (!waiting.TryGetValue(entityId, out w))
+            {
+                return;
+            }
+
+            waiting.Remove(entityId);
+            var s = ByEntity(entityId);
+            if (s != null)
+            {
+                s.Reading = false;
+                s.Done = cancelled.Length == 0;
+            }
+
+            var plan = ProjectRecords.Plans.Find(p => p.Id == w.PlanId);
+            var where = "Station at " + w.Pos.x + ", " + w.Pos.z;
+            var text = cancelled.Length > 0 ? where + ": read cancelled, " + cancelled + "."
+                : plan == null ? "The plan this station read for is gone."
+                : where + " (" + plan.Name + "): " + Survey.TakeDisc(plan, w.At, w.Radius, chunks) + PlacementBonusFor(plan, w.Entity);
+            Tbm.Log.Out(text);
+            if (player != null)
+            {
+                GameManager.ShowTooltip(player, text);
+            }
+        }
+
+        /// <summary>The world is closing: nothing here carries over.</summary>
+        public static void Clear()
+        {
+            All.Clear();
+            waiting.Clear();
+            askedEntity = 0;
+        }
+
+        /// <summary>Server side: put the cache under a column; the depth it went to, or -1.</summary>
+        internal static int BuryCache(World world, int x, int z)
+        {
+            var y = world.GetTerrainHeight(x, z) - PlacementBonus.Depth;
+            var block = Block.GetBlockValue(CacheBlock);
+            if (block.isair || world.GetChunkFromWorldPos(new Vector3i(x, y, z)) == null)
+            {
+                Tbm.Log.Out($"Placement bonus hit at {x}, {z} but the cache could not be placed (block {CacheBlock} {(block.isair ? "missing" : "ok")})");
+                return -1;
+            }
+
+            world.SetBlockRPC(new Vector3i(x, y, z), block, sbyte.MaxValue);
+            Tbm.Log.Out($"Placement bonus: buried cache at {x}, {y}, {z}");
+            return y;
         }
 
         private static void Cancel(Station s, string why)
@@ -330,19 +452,23 @@ namespace TunnelBoringMod
 
             var x = Mathf.FloorToInt(cx);
             var z = Mathf.FloorToInt(cz);
-            var y = world.GetTerrainHeight(x, z) - PlacementBonus.Depth;
-            var block = Block.GetBlockValue(CacheBlock);
-            if (block.isair || world.GetChunkFromWorldPos(new Vector3i(x, y, z)) == null)
+            var found = " Perfect placement: the read shows something solid buried " + PlacementBonus.Depth + " m down under the marker.";
+            if (Tbm.Joined)
             {
-                Tbm.Log.Out($"Placement bonus hit at {x}, {z} but the cache could not be placed (block {CacheBlock} {(block.isair ? "missing" : "ok")})");
+                // the server buries it and says where; it goes on the map then
+                SingletonMonoBehaviour<ConnectionManager>.Instance.SendToServer(NetPackageManager.GetPackage<NetPackageTbmStation>().Setup(0, 0, x, z));
+                return found;
+            }
+
+            var y = BuryCache(world, x, z);
+            if (y < 0)
+            {
                 return " Perfect placement.";
             }
 
-            world.SetBlockRPC(new Vector3i(x, y, z), block, sbyte.MaxValue);
             Survey.Caches.Add(new Vector3i(x, y, z));
             Survey.Save();
-            Tbm.Log.Out($"Placement bonus: buried cache at {x}, {y}, {z} (plan {plan.Name}, spot {index}, {off:0.0} m off centre)");
-            return " Perfect placement: the read shows something solid buried " + PlacementBonus.Depth + " m down under the marker.";
+            return found;
         }
 
         /// <summary>What a placed station reads with: the surface, and seismic for what lies under it.</summary>
@@ -351,7 +477,7 @@ namespace TunnelBoringMod
         public static void Tick()
         {
             SurveyAmbush.Tick();
-            if (All.Count == 0)
+            if (All.Count == 0 || Tbm.Joined) // a joined player's reads are run by the server
             {
                 return;
             }

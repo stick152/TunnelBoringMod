@@ -1010,7 +1010,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance.World;
             if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                return "Survey stations do not work on a server yet.";
+                return "A station read is the server's to make.";
             }
 
             Follow(plan);
@@ -1059,8 +1059,14 @@ namespace TunnelBoringMod
                 }
             }
 
+            return NoteDisc(centre, radius, tier, world.worldTime, columns, unloaded, before);
+        }
+
+        /// <summary>Record that a disc was read, keep the survey, and say what it found.</summary>
+        private static string NoteDisc(Vector3 centre, int radius, int tier, ulong worldTime, int columns, int unloaded, int[] before)
+        {
             Reads.RemoveAll(r => r.X == (int)Math.Floor(centre.x) && r.Z == (int)Math.Floor(centre.z));
-            Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Tier = tier, Time = world.worldTime });
+            Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Tier = tier, Time = worldTime });
             Version++;
             Save();
             var text = columns + " columns read within " + radius + " m" + (unloaded > 0 ? " (" + unloaded + " chunks not loaded)" : "")

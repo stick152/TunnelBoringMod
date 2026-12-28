@@ -145,12 +145,39 @@ namespace TunnelBoringMod
                 rows.Add(new FleetRow { Id = f.Id, Loaded = true, Row = new RowList.Row { Text = "[ffc828]Drone " + f.Id + "[-]  " + state + ", " + away + " m away", Progress = -1f, Led = led } });
             }
 
+            // on a server: drones flying a survey too far off for this game to hold; the server says where they are
+            foreach (var flown in FlownOff(me))
+            {
+                rows.Add(new FleetRow { Id = flown.Key, Loaded = false, Row = new RowList.Row { Text = "[ffc828]Drone " + flown.Key + "[-]  " + FlownText(me, flown.Key, flown.Value), Progress = -1f, Led = Led.Warn } });
+            }
+
             foreach (var u in DroneLane.UnloadedAll(me))
             {
                 rows.Add(new FleetRow { Id = u.id, Loaded = false, Row = new RowList.Row { Text = "[ffc828]Drone " + u.id + "[-]  not loaded, " + Mathf.RoundToInt(Vector3.Distance(u.pos, me.position)) + " m away at " + Mathf.RoundToInt(u.pos.x) + ", " + Mathf.RoundToInt(u.pos.z), Progress = -1f, Led = Led.Bad } });
             }
 
             return rows;
+        }
+
+        private List<KeyValuePair<int, Vector3>> FlownOff(EntityPlayer me)
+        {
+            var list = new List<KeyValuePair<int, Vector3>>();
+            var loaded = Drones();
+            foreach (var flown in RemoteDrone.Flown())
+            {
+                if (me != null && !loaded.Exists(f => f.Id == flown.Key))
+                {
+                    list.Add(flown);
+                }
+            }
+
+            return list;
+        }
+
+        private static string FlownText(EntityPlayer me, int id, Vector3 pos)
+        {
+            var job = Fleet.JobOf(id);
+            return (job != null ? job.Status : "surveying") + ", " + Mathf.RoundToInt(Vector3.Distance(pos, me.position)) + " m away at " + Mathf.RoundToInt(pos.x) + ", " + Mathf.RoundToInt(pos.z);
         }
 
         /// <summary>The chosen row: the one clicked last, else the drone the camera and survey use.</summary>
@@ -235,6 +262,11 @@ namespace TunnelBoringMod
             var d = me != null ? Fleet.Drone(me) : null;
             if (d == null)
             {
+                foreach (var flown in FlownOff(me))
+                {
+                    return Led.Text(Led.Warn) + " Drone " + flown.Key + ", " + FlownText(me, flown.Key, flown.Value);
+                }
+
                 var gone = DroneLane.Unloaded(me);
                 var bad = Led.Text(Led.Bad) + " ";
                 return gone != null ? bad + "Drone " + gone.id + "  not loaded" : bad + "No drone";
@@ -253,6 +285,11 @@ namespace TunnelBoringMod
             var me = host != null ? host.Player : null;
             if (me != null && Fleet.Drone(me) == null)
             {
+                foreach (var flown in FlownOff(me))
+                {
+                    return "Drone " + flown.Key + " is too far off for a view.\nIt is " + FlownText(me, flown.Key, flown.Value) + ".";
+                }
+
                 var gone = DroneLane.Unloaded(me);
                 return gone != null ? "Drone " + gone.id + " is not loaded.\nLast seen at " + Mathf.RoundToInt(gone.pos.x) + ", " + Mathf.RoundToInt(gone.pos.z) + "." : "No drone of yours in the loaded world.\nPlace your junk drone near you.";
             }
@@ -553,7 +590,15 @@ namespace TunnelBoringMod
             var d = me != null ? Fleet.Drone(me) : null;
             var s = new StringBuilder();
             var gone = d == null ? DroneLane.Unloaded(me) : null;
-            if (gone != null)
+            var flownOff = d == null ? FlownOff(me) : null;
+            if (flownOff != null && flownOff.Count > 0)
+            {
+                foreach (var flown in flownOff)
+                {
+                    s.Append("[ffc828]Drone " + flown.Key + "[-]  " + FlownText(me, flown.Key, flown.Value) + "\n");
+                }
+            }
+            else if (gone != null)
             {
                 s.Append("[ffc828]Drone " + gone.id + "[-]  not loaded, last known at " + Mathf.RoundToInt(gone.pos.x) + ", " + Mathf.RoundToInt(gone.pos.z) + ", " + Mathf.RoundToInt(Vector3.Distance(gone.pos, me.position)) + " m away.\n\nIt unloaded because it was left too far away. On the map, right-click its dim icon and choose \"load it\", or walk back towards it.\n");
             }

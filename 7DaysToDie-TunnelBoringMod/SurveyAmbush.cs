@@ -31,6 +31,7 @@ namespace TunnelBoringMod
         public const float WarningMin = 5f, WarningMax = 10f;
 
         private static float fireAt = -1f;
+        private static int targetId;
 
         /// <summary>The chance of one try for the instruments a station reads with.</summary>
         public static int PercentFor(Instrument instruments)
@@ -55,8 +56,17 @@ namespace TunnelBoringMod
 
             var wait = Random.Range(WarningMin, WarningMax);
             fireAt = Time.time + wait;
+            targetId = player.entityId;
             Tbm.Log.Out($"Survey ambush: rolled {roll} under {percent}% ({why}); enemies in {wait:0.0} s");
-            GameManager.ShowTooltip(player as EntityPlayerLocal, "The survey's noise is drawing attention. Something is coming: get ready!");
+            const string warning = "The survey's noise is drawing attention. Something is coming: get ready!";
+            if (player is EntityPlayerLocal local)
+            {
+                GameManager.ShowTooltip(local, warning);
+            }
+            else
+            {
+                SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(player.entityId)?.SendPackage(NetPackageManager.GetPackage<NetPackageTbmSay>().Setup(warning, true));
+            }
             return true;
         }
 
@@ -68,7 +78,7 @@ namespace TunnelBoringMod
             }
 
             fireAt = -1f;
-            var player = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetPrimaryPlayer() : null;
+            var player = GameManager.Instance != null && GameManager.Instance.World != null ? GameManager.Instance.World.GetEntity(targetId) as EntityPlayer : null;
             if (player == null || player.IsDead())
             {
                 return;
