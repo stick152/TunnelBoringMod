@@ -132,6 +132,10 @@ namespace TunnelBoringMod
             {
                 d.Program = text ?? "";
                 Changed();
+                if (Tbm.Joined)
+                {
+                    RigNet.Send(RigNet.Edit.Program, d.Id, d.Program);
+                }
             }
         }
 
@@ -141,6 +145,31 @@ namespace TunnelBoringMod
             {
                 d.Adopted = key;
                 Changed();
+                if (Tbm.Joined)
+                {
+                    RigNet.Send(RigNet.Edit.Adopted, d.Id, d.Adopted);
+                }
+            }
+        }
+
+        /// <summary>A joined player's copy of the server's registry. A digger already known keeps its object: the panel holds on to the one it shows.</summary>
+        internal static void Mirror(List<RigNet.Row> rows)
+        {
+            All.RemoveAll(d => !rows.Exists(r => r.Id == d.Id));
+            foreach (var r in rows)
+            {
+                var d = All.Find(x => x.Id == r.Id);
+                if (d == null)
+                {
+                    d = new Digger { Id = r.Id };
+                    All.Add(d);
+                }
+
+                d.Pos = r.Pos;
+                d.ParentJob = r.ParentJob;
+                d.EntityId = r.EntityId;
+                d.Program = r.Program;
+                d.Adopted = r.Adopted;
             }
         }
 

@@ -2296,6 +2296,11 @@ namespace TunnelBoringMod
         /// <summary>Which button the shaft panel shows for the digger at this position: 0 Start (idle), 1 Stop (running or paused), 2 Resume and Discard (stopped or blocked).</summary>
         public static int RigButton(Vector3i pos, int entityId = 0)
         {
+            if (Tbm.Joined)
+            {
+                return RigNet.Button(pos, entityId);
+            }
+
             BoreJob job = null;
             if (entityId != 0)
             {
@@ -2329,6 +2334,11 @@ namespace TunnelBoringMod
         /// <summary>One short line on what the shaft digger at this position is doing (child jobs included), and how far along it is (0..1, or 0 when unknown).</summary>
         public static string DescribeShaft(Vector3i pos, out float progress, int entityId = 0)
         {
+            if (Tbm.Joined)
+            {
+                return RigNet.State(pos, entityId, out progress);
+            }
+
             progress = 0f;
             var job = ShaftJob(pos, entityId);
             if (job == null)
@@ -2378,6 +2388,11 @@ namespace TunnelBoringMod
         /// <summary>The status light of a shaft digger's row (see <see cref="CarrierLed"/>).</summary>
         public static int ShaftLed(Vector3i pos, int entityId = 0)
         {
+            if (Tbm.Joined)
+            {
+                return RigNet.Led(pos, entityId);
+            }
+
             var job = ShaftJob(pos, entityId);
             return job == null ? 0 : JobLed(job);
         }
@@ -2761,6 +2776,8 @@ namespace TunnelBoringMod
             }
         }
 
+        private const string StorageOpen = "its storage to be closed";
+
         private static void Tick(World world, BoreJob job)
         {
             var near = AnyPlayerNear(world, job.ConsolePos) || Anchors.ContainsKey(job.Id);
@@ -3021,6 +3038,18 @@ namespace TunnelBoringMod
                 }
 
                 job.MissingTicks = 0;
+
+                // A joined player with the storage open sends their copy of it back, which would undo what the rig put in or took out meanwhile: it waits.
+                if (LockManager.Instance.IsLockedServer(machine, 0) && !LockManager.Instance.IsLockedByLocalPlayer(machine))
+                {
+                    job.WaitingFor = StorageOpen;
+                    return;
+                }
+
+                if (job.WaitingFor == StorageOpen)
+                {
+                    job.WaitingFor = "";
+                }
             }
             else if (!(consoleBv.Block is BlockShaftDigger))
             {
@@ -3822,6 +3851,7 @@ namespace TunnelBoringMod
             // No carrier storage (a stand-alone console / shaft drill): put the drops in the owner's backpack when the
             // owner is the local player (single-player or host); a remote player cannot be reached from here yet.
             var ownerLocal = storage == null ? world.GetEntity(job.OwnerEntityId) as EntityPlayerLocal : null;
+            var ownerAny = storage == null ? world.GetEntity(job.OwnerEntityId) as EntityPlayer : null;
             // A deployable rig has its own storage: the drops go there first, then to the owner's backpack, then to the ground.
             var rigBag = storage == null && job.MachineEntityId != 0 ? world.GetEntity(job.MachineEntityId)?.bag : null;
             var sinkBag = storage != null ? storage.bag : (rigBag ?? (ownerLocal != null ? ownerLocal.bag : null));
@@ -3852,7 +3882,7 @@ namespace TunnelBoringMod
                         else
                         {
                             // Full: drop at the owner's feet (a shaft would swallow it), else where it was dug.
-                            var at = ownerLocal != null ? ownerLocal.position : center;
+                            var at = ownerAny != null ? ownerAny.position : center;
                             GameManager.Instance.ItemDropServer(stack.Clone(), at, new Vector3(0.3f, 0f, 0.3f), -1, Constants.cItemExplosionLifetime);
                         }
                     }

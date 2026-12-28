@@ -6,7 +6,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// The drill of a deployable shaft digger, drawn while its job runs: a turning drill head in the cell being dug, a string of pipe sections up to a beam, and a mast on the rig that carries the beam
     /// over the hole (the rig itself stands beside it). One procedural mesh, rebuilt every frame like the gate markers (unlit, vertex colours with the shading baked in, so it needs no game shader).
-    /// The head moves smoothly to each new cell, and a section of pipe appears as the head goes down. Local to the machine that runs the job (the host); nothing is sent over the network.
+    /// The head moves smoothly to each new cell, and a section of pipe appears as the head goes down. Each player's game draws it; a joined player's is told where the drills are (RigNet).
     /// </summary>
     internal static class RigDraw
     {
@@ -30,12 +30,12 @@ namespace TunnelBoringMod
         public static void Tick()
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
-            if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (world == null || GameManager.IsDedicatedServer)
             {
                 return;
             }
 
-            var poses = BoringJobs.RigPoses(world);
+            var poses = Tbm.Joined ? RigNet.Poses : BoringJobs.RigPoses(world);
             var previews = Previews(world);
             if (poses.Count == 0 && previews.Count == 0)
             {

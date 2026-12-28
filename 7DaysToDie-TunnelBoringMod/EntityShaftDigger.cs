@@ -45,33 +45,67 @@ namespace TunnelBoringMod
                 return;
             }
 
-            var known = ShaftDiggers.List.Count > 0 ? System.Linq.Enumerable.FirstOrDefault(ShaftDiggers.List, d => d.EntityId == entityId) : null;
+            var known = System.Linq.Enumerable.FirstOrDefault(ShaftDiggers.List, d => d.EntityId == entityId);
             if (known == null)
             {
-                GameManager.ShowTooltip(_playerFocusing, "This digger is not known here yet."); // a client has no registry yet
+                GameManager.ShowTooltip(_playerFocusing, "This digger is not known here yet."); // a joined player hears of it within a second of it being there
                 return;
             }
 
             LaptopLink.OpenDiggerPanel(_playerFocusing, known.Id);
         }
 
-        /// <summary>Opens the game's own storage window on the rig's bag (the one the drone uses). Host only for now: a client's copy of the bag is not kept in step.</summary>
+        /// <summary>Opens the game's own storage window on the rig's bag (the one the drone uses). A joined player goes through the game's lock: the server sends what the rig
+        /// holds, one player has it open at a time, and every change goes back.</summary>
         private void OpenStorage(EntityPlayerLocal player)
         {
             if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
-                GameManager.ShowTooltip(player, "The digger's storage only works on the host for now.");
+                // by reflection: naming the method makes the compiler look at its ReadOnlySpan overload, which this project cannot see
+                typeof(LockManager).GetMethod("LockRequestLocal", new[] { typeof(ILockTarget), typeof(ushort) }).Invoke(LockManager.Instance, new object[] { this, (ushort)0 });
                 return;
             }
 
             EnsureBag();
+            ShowStorage(player, null, null);
+        }
+
+        private void ShowStorage(EntityPlayerLocal player, System.Action modified, System.Action closed)
+        {
             var ui = LocalPlayerUI.GetUIForPlayer(player);
             var list = LootContainer.GetLootContainer("roboticDrone", false) ?? LootContainer.GetLootContainer(RigBonus.CacheList, false);
-            XUiC_BagStorageWindowGroup.Open(ui.xui, this, bag, list, Localization.Get("xuiStorage"), null, null, () =>
+            XUiC_BagStorageWindowGroup.Open(ui.xui, this, bag, list, Localization.Get("xuiStorage"), modified, closed, () =>
             {
                 var reach = Constants.cDigAndBuildDistance + 1f;
                 return !IsDead() && GetDistanceSq(player) <= reach * reach;
             });
+        }
+
+        public override bool OnLockRequestServer(int _lockingPlayerID, PooledBinaryReader _brLocalContext, ushort _channel)
+        {
+            EnsureBag();
+            bag.ItemGrid.Touch(); // its own storage, never a loot roll
+            return base.OnLockRequestServer(_lockingPlayerID, _brLocalContext, _channel);
+        }
+
+        public override bool OnLockResponseLocal(bool _success, PooledBinaryReader _brServerContext, ushort _channel)
+        {
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer();
+            if (!_success || player == null)
+            {
+                if (player != null)
+                {
+                    GameManager.ShowTooltip(player, "Someone else has the digger's storage open.");
+                }
+
+                return false;
+            }
+
+            EnsureBag();
+            _brServerContext.ReadBoolean(); // whether to show a loot timer: never
+            bag.ItemGrid.ReadInto(_brServerContext, StreamModeRead.FromServer);
+            ShowStorage(player, OnBagModified, () => LockManager.Instance.UnlockRequestLocal());
+            return true;
         }
 
         /// <summary>The rig's storage: made when it is placed (a rig loaded from a save already has its bag, read back by the game with the entity).</summary>

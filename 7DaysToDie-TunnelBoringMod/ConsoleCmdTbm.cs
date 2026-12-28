@@ -1130,7 +1130,7 @@ namespace TunnelBoringMod
                     }
 
                 case "diggers":
-                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+                    if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer && !Tbm.Joined)
                     {
                         Say("The shaft digger registry lives on the host.");
                         return;

@@ -1138,6 +1138,12 @@ namespace TunnelBoringMod
 
             lowLiningOk = false;
             ShaftDiggers.SetProgram(digger, text);
+            if (Tbm.Joined)
+            {
+                GlobalSettings.EnsureLoaded();
+                RigNet.SendShape(RoundShaft.Enabled); // the server digs; it has its own setting
+            }
+
             BoringService.RequestStart(digger.Pos, Player, parsed.ToString(), 0, 0, 0, (int)cbxLining.Value);
             check = "";
             status = "Start requested: " + parsed;
