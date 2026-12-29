@@ -1056,6 +1056,7 @@ namespace TunnelBoringMod
                     }
 
                     Hazards.Pack(cx, cz);
+                    PlanShare.Read(cx, cz);
                 }
             }
 
@@ -1066,7 +1067,9 @@ namespace TunnelBoringMod
         private static string NoteDisc(Vector3 centre, int radius, int tier, ulong worldTime, int columns, int unloaded, int[] before)
         {
             Reads.RemoveAll(r => r.X == (int)Math.Floor(centre.x) && r.Z == (int)Math.Floor(centre.z));
-            Reads.Add(new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Tier = tier, Time = worldTime });
+            var disc = new DiscRead { X = (int)Math.Floor(centre.x), Z = (int)Math.Floor(centre.z), Radius = radius, Tier = tier, Time = worldTime };
+            Reads.Add(disc);
+            PlanShare.ReadDisc(disc);
             Version++;
             Save();
             var text = columns + " columns read within " + radius + " m" + (unloaded > 0 ? " (" + unloaded + " chunks not loaded)" : "")

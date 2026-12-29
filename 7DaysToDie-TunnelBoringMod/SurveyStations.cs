@@ -48,6 +48,7 @@ namespace TunnelBoringMod
             public string PlanId = "";
             public float LastDrain; // when the battery was last drained during the read
             public int Tries;       // how many of SurveyAmbush.Tries this read has made
+            public bool Mirrored;   // a party member's or ally's read, shown here and run elsewhere
         }
 
         private static readonly List<Station> All = new List<Station>();
@@ -230,6 +231,8 @@ namespace TunnelBoringMod
             s.Seconds = seconds;
             s.ReadyAt = Time.time + s.Seconds;
             s.LastDrain = Time.time;
+            s.Mirrored = false;
+            PlanShare.StationState(e.entityId, PlanShare.Station.Reading, seconds, seconds, plan.Id);
             var placed = PlacementText(e.position);
             double basicRead, deepRead;
             Survey.Fractions(plan, out basicRead, out deepRead);
@@ -294,6 +297,8 @@ namespace TunnelBoringMod
                 s.Done = cancelled.Length == 0;
             }
 
+            PlanShare.StationState(entityId, cancelled.Length == 0 ? PlanShare.Station.Done : PlanShare.Station.Off, 0f, 0f, w.PlanId);
+
             var plan = ProjectRecords.Plans.Find(p => p.Id == w.PlanId);
             var where = "Station at " + w.Pos.x + ", " + w.Pos.z;
             var text = cancelled.Length > 0 ? where + ": read cancelled, " + cancelled + "."
@@ -304,6 +309,29 @@ namespace TunnelBoringMod
             {
                 GameManager.ShowTooltip(player, text);
             }
+        }
+
+        /// <summary>A party member or ally has started, finished or stopped a read: show it on our station and markers.</summary>
+        internal static void Mirror(int from, int entityId, PlanShare.Station state, float left, float seconds, string planId)
+        {
+            var world = GameManager.Instance.World;
+            var e = world.GetEntity(entityId) as EntitySurveyStation;
+            var s = e != null ? Register(e) : ByEntity(entityId);
+            var me = world.GetPrimaryPlayer();
+            if (s == null || me == null)
+            {
+                return;
+            }
+
+            // our own plan comes back under the name they know it by
+            var ours = "~" + me.entityId;
+            s.PlanId = planId.EndsWith(ours) ? planId.Substring(0, planId.Length - ours.Length)
+                : ProjectRecords.Plans.Exists(p => p.Id == planId + "~" + from) ? planId + "~" + from : planId; // theirs is under their name here
+            s.Mirrored = true;
+            s.Reading = state == PlanShare.Station.Reading;
+            s.Done = state == PlanShare.Station.Done;
+            s.Seconds = Mathf.Max(0.1f, seconds);
+            s.ReadyAt = Time.time + left;
         }
 
         /// <summary>The world is closing: nothing here carries over.</summary>
@@ -334,6 +362,7 @@ namespace TunnelBoringMod
         {
             s.Reading = false;
             s.Done = false;
+            PlanShare.StationState(s.EntityId, PlanShare.Station.Off, 0f, 0f, s.PlanId);
             Tbm.Log.Out($"Survey station {s.EntityId} at {s.Pos}: read cancelled, {why}");
             var local = GameManager.Instance?.World?.GetPrimaryPlayer();
             if (local != null)
@@ -477,6 +506,14 @@ namespace TunnelBoringMod
         public static void Tick()
         {
             SurveyAmbush.Tick();
+            foreach (var s in All)
+            {
+                if (s.Mirrored && s.Reading && Time.time > s.ReadyAt + 10f)
+                {
+                    s.Reading = false; // no word of its end: whoever ran it has gone
+                }
+            }
+
             if (All.Count == 0 || Tbm.Joined) // a joined player's reads are run by the server
             {
                 return;
@@ -484,7 +521,7 @@ namespace TunnelBoringMod
 
             foreach (var s in All)
             {
-                if (!s.Reading)
+                if (!s.Reading || s.Mirrored)
                 {
                     continue;
                 }
@@ -521,6 +558,7 @@ namespace TunnelBoringMod
 
                 s.Reading = false;
                 var plan = ProjectRecords.Plans.Find(p => p.Id == s.PlanId);
+                PlanShare.StationState(s.EntityId, plan != null ? PlanShare.Station.Done : PlanShare.Station.Off, 0f, 0f, s.PlanId);
                 var player = GameManager.Instance?.World?.GetPrimaryPlayer();
                 string text;
                 if (plan == null)

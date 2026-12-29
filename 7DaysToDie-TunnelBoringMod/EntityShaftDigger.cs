@@ -36,9 +36,14 @@ namespace TunnelBoringMod
 
             if (_command.commandId != CmdProgram)
             {
-                if (_command.commandId == "take" && !CarrierPickup.PrepareRig(this, _playerFocusing))
+                if (_command.commandId == "take" && SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
                 {
-                    return; // as for the carrier: the storage moves into the backpack if it all fits, else the pick-up is refused (the message is shown)
+                    var why = PackedCargo.RigRefusal(this); // a joined player's pick-up is checked when it reaches the server
+                    if (why != null)
+                    {
+                        GameManager.ShowTooltip(_playerFocusing, why, string.Empty, "ui_denied");
+                        return;
+                    }
                 }
 
                 base.OnEntityActivated(_command, _playerFocusing);

@@ -169,6 +169,7 @@ namespace TunnelBoringMod
                 }
 
                 Hazards.Pack(c.Cx, c.Cz);
+                PlanShare.Read(c.Cx, c.Cz);
 
                 return true;
             }

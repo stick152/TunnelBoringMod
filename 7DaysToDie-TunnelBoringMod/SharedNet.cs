@@ -29,6 +29,53 @@ namespace TunnelBoringMod
         private static string markSent = "";
         private static readonly Dictionary<int, KeyValuePair<float, List<Vector2i>>> marked = new Dictionary<int, KeyValuePair<float, List<Vector2i>>>(); // server: player id -> when heard, the columns
 
+        private static readonly Dictionary<int, string> busyTold = new Dictionary<int, string>(); // player id -> the busy carriers last sent
+        private static readonly HashSet<int> busy = new HashSet<int>(); // joined: the carriers the server has a program on
+
+        /// <summary>Joined player: whether the server has a program on this carrier (its jobs are not held here).</summary>
+        internal static bool CarrierBusy(int carrierId)
+        {
+            return busy.Contains(carrierId);
+        }
+
+        internal static void TakeBusy(List<int> carriers)
+        {
+            busy.Clear();
+            busy.UnionWith(carriers);
+        }
+
+        private static void SendBusy(ConnectionManager net, World world)
+        {
+            var carriers = BoringJobs.BusyCarriers();
+            var text = string.Join(",", carriers);
+            var here = new HashSet<int>();
+            foreach (var client in net.Clients.List)
+            {
+                if (world.GetEntity(client.entityId) as EntityPlayer == null)
+                {
+                    continue; // not in the world yet
+                }
+
+                here.Add(client.entityId);
+                string told;
+                if (busyTold.TryGetValue(client.entityId, out told) && told == text)
+                {
+                    continue;
+                }
+
+                client.SendPackage(NetPackageManager.GetPackage<NetPackageTbmBusyCarriers>().Setup(carriers));
+                busyTold[client.entityId] = text;
+            }
+
+            foreach (var id in new List<int>(busyTold.Keys))
+            {
+                if (!here.Contains(id))
+                {
+                    busyTold.Remove(id);
+                }
+            }
+        }
+
         private static bool Online(out ConnectionManager net, out World world)
         {
             net = SingletonMonoBehaviour<ConnectionManager>.Instance;
@@ -49,6 +96,7 @@ namespace TunnelBoringMod
             {
                 stripAt = Time.time + StripEvery;
                 SendStrips(net, world);
+                SendBusy(net, world);
             }
 
             if (!net.IsServer && Time.time >= markAt)
@@ -182,7 +230,7 @@ namespace TunnelBoringMod
             var text = "";
             foreach (var g in rings)
             {
-                text += g.Gate.X.ToString("0") + " " + g.Gate.Y.ToString("0") + " " + g.Gate.Z.ToString("0") + " " + g.Colour + ";";
+                text += g.Gate.X.ToString("0") + " " + g.Gate.Y.ToString("0") + " " + g.Gate.Z.ToString("0") + " " + g.Colour + " " + g.State + " " + g.Progress / 10 + ";";
             }
 
             if (text == ringSent && (rings.Count == 0 || Time.time - ringSentAt < RingResend))
@@ -294,6 +342,8 @@ namespace TunnelBoringMod
         /// <summary>The world is closing.</summary>
         public static void Clear()
         {
+            busyTold.Clear();
+            busy.Clear();
             stripsTold.Clear();
             loopSent.Clear();
             marked.Clear();
@@ -466,7 +516,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < n; i++)
             {
                 var g = new GateMath.Gate { X = _reader.ReadSingle(), Y = _reader.ReadSingle(), Z = _reader.ReadSingle(), NX = _reader.ReadSingle(), NZ = _reader.ReadSingle(), Ring = _reader.ReadBoolean(), Radius = _reader.ReadSingle() };
-                rings.Add(new GateMarkers.SharedGate { Gate = g, Colour = _reader.ReadByte() });
+                rings.Add(new GateMarkers.SharedGate { Gate = g, Colour = _reader.ReadByte(), State = _reader.ReadByte(), Progress = _reader.ReadByte() });
             }
         }
 
@@ -486,6 +536,8 @@ namespace TunnelBoringMod
                 w.Write(r.Gate.Ring);
                 w.Write((float)r.Gate.Radius);
                 w.Write(r.Colour);
+                w.Write(r.State);
+                w.Write(r.Progress);
             }
         }
 
@@ -563,6 +615,46 @@ namespace TunnelBoringMod
             {
                 SharedNet.PlayLoop(at, clip, on);
             }
+        }
+    }
+
+    /// <summary>Server -> client: the carriers that have a program on them.</summary>
+    [Preserve]
+    public class NetPackageTbmBusyCarriers : NetPackage
+    {
+        private List<int> carriers = new List<int>();
+
+        public override NetPackageDirection PackageDirection => NetPackageDirection.ToClient;
+
+        public NetPackageTbmBusyCarriers Setup(List<int> _carriers)
+        {
+            carriers = _carriers;
+            return this;
+        }
+
+        public override void read(PooledBinaryReader _reader)
+        {
+            carriers = new List<int>();
+            for (var n = _reader.ReadInt32(); n > 0; n--)
+            {
+                carriers.Add(_reader.ReadInt32());
+            }
+        }
+
+        public override void write(PooledBinaryWriter _writer)
+        {
+            base.write(_writer);
+            var w = (System.IO.BinaryWriter)_writer;
+            w.Write(carriers.Count);
+            foreach (var id in carriers)
+            {
+                w.Write(id);
+            }
+        }
+
+        public override void ProcessPackage(World _world, GameManager _callbacks)
+        {
+            SharedNet.TakeBusy(carriers);
         }
     }
 }

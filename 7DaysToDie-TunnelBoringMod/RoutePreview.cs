@@ -7,7 +7,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// The dry run: the route the carrier's queued program would bore from where it stands, walked offline with the same <see cref="PathWalker"/>
     /// the real job uses and kept as a list of cells. The map draws it as a ghost on the plan, and the profile shows it as the route "PREVIEW".
-    /// It follows the queue on the laptop, and goes when the program starts or the queue is emptied. Host and single player only.
+    /// It follows the queue on the laptop, and goes when the program starts or the queue is emptied. A joined player walks it in their own game.
     /// </summary>
     public static class RoutePreview
     {
@@ -123,7 +123,7 @@ namespace TunnelBoringMod
         /// <summary>Once a second while the map shows: the carrier has moved or its program has ended since the queue was last walked, so walk it again from where it stands (and drop it while a program is on the carrier).</summary>
         public static void Refresh()
         {
-            if (Proposal || queueCarrier == 0 || queueText.Length == 0 || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (Proposal || queueCarrier == 0 || queueText.Length == 0)
             {
                 return;
             }
@@ -160,7 +160,7 @@ namespace TunnelBoringMod
         /// <summary>Walk a program from where the carrier is, facing as it faces (to the nearest eighth of the compass).</summary>
         private static void Compute(int carrierId, string programText)
         {
-            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || string.IsNullOrEmpty(programText) || carrierId == 0)
+            if (string.IsNullOrEmpty(programText) || carrierId == 0)
             {
                 Clear();
                 return;
@@ -196,7 +196,7 @@ namespace TunnelBoringMod
         {
             BoreProgram program;
             string error;
-            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer || !BoreProgram.TryParse(programText, out program, out error))
+            if (!BoreProgram.TryParse(programText, out program, out error)) // a joined player too: the walk only reads the ground (loaded chunks, else the survey)
             {
                 return false;
             }

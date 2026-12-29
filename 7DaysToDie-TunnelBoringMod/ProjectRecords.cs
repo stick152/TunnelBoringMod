@@ -33,6 +33,7 @@ namespace TunnelBoringMod
     public sealed class Plan
     {
         public string Id, Project, Name;
+        public int SharedBy;  // the entity id of the party member or ally whose plan this is; 0 for our own
 
         private PlanChain chain = new PlanChain();
         private readonly ChainLeg template = new ChainLeg(); // a leg's values while the plan has no leg yet (a runway plan is made before its END is placed)
@@ -364,7 +365,7 @@ namespace TunnelBoringMod
             get
             {
                 EnsureLoaded();
-                return activePlan ?? (activePlan = Plans.FindLast(p => p.Status == "draft"));
+                return activePlan ?? (activePlan = Plans.FindLast(p => p.Status == "draft" && p.SharedBy == 0));
             }
         }
 
@@ -976,18 +977,7 @@ namespace TunnelBoringMod
                     }
                     else if (f[0] == "P" && f.Length >= 12)
                     {
-                        // the properties are set in this order on purpose: the legs' values wait on the plan until the END makes a leg
-                        Plans.Add(new Plan
-                        {
-                            Id = f[1], Project = f[2], Name = f[3], Status = f[4],
-                            Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])),
-                            End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
-                            Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : "",
-                            Route = f.Length > 13 ? f[13].Replace("\\n", "\n") : "",
-                            Kind = f.Length > 14 && f[14] == "runway" ? "runway" : "tunnel",
-                            Width = f.Length > 15 ? float.Parse(f[15], System.Globalization.CultureInfo.InvariantCulture) : 0f,
-                            HasEnd = f[8] == "1"
-                        });
+                        Plans.Add(ParsePlan(f));
                     }
                     else if ((f[0] == "PN" || f[0] == "PL" || f[0] == "PC") && f.Length >= 3)
                     {
@@ -1148,6 +1138,140 @@ namespace TunnelBoringMod
             }
         }
 
+        private static Plan ParsePlan(string[] f)
+        {
+            // the properties are set in this order on purpose: the legs' values wait on the plan until the END makes a leg
+            return new Plan
+            {
+                Id = f[1], Project = f[2], Name = f[3], Status = f[4],
+                Start = new Vector3i(int.Parse(f[5]), int.Parse(f[6]), int.Parse(f[7])),
+                End = new Vector3i(int.Parse(f[9]), int.Parse(f[10]), int.Parse(f[11])),
+                Program = f.Length > 12 ? f[12].Replace("\\n", "\n") : "",
+                Route = f.Length > 13 ? f[13].Replace("\\n", "\n") : "",
+                Kind = f.Length > 14 && f[14] == "runway" ? "runway" : "tunnel",
+                Width = f.Length > 15 ? float.Parse(f[15], System.Globalization.CultureInfo.InvariantCulture) : 0f,
+                HasEnd = f[8] == "1"
+            };
+        }
+
+        private static void AppendPlan(StringBuilder sb, Plan pl)
+        {
+            sb.Append("P\t").Append(pl.Id).Append('\t').Append(pl.Project).Append('\t').Append(pl.Name).Append('\t').Append(pl.Status).Append('\t')
+                .Append(pl.Start.x).Append('\t').Append(pl.Start.y).Append('\t').Append(pl.Start.z).Append('\t').Append(pl.HasEnd ? 1 : 0).Append('\t')
+                .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z)
+                .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
+                .Append('\t').Append((pl.Route ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
+                .Append('\t').Append(pl.Kind).Append('\t').Append(pl.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var chainLine in pl.Chain.ToLines(pl.Id))
+            {
+                sb.Append(chainLine).Append('\n');
+            }
+        }
+
+        // ---- plans between party members and allies (see PlanShare): another player's are here while they are heard from, never saved ----
+
+        /// <summary>This player's own plans as the lines of the records file.</summary>
+        internal static string OwnPlanText(out List<Plan> own)
+        {
+            EnsureLoaded();
+            own = Plans.FindAll(p => p.SharedBy == 0);
+            var sb = new StringBuilder();
+            foreach (var p in own)
+            {
+                AppendPlan(sb, p);
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>All of another player's plans as they are now; ones they no longer have go.</summary>
+        internal static void TakeShared(int owner, string ownerName, string text)
+        {
+            EnsureLoaded();
+            var parsed = new List<Plan>();
+            var chainLines = new Dictionary<string, List<string[]>>();
+            try
+            {
+                foreach (var line in text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var f = line.Split('\t');
+                    if (f[0] == "P" && f.Length >= 12)
+                    {
+                        parsed.Add(ParsePlan(f));
+                    }
+                    else if (f.Length >= 3)
+                    {
+                        List<string[]> mine;
+                        if (!chainLines.TryGetValue(f[1], out mine))
+                        {
+                            chainLines[f[1]] = mine = new List<string[]>();
+                        }
+
+                        mine.Add(f);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Tbm.Log.Warning($"Could not read {ownerName}'s plans: {e.Message}");
+                return;
+            }
+
+            var ids = new HashSet<string>();
+            foreach (var plan in parsed)
+            {
+                List<string[]> mine;
+                var chain = chainLines.TryGetValue(plan.Id, out mine) ? PlanChain.FromLines(mine) : null;
+                if (chain != null)
+                {
+                    plan.ReplaceChain(chain);
+                }
+
+                foreach (var leg in plan.Chain.Legs)
+                {
+                    leg.Program = ""; // a route waiting for a carrier is its owner's: it must not go onto one of ours
+                }
+
+                plan.Program = "";
+                plan.Id += "~" + owner;
+                plan.Project += "~" + owner;
+                plan.Name += " (" + ownerName + ")";
+                plan.SharedBy = owner;
+                ids.Add(plan.Id);
+                var at = Plans.FindIndex(p => p.Id == plan.Id);
+                if (at < 0)
+                {
+                    Plans.Add(plan);
+                    continue;
+                }
+
+                var old = Plans[at];
+                plan.CurrentLeg = old.CurrentLeg;
+                Plans[at] = plan;
+                if (activePlan == old)
+                {
+                    activePlan = plan;
+                }
+            }
+
+            RemoveShared(p => p.SharedBy == owner && !ids.Contains(p.Id));
+        }
+
+        internal static void DropShared(int owner)
+        {
+            RemoveShared(p => p.SharedBy == owner);
+        }
+
+        private static void RemoveShared(Predicate<Plan> gone)
+        {
+            if (activePlan != null && gone(activePlan))
+            {
+                activePlan = null;
+            }
+
+            Plans.RemoveAll(gone);
+        }
+
         public static void SaveIfDirty()
         {
             if (dirty)
@@ -1182,15 +1306,9 @@ namespace TunnelBoringMod
 
                 foreach (var pl in Plans)
                 {
-                    sb.Append("P\t").Append(pl.Id).Append('\t').Append(pl.Project).Append('\t').Append(pl.Name).Append('\t').Append(pl.Status).Append('\t')
-                        .Append(pl.Start.x).Append('\t').Append(pl.Start.y).Append('\t').Append(pl.Start.z).Append('\t').Append(pl.HasEnd ? 1 : 0).Append('\t')
-                        .Append(pl.End.x).Append('\t').Append(pl.End.y).Append('\t').Append(pl.End.z)
-                        .Append('\t').Append((pl.Program ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
-                        .Append('\t').Append((pl.Route ?? "").Replace("\t", " ").Replace("\r", "").Replace("\n", "\\n"))
-                        .Append('\t').Append(pl.Kind).Append('\t').Append(pl.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
-                    foreach (var chainLine in pl.Chain.ToLines(pl.Id))
+                    if (pl.SharedBy == 0)
                     {
-                        sb.Append(chainLine).Append('\n');
+                        AppendPlan(sb, pl);
                     }
                 }
 

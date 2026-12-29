@@ -248,9 +248,30 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Server: the carriers that have a program on them, for the joined players.</summary>
+        public static List<int> BusyCarriers()
+        {
+            var list = new List<int>();
+            foreach (var j in Jobs.Values)
+            {
+                if (j.CarrierId != 0 && j.ParentId == 0 && !list.Contains(j.CarrierId))
+                {
+                    list.Add(j.CarrierId);
+                }
+            }
+
+            list.Sort();
+            return list;
+        }
+
         /// <summary>Whether a carrier has a program on it, running or stopped (the dry run is not drawn then: the queue is the program already being bored).</summary>
         public static bool CarrierHasJob(int carrierId)
         {
+            if (Tbm.Joined)
+            {
+                return SharedNet.CarrierBusy(carrierId);
+            }
+
             foreach (var j in Jobs.Values)
             {
                 if (j.CarrierId == carrierId && j.ParentId == 0)

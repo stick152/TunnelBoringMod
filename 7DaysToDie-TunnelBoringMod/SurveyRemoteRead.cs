@@ -146,6 +146,7 @@ namespace TunnelBoringMod
                 }
             }
 
+            PlanShare.Read(cx, cz); // sent a moment later, with all of this put in
             if (groundOnly)
             {
                 return;
