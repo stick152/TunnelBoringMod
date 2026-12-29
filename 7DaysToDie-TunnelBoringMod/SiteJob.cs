@@ -441,11 +441,8 @@ namespace TunnelBoringMod
 
             if (DigClass() == ToolClass.Auger && Time.time < workUntil)
             {
-                if (!augerOn)
-                {
-                    Audio.Manager.PlaySequence(Drone, AugerSound);
-                    augerOn = true;
-                }
+                SharedNet.Loop(Drone, AugerSound, true);
+                augerOn = true;
 
                 augerUntil = workUntil + 2.5f;   // it keeps running between batches, and stops when no batch follows
 
@@ -471,7 +468,7 @@ namespace TunnelBoringMod
         {
             if (augerOn && Drone != null)
             {
-                Audio.Manager.StopSequence(Drone, AugerSound);
+                SharedNet.Loop(Drone, AugerSound, false);
             }
 
             augerOn = false;

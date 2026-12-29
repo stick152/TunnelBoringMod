@@ -1493,6 +1493,7 @@ namespace TunnelBoringMod
             }
 
             GameManager.Instance.SetBlocksRPC(changes);
+            StaleFalls.Cancel(GameManager.Instance.World, changes); // a frame set where rock was just dug would fall with the rock's late "fall" order
             LiftBuriedPlayers(GameManager.Instance.World, changes);
         }
 
@@ -3905,10 +3906,6 @@ namespace TunnelBoringMod
             }
 
             Apply(job, list);
-            if (round != null)
-            {
-                StaleFalls.Cancel(world, list);
-            }
 
             job.ConsolePos = next;
             if (job.MachineEntityId != 0)

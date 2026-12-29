@@ -30,6 +30,94 @@ namespace TunnelBoringMod
         }
 
         private static readonly List<Placed> Gates = new List<Placed>();
+
+        /// <summary>A gate as another player sees it: where it is, and which colour it has for the one flying it (0 the first of the chain, 1 the last, 2 the next, 3 to 5 the ones after).</summary>
+        internal struct SharedGate
+        {
+            public GateMath.Gate Gate;
+            public byte Colour;
+        }
+
+        private sealed class Others
+        {
+            public List<SharedGate> Gates;
+            public float Until;
+        }
+
+        private const float SharedFor = 10f; // seconds without word before another player's gates are taken down
+        private static readonly Dictionary<int, Others> others = new Dictionary<int, Others>();
+
+        /// <summary>The chain gates this player sees now, the next one first.</summary>
+        internal static List<SharedGate> Snapshot()
+        {
+            var list = new List<SharedGate>();
+            var active = Active();
+            for (var i = active != null ? Gates.IndexOf(active) : Gates.Count; i < Gates.Count && list.Count < 4; i++)
+            {
+                var gt = Gates[i];
+                if (gt.Chain && gt.PassedAt < 0f)
+                {
+                    var colour = gt.Index == 1 ? 0 : gt.Index == chainTotal ? 1 : list.Count == 0 ? 2 : 2 + list.Count;
+                    list.Add(new SharedGate { Gate = gt.Gate, Colour = (byte)colour });
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>Another player's gates, as they are now (an empty list takes them down).</summary>
+        internal static void Shared(int owner, List<SharedGate> gates)
+        {
+            if (gates.Count == 0)
+            {
+                others.Remove(owner);
+                return;
+            }
+
+            others[owner] = new Others { Gates = gates, Until = Time.time + SharedFor };
+            EnsureDrawer();
+        }
+
+        internal static void ClearShared()
+        {
+            others.Clear();
+        }
+
+        private static void BuildShared(Vector3 camPos, Vector3 right)
+        {
+            foreach (var o in others.Values)
+            {
+                if (Time.time > o.Until)
+                {
+                    continue;
+                }
+
+                foreach (var s in o.Gates)
+                {
+                    var g = s.Gate;
+                    fade = s.Colour > 2 ? 0.65f - 0.15f * (s.Colour - 2) : 1f;
+                    var col = s.Colour == 0 ? StartCol : s.Colour == 1 ? EndCol : s.Colour == 2 ? Next : Waiting;
+                    var c = new Vector3(g.X, g.Y, g.Z) - Origin.position;
+                    var scale = Mathf.Max(1f, (c - camPos).magnitude / 80f);
+                    if (g.Ring)
+                    {
+                        var u = Vector3.Cross(Vector3.up, new Vector3(g.NX, 0f, g.NZ));
+                        Tube(c, u, Vector3.up, g.Radius, 0.3f * scale, WithAlpha(col, 0.9f));
+                        DiscFill(c, u, Vector3.up, g.Radius, WithAlpha(col, 0.10f));
+                    }
+                    else
+                    {
+                        // a ground marker: its ring and one upright
+                        Tube(c + Vector3.up * 0.1f, Vector3.right, Vector3.forward, g.Radius, 0.06f * scale, WithAlpha(col, 0.5f));
+                        var w = right * (0.3f * scale);
+                        Quad(c + w, c - w, c - w + Vector3.up * (10f * scale), c + w + Vector3.up * (10f * scale), WithAlpha(col, 0.16f));
+                    }
+                }
+            }
+
+            fade = 1f;
+        }
+
         private static GameObject drawer;
         private static Material mat;
         private static Mesh mesh;
@@ -430,7 +518,7 @@ namespace TunnelBoringMod
                 var settled = false;
                 if (ring)
                 {
-                    g.Y = (cruise ? SurveyFlight.CruiseFloor : RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ)) + agl;
+                    g.Y = Mathf.Min((cruise ? SurveyFlight.CruiseFloor : RingLevel(world, sp.X, sp.Z, sp.NX, sp.NZ)) + agl, SurveyFlight.Ceiling);
                 }
                 else
                 {
@@ -631,7 +719,7 @@ namespace TunnelBoringMod
                     var gr = Gates[k].Gate;
                     if (Gates[k].Chain && gr.Ring && (new Vector3(gr.X, 0f, gr.Z) - new Vector3(now.x, 0f, now.z)).sqrMagnitude > 120f * 120f)
                     {
-                        gr.Y = RingLevel(world, gr.X, gr.Z, gr.NX, gr.NZ) + chainAgl;
+                        gr.Y = Mathf.Min(RingLevel(world, gr.X, gr.Z, gr.NX, gr.NZ) + chainAgl, SurveyFlight.Ceiling);
                         Gates[k].Gate = gr;
                     }
                 }
@@ -876,7 +964,7 @@ namespace TunnelBoringMod
             cols.Clear();
             tris.Clear();
             var cam = Camera.main;
-            if ((Gates.Count > 0 || PatternRings.Shown.Count > 0) && cam != null)
+            if ((Gates.Count > 0 || PatternRings.Shown.Count > 0 || others.Count > 0) && cam != null)
             {
                 Build(cam);
             }
@@ -900,6 +988,7 @@ namespace TunnelBoringMod
             right.y = 0f;
             right = right.sqrMagnitude > 1e-4f ? right.normalized : Vector3.right;
             BuildPattern(camPos);
+            BuildShared(camPos, right);
             var active = Active();
             var activeAt = active != null ? Gates.IndexOf(active) : -1;
             for (var gi = 0; gi < Gates.Count; gi++)

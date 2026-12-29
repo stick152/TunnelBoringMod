@@ -68,8 +68,16 @@ namespace TunnelBoringMod
             return Path.Combine(Tbm.SaveDir, "TunnelBoringMod.runways.txt");
         }
 
+        private static readonly List<Strip> mirrored = new List<Strip>(); // a joined game: the server's strips, as last sent
+        private static bool hasMirror;
+
         private static List<Strip> All()
         {
+            if (Tbm.Joined)
+            {
+                return mirrored;
+            }
+
             var path = PathFor();
             if (strips != null && loadedFrom == path)
             {
@@ -84,22 +92,10 @@ namespace TunnelBoringMod
                 {
                     foreach (var line in File.ReadAllLines(path))
                     {
-                        var f = line.Split(' ');
-                        if (f.Length >= 7)
+                        var strip = Parse(line);
+                        if (strip != null)
                         {
-                            strips.Add(new Strip
-                            {
-                                Id = int.Parse(f[0], CultureInfo.InvariantCulture),
-                                X = float.Parse(f[1], CultureInfo.InvariantCulture),
-                                Z = float.Parse(f[2], CultureInfo.InvariantCulture),
-                                Heading = float.Parse(f[3], CultureInfo.InvariantCulture),
-                                Length = float.Parse(f[4], CultureInfo.InvariantCulture),
-                                Width = float.Parse(f[5], CultureInfo.InvariantCulture),
-                                Base = float.Parse(f[6], CultureInfo.InvariantCulture),
-                                Slope = f.Length > 7 ? float.Parse(f[7], CultureInfo.InvariantCulture) : 0f,
-                                Home = f.Length > 8 && f[8] == "1",
-                                Name = f.Length > 9 ? Uri.UnescapeDataString(f[9]) : ""
-                            });
+                            strips.Add(strip);
                         }
                     }
                 }
@@ -112,23 +108,115 @@ namespace TunnelBoringMod
             return strips;
         }
 
+        private static Strip Parse(string line)
+        {
+            var f = line.Split(' ');
+            if (f.Length < 7)
+            {
+                return null;
+            }
+
+            return new Strip
+            {
+                Id = int.Parse(f[0], CultureInfo.InvariantCulture),
+                X = float.Parse(f[1], CultureInfo.InvariantCulture),
+                Z = float.Parse(f[2], CultureInfo.InvariantCulture),
+                Heading = float.Parse(f[3], CultureInfo.InvariantCulture),
+                Length = float.Parse(f[4], CultureInfo.InvariantCulture),
+                Width = float.Parse(f[5], CultureInfo.InvariantCulture),
+                Base = float.Parse(f[6], CultureInfo.InvariantCulture),
+                Slope = f.Length > 7 ? float.Parse(f[7], CultureInfo.InvariantCulture) : 0f,
+                Home = f.Length > 8 && f[8] == "1",
+                Name = f.Length > 9 ? Uri.UnescapeDataString(f[9]) : ""
+            };
+        }
+
+        /// <summary>Every strip as a line of the runways file (also what a joined player is sent).</summary>
+        internal static string[] Lines()
+        {
+            var lines = new List<string>();
+            foreach (var s in All())
+            {
+                lines.Add(string.Join(" ", new[]
+                {
+                    s.Id.ToString(CultureInfo.InvariantCulture), s.X.ToString("0.##", CultureInfo.InvariantCulture), s.Z.ToString("0.##", CultureInfo.InvariantCulture),
+                    s.Heading.ToString("0.##", CultureInfo.InvariantCulture), s.Length.ToString("0.##", CultureInfo.InvariantCulture), s.Width.ToString("0.##", CultureInfo.InvariantCulture),
+                    s.Base.ToString("0.###", CultureInfo.InvariantCulture), s.Slope.ToString("0.#####", CultureInfo.InvariantCulture),
+                    s.Home ? "1" : "0", Uri.EscapeDataString(s.Name ?? "")
+                }));
+            }
+
+            return lines.ToArray();
+        }
+
+        /// <summary>The server's strips have arrived. One that is gone turns its plan back into a draft here too.</summary>
+        internal static void Mirror(string[] lines)
+        {
+            var before = new List<Strip>(mirrored);
+            mirrored.Clear();
+            foreach (var line in lines)
+            {
+                var strip = Parse(line);
+                if (strip != null)
+                {
+                    mirrored.Add(strip);
+                }
+            }
+
+            if (hasMirror)
+            {
+                foreach (var old in before)
+                {
+                    if (mirrored.FindIndex(s => s.Id == old.Id) < 0)
+                    {
+                        RunwayLayouts.StripGone(old.X, old.Z);
+                    }
+                }
+            }
+
+            hasMirror = true;
+            Tbm.Log.Out($"Runways from the server: {mirrored.Count}");
+        }
+
+        internal static void ClearMirror()
+        {
+            mirrored.Clear();
+            hasMirror = false;
+        }
+
+        /// <summary>A joined player's order, run on the server.</summary>
+        internal static string Ordered(List<string> words)
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || words.Count < 2 || words.Count > 16)
+            {
+                return "The server could not read that order.";
+            }
+
+            switch (words[1])
+            {
+                case "home":
+                case "name":
+                    return Beacon(words[1], words);
+                case "undo":
+                    return words.Count > 2 ? Undo(world, words[2]) : "Which runway?";
+                case "repair":
+                    return words.Count > 2 ? Repair(world, words[2]) : "Which runway?";
+                default:
+                    return "The server does not take that runway order.";
+            }
+        }
+
         private static void Save()
         {
+            if (Tbm.Joined)
+            {
+                return; // the server's file is the only one
+            }
+
             try
             {
-                var lines = new List<string>();
-                foreach (var s in All())
-                {
-                    lines.Add(string.Join(" ", new[]
-                    {
-                        s.Id.ToString(CultureInfo.InvariantCulture), s.X.ToString("0.##", CultureInfo.InvariantCulture), s.Z.ToString("0.##", CultureInfo.InvariantCulture),
-                        s.Heading.ToString("0.##", CultureInfo.InvariantCulture), s.Length.ToString("0.##", CultureInfo.InvariantCulture), s.Width.ToString("0.##", CultureInfo.InvariantCulture),
-                        s.Base.ToString("0.###", CultureInfo.InvariantCulture), s.Slope.ToString("0.#####", CultureInfo.InvariantCulture),
-                        s.Home ? "1" : "0", Uri.EscapeDataString(s.Name ?? "")
-                    }));
-                }
-
-                File.WriteAllLines(PathFor(), lines.ToArray());
+                File.WriteAllLines(PathFor(), Lines());
             }
             catch (Exception e)
             {
@@ -553,6 +641,11 @@ namespace TunnelBoringMod
         /// <summary>Asks the game to load the ground of both lanes of a strip (the first run of the 13:19 scan could read only 53 % and 25 % of them: only chunks near the player are loaded), and keeps them for two minutes.</summary>
         private static void Watch(Strip s)
         {
+            if (Tbm.Joined)
+            {
+                return; // the server decides what a joined game holds
+            }
+
             if (watchers.Count > 0)
             {
                 watchUntil = Time.time + 120f;
@@ -734,7 +827,14 @@ namespace TunnelBoringMod
                 return "No player.";
             }
 
-            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (Tbm.Joined && p.Count > 1 && (p[1] == "home" || p[1] == "name" || (p.Count > 2 && (p[1] == "undo" || p[1] == "repair"))))
+            {
+                return SharedNet.OrderStrip(p);
+            }
+
+            // the markers are drawn by this game alone, so a joined player turns them on without the host
+            var local = p.Count > 1 && (p[1].ToLowerInvariant() == "mark" || p[1].ToLowerInvariant() == "marks");
+            if (!local && !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
             {
                 return "The runway tool works on the host's world.";
             }
@@ -1303,6 +1403,11 @@ namespace TunnelBoringMod
         internal static string UndoStrip(int id)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (Tbm.Joined)
+            {
+                return SharedNet.OrderStrip(new List<string> { "runway", "undo", id.ToString() });
+            }
+
             return world == null ? "No world." : Undo(world, id.ToString());
         }
 
@@ -1310,6 +1415,11 @@ namespace TunnelBoringMod
         internal static string RepairStrip(int id)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (Tbm.Joined)
+            {
+                return SharedNet.OrderStrip(new List<string> { "runway", "repair", id.ToString() });
+            }
+
             return world == null ? "No world." : Repair(world, id.ToString());
         }
 

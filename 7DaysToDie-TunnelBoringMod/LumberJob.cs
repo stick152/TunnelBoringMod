@@ -162,7 +162,7 @@ namespace TunnelBoringMod
         {
             if (soundOn && Drone != null)
             {
-                Audio.Manager.StopSequence(Drone, Lumber.SawSound);   // a sequence sound: the game ends it with StopSequence, not Stop
+                SharedNet.Loop(Drone, Lumber.SawSound, false);   // a sequence sound: the game ends it with StopSequence, not Stop
             }
 
             soundOn = false;
@@ -652,7 +652,7 @@ namespace TunnelBoringMod
 
             if (chain)
             {
-                Audio.Manager.PlaySequence(Drone, Lumber.SawSound);   // local only (as the game plays a held chainsaw); Play/Stop leave the sequence state stale (an axe is quiet: no sound yet)
+                SharedNet.Loop(Drone, Lumber.SawSound, true);   // a sequence, as the game plays a held chainsaw: Play/Stop leave the sequence state stale
                 soundOn = true;
                 Tbm.Log.Out($"Lumber: drone {Drone.entityId} saw sequence live: {Audio.Manager.sequenceOnEntity.TryGetValue(Drone.entityId, out var sq) && sq.ContainsKey(Lumber.SawSound)}");
             }
@@ -678,7 +678,12 @@ namespace TunnelBoringMod
                     nextSwing += swingGap;
                 }
             }
-            else if (Time.time >= nextHeat && Time.time < cutEnd)
+            else if (Time.time < cutEnd)
+            {
+                SharedNet.Loop(Drone, Lumber.SawSound, true);
+            }
+
+            if (cutChain && Time.time >= nextHeat && Time.time < cutEnd)
             {
                 MakeNoise("chainsaw_fire_start");   // a long cut keeps the heat coming
                 nextHeat = Time.time + HeatEvery;

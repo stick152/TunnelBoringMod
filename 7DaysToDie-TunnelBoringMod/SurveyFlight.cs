@@ -99,6 +99,14 @@ namespace TunnelBoringMod
 
         /// <summary>The gyrocopter survey's cruise: one altitude above sea level for the whole trip, this high ground plus the drone altitude setting. Kept after the flight for the rings still up.</summary>
         public static float CruiseFloor { get; private set; }
+        /// <summary>The highest cruise (metres above sea level). The gyrocopter's rotor lift fades out from 260 (vehicles.xml), so a path planned above that flew under its own rings.</summary>
+        internal const float Ceiling = 250f;
+
+        private static float Capped(float floor)
+        {
+            return Mathf.Min(floor, Ceiling - DroneLane.Clearance);
+        }
+
         private static float nextLevel;
         private const float Unseen = 20f; // trees not loaded yet: at least this far over the bare ground, so they seldom raise the cruise
 
@@ -135,6 +143,7 @@ namespace TunnelBoringMod
 
         private static void Raise(float top, string why)
         {
+            top = Capped(top);
             if (top > CruiseFloor + 0.5f)
             {
                 Tbm.Log.Out($"Survey cruise raised {top - CruiseFloor:0} m ({why}), to {top + DroneLane.Clearance:0} m above sea level");
@@ -204,7 +213,7 @@ namespace TunnelBoringMod
                 base_ = who.AttachedToEntity.position;
                 along = 0;
                 var world = GameManager.Instance.World;
-                CruiseFloor = Mathf.Max(TopAlongPath(world, first, Survey.PathLength), Mathf.Max(TopOnLeg(world, from.x, from.z, sx, sz), TopOnLeg(world, ex, ez, from.x, from.z)));
+                CruiseFloor = Capped(Mathf.Max(TopAlongPath(world, first, Survey.PathLength), Mathf.Max(TopOnLeg(world, from.x, from.z, sx, sz), TopOnLeg(world, ex, ez, from.x, from.z))));
                 nextLevel = 0f;
                 Tbm.Log.Out($"Survey cruise: {CruiseFloor + DroneLane.Clearance:0} m above sea level (highest ground {CruiseFloor:0} plus {DroneLane.Clearance:0})");
                 waiting = 0f;

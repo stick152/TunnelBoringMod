@@ -716,8 +716,7 @@ namespace TunnelBoringMod
         {
             var best = Vector3i.zero;
             var bestD = float.MaxValue;
-            var spots = new List<Vector2i>(Runway.MarkedColumns());
-            spots.AddRange(RunwaySite.MarkedColumns());
+            var spots = SharedNet.MarkedColumns();
             foreach (var m in spots)
             {
                 if ((m.x - centre.x) * (m.x - centre.x) + (m.y - centre.z) * (m.y - centre.z) > radius * radius)
@@ -789,8 +788,7 @@ namespace TunnelBoringMod
         /// <summary>Whether a spot is by one marked as an obstruction (a runway or site): nothing is planted there.</summary>
         public static bool IsMarked(Vector3i pos)
         {
-            var spots = new List<Vector2i>(Runway.MarkedColumns());
-            spots.AddRange(RunwaySite.MarkedColumns());
+            var spots = SharedNet.MarkedColumns();
             foreach (var m in spots)
             {
                 if (Mathf.Abs(m.x - pos.x) <= 2 && Mathf.Abs(m.y - pos.z) <= 2)
