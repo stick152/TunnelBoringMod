@@ -1207,7 +1207,7 @@ namespace TunnelBoringMod
                     float nat;
                     if (!c.OnStrip && c.Dist <= RunwayMath.Margin + 2f && natural.TryGetValue(Key(c.X, c.Z), out nat))
                     {
-                        delta = Mathf.Max(delta, Mathf.Abs(baseLevel + slope * c.Edge - nat));
+                        delta = Mathf.Max(delta, Mathf.Abs(RunwayMath.OnGrid(baseLevel + slope * c.Edge, slope) - nat));
                     }
                 }
 
@@ -1267,7 +1267,7 @@ namespace TunnelBoringMod
                     }
 
                     var nat = natural[key];
-                    var target = RunwayMath.FalloffSurface(nat, baseLevel + slope * c.Edge, c.Dist, fall);
+                    var target = RunwayMath.FalloffSurface(nat, RunwayMath.OnGrid(baseLevel + slope * c.Edge, slope), c.Dist, fall);
                     int tcell;
                     sbyte topDensity, overDensity;
                     RunwayMath.Densities(target, out tcell, out topDensity, out overDensity);
@@ -1347,7 +1347,7 @@ namespace TunnelBoringMod
                 // the paving's top two cells carry the exact height (a smooth grade, not block steps)
                 int paveCell;
                 sbyte paveDensity, airDensity;
-                RunwayMath.Densities(baseLevel + slope * c.Along, out paveCell, out paveDensity, out airDensity);
+                RunwayMath.Densities(RunwayMath.OnGrid(baseLevel + slope * c.Along, slope), out paveCell, out paveDensity, out airDensity);
                 changes[new Vector3i(c.X, here, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here, c.Z), asphalt, paveDensity);
                 // the cell under it is paving too: where the surface sits low in the top cell, the mesh takes its texture from the cell below, and that was dirt (it showed as grass)
                 changes[new Vector3i(c.X, here - 1, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here - 1, c.Z), asphalt, MarchingCubes.DensityTerrain);
@@ -1386,12 +1386,10 @@ namespace TunnelBoringMod
             return "Runway #" + id + " built: " + length.ToString("0") + " x " + width.ToString("0") + " m, paved from y " + level + " rising " + (slope * 100f).ToString("0.0") + " % along it (" + (RunwayMath.LevelAt(baseLevel, slope, length) - level) + " blocks over its length). " + filled + " blocks filled, " + cut + " cut, " + cleared + " cleared (trees and the like). tbm runway undo puts the ground back.";
         }
 
-        /// <summary>The ground's own height in a column as <see cref="RunwayMath.Densities"/> takes it (the surface parameter): the top terrain cell plus how far into it the surface reaches, from the density of that cell (the generator stores -128 times the fraction), less a half so that writing it back reproduces the same densities.</summary>
+        /// <summary>The ground's own height in a column as <see cref="RunwayMath.Densities"/> takes it (the surface parameter): the top terrain cell plus how far into it the surface reaches, from the densities of that cell and the one over it, so that writing it back reproduces the same surface.</summary>
         internal static float NaturalHeight(World world, int x, int z, int surfaceCell)
         {
-            var d = world.GetDensity(x, surfaceCell, z);
-            var f = Mathf.Clamp01(-d / 128f);
-            return surfaceCell + f - 0.5f;
+            return RunwayMath.SurfaceFrom(surfaceCell, world.GetDensity(x, surfaceCell, z), world.GetDensity(x, surfaceCell + 1, z));
         }
 
         private static long Key(int x, int z)

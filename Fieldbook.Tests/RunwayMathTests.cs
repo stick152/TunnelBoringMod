@@ -129,16 +129,44 @@ namespace Fieldbook.Tests
         public void TheDensitiesPutTheSurfaceAtAFractionalHeight()
         {
             int cell; sbyte pave, air;
-            RunwayMath.Densities(60f, out cell, out pave, out air);        // a whole level: half way up the cell
+            RunwayMath.Densities(60f, out cell, out pave, out air);        // a whole level: on the block face, as under a placed block
             Assert.Equal(60, cell);
-            Assert.Equal(-64, pave);
-            Assert.Equal(64, air);
+            Assert.Equal(-128, pave);
+            Assert.Equal(127, air);
             RunwayMath.Densities(60.4f, out cell, out pave, out air);      // 60.9: nearly full cell
             Assert.Equal(60, cell);
             Assert.True(pave < -100 && air < 20);
             RunwayMath.Densities(60.6f, out cell, out pave, out air);      // 61.1: into the next cell, which is nearly empty
             Assert.Equal(61, cell);
             Assert.True(pave > -20 && air > 100);
+        }
+
+        [Fact]
+        public void ThePavingSitsOnTheBlockGridWithShortRamps()
+        {
+            Assert.Equal(60f, RunwayMath.OnGrid(60.3f, 0f));          // flat: a whole block
+            Assert.Equal(61f, RunwayMath.OnGrid(60.7f, 0f));
+            Assert.Equal(60f, RunwayMath.OnGrid(60.3f, 0.015f));      // gentle grade: flat between the steps
+            Assert.Equal(60.5f, RunwayMath.OnGrid(60.5f, -0.015f), 3);
+            Assert.Equal(60.3f, RunwayMath.OnGrid(60.3f, 0.1f), 3);   // too steep for a flat: as designed
+            var last = 60f;
+            for (var along = 0f; along < 200f; along += 1f)
+            {
+                var h = RunwayMath.OnGrid(60f + 0.015f * along, 0.015f);
+                Assert.InRange(h - last, 0f, 1f / RunwayMath.RampLength + 0.001f);
+                last = h;
+            }
+        }
+
+        [Fact]
+        public void TheSurfaceReadBackFromTheDensitiesIsTheOneWritten()
+        {
+            foreach (var want in new[] { 60f, 60.2f, 60.45f, 60.55f, 60.8f })
+            {
+                int cell; sbyte pave, air;
+                RunwayMath.Densities(want, out cell, out pave, out air);
+                Assert.InRange(RunwayMath.SurfaceFrom(cell, pave, air), want - 0.02f, want + 0.02f);
+            }
         }
 
         [Fact]

@@ -164,7 +164,27 @@ namespace TunnelBoringMod
         /// <summary>The top cell of the paving at this distance along the strip.</summary>
         public static int LevelAt(float baseLevel, float slope, float along)
         {
-            return (int)Math.Floor(baseLevel + slope * along + 0.5f);
+            return (int)Math.Floor(OnGrid(baseLevel + slope * along, slope) + 0.5f);
+        }
+
+        /// <summary>How long the paving takes to climb one block where the grade is gentler than one block over this many metres.</summary>
+        public const float RampLength = 16f;
+
+        /// <summary>
+        /// The paving's height for a design height on a grade of <paramref name="slope"/>: on the block grid (a whole number is a block face, where a building block sits flush),
+        /// with each change of one block spread over <see cref="RampLength"/> metres. A grade steeper than that has no room for a flat and is left as designed.
+        /// </summary>
+        public static float OnGrid(float height, float slope)
+        {
+            var n = (float)Math.Floor(height);
+            var f = height - n;
+            var half = Math.Min(0.5f, RampLength * Math.Abs(slope) / 2f);
+            if (half <= 0f)
+            {
+                return f < 0.5f ? n : n + 1f;
+            }
+
+            return n + Math.Max(0f, Math.Min(1f, (f - 0.5f) / (2f * half) + 0.5f));
         }
 
         /// <summary>
@@ -176,8 +196,28 @@ namespace TunnelBoringMod
             var h = surface + 0.5f;
             cell = (int)Math.Floor(h);
             var f = h - cell;
+            if (Math.Abs(f - 0.5f) < 0.001f)
+            {
+                // on the grid: the full values the game gives the ground under a placed block, so putting one down moves nothing
+                paveDensity = sbyte.MinValue;
+                airDensity = sbyte.MaxValue;
+                return;
+            }
+
             paveDensity = (sbyte)Math.Max(-128, Math.Min(-1, Math.Round(-128f * f)));
             airDensity = (sbyte)Math.Max(1, Math.Min(127, Math.Round(127f * (1f - f))));
+        }
+
+        /// <summary>The surface height (as <see cref="Densities"/> takes it) in a cell of density <paramref name="top"/> (below zero) under one of density <paramref name="over"/> (above zero): where the mesher puts it between the two.</summary>
+        public static float SurfaceFrom(int cell, sbyte top, sbyte over)
+        {
+            if (top >= 0)
+            {
+                return cell - 0.5f;
+            }
+
+            var above = over > 0 ? over : 127f * (1f + top / 128f);
+            return cell - 0.5f + -top / (above - top);
         }
 
         /// <summary>What one column of the strip needs, for a surface at <paramref name="surface"/> (the top terrain cell), a level <paramref name="level"/> and the highest block of anything <paramref name="top"/>.</summary>

@@ -72,6 +72,11 @@ namespace TunnelBoringMod
                 return false;
             }
 
+            if (!HeightOk(world, ws, c, here))
+            {
+                return false;
+            }
+
             for (var y = here + 1; y <= here + RunwayMath.MaxCut + 2; y++)
             {
                 var over = world.GetBlock(c.X, y, c.Z);
@@ -103,7 +108,22 @@ namespace TunnelBoringMod
             }
 
             var here = HereOf(ws, c);
-            return world.GetBlock(c.X, here, c.Z).type == asphaltType && world.GetBlock(c.X, here - 1, c.Z).type == asphaltType;
+            return world.GetBlock(c.X, here, c.Z).type == asphaltType && world.GetBlock(c.X, here - 1, c.Z).type == asphaltType && HeightOk(world, ws, c, here);
+        }
+
+        /// <summary>True when the column's densities put the surface at the paving's height. Terrain blocks in the right cells are not enough: untouched ground has them too, up to half a block high or low.</summary>
+        private static bool HeightOk(World world, Worksite ws, RunwayMath.Column c, int here)
+        {
+            int cell;
+            sbyte pave, air;
+            RunwayMath.Densities(ws.PaveAt(c.Along), out cell, out pave, out air);
+            if (world.GetDensity(c.X, here - 1, c.Z) >= 0 || Math.Abs(world.GetDensity(c.X, here, c.Z) - pave) > 2)
+            {
+                return false;
+            }
+
+            // a guard rail in the cell over the paving keeps its own density
+            return !world.GetBlock(c.X, here + 1, c.Z).isair || Math.Abs(world.GetDensity(c.X, here + 1, c.Z) - air) <= 2;
         }
 
         /// <summary>The first thing standing in a column over the ground that is not terrain, a tree or a plant: something somebody built or placed (a building, a pole, a crate, a workbench).</summary>
@@ -485,6 +505,11 @@ namespace TunnelBoringMod
                 {
                     changes[new Vector3i(c.X, here, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here, c.Z), block, paveDensity);
                     changes[new Vector3i(c.X, here - 1, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here - 1, c.Z), block, MarchingCubes.DensityTerrain);
+                    if (world.GetBlock(c.X, here + 1, c.Z).isair)
+                    {
+                        changes[new Vector3i(c.X, here + 1, c.Z)] = new BlockChangeInfo(new Vector3i(c.X, here + 1, c.Z), BlockValue.Air, airDensity);
+                    }
+
                     continue;
                 }
 

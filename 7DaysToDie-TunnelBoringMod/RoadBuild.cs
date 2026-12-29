@@ -302,6 +302,14 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The design height at a chainage, between the two stations either side of it.</summary>
+        /// <summary>The height the road is paved at: the design height put on the block grid (<see cref="RunwayMath.OnGrid"/>) by the grade round this point.</summary>
+        internal static float PavingAt(double[] design, double step, double chainage)
+        {
+            const double half = RunwayMath.RampLength / 2;
+            var grade = (HeightAt(design, step, chainage + half) - HeightAt(design, step, Math.Max(0, chainage - half))) / (half + Math.Min(half, chainage));
+            return RunwayMath.OnGrid((float)HeightAt(design, step, chainage), (float)grade);
+        }
+
         internal static double HeightAt(double[] design, double step, double chainage)
         {
             var pos = Math.Max(0, Math.Min(design.Length - 1, chainage / step));
@@ -456,10 +464,7 @@ namespace TunnelBoringMod
                 }
 
                 var top = tops[key];
-                var pos = Math.Max(0, Math.Min(design.Length - 1, c.Chainage / stationStep));
-                var lo = (int)Math.Floor(pos);
-                var hi = Math.Min(design.Length - 1, lo + 1);
-                var dz = (float)(design[lo] + (design[hi] - design[lo]) * (pos - lo));
+                var dz = PavingAt(design, stationStep, c.Chainage);
                 var onRoad = c.Offset <= halfWidth;
                 if (onRoad && haveRoads && RoadLayer.IsRoad(c.X, c.Z) && Math.Abs(dz - natural[key]) <= KeepWithin)
                 {

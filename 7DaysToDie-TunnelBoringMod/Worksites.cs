@@ -86,7 +86,7 @@ namespace TunnelBoringMod
         /// <summary>The paving's height at a distance along the strip (a runway) or the road (chainage).</summary>
         public float PaveAt(float along)
         {
-            return Road ? (float)RoadBuild.HeightAt(RoadDesign, RoadStep, along) : DesignBase + DesignSlope * along;
+            return Road ? RoadBuild.PavingAt(RoadDesign, RoadStep, along) : RunwayMath.OnGrid(DesignBase + DesignSlope * along, DesignSlope);
         }
         public readonly HashSet<long> Left = new HashSet<long>();   // shoulder columns the drones may not touch (a trader area or a land claim): counted as done
     }
