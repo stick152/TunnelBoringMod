@@ -23,6 +23,7 @@ Remote: https://github.com/stick152/TunnelBoringMod (private), branch `main`. Co
 ## Working rules (the user's)
 - **Commit and push only when the user asks.** End commit messages with `Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`. Local edits are fine; anything outward-facing needs a request.
 - **Do the math, don't guess.** Verify from the decompiled game code or the logs and say what was verified and what was not. Report failures and untested work plainly.
+- **Patch notes:** add each change a player would notice to `Documentation/Releases/Unreleased.md`; `Documentation/Releases/README.md` says how to make a release.
 - The user play-tests each slice and reports; do not call something confirmed until they have.
 - Use they/them for people. Keep replies short and plain: what was done, what to check, what is untested.
 - Line endings: the working tree is mostly LF here but git normalises to CRLF; do not reformat whole files.

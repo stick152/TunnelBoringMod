@@ -4,6 +4,6 @@
 	<DisplayName value="Tunnel Boring Machine"/>
 	<Description value="A tunnel boring machine: queue up directions and let it dig."/>
 	<Author value="edwar"/>
-	<Version value="0.2.2" compat="3.4"/>
+	<Version value="0.3.0" compat="3.4"/>
 	<SkipWithAntiCheat value="true"/>
 </xml>

@@ -5,7 +5,8 @@
 .DESCRIPTION
   The same zip is for players and for a dedicated server: unzip it into the Mods folder of each. Built from the repo (not from the
   deployed copies), so nothing left over in a Mods folder gets in; no .pdb files. Does not deploy, so it can run while the game is open.
-  The version is TunnelBoringMod's <Version> in ModInfo.xml.
+  The version is TunnelBoringMod's <Version> in ModInfo.xml. The patch notes (Documentation\Releases) go into the zip as
+  TunnelBoringMod-PatchNotes.md; there must be a file for that version.
 #>
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -31,6 +32,11 @@ foreach ($m in $mods.GetEnumerator()) {
 }
 
 $version = ([xml](Get-Content (Join-Path $stage 'TunnelBoringMod\ModInfo.xml'))).xml.Version.value
+$releases = Join-Path $repo 'Documentation\Releases'
+if (-not (Test-Path (Join-Path $releases "$version.md"))) { throw "No patch notes: Documentation\Releases\$version.md" }
+$notes = Get-ChildItem $releases -Filter '*.md' | Where-Object BaseName -Match '^\d+\.\d+\.\d+$' |
+    Sort-Object { [version]$_.BaseName } -Descending | ForEach-Object { Get-Content -Raw $_.FullName }
+Set-Content (Join-Path $stage 'TunnelBoringMod-PatchNotes.md') ($notes -join "`n")
 $zip = Join-Path $dist "TunnelBoringMod-$version.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
