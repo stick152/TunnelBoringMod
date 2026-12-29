@@ -1,4 +1,5 @@
 using HarmonyLib;
+using UnityEngine;
 
 namespace TunnelBoringMod
 {
@@ -44,6 +45,37 @@ namespace TunnelBoringMod
             var max = pusher.Field("rpmMax").GetValue<float>();
             var rpm = pusher.Field("rpm").GetValue<float>();
             pusher.Field("rpm").SetValue(System.Math.Min(max * 0.6f, rpm + 0.1f));
+        }
+    }
+
+    /// <summary>
+    /// Game bug: a joined game smooths a falling tree or block toward <see cref="Entity.targetPos"/>, which spawning never sets. Until the server's first movement
+    /// update it is (0,0,0), the map centre: they appeared off to that side and flew back. The spawn position is the first target.
+    /// </summary>
+    [HarmonyPatch(typeof(Entity), nameof(Entity.InitLocation))]
+    internal static class FallingSpawnTargetPatch
+    {
+        private static void Postfix(Entity __instance, Vector3 _pos, Vector3 _rot)
+        {
+            if (__instance.isEntityRemote && (__instance is EntityFallingTree || __instance is EntityFallingBlock || __instance is EntityFallingBlocks))
+            {
+                __instance.targetPos = _pos;
+                __instance.targetQRot = Quaternion.Euler(_rot);
+            }
+        }
+    }
+
+    /// <summary>A falling tree takes its exact place and turn from the standing tree's model, after it has spawned: the target follows it there.</summary>
+    [HarmonyPatch(typeof(EntityFallingTree), "CreateMesh")]
+    internal static class FallingTreeMeshTargetPatch
+    {
+        private static void Postfix(EntityFallingTree __instance)
+        {
+            if (__instance.isEntityRemote)
+            {
+                __instance.targetPos = __instance.position;
+                __instance.targetQRot = __instance.transform.rotation;
+            }
         }
     }
 }
