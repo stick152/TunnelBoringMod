@@ -11,6 +11,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ConsoleHelp.cs" Link="ConsoleHelp.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoundPortal.cs" Link="RoundPortal.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\TieInMath.cs" Link="TieInMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\MeshPieces.cs" Link="MeshPieces.cs" />
         <Compile Include="..\FieldbookCore\Palette.cs" Link="Palette.cs" />
         <Compile Include="..\FieldbookCore\Led.cs" Link="Led.cs" />
         <Compile Include="..\FieldbookCore\RowFit.cs" Link="RowFit.cs" />

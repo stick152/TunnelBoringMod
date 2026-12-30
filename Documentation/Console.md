@@ -349,7 +349,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
 | `tbm digger excavator\|backhoe\|off` | [test] Trial: the nearest vehicle wears a digger model. |
-| `tbm digger sit\|parts\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts, move the seat or model. |
+| `tbm digger sit\|parts\|pieces\|turn <box> <axis>\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts or mesh pieces, move the seat or model. |
 | `tbm digger hand l\|r <x y z>\|smoke <x y z>\|wheels <w f r>\|susp <t s d>\|physics` | [test] Trial: tune the hands, smoke, wheels and springs; physics lists them. |
 | `tbm fleetspike [status]` | [test] Drone fleet trial status. |
 | `tbm fleetspike spawn [n]\|goto [metres]\|stop` | [test] Spawn drones, send them, stop. |

@@ -375,7 +375,7 @@ namespace TunnelBoringMod
                     T("tbm stake height <m>|level <y or here or off>|state <0..3>", "Box settings."),
                     T("tbm stake clear|stats", "Remove boxes, or frame time."),
                     T("tbm digger excavator|backhoe|off", "Trial: the nearest vehicle wears a digger model."),
-                    T("tbm digger sit|parts|seat <x y z>|model <x y z> [turn]", "Trial: sit in it, list the model's parts, move the seat or model."),
+                    T("tbm digger sit|parts|pieces|turn <box> <axis>|seat <x y z>|model <x y z> [turn]", "Trial: sit in it, list the model's parts or mesh pieces, move the seat or model."),
                     T("tbm digger hand l|r <x y z>|smoke <x y z>|wheels <w f r>|susp <t s d>|physics", "Trial: tune the hands, smoke, wheels and springs; physics lists them."),
                     T("tbm fleetspike [status]", "Drone fleet trial status."),
                     T("tbm fleetspike spawn [n]|goto [metres]|stop", "Spawn drones, send them, stop."),

@@ -22,6 +22,9 @@ namespace TunnelBoringMod
             public float ModelUp;          // raises the model so it stands on the ground
             public float HalfTrack, FrontAxle, RearAxle, Travel, Spring, Damper, CentreUp;
             public float Speed, Back, Turbo;
+            public Vector3[] Wheels;       // a point inside each tyre, where the model has wheels to spin
+            public Bounds? Swivel;         // the seat's pieces, where the model has it facing the wrong way
+            public float SwivelAxis;       // how far forward its pedestal stands
         }
 
         private static readonly Machine Excavator = new Machine
@@ -42,6 +45,9 @@ namespace TunnelBoringMod
             Stack = new Vector3(0.4f, 2.6f, 0.45f), Engine = new Vector3(0f, 2.1f, 1.5f),
             HalfTrack = 1.2f, FrontAxle = 1.6f, RearAxle = -1.3f, Travel = 0.3f, Spring = 30000f, Damper = 4000f, CentreUp = -0.1f,
             Speed = 8f, Back = 5f, Turbo = 11f,
+            Wheels = new[] { new Vector3(-1.1f, 0.65f, -0.77f), new Vector3(1.1f, 0.65f, -0.77f), new Vector3(-0.74f, 0.52f, 1.17f), new Vector3(0.74f, 0.52f, 1.17f) },
+            // pedestal, cushion, back and headrest (not the steering wheel), turned from the digging position to the driving one
+            Swivel = new Bounds(new Vector3(0f, 1.5f, -0.69f), new Vector3(0.5f, 1f, 0.62f)), SwivelAxis = -0.755f,
         };
 
         private static EntityVehicle target;
@@ -75,6 +81,18 @@ namespace TunnelBoringMod
                     player.StartAttachToEntity(target, 0);
                     return "Seated.";
                 case "parts": return Parts();
+                case "pieces": return Pieces();
+                case "turn":
+                    var box = new float[7];
+                    for (var i = 0; i < 7; i++)
+                    {
+                        if (p.Count != 9 || !Num(p[i + 2], out box[i])) return "tbm digger turn <x y z> <x y z> <axis forward>";
+                    }
+
+                    if (target == null) return "Put a model on a vehicle first.";
+                    var limit = new Bounds();
+                    limit.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
+                    return DiggerWheels.Turn(model, target.transform, limit, box[6]);
                 case "physics": return Physics();
                 case "hand":
                 case "smoke":
@@ -105,7 +123,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|backhoe|off|sit|parts|physics|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|backhoe|off|sit|parts|pieces|turn|physics|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -412,6 +430,8 @@ namespace TunnelBoringMod
             model.SetParent(vehicle.transform, false);
             model.localPosition = new Vector3(0f, machine.ModelUp, 0f);
             model.localRotation = Quaternion.Euler(0f, 90f, 0f);   // both block models lie across the vehicle as built
+            if (machine.Wheels != null) DiggerWheels.Split(model, vehicle.transform, machine.Wheels);
+            if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             Running(machine);
             smoke = Move("Particles/p_on", machine.Stack, true);
             Move("Particles/p_damaged", machine.Engine, false);
@@ -452,6 +472,65 @@ namespace TunnelBoringMod
 
             Walk(model, 0, s);
             Tbm.Log.Out(s.ToString());
+            return "Listed in the log.";
+        }
+
+        /// <summary>Each mesh's separate shells, to the log. The meshes are not readable, so the geometry is copied back from the graphics card.</summary>
+        private static string Pieces()
+        {
+            if (model == null) return "Put a model on a vehicle first.";
+            foreach (var r in model.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = r.sharedMesh;
+                try
+                {
+                    var positions = MeshCopy.Positions(mesh);
+                    var found = MeshPieces.Find(positions, MeshCopy.Triangles(mesh), 0.001f);
+                    var s = new StringBuilder($"Digger spike pieces: {r.name}, {mesh.vertexCount} vertices, {mesh.subMeshCount} submeshes, {found.Count} pieces");
+                    var small = 0;
+                    for (var i = 0; i < found.Count; i++)
+                    {
+                        var piece = found[i];
+                        if (piece.Triangles < 50) small++;
+                        if (i >= 60) continue;
+                        // the extents as the vehicle sees them (right, up, forward)
+                        var lo = Vector3.one * float.MaxValue;
+                        var hi = -lo;
+                        for (var c = 0; c < 8; c++)
+                        {
+                            var corner = new Vector3((c & 1) == 0 ? piece.Lo[0] : piece.Hi[0], (c & 2) == 0 ? piece.Lo[1] : piece.Hi[1], (c & 4) == 0 ? piece.Lo[2] : piece.Hi[2]);
+                            var at = target.transform.InverseTransformPoint(r.transform.TransformPoint(corner));
+                            lo = Vector3.Min(lo, at);
+                            hi = Vector3.Max(hi, at);
+                        }
+
+                        s.Append($"\n  {i + 1}: {piece.Triangles} triangles, from ({lo.x:0.00}, {lo.y:0.00}, {lo.z:0.00}) to ({hi.x:0.00}, {hi.y:0.00}, {hi.z:0.00})");
+                    }
+
+                    s.Append($"\n  {small} of the {found.Count} pieces have under 50 triangles");
+                    Tbm.Log.Out(s.ToString());
+                    var obj = new StringBuilder();
+                    for (var v = 0; v < positions.Length; v += 3)
+                    {
+                        var at = DiggerWheels.Rest(model, r, new Vector3(positions[v], positions[v + 1], positions[v + 2]));
+                        obj.Append(string.Format(CultureInfo.InvariantCulture, "v {0:0.####} {1:0.####} {2:0.####}\n", at.x, at.y, at.z));
+                    }
+
+                    for (var i = 0; i < found.Count; i++)
+                    {
+                        obj.Append("g ").Append(i + 1).Append('\n');
+                        var c = found[i].Corners;
+                        for (var t = 0; t < c.Count; t += 3) obj.Append("f ").Append(c[t] + 1).Append(' ').Append(c[t + 1] + 1).Append(' ').Append(c[t + 2] + 1).Append('\n');
+                    }
+
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"tbm-pieces-{r.sharedMesh.name.Replace(' ', '_')}-{r.name}.obj"), obj.ToString());
+                }
+                catch (System.Exception e)
+                {
+                    Tbm.Log.Out($"Digger spike pieces: {r.name} could not be copied: {e}");
+                }
+            }
+
             return "Listed in the log.";
         }
 
