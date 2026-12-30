@@ -128,17 +128,17 @@ namespace TunnelBoringMod
             return new Point(about.Z + z * Math.Cos(a) - y * Math.Sin(a), about.Y + z * Math.Sin(a) + y * Math.Cos(a));
         }
 
-        private static bool Side(Point a, Point b, Point p) => (b.Z - a.Z) * (p.Y - a.Y) - (b.Y - a.Y) * (p.Z - a.Z) > 0;
+        internal static bool Side(Point a, Point b, Point p) => (b.Z - a.Z) * (p.Y - a.Y) - (b.Y - a.Y) * (p.Z - a.Z) > 0;
 
         /// <summary>How far the line from a to b has turned since it ran from a0 to b0.</summary>
-        private static double Change(Point a0, Point b0, Point a, Point b)
+        internal static double Change(Point a0, Point b0, Point a, Point b)
         {
             var d = (Math.Atan2(b.Y - a.Y, b.Z - a.Z) - Math.Atan2(b0.Y - a0.Y, b0.Z - a0.Z)) * 180 / Math.PI;
             return d - 360 * Math.Floor((d + 180) / 360);
         }
 
         /// <summary>Where two links meet, on the same side of the line between their other ends as they were modelled.</summary>
-        private static bool Meet(Point a, double fromA, Point b, double fromB, bool side, out Point p)
+        internal static bool Meet(Point a, double fromA, Point b, double fromB, bool side, out Point p)
         {
             p = default;
             var apart = Distance(a, b);

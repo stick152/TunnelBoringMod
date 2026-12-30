@@ -85,7 +85,7 @@ namespace TunnelBoringMod
             var positions = MeshCopy.Positions(mesh);
             var pieces = MeshPieces.Find(positions, MeshCopy.Triangles(mesh), 0.001f);
 
-            var boxes = pieces.Select(piece => RestBox(model, filter, piece)).ToList();
+            var boxes = pieces.Select(piece => RestBox(model, filter, positions, piece)).ToList();
 
             var taken = new HashSet<int>();
             for (var w = 0; w < seeds.Length; w++)
@@ -150,15 +150,17 @@ namespace TunnelBoringMod
             return model.localPosition + model.localRotation * model.InverseTransformPoint(filter.transform.TransformPoint(point));
         }
 
-        private static Bounds RestBox(Transform model, MeshFilter filter, MeshPieces.Piece piece)
+        private static Bounds RestBox(Transform model, MeshFilter filter, float[] positions, MeshPieces.Piece piece)
         {
+            // from the points themselves: a box round the piece's own box swells once the model is tipped
             var box = new Bounds();
-            for (var c = 0; c < 8; c++)
+            var first = true;
+            foreach (var v in piece.Corners)
             {
-                var corner = new Vector3((c & 1) == 0 ? piece.Lo[0] : piece.Hi[0], (c & 2) == 0 ? piece.Lo[1] : piece.Hi[1], (c & 4) == 0 ? piece.Lo[2] : piece.Hi[2]);
-                var at = Rest(model, filter, corner);
-                if (c == 0) box = new Bounds(at, Vector3.zero);
+                var at = Rest(model, filter, new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]));
+                if (first) box = new Bounds(at, Vector3.zero);
                 else box.Encapsulate(at);
+                first = false;
             }
 
             return box;
@@ -173,8 +175,25 @@ namespace TunnelBoringMod
             var spinner = model.GetComponent<DiggerWheels>();
             if (spinner == null) return "This model has no parts to turn.";
             var counts = spinner.Lift(model, Within(limit), new Vector3(0f, limit.center.y, axis), "turned",
-                (part, filter) => part.localRotation = Quaternion.AngleAxis(180f, filter.transform.InverseTransformDirection(vehicle.up)));
+                (part, filter) =>
+                {
+                    var about = Quaternion.AngleAxis(180f, filter.transform.InverseTransformDirection(vehicle.up));
+                    part.localRotation = about;
+                    spinner.seat.Add(new KeyValuePair<Transform, Quaternion>(part, about));
+                });
             return "Turned: " + counts + " pieces.";
+        }
+
+        // the turned seat's parts, and their turn
+        private readonly List<KeyValuePair<Transform, Quaternion>> seat = new List<KeyValuePair<Transform, Quaternion>>();
+
+        /// <summary>Swings the turned seat back the way the model has it, to the rear arm, or forward again.</summary>
+        internal void SeatFacesRear(bool rear)
+        {
+            foreach (var part in seat)
+            {
+                if (part.Key != null) part.Key.localRotation = rear ? Quaternion.identity : part.Value;
+            }
         }
 
         /// <summary>
@@ -207,7 +226,7 @@ namespace TunnelBoringMod
             var counts = new List<string>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.name.StartsWith("wheel") || filter.name.StartsWith("tbm") || filter.name == "turned" || filter.name == "helm" || filter.name == "loader") continue;
+                if (filter.name.StartsWith("wheel") || filter.name.StartsWith("tbm") || filter.name == "turned" || filter.name == "helm" || filter.name == "loader" || filter.name == "rear") continue;
                 var renderer = filter.GetComponent<MeshRenderer>();
                 var mesh = filter.sharedMesh;
                 if (renderer == null || mesh.subMeshCount != 1) continue;
@@ -215,9 +234,10 @@ namespace TunnelBoringMod
                 var taken = new List<int>();
                 var rest = new List<int>();
                 var count = 0;
-                foreach (var piece in MeshPieces.Find(MeshCopy.Positions(mesh), MeshCopy.Triangles(mesh), 0.001f))
+                var positions = MeshCopy.Positions(mesh);
+                foreach (var piece in MeshPieces.Find(positions, MeshCopy.Triangles(mesh), 0.001f))
                 {
-                    var inside = chosen(RestBox(model, filter, piece));
+                    var inside = chosen(RestBox(model, filter, positions, piece));
                     (inside ? taken : rest).AddRange(piece.Corners);
                     if (inside) count++;
                 }

@@ -105,8 +105,8 @@ namespace TunnelBoringMod
             var body = model.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.name == "helm");
             if (body != null)
             {
-                Rod("tbmLeverRod", body, 0f, 0.25f, 0.018f, null);
-                Rod("tbmLeverKnob", body, 0.23f, 0.30f, 0.033f, Rubber());
+                Rod(lever, "tbmLeverRod", body, 0f, 0.25f, 0.018f, null);
+                Rod(lever, "tbmLeverKnob", body, 0.23f, 0.30f, 0.033f, black != null ? black : Rubber());
             }
 
             Grip = new GameObject("tbmDiggerGrip").transform;
@@ -119,6 +119,13 @@ namespace TunnelBoringMod
             reach.SetParent(vehicle, false);
             reach.SetPositionAndRotation(onWheel.position, onWheel.rotation);
             return reach;
+        }
+
+        /// <summary>A lever of our own on <paramref name="on"/>: a rod in the model's paint with a black knob at the top.</summary>
+        internal void Lever(Transform on, MeshFilter paint, float height, float rod, float knob)
+        {
+            Rod(on, "tbmLeverRod", paint, 0f, height - knob, rod, null);
+            Rod(on, "tbmLeverKnob", paint, height - knob, height + knob, knob, black != null ? black : Rubber());
         }
 
         /// <summary>A dull black, for the knob: the model's own shader takes no tint.</summary>
@@ -135,7 +142,7 @@ namespace TunnelBoringMod
         /// A bar with eight sides standing on the lever's foot, painted all over with one point of a part's picture, or in
         /// <paramref name="own"/> material.
         /// </summary>
-        private void Rod(string name, MeshFilter paint, float from, float to, float radius, Material own)
+        private void Rod(Transform on, string name, MeshFilter paint, float from, float to, float radius, Material own)
         {
             var uv = paint.sharedMesh.uv.Length > 0 ? paint.sharedMesh.uv[0] : Vector2.zero;
             var vertices = new List<Vector3>();
@@ -171,7 +178,7 @@ namespace TunnelBoringMod
 
             var rod = new GameObject(name);
             rod.layer = paint.gameObject.layer;
-            rod.transform.SetParent(lever, false);
+            rod.transform.SetParent(on, false);
             rod.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = paint.GetComponent<MeshRenderer>();
             var r = rod.AddComponent<MeshRenderer>();
@@ -199,6 +206,7 @@ namespace TunnelBoringMod
 
         private bool Driving()
         {
+            if (DiggerRear.Digging) return false;   // the arrow keys are the rear arm's then
             var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
             if (player == null || player.AttachedToEntity == null || player.AttachedToEntity.transform != vehicle) return false;
             var ui = LocalPlayerUI.GetUIForPlayer(player);

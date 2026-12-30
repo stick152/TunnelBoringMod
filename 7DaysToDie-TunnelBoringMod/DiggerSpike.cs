@@ -30,6 +30,7 @@ namespace TunnelBoringMod
             public Vector3 HelmCentre, HelmColumn;   // its centre, and the column it turns on, pointing at the driver
             public bool Loader;            // the model has a front loader to move
             public Vector3 LeverFoot, LeverWrist;   // the loader joystick's foot, and the right wrist from it
+            public bool Rear;              // the model has a rear arm and stabilisers to work
         }
 
         private static readonly Machine Excavator = new Machine
@@ -58,7 +59,7 @@ namespace TunnelBoringMod
             Helm = new Bounds(new Vector3(0f, 1.735f, -0.165f), new Vector3(0.4f, 0.23f, 0.37f)),
             HelmCentre = new Vector3(0f, 1.725f, -0.17f), HelmColumn = new Vector3(0f, 0.862f, -0.507f),
             // beside the seat on the right, within the right arm's reach
-            Loader = true, LeverFoot = new Vector3(0.33f, 1.38f, -0.33f), LeverWrist = new Vector3(0.04f, 0.28f, -0.07f),
+            Loader = true, Rear = true, LeverFoot = new Vector3(0.33f, 1.38f, -0.33f), LeverWrist = new Vector3(0.04f, 0.28f, -0.07f),
         };
 
         private static EntityVehicle target;
@@ -68,6 +69,9 @@ namespace TunnelBoringMod
         private static Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
         private static Transform worked;           // the right hand, where it has a joystick to go to
         private static DiggerLoader loader;
+        private static DiggerRear rear;
+        private static Vector3 driving, digging;   // the two places of the seat
+        private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
         internal static Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
 
         internal static bool Is(EntityVehicle v)
@@ -111,6 +115,28 @@ namespace TunnelBoringMod
                     float up, length;
                     if (p.Count != 4 || !Num(p[2], out up) || !Num(p[3], out length)) return "tbm digger loader <arm degrees> <bucket cylinder metres>";
                     return loader == null ? "This model has no loader." : loader.Set(up, length);
+                case "dig":
+                    if (rear == null || player.AttachedToEntity != target) return "Sit in the backhoe first.";
+                    Dig(!DiggerRear.Digging);
+                    return DiggerRear.Digging ? "Seat turned to the rear arm." : "Seat turned to drive.";
+                case "rear":
+                    var r = new float[5];
+                    for (var i = 0; i < 5; i++)
+                    {
+                        if (p.Count != 7 || !Num(p[i + 2], out r[i])) return "tbm digger rear <swing> <boom> <stick> <bucket cylinder metres> <stabilisers degrees>";
+                    }
+
+                    return rear == null ? "This model has no rear arm." : rear.Set(r[0], r[1], r[2], r[3], r[4]);
+                case "palm":
+                    var h = new float[6];
+                    for (var i = 0; i < 6; i++)
+                    {
+                        if (p.Count != 9 || !Num(p[i + 3], out h[i])) return "tbm digger palm l|r <x y z from the knob> <rx ry rz>";
+                    }
+
+                    if (rear == null) return "This model has no rear levers.";
+                    rear.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
+                    return "Palm moved.";
                 case "grip":
                     var g = new float[6];
                     for (var i = 0; i < 6; i++)
@@ -151,7 +177,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|backhoe|off|sit|parts|pieces|turn|physics|loader|grip|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|backhoe|off|sit|parts|pieces|turn|physics|loader|grip|dig|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -340,7 +366,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < targets.Count; i++)
             {
                 var t = targets[i];
-                var hand = t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
+                var hand = DiggerRear.Digging && rear != null ? rear.Hand(t.avatarGoal) : t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
                 if (hand != null)
                 {
                     t.transform = hand;
@@ -395,13 +421,13 @@ namespace TunnelBoringMod
                 s.Append($"\nhand at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}) turn ({t.localEulerAngles.x:0}, {t.localEulerAngles.y:0}, {t.localEulerAngles.z:0})");
             }
 
-            Arms(s);
+            Bones(s);
             Tbm.Log.Out(s.ToString());
             return "Listed in the log.";
         }
 
-        /// <summary>Where the driver's arms really are, beside where the hand targets ask them to be.</summary>
-        private static void Arms(StringBuilder s)
+        /// <summary>To the log: where the driver's arms really are, beside where the hand targets ask them to be.</summary>
+        private static void Bones(StringBuilder s)
         {
             var player = GameManager.Instance.World.GetPrimaryPlayer();
             var ik = player != null ? player.GetComponentInChildren<IKController>() : null;
@@ -495,6 +521,9 @@ namespace TunnelBoringMod
                 model.localRotation = tip * model.localRotation;
                 leant = tip;
             }
+
+            // cut after standing it: the rear end's numbers were measured on the machine as it stands
+            rear = loader != null && machine.Rear ? DiggerRear.Split(model, vehicle.transform, wheels) : null;
             Running(machine);
             smoke = Move("Particles/p_on", stood(machine.Stack), true);
             Move("Particles/p_damaged", stood(machine.Engine), false);
@@ -528,15 +557,67 @@ namespace TunnelBoringMod
                 worked = loader.Joystick(model, stood(machine.LeverFoot), machine.LeverWrist, leant, handR);
             }
 
-            Seat = stood(machine.Seat);
+            if (rear != null && handL != null && handR != null)
+            {
+                rear.Stand(loader, model, leant, handL, handR);
+            }
+
+            Seat = driving = stood(machine.Seat);
+            // the pedestal turns the seat round: it sits as far behind it as it sat ahead
+            digging = stood(new Vector3(machine.Seat.x, machine.Seat.y, 2f * machine.SwivelAxis - machine.Seat.z));
             if (player.AttachedToEntity == vehicle)
             {
                 player.ModelTransform.localPosition = Seat.Value;
-                player.SetIKTargets(vehicle.GetVehicle().GetIKTargets(0));
+                Arms(player, vehicle);
             }
 
             Tbm.Log.Out($"Digger spike: {blockName} on {vehicle.EntityName} {vehicle.entityId}, {hidden.Count} of its renderers hidden, layer {layer}");
             return "The " + vehicle.EntityName + " now wears the " + blockName + " model. tbm digger parts lists what can move.";
+        }
+
+        /// <summary>The model went without <see cref="Off"/> (the world closed): don't stay in digging.</summary>
+        internal static void Forget()
+        {
+            if (!DiggerRear.Digging) return;
+            DiggerRear.Digging = false;
+            EntityVehicle.isTurnTowardsLook = turnedToLook;
+        }
+
+        /// <summary>Points the seated driver's arms at the vehicle's hand targets as they are now. The game only builds the rig once, so build it again.</summary>
+        private static void Arms(EntityPlayerLocal player, EntityVehicle vehicle)
+        {
+            player.SetIKTargets(vehicle.GetVehicle().GetIKTargets(0));
+            var rig = player.emodel.AddIKController();
+            if (rig != null) rig.ModifyRig();
+        }
+
+        /// <summary>Turns the seat and the operator to the rear arm, or back to drive.</summary>
+        internal static void Dig(bool on)
+        {
+            if (rear == null || target == null || on == DiggerRear.Digging) return;
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
+            var aboard = player != null && player.AttachedToEntity == target;
+            var body = target.PhysicsTransform.GetComponent<Rigidbody>();
+            if (on && (!aboard || body.velocity.magnitude > 0.5f)) return;   // not on the move
+
+            DiggerRear.Digging = on;
+            if (on)
+            {
+                turnedToLook = EntityVehicle.isTurnTowardsLook;
+                EntityVehicle.isTurnTowardsLook = false;   // else looking back at the arm steers the front wheels
+            }
+            else
+            {
+                EntityVehicle.isTurnTowardsLook = turnedToLook;
+            }
+
+            model.GetComponent<DiggerWheels>().SeatFacesRear(on);
+            Seat = on ? digging : driving;
+            if (!aboard) return;
+            var facing = target.GetAttachedToInfo(0).enterRotation;
+            player.ModelTransform.localPosition = Seat.Value;
+            player.ModelTransform.localEulerAngles = on ? facing + new Vector3(0f, 180f, 0f) : facing;
+            Arms(player, target);
         }
 
         /// <summary>The model's parts, to the log: separate boom and bucket transforms are what moving them would need.</summary>
@@ -638,6 +719,20 @@ namespace TunnelBoringMod
 
         internal static void Off()
         {
+            Dig(false);
+            // the driver's arms let go first: the animation crashes the game if a hand's target is destroyed under it
+            var driver = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
+            if (target != null && driver != null && driver.AttachedToEntity == target)
+            {
+                driver.emodel.AddIKController()?.Cleanup();
+            }
+            else
+            {
+                driver = null;
+            }
+
+            var was = target;
+
             if (model != null)
             {
                 Object.Destroy(model.gameObject);
@@ -663,9 +758,11 @@ namespace TunnelBoringMod
             if (rim != null) Object.Destroy(rim.gameObject);
             smoke = handL = handR = rim = worked = null;
             loader = null;   // it goes with the model
+            rear = null;
             target = null;
             model = null;
             Seat = null;
+            if (driver != null) Arms(driver, was);   // back on the truck's own wheel
         }
     }
 
