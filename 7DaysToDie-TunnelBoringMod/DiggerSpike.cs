@@ -28,6 +28,8 @@ namespace TunnelBoringMod
             public float SwivelAxis;       // how far forward its pedestal stands
             public Bounds? Helm;           // the steering wheel's pieces, where the model has one
             public Vector3 HelmCentre, HelmColumn;   // its centre, and the column it turns on, pointing at the driver
+            public bool Loader;            // the model has a front loader to move
+            public Vector3 LeverFoot, LeverWrist;   // the loader joystick's foot, and the right wrist from it
         }
 
         private static readonly Machine Excavator = new Machine
@@ -55,6 +57,8 @@ namespace TunnelBoringMod
             // the ring and its two spokes, tipped back about 30 degrees (measured from the model's pieces)
             Helm = new Bounds(new Vector3(0f, 1.735f, -0.165f), new Vector3(0.4f, 0.23f, 0.37f)),
             HelmCentre = new Vector3(0f, 1.725f, -0.17f), HelmColumn = new Vector3(0f, 0.862f, -0.507f),
+            // beside the seat on the right, within the right arm's reach
+            Loader = true, LeverFoot = new Vector3(0.33f, 1.38f, -0.33f), LeverWrist = new Vector3(0.04f, 0.28f, -0.07f),
         };
 
         private static EntityVehicle target;
@@ -62,6 +66,8 @@ namespace TunnelBoringMod
         private static readonly List<Renderer> hidden = new List<Renderer>();
         private static readonly List<System.Action> restore = new List<System.Action>();   // puts the truck back
         private static Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
+        private static Transform worked;           // the right hand, where it has a joystick to go to
+        private static DiggerLoader loader;
         internal static Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
 
         internal static bool Is(EntityVehicle v)
@@ -101,6 +107,21 @@ namespace TunnelBoringMod
                     limit.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
                     return DiggerWheels.Turn(model, target.transform, limit, box[6]);
                 case "physics": return Physics();
+                case "loader":
+                    float up, length;
+                    if (p.Count != 4 || !Num(p[2], out up) || !Num(p[3], out length)) return "tbm digger loader <arm degrees> <bucket cylinder metres>";
+                    return loader == null ? "This model has no loader." : loader.Set(up, length);
+                case "grip":
+                    var g = new float[6];
+                    for (var i = 0; i < 6; i++)
+                    {
+                        if (p.Count != 8 || !Num(p[i + 2], out g[i])) return "tbm digger grip <x y z from the lever's foot> <rx ry rz>";
+                    }
+
+                    if (loader == null || loader.Grip == null) return "This model has no joystick.";
+                    loader.Grip.localPosition = new Vector3(g[0], g[1], g[2]);
+                    loader.Grip.localEulerAngles = new Vector3(g[3], g[4], g[5]);
+                    return "Grip moved.";
                 case "hand":
                 case "smoke":
                 case "wheels":
@@ -130,7 +151,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|backhoe|off|sit|parts|pieces|turn|physics|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|backhoe|off|sit|parts|pieces|turn|physics|loader|grip|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -319,7 +340,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < targets.Count; i++)
             {
                 var t = targets[i];
-                var hand = t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? handR : null;
+                var hand = t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
                 if (hand != null)
                 {
                     t.transform = hand;
@@ -463,6 +484,7 @@ namespace TunnelBoringMod
             var wheels = machine.Wheels != null ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
+            loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;
@@ -499,6 +521,11 @@ namespace TunnelBoringMod
                 }
 
                 wheels.Hold(rim, leant * machine.HelmColumn);
+            }
+
+            if (loader != null && handR != null)
+            {
+                worked = loader.Joystick(model, stood(machine.LeverFoot), machine.LeverWrist, leant, handR);
             }
 
             Seat = stood(machine.Seat);
@@ -634,7 +661,8 @@ namespace TunnelBoringMod
             }
 
             if (rim != null) Object.Destroy(rim.gameObject);
-            smoke = handL = handR = rim = null;
+            smoke = handL = handR = rim = worked = null;
+            loader = null;   // it goes with the model
             target = null;
             model = null;
             Seat = null;

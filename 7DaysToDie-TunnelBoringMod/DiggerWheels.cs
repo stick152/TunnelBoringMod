@@ -172,7 +172,7 @@ namespace TunnelBoringMod
         {
             var spinner = model.GetComponent<DiggerWheels>();
             if (spinner == null) return "This model has no parts to turn.";
-            var counts = spinner.Lift(model, limit, new Vector3(0f, limit.center.y, axis), "turned",
+            var counts = spinner.Lift(model, Within(limit), new Vector3(0f, limit.center.y, axis), "turned",
                 (part, filter) => part.localRotation = Quaternion.AngleAxis(180f, filter.transform.InverseTransformDirection(vehicle.up)));
             return "Turned: " + counts + " pieces.";
         }
@@ -183,7 +183,7 @@ namespace TunnelBoringMod
         /// </summary>
         internal void Steering(Transform model, Bounds limit, Vector3 centre, Vector3 column)
         {
-            var counts = Lift(model, limit, centre, "helm",
+            var counts = Lift(model, Within(limit), centre, "helm",
                 (part, filter) => helm.Add(new KeyValuePair<Transform, Vector3>(part, filter.transform.InverseTransformDirection(vehicle.TransformDirection(column)))));
             Tbm.Log.Out($"Digger spike steering wheel: {counts} pieces");
         }
@@ -195,14 +195,19 @@ namespace TunnelBoringMod
             rimColumn = column;
         }
 
-        /// <summary>Moves the pieces wholly inside a box into a part of their own with its origin at <paramref name="origin"/>. Returns the counts.</summary>
-        private string Lift(Transform model, Bounds limit, Vector3 origin, string name, System.Action<Transform, MeshFilter> place)
+        private static System.Func<Bounds, bool> Within(Bounds limit)
+        {
+            return box => limit.Contains(box.min) && limit.Contains(box.max);
+        }
+
+        /// <summary>Moves the chosen pieces (by their bounds, at rest) into a part of their own with its origin at <paramref name="origin"/>. Returns the counts.</summary>
+        internal string Lift(Transform model, System.Func<Bounds, bool> chosen, Vector3 origin, string name, System.Action<Transform, MeshFilter> place)
         {
             var group = model.GetComponentInChildren<LODGroup>(true);
             var counts = new List<string>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.name.StartsWith("wheel") || filter.name == "turned" || filter.name == "helm") continue;
+                if (filter.name.StartsWith("wheel") || filter.name.StartsWith("tbm") || filter.name == "turned" || filter.name == "helm" || filter.name == "loader") continue;
                 var renderer = filter.GetComponent<MeshRenderer>();
                 var mesh = filter.sharedMesh;
                 if (renderer == null || mesh.subMeshCount != 1) continue;
@@ -212,8 +217,7 @@ namespace TunnelBoringMod
                 var count = 0;
                 foreach (var piece in MeshPieces.Find(MeshCopy.Positions(mesh), MeshCopy.Triangles(mesh), 0.001f))
                 {
-                    var box = RestBox(model, filter, piece);
-                    var inside = limit.Contains(box.min) && limit.Contains(box.max);
+                    var inside = chosen(RestBox(model, filter, piece));
                     (inside ? taken : rest).AddRange(piece.Corners);
                     if (inside) count++;
                 }
