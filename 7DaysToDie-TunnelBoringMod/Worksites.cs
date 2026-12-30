@@ -1088,6 +1088,12 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The boxes as the players' games should draw them.</summary>
+        /// <summary>How many sections the staked worksite has (0 when none is staked); a joined player counts the server's boxes, one per section.</summary>
+        internal static int StakedSections()
+        {
+            return Tbm.Joined ? WorksiteNet.SectionCount() : current != null ? current.Sections.Count : 0;
+        }
+
         internal static void Boxes(List<WorksiteNet.Box> into)
         {
             foreach (var s in current.Sections)

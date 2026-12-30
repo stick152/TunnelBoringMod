@@ -20,3 +20,4 @@
 - Multiplayer: re-stake a road worksite (Hide, then Stake) to get the tunnel tie-in. The server and every player need the update.
 - Road planning: one long tunnel instead of two with a short stretch of road between them. Each tunnel mouth now has a price, tunnels can be any length, and they can run lower under a dip in the ground.
 - Tunnel routes now arrive at the planned portal, on one steady grade where the ground covers it, instead of climbing on past the END.
+- Drones, Worksites tab: the Section box now stops at the last section of the staked leg (it showed up to 40).

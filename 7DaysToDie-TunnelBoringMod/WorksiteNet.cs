@@ -99,6 +99,11 @@ namespace TunnelBoringMod
             return said.Length > 0 && Time.unscaledTime - saidAt < 15f ? "[ffc828]" + said + "[-]\n" : "";
         }
 
+        internal static int SectionCount()
+        {
+            return mirror.Boxes.Count;
+        }
+
         internal static string StatusText()
         {
             Watch();

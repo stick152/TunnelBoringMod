@@ -368,6 +368,8 @@ namespace TunnelBoringMod
                 }
             }
 
+            LimitSectionPick();
+
             if (tab >= 1 && Time.unscaledTime >= lumAt)
             {
                 lumAt = Time.unscaledTime + 1f;
@@ -388,6 +390,29 @@ namespace TunnelBoringMod
                 var map = DroneCam.MapTexture;
                 Show(droneWinView, pic);
                 Show(droneWinMap, map);
+            }
+        }
+
+        // the Section box offers only the sections the staked worksite has
+        private void LimitSectionPick()
+        {
+            var box = tab == 2 ? host.Controller.GetChildById("cbxWsSection") as XUiC_ComboBoxInt : null;
+            if (box == null)
+            {
+                return;
+            }
+
+            var count = Worksites.StakedSections();
+            if (box.Max != count)
+            {
+                box.Max = count;
+                box.IsDirty = true;   // the arrows grey out at the new end
+            }
+
+            if (Worksites.PickSection > count)
+            {
+                Worksites.PickSection = count;
+                box.Value = count;
             }
         }
 
