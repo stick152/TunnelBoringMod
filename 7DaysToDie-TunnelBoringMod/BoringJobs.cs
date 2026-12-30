@@ -12,11 +12,24 @@ namespace TunnelBoringMod
     {
         public static readonly BoreProfile Bore3 = new BoreProfile(1, 3);
 
-        // Selectable tunnel sizes (index 0..5): 3x3, 3x4, 5x3, 5x4 (width x height), 7 round, 11 round. Odd widths keep a centre column.
-        // The round ones are 7 and 11 wide and 6 high above their floor blocks (RoundBore).
-        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4), new BoreProfile(RoundBore.Width / 2, RoundBore.Rows - 1, true), new BoreProfile(RoundBore.WideWidth / 2, RoundBore.Rows - 1, true) };
+        // Selectable tunnel sizes: 3x3, 3x4, 5x3, 5x4 (width x height), 7 round, 11 round, then 5x5, 7x6, 7x7, 11x6, 11x7. Odd widths keep a centre column.
+        // Saved settings, presets and jobs hold the index, so new sizes go at the end.
+        // The round ones are 7 and 11 wide and 6 high above their floor blocks (RoundBore): 7x6 and 11x6 match their openings.
+        private static readonly BoreProfile[] Sizes = { Bore3, new BoreProfile(1, 4), new BoreProfile(2, 3), new BoreProfile(2, 4), new BoreProfile(RoundBore.Width / 2, RoundBore.Rows - 1, true), new BoreProfile(RoundBore.WideWidth / 2, RoundBore.Rows - 1, true), new BoreProfile(2, 5), new BoreProfile(3, 6), new BoreProfile(3, 7), new BoreProfile(5, 6), new BoreProfile(5, 7) };
 
         public static int LastSize => Sizes.Length - 1;
+
+        // The order the drop-downs show: by width, then height, a square before the round of the same dimensions.
+        private static readonly int[] Order = Enumerable.Range(0, Sizes.Length).OrderBy(i => Sizes[i].HalfWidth).ThenBy(i => Sizes[i].Height).ThenBy(i => Sizes[i].Round).ToArray();
+
+        /// <summary>The size index shown at <paramref name="position"/> in a drop-down.</summary>
+        public static int SizeAt(int position) => Order[Math.Max(0, Math.Min(position, Order.Length - 1))];
+
+        /// <summary>Where a size index sits in the drop-downs.</summary>
+        public static int PositionOf(int size) => Array.IndexOf(Order, Math.Max(0, Math.Min(size, LastSize)));
+
+        /// <summary>The size index of the round bore <paramref name="width"/> blocks wide.</summary>
+        public static int RoundSize(int width) => Array.FindIndex(Sizes, p => p.Round && p.HalfWidth == width / 2);
 
         public static BoreProfile ForSize(int size)
         {

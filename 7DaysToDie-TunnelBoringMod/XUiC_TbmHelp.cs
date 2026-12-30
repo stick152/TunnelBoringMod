@@ -65,7 +65,7 @@ namespace TunnelBoringMod
             Setting("cbxSetConfirm", OnOff, () => GlobalSettings.Confirm ? 1 : 0, v => GlobalSettings.Confirm = v != 0);
             Setting("cbxSetCap", v => v + "%  (" + (2f * v / 100f).ToString("0.0") + " m/s)", () => GlobalSettings.SpeedCap, v => GlobalSettings.SpeedCap = v);
             Setting("cbxSetVehEye", v => v == 0 ? "off (the game's third person)" : "on (zoom fully in to sit at the eyes)", () => VehicleView.Enabled ? 1 : 0, v => VehicleView.Enabled = v != 0);
-            Setting("cbxDefSize", v => BoreProfile.SizeName((int)v) + " (width x height)", () => GlobalSettings.Defaults[0], v => GlobalSettings.Defaults[0] = v);
+            Setting("cbxDefSize", v => BoreProfile.SizeName(BoreProfile.SizeAt((int)v)) + " (width x height)", () => BoreProfile.PositionOf(GlobalSettings.Defaults[0]), v => GlobalSettings.Defaults[0] = BoreProfile.SizeAt((int)v));
             Setting("cbxDefTunnel", v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete", () => GlobalSettings.Defaults[1], v => GlobalSettings.Defaults[1] = v);
             Setting("cbxDefFrame", v => v == 3 ? "steel" : v == 2 ? "concrete" : v == 1 ? "cobblestone" : "wood", () => GlobalSettings.Defaults[2], v => GlobalSettings.Defaults[2] = v);
             Setting("cbxDefLining", v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete", () => GlobalSettings.Defaults[3], v => GlobalSettings.Defaults[3] = v);

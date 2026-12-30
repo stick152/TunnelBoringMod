@@ -11,3 +11,4 @@
 - Multiplayer surveys: the server loads up to three places at once, so lanes should finish sooner.
 - Surveys: a drone that stops moving is brought straight back to you and another takes its lane; stuck drones no longer climb without limit.
 - "Teleport here (dev mode)" is no longer offered off the edge of the world.
+- Boring machine: new square tunnel sizes 5 x 5, 7 x 6, 7 x 7, 11 x 6 and 11 x 7 (width x height).

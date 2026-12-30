@@ -43,7 +43,7 @@
 					<combobox depth="4" name="cbxSetVehEye" pos="156,-146" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="1" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-176" width="404" height="26" font_size="21" color="214,160,40,255" text="New carrier defaults" />
 					<label depth="4" pos="0,-203" width="150" height="28" font_size="19" text="Size" />
-					<combobox depth="4" name="cbxDefSize" pos="156,-202" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="5" value_increment="1" value_wrap="true" />
+					<combobox depth="4" name="cbxDefSize" pos="156,-202" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="10" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-233" width="150" height="28" font_size="19" text="Tunnel lining" />
 					<combobox depth="4" name="cbxDefTunnel" pos="156,-232" width="244" height="28" type="ComboBoxInt" value_min="0" value_max="2" value_increment="1" value_wrap="true" />
 					<label depth="4" pos="0,-263" width="150" height="28" font_size="19" text="Frame material" />

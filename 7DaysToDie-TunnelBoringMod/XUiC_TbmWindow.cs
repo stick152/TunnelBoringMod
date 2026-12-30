@@ -84,7 +84,7 @@ namespace TunnelBoringMod
         private string tallyText = "";
         private int tunnelMode; // tunnel lining: 0 none, 1 cobblestone, 2 concrete
         private int tabIndex; // 0 Route, 1 Machine, 2 Supplies, 3 Run
-        private int sizeMode; // tunnel size: 0 3x3, 1 3x4, 2 5x3, 3 5x4
+        private int sizeMode; // tunnel size index (BoreProfile.ForSize), not the drop-down position
         private int frameMode; // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         private int liningMode = 1; // shaft lining: 0 none, 1 cobblestone, 2 concrete
         private int speedPct = 100; // throttle in percent of full speed
@@ -122,7 +122,7 @@ namespace TunnelBoringMod
             loadingPreset = true; // setting the boxes must not write the values back
             try
             {
-                sizeMode = v[0]; cbxSize.Value = v[0];
+                sizeMode = v[0]; cbxSize.Value = BoreProfile.PositionOf(v[0]);
                 tunnelMode = v[1]; cbxTunnel.Value = v[1];
                 frameMode = v[2]; cbxFrame.Value = v[2];
                 liningMode = v[3]; cbxLining.Value = v[3];
@@ -224,9 +224,9 @@ namespace TunnelBoringMod
             cbxTunnel.CustomValueFormatter = v => v == 0 ? "none" : v == 1 ? "cobblestone" : "concrete";
             cbxTunnel.OnValueChanged += (_, o, n) => { tunnelMode = (int)cbxTunnel.Value; SaveMachine(); };
             cbxSize = Int("cbxSize");
-            cbxSize.Value = sizeMode;
-            cbxSize.CustomValueFormatter = v => BoreProfile.SizeName((int)v) + (BoreProfile.ForSize((int)v).Round ? " - straight, level, N/E/S/W only" : " (width x height)");
-            cbxSize.OnValueChanged += (_, o, n) => { sizeMode = (int)cbxSize.Value; SaveMachine(); };
+            cbxSize.Value = BoreProfile.PositionOf(sizeMode);
+            cbxSize.CustomValueFormatter = v => BoreProfile.SizeName(BoreProfile.SizeAt((int)v)) + (BoreProfile.ForSize(BoreProfile.SizeAt((int)v)).Round ? " - straight, level, N/E/S/W only" : " (width x height)");
+            cbxSize.OnValueChanged += (_, o, n) => { sizeMode = BoreProfile.SizeAt((int)cbxSize.Value); SaveMachine(); };
             cbxFrame = Int("cbxFrame");
             cbxFrame.Value = frameMode;
             cbxFrame.CustomValueFormatter = v => v == 3 ? "steel" : v == 2 ? "concrete" : v == 1 ? "cobblestone" : "wood";
@@ -888,7 +888,7 @@ namespace TunnelBoringMod
             {
                 var p = UserPresets.All[presetSel - builtIn];
                 loadingPreset = true;
-                sizeMode = p.Size; cbxSize.Value = p.Size;
+                sizeMode = p.Size; cbxSize.Value = BoreProfile.PositionOf(p.Size);
                 tunnelMode = p.Tunnel; cbxTunnel.Value = p.Tunnel;
                 frameMode = p.Frame; cbxFrame.Value = p.Frame;
                 liningMode = p.Lining; cbxLining.Value = p.Lining;

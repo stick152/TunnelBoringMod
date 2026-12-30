@@ -239,7 +239,7 @@ namespace TunnelBoringMod
                 return usage;
             }
 
-            var size = width == RoundBore.Width ? BoreProfile.LastSize - 1 : BoreProfile.LastSize;
+            var size = BoreProfile.RoundSize(width);
             EntityVehicle carrier = null;
             foreach (var entity in world.Entities.list)
             {
