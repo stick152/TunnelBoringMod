@@ -18,3 +18,5 @@
 - Square tunnels now get the same mouths as round ones: apron and banks, plus the wall and fence on lined tunnels. Unlined tunnels get the apron without concrete. This replaces the old short porch.
 - A plan's tunnel leg now has its own size, lining and frames (right-click the leg on the map, Build). The carrier takes them with the route.
 - Multiplayer: re-stake a road worksite (Hide, then Stake) to get the tunnel tie-in. The server and every player need the update.
+- Road planning: one long tunnel instead of two with a short stretch of road between them. Each tunnel mouth now has a price, tunnels can be any length, and they can run lower under a dip in the ground.
+- Tunnel routes now arrive at the planned portal, on one steady grade where the ground covers it, instead of climbing on past the END.

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// Proposes a program from a plan's START to its END: dive from the START, run level under the highest ground
+    /// Proposes a program from a plan's START to its END: one steady grade between the two floors where the ground covers it; else dive from the START, run level under the highest ground
     /// with the rock cover wanted over the roof, and climb to the END. Headings are eighths of the compass, so a bearing that is not one of
     /// them is two legs joined by a 45 degree turn. Four proposals (<c>mode</c> in <see cref="Make"/>): fastest (steepest grades the machine may use,
     /// least cover), safest (gentlest grades that fit, most cover, a wider turn), level (one flat cut at the START's level, short routes only) and
@@ -135,6 +135,48 @@ namespace TunnelBoringMod
             return tiers;
         }
 
+        /// <summary>The headings (0, 90, 180 or 270; -1 any) the roads before and after this leg run into and out of its mouths.</summary>
+        private static void RoadHeadings(Plan plan, out int yawIn, out int yawOut)
+        {
+            yawIn = yawOut = -1;
+            var i = plan.CurrentLegIndex;
+            var legs = plan.Chain.Legs;
+            if (i < 0)
+            {
+                return;
+            }
+
+            if (i > 0 && legs[i - 1].Mode == ChainLeg.Road)
+            {
+                var a = plan.Chain.Anchors(i - 1);
+                yawIn = TunnelGrade.Axis(a[a.Count - 1].X - a[a.Count - 2].X, a[a.Count - 1].Z - a[a.Count - 2].Z);
+            }
+
+            if (i < legs.Count - 1 && legs[i + 1].Mode == ChainLeg.Road)
+            {
+                var a = plan.Chain.Anchors(i + 1);
+                yawOut = TunnelGrade.Axis(a[1].X - a[0].X, a[1].Z - a[0].Z);
+            }
+        }
+
+        /// <summary>The same skeletons, those in line with the roads first.</summary>
+        private static List<List<Shape>> SquareFirst(List<List<Shape>> tiers, int yawIn, int yawOut)
+        {
+            if (yawIn < 0 && yawOut < 0)
+            {
+                return tiers;
+            }
+
+            var list = new List<List<Shape>>();
+            for (var i = 0; i < tiers.Count - 1; i++)
+            {
+                list.Add(tiers[i].FindAll(s => (yawIn < 0 || s.Yaw[0] == yawIn) && (yawOut < 0 || s.Yaw[s.Yaw.Length - 1] == yawOut)));
+            }
+
+            list.AddRange(tiers);
+            return list;
+        }
+
         /// <summary>The lengths of the legs for a dive of ld metres in the first leg and a climb of lc in the last, or null if they do not fit.</summary>
         private static int[] Layout(Shape s, int ld, int lc)
         {
@@ -244,6 +286,8 @@ namespace TunnelBoringMod
             }
 
             var cover = safest ? 6 : 3;
+            int yawIn, yawOut;
+            RoadHeadings(plan, out yawIn, out yawOut);
             string why = null;
             // with a survey of this plan, each shape is also tried deeper (to pass under what the survey found), and the proposal is the one with least in its way
             var scored = Survey.Hazards.Count > 0 && Survey.HasFor(plan);
@@ -253,11 +297,53 @@ namespace TunnelBoringMod
                 return r;
             }
 
+            // first choice for the fastest and safest: one steady grade from the START's floor to the END's, where the ground covers it all the way
+            if (!levelCut && !richest)
+            {
+                foreach (var tier in SquareFirst(Shapes(dx, dz, safest), yawIn, yawOut))
+                {
+                    Result straight = null;
+                    foreach (var shape in tier)
+                    {
+                        if (shape.Yaw[0] % 90 != 0 || shape.Yaw[shape.Yaw.Length - 1] % 90 != 0)
+                        {
+                            continue; // a diagonal mouth: the route search has a go at a square one first
+                        }
+
+                        var found = TryGraded(world, plan, shape, height, cover);
+                        if (found == null)
+                        {
+                            continue;
+                        }
+
+                        if (scored && RoutePreview.SetProposal(plan.Start, found.Program, height))
+                        {
+                            found.Score = Survey.Score(RoutePreview.Cells, height);
+                        }
+
+                        if (found.Score == 0 && (straight == null || found.Length < straight.Length))
+                        {
+                            straight = found;
+                        }
+                    }
+
+                    if (straight != null)
+                    {
+                        straight.Name = r.Name;
+                        return straight;
+                    }
+                }
+            }
+
             // the search proper: a path over the ground and the survey that can rise and fall and bend; the shapes below are what is left when there is none
             if (!levelCut)
             {
                 string gridFailure;
-                var grid = RouteGrid.Find(plan, mode, height, out gridFailure);
+                var grid = RouteGrid.Find(plan, mode, height, yawIn, yawOut, out gridFailure);
+                if (grid == null && (yawIn >= 0 || yawOut >= 0))
+                {
+                    grid = RouteGrid.Find(plan, mode, height, -1, -1, out gridFailure); // not in line with the roads: any axis will do
+                }
                 if (grid != null)
                 {
                     grid.Name = r.Name;
@@ -274,7 +360,7 @@ namespace TunnelBoringMod
             }
 
             var extras = richest ? new[] { 0, 3, 6, 9, 12, 16, 20, 24 } : scored && !levelCut ? new[] { 0, 4, 8, 12, 16 } : new[] { 0 };
-            foreach (var tier in Shapes(dx, dz, safest))
+            foreach (var tier in SquareFirst(Shapes(dx, dz, safest), yawIn, yawOut))
             {
                 Result best = null;
                 foreach (var shape in tier)
@@ -321,6 +407,102 @@ namespace TunnelBoringMod
 
             r.Failure = why ?? "No route fits between START and END.";
             return r;
+        }
+
+        /// <summary>The skeleton with one steady grade from the START's floor to the END's on its cardinal legs, or null where it does not fit or the ground does not cover it.</summary>
+        private static Result TryGraded(World world, Plan plan, Shape s, int height, int cover)
+        {
+            var lens = Layout(s, 0, 0);
+            if (lens == null || plan.Start.y < 5 || plan.End.y < 5)
+            {
+                return null;
+            }
+
+            var cardinal = new bool[lens.Length];
+            for (var i = 0; i < lens.Length; i++)
+            {
+                cardinal[i] = Norm(s.Yaw[i]) % 90 == 0;
+            }
+
+            var rise = plan.End.y - plan.Start.y;
+            int[] steps;
+            int run;
+            if (!TunnelGrade.Share(lens, cardinal, rise, out steps, out run))
+            {
+                return null;
+            }
+
+            var ground = Sample(world, plan, s, lens);
+            var floor = new int[ground.Length];
+            var program = new BoreProgram();
+            var arc = s.Mode == 0 ? 0 : (int)Math.Round(s.Radius * Math.PI / 4.0);
+            var at = 0;
+            var y = plan.Start.y;
+            for (var i = 0; i < lens.Length; i++)
+            {
+                if (i > 0)
+                {
+                    program.Segments.Add(new Segment { Kind = SegmentKind.Turn, Left = !s.Right[i - 1], Angle = 45, Radius = s.Radius });
+                    for (var m = 0; m < arc && at < floor.Length; m++)
+                    {
+                        floor[at++] = y;
+                    }
+                }
+
+                var slope = steps[i] * run;
+                var before = (lens[i] - slope) / 2;
+                var after = lens[i] - slope - before;
+                var dir = (GoDir)((int)GoDir.North + Norm(s.Yaw[0]) / 45);
+                if (i == 0)
+                {
+                    // the first metre sets the heading
+                    program.Segments.Add(new Segment { Kind = SegmentKind.Go, Dir = dir, Length = slope > 0 ? Math.Max(1, before) : lens[0] });
+                    if (slope > 0)
+                    {
+                        before = Math.Max(1, before);
+                        after = lens[0] - slope - before;
+                    }
+                }
+                else if (before > 0)
+                {
+                    program.Segments.Add(new Segment { Kind = SegmentKind.Go, Dir = GoDir.Forward, Length = slope > 0 ? before : lens[i] });
+                }
+
+                for (var m = 0; m < lens[i] && at < floor.Length; m++)
+                {
+                    var climbed = slope > 0 ? Math.Max(0, Math.Min(slope, m - before)) / run : 0;
+                    floor[at++] = y + Math.Sign(rise) * climbed;
+                }
+
+                if (slope > 0)
+                {
+                    program.Segments.Add(Slope(rise > 0, run, slope));
+                    if (after > 0)
+                    {
+                        program.Segments.Add(new Segment { Kind = SegmentKind.Go, Dir = GoDir.Forward, Length = after });
+                    }
+
+                    y += Math.Sign(rise) * steps[i];
+                }
+            }
+
+            while (at < floor.Length)
+            {
+                floor[at++] = y;
+            }
+
+            if (!TunnelGrade.Covered(ground, floor, height, cover))
+            {
+                return null;
+            }
+
+            var result = new Result { Program = program.ToString(), Length = arc * (lens.Length - 1) };
+            foreach (var l in lens)
+            {
+                result.Length += l;
+            }
+
+            return result;
         }
 
         /// <summary>A flat cut: the skeleton at the START's level, no dive and no climb.</summary>
@@ -391,7 +573,7 @@ namespace TunnelBoringMod
                 }
 
                 var riseDown = y0 - level;
-                var riseUp = Math.Max(1, ground[end] + 1 - level); // the climb goes on until its floor is level with the ground: a breach
+                var riseUp = Math.Max(1, plan.End.y - level); // the climb ends at the portal's floor
                 var diveOrder = new List<int>(DiveRuns);
                 var climbOrder = new List<int>(ClimbRuns);
                 if (safest)

@@ -317,6 +317,68 @@ public class RoadSearchTests
         Assert.Contains(true, r.SegmentTunnel);
     }
 
+    // two ridges with a shallow valley between them: bored as one tunnel while the gap is short
+    private static RoadQuery TwoRidges(int gap)
+    {
+        var q = new RoadQuery { StartX = 0, StartZ = 0, EndX = 704 + gap, EndZ = 0, AllowTunnels = true, MarginCells = 2 };
+        Func<int, int, int, double> ridge = (x, from, to) => Math.Max(0, Math.Min(50, 2 * Math.Min(x - from, to - x)));   // flanks too steep for a road
+        q.Ground = (x, z) => 10 + Math.Max(ridge(x, 40, 352) + ridge(x, 352 + gap, 664 + gap), x >= 340 && x <= 364 + gap ? 12 : 0);   // the gap stands 12 above the two ends: room to stay under it
+        return q;
+    }
+
+    private static int Tunnels(RoadResult r)
+    {
+        var n = 0;
+        for (var i = 0; i < r.SegmentTunnel.Count; i++)
+        {
+            if (r.SegmentTunnel[i] && (i == 0 || !r.SegmentTunnel[i - 1])) n++;
+        }
+
+        return n;
+    }
+
+    [Fact]
+    public void AShortGapBetweenTwoRidgesStaysUnderground()
+    {
+        var r = RoadSearch.Find(TwoRidges(96));
+        Assert.Null(r.Failure);
+        Assert.Equal(1, Tunnels(r));
+    }
+
+    [Fact]
+    public void ALongGapBetweenTwoRidgesIsRoad()
+    {
+        var r = RoadSearch.Find(TwoRidges(304));
+        Assert.Null(r.Failure);
+        Assert.Equal(2, Tunnels(r));
+    }
+
+    [Fact]
+    public void TunnelMouthsAreSquareToTheAxes()
+    {
+        var q = new RoadQuery { StartX = 0, StartZ = 0, EndX = 400, EndZ = 304, AllowTunnels = true, MarginCells = 8 };
+        q.Ground = (x, z) => 10 + Math.Max(0, Math.Min(50, 2 * Math.Min(x + z - 240, 460 - x - z)));   // a ridge across the way on the diagonal
+        var r = RoadSearch.Find(q);
+        Assert.Null(r.Failure);
+        Assert.Contains(true, r.SegmentTunnel);
+        Func<int, bool> square = i => r.Path[i].X == r.Path[i + 1].X || r.Path[i].Z == r.Path[i + 1].Z;
+        for (var i = 0; i < r.SegmentTunnel.Count; i++)
+        {
+            if (!r.SegmentTunnel[i]) continue;
+            if (i > 0 && !r.SegmentTunnel[i - 1]) Assert.True(square(i - 1), "the road into the mouth at " + r.Path[i].X + "," + r.Path[i].Z);
+            if (i + 1 < r.SegmentTunnel.Count && !r.SegmentTunnel[i + 1]) Assert.True(square(i + 1), "the road out of the mouth at " + r.Path[i + 1].X + "," + r.Path[i + 1].Z);
+        }
+    }
+
+    [Fact]
+    public void SimplifyingKeepsTheStraightRunIntoAMouth()
+    {
+        var path = new List<RoadPoint> { new RoadPoint(0, 0, 0), new RoadPoint(8, 0, 4), new RoadPoint(16, 0, 4), new RoadPoint(24, 0, 4) };
+        var s = RoadSearch.SimplifyToMouths(path, 6, false, true);
+        var last = s[s.Count - 1];
+        Assert.Equal(last.Z, s[s.Count - 2].Z);
+    }
+
     [Fact]
     public void AnExistingRoadPullsTheNewRoadOntoIt()
     {

@@ -35,6 +35,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\VehicleFireMath.cs" Link="VehicleFireMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\HeatShadeMath.cs" Link="HeatShadeMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ThunderMath.cs" Link="ThunderMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\TunnelGrade.cs" Link="TunnelGrade.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadRails.cs" Link="RoadRails.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RoadBlend.cs" Link="RoadBlend.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\LayoutMath.cs" Link="LayoutMath.cs" />

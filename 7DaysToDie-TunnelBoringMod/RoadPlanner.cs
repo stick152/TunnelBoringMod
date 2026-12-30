@@ -69,7 +69,7 @@ namespace TunnelBoringMod
                 }
 
                 int tight;
-                run.Shaped = Shape(raw, pins, run.Tunnel, out tight);
+                run.Shaped = Shape(raw, pins, run.Tunnel, from > 0, i < found.SegmentTunnel.Count, out tight);
                 alt.Tight += tight;
                 if (run.Tunnel)
                 {
@@ -98,7 +98,7 @@ namespace TunnelBoringMod
             var reusedShare = alt.RoadLength > 0 ? Math.Min(1, alt.Reused / alt.RoadLength) : 0;
             var b = alt.Breakdown;
             var roadPrice = b.Cut * standard.CutPerBlock + b.Fill * standard.FillPerBlock + b.Paving * standard.PavingPerBlock;
-            alt.Price = roadPrice * (1 - reusedShare * (1 - standard.ExistingRoadFactor)) + b.Tunnel * standard.TunnelPerBlock;
+            alt.Price = roadPrice * (1 - reusedShare * (1 - standard.ExistingRoadFactor)) + b.Tunnel * standard.TunnelPerBlock + b.Portals * standard.PortalCost;
             return alt;
         }
 
@@ -340,7 +340,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A path simplified and, for a road, its corners rounded, with the pins kept as points of it: each piece between two pins is shaped on its own.</summary>
-        private static List<RoadPoint> Shape(List<RoadPoint> run, List<RoadPoint> pins, bool tunnel, out int tight)
+        private static List<RoadPoint> Shape(List<RoadPoint> run, List<RoadPoint> pins, bool tunnel, bool mouthBefore, bool mouthAfter, out int tight)
         {
             tight = 0;
             var result = new List<RoadPoint>();
@@ -352,7 +352,7 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                var simple = RoadSearch.Simplify(run.GetRange(from, i + 1 - from), ViaTolerance);
+                var simple = RoadSearch.SimplifyToMouths(run.GetRange(from, i + 1 - from), ViaTolerance, mouthBefore && from == 0, mouthAfter && i == run.Count - 1);
                 int t = 0;
                 var shaped = tunnel ? simple : RoadSearch.Fillet(simple, MinRadius, 22.5, out t);
                 tight += t;

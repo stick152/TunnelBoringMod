@@ -6,7 +6,7 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// The route search proper: a least-cost search over a lattice of 8 m, eight headings and 2 m depth levels, so a route can bend toward ore or away from a cave
-    /// and rise and fall with the ground, not just run one flat level under the highest hill. What a step costs: its length, a penalty for each turn and slope, and
+    /// and rise and fall with the ground, not just run one flat level under the highest hill; it arrives at the END's own floor height. What a step costs: its length, a penalty for each turn and slope, and
     /// what the survey found in the way (less the ore it cuts, for the richest route). The rock over the roof has to be at least the cover wanted, except near the two
     /// ends where the route dives from and climbs to the surface. Only cardinal legs slope, and a slope never touches a turn (a turn is a macro move of two level
     /// steps), because the machine's slopes are whole runs and its turns are level. The result is a bore program built from the path, with the turns as fillets.
@@ -130,7 +130,7 @@ namespace TunnelBoringMod
             public float[] G;
             public int[] Parent;
             public bool[] Closed;
-            public int EndX, EndZ, StartX, StartZ;
+            public int EndX, EndY, EndZ, StartX, StartZ;
             public SurveyCorridor Line;  // the corridor along the plan line: how far off it a point is
             public ISurveyArea Area;     // the ground the route may use (the survey's)
 
@@ -169,7 +169,8 @@ namespace TunnelBoringMod
                 }
 
                 var fm = FloorMax(i, j);
-                return fm != int.MinValue && Y(n) <= fm;
+                // at the END the route may stand at the portal's own floor, whatever the lowest column beside it is
+                return fm != int.MinValue && (Y(n) <= fm || (i == Gi && j == Gj && Y(n) <= EndY + 1));
             }
 
             /// <summary>The cost of a step from lattice point (i, j) heading h to the next, rising rise levels.</summary>
@@ -325,7 +326,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>mode 0 fastest, 1 safest, 3 richest. Returns null (with the reason) when there is no ground data to search on or nothing fits; the shape search then has a go.</summary>
-        public static RouteSearch.Result Find(Plan plan, int mode, int height, out string failure)
+        public static RouteSearch.Result Find(Plan plan, int mode, int height, int yawIn, int yawOut, out string failure)
         {
             failure = null;
             var world = GameManager.Instance.World;
@@ -336,7 +337,7 @@ namespace TunnelBoringMod
 
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var scored = Survey.Hazards.Count > 0 && Survey.HasFor(plan);
-            var q = new Search { Plan = plan, P = For(mode), Height = Math.Max(2, height), StartX = plan.Start.x, StartZ = plan.Start.z, EndX = plan.End.x, EndZ = plan.End.z };
+            var q = new Search { Plan = plan, P = For(mode), Height = Math.Max(2, height), StartX = plan.Start.x, StartZ = plan.Start.z, EndX = plan.End.x, EndY = plan.End.y, EndZ = plan.End.z };
             q.Weight = q.P.OreOn > 0 ? 0.1 : 1.0;
             BlockCache.Clear();
 
@@ -407,6 +408,11 @@ namespace TunnelBoringMod
                     break;
                 }
 
+                if (!Mouth(h, yawIn))
+                {
+                    continue;
+                }
+
                 var s = Idx(si, sj, h, n0, q.Ni, q.Nj, q.Levels);
                 q.G[s] = 0f;
                 heap.Push((float)q.Heuristic(si, sj), s);
@@ -440,7 +446,8 @@ namespace TunnelBoringMod
                 var cell = s / q.Levels / 8;
                 var j = cell % q.Nj;
                 var i = cell / q.Nj;
-                if (i == q.Gi && j == q.Gj && q.Ground[i * q.Nj + j] != int.MinValue && q.Y(n) >= q.Ground[i * q.Nj + j] - 4)
+                if (i == q.Gi && j == q.Gj && q.Ground[i * q.Nj + j] != int.MinValue && Math.Abs(q.Y(n) - q.EndY) <= 1 // arrive at the portal's floor (depths are 2 m apart)
+                    && Mouth(h, yawOut) && (q.Parent[s] < 0 || (q.Parent[s] / q.Levels) % 8 == h)) // square to the axes, and straight into the mouth
                 {
                     found = s;
                     break;
@@ -466,7 +473,7 @@ namespace TunnelBoringMod
 
                 // a quarter turn, as in the saved "90s": a 90 degree arc of 8 m radius from a cardinal heading, which takes the route exactly one diagonal cell on;
                 // it can follow or lead a slope, since an arc of that radius needs no fillet
-                if ((h & 1) == 0)
+                if ((h & 1) == 0 && q.Parent[s] >= 0) // no curve in the START's mouth
                 {
                     for (var t = -2; t <= 2; t += 4)
                     {
@@ -505,6 +512,12 @@ namespace TunnelBoringMod
 
             Tbm.Log.Out($"Route search ({mode}): {pops} states in {clock.Elapsed.TotalSeconds:0.0} s, lattice {q.Ni} x {q.Nj} x {q.Levels} levels");
             return Build(q, found, plan);
+        }
+
+        /// <summary>A heading a tunnel mouth may take: an axis, and the one asked for when there is one.</summary>
+        private static bool Mouth(int h, int yaw)
+        {
+            return (h & 1) == 0 && (yaw < 0 || h * 45 == yaw);
         }
 
         private static void Relax(Search q, Heap heap, int from, float cost, int to, int ti, int tj)
@@ -569,7 +582,6 @@ namespace TunnelBoringMod
             var program = new BoreProgram();
             program.Segments.Add(new Segment { Kind = SegmentKind.Go, Dir = (GoDir)((int)GoDir.North + startHeading), Length = 1 });
             var length = 1.0;
-            var first = true;
             var credit = 1.0; // the one metre of the first Go is part of the first level run
 
             for (var a = 0; a < pieces.Count;)
@@ -619,25 +631,12 @@ namespace TunnelBoringMod
                 {
                     credit = 0;
                     var steps = (int)Math.Round(run / S);
-                    var seg = new Segment { Kind = SegmentKind.Slope, Ascend = pieces[a].Rise > 0, Rise = 1, Run = 4, Length = steps * S, Breach = first };
+                    var seg = new Segment { Kind = SegmentKind.Slope, Ascend = pieces[a].Rise > 0, Rise = 1, Run = 4, Length = steps * S, Breach = true }; // a slope that runs to a portal must not stop where the cover gets thin
                     program.Segments.Add(seg);
                     length += seg.Length;
                 }
 
-                first = false;
                 a = b;
-            }
-
-            // out to the surface at the END: the floor climbs until it is level with the ground
-            var endCell = goal / q.Levels / 8;
-            var endGround = q.Ground[endCell];
-            var endY = q.Y(goal % q.Levels);
-            var need = endGround + 1 - endY;
-            if (need > 0)
-            {
-                // no length: the climb goes on until the floor is out of the ground, however the hill rises (a length worked out from the ground at the END ran out under a rising slope)
-                program.Segments.Add(new Segment { Kind = SegmentKind.Slope, Ascend = true, Rise = 1, Run = 3, Length = 0, Breach = true });
-                length += 3 * need;
             }
 
             return new RouteSearch.Result { Program = program.ToString(), Length = (int)Math.Round(length) };

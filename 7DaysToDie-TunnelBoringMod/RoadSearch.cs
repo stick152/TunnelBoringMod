@@ -22,7 +22,8 @@ namespace TunnelBoringMod
         public bool AllowTunnels;                  // the road may bore straight through a ridge when that costs less than going round
         public RoadCostWeights Weights = new RoadCostWeights();   // what each kind of work costs: the search minimises the total
         public int TunnelMinSteps = 4;             // the shortest tunnel, in lattice steps
-        public int TunnelMaxSteps = 60;            // the longest tunnel, in lattice steps
+        public int TunnelMaxSteps = 250;           // the longest tunnel, in lattice steps (the lattice is no wider, so in effect any length)
+        public bool SquareMouths = true;           // a tunnel is entered and left heading north, south, east or west, with the road straight up to it (dropped only if no road is found that way)
         public double TunnelCover = 6;             // blocks of rock to keep over a tunnel (less near the portals, where it comes out of the slope)
         public double TunnelPortalSlope = 0.15;    // the least slope of the ground over a tunnel's mouth: the cover builds up at this rate from each portal, so a gentle slope has no tunnel in it
     }
@@ -94,6 +95,20 @@ namespace TunnelBoringMod
         }
 
         public static RoadResult Find(RoadQuery q)
+        {
+            var found = Search(q);
+            if (found.Failure == null || !q.AllowTunnels || !q.SquareMouths)
+            {
+                return found;
+            }
+
+            var any = q.Copy();   // no way with square mouths: a ragged one beats no road
+            any.SquareMouths = false;
+            var other = Search(any);
+            return other.Failure == null ? other : found;
+        }
+
+        private static RoadResult Search(RoadQuery q)
         {
             var result = new RoadResult();
             var step = Math.Max(2, q.Step);
@@ -209,7 +224,7 @@ namespace TunnelBoringMod
             var states = nx * nz * 8 * per;
             var cost = new double[states];
             var parent = new int[states];
-            var tunnelDone = new bool[q.AllowTunnels ? nx * nz : 0];
+            var tunnelDone = new bool[q.AllowTunnels ? nx * nz * 8 : 0];   // by cell and, with square mouths, the heading it was tried from
             var jump = new short[q.AllowTunnels ? states : 0];     // the steps of the tunnel that reached a state (0: a surface step)
             for (var i = 0; i < states; i++)
             {
@@ -320,26 +335,47 @@ namespace TunnelBoringMod
                     }
                 }
 
-                if (q.AllowTunnels && !tunnelDone[cz * nx + cx])
+                // a square mouth is entered heading along an axis, after a straight step (the START needs none)
+                var tried = (cz * nx + cx) * 8 + (q.SquareMouths ? head : 0);
+                var mouth = !q.SquareMouths || ((Dx[head] == 0 || Dz[head] == 0) && (parent[cur] < 0 || since >= Math.Min(1, gap)));
+                if (q.AllowTunnels && mouth && !tunnelDone[tried])
                 {
-                    // a tunnel: straight on, in any of the directions of TunnelDirs that lean toward the goal, under ground that stays above the tunnel's floor (a line between the two portals)
+                    // a tunnel: straight on, in any of the directions of TunnelDirs that lean toward the goal, under ground that stays above the tunnel's floor (which may dip between the mouths, within the grade limit)
                     // by the cover asked for. Tried once from each cell, from the cheapest state to reach it.
-                    tunnelDone[cz * nx + cx] = true;
+                    tunnelDone[tried] = true;
                     var ck = cz * nx + cx;
                     double gdx = gx - cx, gdz = gz - cz;
                     var gl = Math.Sqrt(gdx * gdx + gdz * gdz);
-                    foreach (var dir in TunnelDirs)
+                    // and straight at the END, at whatever angle that is: the fixed angles would miss it by tens of metres over a long bore and have to surface
+                    int ax = gx - cx, az = gz - cz, gcd = Gcd(Math.Abs(ax), Math.Abs(az));
+                    for (var d = gcd > 0 ? -1 : 0; d < TunnelDirs.Length; d++)
                     {
+                        var dir = d < 0 ? new[] { ax / gcd, az / gcd } : TunnelDirs[d];
                         var vl = Math.Sqrt(dir[0] * dir[0] + dir[1] * dir[1]);
                         if (gl > 0 && (dir[0] * gdx + dir[1] * gdz) / (vl * gl) < 0.3)
                         {
                             continue;
                         }
 
+                        if (q.SquareMouths && (Dx[head] * dir[0] + Dz[head] * dir[1]) / vl < 0.7)
+                        {
+                            continue;   // the bore turns at most 45 degrees from the heading it goes in on
+                        }
+
                         var kmin = Math.Max(1, (int)Math.Ceiling(q.TunnelMinSteps / vl));
                         var kmax = (int)(q.TunnelMaxSteps / vl);
                         var per8 = Math.Max(Math.Abs(dir[0]), Math.Abs(dir[1]));
-                        for (var k = kmin; k <= kmax; k += Math.Max(1, (int)(k * 0.12)))
+                        // the sample points along a direction are the same whatever the length, so what rules one out early rules out every longer tunnel too
+                        var step1 = vl * step / per8;                      // metres between samples
+                        int fx = cx + (int)Math.Round((double)dir[0] / per8), fz = cz + (int)Math.Round((double)dir[1] / per8);
+                        if (fx < 0 || fz < 0 || fx >= nx || fz >= nz || !known[fz * nx + fx]
+                            || heights[fz * nx + fx] - heights[ck] < Math.Min(q.TunnelCover, q.TunnelPortalSlope * step1) - q.MaxGrade * step1)
+                        {
+                            continue;   // no mouth this way: even the steepest floor down would not get cover at the first sample
+                        }
+
+                        var sunk = false;
+                        for (var k = kmin; k <= kmax && !sunk; k++)
                         {
                             var tx = cx + dir[0] * k;
                             var tz = cz + dir[1] * k;
@@ -375,9 +411,12 @@ namespace TunnelBoringMod
                                     break;
                                 }
 
-                                var floor = heights[ck] + (heights[tk] - heights[ck]) * s / n;
+                                // the lowest floor that can still reach both mouths at the grade limit: a tunnel may run lower than the straight line to get under a dip
+                                var floor = Math.Max(heights[ck] - q.MaxGrade * s * mper, heights[tk] - q.MaxGrade * (n - s) * mper);
                                 var need = Math.Min(q.TunnelCover, q.TunnelPortalSlope * Math.Min(s, n - s) * mper);
                                 covered = heights[mk] - floor >= need;
+                                // ground below even the lowest floor a tunnel could have here: nothing longer gets past it
+                                sunk = !covered && heights[mk] < heights[ck] - q.MaxGrade * s * mper;
                             }
 
                             if (!covered)
@@ -397,14 +436,24 @@ namespace TunnelBoringMod
                                 }
                             }
 
-                            var ns = State(tx, tz, best, gap, nx, per);
-                            var total = cost[cur] + metres * w.TunnelPerMetre;
-                            if (total < cost[ns])
+                            var total = cost[cur] + metres * w.TunnelPerMetre + 2 * w.PortalCost;
+                            for (var h = 0; h < 8; h++)
                             {
-                                cost[ns] = total;
-                                parent[ns] = cur;
-                                jump[ns] = 1;
-                                heap.Push(total + heuristic(tx, tz), ns);
+                                // square mouths: out along either axis within 45 degrees of the bore, and straight on for the turn gap; else the nearest heading
+                                var square = (Dx[h] == 0 || Dz[h] == 0) && (Dx[h] * dir[0] + Dz[h] * dir[1]) / vl >= 0.7;
+                                if (q.SquareMouths ? !square : h != best)
+                                {
+                                    continue;
+                                }
+
+                                var ns = State(tx, tz, h, q.SquareMouths ? 0 : gap, nx, per);
+                                if (total < cost[ns])
+                                {
+                                    cost[ns] = total;
+                                    parent[ns] = cur;
+                                    jump[ns] = 1;
+                                    heap.Push(total + heuristic(tx, tz), ns);
+                                }
                             }
                         }
                     }
@@ -574,6 +623,58 @@ namespace TunnelBoringMod
             }
 
             return result;
+        }
+
+        /// <summary><see cref="Simplify"/>, keeping the straight run up to a tunnel mouth (up to two steps) as it is, so the road meets the mouth square.</summary>
+        public static List<RoadPoint> SimplifyToMouths(IList<RoadPoint> path, double tolerance, bool mouthAtStart, bool mouthAtEnd)
+        {
+            var n = path.Count;
+            var lo = mouthAtStart ? StraightSteps(path, 0, 1) : 0;
+            var hi = n - 1 - (mouthAtEnd ? StraightSteps(path, n - 1, -1) : 0);
+            if (hi <= lo)
+            {
+                lo = 0;
+                hi = n - 1;
+            }
+
+            var all = new List<RoadPoint>(path);
+            var result = Simplify(all.GetRange(lo, hi - lo + 1), tolerance);
+            if (lo > 0)
+            {
+                result.Insert(0, path[0]);
+            }
+
+            if (hi < n - 1)
+            {
+                result.Add(path[n - 1]);
+            }
+
+            // a kept point that lies on a straight line takes room from the corner arcs and says nothing
+            for (var i = result.Count - 2; i > 0; i--)
+            {
+                if (InLine(result[i - 1], result[i], result[i + 1]))
+                {
+                    result.RemoveAt(i);
+                }
+            }
+
+            return result;
+        }
+
+        private static int StraightSteps(IList<RoadPoint> p, int from, int by)
+        {
+            var steps = Math.Min(1, p.Count - 1);
+            if (p.Count > 2 && InLine(p[from], p[from + by], p[from + 2 * by]))
+            {
+                steps = 2;
+            }
+
+            return steps;
+        }
+
+        private static bool InLine(RoadPoint a, RoadPoint b, RoadPoint c)
+        {
+            return Math.Abs((b.X - a.X) * (c.Z - b.Z) - (b.Z - a.Z) * (c.X - b.X)) < 1e-6 && (b.X - a.X) * (c.X - b.X) + (b.Z - a.Z) * (c.Z - b.Z) > 0;
         }
 
         private static void Reduce(IList<RoadPoint> p, int from, int to, double tol, bool[] keep)

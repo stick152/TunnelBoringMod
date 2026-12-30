@@ -12,6 +12,7 @@ namespace TunnelBoringMod
         public double PavingPerBlock = 0.5;    // one block of road surface
         public double TunnelArea = 20;         // cross-section of the bore, blocks
         public double TunnelPerBlock = 1.5;    // one block dug out of a tunnel
+        public double PortalMetres = 60;       // what one tunnel mouth costs (the portal and the way down to it), as metres of tunnel: keeps two tunnels with a short gap one tunnel
         public double SteepnessPenalty = 2;        // extra cost per metre, in metres of paving, of a grade at the limit squared: how much a road avoids steep ground
         public double ExistingRoadFactor = 0.15;   // the share of a new road's paving and earthwork that is still needed along a road or trail that is already there
 
@@ -21,6 +22,8 @@ namespace TunnelBoringMod
         public double SurfacePerMetre { get { return Math.Max(0.01, Width * PavingPerBlock); } }
 
         public double TunnelPerMetre { get { return Math.Max(0.01, TunnelArea * TunnelPerBlock); } }
+
+        public double PortalCost { get { return PortalMetres * TunnelPerMetre; } }
 
         /// <summary>The search's estimate of the earthwork on one lattice step: the road is levelled across a side slope (half the cross-section cut, half filled), and a bump along it is shaved. The real figure is worked out afterwards from the solved profile.</summary>
         public double EarthworkOfStep(double length, double crossSlope, double rise)
@@ -36,6 +39,7 @@ namespace TunnelBoringMod
     internal sealed class RoadCostBreakdown
     {
         public double Cut, Fill, Paving, Tunnel;   // blocks
+        public int Portals;                        // tunnel mouths
 
         public void Add(RoadCostBreakdown other)
         {
@@ -43,11 +47,12 @@ namespace TunnelBoringMod
             Fill += other.Fill;
             Paving += other.Paving;
             Tunnel += other.Tunnel;
+            Portals += other.Portals;
         }
 
         public double Total(RoadCostWeights w)
         {
-            return Cut * w.CutPerBlock + Fill * w.FillPerBlock + Paving * w.PavingPerBlock + Tunnel * w.TunnelPerBlock;
+            return Cut * w.CutPerBlock + Fill * w.FillPerBlock + Paving * w.PavingPerBlock + Tunnel * w.TunnelPerBlock + Portals * w.PortalCost;
         }
 
         public string Text(RoadCostWeights w)
@@ -58,6 +63,11 @@ namespace TunnelBoringMod
             if (Tunnel > 0)
             {
                 sb.Append(", tunnel ").Append((int)Math.Round(Tunnel * w.TunnelPerBlock));
+                if (Portals > 0)
+                {
+                    sb.Append(", ").Append(Portals).Append(" portals ").Append((int)Math.Round(Portals * w.PortalCost));
+                }
+
             }
 
             return sb.Append(')').ToString();
