@@ -1,0 +1,532 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using HarmonyLib;
+using UnityEngine;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// SPIKE (not the real feature): can a player drive an excavator or backhoe? Takes the nearest vehicle (a 4x4), hides its body and hangs the
+    /// vanilla block's model on it, so the truck's physics, controls and seats do the driving. Nothing is saved; this machine only.
+    /// </summary>
+    internal static class DiggerSpike
+    {
+        /// <summary>What one machine needs: all from the vehicle's origin (right, up, forward), found in the cab eye view.</summary>
+        private sealed class Machine
+        {
+            public string Block;
+            public Vector3 Seat, HandL, HandR;
+            public Vector3 Stack;          // the exhaust stack's mouth
+            public Vector3 Engine;         // where damage smoke and fire come from
+            public float ModelUp;          // raises the model so it stands on the ground
+            public float HalfTrack, FrontAxle, RearAxle, Travel, Spring, Damper, CentreUp;
+            public float Speed, Back, Turbo;
+        }
+
+        private static readonly Machine Excavator = new Machine
+        {
+            Block = "excavatorWhite",
+            ModelUp = 0.5f,
+            Seat = new Vector3(-1.25f, 2.1f, 1.35f), HandL = new Vector3(-1.57f, 3.11f, 1.6f), HandR = new Vector3(-0.93f, 3.11f, 1.6f),
+            Stack = new Vector3(0.75f, 4.3f, -1.2f), Engine = new Vector3(0.5f, 3.1f, -2f),
+            HalfTrack = 1.9f, FrontAxle = 1.5f, RearAxle = -2.9f, Travel = 0.25f, Spring = 45000f, Damper = 6000f, CentreUp = -0.2f,
+            Speed = 4f, Back = 3f, Turbo = 5.5f,
+        };
+
+        private static readonly Machine Backhoe = new Machine
+        {
+            Block = "backhoeWhite",
+            ModelUp = 0.6f,
+            Seat = new Vector3(0f, 0.4f, -0.6f), HandL = new Vector3(-0.25f, 1.7f, -0.1f), HandR = new Vector3(0.25f, 1.7f, -0.1f),
+            Stack = new Vector3(0.4f, 2.6f, 0.45f), Engine = new Vector3(0f, 2.1f, 1.5f),
+            HalfTrack = 1.2f, FrontAxle = 1.6f, RearAxle = -1.3f, Travel = 0.3f, Spring = 30000f, Damper = 4000f, CentreUp = -0.1f,
+            Speed = 8f, Back = 5f, Turbo = 11f,
+        };
+
+        private static EntityVehicle target;
+        private static Transform model;
+        private static readonly List<Renderer> hidden = new List<Renderer>();
+        private static readonly List<System.Action> restore = new List<System.Action>();   // puts the truck back
+        private static Transform handL, handR, smoke;
+        internal static Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
+
+        internal static bool Is(EntityVehicle v)
+        {
+            return target != null && v == target;
+        }
+
+        internal static string Command(List<string> p)
+        {
+            var sub = p.Count > 1 ? p[1].ToLowerInvariant() : "";
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer();
+            if (player == null)
+            {
+                return "Run this in the game, as a player.";
+            }
+
+            switch (sub)
+            {
+                case "excavator": return Wear(player, Excavator);
+                case "backhoe": return Wear(player, Backhoe);
+                case "off": Off(); return "The vehicle is itself again.";
+                case "sit":
+                    if (target == null) return "Put a model on a vehicle first.";
+                    player.StartAttachToEntity(target, 0);
+                    return "Seated.";
+                case "parts": return Parts();
+                case "physics": return Physics();
+                case "hand":
+                case "smoke":
+                case "wheels":
+                case "susp":
+                    return target == null ? "Put a model on a vehicle first." : Tune(sub, p);
+                case "seat":
+                case "model":
+                    float x, y, z, yaw = 0f;
+                    if (p.Count < 5 || !Num(p[2], out x) || !Num(p[3], out y) || !Num(p[4], out z) || (p.Count > 5 && !Num(p[5], out yaw)))
+                    {
+                        return "tbm digger seat|model <right> <up> <forward> [turn]";
+                    }
+
+                    if (target == null) return "Put a model on a vehicle first.";
+                    if (sub == "model")
+                    {
+                        model.localPosition = new Vector3(x, y, z);
+                        model.localEulerAngles = new Vector3(0f, yaw, 0f);
+                        return "Model moved.";
+                    }
+
+                    Seat = new Vector3(x, y, z);
+                    if (player.AttachedToEntity == target)
+                    {
+                        player.ModelTransform.localPosition = Seat.Value;
+                    }
+
+                    return "Seat moved.";
+                default:
+                    return "tbm digger excavator|backhoe|off|sit|parts|physics|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+            }
+        }
+
+        private static string Tune(string sub, List<string> p)
+        {
+            var first = sub == "hand" ? 3 : 2;
+            var n = new float[6];
+            var count = p.Count - first;
+            if (count != 3 && !(sub == "hand" && count == 6))
+            {
+                return "tbm digger hand l|r <x y z> [rx ry rz] | smoke <x y z> | wheels <half width> <front> <rear> | susp <travel> <spring> <damper>";
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                if (!Num(p[first + i], out n[i])) return "Not a number: " + p[first + i];
+            }
+
+            var at = new Vector3(n[0], n[1], n[2]);
+            if (sub == "hand")
+            {
+                var hand = p[2].ToLowerInvariant() == "l" ? handL : handR;
+                if (hand == null) return "This vehicle has no hand targets.";
+                hand.localPosition = at;
+                if (count == 6) hand.localEulerAngles = new Vector3(n[3], n[4], n[5]);
+            }
+            else if (sub == "smoke")
+            {
+                if (smoke == null) return "This vehicle has no exhaust smoke.";
+                smoke.position = target.transform.TransformPoint(at);
+            }
+            else if (sub == "wheels")
+            {
+                Wheels(n[0], n[1], n[2]);
+            }
+            else
+            {
+                Suspension(n[0], n[1], n[2]);
+            }
+
+            return "Changed.";
+        }
+
+        private static void Wheels(float halfWidth, float front, float rear)
+        {
+            foreach (var w in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+            {
+                var at = target.transform.InverseTransformPoint(w.transform.position);
+                at.x = at.x < 0f ? -halfWidth : halfWidth;
+                at.z = at.z > (front + rear) / 2f ? front : rear;
+                w.transform.position = target.transform.TransformPoint(at);
+            }
+        }
+
+        private static void Suspension(float travel, float spring, float damper)
+        {
+            foreach (var w in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+            {
+                w.suspensionDistance = travel;
+                var s = w.suspensionSpring;
+                s.spring = spring;
+                s.damper = damper;
+                w.suspensionSpring = s;
+            }
+        }
+
+        /// <summary>Puts the machine's wheels, springs, weight and speeds on the truck, and remembers the truck's own.</summary>
+        private static void Running(Machine m)
+        {
+            foreach (var wheel in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+            {
+                var w = wheel;
+                var at = w.transform.localPosition;
+                var travel = w.suspensionDistance;
+                var spring = w.suspensionSpring;
+                restore.Add(() =>
+                {
+                    w.transform.localPosition = at;
+                    w.suspensionDistance = travel;
+                    w.suspensionSpring = spring;
+                });
+            }
+
+            var v = target.GetVehicle();
+            var body = target.PhysicsTransform.GetComponent<Rigidbody>();
+            var centre = body.centerOfMass;
+            var camera = v.cameraDistance;
+            float fwd = v.VelocityMaxForward, back = v.VelocityMaxBackward, turbo = v.VelocityMaxTurboForward, turboBack = v.VelocityMaxTurboBackward;
+            restore.Add(() =>
+            {
+                body.centerOfMass = centre;
+                v.cameraDistance = camera;
+                v.VelocityMaxForward = fwd;
+                v.VelocityMaxBackward = back;
+                v.VelocityMaxTurboForward = turbo;
+                v.VelocityMaxTurboBackward = turboBack;
+            });
+
+            Wheels(m.HalfTrack, m.FrontAxle, m.RearAxle);
+            Suspension(m.Travel, m.Spring, m.Damper);
+            body.centerOfMass = new Vector3(centre.x, m.CentreUp, centre.z);
+            v.cameraDistance = new Vector2(13f, 16f);   // the truck's 5.5 to 7 m is inside a digger
+            v.VelocityMaxForward = m.Speed;
+            v.VelocityMaxBackward = m.Back;
+            v.VelocityMaxTurboForward = m.Turbo;
+            v.VelocityMaxTurboBackward = m.Back;
+        }
+
+        /// <summary>Moves one of the truck's particle groups, with its parts brought to one point if asked.</summary>
+        private static Transform Move(string path, Vector3 to, bool gather)
+        {
+            var mesh = target.GetVehicle().GetMeshTransform();
+            var t = mesh != null ? mesh.Find(path) : null;
+            if (t == null) return null;
+            var one = false;
+            foreach (Transform child in t)
+            {
+                var c = child;
+                var own = c.localPosition;
+                var ownTurn = c.localRotation;
+                restore.Add(() => c.SetLocalPositionAndRotation(own, ownTurn));
+                if (gather && one && c.gameObject.activeSelf)
+                {
+                    // the truck has two pipes, a digger has one stack: one emitter
+                    c.gameObject.SetActive(false);
+                    restore.Add(() => c.gameObject.SetActive(true));
+                }
+                else if (gather)
+                {
+                    one = true;
+                    // the truck's pipes blow backwards; the stack blows up
+                    c.localPosition = Vector3.zero;
+                    c.rotation = target.transform.rotation * Quaternion.Euler(90f, 0f, 0f);   // they blow along their own backward
+                    Diesel(c.GetComponent<ParticleSystem>());
+                }
+            }
+
+            var at = t.localPosition;
+            restore.Add(() => t.localPosition = at);
+            t.position = target.transform.TransformPoint(to);
+            return t;
+        }
+
+        /// <summary>Thicker and darker than the truck's petrol exhaust.</summary>
+        private static void Diesel(ParticleSystem smokes)
+        {
+            if (smokes == null) return;
+            var main = smokes.main;
+            var emission = smokes.emission;
+            var color = main.startColor;
+            float life = main.startLifetimeMultiplier, rate = emission.rateOverTimeMultiplier;
+            restore.Add(() =>
+            {
+                var m = smokes.main;
+                var e = smokes.emission;
+                m.startColor = color;
+                m.startLifetimeMultiplier = life;
+                e.rateOverTimeMultiplier = rate;
+            });
+            main.startColor = new Color(0.12f, 0.11f, 0.1f, 0.9f);
+            main.startLifetimeMultiplier = life * 2f;
+            emission.rateOverTimeMultiplier = rate * 2f;
+        }
+
+        /// <summary>Hands of our own, turned as the truck's are, put on the machine's levers or wheel.</summary>
+        private static void MakeHands(Machine m)
+        {
+            var own = target.GetVehicle().GetIKTargets(0);
+            if (own == null) return;
+            foreach (var t in own)
+            {
+                if (t.transform == null || (t.avatarGoal != AvatarIKGoal.LeftHand && t.avatarGoal != AvatarIKGoal.RightHand)) continue;
+                var left = t.avatarGoal == AvatarIKGoal.LeftHand;
+                var hand = new GameObject("tbmDiggerHand").transform;
+                hand.SetParent(target.transform, false);
+                hand.rotation = t.transform.rotation;
+                hand.localPosition = left ? m.HandL : m.HandR;
+                if (left) handL = hand;
+                else handR = hand;
+            }
+        }
+
+        internal static void Hands(List<IKController.Target> targets)
+        {
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var t = targets[i];
+                var hand = t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? handR : null;
+                if (hand != null)
+                {
+                    t.transform = hand;
+                    targets[i] = t;
+                }
+            }
+        }
+
+        /// <summary>What the truck's physics and effects are made of, to the log.</summary>
+        private static string Physics()
+        {
+            if (target == null) return "Put a model on a vehicle first.";
+            var s = new StringBuilder("Digger spike physics:");
+            var v = target.GetVehicle();
+            var body = target.PhysicsTransform.GetComponent<Rigidbody>();
+            s.Append($"\nmass {body.mass}, centre of mass {body.centerOfMass}, speed {v.VelocityMaxForward}/{v.VelocityMaxBackward}/{v.VelocityMaxTurboForward}/{v.VelocityMaxTurboBackward}");
+            foreach (var w in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+            {
+                var at = target.transform.InverseTransformPoint(w.transform.TransformPoint(w.center));
+                var spring = w.suspensionSpring;
+                s.Append($"\n{w.name} at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}), radius {w.radius:0.00}, travel {w.suspensionDistance:0.00}, spring {spring.spring:0}, damper {spring.damper:0}, rest {spring.targetPosition:0.00}");
+            }
+
+            foreach (var w in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+            {
+                WheelHit hit;
+                if (w.GetGroundHit(out hit))
+                {
+                    s.Append($"\n{w.name} touches the ground at height {target.transform.InverseTransformPoint(hit.point).y:0.00}");
+                }
+            }
+
+            foreach (var c in target.PhysicsTransform.GetComponentsInChildren<Collider>())
+            {
+                if (c is WheelCollider) continue;
+                var b = c.bounds;
+                var at = target.transform.InverseTransformPoint(b.center);
+                s.Append($"\ncollider {c.name} {c.GetType().Name} at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}) size ({b.size.x:0.00}, {b.size.y:0.00}, {b.size.z:0.00})");
+            }
+
+            foreach (var ps in v.GetMeshTransform().GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var at = target.transform.InverseTransformPoint(ps.transform.position);
+                var turn = (Quaternion.Inverse(target.transform.rotation) * ps.transform.rotation).eulerAngles;
+                s.Append($"\nparticles {ps.transform.parent.name}/{ps.name} at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}) turn ({turn.x:0}, {turn.y:0}, {turn.z:0}), active {ps.gameObject.activeInHierarchy}, playing {ps.isPlaying}, alive {ps.particleCount}, rate {ps.emission.rateOverTimeMultiplier:0.0}, size {ps.main.startSizeMultiplier:0.00}, renderer {ps.GetComponent<ParticleSystemRenderer>().enabled}");
+            }
+
+            foreach (var t in new[] { handL, handR })
+            {
+                if (t != null) s.Append($"\nhand at ({t.localPosition.x:0.00}, {t.localPosition.y:0.00}, {t.localPosition.z:0.00}) turn ({t.localEulerAngles.x:0}, {t.localEulerAngles.y:0}, {t.localEulerAngles.z:0})");
+            }
+
+            Tbm.Log.Out(s.ToString());
+            return "Listed in the log.";
+        }
+
+        private static bool Num(string s, out float v)
+        {
+            return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+        }
+
+        private static string Wear(EntityPlayerLocal player, Machine machine)
+        {
+            var blockName = machine.Block;
+            var vehicle = target;
+            if (vehicle == null)
+            {
+                var best = 12f;
+                foreach (var e in GameManager.Instance.World.Entities.list)
+                {
+                    var v = e as EntityVehicle;
+                    if (v != null && Vector3.Distance(v.position, player.position) < best)
+                    {
+                        best = Vector3.Distance(v.position, player.position);
+                        vehicle = v;
+                    }
+                }
+            }
+
+            if (vehicle == null)
+            {
+                return "No vehicle within 12 m. Place a 4x4 first.";
+            }
+
+            var block = Block.GetBlockByName(blockName);
+            var path = block != null ? block.Properties.GetString("Model") : "";
+            var prefab = path.Length > 0 ? DataLoader.LoadAsset<Transform>(path) : null;
+            if (prefab == null)
+            {
+                return "No model for " + blockName + ".";
+            }
+
+            Off();
+            target = vehicle;
+            var layer = 0;
+            foreach (var r in vehicle.GetComponentsInChildren<Renderer>())
+            {
+                // a seated player hangs under the vehicle too: leave them visible
+                if (r.enabled && !(r is ParticleSystemRenderer) && r.GetComponentInParent<EntityAlive>() == vehicle)
+                {
+                    layer = r.gameObject.layer;
+                    r.enabled = false;
+                    hidden.Add(r);
+                }
+            }
+
+            model = Object.Instantiate(prefab);
+            model.name = "tbmDiggerModel";
+            // its colliders would fight the vehicle's own physics
+            foreach (var c in model.GetComponentsInChildren<Collider>(true))
+            {
+                Object.Destroy(c);
+            }
+
+            Utils.SetLayerRecursively(model.gameObject, layer);
+            model.SetParent(vehicle.transform, false);
+            model.localPosition = new Vector3(0f, machine.ModelUp, 0f);
+            model.localRotation = Quaternion.Euler(0f, 90f, 0f);   // both block models lie across the vehicle as built
+            Running(machine);
+            smoke = Move("Particles/p_on", machine.Stack, true);
+            Move("Particles/p_damaged", machine.Engine, false);
+            Move("Particles/p_broken", machine.Engine, false);
+            MakeHands(machine);
+            Seat = machine.Seat;
+            if (player.AttachedToEntity == vehicle)
+            {
+                player.ModelTransform.localPosition = machine.Seat;
+                player.SetIKTargets(vehicle.GetVehicle().GetIKTargets(0));
+            }
+
+            Tbm.Log.Out($"Digger spike: {blockName} on {vehicle.EntityName} {vehicle.entityId}, {hidden.Count} of its renderers hidden, layer {layer}");
+            return "The " + vehicle.EntityName + " now wears the " + blockName + " model. tbm digger parts lists what can move.";
+        }
+
+        /// <summary>The model's parts, to the log: separate boom and bucket transforms are what moving them would need.</summary>
+        private static string Parts()
+        {
+            if (model == null) return "Put a model on a vehicle first.";
+            var s = new StringBuilder("Digger spike parts:");
+            foreach (var r in model.GetComponentsInChildren<MeshFilter>())
+            {
+                // the extents as the vehicle sees them (right, up, forward)
+                var b = r.sharedMesh.bounds;
+                var lo = Vector3.one * float.MaxValue;
+                var hi = -lo;
+                for (var i = 0; i < 8; i++)
+                {
+                    var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var at = target.transform.InverseTransformPoint(r.transform.TransformPoint(corner));
+                    lo = Vector3.Min(lo, at);
+                    hi = Vector3.Max(hi, at);
+                }
+
+                s.Append($"\n{r.name} from ({lo.x:0.0}, {lo.y:0.0}, {lo.z:0.0}) to ({hi.x:0.0}, {hi.y:0.0}, {hi.z:0.0}), readable {r.sharedMesh.isReadable}");
+            }
+
+            Walk(model, 0, s);
+            Tbm.Log.Out(s.ToString());
+            return "Listed in the log.";
+        }
+
+        private static void Walk(Transform t, int depth, StringBuilder s)
+        {
+            var mesh = t.GetComponent<MeshFilter>();
+            var skin = t.GetComponent<SkinnedMeshRenderer>();
+            var local = t.localPosition;
+            s.Append('\n').Append(' ', depth * 2).Append(t.name).Append($" ({local.x:0.00}, {local.y:0.00}, {local.z:0.00})");
+            if (mesh != null && mesh.sharedMesh != null) s.Append(" mesh ").Append(mesh.sharedMesh.vertexCount);
+            if (skin != null && skin.sharedMesh != null) s.Append(" skinned mesh, bones ").Append(skin.bones.Length);
+            foreach (Transform child in t) Walk(child, depth + 1, s);
+        }
+
+        internal static void Off()
+        {
+            if (model != null)
+            {
+                Object.Destroy(model.gameObject);
+            }
+
+            foreach (var r in hidden)
+            {
+                if (r != null) r.enabled = true;
+            }
+
+            hidden.Clear();
+            foreach (var put in restore)
+            {
+                put();
+            }
+
+            restore.Clear();
+            foreach (var hand in new[] { handL, handR })
+            {
+                if (hand != null) Object.Destroy(hand.gameObject);
+            }
+
+            smoke = handL = handR = null;
+            target = null;
+            model = null;
+            Seat = null;
+        }
+    }
+
+    [HarmonyPatch(typeof(EntityVehicle), "GetAttachedToInfo")]
+    internal static class DiggerSeatPatch
+    {
+        public static void Postfix(EntityVehicle __instance, int _slotIdx, AttachedToEntitySlotInfo __result)
+        {
+            if (_slotIdx == 0 && __result != null && DiggerSpike.Seat.HasValue && DiggerSpike.Is(__instance))
+            {
+                __result.enterPosition = DiggerSpike.Seat.Value;
+
+                // the truck's ways out are inside a digger: step out further, left side first
+                var side = __instance.transform.right * 3.8f;
+                for (var i = 0; i < __result.exits.Count; i++)
+                {
+                    var exit = __result.exits[i];
+                    exit.position = __instance.GetPosition() + (i % 2 == 0 ? -side : side) + Vector3.up * (0.02f + i / 2);
+                    __result.exits[i] = exit;
+                }
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Vehicle), "GetIKTargets")]
+    internal static class DiggerHandsPatch
+    {
+        public static void Postfix(Vehicle __instance, int slot, List<IKController.Target> __result)
+        {
+            if (slot == 0 && __result != null && DiggerSpike.Is(__instance.entity))
+            {
+                DiggerSpike.Hands(__result);
+            }
+        }
+    }
+}
