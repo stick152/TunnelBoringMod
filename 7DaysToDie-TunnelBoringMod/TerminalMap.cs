@@ -1628,6 +1628,10 @@ namespace TunnelBoringMod
                     var legAt = lineLeg;
                     var viaAt = viaIdx;
                     AddItem("Select " + name + (target.LegCount > 1 ? ", leg " + (legAt + 1) : ""), () => { SelectPlan(target); SelectLegOf(target, legAt); note = name + (target.LegCount > 1 ? ", leg " + (legAt + 1) : "") + " selected."; });
+                    if (target.Chain.Legs[legAt].Mode == ChainLeg.Tunnel && !target.Chain.Legs[legAt].IsBuilt)
+                    {
+                        AddItem("Build: " + TieIns.Describe(TieIns.SpecOf(target.Chain.Legs[legAt])), () => BuildMenu(target, legAt));
+                    }
                     if (!target.IsRunway && viaAt >= 0)
                     {
                         AddItem(target.Chain.Legs[legAt].Vias[viaAt].Pinned ? "Move this pin" : "Move this via (it becomes a pin)", () => BeginMoveVia(target, legAt, viaAt));
@@ -1934,6 +1938,62 @@ namespace TunnelBoringMod
                 AddItem("Ore shown: " + Survey.OreFilterName().ToLowerInvariant() + " (next)", () => { Survey.NextOre(); overlay = true; });
             }
 
+            ShowMenu();
+        }
+
+        private static readonly int[] FrameSteps = { 0, 4, 6, 8, 12 };
+        private static readonly int[] TorchSteps = { 0, 8, 12, 16, 24 };
+        private static readonly string[] FrameNames = { "wood", "cobblestone", "concrete", "steel" };
+
+        private static int NextOf(int[] steps, int now)
+        {
+            var i = Array.FindIndex(steps, v => v > now);
+            return i < 0 ? steps[0] : steps[i];
+        }
+
+        /// <summary>A tunnel leg's size and materials, one row each; a press steps a value on. The carrier takes them with the route, and roads are cut to fit them.</summary>
+        private void BuildMenu(Plan plan, int leg)
+        {
+            var spec = TieIns.SpecOf(plan.Chain.Legs[leg]);
+            menuText.Clear();
+            menuDo.Clear();
+            Action<TunnelSpec> set = changed =>
+            {
+                ProjectRecords.SetLegBuild(plan, leg, changed);
+                note = plan.Name + ": " + TieIns.Describe(changed) + ". USE ROUTE puts it on the carrier; PLAN ROUTE again if the height grew.";
+                BuildMenu(plan, leg);
+            };
+            AddItem("Size: " + BoreProfile.SizeName(spec.Size), () =>
+            {
+                var s = spec;
+                s.Size = BoreProfile.SizeAt((BoreProfile.PositionOf(spec.Size) + 1) % (BoreProfile.LastSize + 1));
+                set(s);
+            });
+            AddItem("Lining: " + (spec.Lining == 0 ? "none" : spec.Lining == 1 ? "cobblestone" : "concrete"), () =>
+            {
+                var s = spec;
+                s.Lining = (spec.Lining + 1) % 3;
+                set(s);
+            });
+            AddItem("Frames: " + FrameNames[Mathf.Clamp(spec.Frame, 0, 3)], () =>
+            {
+                var s = spec;
+                s.Frame = (spec.Frame + 1) % FrameNames.Length;
+                set(s);
+            });
+            AddItem(spec.Support == 0 ? "Frames: off" : "Frame every " + spec.Support + " m", () =>
+            {
+                var s = spec;
+                s.Support = NextOf(FrameSteps, spec.Support);
+                set(s);
+            });
+            AddItem(spec.Torch == 0 ? "Torches: off" : "Torch every " + spec.Torch + " m", () =>
+            {
+                var s = spec;
+                s.Torch = NextOf(TorchSteps, spec.Torch);
+                set(s);
+            });
+            AddItem("Done", () => { });
             ShowMenu();
         }
 

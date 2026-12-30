@@ -51,6 +51,25 @@ namespace TunnelBoringMod
         public readonly List<ChainPoint> Outline = new List<ChainPoint>();
     }
 
+    /// <summary>What a tunnel leg is to be built as: the carrier's size, tunnel lining, frame material and frame and torch spacing.</summary>
+    internal struct TunnelSpec
+    {
+        public int Size, Lining, Frame, Support, Torch;
+
+        public override string ToString()
+        {
+            return Size + "," + Lining + "," + Frame + "," + Support + "," + Torch;
+        }
+
+        public static bool TryParse(string text, out TunnelSpec spec)
+        {
+            spec = new TunnelSpec();
+            var f = (text ?? "").Split(',');
+            return f.Length == 5 && int.TryParse(f[0], out spec.Size) && int.TryParse(f[1], out spec.Lining) && int.TryParse(f[2], out spec.Frame)
+                && int.TryParse(f[3], out spec.Support) && int.TryParse(f[4], out spec.Torch);
+        }
+    }
+
     /// <summary>
     /// One stretch of a plan between two nodes, with its own mode, status and chosen route. Vias are control points dropped on it to bend it: the planner
     /// works out each span between consecutive anchors (the From node, the vias in order, the To node) and joins them.
@@ -71,6 +90,7 @@ namespace TunnelBoringMod
         public string Status = Draft;                         // draft, chosen (a route is picked), built
         public string Route = "";                             // the program chosen with USE ROUTE
         public string Program = "";                           // the route chosen while no carrier stood at the start
+        public string Build = "";                             // a tunnel leg's TunnelSpec ("" none chosen yet)
         public readonly List<ChainPoint> Vias = new List<ChainPoint>();
 
         public bool IsBuilt { get { return Status == Built; } }
@@ -389,7 +409,7 @@ namespace TunnelBoringMod
                     to = node.Id;
                 }
 
-                var leg = new ChainLeg { From = from, To = to, Mode = parts[i].Mode, Width = parts[i].Width };
+                var leg = new ChainLeg { From = from, To = to, Mode = parts[i].Mode, Width = parts[i].Width, Build = old.Build };
                 leg.Vias.AddRange(parts[i].Vias);
                 legs.Add(leg);
                 from = to;
@@ -655,7 +675,7 @@ namespace TunnelBoringMod
                     vias.Add(v.X + "," + v.Y + "," + v.Z + (v.Pinned ? ",p" : ""));
                 }
 
-                lines.Add("PL\t" + planId + "\t" + l.From + "\t" + l.To + "\t" + l.Mode + "\t" + Num(l.Width) + "\t" + l.Status + "\t" + Esc(l.Route) + "\t" + Esc(l.Program) + "\t" + string.Join(";", vias.ToArray()));
+                lines.Add("PL\t" + planId + "\t" + l.From + "\t" + l.To + "\t" + l.Mode + "\t" + Num(l.Width) + "\t" + l.Status + "\t" + Esc(l.Route) + "\t" + Esc(l.Program) + "\t" + string.Join(";", vias.ToArray()) + "\t" + Esc(l.Build));
             }
 
             return lines;
@@ -692,7 +712,7 @@ namespace TunnelBoringMod
                         var leg = new ChainLeg
                         {
                             From = int.Parse(f[2]), To = int.Parse(f[3]), Mode = f[4], Width = float.Parse(f[5], System.Globalization.CultureInfo.InvariantCulture),
-                            Status = f[6], Route = Unesc(f[7]), Program = Unesc(f[8])
+                            Status = f[6], Route = Unesc(f[7]), Program = Unesc(f[8]), Build = f.Length > 10 ? Unesc(f[10]) : ""
                         };
                         foreach (var v in f[9].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
                         {

@@ -36,7 +36,13 @@ namespace TunnelBoringMod
 
         private static int HereOf(Worksite ws, RunwayMath.Column c)
         {
-            return (int)Math.Floor(ws.PaveAt(c.Along) + 0.5f);
+            return (int)Math.Floor(ws.HeightOf(c) + 0.5f);
+        }
+
+        /// <summary>The tunnel built something here (a mouth wall, a lined floor): not the road's to change.</summary>
+        private static bool Owned(World world, Worksite ws, RunwayMath.Column c)
+        {
+            return ws.Road && TieIns.TunnelStands(world, ws.Ties, c.X, c.Z);
         }
 
         /// <summary>An existing road column within a block of the design height: it is the road, left as it is (a new road that meets an old one keeps it).</summary>
@@ -49,7 +55,7 @@ namespace TunnelBoringMod
 
             int top;
             var s = Runway.SurfaceOf(world, c.X, c.Z, out top);
-            return s >= 0 && Math.Abs(ws.PaveAt(c.Along) - Runway.NaturalHeight(world, c.X, c.Z, s)) <= 1.0f;
+            return s >= 0 && Math.Abs(ws.HeightOf(c) - Runway.NaturalHeight(world, c.X, c.Z, s)) <= 1.0f;
         }
 
         /// <summary>True when the column is loaded and already holds the levelled ground: terrain at and under the paving cell, air over it, nothing standing in the cut above.</summary>
@@ -61,7 +67,7 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            if (Kept(world, ws, c))
+            if (Kept(world, ws, c) || Owned(world, ws, c))
             {
                 return true;
             }
@@ -102,7 +108,7 @@ namespace TunnelBoringMod
                 asphaltType = Block.GetBlockValue(Paving).type;
             }
 
-            if (Kept(world, ws, c))
+            if (Kept(world, ws, c) || Owned(world, ws, c))
             {
                 return true;
             }
@@ -116,7 +122,7 @@ namespace TunnelBoringMod
         {
             int cell;
             sbyte pave, air;
-            RunwayMath.Densities(ws.PaveAt(c.Along), out cell, out pave, out air);
+            RunwayMath.Densities(ws.HeightOf(c), out cell, out pave, out air);
             if (world.GetDensity(c.X, here - 1, c.Z) >= 0 || Math.Abs(world.GetDensity(c.X, here, c.Z) - pave) > 2)
             {
                 return false;
@@ -194,7 +200,7 @@ namespace TunnelBoringMod
             }
 
             int surface;
-            return ObstacleAt(world, c.X, c.Z, out surface) < 0;
+            return Owned(world, ws, c) || ObstacleAt(world, c.X, c.Z, out surface) < 0;
         }
 
         /// <summary>Takes the boulders and stumps out of a column (nothing else). A problem text when the column is in a trader area or a land claim.</summary>
@@ -244,6 +250,11 @@ namespace TunnelBoringMod
             }
 
             natural = Runway.NaturalHeight(world, c.X, c.Z, surface);
+            if (TieIns.Target(ws.Ties, c.X, c.Z, natural, out target, out _))
+            {
+                return true;
+            }
+
             target = ws.Road
                 ? (float)RoadFootprint.TargetHeight(ws.PaveAt(c.Edge), natural, ws.HalfWidth + c.Dist, ws.HalfWidth, RoadBuild.SideSlope)
                 : RunwayMath.BatterSurface(natural, ws.PaveAt(c.Edge), c.Dist);
@@ -259,7 +270,7 @@ namespace TunnelBoringMod
                 return false;
             }
 
-            if (ws.Left.Contains(KeyOf(c)))
+            if (ws.Left.Contains(KeyOf(c)) || Owned(world, ws, c))
             {
                 return true;
             }
@@ -337,7 +348,7 @@ namespace TunnelBoringMod
             }
 
             int level;
-            return !RailWanted(world, ws, c, out level) || IsRail(world.GetBlock(c.X, level + 1, c.Z));
+            return Owned(world, ws, c) || !RailWanted(world, ws, c, out level) || IsRail(world.GetBlock(c.X, level + 1, c.Z));
         }
 
         private static void RailCell(World world, Worksite ws, RunwayMath.Column c, Dictionary<Vector3i, BlockChangeInfo> changes)
@@ -499,7 +510,7 @@ namespace TunnelBoringMod
 
                 int paveCell;
                 sbyte paveDensity, airDensity;
-                RunwayMath.Densities(ws.PaveAt(c.Along), out paveCell, out paveDensity, out airDensity);
+                RunwayMath.Densities(ws.HeightOf(c), out paveCell, out paveDensity, out airDensity);
                 var block = surface ? asphalt : dirt;
                 if (surface)
                 {
@@ -526,7 +537,7 @@ namespace TunnelBoringMod
                     return null;
                 }
 
-                if (ws.Road && RunwayMath.TooDeep(surfaceCell, here))
+                if (ws.Road && RunwayMath.TooDeep(surfaceCell, here) && !TieIns.Target(ws.Ties, c.X, c.Z, 0f, out _, out _)) // a back-cut at a tunnel face may be deeper
                 {
                     problem = "The ground is too uneven at " + c.X + ", " + c.Z + ": it needs more than " + RunwayMath.MaxCut + " blocks of cutting or filling.";
                     return null;

@@ -45,6 +45,7 @@ namespace TunnelBoringMod
                     var program = plan.Program;
                     plan.Program = "";
                     ProjectRecords.ChoosePlan(plan);
+                    TieIns.LoadInto(carrier.entityId, plan);
                     CarrierQueue.Queue(carrier.entityId, program);
                     RoutePreview.Set(carrier.entityId, program);
                     Tbm.Log.Out($"{plan.Name} waiting at its START went to carrier {carrier.entityId}");

@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The site prep at one mouth of a round bore (RoundPortal): a level apron at the floor's height, paved as wide as the bore, fanning outward
-    /// between 45 degree banks, and the wall on the cut face. Adds to the targets of the dig step that reaches the mouth, so it is journaled and
+    /// The site prep at one mouth of a tunnel (RoundPortal): a level apron at the floor's height, paved as wide as the bore, fanning outward
+    /// between 45 degree banks, and the wall on the cut face (lined tunnels only; an unlined one keeps the bare face). Adds to the targets of the dig step that reaches the mouth, so it is journaled and
     /// undone with the rest. As at the shaft digger's pad, only natural ground and growth is moved.
     /// </summary>
     internal static class PortalSite
@@ -19,16 +19,17 @@ namespace TunnelBoringMod
 
         /// <summary>
         /// face is the floor block of the bore's centre column in the mouth slice, out points away from the tunnel. Terrain targets are placed
-        /// with full density. False when part of the site is not loaded.
+        /// with full density. overRow is the first row over the open bore. cube is the lining, or air for an unlined tunnel. False when part of the site
+        /// is not loaded.
         /// </summary>
-        internal static bool Add(World world, Dictionary<Vector3i, BlockValue> targets, Vector3i face, Vector3i out_, int halfWidth, BlockValue cube)
+        internal static bool Add(World world, Dictionary<Vector3i, BlockValue> targets, Vector3i face, Vector3i out_, int halfWidth, int overRow, BlockValue cube)
         {
             var across = new Vector3i(out_.z, 0, -out_.x);
             var floorY = face.y;
             var fill = Block.GetBlockValue("terrDirt");
             var reach = halfWidth + RoundPortal.Flare(RoundPortal.Apron) + RoundPortal.MaxBank;
 
-            if (RoundPortal.FullFace && !AddWall(world, targets, face, out_, halfWidth, reach, cube))
+            if (RoundPortal.FullFace && !cube.isair && !AddWall(world, targets, face, out_, halfWidth, overRow, reach, cube))
             {
                 return false;
             }
@@ -82,7 +83,10 @@ namespace TunnelBoringMod
                         targets[new Vector3i(column.x, y, column.z)] = fill;
                     }
 
-                    targets[new Vector3i(column.x, level, column.z)] = paved ? cube : skin;
+                    // a road's paving that already runs up to the mouth stays
+                    var lies = world.GetBlock(column.x, level, column.z);
+                    var road = !lies.isair && lies.Block.GetBlockName() == "terrAsphalt";
+                    targets[new Vector3i(column.x, level, column.z)] = road ? lies : paved && !cube.isair ? cube : skin;
                     for (var y = level + 1; y <= last; y++)
                     {
                         var cell = new Vector3i(column.x, y, column.z);
@@ -99,7 +103,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The wall on the cut face, level along the top (RoundPortal.Wall), and the fence on it.</summary>
-        private static bool AddWall(World world, Dictionary<Vector3i, BlockValue> targets, Vector3i face, Vector3i out_, int halfWidth, int reach, BlockValue cube)
+        private static bool AddWall(World world, Dictionary<Vector3i, BlockValue> targets, Vector3i face, Vector3i out_, int halfWidth, int overRow, int reach, BlockValue cube)
         {
             var across = new Vector3i(out_.z, 0, -out_.x);
             var floorY = face.y;
@@ -117,7 +121,7 @@ namespace TunnelBoringMod
             }
 
             int left, right, top;
-            RoundPortal.Wall(x => rises.TryGetValue(x, out var rise) ? rise : -1, halfWidth, RoundBore.Rows, out left, out right, out top);
+            RoundPortal.Wall(x => rises.TryGetValue(x, out var rise) ? rise : -1, halfWidth, overRow, out left, out right, out top);
             Tbm.Log.Out($"Mouth wall at {face}: {left} left, {right} right, top {top} over the floor");
 
             for (var x = -left; x <= right; x++)
@@ -125,7 +129,7 @@ namespace TunnelBoringMod
                 var column = face + across * x;
 
                 // Over the mouth from the ring up; elsewhere from the floor, or from the ground where that is lower.
-                var from = Math.Abs(x) <= halfWidth ? RoundBore.Rows : Math.Max(Math.Min(0, rises[x] + 1), -MaxFill);
+                var from = Math.Abs(x) <= halfWidth ? overRow : Math.Max(Math.Min(0, rises[x] + 1), -MaxFill);
                 for (var r = from; r <= top; r++)
                 {
                     var cell = new Vector3i(column.x, floorY + r, column.z);

@@ -318,6 +318,44 @@ namespace TunnelBoringMod
             return design[lo] + (design[hi] - design[lo]) * (pos - lo);
         }
 
+        /// <summary>The road's columns with the tunnel mouths taken into account: nothing at or behind a face, and the pad in front of it (its level part paved).</summary>
+        private static List<RoadColumn> WithPads(List<RoadColumn> cols, List<TieIn> ties, double halfWidth, double length)
+        {
+            if (ties.Count == 0)
+            {
+                return cols;
+            }
+
+            var all = new Dictionary<long, RoadColumn>();
+            foreach (var c in cols)
+            {
+                if (!TieIns.Inside(ties, c.X, c.Z))
+                {
+                    all[Key(c.X, c.Z)] = c;
+                }
+            }
+
+            foreach (var t in ties)
+            {
+                foreach (var at in t.Columns())
+                {
+                    float height;
+                    bool paved;
+                    if (t.Target(at.Key, at.Value, float.MaxValue / 2, out height, out paved))
+                    {
+                        var across = t.Across(at.Key, at.Value);
+                        all[Key(at.Key, at.Value)] = new RoadColumn
+                        {
+                            X = at.Key, Z = at.Value, Chainage = t.AtEnd ? length - 0.001 : 0,
+                            Offset = paved ? 0 : halfWidth + 0.5 + Math.Abs(across) - t.HalfWidth, Side = across < 0 ? -1 : 1
+                        };
+                    }
+                }
+            }
+
+            return new List<RoadColumn>(all.Values);
+        }
+
         public static string Build(Plan plan)
         {
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -389,11 +427,17 @@ namespace TunnelBoringMod
                 return plan.Name + " does not match its saved design: undo what is built, then build again.";
             }
 
+            var ties = TieIns.For(world, plan, line, halfWidth);
+            if (!TieIn.Pin(design, stationStep, ties, RoadPlanner.MaxGrade))
+            {
+                return plan.Name + ": the road is too short to get from the ground to the tunnel floor within the grade limit. Move the road's far end or the tunnel mouth.";
+            }
+
             // the window: from where the last part ended, as far as the ground is loaded, at most WindowLength
             var c0 = st.Done;
             var cEnd = Math.Min(walked + 1, c0 + WindowLength);
             var limit = cEnd;
-            var all = RoadFootprint.Columns(line, halfWidth + SideReach);
+            var all = WithPads(RoadFootprint.Columns(line, halfWidth + SideReach), ties, halfWidth, walked);
             var surfaces = new Dictionary<long, int>();
             var tops = new Dictionary<long, int>();
             var natural = new Dictionary<long, float>();
@@ -464,8 +508,20 @@ namespace TunnelBoringMod
                 }
 
                 var top = tops[key];
+                if (TieIns.TunnelStands(world, ties, c.X, c.Z))
+                {
+                    continue;
+                }
+
                 var dz = PavingAt(design, stationStep, c.Chainage);
                 var onRoad = c.Offset <= halfWidth;
+                float padHeight;
+                bool padPaved;
+                var onPad = TieIns.Target(ties, c.X, c.Z, natural[key], out padHeight, out padPaved);
+                if (onPad && padPaved)
+                {
+                    dz = padHeight;
+                }
                 if (onRoad && haveRoads && RoadLayer.IsRoad(c.X, c.Z) && Math.Abs(dz - natural[key]) <= KeepWithin)
                 {
                     kept++; // an existing road within a block of the design: it is the road, leave it (and what stands on it) as it is
@@ -491,8 +547,8 @@ namespace TunnelBoringMod
                     continue;
                 }
 
-                var target = (float)RoadFootprint.TargetHeight(dz, natural[key], c.Offset, halfWidth, SideSlope);
-                if (onRoad && Math.Abs(dz - surface) > RunwayMath.MaxCut)
+                var target = onPad ? padHeight : (float)RoadFootprint.TargetHeight(dz, natural[key], c.Offset, halfWidth, SideSlope);
+                if (onRoad && !onPad && Math.Abs(dz - surface) > RunwayMath.MaxCut)
                 {
                     deep++;
                     continue;

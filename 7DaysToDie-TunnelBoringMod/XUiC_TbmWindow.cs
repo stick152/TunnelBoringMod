@@ -39,6 +39,7 @@ namespace TunnelBoringMod
         {
             if (attached && carrierId == carrier)
             {
+                ApplyMachine(); // a plan brings its tunnel build with it
                 LoadText(text, true);
             }
         }

@@ -92,6 +92,7 @@ Plan ids look like BD-P01: see tbm plan list. Host or single player.
 | `tbm plan delnode <plan> <node id>` | Delete a node. |
 | `tbm plan mode <plan> tunnel\|runway\|road` | Change what kind of plan it is. |
 | `tbm plan site <x> <z> [radius] [purpose]` | Mark a site. |
+| `tbm plan build <plan> <leg> [size] [lining] [frame] [frame every] [torch every]` | Show or set a tunnel leg's build. Size 0-10 (as the carrier's list), lining 0-2, frame 0-3. |
 | `tbm plan road <plan>` | Plan a road route. |
 | `tbm plan roadbuild <plan>` | Build the road. |
 | `tbm plan roadcheck <plan>` | Check the built road. |
@@ -237,6 +238,7 @@ CAREFUL: tbm runway with no arguments BUILDS a runway in front of you. Host only
 | `tbm worksite show [plan] [leg]` | Stake a road, runway or tunnel leg (the active plan's current leg if none). |
 | `tbm worksite hide` | Remove the boxes. |
 | `tbm worksite status` | Read each section. |
+| `tbm worksite check` | [test] Dry run of the levelling: what would stop the drones. Host only. |
 | `tbm worksite section <metres>` | Section length, 20-300. Run show again to re-cut. |
 | `tbm worksite clear [section] [drones]` | Drones clear the trees. 0 is the next uncleared section. |
 | `tbm worksite stop [section]` | Stop the drones. |
@@ -332,7 +334,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm rings standoff [0..8]\|measure\|undo` | [test] Ladder trials, measure, remove. |
 | `tbm bore test [length] [width]` | [test] Round lining with a flat floor to drive through: 7 and 11 wide, or one width. |
 | `tbm bore roof <width> <cover> stone\|dirt\|ground [bare]` | [test] Ground over one piece; reports what falls. |
-| `tbm bore drive <metres> [cobblestone\|concrete] [depth] [7\|11]` | [test] Start a round job on a carrier beside you (or a new one). |
+| `tbm bore drive <metres> [cobblestone\|concrete\|none] [depth] [7\|11\|s<size>]` | [test] Start a tunnel job on a carrier beside you (or a new one): round, or a square size by number. |
 | `tbm bore hill` | [test] Find hillsides nearby to try a tunnel mouth on. |
 | `tbm bore face full\|narrow` | [test] Tunnel mouths: a concrete wall over the whole cut face, or only a frame. |
 | `tbm bore undo` | [test] Remove it. |

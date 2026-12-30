@@ -398,6 +398,10 @@ namespace TunnelBoringMod
                     {
                         Say(Worksites.Status());
                     }
+                    else if (wverb == "check")
+                    {
+                        Say(Worksites.Check());
+                    }
                     else if (wverb == "clear" || wverb == "stop")
                     {
                         // tbm worksite clear [section] [drones]: lumberjack drones cut every tree in a section (0 or none: the next uncleared one); tbm worksite stop [section]
@@ -1226,6 +1230,29 @@ namespace TunnelBoringMod
                     {
                         Say(ProjectRecords.SetPlanMode(target, _params[3]) ?? target.Name + " is now a " + _params[3] + ".");
                     }
+                    else if (planVerb == "build" && _params.Count > 3 && int.TryParse(_params[3], out a1) && a1 >= 1 && a1 <= target.LegCount && target.Chain.Legs[a1 - 1].Mode == ChainLeg.Tunnel)
+                    {
+                        // tbm plan build <plan> <leg> [size lining frame frame-every torch-every]
+                        var spec = TieIns.SpecOf(target.Chain.Legs[a1 - 1]);
+                        var values = new int[System.Math.Min(5, _params.Count - 4)];
+                        var read = true;
+                        for (var i = 0; i < values.Length; i++)
+                        {
+                            read &= int.TryParse(_params[4 + i], out values[i]) && values[i] >= 0;
+                        }
+
+                        if (read && values.Length > 0)
+                        {
+                            spec.Size = System.Math.Min(values[0], BoreProfile.LastSize);
+                            if (values.Length > 1) spec.Lining = System.Math.Min(values[1], 2);
+                            if (values.Length > 2) spec.Frame = System.Math.Min(values[2], 3);
+                            if (values.Length > 3) spec.Support = values[3];
+                            if (values.Length > 4) spec.Torch = values[4];
+                            ProjectRecords.SetLegBuild(target, a1 - 1, spec);
+                        }
+
+                        Say(target.Name + " leg " + a1 + ": " + TieIns.Describe(spec) + ", size " + spec.Size + ", lining " + spec.Lining + ", frames " + spec.Frame + " every " + spec.Support + " m, torches every " + spec.Torch + " m");
+                    }
                     else if (planVerb == "roadbuild")
                     {
                         Say(RoadBuild.Build(target));
@@ -1256,7 +1283,7 @@ namespace TunnelBoringMod
                     }
                     else
                     {
-                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway|road> | road <plan> | roadbuild <plan> | roadundo <plan> | site <x> <z> [radius] [purpose]");
+                        Say("Usage: tbm plan list | extend <plan> <x> <z> | via <plan> <leg> <x> <z> | delnode <plan> <node id> | mode <plan> <tunnel|runway|road> | build <plan> <leg> [size lining frame frame-every torch-every] | road <plan> | roadbuild <plan> | roadundo <plan> | site <x> <z> [radius] [purpose]");
                     }
 
                     return;

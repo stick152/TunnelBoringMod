@@ -877,6 +877,19 @@ namespace TunnelBoringMod
             Save();
         }
 
+        /// <summary>What a tunnel leg is to be built as.</summary>
+        internal static void SetLegBuild(Plan plan, int leg, TunnelSpec spec)
+        {
+            if (plan == null || leg < 0 || leg >= plan.LegCount)
+            {
+                return;
+            }
+
+            plan.Chain.Legs[leg].Build = spec.ToString();
+            dirty = true;
+            Save();
+        }
+
         /// <summary>A built runway plan is made a draft again (its strip was undone): what was read for it is kept, so it can be built at once.</summary>
         public static void ReopenPlan(Plan plan)
         {

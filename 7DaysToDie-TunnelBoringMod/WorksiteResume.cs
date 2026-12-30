@@ -242,7 +242,7 @@ namespace TunnelBoringMod
                 if (resumeSite.Length > 7)
                 {
                     var pts = new List<RoadPoint> { new RoadPoint(sx, 0, sz) };
-                    foreach (var vt in (tunnel ? resumeSite[7].Substring(TunnelMark.Length) : resumeSite[7]).Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
+                    foreach (var vt in (tunnel ? resumeSite[7].Substring(TunnelMark.Length) : resumeSite[7]).Split('~')[0].Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
                     {
                         var xz = vt.Split(',');
                         float vx, vz;

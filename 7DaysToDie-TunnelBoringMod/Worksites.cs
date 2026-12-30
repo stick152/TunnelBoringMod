@@ -81,6 +81,13 @@ namespace TunnelBoringMod
         public double RoadStep;           // metres between stations
         public List<RoadPoint> Stations;  // the stations (for the way a rail lies)
         public readonly HashSet<long> StripKeys = new HashSet<long>();   // a road's paving columns
+        public List<TieIn> Ties = new List<TieIn>();                     // the tunnel mouths the road runs into
+
+        /// <summary>The height a paving column is built to: the design's, or the pad's floor in front of a tunnel.</summary>
+        public float HeightOf(RunwayMath.Column c)
+        {
+            return Road && TieIns.Target(Ties, c.X, c.Z, 0f, out var floor, out var paved) && paved ? floor : PaveAt(c.Along);
+        }
         public readonly Dictionary<long, RailRef> RailIndex = new Dictionary<long, RailRef>();   // an edge column's place in its section's edge list
 
         /// <summary>The paving's height at a distance along the strip (a runway) or the road (chainage).</summary>
@@ -155,7 +162,9 @@ namespace TunnelBoringMod
                 }
 
                 pts.Add(new RoadPoint(plan.End.x, 0, plan.End.z));
-                return ShowRoad(plan.Id, plan.Name, pts, plan.Width > 0f ? plan.Width : 6f, vias.ToString());
+                var width = plan.Width > 0f ? plan.Width : 6f;
+                var ties = TieIns.For(GameManager.Instance.World, plan, pts, width / 2);
+                return ShowRoad(plan.Id, plan.Name, pts, width, vias + "~" + TieIn.Encode(ties));
             }
 
             if (plan == null || !plan.IsRunway || !plan.HasEnd)
@@ -279,6 +288,9 @@ namespace TunnelBoringMod
             ws.Src = new[] { Num(id), Num(name), ((float)first.X).ToString("R", ci), ((float)first.Z).ToString("R", ci), ((float)last.X).ToString("R", ci), ((float)last.Z).ToString("R", ci), width.ToString("R", ci), via ?? "" };
             RoadLayer.Load();
             ws.Stations = stations;
+            // the tunnel mouths come in the via text ("...~tie-ins"), worked out by whoever has the plans; a site staked without them works them out here
+            var mark = (via ?? "").IndexOf('~');
+            ws.Ties = mark >= 0 ? TieIn.Parse(via.Substring(mark + 1)) : TieIns.For(world, ProjectRecords.AllPlans.Find(p => p.Id == id), line, half);
             LoadDesign(ws);
             if (ws.DesignReady && (ws.RoadDesign == null || ws.RoadDesign.Length != stations.Count))
             {
@@ -300,6 +312,11 @@ namespace TunnelBoringMod
                 RoadBuild.Reserved = System.Math.Max(RoadBuild.Reserved, ws.StripId);
                 ws.DesignReady = true;
                 SaveDesign(ws, true);
+            }
+
+            if (!TieIn.Pin(ws.RoadDesign, ws.RoadStep, ws.Ties, RoadPlanner.MaxGrade))
+            {
+                return name + ": the road is too short to get from the ground to the tunnel floor within the grade limit. Move the road's far end or the tunnel mouth.";
             }
 
             foreach (var s in WorksiteMath.SplitLegs(legLen, SectionLength))
@@ -328,10 +345,37 @@ namespace TunnelBoringMod
             foreach (var c in RoadFootprint.Columns(line, half + RoadBuild.SideReach))
             {
                 var col = new RunwayMath.Column { X = c.X, Z = c.Z, Along = (float)c.Chainage, Across = (float)(c.Side * c.Offset), OnStrip = c.Offset <= half, Dist = (float)System.Math.Max(0.0, c.Offset - half), Edge = (float)c.Chainage };
+                if (TieIns.Inside(ws.Ties, c.X, c.Z) || TieIns.Target(ws.Ties, c.X, c.Z, float.MaxValue / 2, out _, out _))
+                {
+                    continue; // the tunnel's own ground, or the pad's (added below)
+                }
+
                 (col.OnStrip ? strip : side).Add(col);
                 if (col.OnStrip)
                 {
                     ws.StripKeys.Add(((long)c.X << 32) ^ (uint)c.Z);
+                }
+            }
+
+            var padded = new HashSet<long>();
+            foreach (var t in ws.Ties)
+            {
+                foreach (var at in t.Columns())
+                {
+                    var key2 = ((long)at.Key << 32) ^ (uint)at.Value;
+                    if (!t.Target(at.Key, at.Value, float.MaxValue / 2, out var height, out var paved) || !padded.Add(key2))
+                    {
+                        continue;
+                    }
+
+                    var along = t.AtEnd ? (float)walked - 0.001f : 0f;
+                    var across = t.Across(at.Key, at.Value);
+                    var col = new RunwayMath.Column { X = at.Key, Z = at.Value, Along = along, Across = across, OnStrip = paved, Dist = paved ? 0f : System.Math.Abs(across) - t.HalfWidth, Edge = along };
+                    (paved ? strip : side).Add(col);
+                    if (paved)
+                    {
+                        ws.StripKeys.Add(key2);
+                    }
                 }
             }
 
@@ -359,6 +403,31 @@ namespace TunnelBoringMod
             Draw();
             Tbm.Log.Out($"Worksite {name}: road {walked:0} m in {ws.Sections.Count} sections of about {SectionLength:0} m, {width:0} m wide, {strip.Count} paving columns, {side.Count} side-slope columns, journal #{ws.StripId}");
             return "Staked road " + name + " in " + ws.Sections.Count + " sections (" + walked.ToString("0") + " m). Reading the trees in each (tbm worksite status).";
+        }
+
+        /// <summary>A dry run of the level stage over every section: how many columns are left to do, and what would stop the drones. Nothing is changed.</summary>
+        public static string Check()
+        {
+            var world = GameManager.Instance != null ? GameManager.Instance.World : null;
+            if (world == null || current == null || !current.DesignReady)
+            {
+                return "No worksite with a design staked.";
+            }
+
+            var left = 0;
+            foreach (var sec in current.Sections)
+            {
+                var cols = sec.Cols.FindAll(c => !WorksiteBuild.LevelOk(world, current, c, out var loaded) && loaded);
+                left += cols.Count;
+                string problem;
+                WorksiteBuild.Cells(world, world.GetPrimaryPlayer(), current, cols, 0, out problem);
+                if (problem != null)
+                {
+                    return problem;
+                }
+            }
+
+            return current.Name + ": " + left + " columns to level, nothing in the way (" + current.Ties.Count + " tunnel tie-in(s)).";
         }
 
         /// <summary>The player takes the worksite away: its drones stop and it is not picked up again after a reload.</summary>

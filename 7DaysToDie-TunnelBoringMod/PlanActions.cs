@@ -84,6 +84,7 @@ namespace TunnelBoringMod
                 return;
             }
 
+            TieIns.LoadInto(best.entityId, plan);
             CarrierQueue.Queue(best.entityId, program);
             ProjectRecords.SetPlanRoute(plan, program, "");
             ProjectRecords.ChoosePlan(plan);
@@ -413,7 +414,8 @@ namespace TunnelBoringMod
             }
 
             // all the proposals at once: fastest, safest and a level cut, each walked and kept, the first that works is shown
-            var height = RoutePreview.Height;
+            var spec = TieIns.SpecOf(plan.CurrentLegIndex < 0 ? null : plan.Chain.Legs[plan.CurrentLegIndex]);
+            var height = RoutePreview.Height = BoreProfile.ForSize(spec.Size).Height; // cover is kept over the plan's own bore
             RoutePreview.BeginProposals();
             string why = null;
             var line = "";

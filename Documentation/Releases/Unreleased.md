@@ -12,3 +12,9 @@
 - Surveys: a drone that stops moving is brought straight back to you and another takes its lane; stuck drones no longer climb without limit.
 - "Teleport here (dev mode)" is no longer offered off the edge of the world.
 - Boring machine: new square tunnel sizes 5 x 5, 7 x 6, 7 x 7, 11 x 6 and 11 x 7 (width x height).
+
+- Roads that run into a tunnel now stop at the hillside face and build the carrier's pad there: level ground at the tunnel floor, banks cut back on each side, paving up to the face.
+- Drones no longer refuse to build a road up to a tunnel that is already bored: the tunnel's lining, wall and fence are left as they are.
+- Square tunnels now get the same mouths as round ones: apron and banks, plus the wall and fence on lined tunnels. Unlined tunnels get the apron without concrete. This replaces the old short porch.
+- A plan's tunnel leg now has its own size, lining and frames (right-click the leg on the map, Build). The carrier takes them with the route.
+- Multiplayer: re-stake a road worksite (Hide, then Stake) to get the tunnel tie-in. The server and every player need the update.

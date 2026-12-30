@@ -33,7 +33,7 @@ namespace TunnelBoringMod
                 return "tbm bore works in single-player, in the world.";
             }
 
-            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete] [depth 0..30] [7|11] | hill | face full|narrow | undo";
+            const string usage = "Usage: tbm bore test [length 2..40] [width 7..21] | roof <width 7..21> <cover 1..20> stone|dirt|ground [bare] | drive <metres 1..200> [cobblestone|concrete|none] [depth 0..30] [7|11|s<size>] | hill | face full|narrow | undo";
             var verb = args.Count > 1 ? args[1].ToLowerInvariant() : "";
             if (verb == "undo")
             {
@@ -220,7 +220,7 @@ namespace TunnelBoringMod
         /// </summary>
         private static string Drive(World world, EntityPlayerLocal player, List<string> args, string usage)
         {
-            var mat = args.Count > 3 && args[3].ToLowerInvariant() == "cobblestone" ? 1 : 2;
+            var mat = args.Count <= 3 ? 2 : args[3].ToLowerInvariant() == "cobblestone" ? 1 : args[3].ToLowerInvariant() == "none" ? 0 : 2;
             if (args.Count < 3 || !int.TryParse(args[2], out var metres) || metres < 1 || metres > 200
                 || args.Count > 3 && mat == 2 && args[3].ToLowerInvariant() != "concrete")
             {
@@ -234,12 +234,20 @@ namespace TunnelBoringMod
             }
 
             var width = RoundBore.Width;
-            if (args.Count > 5 && (!int.TryParse(args[5], out width) || width != RoundBore.Width && width != RoundBore.WideWidth))
+            var square = -1; // "s<size>": a square size by its number, to try a mouth without the window
+            if (args.Count > 5 && args[5].StartsWith("s"))
+            {
+                if (!int.TryParse(args[5].Substring(1), out square) || square < 0 || square > BoreProfile.LastSize || BoreProfile.ForSize(square).Round)
+                {
+                    return usage;
+                }
+            }
+            else if (args.Count > 5 && (!int.TryParse(args[5], out width) || width != RoundBore.Width && width != RoundBore.WideWidth))
             {
                 return usage;
             }
 
-            var size = BoreProfile.RoundSize(width);
+            var size = square >= 0 ? square : BoreProfile.RoundSize(width);
             EntityVehicle carrier = null;
             foreach (var entity in world.Entities.list)
             {
@@ -288,7 +296,7 @@ namespace TunnelBoringMod
             }
 
             ThreadManager.StartCoroutine(StartLater(world, carrier, player.entityId, metres, mat, size));
-            return (spawned ? "Carrier placed ahead of you. " : "Using the carrier beside you. ") + "Round job of " + width + " wide, " + metres + " m starts in 3 s.";
+            return (spawned ? "Carrier placed ahead of you. " : "Using the carrier beside you. ") + BoreProfile.SizeName(size) + " job, " + metres + " m starts in 3 s.";
         }
 
         private static System.Collections.IEnumerator StartLater(World world, EntityVehicle carrier, int owner, int metres, int mat, int size)

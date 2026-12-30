@@ -136,8 +136,6 @@ namespace TunnelBoringMod
         public Segment CutSeg;   // the breaching slope the cut state below belongs to
         public int CutState;     // 0 not yet open, 1 open, 2 closed again (a dive that has gone deep)
         public readonly HashSet<Vector3i> Own = new HashSet<Vector3i>(); // cells this job placed a block in (its lining and ramps are not "a built structure ahead")
-        public readonly HashSet<Vector3i> PortalSkipLogged = new HashSet<Vector3i>();
-        public readonly HashSet<Vector3i> PortalCols = new HashSet<Vector3i>(); // (x, 0, z) columns of portal collar lining: no staircase smoothing in or next to them
         public int TunnelLining;               // 0 none, 1 cobblestone, 2 concrete: lines and smooths the tunnel behind the machine (carrier only)
         public int FrameMat;                   // frame material: 0 wood, 1 cobblestone, 2 concrete, 3 steel
         public int TorchEvery;                 // carrier jobs: hang a torch every N metres (0 = off)
@@ -3525,7 +3523,7 @@ namespace TunnelBoringMod
                 foreach (var mouth in mouths)
                 {
                     var cube = Block.GetBlockValue((job.TunnelLining == 2 ? "concreteShapes:" : "cobblestoneShapes:") + "cube");
-                    if (!PortalSite.Add(world, round, mouth.Key, mouth.Value, profile.HalfWidth, cube))
+                    if (!PortalSite.Add(world, round, mouth.Key, mouth.Value, profile.HalfWidth, RoundBore.Rows, cube))
                     {
                         return; // the site round a mouth is not loaded: wait
                     }
@@ -3627,6 +3625,47 @@ namespace TunnelBoringMod
                 var ground = !target.isair && target.Block.shape.IsTerrain(); // the levelled site round a mouth
                 changes[cell] = new BlockChangeInfo(cell, target, ground ? MarchingCubes.DensityTerrain : MarchingCubes.DensityAir);
                 roundCells += target.isair || ground ? 0 : 1;
+            }
+
+            // the mouth of a square or unlined tunnel: the apron, and the wall on the face of a lined one
+            if (!manhole && !profile.Round && job.CarrierId != 0)
+            {
+                var site = new Dictionary<Vector3i, BlockValue>();
+                var way = new Vector3i(Math.Sign(next.x - pos.x), next.y - pos.y, Math.Sign(next.z - pos.z));
+                var face = job.TunnelLining == 0 ? BlockValue.Air : LiningCubeFor(TunnelMat(job));
+                if (!BoringMouths.Add(world, job, cells, next, way, face, site))
+                {
+                    return; // the site round a mouth is not loaded: wait
+                }
+
+                foreach (var kv in site)
+                {
+                    var cell = kv.Key;
+                    var target = kv.Value;
+                    var bv = world.GetBlock(cell);
+                    if (world.IsWater(cell) || world.IsWithinTraderArea(cell) || (owner != null && !world.CanPlaceBlockAt(cell, owner)) || profile.Contains(cell, next))
+                    {
+                        continue;
+                    }
+
+                    var ground = !target.isair && target.Block.shape.IsTerrain();
+                    if (bv.rawData == target.rawData && (!ground || world.GetDensity(cell.x, cell.y, cell.z) == MarchingCubes.DensityTerrain))
+                    {
+                        continue;
+                    }
+
+                    if (!bv.isair && !bv.ischild && bv.type != target.type)
+                    {
+                        drops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
+                    }
+
+                    if (!changes.ContainsKey(cell))
+                    {
+                        order.Add(cell);
+                    }
+
+                    changes[cell] = new BlockChangeInfo(cell, target, ground ? MarchingCubes.DensityTerrain : MarchingCubes.DensityAir);
+                }
             }
 
             // Paid for before anything is dug: without the lining the machine does not move.
@@ -6893,7 +6932,7 @@ namespace TunnelBoringMod
                         {
                             // Debris (ember piles, burnt wood) lying in the open mouth of a tunnel would block the opening: clear it.
                             var inCell = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
-                            if (world.GetChunkFromWorldPos(inCell) != null && IsDebris(world.GetBlock(inCell)) && IsPortalCell(world, job, inCell, c.y, step, c, false))
+                            if (world.GetChunkFromWorldPos(inCell) != null && IsDebris(world.GetBlock(inCell)) && IsPortalCell(world, job, inCell, c.y, step))
                             {
                                 job.PortalDrops.Add(new KeyValuePair<BlockValue, Vector3i>(world.GetBlock(inCell), inCell));
                                 changes.Add(new BlockChangeInfo(inCell, BlockValue.Air, MarchingCubes.DensityAir));
@@ -6914,26 +6953,12 @@ namespace TunnelBoringMod
                             continue;
                         }
 
+                        if (BoringMouths.Open(world, job, c, step, cell))
+                        {
+                            continue; // in front of a mouth: the apron is there
+                        }
+
                         var bv = world.GetBlock(cell);
-                        // The cap rows (one past the bore along the heading) would close the tunnel: they are never part of a collar.
-                        var along = step.x != 0 ? dx : dz;
-                        if (!bv.isair && !IsSolidGround(bv) && !IsLiningBlock(bv) && !IsDebris(bv) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step, c, true) && job.PortalSkipLogged.Add(cell))
-                        {
-                            Tbm.Log.Out($"Portal cell {cell} skipped: {BlockName(world, cell)} is not clearable debris");
-                        }
-
-                        if ((bv.isair || IsDebris(bv)) && dy >= 0 && Math.Abs(along) <= hw && IsPortalCell(world, job, cell, c.y, step, c, true))
-                        {
-                            if (!bv.isair)
-                            {
-                                job.PortalDrops.Add(new KeyValuePair<BlockValue, Vector3i>(bv, cell));
-                            }
-
-                            job.PortalCols.Add(new Vector3i(cell.x, 0, cell.z));
-                            changes.Add(new BlockChangeInfo(cell, cube, MarchingCubes.DensityAir));
-                            count++;
-                            continue;
-                        }
 
                         // A thin skin of terrain (a terrain block with too little density to count as solid) on a hillside would show through the
                         // wall as a gap with a rock wedge in it: line it like rock.
@@ -7082,73 +7107,21 @@ namespace TunnelBoringMod
             job.PortalDrops.Clear();
         }
 
-        /// <summary>Is the cell in or next to a portal collar column? Smoothing ramps there would only block the opening.</summary>
-        private static bool NearPortal(BoreJob job, Vector3i q)
+        /// <summary>How far along the heading (cells) rock may be for an open cell of the bore to count as being at a mouth.</summary>
+        private const int PortalLen = 4;
+
+        /// <summary>An open cell of the bore at a tunnel mouth (above the ground of its column, rock or lining within <see cref="PortalLen"/> cells along): debris lying there is cleared.</summary>
+        private static bool IsPortalCell(World world, BoreJob job, Vector3i cell, int baseY, Vector3i step)
         {
-            if (job.PortalCols.Count == 0)
+            if (job.TunnelLining == 0 || step.y != 0 || Math.Abs(step.x) + Math.Abs(step.z) != 1 || cell.y <= GroundTop(world, cell.x, cell.z))
             {
                 return false;
-            }
-
-            for (var x = -1; x <= 1; x++)
-            {
-                for (var z = -1; z <= 1; z++)
-                {
-                    if (job.PortalCols.Contains(new Vector3i(q.x + x, 0, q.z + z)))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>How far along the heading (cells) a portal collar reaches from the rock into the open.</summary>
-        public const int PortalLen = 4;
-
-        /// <summary>
-        /// Portal collar: an open shell cell (wall or ceiling) at a tunnel mouth, where the bore meets the open air at a hillside entrance
-        /// or a slope exit. It is above the ground surface of its column (so a tunnel or cave under the surface is never plugged) and
-        /// has rock or lining within <see cref="PortalLen"/> cells along the heading, so the lined tunnel continues out to a short porch.
-        /// Cardinal level runs only.
-        /// </summary>
-        private static bool IsPortalCell(World world, BoreJob job, Vector3i cell, int baseY, Vector3i step, Vector3i centre, bool shell)
-        {
-            if (job.TunnelLining == 0)
-            {
-                return false;
-            }
-
-            if (step.y != 0 || Math.Abs(step.x) + Math.Abs(step.z) != 1 || cell.y <= GroundTop(world, cell.x, cell.z))
-            {
-                return false;
-            }
-
-            if (shell)
-            {
-                // Nothing is built on top of the open ground: no roof where no terrain is overhead, and a wall only where the ground beside it
-                // stands as high as the cell (a cutting wall). On flat soil that leaves no porch at all: the walls of the cut are the ground itself.
-                if (cell.y >= baseY + job.Profile.Height)
-                {
-                    return false;
-                }
-
-                var lateral = step.x != 0 ? cell.z - centre.z : cell.x - centre.x;
-                var side = Math.Sign(lateral);
-                var bx = cell.x + (step.x != 0 ? 0 : side);
-                var bz = cell.z + (step.x != 0 ? side : 0);
-                if (side == 0 || world.GetChunkFromWorldPos(new Vector3i(bx, cell.y, bz)) == null || GroundTop(world, bx, bz) < cell.y)
-                {
-                    return false;
-                }
             }
 
             for (var k = 1; k <= PortalLen; k++)
             {
                 foreach (var sign in new[] { 1, -1 })
                 {
-                    // Rock at any height of the tunnel counts, so the porch is a full-height box (like the exit) and not a staircase that follows the hillside.
                     for (var y = baseY - 1; y <= baseY + job.Profile.Height; y++)
                     {
                         var n = new Vector3i(cell.x + sign * k * step.x, y, cell.z + sign * k * step.z);
@@ -7278,7 +7251,7 @@ namespace TunnelBoringMod
                     for (var dy = 0; dy < job.Profile.Height; dy++)
                     {
                         var q = new Vector3i(c.x + dx, c.y + dy, c.z + dz);
-                        if (world.GetChunkFromWorldPos(q) == null || !world.GetBlock(q).isair || NearAnyShaft(job, q) || NearPortal(job, q))
+                        if (world.GetChunkFromWorldPos(q) == null || !world.GetBlock(q).isair || NearAnyShaft(job, q))
                         {
                             continue;
                         }
