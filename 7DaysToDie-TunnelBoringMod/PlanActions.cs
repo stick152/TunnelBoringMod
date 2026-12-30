@@ -11,6 +11,15 @@ namespace TunnelBoringMod
         {
             var player = xui.playerUI.entityPlayer;
             var plan = ProjectRecords.ActivePlan;
+            if (RoadAlts.CountFor(plan) > 1 && plan.Status != "built")
+            {
+                // the road on show is laid on the plan already: choosing it is putting the others away
+                var kept = RoadAlts.Alts[RoadAlts.Active].Name;
+                RoadAlts.Clear();
+                GameManager.ShowTooltip(player, plan.Name + ": " + kept + " route chosen. BUILD ROAD builds it; PLAN AGAIN brings the choice back.");
+                return;
+            }
+
             if (plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd && !plan.IsSite)
             {
                 var nextOpen = plan.Chain.NextOpenLeg();
@@ -398,6 +407,11 @@ namespace TunnelBoringMod
             plan.End = OnGround(world, plan.End);
             Tbm.Log.Out($"Propose {plan.Name}: START {plan.Start} (ground {Survey.GroundHeight(world, plan.Start.x + 0.5f, plan.Start.z + 0.5f)}), END {plan.End}");
 
+            if (RoadAlts.For(plan))
+            {
+                RoadAlts.Clear(); // a tunnel leg of a road plan: the arrows now step through this leg's routes, not the road's
+            }
+
             // all the proposals at once: fastest, safest and a level cut, each walked and kept, the first that works is shown
             var height = RoutePreview.Height;
             RoutePreview.BeginProposals();
@@ -447,7 +461,7 @@ namespace TunnelBoringMod
             }
 
             RoutePreview.Select(0);
-            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Press . or , (or the route arrows) to choose, then USE ROUTE.");
+            GameManager.ShowTooltip(player, plan.Name + ": " + line + ". Fastest is orange, safest green, level violet, richest gold. Choose with the route arrows or click a route on the map, then USE ROUTE.");
         }
     }
 }

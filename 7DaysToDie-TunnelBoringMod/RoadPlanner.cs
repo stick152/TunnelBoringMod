@@ -182,7 +182,7 @@ namespace TunnelBoringMod
                     sb.Append(i > 0 ? "; " : "").Append(a.Name).Append(' ').Append((int)Math.Round(a.Length)).Append(" m, price ").Append((int)Math.Round(a.Price));
                 }
 
-                sb.Append(". The arrows beside the route name switch between them.");
+                sb.Append(". The arrows beside the route name switch between them, or click a line; then USE ROUTE.");
             }
 
             return sb.ToString();

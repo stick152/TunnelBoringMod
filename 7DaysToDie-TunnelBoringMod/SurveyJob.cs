@@ -18,10 +18,16 @@ namespace TunnelBoringMod
         private double along;
         private float waiting, waitedTotal, boost, checkAt, started, nextLog;
         private Vector3 checkedFrom;
+        private const float StuckAfter = 45f; // seconds behind its path point without moving sideways
+        private float movedAt;
+        private Vector3 movedFrom;
         private int lastCx = int.MinValue, lastCz = int.MinValue;
 
         /// <summary>The piece was read to its end (the job did not just stop).</summary>
         public bool Completed { get; private set; }
+
+        /// <summary>The job stopped because its drone stayed where it was: the swarm does not send that one again.</summary>
+        public bool Stuck { get; private set; }
 
         internal Survey.Reader Reader { get { return reader; } }
 
@@ -123,6 +129,7 @@ namespace TunnelBoringMod
 
             if (Link.Lost(pos))
             {
+                movedAt = 0f; // hovering on purpose
                 if (joined)
                 {
                     RemoteDrone.Fly(droneId, reader.Path, along, 0f, true);
@@ -150,6 +157,20 @@ namespace TunnelBoringMod
             reader.Path.PathPoint(along + d.LookAhead, out tx, out tz);
             var loaded = joined || along + d.LookAhead >= reader.Path.PathLength || world.GetChunkFromWorldPos(new Vector3i((int)tx, 64, (int)tz)) != null;
             var caughtUp = along - front < SurveyFlight.Lag;
+
+            // behind its path point it should be flying there, whatever the chunks and the reading are doing
+            if (near || movedAt == 0f || new Vector2(pos.x - movedFrom.x, pos.z - movedFrom.z).magnitude > 5f)
+            {
+                movedFrom = pos;
+                movedAt = Time.time;
+            }
+            else if (Time.time - movedAt > StuckAfter)
+            {
+                Stuck = true;
+                Stop("the drone is not moving");
+                return;
+            }
+
             if (near && (loaded || waiting > SurveyFlight.PatientFor) && caughtUp)
             {
                 along += speed * Time.deltaTime;

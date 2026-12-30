@@ -21,6 +21,7 @@ namespace TunnelBoringMod
         }
 
         private static readonly List<Piece> pieces = new List<Piece>();
+        private static readonly HashSet<int> stuck = new HashSet<int>(); // drones that would not move on this survey
         private static Plan plan;
         private static EntityPlayerLocal owner;
         private static float started, nextLog;
@@ -130,6 +131,7 @@ namespace TunnelBoringMod
             plan = p;
             owner = who;
             pieces.Clear();
+            stuck.Clear();
             if (readers.Count == 0)
             {
                 return Survey.Finish(p) + " Nothing was left to read.";
@@ -281,13 +283,20 @@ namespace TunnelBoringMod
                         continue;
                     }
 
-                    p.Job = null; // its drone was lost: the piece waits for another, with its reader as it was
+                    if (p.Job.Stuck && stuck.Add(p.Job.Drone.entityId))
+                    {
+                        GameManager.ShowTooltip(owner, "A survey drone stopped moving. It is being brought back to you; another will take its lane.");
+                        DroneLane.Fetch(owner, p.Job.Drone.entityId);
+                    }
+
+                    p.Job = null; // its drone was lost or stuck: the piece waits for another, with its reader as it was
                 }
 
                 all = false;
                 if (p.Job == null)
                 {
                     var free = FreeDrones(owner);
+                    free.RemoveAll(d => stuck.Contains(d.entityId));
                     if (free.Count > 0)
                     {
                         double x, z;
@@ -301,7 +310,7 @@ namespace TunnelBoringMod
                             }
                         }
 
-                        Tbm.Log.Out($"Survey swarm: drone {best.entityId} takes over a piece left by a lost drone");
+                        Tbm.Log.Out($"Survey swarm: drone {best.entityId} takes over a piece left by a lost or stuck drone");
                         Claim(p, best);
                     }
                 }
@@ -326,6 +335,10 @@ namespace TunnelBoringMod
             if (all)
             {
                 Close("Survey complete", true);
+            }
+            else if (stuck.Count > 0 && pieces.TrueForAll(p => p.Done || p.Job == null))
+            {
+                Stop("A drone stopped moving and no other is free to take its lane"); // nothing is flying, and nothing is left to send
             }
         }
     }

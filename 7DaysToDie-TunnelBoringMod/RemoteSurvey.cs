@@ -16,6 +16,7 @@ namespace TunnelBoringMod
         private const float ServerPatience = 20f; // seconds the server waits for the chunk it is loading
         private const float ViewDim = 6f;
         private const double Budget = 6;          // milliseconds a frame the server spends reading
+        private const int Spots = 3;              // places the server keeps loaded at once for one player's survey (each is a square of chunks ViewDim out: memory)
 
         // ---- the joined player's side ----
 
@@ -85,12 +86,20 @@ namespace TunnelBoringMod
 
         // ---- the server's side ----
 
+        private sealed class Spot
+        {
+            public ChunkManager.ChunkObserver Observer;
+            public Wanted Head;
+            public bool Has;
+            public float Since;
+        }
+
         private sealed class Asker
         {
             public readonly List<Wanted> Queue = new List<Wanted>();
-            public ChunkManager.ChunkObserver Observer;
-            public long Head = long.MinValue;
-            public float HeadSince, IdleSince;
+            public readonly Spot[] At = { new Spot(), new Spot(), new Spot() }; // Spots of them
+            public float IdleSince, LogAt;
+            public int Sent, Given;
         }
 
         private static readonly Dictionary<int, Asker> askers = new Dictionary<int, Asker>();
@@ -164,6 +173,7 @@ namespace TunnelBoringMod
 
                     a.Queue.RemoveAt(i--);
                     client.SendPackage(NetPackageManager.GetPackage<NetPackageTbmChunkRead>().Setup(w, Survey.ReadForClient(world, w.Cx, w.Cz, w.Tier, (Instrument)w.Instruments, w.GroundOnly)));
+                    a.Sent++;
                 }
 
                 if (a.Queue.Count == 0)
@@ -177,27 +187,7 @@ namespace TunnelBoringMod
                 }
 
                 a.IdleSince = Time.time;
-                var head = a.Queue[0];
-                var key = Key(head.Cx, head.Cz);
-                if (key != a.Head)
-                {
-                    a.Head = key;
-                    a.HeadSince = Time.time;
-                    var at = new Vector3(head.Cx * 16 + 8, 64f, head.Cz * 16 + 8);
-                    if (a.Observer == null)
-                    {
-                        a.Observer = GameManager.Instance.AddChunkObserver(at, false, (int)ViewDim, -1);
-                    }
-                    else
-                    {
-                        a.Observer.SetPosition(at);
-                    }
-                }
-                else if (Time.time - a.HeadSince > ServerPatience)
-                {
-                    a.Queue.RemoveAt(0);
-                    client.SendPackage(NetPackageManager.GetPackage<NetPackageTbmChunkRead>().Setup(head, null));
-                }
+                Place(a, client);
             }
 
             if (gone != null)
@@ -210,14 +200,92 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Release(Asker a)
+        /// <summary>Puts the spots on chunks still waited for, each well away from the others, and gives up a chunk that will not load.</summary>
+        private static void Place(Asker a, ClientInfo client)
         {
-            if (a.Observer != null && GameManager.Instance.World != null)
+            // a spot stays on its chunk until that one is answered
+            foreach (var s in a.At)
             {
-                GameManager.Instance.RemoveChunkObserver(a.Observer);
+                s.Has = s.Has && a.Queue.FindIndex(w => Same(w, s.Head)) >= 0;
+                if (s.Has && Time.time - s.Since > ServerPatience)
+                {
+                    a.Queue.RemoveAt(a.Queue.FindIndex(w => Same(w, s.Head)));
+                    client.SendPackage(NetPackageManager.GetPackage<NetPackageTbmChunkRead>().Setup(s.Head, null));
+                    s.Has = false;
+                    a.Given++;
+                }
             }
 
-            a.Observer = null;
+            foreach (var s in a.At)
+            {
+                if (s.Has)
+                {
+                    continue;
+                }
+
+                foreach (var w in a.Queue)
+                {
+                    if (System.Array.Exists(a.At, o => o.Has && Mathf.Abs(o.Head.Cx - w.Cx) <= (int)ViewDim && Mathf.Abs(o.Head.Cz - w.Cz) <= (int)ViewDim))
+                    {
+                        continue; // it comes with that spot's square
+                    }
+
+                    s.Head = w;
+                    s.Has = true;
+                    s.Since = Time.time;
+                    var at = new Vector3(w.Cx * 16 + 8, 64f, w.Cz * 16 + 8);
+                    if (s.Observer == null)
+                    {
+                        s.Observer = GameManager.Instance.AddChunkObserver(at, false, (int)ViewDim, -1);
+                    }
+                    else
+                    {
+                        s.Observer.SetPosition(at);
+                    }
+
+                    break;
+                }
+
+                if (!s.Has)
+                {
+                    Release(s); // nothing far enough off for it: do not hold its chunks
+                }
+            }
+
+            if (Time.time >= a.LogAt)
+            {
+                if (a.LogAt > 0f)
+                {
+                    Tbm.Log.Out($"Survey reading for a joined player: {a.Sent} chunks sent and {a.Given} given up in 30 s, {a.Queue.Count} waiting, {System.Array.FindAll(a.At, o => o.Has).Length} of {Spots} spots in use");
+                }
+
+                a.LogAt = Time.time + 30f;
+                a.Sent = a.Given = 0;
+            }
+        }
+
+        private static bool Same(Wanted a, Wanted b)
+        {
+            return a.Cx == b.Cx && a.Cz == b.Cz && a.Tier == b.Tier && a.Instruments == b.Instruments && a.GroundOnly == b.GroundOnly;
+        }
+
+        private static void Release(Spot s)
+        {
+            if (s.Observer != null && GameManager.Instance.World != null)
+            {
+                GameManager.Instance.RemoveChunkObserver(s.Observer);
+            }
+
+            s.Observer = null;
+            s.Has = false;
+        }
+
+        private static void Release(Asker a)
+        {
+            foreach (var s in a.At)
+            {
+                Release(s);
+            }
         }
 
         /// <summary>The world is closing.</summary>

@@ -195,6 +195,17 @@ namespace TunnelBoringMod
             p.Heard = Time.time;
         }
 
+        /// <summary>Server side: the owner calls this drone home, so stop steering it.</summary>
+        internal static void Recall(int droneId, int playerId)
+        {
+            Pilot p;
+            if (pilots.TryGetValue(droneId, out p) && p.Owner == playerId)
+            {
+                Report(playerId, droneId, p.Drone != null ? p.Drone.position : p.CheckedFrom, true);
+                End(droneId, p);
+            }
+        }
+
         public static void Tick()
         {
             if (pilots.Count == 0)

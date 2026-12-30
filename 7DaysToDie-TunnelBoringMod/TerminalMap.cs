@@ -871,9 +871,14 @@ namespace TunnelBoringMod
             Set(routeNextBtn, alts > 1 || roadAlts > 1, null, "Show the next route.", alts == 1 || roadAlts == 1 ? "There is only one route." : "Press PLAN ROUTE first.");
             var roadPlan = plan != null && plan.Kind == ChainLeg.Road && plan.HasEnd && !plan.IsSite;
             var roadBuilt = roadPlan && plan.Status == "built";
-            if (roadPlan)
+            var roadChoosing = roadAlts > 1 && !roadBuilt && placing == 0;
+            if (roadChoosing)
             {
-                // a road has no route to choose: the button builds the road PLAN ROUTE laid (up to 300 m, every column loaded: stand near), or undoes it
+                Set(useBtn, true, "USE ROUTE", "Keep the road route on show and put the other ones away. Then BUILD ROAD builds it.", "");
+            }
+            else if (roadPlan)
+            {
+                // a road with one route: the button builds the road PLAN ROUTE laid (up to 300 m, every column loaded: stand near), or undoes it
                 var partDone = roadBuilt ? null : RoadBuild.ProgressText(plan);
                 var nextLeg = roadBuilt ? plan.Chain.NextOpenLeg() : -1;
                 Set(useBtn, placing == 0 && (roadBuilt || plan.LegVias.Count > 0), roadBuilt ? (nextLeg >= 0 ? "NEXT LEG" : "UNDO ROAD") : partDone != null ? "BUILD NEXT PART" : "BUILD ROAD",
@@ -899,7 +904,8 @@ namespace TunnelBoringMod
             // the swatch under the route selector is the colour of the route on show on the map
             if (swatch != null)
             {
-                var c = alts > 0 ? (Color)RoutePreview.ColorOf(RoutePreview.ActiveName) : new Color(0.08f, 0.24f, 0.16f, 1f);
+                var c = roadAlts > 1 ? (Color)RoadAlts.ColorOf(RoadAlts.Alts[RoadAlts.Active].Name)
+                    : alts > 0 ? (Color)RoutePreview.ColorOf(RoutePreview.ActiveName) : new Color(0.08f, 0.24f, 0.16f, 1f);
                 if (swatch.Color != c)
                 {
                     swatch.Color = c;
@@ -1909,7 +1915,7 @@ namespace TunnelBoringMod
             }
 
             // dev mode (the game's debug menu pref, F1 console: debugmenu) only: jump the player to the spot under the cursor
-            if (me != null && GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled) && siteAt < 0 && menuText.Count < MenuRows)
+            if (me != null && GamePrefs.GetBool(EnumGamePrefs.DebugMenuEnabled) && siteAt < 0 && menuText.Count < MenuRows && OnTheMap(block))
             {
                 var dest = block;
                 AddItem("Teleport here (dev mode)", () =>
@@ -2242,6 +2248,20 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>Inside the world's edge (a little in from it): a player sent beyond it falls, is put back, and falls again.</summary>
+        private static bool OnTheMap(Vector3i at)
+        {
+            var w = GameManager.Instance.World;
+            Vector3i lo, hi;
+            if (w == null || !w.GetWorldExtent(out lo, out hi) || hi.x <= lo.x || hi.z <= lo.z)
+            {
+                return true; // a world that does not say
+            }
+
+            const int edge = 80;
+            return at.x > lo.x + edge && at.x < hi.x - edge && at.z > lo.z + edge && at.z < hi.z - edge;
+        }
+
         /// <summary>A click on the map with nothing being placed: the plan nearest the click (its START, END or line, within 10 px) becomes the active one.</summary>
         private void PickAt(Vector2 world)
         {
@@ -2327,6 +2347,36 @@ namespace TunnelBoringMod
                     note = RoadPlanner.Select(altPlan, altIndex);
                     overlay = true;
                     dirty = true;
+                    return;
+                }
+            }
+
+            if (RoutePreview.Proposal && RoutePreview.Alts.Count > 1)
+            {
+                // the straight plan line runs through the routes: it does not outrank them
+                var altBest = best == null || best == ProjectRecords.ActivePlan ? 10f * scale : bestD;
+                var altIndex = -1;
+                for (var ai = 0; ai < RoutePreview.Alts.Count; ai++)
+                {
+                    var alt = RoutePreview.Alts[ai];
+                    foreach (var c in alt.Cells)
+                    {
+                        var to = new Vector2(c.x + 0.5f, c.z + 0.5f);
+                        var d = Vector2.Distance(to, world);
+                        // where routes share a stretch the one on show keeps the click
+                        if (d < altBest || d <= altBest && ai == RoutePreview.Active)
+                        {
+                            altBest = d;
+                            altIndex = ai;
+                        }
+                    }
+                }
+
+                if (altIndex >= 0 && altIndex != RoutePreview.Active)
+                {
+                    RoutePreview.Select(altIndex);
+                    note = RoutePreview.ActiveName + " route on show. USE ROUTE chooses it.";
+                    overlay = true;
                     return;
                 }
             }
@@ -2770,6 +2820,16 @@ namespace TunnelBoringMod
                 }
             }
 
+            var choosing = ProjectRecords.ActivePlan;
+            if (RoadAlts.CountFor(choosing) > 1)
+            {
+                s.Append('\n');
+                foreach (var a in RoadAlts.Alts)
+                {
+                    s.Append('[').Append(Hex(RoadAlts.ColorOf(a.Name))).Append(']').Append(a.Name.ToLowerInvariant()).Append("[-]  ");
+                }
+            }
+
             return s.Append(SurveyLegend()).ToString();
         }
 
@@ -2892,10 +2952,20 @@ namespace TunnelBoringMod
                     }
 
                     var guide = p != active ? new Color32(150, 112, 30, 255) : li == p.CurrentLegIndex ? new Color32(255, 190, 40, 255) : new Color32(205, 150, 35, 255);
+                    var road = leg.Mode == ChainLeg.Road;
+                    if (road && leg.IsBuilt)
+                    {
+                        guide = new Color32(185, 175, 145, 255);
+                    }
+                    else if (road && p == active && RoadAlts.CountFor(p) > 1)
+                    {
+                        guide = RoadAlts.ColorOf(RoadAlts.Alts[RoadAlts.Active].Name); // while choosing: the colour of the route on show
+                    }
+
                     var pts = p.Chain.Anchors(li);
                     for (var k = 1; k < pts.Count; k++)
                     {
-                        Line(pts[k - 1].X + 0.5f, pts[k - 1].Z + 0.5f, pts[k].X + 0.5f, pts[k].Z + 0.5f, ox, oz, guide, 0, !leg.IsBuilt);
+                        Line(pts[k - 1].X + 0.5f, pts[k - 1].Z + 0.5f, pts[k].X + 0.5f, pts[k].Z + 0.5f, ox, oz, guide, 0, !leg.IsBuilt && !road); // a road's line bends every few blocks: dashes would break it up
                     }
                 }
             }
@@ -2950,7 +3020,7 @@ namespace TunnelBoringMod
                             Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(255, 150, 30, 255), 4);
                             Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(18, 16, 14, 255), 2);
                         }
-                        else
+                        else if (leg.Mode != ChainLeg.Road) // a road has one at every bend: a string of beads over its own line
                         {
                             Dot(v.X + 0.5f, v.Z + 0.5f, ox, oz, new Color32(235, 225, 190, 255), 2);
                         }
@@ -2958,7 +3028,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            // the other routes worked out for a road, faint and dashed: the one on show is the plan's own line
+            // the other routes worked out for a road, thin and dashed: the one on show is the plan's own line
             var altPlan = ProjectRecords.ActivePlan;
             if (altPlan != null && RoadAlts.CountFor(altPlan) > 1)
             {
@@ -2971,13 +3041,23 @@ namespace TunnelBoringMod
 
                     var other = RoadAlts.Alts[ai];
                     var faint = RoadAlts.ColorOf(other.Name);
-                    faint.a = 190;
+                    var run = 0f; // pixels drawn along the line so far: the dashes are even however close its points are
                     for (var k = 1; k < other.Shown.Count; k++)
                     {
-                        if ((k / 2) % 2 == 0)
+                        float ax = (float)other.Shown[k - 1].X + 0.5f, az = (float)other.Shown[k - 1].Z + 0.5f;
+                        float bx = (float)other.Shown[k].X + 0.5f, bz = (float)other.Shown[k].Z + 0.5f;
+                        var len = Mathf.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) / scale;
+                        var steps = Mathf.Min(4000, Mathf.CeilToInt(len));
+                        for (var i = 1; i <= steps; i++)
                         {
-                            Line((float)other.Shown[k - 1].X + 0.5f, (float)other.Shown[k - 1].Z + 0.5f, (float)other.Shown[k].X + 0.5f, (float)other.Shown[k].Z + 0.5f, ox, oz, faint, 1);
+                            var t = i / (float)steps;
+                            if ((run + len * t) % 10f < 5f)
+                            {
+                                Dot(Mathf.Lerp(ax, bx, t), Mathf.Lerp(az, bz, t), ox, oz, faint, 0);
+                            }
                         }
+
+                        run += len;
                     }
                 }
             }
@@ -3923,6 +4003,11 @@ namespace TunnelBoringMod
                 var dig = PlanActions.DigText(plan);
                 var more = plan.Chain.NextOpenLeg();
                 return (dig.Length > 0 ? dig : "BEING DUG") + (plan.Chain.Legs[plan.CurrentLegIndex].IsBuilt && more >= 0 ? ". NEXT: LEG " + (more + 1) : "");
+            }
+
+            if (RoadAlts.CountFor(plan) > 1)
+            {
+                return "PICK A ROUTE (ARROWS OR CLICK ITS LINE), THEN USE ROUTE";
             }
 
             if (plan.Kind == ChainLeg.Road)

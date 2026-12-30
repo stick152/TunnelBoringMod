@@ -156,6 +156,11 @@ namespace TunnelBoringMod
 
         private static int SurfaceAt(World world, int x, int z)
         {
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            {
+                return Survey.GroundHeight(world, x + 0.5f, z + 0.5f); // a joined game has only the chunks round it: the survey's heights beyond them
+            }
+
             int ground = world.GetTerrainHeight(x, z);
             return ground > 0 ? ground : (int)world.GetHeightAt(x, z);
         }
@@ -758,9 +763,9 @@ namespace TunnelBoringMod
         {
             message = "";
             var world = GameManager.Instance.World;
-            if (world == null || !SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer)
+            if (world == null)
             {
-                message = "The side view needs the project records, which live on the host.";
+                message = "No world is loaded.";
                 return null;
             }
 

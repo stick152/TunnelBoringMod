@@ -23,6 +23,10 @@ namespace TunnelBoringMod
         private float sideSign = 1f;
         private Vector3 checkedFrom;
         private string mode = "";
+        private const int MostLifts = 3;        // moves straight up at one spot before giving up: a drone that has not flown sideways by then is not stuck on anything
+        private const float Ceiling = 250f;     // the world's blocks end at 255
+        private int lifts;
+        private Vector3 liftedAt;
 
         /// <summary>Seconds with no progress while it should have been moving.</summary>
         public float StuckFor { get { return stuckFor; } }
@@ -182,7 +186,12 @@ namespace TunnelBoringMod
                 stuckFor = expectMove && moved < 0.5f ? stuckFor + 1f : 0f;
                 checkedFrom = pos;
                 checkAt = Time.time + 1f;
-                if (stuckFor >= 6f)
+                if (lifts > 0 && new Vector2(pos.x - liftedAt.x, pos.z - liftedAt.z).magnitude > 5f)
+                {
+                    lifts = 0; // it got away sideways
+                }
+
+                if (stuckFor >= 6f && lifts < MostLifts && pos.y + 10f < Ceiling)
                 {
                     floor = Mathf.Max(floor, pos.y) + 6f; // lift the held height whatever the probes say
                     if (stuckFor >= 12f)
@@ -190,6 +199,8 @@ namespace TunnelBoringMod
                         Tbm.Log.Out($"Drone avoidance: drone {d.entityId} held {stuckFor:0} s at {pos} ({mode}), moved up 10 m");
                         d.TeleportToPosition(pos + Vector3.up * 10f);
                         stuckFor = 4f;
+                        liftedAt = pos;
+                        lifts++;
                     }
                 }
             }
