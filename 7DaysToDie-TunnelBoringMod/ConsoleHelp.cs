@@ -259,6 +259,7 @@ namespace TunnelBoringMod
                 {
                     C("tbm worksite show [plan] [leg]", "Stake a road, runway or tunnel leg (the active plan's current leg if none)."),
                     C("tbm worksite hide", "Remove the boxes."),
+                    C("tbm camp [remove]", "Where the camp is; remove takes it down once it is empty. Removing: host only."),
                     C("tbm worksite status", "Read each section."),
                     T("tbm worksite check", "Dry run of the levelling: what would stop the drones. Host only."),
                     C("tbm worksite section <metres>", "Section length, 20-300. Run show again to re-cut."),

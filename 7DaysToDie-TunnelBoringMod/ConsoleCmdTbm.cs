@@ -300,6 +300,7 @@ namespace TunnelBoringMod
                     return;
 
                 case "stake": Say(StakeBoxes.Command(_params)); return;
+                case "camp": Say(_params.Count > 1 && _params[1].ToLowerInvariant() == "remove" ? Camp.Remove() : Camp.Line()); return;
                 case "fleetspike": Say(FleetSpike.Command(_params)); return;
                 case "heat":
                     Say(HeatReader.Command(_params));

@@ -598,13 +598,12 @@ namespace TunnelBoringMod
         /// <summary>Takes a batch of what the carrier is short of out of the crate into the drone's bag (the first alternative the crate can cover completely). False if the crate has none, or is open.</summary>
         private bool FetchFromCrate(World world, string what)
         {
-            var storage = StorageAt(world, crate);
-            if (storage == null || storage.Parent.IsUserAccessing())
+            var storage = CrateSet.At(world, crate);
+            if (storage == null || storage.InUse)
             {
                 return false;
             }
 
-            var grid = storage.ItemGrid;
             foreach (var alt in Alternatives(what))
             {
                 var ordered = alt[0].StartsWith("?");
@@ -613,10 +612,13 @@ namespace TunnelBoringMod
                 {
                     var item = alt[k].TrimStart('?');
                     var found = false;
-                    for (var i = 0; i < grid.Length && !found; i++)
+                    foreach (var grid in storage.Grids)
                     {
-                        int u;
-                        found = !grid[i].IsEmpty() && !grid.IsSlotLocked(i) && RawName(grid[i], out u) == item;
+                        for (var i = 0; i < grid.Length && !found; i++)
+                        {
+                            int u;
+                            found = !grid[i].IsEmpty() && !grid.IsSlotLocked(i) && RawName(grid[i], out u) == item;
+                        }
                     }
 
                     covered = ordered ? covered || found : covered && found;
@@ -648,7 +650,8 @@ namespace TunnelBoringMod
                         }
                     }
 
-                    for (var i = 0; i < grid.Length && want > 0; i++)
+                    foreach (var grid in storage.Grids)
+                    for (var i = 0; i < grid.Length && want > 0 && !full; i++)
                     {
                         var s = grid[i];
                         int u;
@@ -680,8 +683,7 @@ namespace TunnelBoringMod
 
                 if (any)
                 {
-                    storage.Parent.SetModified();
-                    storage.Parent.NotifyListeners();
+                    storage.Changed();
                     return true;
                 }
             }
@@ -833,14 +835,14 @@ namespace TunnelBoringMod
 
         private void Deposit(World world)
         {
-            var storage = StorageAt(world, crate);
+            var storage = CrateSet.At(world, crate);
             if (storage == null)
             {
                 Stop("the crate is gone");
                 return;
             }
 
-            if (storage.Parent.IsUserAccessing())
+            if (storage.InUse)
             {
                 if (Time.time >= nextBusyLog)
                 {
@@ -868,7 +870,7 @@ namespace TunnelBoringMod
                 }
 
                 var label = s.count + " x " + s.itemValue.ItemClass.GetItemName();
-                if (Put(storage.ItemGrid, s.Clone()))
+                if (storage.Put(s.Clone()))
                 {
                     drone.bag.SetSlot(i, ItemStack.Empty.Clone());
                     stacks++;
@@ -882,8 +884,7 @@ namespace TunnelBoringMod
                 }
             }
 
-            storage.Parent.SetModified();
-            storage.Parent.NotifyListeners();
+            storage.Changed();
             if (left > 0)
             {
                 Stop("the crate is full, " + left + " stacks still in the drone");

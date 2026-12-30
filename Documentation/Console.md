@@ -237,6 +237,7 @@ CAREFUL: tbm runway with no arguments BUILDS a runway in front of you. Host only
 |---|---|
 | `tbm worksite show [plan] [leg]` | Stake a road, runway or tunnel leg (the active plan's current leg if none). |
 | `tbm worksite hide` | Remove the boxes. |
+| `tbm camp [remove]` | Where the camp is; remove takes it down once it is empty. Removing: host only. |
 | `tbm worksite status` | Read each section. |
 | `tbm worksite check` | [test] Dry run of the levelling: what would stop the drones. Host only. |
 | `tbm worksite section <metres>` | Section length, 20-300. Run show again to re-cut. |

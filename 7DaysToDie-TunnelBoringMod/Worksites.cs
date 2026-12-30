@@ -232,6 +232,7 @@ namespace TunnelBoringMod
             reading = -1;
             nextSection = 0;
             Draw();
+            Camp.Staked(ws);
             Tbm.Log.Out($"Worksite {name}: {ws.Sections.Count} sections of about {SectionLength:0} m, footprint {ws.Width:0} m wide, strip {f.Length:0} m long heading {f.Heading:0}");
             return "Staked " + name + " in " + ws.Sections.Count + " sections (" + ws.Width.ToString("0") + " m wide). Reading the trees in each (tbm worksite status).";
         }
@@ -401,6 +402,7 @@ namespace TunnelBoringMod
             reading = -1;
             nextSection = 0;
             Draw();
+            Camp.Staked(ws);
             Tbm.Log.Out($"Worksite {name}: road {walked:0} m in {ws.Sections.Count} sections of about {SectionLength:0} m, {width:0} m wide, {strip.Count} paving columns, {side.Count} side-slope columns, journal #{ws.StripId}");
             return "Staked road " + name + " in " + ws.Sections.Count + " sections (" + walked.ToString("0") + " m). Reading the trees in each (tbm worksite status).";
         }
@@ -483,6 +485,7 @@ namespace TunnelBoringMod
             }
 
             StakeBoxes.RemoveKeys("ws:");
+            Camp.Cancel();
             current = null;
             reading = -1;
         }

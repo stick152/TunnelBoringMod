@@ -244,6 +244,7 @@ namespace TunnelBoringMod
             reading = -1;
             nextSection = 0;
             Draw();
+            Camp.Staked(ws);
             Tbm.Log.Out($"Worksite {name}: tunnel portals at {first.X:0}, {first.Z:0} and {last.X:0}, {last.Z:0}");
             return "Staked the two portals of " + name + ". Drones clear them; the carrier bores the tunnel.";
         }

@@ -260,6 +260,8 @@ namespace TunnelBoringMod
                     said = Show(resumeSite[0], resumeSite[1], sx, sz, ex, ez, w);
                 }
 
+                Camp.Cancel();   // a reload is not a new stake: no camp goes up, and the base crate stays the one the player set
+
                 if (current == null)
                 {
                     Tbm.Log.Out("Worksite resume: could not stake it again: " + said);

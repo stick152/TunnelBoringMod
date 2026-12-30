@@ -214,7 +214,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Gas cans from the drone's storage and then the base crate into the saw's magazine, as the game's reload does (one can a round).</summary>
-        private void Refuel(TEFeatureStorage storage)
+        private void Refuel(CrateSet storage)
         {
             int slot;
             var saw = Saw(out slot);
@@ -235,9 +235,8 @@ namespace TunnelBoringMod
             var took = Lumber.TakeFrom(Drone.bag.ItemGrid, gas, need);
             if (took < need && storage != null)
             {
-                took += Lumber.TakeFrom(storage.ItemGrid, gas, need - took);
-                storage.Parent.SetModified();
-                storage.Parent.NotifyListeners();
+                took += storage.Take(gas, need - took);
+                storage.Changed();
             }
 
             if (took > 0)
@@ -814,14 +813,14 @@ namespace TunnelBoringMod
         private void Unload(World world)
         {
             Drone.SentryPos = Lumber.BasePoint;
-            var storage = Tender.StorageAt(world, Lumber.BaseCrate);
+            var storage = CrateSet.At(world, Lumber.BaseCrate);
             if (storage == null)
             {
                 Stop("the base crate is gone");
                 return;
             }
 
-            if (storage.Parent.IsUserAccessing())
+            if (storage.InUse)
             {
                 return; // open in someone's window: wait
             }
@@ -862,7 +861,7 @@ namespace TunnelBoringMod
                 var label = give.count + " x " + name;
                 var rest = s.Clone();
                 rest.count = keep;
-                if (Tender.Put(storage.ItemGrid, give))
+                if (storage.Put(give))
                 {
                     Drone.bag.SetSlot(i, keep > 0 ? rest : ItemStack.Empty.Clone());
                     put++;
@@ -875,20 +874,18 @@ namespace TunnelBoringMod
                 }
             }
 
-            storage.Parent.SetModified();
-            storage.Parent.NotifyListeners();
+            storage.Changed();
             if (left > 0)
             {
                 Stop("the base crate is full, " + left + " stacks still in the drone");
                 return;
             }
 
-            var traded = DroneTools.Restock(Drone, storage.ItemGrid);
+            var traded = DroneTools.Restock(Drone, storage);
             if (traded != null)
             {
                 Tbm.Log.Out($"Lumber: drone {Drone.entityId} at the base:{traded}");
-                storage.Parent.SetModified();
-                storage.Parent.NotifyListeners();
+                storage.Changed();
             }
 
             DroneTools.RepairWorn(Drone);

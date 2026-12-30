@@ -459,6 +459,7 @@ namespace TunnelBoringMod
         internal static string SiteText()
         {
             var s = new StringBuilder(Worksites.Status(true));
+            s.Append("\n" + Camp.Line());
             foreach (var j in Fleet.Jobs())
             {
                 var sec = Worksites.SectionOf(j);

@@ -184,7 +184,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Gas cans from the drone's storage and then the crate into the fuelled tool in a slot, as the game's reload does (one can a round, up to the magazine). Returns the cans taken.</summary>
-        public static int Refuel(EntityDrone d, EntityPlayer owner, int slot, TEFeatureStorage storage)
+        public static int Refuel(EntityDrone d, EntityPlayer owner, int slot, CrateSet storage)
         {
             var tool = slot >= 0 ? d.bag.ItemGrid[slot].itemValue : null;
             var ranged = tool != null && tool.ItemClass != null ? tool.ItemClass.Actions[0] as ItemActionRanged : null;
@@ -204,9 +204,8 @@ namespace TunnelBoringMod
             var took = Lumber.TakeFrom(d.bag.ItemGrid, gas, need);
             if (took < need && storage != null)
             {
-                took += Lumber.TakeFrom(storage.ItemGrid, gas, need - took);
-                storage.Parent.SetModified();
-                storage.Parent.NotifyListeners();
+                took += storage.Take(gas, need - took);
+                storage.Changed();
             }
 
             if (took > 0)
@@ -299,7 +298,7 @@ namespace TunnelBoringMod
         /// At the base: tops the drone's repair kits up to <see cref="KitsOnHand"/> from the crate, and trades tools. The best allowed tool with life in the crate replaces the drone's
         /// own when it is a better pick (or the drone has none with life); the tool put back goes into the crate. Returns a short note for the log, or null when nothing changed.
         /// </summary>
-        public static string Restock(EntityDrone d, ItemStackGrid crate, ToolFamily family = ToolFamily.Cutting)
+        public static string Restock(EntityDrone d, CrateSet crates, ToolFamily family = ToolFamily.Cutting)
         {
             var note = "";
             var kit = ItemClass.GetItem(Kit);
@@ -308,7 +307,7 @@ namespace TunnelBoringMod
                 var want = KitsOnHand - Count(d.bag.ItemGrid, kit);
                 if (want > 0)
                 {
-                    var took = Lumber.TakeFrom(crate, kit, want);
+                    var took = crates.Take(kit, want);
                     if (took > 0)
                     {
                         d.bag.AddItem(new ItemStack(kit, took));
@@ -318,7 +317,18 @@ namespace TunnelBoringMod
             }
 
             var mine = Best(d.bag.ItemGrid, d, family);
-            var theirs = Best(crate, d, family);
+            ItemStackGrid crate = null;
+            var theirs = -1;
+            foreach (var g in crates.Grids)
+            {
+                var found = Best(g, d, family);
+                if (found >= 0 && (theirs < 0 || ClassRank(g[found]) > ClassRank(crate[theirs]) || ClassRank(g[found]) == ClassRank(crate[theirs]) && g[found].itemValue.Quality > crate[theirs].itemValue.Quality))
+                {
+                    crate = g;
+                    theirs = found;
+                }
+            }
+
             var theirsWins = theirs >= 0 && (mine < 0 || ClassRank(crate[theirs]) > ClassRank(d.bag.ItemGrid[mine]) || ClassRank(crate[theirs]) == ClassRank(d.bag.ItemGrid[mine]) && crate[theirs].itemValue.Quality > d.bag.ItemGrid[mine].itemValue.Quality);
             if (theirsWins)
             {
@@ -341,7 +351,7 @@ namespace TunnelBoringMod
                 {
                     var old = d.bag.ItemGrid[back].Clone();
                     crate[theirs] = ItemStack.Empty.Clone();
-                    if (Tender.Put(crate, old))
+                    if (crates.Put(old))
                     {
                         d.bag.SetSlot(back, take);
                         note += " traded its " + old.itemValue.ItemClass.GetItemName() + " for a " + take.itemValue.ItemClass.GetItemName() + ";";

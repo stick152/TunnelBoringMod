@@ -21,3 +21,5 @@
 - Road planning: one long tunnel instead of two with a short stretch of road between them. Each tunnel mouth now has a price, tunnels can be any length, and they can run lower under a dip in the ground.
 - Tunnel routes now arrive at the planned portal, on one steady grade where the ground covers it, instead of climbing on past the END.
 - Drones, Worksites tab: the Section box now stops at the last section of the staked leg (it showed up to 40).
+- Staking a worksite now sets up a camp beside the start of the leg: a farm truck that the drones work from, a folding table and two crates. Load the truck with tools and supplies. Drones use all three containers: put one of an item in a crate and they add the rest to it there. `tbm camp remove` takes an empty camp down.
+- Multiplayer: drones now wait while a joined player has their crate or truck open, instead of putting in or taking out items behind the window.

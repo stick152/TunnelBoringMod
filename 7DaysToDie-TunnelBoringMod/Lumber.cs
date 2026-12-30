@@ -108,42 +108,48 @@ namespace TunnelBoringMod
         /// <summary>What tools and repair kits the base crate holds, for the panel.</summary>
         public static string BaseTools()
         {
-            var storage = hasBase ? Tender.StorageAt(GameManager.Instance.World, baseCrate) : null;
+            var storage = hasBase ? CrateSet.At(GameManager.Instance.World, baseCrate) : null;
             if (storage == null)
             {
                 return "";
             }
 
-            int axes = 0, saws = 0, shovels = 0, augers = 0;
-            var g = storage.ItemGrid;
-            for (var i = 0; i < g.Length; i++)
+            int axes = 0, saws = 0, shovels = 0, augers = 0, kits = 0;
+            foreach (var g in storage.Grids)
             {
-                var c = DroneTools.ClassOf(g[i]);
-                axes += c == ToolClass.Axe ? 1 : 0;
-                saws += c == ToolClass.Chainsaw ? 1 : 0;
-                shovels += c == ToolClass.Shovel ? 1 : 0;
-                augers += c == ToolClass.Auger ? 1 : 0;
+                for (var i = 0; i < g.Length; i++)
+                {
+                    var c = DroneTools.ClassOf(g[i]);
+                    axes += c == ToolClass.Axe ? 1 : 0;
+                    saws += c == ToolClass.Chainsaw ? 1 : 0;
+                    shovels += c == ToolClass.Shovel ? 1 : 0;
+                    augers += c == ToolClass.Auger ? 1 : 0;
+                }
+
+                kits += DroneTools.Count(g, ItemClass.GetItem(DroneTools.Kit));
             }
 
-            return axes + " axes, " + saws + " chainsaws, " + shovels + " shovels, " + augers + " augers, " + DroneTools.Count(g, ItemClass.GetItem(DroneTools.Kit)) + " repair kits";
+            return axes + " axes, " + saws + " chainsaws, " + shovels + " shovels, " + augers + " augers, " + kits + " repair kits";
         }
 
         /// <summary>How many of an item the base crate holds (0 with no base).</summary>
         public static int InBase(string item)
         {
-            var storage = hasBase ? Tender.StorageAt(GameManager.Instance.World, baseCrate) : null;
+            var storage = hasBase ? CrateSet.At(GameManager.Instance.World, baseCrate) : null;
             if (storage == null)
             {
                 return 0;
             }
 
             var n = 0;
-            var g = storage.ItemGrid;
-            for (var i = 0; i < g.Length; i++)
+            foreach (var g in storage.Grids)
             {
-                if (!g[i].IsEmpty() && g[i].itemValue.ItemClass != null && g[i].itemValue.ItemClass.GetItemName() == item)
+                for (var i = 0; i < g.Length; i++)
                 {
-                    n += g[i].count;
+                    if (!g[i].IsEmpty() && g[i].itemValue.ItemClass != null && g[i].itemValue.ItemClass.GetItemName() == item)
+                    {
+                        n += g[i].count;
+                    }
                 }
             }
 

@@ -266,6 +266,12 @@ namespace TunnelBoringMod
             return null;
         }
 
+        /// <summary>Whether a player has this crate open: leave it alone, or their window and ours overwrite each other. The server's lock covers joined players; the open flag is only ever set on the machine whose window it is.</summary>
+        internal static bool InUse(TEFeatureStorage storage)
+        {
+            return storage.Parent.IsUserAccessing() || (LockManager.Instance != null && LockManager.Instance.IsLockedServer(storage, 0));
+        }
+
         internal static TEFeatureStorage StorageAt(World world, Vector3i pos)
         {
             var te = world.GetTileEntity(pos) as TileEntityComposite;

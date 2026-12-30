@@ -1,4 +1,6 @@
 Key,File,Type,UsedInMainMenu,NoTranslate,english
+tbmCampTruck,blocks,Block,,,Camp Truck
+tbmCampTruckDesc,blocks,Block,,,"The worksite camp's truck. The drones work from what is in it."
 tbmShaftDigger,blocks,Block,,,Shaft Digger
 tbmShaftDiggerDesc,blocks,Block,,,"Prototype shaft digger (a stand-in until its real design): digs shafts down from a program set on its terminal or the laptop."
 blockcommand_tbmStart,UI,Radial blockcommand,,,Start Boring

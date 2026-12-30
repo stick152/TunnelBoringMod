@@ -1,5 +1,28 @@
 <configs>
 	<append xpath="/blocks">
+		<!-- The worksite camp's truck (Camp.cs): the vanilla closed (intact) farm truck as player storage, the drones' base crate. Tough, so zombies do not take the supplies with it. -->
+		<block name="tbmCampTruck">
+			<property name="CreativeMode" value="Dev"/>
+			<property name="Class" value="CompositeTileEntity"/>
+			<property class="CompositeFeatures">
+				<property class="TEFeatureStorage">
+					<property name="LootList" value="playerSteelWritableStorage"/>
+				</property>
+			</property>
+			<property name="DescriptionKey" value="tbmCampTruckDesc"/>
+			<property name="CustomIcon" value="cntArmyTruckOpen"/>
+			<property name="DisplayType" value="blockMulti"/>
+			<property name="Material" value="Mmetal_hard"/>
+			<property name="Shape" value="ModelEntity"/>
+			<property name="Model" value="@:Entities/Vehicles/Truck/farmTruckPrefab.prefab"/>
+			<property name="ModelOffset" value="0,0,0"/>
+			<property name="OversizedBounds" value="(0,1,0),(3,3,7)"/>
+			<property name="TerrainAlignment" value="Vehicle"/>
+			<property name="Path" value="solid"/>
+			<property name="MaxDamage" value="10000"/>
+			<drop event="Destroy" count="0"/>
+		</block>
+
 		<!-- Stand-in for the stand-alone shaft digger (no real model or recipe yet): a vanilla control panel with our block class (see BlockShaftDigger). -->
 		<block name="tbmShaftDigger">
 			<property name="Extends" value="controlPanelBase01"/>

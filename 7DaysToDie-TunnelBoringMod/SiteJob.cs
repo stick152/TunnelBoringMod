@@ -556,14 +556,14 @@ namespace TunnelBoringMod
         private void Load(World world)
         {
             Drone.SentryPos = Lumber.BasePoint;
-            var storage = Tender.StorageAt(world, Lumber.BaseCrate);
+            var storage = CrateSet.At(world, Lumber.BaseCrate);
             if (storage == null)
             {
                 Stop("the base crate is gone");
                 return;
             }
 
-            if (storage.Parent.IsUserAccessing())
+            if (storage.InUse)
             {
                 return;
             }
@@ -571,9 +571,8 @@ namespace TunnelBoringMod
             if (fetchTool)
             {
                 fetchTool = false;
-                var traded = DroneTools.Restock(Drone, storage.ItemGrid, ToolFamily.Digging);
-                storage.Parent.SetModified();
-                storage.Parent.NotifyListeners();
+                var traded = DroneTools.Restock(Drone, storage, ToolFamily.Digging);
+                storage.Changed();
                 trips++;
                 var best = DroneTools.Best(Drone.bag.ItemGrid, Drone, ToolFamily.Digging);
                 var gas = best >= 0 && DroneTools.ClassOf(Drone.bag.ItemGrid[best]) == ToolClass.Auger ? DroneTools.Refuel(Drone, Owner, best, storage) : 0;
@@ -591,12 +590,11 @@ namespace TunnelBoringMod
 
             var m = Mix;
             var want = MixLoad - MixHave();
-            var took = want > 0 ? Lumber.TakeFrom(storage.ItemGrid, m, want) : 0;
+            var took = want > 0 ? storage.Take(m, want) : 0;
             if (took > 0)
             {
                 Drone.bag.AddItem(new ItemStack(m, took));
-                storage.Parent.SetModified();
-                storage.Parent.NotifyListeners();
+                storage.Changed();
                 Tbm.Log.Out($"Worksite build: drone {Drone.entityId} took {took} concrete mix from the base crate");
             }
 
