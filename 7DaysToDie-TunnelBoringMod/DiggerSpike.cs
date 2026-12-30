@@ -17,6 +17,7 @@ namespace TunnelBoringMod
         {
             public string Block;
             public Vector3 Seat, HandL, HandR;
+            public float HandTurn;         // how far round the wheel from 9 and 3 o'clock the hands rest, downward
             public Vector3 Stack;          // the exhaust stack's mouth
             public Vector3 Engine;         // where damage smoke and fire come from
             public float ModelUp;          // raises the model so it stands on the ground
@@ -25,6 +26,8 @@ namespace TunnelBoringMod
             public Vector3[] Wheels;       // a point inside each tyre, where the model has wheels to spin
             public Bounds? Swivel;         // the seat's pieces, where the model has it facing the wrong way
             public float SwivelAxis;       // how far forward its pedestal stands
+            public Bounds? Helm;           // the steering wheel's pieces, where the model has one
+            public Vector3 HelmCentre, HelmColumn;   // its centre, and the column it turns on, pointing at the driver
         }
 
         private static readonly Machine Excavator = new Machine
@@ -41,20 +44,24 @@ namespace TunnelBoringMod
         {
             Block = "backhoeWhite",
             ModelUp = 0.6f,
-            Seat = new Vector3(0f, 0.4f, -0.6f), HandL = new Vector3(-0.25f, 1.7f, -0.1f), HandR = new Vector3(0.25f, 1.7f, -0.1f),
+            // the wrists, at 8 and 4 o'clock on the steering wheel and just short of it: the fingers reach the rest
+            Seat = new Vector3(0f, 0.4f, -0.5f), HandL = new Vector3(-0.175f, 1.73f, -0.29f), HandR = new Vector3(0.175f, 1.73f, -0.29f), HandTurn = 30f,
             Stack = new Vector3(0.4f, 2.6f, 0.45f), Engine = new Vector3(0f, 2.1f, 1.5f),
             HalfTrack = 1.2f, FrontAxle = 1.6f, RearAxle = -1.3f, Travel = 0.3f, Spring = 30000f, Damper = 4000f, CentreUp = -0.1f,
             Speed = 8f, Back = 5f, Turbo = 11f,
             Wheels = new[] { new Vector3(-1.1f, 0.65f, -0.77f), new Vector3(1.1f, 0.65f, -0.77f), new Vector3(-0.74f, 0.52f, 1.17f), new Vector3(0.74f, 0.52f, 1.17f) },
             // pedestal, cushion, back and headrest (not the steering wheel), turned from the digging position to the driving one
             Swivel = new Bounds(new Vector3(0f, 1.5f, -0.69f), new Vector3(0.5f, 1f, 0.62f)), SwivelAxis = -0.755f,
+            // the ring and its two spokes, tipped back about 30 degrees (measured from the model's pieces)
+            Helm = new Bounds(new Vector3(0f, 1.735f, -0.165f), new Vector3(0.4f, 0.23f, 0.37f)),
+            HelmCentre = new Vector3(0f, 1.725f, -0.17f), HelmColumn = new Vector3(0f, 0.862f, -0.507f),
         };
 
         private static EntityVehicle target;
         private static Transform model;
         private static readonly List<Renderer> hidden = new List<Renderer>();
         private static readonly List<System.Action> restore = new List<System.Action>();   // puts the truck back
-        private static Transform handL, handR, smoke;
+        private static Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
         internal static Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
 
         internal static bool Is(EntityVehicle v)
@@ -147,7 +154,8 @@ namespace TunnelBoringMod
             {
                 var hand = p[2].ToLowerInvariant() == "l" ? handL : handR;
                 if (hand == null) return "This vehicle has no hand targets.";
-                hand.localPosition = at;
+                // from the vehicle's origin, with the steering straight
+                hand.localPosition = hand.parent == rim && rim != null ? at - rim.localPosition : at;
                 if (count == 6) hand.localEulerAngles = new Vector3(n[3], n[4], n[5]);
             }
             else if (sub == "smoke")
@@ -361,13 +369,35 @@ namespace TunnelBoringMod
 
             foreach (var t in new[] { handL, handR })
             {
-                if (t != null) s.Append($"\nhand at ({t.localPosition.x:0.00}, {t.localPosition.y:0.00}, {t.localPosition.z:0.00}) turn ({t.localEulerAngles.x:0}, {t.localEulerAngles.y:0}, {t.localEulerAngles.z:0})");
+                if (t == null) continue;
+                var at = target.transform.InverseTransformPoint(t.position);
+                s.Append($"\nhand at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}) turn ({t.localEulerAngles.x:0}, {t.localEulerAngles.y:0}, {t.localEulerAngles.z:0})");
             }
 
+            Arms(s);
             Tbm.Log.Out(s.ToString());
             return "Listed in the log.";
         }
 
+        /// <summary>Where the driver's arms really are, beside where the hand targets ask them to be.</summary>
+        private static void Arms(StringBuilder s)
+        {
+            var player = GameManager.Instance.World.GetPrimaryPlayer();
+            var ik = player != null ? player.GetComponentInChildren<IKController>() : null;
+            if (ik == null) return;
+            foreach (var hand in ik.GetComponentsInChildren<Transform>())
+            {
+                if (hand.name != "LeftHand" && hand.name != "RightHand") continue;
+                // the hand, then up the arm: forearm, upper arm
+                var t = hand;
+                for (var i = 0; i < 3 && t != null; i++, t = t.parent)
+                {
+                    var at = target.transform.InverseTransformPoint(t.position);
+                    var turn = (Quaternion.Inverse(target.transform.rotation) * t.rotation).eulerAngles;
+                    s.Append($"\nbone {t.name} at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}) turn ({turn.x:0}, {turn.y:0}, {turn.z:0})");
+                }
+            }
+        }
         private static bool Num(string s, out float v)
         {
             return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
@@ -432,13 +462,16 @@ namespace TunnelBoringMod
             model.localRotation = Quaternion.Euler(0f, 90f, 0f);   // both block models lie across the vehicle as built
             var wheels = machine.Wheels != null ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
+            if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
+            var leant = Quaternion.identity;
             if (wheels != null && wheels.Stance(out var about, out var tip, out var lift))
             {
                 stood = at => about + tip * (at - about) + Vector3.up * lift;
                 model.localPosition = stood(model.localPosition);
                 model.localRotation = tip * model.localRotation;
+                leant = tip;
             }
             Running(machine);
             smoke = Move("Particles/p_on", stood(machine.Stack), true);
@@ -448,6 +481,24 @@ namespace TunnelBoringMod
             foreach (var hand in new[] { handL, handR })
             {
                 if (hand != null) hand.localPosition = stood(hand.localPosition);
+            }
+
+            if (wheels != null && machine.Helm.HasValue)
+            {
+                rim = new GameObject("tbmDiggerRim").transform;
+                rim.SetParent(vehicle.transform, false);
+                rim.localPosition = stood(machine.HelmCentre);
+                foreach (var hand in new[] { handL, handR })
+                {
+                    if (hand == null) continue;
+                    // the truck's grip is for 9 and 3 o'clock: turn it to where the hand is on this wheel
+                    var down = (hand == handL ? -1f : 1f) * machine.HandTurn;
+                    hand.localRotation = Quaternion.AngleAxis(down, leant * machine.HelmColumn) * hand.localRotation;
+                    // the rim is still straight, so this keeps each hand where it is
+                    hand.SetParent(rim, true);
+                }
+
+                wheels.Hold(rim, leant * machine.HelmColumn);
             }
 
             Seat = stood(machine.Seat);
@@ -582,7 +633,8 @@ namespace TunnelBoringMod
                 if (hand != null) Object.Destroy(hand.gameObject);
             }
 
-            smoke = handL = handR = null;
+            if (rim != null) Object.Destroy(rim.gameObject);
+            smoke = handL = handR = rim = null;
             target = null;
             model = null;
             Seat = null;

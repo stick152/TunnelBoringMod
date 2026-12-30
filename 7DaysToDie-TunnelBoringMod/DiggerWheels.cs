@@ -8,7 +8,7 @@ namespace TunnelBoringMod
     /// <summary>
     /// SPIKE: the digger models are one mesh each, but their wheels are separate shells. This moves the shells inside each tyre's bounds into a
     /// mesh of their own on a pivot at the tyre's centre, turns them by the distance the vehicle travels, and yaws the front ones by the
-    /// truck's steering angle. Looks only: the truck's wheel colliders still do the driving, and nothing follows the suspension.
+    /// truck's steering angle; a steering wheel turns with them. Looks only: the truck's wheel colliders still do the driving, and nothing follows the suspension.
     /// </summary>
     internal class DiggerWheels : MonoBehaviour
     {
@@ -25,6 +25,14 @@ namespace TunnelBoringMod
         private Transform vehicle;
         private EntityVehicle driven;
         private Vector3 last;
+        // the steering wheel's parts, which turn about the column, and what holds the driver's hands, which turns less
+        private Transform rim;
+        private Vector3 rimColumn;
+        private readonly List<KeyValuePair<Transform, Vector3>> helm = new List<KeyValuePair<Transform, Vector3>>();
+
+        private const float HelmLock = 90f;   // the steering wheel at full lock
+        // the hands ride the wheel this far, then it slides through them: the arms only reach its lower half
+        private const float HandLock = 30f;
 
         /// <summary>seeds: a point inside each tyre, from the vehicle's origin (right, up, forward) with the model at rest.</summary>
         internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds)
@@ -164,11 +172,37 @@ namespace TunnelBoringMod
         {
             var spinner = model.GetComponent<DiggerWheels>();
             if (spinner == null) return "This model has no parts to turn.";
+            var counts = spinner.Lift(model, limit, new Vector3(0f, limit.center.y, axis), "turned",
+                (part, filter) => part.localRotation = Quaternion.AngleAxis(180f, filter.transform.InverseTransformDirection(vehicle.up)));
+            return "Turned: " + counts + " pieces.";
+        }
+
+        /// <summary>
+        /// Takes the steering wheel's pieces (those wholly inside the box) off the body, to turn about the column. The centre and the column
+        /// (pointing at the driver) are from the vehicle's origin, at rest.
+        /// </summary>
+        internal void Steering(Transform model, Bounds limit, Vector3 centre, Vector3 column)
+        {
+            var counts = Lift(model, limit, centre, "helm",
+                (part, filter) => helm.Add(new KeyValuePair<Transform, Vector3>(part, filter.transform.InverseTransformDirection(vehicle.TransformDirection(column)))));
+            Tbm.Log.Out($"Digger spike steering wheel: {counts} pieces");
+        }
+
+        /// <summary><paramref name="rim"/>, a child of the vehicle at the steering wheel's centre holding the hands, to turn part of the way with it.</summary>
+        internal void Hold(Transform rim, Vector3 column)
+        {
+            this.rim = rim;
+            rimColumn = column;
+        }
+
+        /// <summary>Moves the pieces wholly inside a box into a part of their own with its origin at <paramref name="origin"/>. Returns the counts.</summary>
+        private string Lift(Transform model, Bounds limit, Vector3 origin, string name, System.Action<Transform, MeshFilter> place)
+        {
             var group = model.GetComponentInChildren<LODGroup>(true);
             var counts = new List<string>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.name.StartsWith("wheel") || filter.name == "turned") continue;
+                if (filter.name.StartsWith("wheel") || filter.name == "turned" || filter.name == "helm") continue;
                 var renderer = filter.GetComponent<MeshRenderer>();
                 var mesh = filter.sharedMesh;
                 if (renderer == null || mesh.subMeshCount != 1) continue;
@@ -187,13 +221,12 @@ namespace TunnelBoringMod
                 counts.Add(filter.name + " " + count);
                 if (count == 0) continue;
 
-                var centre = Local(model, filter, new Vector3(0f, limit.center.y, axis));
-                var part = spinner.Part(filter, renderer, group, "turned", centre, spinner.Keep(MeshCopy.Subset(mesh, taken, centre, mesh.name + " turned")));
-                part.localRotation = Quaternion.AngleAxis(180f, filter.transform.InverseTransformDirection(vehicle.up));
-                filter.sharedMesh = spinner.Keep(MeshCopy.Subset(mesh, rest, Vector3.zero, mesh.name));
+                var centre = Local(model, filter, origin);
+                place(Part(filter, renderer, group, name, centre, Keep(MeshCopy.Subset(mesh, taken, centre, mesh.name + " " + name))), filter);
+                filter.sharedMesh = Keep(MeshCopy.Subset(mesh, rest, Vector3.zero, mesh.name));
             }
 
-            return "Turned: " + string.Join(", ", counts) + " pieces.";
+            return string.Join(", ", counts);
         }
 
         /// <summary>The other way from Rest: a point seen from the vehicle's origin, in a mesh's own space.</summary>
@@ -284,6 +317,16 @@ namespace TunnelBoringMod
                 wheel.Pivot.localRotation = Quaternion.AngleAxis(wheel.Steers ? steer : 0f, wheel.Up) * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
                 wheels[i] = wheel;
             }
+
+            if (helm.Count == 0 || driven == null) return;
+            var round = steer / Mathf.Max(1f, driven.GetVehicle().SteerAngleMax) * HelmLock;
+            foreach (var part in helm)
+            {
+                // positive about the column is clockwise as the driver sees it: a right turn
+                if (part.Key != null) part.Key.localRotation = Quaternion.AngleAxis(round, part.Value);
+            }
+
+            if (rim != null) rim.localRotation = Quaternion.AngleAxis(Mathf.Clamp(round, -HandLock, HandLock), rimColumn);
         }
 
         private void OnDestroy()
