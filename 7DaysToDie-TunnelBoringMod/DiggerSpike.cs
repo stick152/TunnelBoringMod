@@ -430,17 +430,30 @@ namespace TunnelBoringMod
             model.SetParent(vehicle.transform, false);
             model.localPosition = new Vector3(0f, machine.ModelUp, 0f);
             model.localRotation = Quaternion.Euler(0f, 90f, 0f);   // both block models lie across the vehicle as built
-            if (machine.Wheels != null) DiggerWheels.Split(model, vehicle.transform, machine.Wheels);
+            var wheels = machine.Wheels != null ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
+            // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
+            System.Func<Vector3, Vector3> stood = at => at;
+            if (wheels != null && wheels.Stance(out var about, out var tip, out var lift))
+            {
+                stood = at => about + tip * (at - about) + Vector3.up * lift;
+                model.localPosition = stood(model.localPosition);
+                model.localRotation = tip * model.localRotation;
+            }
             Running(machine);
-            smoke = Move("Particles/p_on", machine.Stack, true);
-            Move("Particles/p_damaged", machine.Engine, false);
-            Move("Particles/p_broken", machine.Engine, false);
+            smoke = Move("Particles/p_on", stood(machine.Stack), true);
+            Move("Particles/p_damaged", stood(machine.Engine), false);
+            Move("Particles/p_broken", stood(machine.Engine), false);
             MakeHands(machine);
-            Seat = machine.Seat;
+            foreach (var hand in new[] { handL, handR })
+            {
+                if (hand != null) hand.localPosition = stood(hand.localPosition);
+            }
+
+            Seat = stood(machine.Seat);
             if (player.AttachedToEntity == vehicle)
             {
-                player.ModelTransform.localPosition = machine.Seat;
+                player.ModelTransform.localPosition = Seat.Value;
                 player.SetIKTargets(vehicle.GetVehicle().GetIKTargets(0));
             }
 
