@@ -32,6 +32,7 @@ namespace TunnelBoringMod
             public bool Loader;            // the model has a front loader to move
             public Vector3 LeverFoot, LeverWrist;   // the loader joystick's foot, and the right wrist from it
             public bool Rear;              // the model has a rear arm and stabilisers to work
+            public bool Excavator, Claw;   // a house that swings, with an arm on it, over tracks; with a grapple for a bucket
             public float Yaw = 90f;        // turns the model to lie along the vehicle: the diggers' models lie across it as built
             public Vector3 Offset;         // and moves it sideways or along (ModelUp raises it)
             public bool RearPipe;          // the exhaust blows backward, as the truck's does, not up a stack
@@ -39,14 +40,20 @@ namespace TunnelBoringMod
             public Bounds? Forks;          // the fork carriage's piece
         }
 
-        private static readonly Machine Excavator = new Machine
+        private static readonly Machine Excavator = Tracked("excavatorWhite", false);
+        private static readonly Machine ClawExcavator = Tracked("excavatorClawWhite", true);
+
+        /// <summary>The two excavators differ only in what hangs from the arm.</summary>
+        private static Machine Tracked(string block, bool claw) => new Machine
         {
-            Block = "excavatorWhite",
+            Block = block,
+            Excavator = true,
+            Claw = claw,
             ModelUp = 0.5f,
-            Seat = new Vector3(-1.25f, 2.1f, 1.35f), HandL = new Vector3(-1.57f, 3.11f, 1.6f), HandR = new Vector3(-0.93f, 3.11f, 1.6f),
+            Seat = new Vector3(-1.32f, 2.1f, 1.35f), HandL = new Vector3(-1.64f, 3.11f, 1.6f), HandR = new Vector3(-1f, 3.11f, 1.6f),
             Stack = new Vector3(0.75f, 4.3f, -1.2f), Engine = new Vector3(0.5f, 3.1f, -2f),
             HalfTrack = 1.9f, FrontAxle = 1.5f, RearAxle = -2.9f, Travel = 0.25f, Spring = 45000f, Damper = 6000f, CentreUp = -0.2f,
-            Speed = 4f, Back = 3f, Turbo = 5.5f,
+            Speed = 4f, Back = 3f, Turbo = 5.5f, Camera = new Vector2(15f, 19f),
         };
 
         private static readonly Machine Backhoe = new Machine
@@ -99,7 +106,7 @@ namespace TunnelBoringMod
         /// <summary>Our own vehicles (entity class names), which wear their machine as they appear.</summary>
         private static readonly Dictionary<string, Machine> Own = new Dictionary<string, Machine>
         {
-            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator },
+            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
         };
 
         private static readonly Dictionary<EntityVehicle, DiggerSpike> worn = new Dictionary<EntityVehicle, DiggerSpike>();
@@ -114,7 +121,7 @@ namespace TunnelBoringMod
         private Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
         private Transform worked;           // the right hand, where it has a joystick to go to
         private DiggerLoader loader;
-        private DiggerRear rear;
+        private DiggerArm arm;
         private Vector3 driving, digging;   // the two places of the seat
         private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
         internal Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
@@ -185,6 +192,11 @@ namespace TunnelBoringMod
 
         internal EntityVehicle Vehicle => target;
 
+        /// <summary>The operator has turned about to work an arm behind them.</summary>
+        internal DiggerArm Arm => arm;
+
+        internal bool SeatTurned => Digger == this && arm != null && arm.TurnsSeat;
+
         internal static DiggerSpike Of(EntityVehicle v)
         {
             return v != null && worn.TryGetValue(v, out var it) ? it : null;
@@ -235,6 +247,7 @@ namespace TunnelBoringMod
             switch (sub)
             {
                 case "excavator": return Wear(player, Excavator);
+                case "claw": return Wear(player, ClawExcavator);
                 case "backhoe": return Wear(player, Backhoe);
                 case "forklift": return Wear(player, Forklift);
                 case "farmtruck": return Wear(player, FarmTruck);
@@ -282,10 +295,22 @@ namespace TunnelBoringMod
                     if (p.Count != 4 || !Num(p[2], out up) || !Num(p[3], out length)) return "tbm digger loader <arm degrees> <bucket cylinder metres>";
                     return loader == null ? "This model has no loader." : loader.Set(up, length);
                 case "dig":
-                    if (rear == null || player.AttachedToEntity != target) return "Sit in the backhoe first.";
+                    if (arm == null || player.AttachedToEntity != target) return "Sit in a machine with an arm first.";
+                    if (!arm.TurnsSeat) return "An excavator's levers are always live.";
                     Dig(Digger != this);
-                    return DiggerRear.Digging ? "Seat turned to the rear arm." : "Seat turned to drive.";
+                    return Digger == this ? "Working the arm." : "Driving.";
+                case "arm":
+                    var excavator = arm as DiggerExcavator;
+                    if (p.Count == 2) return excavator == null ? "This model has no excavator arm." : excavator.Where();
+                    var q = new float[6];
+                    for (var i = 0; i < 6; i++)
+                    {
+                        if (p.Count > i + 2 ? !Num(p[i + 2], out q[i]) : i < 4) return "tbm digger arm <swing> <boom> <stick> <bucket cylinder metres> [claw turn] [jaws]";
+                    }
+
+                    return excavator == null ? "This model has no excavator arm." : excavator.Set(q[0], q[1], q[2], q[3], q[4], q[5]);
                 case "rear":
+                    var rear = arm as DiggerRear;
                     if (p.Count == 2) return rear == null ? "This model has no rear arm." : rear.Where();
                     var r = new float[5];
                     for (var i = 0; i < 5; i++)
@@ -301,8 +326,9 @@ namespace TunnelBoringMod
                         if (p.Count != 9 || !Num(p[i + 3], out h[i])) return "tbm digger palm l|r <x y z from the knob> <rx ry rz>";
                     }
 
-                    if (rear == null) return "This model has no rear levers.";
-                    rear.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
+                    var levers = arm as DiggerRear;
+                    if (levers == null) return "This model has no rear levers.";
+                    levers.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
                     return "Palm moved.";
                 case "forks":
                     float height;
@@ -349,7 +375,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|backhoe|forklift|farmtruck|off|sit|parts|pieces|turn|physics|loader|forks|grip|dig|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|off|sit|parts|pieces|turn|physics|loader|forks|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -543,7 +569,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < targets.Count; i++)
             {
                 var t = targets[i];
-                var hand = Digger == this && rear != null ? rear.Hand(t.avatarGoal) : t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
+                var hand = arm != null && (Digger == this || !arm.TurnsSeat) ? arm.Hand(t.avatarGoal) : t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
                 if (hand != null)
                 {
                     t.transform = hand;
@@ -690,7 +716,8 @@ namespace TunnelBoringMod
             model.SetParent(vehicle.transform, false);
             model.localPosition = machine.Offset + Vector3.up * machine.ModelUp;
             model.localRotation = Quaternion.Euler(0f, machine.Yaw, 0f);
-            var wheels = machine.Wheels != null ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels) : null;
+            // an excavator has no wheels to cut off, but the same cutter takes its parts
+            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0]) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
@@ -707,8 +734,10 @@ namespace TunnelBoringMod
             }
 
             // cut after standing it: the rear end's numbers were measured on the machine as it stands
-            rear = loader != null && machine.Rear ? DiggerRear.Split(model, vehicle.transform, wheels) : null;
-            if (rear != null) rear.Owner = this;
+            var backhoe = loader != null && machine.Rear ? DiggerRear.Split(model, vehicle.transform, wheels) : null;
+            var excavator = machine.Excavator ? DiggerExcavator.Split(model, vehicle.transform, machine.Claw) : null;
+            arm = backhoe != null ? (DiggerArm)backhoe : excavator;
+            if (arm != null) arm.Owner = this;
             model.gameObject.AddComponent<DiggerBoarding>().Owner = this;
             Running(machine);
             smoke = Move("Particles/p_on", stood(machine.Stack), true, !machine.RearPipe);
@@ -743,14 +772,19 @@ namespace TunnelBoringMod
                 worked = loader.Joystick(model, stood(machine.LeverFoot), machine.LeverWrist, leant, handR);
             }
 
-            if (rear != null && handL != null && handR != null)
+            if (backhoe != null && handL != null && handR != null)
             {
-                rear.Stand(loader, model, leant, handL, handR);
+                backhoe.Stand(loader, model, leant, handL, handR);
             }
 
             Seat = driving = stood(machine.Seat);
             // the pedestal turns the seat round: it sits as far behind it as it sat ahead
             digging = stood(new Vector3(machine.Seat.x, machine.Seat.y, 2f * machine.SwivelAxis - machine.Seat.z));
+            if (excavator != null)
+            {
+                excavator.Stand(model, stood(machine.Seat), stood(machine.Stack), stood(machine.Engine), smoke, handL, handR);
+            }
+
             if (player != null && player.AttachedToEntity == vehicle)
             {
                 player.ModelTransform.localPosition = Seat.Value;
@@ -780,12 +814,12 @@ namespace TunnelBoringMod
         /// <summary>Turns the seat and the operator to the rear arm, or back to drive.</summary>
         internal void Dig(bool on)
         {
-            if (rear == null || target == null || on == (Digger == this)) return;
+            if (arm == null || target == null || on == (Digger == this)) return;
             if (on && Digger != null) Digger.Dig(false);
             var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
             var aboard = player != null && player.AttachedToEntity == target;
             var body = target.PhysicsTransform.GetComponent<Rigidbody>();
-            if (on && (!aboard || body.velocity.magnitude > 0.5f)) return;   // not on the move
+            if (on && (!aboard || (arm.TurnsSeat && body.velocity.magnitude > 0.5f))) return;   // the seat doesn't turn on the move
 
             Digger = on ? this : null;
             if (on)
@@ -797,6 +831,8 @@ namespace TunnelBoringMod
             {
                 EntityVehicle.isTurnTowardsLook = turnedToLook;
             }
+
+            if (!arm.TurnsSeat) return;   // the excavator's operator already faces the arm
 
             model.GetComponent<DiggerWheels>().SeatFacesRear(on);
             Seat = on ? digging : driving;
@@ -818,7 +854,7 @@ namespace TunnelBoringMod
             if (view == null || target == null) return;
             var ahead = target.transform.forward;
             // yaw3P is the bearing from the machine to the camera: opposite to the way the camera looks
-            view.yaw3P = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg + (back ? 0f : 180f);
+            view.yaw3P = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg + (back ? 0f : 180f) + (arm != null ? arm.Swung : 0f);
             view.pitch3P = 12f;
             // the game's follow camera adds on however far it thinks the machine has turned: call it up to date
             followAngle(target) = Vector2.SignedAngle(followStart(target), new Vector2(ahead.x, ahead.z));
@@ -992,7 +1028,7 @@ namespace TunnelBoringMod
             if (rim != null) Object.Destroy(rim.gameObject);
             smoke = handL = handR = rim = worked = null;
             loader = null;   // it goes with the model
-            rear = null;
+            arm = null;
             target = null;
             model = null;
             Seat = null;
@@ -1089,6 +1125,7 @@ namespace TunnelBoringMod
                 case "vehicletbmfarmtruck":
                 case "vehicletbmbackhoe":
                 case "vehicletbmexcavator":
+                case "vehicletbmclawexcavator":
                     return !Vehicle.PropertyMap.TryGetValue("vehicletruck4x4", out __instance.Properties);
                 default:
                     return true;

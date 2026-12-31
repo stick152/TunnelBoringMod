@@ -13,7 +13,7 @@ namespace TunnelBoringMod
     /// pattern, see <see cref="RearControls"/>). Keys, mouse or gamepad work them. The parts are cut from the model and moved by
     /// <see cref="RearLinkage"/>. Looks only: nothing is dug, nothing has a collider, and the stabilisers don't lift the machine.
     /// </summary>
-    internal class DiggerRear : MonoBehaviour
+    internal class DiggerRear : DiggerArm
     {
         /// <summary>A moving part, at one level of detail, and how to get from the vehicle's directions to its parent's.</summary>
         private sealed class Moving
@@ -31,8 +31,7 @@ namespace TunnelBoringMod
 
         /// <summary>The operator's seat is turned to the rear arm, and the keys work it instead of driving.</summary>
         internal static bool Digging => DiggerSpike.Digger != null;
-        internal DiggerSpike Owner;
-        private bool Here => Owner != null && DiggerSpike.Digger == Owner;   // it is this one's arm being worked
+        internal override bool TurnsSeat => true;
 
         private readonly List<Moving> parts = new List<Moving>();
         private Transform vehicle;
@@ -50,7 +49,7 @@ namespace TunnelBoringMod
         private double swing, boom, stick, bucket = RearLinkage.BucketRest, leftLeg, rightLeg;
         private bool leftDown, rightDown, shown;
 
-        internal Transform Hand(AvatarIKGoal goal) => goal == AvatarIKGoal.LeftHand ? hands[0] : goal == AvatarIKGoal.RightHand ? hands[1] : null;
+        internal override Transform Hand(AvatarIKGoal goal) => goal == AvatarIKGoal.LeftHand ? hands[0] : goal == AvatarIKGoal.RightHand ? hands[1] : null;
 
         /// <summary>Cuts the rear end's parts from the model, once it is stood on its tyres.</summary>
         internal static DiggerRear Split(Transform model, Transform vehicle, DiggerWheels cutter)
@@ -183,20 +182,6 @@ namespace TunnelBoringMod
             shown = false;
             return "Rear arm set.";
         }
-
-        private bool Keys(out EntityPlayerLocal player)
-        {
-            player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
-            if (player == null) return false;
-            var ui = LocalPlayerUI.GetUIForPlayer(player);
-            return ui != null && !ui.windowManager.IsInputActive() && !ui.windowManager.IsModalWindowOpen();
-        }
-
-        private static float Axis(KeyCode push, KeyCode pull) => (Input.GetKey(push) ? 1f : 0f) - (Input.GetKey(pull) ? 1f : 0f);
-
-        private static double Towards(double from, double to, double by) => from < to ? System.Math.Min(to, from + by) : System.Math.Max(to, from - by);
-
-        private static double Clamp(double v, double low, double high) => System.Math.Max(low, System.Math.Min(high, v));
 
         private void LateUpdate()
         {
@@ -467,7 +452,46 @@ namespace TunnelBoringMod
         }
     }
 
-    /// <summary>While the operator works the rear arm the truck holds its brake, straight, and takes no driving.</summary>
+    /// <summary>A machine's arm and the operator's controls for it.</summary>
+    internal abstract class DiggerArm : MonoBehaviour
+    {
+        internal DiggerSpike Owner;
+        protected bool Here => Owner != null && DiggerSpike.Digger == Owner;   // it is this one's arm being worked
+
+        /// <summary>The operator's seat turns about to work this arm (else it is worked facing the way the machine drives).</summary>
+        internal abstract bool TurnsSeat { get; }
+
+        /// <summary>Degrees the operator's part of the machine is turned from straight ahead.</summary>
+        internal virtual float Swung => 0f;
+
+        internal abstract Transform Hand(AvatarIKGoal goal);
+
+        /// <summary>Driving asked for while the arm is worked: forward, and to the right.</summary>
+        internal virtual Vector2 Driving => Vector2.zero;
+
+        /// <summary>The arm is bearing on the ground, so the brake is off for it to move the machine.</summary>
+        internal virtual bool Planted => false;
+
+        /// <summary>The mouse or the right stick is on the levers, not turning the operator's head.</summary>
+        internal virtual bool HoldsView(InputDevice pad) =>
+            Input.GetMouseButton(1) || (!pad.LeftTrigger.IsPressed && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f);
+
+        protected static bool Keys(out EntityPlayerLocal player)
+        {
+            player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
+            if (player == null) return false;
+            var ui = LocalPlayerUI.GetUIForPlayer(player);
+            return ui != null && !ui.windowManager.IsInputActive() && !ui.windowManager.IsModalWindowOpen();
+        }
+
+        protected static float Axis(KeyCode push, KeyCode pull) => (Input.GetKey(push) ? 1f : 0f) - (Input.GetKey(pull) ? 1f : 0f);
+
+        protected static double Towards(double from, double to, double by) => from < to ? System.Math.Min(to, from + by) : System.Math.Max(to, from - by);
+
+        protected static double Clamp(double v, double low, double high) => System.Math.Max(low, System.Math.Min(high, v));
+    }
+
+    /// <summary>While the operator works an arm the truck holds its brake, straight, unless the arm's own controls drive or it is planted.</summary>
     [HarmonyPatch(typeof(EntityVehicle), "MoveByAttachedEntity")]
     internal static class DiggerDrivePatch
     {
@@ -476,18 +500,34 @@ namespace TunnelBoringMod
             if (DiggerSpike.Digger?.Vehicle != __instance || __instance.movementInput == null) return;
             EntityVehicle.isTurnTowardsLook = false;   // the left mouse button and R3 switch it on
             var player = __0;
-            var pad = InputManager.ActiveDevice;
-            // the mouse or the right stick is on the levers, not turning the operator's head
-            if (player != null && player.movementInput != null
-                && (Input.GetMouseButton(1) || (!pad.LeftTrigger.IsPressed && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f)))
+            var arm = DiggerSpike.Digger.Arm;
+            if (arm == null) return;
+            if (player != null && player.movementInput != null && arm.HoldsView(InputManager.ActiveDevice))
             {
                 player.movementInput.rotation = Vector3.zero;
             }
-            __instance.movementInput.moveForward = 0f;
-            __instance.movementInput.moveStrafe = 0f;
+
+            var drive = arm.Driving;
+            __instance.movementInput.moveForward = drive.x;
+            __instance.movementInput.moveStrafe = drive.y;
             __instance.movementInput.down = false;
             __instance.movementInput.running = false;
-            __instance.movementInput.jump = true;   // the brake
+            __instance.movementInput.jump = drive == Vector2.zero && !arm.Planted;   // the brake
+        }
+    }
+
+    /// <summary>
+    /// A wheel with no torque at all, motor or brake, sticks where it stands: with the arm planted to pull the machine along, a trace of
+    /// motor torque lets the wheels roll.
+    /// </summary>
+    [HarmonyPatch(typeof(EntityVehicle), "SetWheelsForces")]
+    internal static class DiggerRollPatch
+    {
+        public static void Postfix(EntityVehicle __instance, float __0, float __2)
+        {
+            var digger = DiggerSpike.Digger;
+            if (digger?.Vehicle != __instance || __0 != 0f || __2 != 0f || digger.Arm == null || !digger.Arm.Planted) return;
+            foreach (var wheel in __instance.PhysicsTransform.GetComponentsInChildren<WheelCollider>()) wheel.motorTorque = 0.01f;
         }
     }
 

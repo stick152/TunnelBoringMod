@@ -222,35 +222,62 @@ namespace TunnelBoringMod
         /// <summary>Moves the chosen pieces (by their bounds, at rest) into a part of their own with its origin at <paramref name="origin"/>. Returns the counts.</summary>
         internal string Lift(Transform model, System.Func<Bounds, bool> chosen, Vector3 origin, string name, System.Action<Transform, MeshFilter> place)
         {
+            var counts = LiftMany(model, (box, triangles) => chosen(box) ? name : null, _ => origin, (_, part, filter) => place(part, filter));
+            return string.Join(", ", counts.Select(c => c.Key + " " + (c.Value.TryGetValue(name, out var n) ? n : 0)));
+        }
+
+        /// <summary>
+        /// Sorts a model's pieces (by their bounds at rest, and triangle count) into named parts, each with its own origin; a null name
+        /// stays where it is. One pass over each mesh, however many parts. Returns how many pieces each mesh gave to each name.
+        /// </summary>
+        internal List<KeyValuePair<string, Dictionary<string, int>>> LiftMany(Transform model, System.Func<Bounds, int, string> naming,
+            System.Func<string, Vector3> origin, System.Action<string, Transform, MeshFilter> place)
+        {
             var group = model.GetComponentInChildren<LODGroup>(true);
-            var counts = new List<string>();
+            var counts = new List<KeyValuePair<string, Dictionary<string, int>>>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (filter.name.StartsWith("wheel") || filter.name.StartsWith("tbm") || filter.name == "turned" || filter.name == "helm" || filter.name == "loader" || filter.name == "rear" || filter.name == "forks") continue;
                 var renderer = filter.GetComponent<MeshRenderer>();
                 var mesh = filter.sharedMesh;
-                if (renderer == null || mesh.subMeshCount != 1) continue;
+                if (renderer == null) continue;
 
-                var taken = new List<int>();
+                var taken = new Dictionary<string, List<int>>();
                 var rest = new List<int>();
-                var count = 0;
+                var count = new Dictionary<string, int>();
                 var positions = MeshCopy.Positions(mesh);
                 foreach (var piece in MeshPieces.Find(positions, MeshCopy.Triangles(mesh), 0.001f))
                 {
-                    var inside = chosen(RestBox(model, filter, positions, piece));
-                    (inside ? taken : rest).AddRange(piece.Corners);
-                    if (inside) count++;
+                    var name = naming(RestBox(model, filter, positions, piece), piece.Triangles);
+                    if (name == null)
+                    {
+                        rest.AddRange(piece.Corners);
+                        continue;
+                    }
+
+                    if (!taken.TryGetValue(name, out var list))
+                    {
+                        taken[name] = list = new List<int>();
+                        count[name] = 0;
+                    }
+
+                    list.AddRange(piece.Corners);
+                    count[name]++;
                 }
 
-                counts.Add(filter.name + " " + count);
-                if (count == 0) continue;
+                counts.Add(new KeyValuePair<string, Dictionary<string, int>>(filter.name, count));
+                if (taken.Count == 0) continue;
 
-                var centre = Local(model, filter, origin);
-                place(Part(filter, renderer, group, name, centre, Keep(MeshCopy.Subset(mesh, taken, centre, mesh.name + " " + name))), filter);
+                foreach (var part in taken)
+                {
+                    var centre = Local(model, filter, origin(part.Key));
+                    place(part.Key, Part(filter, renderer, group, part.Key, centre, Keep(MeshCopy.Subset(mesh, part.Value, centre, mesh.name + " " + part.Key))), filter);
+                }
+
                 filter.sharedMesh = Keep(MeshCopy.Subset(mesh, rest, Vector3.zero, mesh.name));
             }
 
-            return string.Join(", ", counts);
+            return counts;
         }
 
         /// <summary>The other way from Rest: a point seen from the vehicle's origin, in a mesh's own space.</summary>
@@ -409,6 +436,22 @@ namespace TunnelBoringMod
             return triangles.ToArray();
         }
 
+        /// <summary>Which submesh draws each vertex.</summary>
+        private static int[] SubmeshOf(Mesh mesh)
+        {
+            var all = Triangles(mesh);
+            var drawn = new int[mesh.vertexCount];
+            var at = 0;
+            for (var m = 0; m < mesh.subMeshCount; m++)
+            {
+                var part = mesh.GetSubMesh(m);
+                if (part.topology != MeshTopology.Triangles) continue;
+                for (var i = 0; i < part.indexCount; i++) drawn[all[at++]] = m;
+            }
+
+            return drawn;
+        }
+
         /// <summary>A new mesh of the given triangle corners, with its origin moved to <paramref name="origin"/>; some vertices can be reshaped.</summary>
         internal static Mesh Subset(Mesh source, List<int> corners, Vector3 origin, string name, Dictionary<int, Vector3> moved = null, Dictionary<int, Vector3> turned = null)
         {
@@ -434,7 +477,27 @@ namespace TunnelBoringMod
             if (source.HasVertexAttribute(VertexAttribute.TexCoord0)) mesh.SetUVs(0, Pick(source, VertexAttribute.TexCoord0, from).Select(v => (Vector2)v).ToList());
             if (source.HasVertexAttribute(VertexAttribute.TexCoord1)) mesh.SetUVs(1, Pick(source, VertexAttribute.TexCoord1, from).Select(v => (Vector2)v).ToList());
             if (source.HasVertexAttribute(VertexAttribute.Color)) mesh.SetColors(Pick(source, VertexAttribute.Color, from).Select(v => (Color)v).ToList());
-            mesh.SetTriangles(triangles, 0);
+            if (source.subMeshCount == 1)
+            {
+                mesh.SetTriangles(triangles, 0);
+            }
+            else
+            {
+                // two materials: each triangle goes back into the submesh its first corner was drawn in
+                var drawn = SubmeshOf(source);
+                mesh.subMeshCount = source.subMeshCount;
+                for (var m = 0; m < source.subMeshCount; m++)
+                {
+                    var own = new List<int>();
+                    for (var i = 0; i < triangles.Length; i += 3)
+                    {
+                        if (drawn[corners[i]] == m) own.AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
+                    }
+
+                    mesh.SetTriangles(own, m);
+                }
+            }
+
             mesh.RecalculateBounds();
             return mesh;
         }

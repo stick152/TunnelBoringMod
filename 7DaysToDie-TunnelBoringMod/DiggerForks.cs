@@ -64,7 +64,7 @@ namespace TunnelBoringMod
             var aboard = player != null && Owner.Vehicle != null && player.AttachedToEntity == Owner.Vehicle;
             if (aboard && !wasAboard) facingUntil = Time.time + 0.5f;
             wasAboard = aboard;
-            if (aboard && Time.time < facingUntil) Owner.Face(player, DiggerSpike.Digger == Owner);
+            if (aboard && Time.time < facingUntil) Owner.Face(player, Owner.SeatTurned);
         }
     }
 }

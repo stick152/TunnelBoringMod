@@ -348,12 +348,13 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake grid [n]` | [test] Many boxes. |
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
-| `tbm digger excavator\|backhoe\|forklift\|farmtruck\|off` | [test] Trial: the nearest vehicle wears a machine's model. The four also have vehicles of their own in the creative menu. |
+| `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|off` | [test] Trial: the nearest vehicle wears a machine's model. All five also have vehicles of their own in the creative menu. |
 | `tbm digger forks <metres>` | [test] Trial: set the forklift's forks. In the seat, Down arrow raises them and Up arrow lowers them. |
 | `tbm digger sit\|parts\|pieces [block]\|turn <box> <axis>\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts or mesh pieces, move the seat or model. |
 | `tbm digger hand l\|r <x y z>\|smoke <x y z>\|wheels <w f r>\|susp <t s d>\|physics` | [test] Trial: tune the hands, smoke, wheels and springs; physics lists them. |
 | `tbm digger loader <degrees> <metres>\|grip <x y z> <rx ry rz>` | [test] Trial: set the backhoe's loader, or move the hand on its joystick. Arrow keys work the loader. |
 | `tbm digger dig\|rear <swing> <boom> <stick> <metres> <leg degrees>\|palm l\|r <x y z> <rx ry rz>` | [test] Trial: turn to the rear arm (J in the seat), set it, or move a hand on its levers. Pad: D-pad right. |
+| `tbm digger arm <swing> <boom> <stick> <bucket> [turn] [jaws]` | [test] Trial: set an excavator's arm from outside (degrees; the bucket cylinder in metres). Keys: WASD drive, left/right mouse held for swing+stick / boom+bucket, Z/C jaws, comma/period turn. Pad: sticks for the arm, LT/RT tracks (LB/RB reverse), L3 swing/claw turn, R3 claw tip/jaws, D-pad right look. |
 | `tbm digger pattern backhoe\|iso` | [test] Trial: the rear arm's controls, backhoe (the default: A/D swing, W/S boom, arrows stick and bucket; holding the right mouse button does the arrows' work) or excavator, with boom and stick changed over. Z and C stabilisers; on a pad the two sticks, LB and RB. |
 | `tbm digger mouse <travel>` | [test] Trial: how far the mouse moves to push a lever fully (default 12). |
 | `tbm fleetspike [status]` | [test] Drone fleet trial status. |

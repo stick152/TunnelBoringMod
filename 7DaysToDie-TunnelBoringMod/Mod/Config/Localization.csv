@@ -116,3 +116,5 @@ vehicleTbmBackhoePlaceable,items,Item,,,Backhoe (trial)
 vehicleTbmBackhoe,vehicles,Vehicle,,,Backhoe
 vehicleTbmExcavatorPlaceable,items,Item,,,Excavator (trial)
 vehicleTbmExcavator,vehicles,Vehicle,,,Excavator
+vehicleTbmClawExcavatorPlaceable,items,Item,,,Grapple excavator (trial)
+vehicleTbmClawExcavator,vehicles,Vehicle,,,Grapple excavator

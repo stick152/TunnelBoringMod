@@ -122,10 +122,13 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A lever of our own on <paramref name="on"/>: a rod in the model's paint with a black knob at the top.</summary>
-        internal void Lever(Transform on, MeshFilter paint, float height, float rod, float knob)
+        internal void Lever(Transform on, MeshFilter paint, float height, float rod, float knob) => Lever(on, paint, height, rod, knob, knob);
+
+        /// <summary>As above, with a knob <paramref name="half"/> as long each way as a grip for a whole hand is.</summary>
+        internal void Lever(Transform on, MeshFilter paint, float height, float rod, float knob, float half)
         {
-            Rod(on, "tbmLeverRod", paint, 0f, height - knob, rod, null);
-            Rod(on, "tbmLeverKnob", paint, height - knob, height + knob, knob, black != null ? black : Rubber());
+            Rod(on, "tbmLeverRod", paint, 0f, height - half, rod, null);
+            Rod(on, "tbmLeverKnob", paint, height - half, height + half, knob, black != null ? black : Rubber());
         }
 
         /// <summary>A dull black, for the knob: the model's own shader takes no tint.</summary>
