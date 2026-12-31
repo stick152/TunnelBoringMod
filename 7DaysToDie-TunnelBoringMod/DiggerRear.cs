@@ -30,7 +30,9 @@ namespace TunnelBoringMod
         private const float HandSpeed = 1.6f;          // metres a second from one lever to another
 
         /// <summary>The operator's seat is turned to the rear arm, and the keys work it instead of driving.</summary>
-        internal static bool Digging;
+        internal static bool Digging => DiggerSpike.Digger != null;
+        internal DiggerSpike Owner;
+        private bool Here => Owner != null && DiggerSpike.Digger == Owner;   // it is this one's arm being worked
 
         private readonly List<Moving> parts = new List<Moving>();
         private Transform vehicle;
@@ -42,8 +44,6 @@ namespace TunnelBoringMod
         private readonly Transform[] hands = new Transform[2];      // left, right: what the arms follow while digging
         private readonly int[] inHand = { 1 << 2, 1 << 3 };         // which levers each hand is on, a bit each
         private float mouseX, mouseY;                                // the mouse's lever, while its right button is held
-        private bool wasAboard;
-        private float facingUntil;                                   // the view is held on the seat's heading just after boarding
         private bool padLast;                                        // the last thing used, for the card
         private GUIStyle cardText;
         private Transform home;
@@ -202,21 +202,16 @@ namespace TunnelBoringMod
         {
             var keys = Keys(out var player);
             var aboard = player != null && player.AttachedToEntity != null && player.AttachedToEntity.transform == vehicle;
-            if (Digging && !aboard) DiggerSpike.Dig(false);
-            // the game brings the heading you had on foot into the seat: look where the seat faces instead. Held briefly, as the
-            // game sets its camera up over the first frames
-            if (aboard && !wasAboard) facingUntil = Time.time + 0.5f;
-            wasAboard = aboard;
-            if (aboard && Time.time < facingUntil) DiggerSpike.Face(player, Digging);
+            if (Here && !aboard) Owner.Dig(false);
             var pad = InputManager.ActiveDevice;
             if (keys && aboard && (Input.GetKeyDown(KeyCode.J) || pad.DPadRight.WasPressed))
             {
                 padLast = pad.DPadRight.WasPressed;
-                DiggerSpike.Dig(!Digging);
+                Owner.Dig(!Here);
             }
 
             for (var i = 0; i < Levers; i++) wanted[i] = 0f;
-            if (Digging && keys && aboard) Read(pad);
+            if (Here && keys && aboard) Read(pad);
             else mouseX = mouseY = 0f;
 
             var down = RearLinkage.LegDown;
@@ -229,7 +224,7 @@ namespace TunnelBoringMod
             // a lever moves once its hand has got there
             for (var i = 0; i < Levers; i++)
             {
-                var held = !Digging || ((inHand[i / 3] & 1 << i) != 0 && AtGrip(i / 3));
+                var held = !Here || ((inHand[i / 3] & 1 << i) != 0 && AtGrip(i / 3));
                 tips[i] = Mathf.MoveTowards(tips[i], held ? wanted[i] : 0f, t * 8f);
                 // forward is the way the operator faces: the vehicle's backward
                 if (levers[i] != null) levers[i].localRotation = Quaternion.AngleAxis(-tips[i] * LeverTip, Vector3.right);
@@ -336,7 +331,7 @@ namespace TunnelBoringMod
         /// <summary>The controls, on screen while digging, for whichever of keys or gamepad was last used.</summary>
         private void OnGUI()
         {
-            if (!Digging || !Keys(out _)) return;
+            if (!Here || !Keys(out _)) return;
             var iso = RearControls.Iso;
             var lines = padLast
                 ? new[]
@@ -463,7 +458,7 @@ namespace TunnelBoringMod
 
         private void OnDestroy()
         {
-            DiggerSpike.Forget();
+            Owner?.Forget();
             if (home != null) Destroy(home.gameObject);
             foreach (var hand in hands)
             {
@@ -478,7 +473,7 @@ namespace TunnelBoringMod
     {
         public static void Postfix(EntityVehicle __instance, EntityPlayerLocal __0)
         {
-            if (!DiggerRear.Digging || !DiggerSpike.Is(__instance) || __instance.movementInput == null) return;
+            if (DiggerSpike.Digger?.Vehicle != __instance || __instance.movementInput == null) return;
             EntityVehicle.isTurnTowardsLook = false;   // the left mouse button and R3 switch it on
             var player = __0;
             var pad = InputManager.ActiveDevice;
@@ -501,6 +496,6 @@ namespace TunnelBoringMod
     internal static class DiggerHornPatch
     {
         public static bool Prefix(EntityVehicle __instance) =>
-            !(DiggerRear.Digging && DiggerSpike.Is(__instance) && InputManager.ActiveDevice.LeftBumper.IsPressed);
+            !(DiggerSpike.Digger?.Vehicle == __instance && InputManager.ActiveDevice.LeftBumper.IsPressed);
     }
 }

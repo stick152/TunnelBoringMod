@@ -108,3 +108,11 @@ tbmShaftTorch,blocks,Block,,,Shaft Wall Torch
 tbmSownOak1m,blocks,Block,,,Oak Seedling
 tbmSownOak8m,blocks,Block,,,Young Oak
 tbmSownPine1m,blocks,Block,,,Pine Seedling
+vehicleTbmForkliftPlaceable,items,Item,,,Forklift (trial)
+vehicleTbmForklift,vehicles,Vehicle,,,Forklift
+vehicleTbmFarmTruckPlaceable,items,Item,,,Farm Truck (trial)
+vehicleTbmFarmTruck,vehicles,Vehicle,,,Farm Truck
+vehicleTbmBackhoePlaceable,items,Item,,,Backhoe (trial)
+vehicleTbmBackhoe,vehicles,Vehicle,,,Backhoe
+vehicleTbmExcavatorPlaceable,items,Item,,,Excavator (trial)
+vehicleTbmExcavator,vehicles,Vehicle,,,Excavator

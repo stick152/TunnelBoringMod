@@ -7,10 +7,11 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// SPIKE (not the real feature): can a player drive an excavator or backhoe? Takes the nearest vehicle (a 4x4), hides its body and hangs the
-    /// vanilla block's model on it, so the truck's physics, controls and seats do the driving. Nothing is saved; this machine only.
+    /// SPIKE (not the real feature): driving the construction site's machines. One of these per vehicle: hides the vehicle's body and hangs a
+    /// vanilla block's model on it, so the 4x4's physics, controls and seats do the driving. Our own vehicles (see <see cref="Own"/>) are
+    /// dressed as they appear; <c>tbm digger backhoe</c> and the like dress any other vehicle until it unloads.
     /// </summary>
-    internal static class DiggerSpike
+    internal sealed class DiggerSpike
     {
         /// <summary>What one machine needs: all from the vehicle's origin (right, up, forward), found in the cab eye view.</summary>
         private sealed class Machine
@@ -31,6 +32,11 @@ namespace TunnelBoringMod
             public bool Loader;            // the model has a front loader to move
             public Vector3 LeverFoot, LeverWrist;   // the loader joystick's foot, and the right wrist from it
             public bool Rear;              // the model has a rear arm and stabilisers to work
+            public float Yaw = 90f;        // turns the model to lie along the vehicle: the diggers' models lie across it as built
+            public Vector3 Offset;         // and moves it sideways or along (ModelUp raises it)
+            public bool RearPipe;          // the exhaust blows backward, as the truck's does, not up a stack
+            public Vector2 Camera = new Vector2(13f, 16f);   // the truck's 5.5 to 7 m is inside a digger
+            public Bounds? Forks;          // the fork carriage's piece
         }
 
         private static readonly Machine Excavator = new Machine
@@ -62,27 +68,165 @@ namespace TunnelBoringMod
             Loader = true, Rear = true, LeverFoot = new Vector3(0.33f, 1.38f, -0.33f), LeverWrist = new Vector3(0.04f, 0.28f, -0.07f),
         };
 
-        private static EntityVehicle target;
-        private static Transform model;
-        private static readonly List<Renderer> hidden = new List<Renderer>();
-        private static readonly List<System.Action> restore = new List<System.Action>();   // puts the truck back
-        private static Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
-        private static Transform worked;           // the right hand, where it has a joystick to go to
-        private static DiggerLoader loader;
-        private static DiggerRear rear;
-        private static Vector3 driving, digging;   // the two places of the seat
-        private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
-        internal static Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
+        // where the forklift's and the farm truck's models go: their numbers below are the model's own, moved by these
+        private static readonly Vector3 ForkAt = new Vector3(0f, 0.5f, 1.44f), TruckAt = new Vector3(0f, 0.09f, -0.7f);
 
-        internal static bool Is(EntityVehicle v)
+        private static readonly Machine Forklift = new Machine
         {
-            return target != null && v == target;
+            Block = "forkliftWhite",
+            Yaw = 0f, Offset = new Vector3(0f, 0f, ForkAt.z), ModelUp = ForkAt.y,
+            Seat = ForkAt + new Vector3(-0.12f, 0f, -1.46f), HandL = ForkAt + new Vector3(-0.27f, 1.2f, -1.15f), HandR = ForkAt + new Vector3(0.02f, 1.2f, -1.15f), HandTurn = 30f,
+            Stack = ForkAt + new Vector3(0.3f, 0.35f, -2.5f), Engine = ForkAt + new Vector3(0f, 1f, -2f), RearPipe = true,
+            HalfTrack = 0.55f, FrontAxle = 0.73f, RearAxle = -0.74f, Travel = 0.15f, Spring = 30000f, Damper = 4000f, CentreUp = -0.3f,
+            Speed = 5f, Back = 4f, Turbo = 6f, Camera = new Vector2(7f, 9f),
+            // low in each tyre, under the body's own outline
+            Wheels = new[] { ForkAt + new Vector3(-0.48f, 0.05f, -0.705f), ForkAt + new Vector3(0.48f, 0.05f, -0.705f), ForkAt + new Vector3(-0.49f, 0.05f, -2.18f), ForkAt + new Vector3(0.49f, 0.05f, -2.18f) },
+            Helm = new Bounds(ForkAt + new Vector3(-0.125f, 1.22f, -1.1f), new Vector3(0.34f, 0.33f, 0.33f)),
+            HelmCentre = ForkAt + new Vector3(-0.125f, 1.22f, -1.1f), HelmColumn = new Vector3(0f, 0.71f, -0.71f),
+            Forks = new Bounds(ForkAt + new Vector3(0f, 0.55f, 0.32f), new Vector3(1.34f, 1.14f, 1.12f)),
+        };
+
+        private static readonly Machine FarmTruck = new Machine
+        {
+            Block = "cntFarmTruckClosed",
+            Yaw = 0f, Offset = new Vector3(0f, 0f, TruckAt.z), ModelUp = TruckAt.y,
+            Seat = TruckAt + new Vector3(-0.3f, 0.3f, 1.08f), HandL = TruckAt + new Vector3(-0.47f, 1.56f, 1.42f), HandR = TruckAt + new Vector3(-0.13f, 1.56f, 1.42f),
+            Stack = TruckAt + new Vector3(0.75f, 2.35f, 1.86f), Engine = TruckAt + new Vector3(0f, 1.6f, 2.3f),
+            HalfTrack = 0.95f, FrontAxle = 1.72f, RearAxle = -1.73f, Travel = 0.3f, Spring = 30000f, Damper = 4000f, CentreUp = -0.1f,
+            Speed = 10f, Back = 6f, Turbo = 14f, Camera = new Vector2(10f, 13f),
+        };
+
+        /// <summary>Our own vehicles (entity class names), which wear their machine as they appear.</summary>
+        private static readonly Dictionary<string, Machine> Own = new Dictionary<string, Machine>
+        {
+            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator },
+        };
+
+        private static readonly Dictionary<EntityVehicle, DiggerSpike> worn = new Dictionary<EntityVehicle, DiggerSpike>();
+
+        /// <summary>The one whose operator has turned to its rear arm, if any.</summary>
+        internal static DiggerSpike Digger;
+
+        private EntityVehicle target;
+        private Transform model;
+        private readonly List<Renderer> hidden = new List<Renderer>();
+        private readonly List<System.Action> restore = new List<System.Action>();   // puts the truck back
+        private Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
+        private Transform worked;           // the right hand, where it has a joystick to go to
+        private DiggerLoader loader;
+        private DiggerRear rear;
+        private Vector3 driving, digging;   // the two places of the seat
+        private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
+        internal Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
+
+        private static Material ghost;
+
+        /// <summary>
+        /// The placing preview is built from the item's mesh, which is the 4x4: hide that and hang our machine's shape on it, turned and placed
+        /// as on the vehicle, standing on the ground. The block models' paint takes no tint, so a plain material that the game can turn green or red.
+        /// </summary>
+        internal static void Preview(ItemActionSpawnVehicle.ItemActionDataSpawnVehicle data)
+        {
+            var root = data.VehiclePreviewT;
+            var item = data.invData.item?.Name;
+            if (root == null || item == null || !item.EndsWith("Placeable") || !Own.TryGetValue(item.Substring(0, item.Length - "Placeable".Length), out var machine)) return;
+
+            var block = Block.GetBlockByName(machine.Block);
+            var prefab = block != null ? DataLoader.LoadAsset<Transform>(block.Properties.GetString("Model")) : null;
+            var shader = Shader.Find("Standard");
+            if (prefab == null || shader == null) return;
+            if (ghost == null) ghost = new Material(shader);
+
+            foreach (var own in root.GetComponentsInChildren<Renderer>(true))
+            {
+                own.enabled = false;
+            }
+
+            var shape = Object.Instantiate(prefab);
+            foreach (var c in shape.GetComponentsInChildren<Collider>(true))
+            {
+                Object.DestroyImmediate(c);
+            }
+
+            Utils.SetLayerRecursively(shape.gameObject, root.gameObject.layer);
+            shape.SetParent(root, false);
+            shape.localPosition = machine.Offset;
+            shape.localRotation = Quaternion.Euler(0f, machine.Yaw, 0f);
+            var lowest = float.MaxValue;
+            foreach (var filter in shape.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var box = filter.sharedMesh.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var corner = box.center + Vector3.Scale(box.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    lowest = Mathf.Min(lowest, root.InverseTransformPoint(filter.transform.TransformPoint(corner)).y);
+                }
+            }
+
+            if (lowest < float.MaxValue) shape.localPosition += Vector3.down * lowest;
+            var renderers = shape.GetComponentsInChildren<Renderer>(true);
+            foreach (var r in renderers)
+            {
+                var plain = new Material[r.sharedMaterials.Length];
+                for (var i = 0; i < plain.Length; i++) plain[i] = ghost;
+                r.sharedMaterials = plain;
+                r.material.color = data.ValidPosition ? new Color(0.25f, 2f, 0.25f) : new Color(2f, 0.25f, 0.25f);
+            }
+
+            shape.gameObject.AddComponent<DiggerGhost>();
+
+            data.PreviewRenderers = renderers;   // what the game recolours from here on
+        }
+
+        private DiggerSpike(EntityVehicle vehicle)
+        {
+            target = vehicle;
+        }
+
+        internal EntityVehicle Vehicle => target;
+
+        internal static DiggerSpike Of(EntityVehicle v)
+        {
+            return v != null && worn.TryGetValue(v, out var it) ? it : null;
+        }
+
+        /// <summary>The dressed vehicle the player sits in, else the nearest one within 12 m.</summary>
+        private static DiggerSpike Near(EntityPlayerLocal player)
+        {
+            var sat = Of(player.AttachedToEntity as EntityVehicle);
+            if (sat != null) return sat;
+            var best = 12f;
+            foreach (var it in worn.Values)
+            {
+                var away = Vector3.Distance(it.target.position, player.position);
+                if (away < best)
+                {
+                    best = away;
+                    sat = it;
+                }
+            }
+
+            return sat;
+        }
+
+        /// <summary>A vehicle has appeared: if it is one of ours, it puts its machine on.</summary>
+        internal static void Appeared(EntityVehicle vehicle)
+        {
+            if (GameManager.IsDedicatedServer || !Own.TryGetValue(EntityClass.list[vehicle.entityClass].entityClassName, out var machine)) return;
+            try
+            {
+                Tbm.Log.Out(new DiggerSpike(vehicle).Dress(GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal, machine));
+            }
+            catch (System.Exception e)
+            {
+                Tbm.Log.Out($"Digger spike: {vehicle.EntityName} could not be dressed: {e}");
+            }
         }
 
         internal static string Command(List<string> p)
         {
             var sub = p.Count > 1 ? p[1].ToLowerInvariant() : "";
-            var player = GameManager.Instance?.World?.GetPrimaryPlayer();
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
             if (player == null)
             {
                 return "Run this in the game, as a player.";
@@ -92,13 +236,25 @@ namespace TunnelBoringMod
             {
                 case "excavator": return Wear(player, Excavator);
                 case "backhoe": return Wear(player, Backhoe);
-                case "off": Off(); return "The vehicle is itself again.";
+                case "forklift": return Wear(player, Forklift);
+                case "farmtruck": return Wear(player, FarmTruck);
+                case "off": OffAll(); return "The vehicles are themselves again.";
+                default: return (Near(player) ?? new DiggerSpike(null)).Do(player, sub, p);
+            }
+        }
+
+        private string Do(EntityPlayerLocal player, string sub, List<string> p)
+        {
+            switch (sub)
+            {
                 case "sit":
                     if (target == null) return "Put a model on a vehicle first.";
                     player.StartAttachToEntity(target, 0);
                     return "Seated.";
                 case "parts": return Parts();
-                case "pieces": return Pieces();
+                case "pieces":
+                    if (p.Count > 2) return Look(p[2]);
+                    return model == null ? "Put a model on a vehicle first, or name a block." : Pieces(model, target.transform);
                 case "turn":
                     var box = new float[7];
                     for (var i = 0; i < 7; i++)
@@ -127,7 +283,7 @@ namespace TunnelBoringMod
                     return loader == null ? "This model has no loader." : loader.Set(up, length);
                 case "dig":
                     if (rear == null || player.AttachedToEntity != target) return "Sit in the backhoe first.";
-                    Dig(!DiggerRear.Digging);
+                    Dig(Digger != this);
                     return DiggerRear.Digging ? "Seat turned to the rear arm." : "Seat turned to drive.";
                 case "rear":
                     if (p.Count == 2) return rear == null ? "This model has no rear arm." : rear.Where();
@@ -148,6 +304,11 @@ namespace TunnelBoringMod
                     if (rear == null) return "This model has no rear levers.";
                     rear.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
                     return "Palm moved.";
+                case "forks":
+                    float height;
+                    var forks = model != null ? model.GetComponent<DiggerForks>() : null;
+                    if (p.Count != 3 || !Num(p[2], out height)) return "tbm digger forks <metres up>";
+                    return forks == null ? "This model has no forks." : forks.Set(height);
                 case "grip":
                     var g = new float[6];
                     for (var i = 0; i < 6; i++)
@@ -188,11 +349,11 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|backhoe|off|sit|parts|pieces|turn|physics|loader|grip|dig|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|backhoe|forklift|farmtruck|off|sit|parts|pieces|turn|physics|loader|forks|grip|dig|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
-        private static string Tune(string sub, List<string> p)
+        private string Tune(string sub, List<string> p)
         {
             var first = sub == "hand" ? 3 : 2;
             var n = new float[6];
@@ -233,7 +394,7 @@ namespace TunnelBoringMod
             return "Changed.";
         }
 
-        private static void Wheels(float halfWidth, float front, float rear)
+        private void Wheels(float halfWidth, float front, float rear)
         {
             foreach (var w in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
             {
@@ -244,7 +405,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Suspension(float travel, float spring, float damper)
+        private void Suspension(float travel, float spring, float damper)
         {
             foreach (var w in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
             {
@@ -257,7 +418,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Puts the machine's wheels, springs, weight and speeds on the truck, and remembers the truck's own.</summary>
-        private static void Running(Machine m)
+        private void Running(Machine m)
         {
             foreach (var wheel in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
             {
@@ -291,7 +452,7 @@ namespace TunnelBoringMod
             Wheels(m.HalfTrack, m.FrontAxle, m.RearAxle);
             Suspension(m.Travel, m.Spring, m.Damper);
             body.centerOfMass = new Vector3(centre.x, m.CentreUp, centre.z);
-            v.cameraDistance = new Vector2(13f, 16f);   // the truck's 5.5 to 7 m is inside a digger
+            v.cameraDistance = m.Camera;
             v.VelocityMaxForward = m.Speed;
             v.VelocityMaxBackward = m.Back;
             v.VelocityMaxTurboForward = m.Turbo;
@@ -299,7 +460,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Moves one of the truck's particle groups, with its parts brought to one point if asked.</summary>
-        private static Transform Move(string path, Vector3 to, bool gather)
+        private Transform Move(string path, Vector3 to, bool gather, bool up = true)
         {
             var mesh = target.GetVehicle().GetMeshTransform();
             var t = mesh != null ? mesh.Find(path) : null;
@@ -316,6 +477,11 @@ namespace TunnelBoringMod
                     // the truck has two pipes, a digger has one stack: one emitter
                     c.gameObject.SetActive(false);
                     restore.Add(() => c.gameObject.SetActive(true));
+                }
+                else if (gather && !up)
+                {
+                    one = true;
+                    c.localPosition = Vector3.zero;
                 }
                 else if (gather)
                 {
@@ -334,7 +500,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Thicker and darker than the truck's petrol exhaust.</summary>
-        private static void Diesel(ParticleSystem smokes)
+        private void Diesel(ParticleSystem smokes)
         {
             if (smokes == null) return;
             var main = smokes.main;
@@ -355,7 +521,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Hands of our own, turned as the truck's are, put on the machine's levers or wheel.</summary>
-        private static void MakeHands(Machine m)
+        private void MakeHands(Machine m)
         {
             var own = target.GetVehicle().GetIKTargets(0);
             if (own == null) return;
@@ -372,12 +538,12 @@ namespace TunnelBoringMod
             }
         }
 
-        internal static void Hands(List<IKController.Target> targets)
+        internal void Hands(List<IKController.Target> targets)
         {
             for (var i = 0; i < targets.Count; i++)
             {
                 var t = targets[i];
-                var hand = DiggerRear.Digging && rear != null ? rear.Hand(t.avatarGoal) : t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
+                var hand = Digger == this && rear != null ? rear.Hand(t.avatarGoal) : t.avatarGoal == AvatarIKGoal.LeftHand ? handL : t.avatarGoal == AvatarIKGoal.RightHand ? (worked != null ? worked : handR) : null;
                 if (hand != null)
                 {
                     t.transform = hand;
@@ -387,7 +553,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>What the truck's physics and effects are made of, to the log.</summary>
-        private static string Physics()
+        private string Physics()
         {
             if (target == null) return "Put a model on a vehicle first.";
             var s = new StringBuilder("Digger spike physics:");
@@ -438,7 +604,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>To the log: where the driver's arms really are, beside where the hand targets ask them to be.</summary>
-        private static void Bones(StringBuilder s)
+        private void Bones(StringBuilder s)
         {
             var player = GameManager.Instance.World.GetPrimaryPlayer();
             var ik = player != null ? player.GetComponentInChildren<IKController>() : null;
@@ -463,8 +629,7 @@ namespace TunnelBoringMod
 
         private static string Wear(EntityPlayerLocal player, Machine machine)
         {
-            var blockName = machine.Block;
-            var vehicle = target;
+            var vehicle = player.AttachedToEntity as EntityVehicle;
             if (vehicle == null)
             {
                 var best = 12f;
@@ -484,6 +649,14 @@ namespace TunnelBoringMod
                 return "No vehicle within 12 m. Place a 4x4 first.";
             }
 
+            Of(vehicle)?.Off();
+            return new DiggerSpike(vehicle).Dress(player, machine);
+        }
+
+        private string Dress(EntityPlayerLocal player, Machine machine)
+        {
+            var vehicle = target;
+            var blockName = machine.Block;
             var block = Block.GetBlockByName(blockName);
             var path = block != null ? block.Properties.GetString("Model") : "";
             var prefab = path.Length > 0 ? DataLoader.LoadAsset<Transform>(path) : null;
@@ -492,8 +665,7 @@ namespace TunnelBoringMod
                 return "No model for " + blockName + ".";
             }
 
-            Off();
-            target = vehicle;
+            worn[vehicle] = this;
             var layer = 0;
             foreach (var r in vehicle.GetComponentsInChildren<Renderer>())
             {
@@ -516,12 +688,13 @@ namespace TunnelBoringMod
 
             Utils.SetLayerRecursively(model.gameObject, layer);
             model.SetParent(vehicle.transform, false);
-            model.localPosition = new Vector3(0f, machine.ModelUp, 0f);
-            model.localRotation = Quaternion.Euler(0f, 90f, 0f);   // both block models lie across the vehicle as built
+            model.localPosition = machine.Offset + Vector3.up * machine.ModelUp;
+            model.localRotation = Quaternion.Euler(0f, machine.Yaw, 0f);
             var wheels = machine.Wheels != null ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
+            if (wheels != null && machine.Forks.HasValue) DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value);
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;
@@ -535,8 +708,10 @@ namespace TunnelBoringMod
 
             // cut after standing it: the rear end's numbers were measured on the machine as it stands
             rear = loader != null && machine.Rear ? DiggerRear.Split(model, vehicle.transform, wheels) : null;
+            if (rear != null) rear.Owner = this;
+            model.gameObject.AddComponent<DiggerBoarding>().Owner = this;
             Running(machine);
-            smoke = Move("Particles/p_on", stood(machine.Stack), true);
+            smoke = Move("Particles/p_on", stood(machine.Stack), true, !machine.RearPipe);
             Move("Particles/p_damaged", stood(machine.Engine), false);
             Move("Particles/p_broken", stood(machine.Engine), false);
             MakeHands(machine);
@@ -576,7 +751,7 @@ namespace TunnelBoringMod
             Seat = driving = stood(machine.Seat);
             // the pedestal turns the seat round: it sits as far behind it as it sat ahead
             digging = stood(new Vector3(machine.Seat.x, machine.Seat.y, 2f * machine.SwivelAxis - machine.Seat.z));
-            if (player.AttachedToEntity == vehicle)
+            if (player != null && player.AttachedToEntity == vehicle)
             {
                 player.ModelTransform.localPosition = Seat.Value;
                 Arms(player, vehicle);
@@ -587,10 +762,10 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The model went without <see cref="Off"/> (the world closed): don't stay in digging.</summary>
-        internal static void Forget()
+        internal void Forget()
         {
-            if (!DiggerRear.Digging) return;
-            DiggerRear.Digging = false;
+            if (Digger != this) return;
+            Digger = null;
             EntityVehicle.isTurnTowardsLook = turnedToLook;
         }
 
@@ -603,15 +778,16 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Turns the seat and the operator to the rear arm, or back to drive.</summary>
-        internal static void Dig(bool on)
+        internal void Dig(bool on)
         {
-            if (rear == null || target == null || on == DiggerRear.Digging) return;
+            if (rear == null || target == null || on == (Digger == this)) return;
+            if (on && Digger != null) Digger.Dig(false);
             var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
             var aboard = player != null && player.AttachedToEntity == target;
             var body = target.PhysicsTransform.GetComponent<Rigidbody>();
             if (on && (!aboard || body.velocity.magnitude > 0.5f)) return;   // not on the move
 
-            DiggerRear.Digging = on;
+            Digger = on ? this : null;
             if (on)
             {
                 turnedToLook = EntityVehicle.isTurnTowardsLook;
@@ -636,7 +812,7 @@ namespace TunnelBoringMod
         private static readonly AccessTools.FieldRef<EntityVehicle, Vector2> followStart = AccessTools.FieldRefAccess<EntityVehicle, Vector2>("cameraStartVec");
 
         /// <summary>Points the view where the seat now faces: back at the rear arm, or ahead to drive.</summary>
-        internal static void Face(EntityPlayerLocal player, bool back)
+        internal void Face(EntityPlayerLocal player, bool back)
         {
             var view = player.vp_FPCamera;
             if (view == null || target == null) return;
@@ -649,7 +825,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The model's parts, to the log: separate boom and bucket transforms are what moving them would need.</summary>
-        private static string Parts()
+        private string Parts()
         {
             if (model == null) return "Put a model on a vehicle first.";
             var s = new StringBuilder("Digger spike parts:");
@@ -676,9 +852,8 @@ namespace TunnelBoringMod
         }
 
         /// <summary>Each mesh's separate shells, to the log. The meshes are not readable, so the geometry is copied back from the graphics card.</summary>
-        private static string Pieces()
+        private string Pieces(Transform model, Transform frame)
         {
-            if (model == null) return "Put a model on a vehicle first.";
             foreach (var r in model.GetComponentsInChildren<MeshFilter>())
             {
                 var mesh = r.sharedMesh;
@@ -699,7 +874,7 @@ namespace TunnelBoringMod
                         for (var c = 0; c < 8; c++)
                         {
                             var corner = new Vector3((c & 1) == 0 ? piece.Lo[0] : piece.Hi[0], (c & 2) == 0 ? piece.Lo[1] : piece.Hi[1], (c & 4) == 0 ? piece.Lo[2] : piece.Hi[2]);
-                            var at = target.transform.InverseTransformPoint(r.transform.TransformPoint(corner));
+                            var at = frame.InverseTransformPoint(r.transform.TransformPoint(corner));
                             lo = Vector3.Min(lo, at);
                             hi = Vector3.Max(hi, at);
                         }
@@ -734,6 +909,28 @@ namespace TunnelBoringMod
             return "Listed in the log.";
         }
 
+        /// <summary>The parts and mesh pieces of any block's model, to the log: loaded by itself, listed and thrown away.</summary>
+        private string Look(string blockName)
+        {
+            var block = Block.GetBlockByName(blockName);
+            var path = block != null ? block.Properties.GetString("Model") : "";
+            var prefab = path.Length > 0 ? DataLoader.LoadAsset<Transform>(path) : null;
+            if (prefab == null) return "No model for " + blockName + ".";
+
+            var thing = Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+            try
+            {
+                var s = new StringBuilder($"Digger spike model: {blockName}, {path}");
+                Walk(thing, 0, s);
+                Tbm.Log.Out(s.ToString());
+                return Pieces(thing, thing);
+            }
+            finally
+            {
+                Object.DestroyImmediate(thing.gameObject);
+            }
+        }
+
         private static void Walk(Transform t, int depth, StringBuilder s)
         {
             var mesh = t.GetComponent<MeshFilter>();
@@ -745,9 +942,18 @@ namespace TunnelBoringMod
             foreach (Transform child in t) Walk(child, depth + 1, s);
         }
 
-        internal static void Off()
+        internal static void OffAll()
+        {
+            foreach (var it in new List<DiggerSpike>(worn.Values))
+            {
+                it.Off();
+            }
+        }
+
+        internal void Off()
         {
             Dig(false);
+            if (target != null) worn.Remove(target);
             // the driver's arms let go first: the animation crashes the game if a hand's target is destroyed under it
             var driver = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
             if (target != null && driver != null && driver.AttachedToEntity == target)
@@ -794,14 +1000,37 @@ namespace TunnelBoringMod
         }
     }
 
+    /// <summary>The game turns a preview green or red by its first material only: the others follow it.</summary>
+    internal class DiggerGhost : MonoBehaviour
+    {
+        private readonly List<Material[]> many = new List<Material[]>();
+
+        private void Start()
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.sharedMaterials.Length > 1) many.Add(r.materials);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            foreach (var materials in many)
+            {
+                for (var i = 1; i < materials.Length; i++) materials[i].color = materials[0].color;
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(EntityVehicle), "GetAttachedToInfo")]
     internal static class DiggerSeatPatch
     {
         public static void Postfix(EntityVehicle __instance, int _slotIdx, AttachedToEntitySlotInfo __result)
         {
-            if (_slotIdx == 0 && __result != null && DiggerSpike.Seat.HasValue && DiggerSpike.Is(__instance))
+            var it = DiggerSpike.Of(__instance);
+            if (_slotIdx == 0 && __result != null && it != null && it.Seat.HasValue)
             {
-                __result.enterPosition = DiggerSpike.Seat.Value;
+                __result.enterPosition = it.Seat.Value;
 
                 // the truck's ways out are inside a digger: step out further, left side first
                 var side = __instance.transform.right * 3.8f;
@@ -820,9 +1049,49 @@ namespace TunnelBoringMod
     {
         public static void Postfix(Vehicle __instance, int slot, List<IKController.Target> __result)
         {
-            if (slot == 0 && __result != null && DiggerSpike.Is(__instance.entity))
+            if (slot == 0 && __result != null)
             {
-                DiggerSpike.Hands(__result);
+                DiggerSpike.Of(__instance.entity)?.Hands(__result);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(ItemActionSpawnVehicle), "StartHolding")]
+    internal static class DiggerPreviewPatch
+    {
+        public static void Postfix(ItemActionData _actionData)
+        {
+            if (_actionData is ItemActionSpawnVehicle.ItemActionDataSpawnVehicle data) DiggerSpike.Preview(data);
+        }
+    }
+
+    [HarmonyPatch(typeof(EntityVehicle), "PostInit")]
+    internal static class DiggerAppearPatch
+    {
+        public static void Postfix(EntityVehicle __instance) => DiggerSpike.Appeared(__instance);
+    }
+
+    [HarmonyPatch(typeof(EntityVehicle), "OnEntityUnload")]
+    internal static class DiggerUnloadPatch
+    {
+        public static void Prefix(EntityVehicle __instance) => DiggerSpike.Of(__instance)?.Off();
+    }
+
+    /// <summary>Our vehicles drive as the 4x4 does: they take its entry in vehicles.xml under their own names.</summary>
+    [HarmonyPatch(typeof(Vehicle), "SetupProperties")]
+    internal static class DiggerVehiclePatch
+    {
+        public static bool Prefix(Vehicle __instance)
+        {
+            switch (__instance.vehicleName)
+            {
+                case "vehicletbmforklift":
+                case "vehicletbmfarmtruck":
+                case "vehicletbmbackhoe":
+                case "vehicletbmexcavator":
+                    return !Vehicle.PropertyMap.TryGetValue("vehicletruck4x4", out __instance.Properties);
+                default:
+                    return true;
             }
         }
     }

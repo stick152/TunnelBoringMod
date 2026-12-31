@@ -23,3 +23,4 @@
 - Drones, Worksites tab: the Section box now stops at the last section of the staked leg (it showed up to 40).
 - Staking a worksite now sets up a camp beside the start of the leg: a farm truck that the drones work from, a folding table and two crates. Load the truck with tools and supplies. Drones use all three containers: put one of an item in a crate and they add the rest to it there. `tbm camp remove` takes an empty camp down.
 - Multiplayer: drones now wait while a joined player has their crate or truck open, instead of putting in or taking out items behind the window.
+- Trial: a forklift, farm truck, backhoe and excavator you can place and drive, from the creative menu (search "trial"). The forklift's forks raise with the arrow keys and the backhoe's arms work. They are early: they still bump into things like a 4x4.

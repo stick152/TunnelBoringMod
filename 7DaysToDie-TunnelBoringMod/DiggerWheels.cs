@@ -226,7 +226,7 @@ namespace TunnelBoringMod
             var counts = new List<string>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.name.StartsWith("wheel") || filter.name.StartsWith("tbm") || filter.name == "turned" || filter.name == "helm" || filter.name == "loader" || filter.name == "rear") continue;
+                if (filter.name.StartsWith("wheel") || filter.name.StartsWith("tbm") || filter.name == "turned" || filter.name == "helm" || filter.name == "loader" || filter.name == "rear" || filter.name == "forks") continue;
                 var renderer = filter.GetComponent<MeshRenderer>();
                 var mesh = filter.sharedMesh;
                 if (renderer == null || mesh.subMeshCount != 1) continue;

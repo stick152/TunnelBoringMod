@@ -348,8 +348,9 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake grid [n]` | [test] Many boxes. |
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
-| `tbm digger excavator\|backhoe\|off` | [test] Trial: the nearest vehicle wears a digger model. |
-| `tbm digger sit\|parts\|pieces\|turn <box> <axis>\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts or mesh pieces, move the seat or model. |
+| `tbm digger excavator\|backhoe\|forklift\|farmtruck\|off` | [test] Trial: the nearest vehicle wears a machine's model. The four also have vehicles of their own in the creative menu. |
+| `tbm digger forks <metres>` | [test] Trial: set the forklift's forks. In the seat, Down arrow raises them and Up arrow lowers them. |
+| `tbm digger sit\|parts\|pieces [block]\|turn <box> <axis>\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts or mesh pieces, move the seat or model. |
 | `tbm digger hand l\|r <x y z>\|smoke <x y z>\|wheels <w f r>\|susp <t s d>\|physics` | [test] Trial: tune the hands, smoke, wheels and springs; physics lists them. |
 | `tbm digger loader <degrees> <metres>\|grip <x y z> <rx ry rz>` | [test] Trial: set the backhoe's loader, or move the hand on its joystick. Arrow keys work the loader. |
 | `tbm digger dig\|rear <swing> <boom> <stick> <metres> <leg degrees>\|palm l\|r <x y z> <rx ry rz>` | [test] Trial: turn to the rear arm (J in the seat), set it, or move a hand on its levers. Pad: D-pad right. |
