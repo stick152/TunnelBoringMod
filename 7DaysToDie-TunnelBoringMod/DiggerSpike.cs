@@ -125,6 +125,7 @@ namespace TunnelBoringMod
         private Transform handL, handR, rim, smoke;   // rim: turns with the steering wheel, holding the hands
         private Transform worked;           // the right hand, where it has a joystick to go to
         private DiggerLoader loader;
+        private DiggerForks forks;
         private DiggerArm arm;
         private Vector3 driving, digging;   // the two places of the seat
         private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
@@ -195,6 +196,8 @@ namespace TunnelBoringMod
         }
 
         internal EntityVehicle Vehicle => target;
+
+        internal DiggerForks Forks => forks;
 
         private bool rearSteer;
 
@@ -352,10 +355,9 @@ namespace TunnelBoringMod
                     levers.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
                     return "Palm moved.";
                 case "forks":
-                    float height;
-                    var forks = model != null ? model.GetComponent<DiggerForks>() : null;
-                    if (p.Count != 3 || !Num(p[2], out height)) return "tbm digger forks <metres up>";
-                    return forks == null ? "This model has no forks." : forks.Set(height);
+                    float height, tipped = 0f;
+                    if (p.Count < 3 || p.Count > 4 || !Num(p[2], out height) || (p.Count > 3 && !Num(p[3], out tipped))) return "tbm digger forks <metres up> [mast degrees]";
+                    return forks == null ? "This model has no forks." : forks.Set(height, tipped);
                 case "grip":
                     var g = new float[6];
                     for (var i = 0; i < 6; i++)
@@ -754,7 +756,7 @@ namespace TunnelBoringMod
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
-            if (wheels != null && machine.Forks.HasValue) DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value);
+            forks = wheels != null && machine.Forks.HasValue ? DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value, machine.Offset + Vector3.up * machine.ModelUp) : null;
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;
@@ -804,6 +806,8 @@ namespace TunnelBoringMod
             {
                 worked = loader.Joystick(model, stood(machine.LeverFoot), machine.LeverWrist, leant, handR);
             }
+
+            if (forks != null && handR != null) worked = forks.Hand(model, handR);
 
             if (backhoe != null && handL != null && handR != null)
             {
@@ -1061,6 +1065,7 @@ namespace TunnelBoringMod
             if (rim != null) Object.Destroy(rim.gameObject);
             smoke = handL = handR = rim = worked = null;
             loader = null;   // it goes with the model
+            forks = null;
             arm = null;
             target = null;
             model = null;

@@ -1,0 +1,40 @@
+using System;
+
+namespace TunnelBoringMod
+{
+    /// <summary>
+    /// The forklift's mast, seen from the side (forward, up; as the model is built): it tips about a pin at its foot, pushed by the two
+    /// tilt cylinders, and the carriage rides up it. Pins measured from the model's pieces. No game types: unit-tested.
+    /// </summary>
+    internal static class ForkliftLinkage
+    {
+        internal const double PivotZ = -0.30, PivotUp = 0.25;   // the mast's foot
+        internal const double BaseZ = -0.70, BaseUp = 0.745;    // the cylinders' ends on the body
+        internal const double RodZ = -0.31, RodUp = 0.89;       // and on the mast, with the mast upright
+        internal const double TiltBack = -10, TiltForward = 6;  // degrees; forward is positive
+        internal const double TiltSpeed = 5;                    // degrees a second
+        internal const double LiftTop = 1.1, LiftSpeed = 0.45;  // metres of travel, and a second
+        internal const double Barrel = 0.25;                    // of the cylinder's length, from the body end
+
+        /// <summary>A point of the upright mast, once it is tipped.</summary>
+        internal static void Tip(double z, double up, double degrees, out double toZ, out double toUp)
+        {
+            var a = degrees * Math.PI / 180;
+            var dz = z - PivotZ;
+            var dy = up - PivotUp;
+            toZ = PivotZ + dz * Math.Cos(a) + dy * Math.Sin(a);
+            toUp = PivotUp + dy * Math.Cos(a) - dz * Math.Sin(a);
+        }
+
+        /// <summary>The tilt cylinders: their length, and degrees turned (nose up is positive) from how they are modelled.</summary>
+        internal static void Cylinder(double tilt, out double length, out double turn)
+        {
+            Tip(RodZ, RodUp, tilt, out var z, out var up);
+            double dz = z - BaseZ, dy = up - BaseUp;
+            length = Math.Sqrt(dz * dz + dy * dy);
+            turn = (Math.Atan2(dy, dz) - Math.Atan2(RodUp - BaseUp, RodZ - BaseZ)) * 180 / Math.PI;
+        }
+
+        internal static double Modelled => Math.Sqrt((RodZ - BaseZ) * (RodZ - BaseZ) + (RodUp - BaseUp) * (RodUp - BaseUp));
+    }
+}

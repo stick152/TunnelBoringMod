@@ -349,7 +349,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
 | `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|off` | [test] Trial: the nearest vehicle wears a machine's model. All five also have vehicles of their own in the creative menu. |
-| `tbm digger forks <metres>` | [test] Trial: set the forklift's forks. In the seat, Down arrow raises them and Up arrow lowers them. |
+| `tbm digger forks <metres> [degrees]` | [test] Trial: set the forks and the mast's tilt. In the seat: Down/Up lift, Left/Right tilt; pad right stick, D-pad right to look. |
 | `tbm digger tilt <seconds>` | [test] Trial: how much the machine's body rocks over that time, to the log. |
 | `tbm digger centre <up>` | [test] Trial: move the machine's centre of mass up or down. |
 | `tbm digger sit\|parts\|pieces [block]\|turn <box> <axis>\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts or mesh pieces, move the seat or model. |

@@ -17,6 +17,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RearLinkage.cs" Link="RearLinkage.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RearControls.cs" Link="RearControls.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ExcavatorLinkage.cs" Link="ExcavatorLinkage.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\ForkliftLinkage.cs" Link="ForkliftLinkage.cs" />
         <Compile Include="..\FieldbookCore\Palette.cs" Link="Palette.cs" />
         <Compile Include="..\FieldbookCore\Led.cs" Link="Led.cs" />
         <Compile Include="..\FieldbookCore\RowFit.cs" Link="RowFit.cs" />
