@@ -29,6 +29,21 @@ Reaction on the machine: ground grip is about friction x weight (about 0.6 x 216
 
 Forces are worked out in real units, then applied to the game body as a share of its weight.
 
+## NEXT: the ground against each part of the bucket (the user, 2026-12-31)
+Treat terrain as a real machine would meet it. The flat of the bucket lifts the machine only if forced against the ground. The teeth stick, and pull the machine forward or back, only if it has not the mass (or force) to push them on through.
+
+Starting point (what the code does now):
+- `DiggerExcavator.Probe/Deepest/Bear` treats 12 outermost bucket points alike: any of them into the ground pushes up and grips, whichever part it is.
+- `Meets` and `DiggerTrench` take each column's lowest bucket vertex: the back of the bucket cuts as well as the teeth.
+- The backhoe (`DiggerRear`, `GroundContact`) has no soil forces at all yet.
+
+To design:
+- Tell the parts apart on the mesh: teeth, cutting edge, flat/heel (the back), sides, mouth; and which way each is moving.
+- Teeth and edge leading: small area, high pressure; they penetrate when the force behind them (hydraulics or weight, whichever is less) beats the soil's resistance, else they hook and the machine moves.
+- Flat or back leading: large area, bearing capacity of the soil (Terzaghi: c Nc + q Nq + 0.5 g B Ng); it presses and compacts, barely sinks in firm ground, sinks in loose; the reaction lifts the machine. It never cuts.
+- Sides: the passive push already in `SoilForce.Side`.
+- Mouth: what it fills with (build step 4).
+
 ## The game's ground
 - Terrain is smooth: each cell has a density from -128 (full) to 127 (air). Vanilla lowers the fill in proportion to damage (`Block.cs`, about line 2528), so a cell can be part dug.
 - Cells are 1 m. Unverified: how neatly a partly dug trench renders and collides.
@@ -71,8 +86,8 @@ The world's excavator, backhoe and forklift blocks roll once, from their positio
 
 ## Build order (each play-tested)
 - [x] 1. Trench spike (play-test passed 2026-12-31; boom lowered to -65 degrees for depth): the excavator bucket lowers each column of cells to its lowest point by setting cell densities (`TerrainCut`, `DiggerTrench`). Stick and bucket strokes cut; the boom alone presses. No resistance, no spoil, soft blocks only (health 250 or less), no undercutting, nothing under built blocks or in trader areas.
-- [~] 2. Force core (soil table, cutting and side forces done; cylinder forces not): soil table, cutting and side forces, cylinder forces from the linkage (game-free, unit-tested).
-- [~] 3. Resistance on the excavator (`SoilForce`; topsoil swing stalls play-test passed 2026-12-31, "lovely"; rock stall, track pivot and lifting under a stall not yet met in play): sideways is the passive push against the swing's 82 kN.m over the reach; strokes slow with load; rock and soft rock are not cut, so the existing bearing drags and lifts the machine; a stalled swing turns the tracks only when their grip is under the swing torque (snow, or weight pressed off them); driving drags the bucket through what the tracks can shift. Not yet: cylinder forces from the linkage, tipping limit, clay.
+- [~] 2. Force core (soil table, cutting and side forces; cylinder forces through the linkage, `Hydraulics`, play-test passed 2026-12-31 (held cylinder forced back, machine giving and rock not yet met in play): 146 kN bucket and 88 kN stick at the modelled pose against Cat's 150 and 107; rod sizes assumed): soil table, cutting and side forces, cylinder forces from the linkage (game-free, unit-tested).
+- [~] 3. Resistance on the excavator (`SoilForce`; topsoil swing stalls play-test passed 2026-12-31, "lovely"; rock stall, track pivot and lifting under a stall not yet met in play): sideways is the passive push against the swing's 82 kN.m over the reach; strokes slow with load; rock and soft rock are not cut, so the existing bearing drags and lifts the machine; a stalled swing turns the tracks only when their grip is under the swing torque (snow, or weight pressed off them); driving drags the bucket through what the tracks can shift. Strokes now take the first of active cylinder, held cylinder (forced back) or machine (lifts, drags). Not yet: tipping limit under a swing, clay.
 - [ ] 4. Bucket load: fill, carry, dump a spoil pile or into the truck.
 - [ ] 5. Backhoe on the same model; staked-area limits (plan depth and edges).
 - [ ] 6. Wear and part effects.

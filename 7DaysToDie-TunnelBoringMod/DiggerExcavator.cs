@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using InControl;
@@ -100,6 +101,9 @@ namespace TunnelBoringMod
         private float react;                           // the tracks turning under a swing that cannot move: -1 to 1
         private string strain = "";                    // what has the arm stopped, for the card
         private float strainLogged;
+        private Point? teeth;                          // the bucket's far point, side on, as modelled
+        private string gauges = "";                    // what each joint is carrying, for the card
+        private float gauged;
         private const float Ahead = 0.15f;             // seconds looked ahead for what a movement meets
 
         internal override Vector2 Driving => driving;
@@ -328,16 +332,56 @@ namespace TunnelBoringMod
             var slowed = 1f - 0.7f * load;   // the pumps slow as the load rises
             load = 0f;
 
-            // the stick and bucket draw through the ground; through what they cannot cut they press instead, and the machine moves
+            // the stick and bucket draw through the ground, with what their cylinders have where they are
+            var give = -1;                                   // a held joint the ground is forcing back
+            var giveWay = 0f;                                // and which way: positive raises, or lengthens the bucket cylinder
             if (!claw && aboard && (stickOut != 0f || curl != 0f))
             {
-                var met = Meets(swing, Clamp(boom - boomDown * G.BoomSpeed * Ahead, G.BoomLow, G.BoomHigh),
-                    Clamp(stick + stickOut * G.StickSpeed * Ahead, G.StickIn, G.StickOut), Clamp(tilt + curl * G.TiltSpeed * Ahead, G.TiltShort, G.TiltLong));
-                if (met.soil != null && !SoilForce.Cuts(met.soil)) strain = "STALLED on " + met.soil.Name;
-                else
+                var nextBoom = Clamp(boom - boomDown * G.BoomSpeed * Ahead, G.BoomLow, G.BoomHigh);
+                var nextStick = Clamp(stick + stickOut * G.StickSpeed * Ahead, G.StickIn, G.StickOut);
+                var nextTilt = Clamp(tilt + curl * G.TiltSpeed * Ahead, G.TiltShort, G.TiltLong);
+                var met = Meets(swing, nextBoom, nextStick, nextTilt);
+                if (met.soil == null) cutting = Time.time + 0.4f;
+                else if (Teeth() is Point tip && Hydraulics.TryArm(pins, boom, stick, tilt, tip, out var arm) && Hydraulics.TryArm(pins, nextBoom, nextStick, nextTilt, tip, out var next))
                 {
-                    cutting = Time.time + 0.4f;
-                    if (met.soil != null) load = Mathf.Clamp01((float)(SoilForce.Cut(met.soil, Mathf.Min(met.buried, 0.6f), SoilForce.BucketWide) / SoilForce.BucketForce));
+                    var way = new Point(next.Tip.Z - arm.Tip.Z, next.Tip.Y - arm.Tip.Y);
+                    var far = Math.Sqrt(way.Z * way.Z + way.Y * way.Y);
+                    if (far > 0.001)
+                    {
+                        way = new Point(way.Z / far, way.Y / far);
+                        var driven = new[] { boomDown != 0f, stickOut != 0f, curl != 0f };
+                        var push = Hydraulics.At(arm, way, driven);
+                        var side = Mathf.Abs(Mathf.DeltaAngle(0f, (float)swing));
+                        var stands = Hydraulics.Stands(way, Math.Abs(arm.Tip.Z - G.SlewAt), side < 45f || side > 135f ? 2.2 : 1.2,
+                            DiggerTrench.Under(vehicle.position + global::Origin.position).Track);
+                        var need = SoilForce.Cut(met.soil, Mathf.Min(met.buried, 1f), SoilForce.BucketWide);
+                        var has = Math.Min(push.Has, stands);
+                        Gauge(push, need);
+                        if (need <= has)
+                        {
+                            cutting = Time.time + 0.4f;
+                            load = Mathf.Clamp01((float)(need / has));
+                        }
+                        else if (stands < push.Has)
+                        {
+                            // the machine gives first: the bearing on the ground lifts or drags it
+                            cutting = 0f;
+                            strain = $"MACHINE GIVES in {met.soil.Name}: needs {need:F0} kN, stands {stands:F0}";
+                        }
+                        else if (push.Limit >= 0 && !driven[push.Limit])
+                        {
+                            cutting = Time.time + 0.4f;
+                            give = push.Limit;
+                            giveWay = -Mathf.Sign((float)push.About[give]) * (give == Hydraulics.Bucket ? Mathf.Sign((float)arm.Lever[give]) : 1f);
+                            strain = $"{Hydraulics.Names[give].ToUpperInvariant()} FORCED BACK in {met.soil.Name}: needs {need:F0} kN, holds {push.Has:F0}";
+                        }
+                        else if (push.Limit >= 0)
+                        {
+                            cutting = Time.time + 0.4f;
+                            strain = $"{Hydraulics.Names[push.Limit].ToUpperInvariant()} STALLED in {met.soil.Name}: needs {need:F0} kN, has {push.Has:F0}";
+                            stickOut = curl = boomDown = 0f;
+                        }
+                    }
                 }
             }
 
@@ -370,6 +414,9 @@ namespace TunnelBoringMod
             var toBoom = Clamp(boom - boomDown * G.BoomSpeed * t * slowed, G.BoomLow, G.BoomHigh);
             var toStick = Clamp(stick + stickOut * G.StickSpeed * t * slowed, G.StickIn, G.StickOut);
             var toTilt = Clamp(tilt + curl * G.TiltSpeed * t * slowed, G.TiltShort, G.TiltLong);
+            if (give == Hydraulics.Boom) toBoom = Clamp(boom + giveWay * G.BoomSpeed * 0.5f * t, G.BoomLow, G.BoomHigh);
+            if (give == Hydraulics.Stick) toStick = Clamp(stick + giveWay * G.StickSpeed * 0.5f * t, G.StickIn, G.StickOut);
+            if (give == Hydraulics.Bucket) toTilt = Clamp(tilt + giveWay * G.TiltSpeed * 0.5f * t, G.TiltShort, G.TiltLong);
             if (G.TryPose(pins, toBoom, toStick, toTilt, out _))
             {
                 boom = toBoom;
@@ -532,6 +579,34 @@ namespace TunnelBoringMod
             return lowest.ToDictionary(c => c.Key, c => (DiggerTrench.Buried(c.Value, out var soil), soil));
         }
 
+        /// <summary>The bucket's point furthest from its pin, side on, as modelled.</summary>
+        private Point? Teeth()
+        {
+            if (teeth != null) return teeth;
+            var most = 0.0;
+            foreach (var m in parts)
+            {
+                if (m.Part != P.Bucket || m.Rest == null) continue;
+                foreach (var v in m.Rest)
+                {
+                    var p = new Point(v.z, v.y - G.Up);
+                    var away = LoaderLinkage.Distance(p, pins.Bucket);
+                    if (away <= most) continue;
+                    (most, teeth) = (away, p);
+                }
+            }
+
+            if (teeth != null) Tbm.Log.Out($"Excavator teeth: {teeth.Value.Z:F2} forward, {teeth.Value.Y:F2} up, {most:F2} m from the bucket's pin.");
+            return teeth;
+        }
+
+        /// <summary>Each joint's load against what it can carry, for the card.</summary>
+        private void Gauge(Hydraulics.Push push, double need)
+        {
+            gauged = Time.time + 1.5f;
+            gauges = "Hydraulics: " + string.Join(", ", Enumerable.Range(0, 3).Select(j => $"{Hydraulics.Names[j]} {Math.Min(999, 100 * need / push.Each[j]):F0}%"));
+        }
+
         /// <summary>How far out from the swing's axis the bucket is.</summary>
         private float Reach()
         {
@@ -603,6 +678,7 @@ namespace TunnelBoringMod
         /// <summary>The planted arm holds the ground: pushing down lifts the machine, and drawing it in or out drags the machine along.</summary>
         private void Bear(Rigidbody body)
         {
+            if (!claw) Teeth();
             var sunk = Deepest(out var which, out var at);
             if (Cutting || which < 0 || sunk <= 0f) { touching = -1; return; }   // cut ground holds nothing up: no resistance yet
             var level = new Vector3(at.x, 0f, at.z);
@@ -611,6 +687,12 @@ namespace TunnelBoringMod
 
             var moving = body.GetPointVelocity(at);
             var up = (float)G.BearUp(body.mass, sunk, moving.y);
+            if (teeth is Point tip && Hydraulics.TryArm(pins, boom, stick, tilt, tip, out var arm))
+            {
+                var press = Hydraulics.At(arm, new Point(0, -1), new bool[3]).Has;
+                up = Mathf.Min(up, (float)(body.mass * Physics.gravity.magnitude * press / SoilForce.Weight));
+            }
+
             var off = anchor - level;
             if (off.magnitude > G.GripSlip) anchor = level + (off = off.normalized * (float)G.GripSlip);
             var along = (off * (float)G.GripStiff - new Vector3(moving.x, 0f, moving.z) * (float)G.GripDamp) * body.mass;
@@ -948,6 +1030,7 @@ namespace TunnelBoringMod
             if (claw) lines.AddRange(padLast ? new[] { rotating ? "Back to swing" : "Turn the claw", "click left stick", gripping ? "Back to tipping" : "Work the jaws", "click right stick" } : new[] { "Jaws shut / open", "Z / C", "Turn the claw", ", / ." });
             if (padLast) lines.AddRange(new[] { "Look around", "D-pad right, on / off" });
             if (strain.Length > 0) lines.AddRange(new[] { strain, "" });
+            if (Time.time < gauged) lines.AddRange(new[] { gauges, "" });
 
             var size = Mathf.Clamp(Screen.height / 62, 12, 30);
             if (cardText == null) cardText = new GUIStyle(GUI.skin.label) { wordWrap = false };

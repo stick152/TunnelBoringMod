@@ -3,7 +3,7 @@ using System;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// What the ground takes to cut and to push sideways, and what an excavator of about 22 t has to do it with. Real units (kN, metres).
+    /// What the ground takes to cut and to push sideways, and what an excavator of about 22 t has to stand behind it. Real units (kN, metres).
     /// Soil values are typical textbook ones, not checked against a source table. Game-free.
     /// </summary>
     internal static class SoilForce
