@@ -10,9 +10,9 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// SPIKE: what the forklift carries. The tines have to be slid into a loaded pallet's slots, square enough to miss its blocks, and
-    /// raised until they meet the deck: then the pallet, with anything of pallets stacked on it, leaves the world from exactly where it
-    /// stands and rides on the tines as a model. Lowered until it stands on something, it is blocks again (on the block grid, at a
-    /// quarter turn). What is aboard is written to a file in the save. Single player: others don't see a load.
+    /// raised until they meet the deck: then the pallet, with anything of pallets stacked on it, leaves the world (or a truck's bed) from
+    /// exactly where it stands and rides on the tines as a model. Lowered onto a truck's bed it stays on the truck; lowered until it
+    /// stands on something else, it is blocks again (on the block grid, at a quarter turn). What is aboard is written to a file in the save. Single player: others don't see a load.
     /// </summary>
     internal class DiggerLoad : MonoBehaviour
     {
@@ -29,6 +29,8 @@ namespace TunnelBoringMod
             public int[] Triangles;
             public Bounds Box;
             public Vector3 Drawn;     // where its model stood when read
+            public PalletStack Aboard;   // and if it is on a truck's bed, what and which
+            public DiggerTruck Truck;
         }
 
         internal float Spread = (float)L.SpreadStart;   // each tine's distance from the middle, set by the forks
@@ -47,7 +49,7 @@ namespace TunnelBoringMod
         internal bool Carrying => cargo.Count > 0;
 
         /// <summary>For the card on screen.</summary>
-        internal string Status => Carrying ? "Carrying a pallet" : inSlots ? "Forks are in: raise to lift" : hint;
+        internal string Status => Carrying ? hint ?? "Carrying a pallet" : inSlots ? "Forks are in: raise to lift" : hint;
 
         internal static DiggerLoad On(Transform model, Transform vehicle, Transform tines)
         {
@@ -82,6 +84,7 @@ namespace TunnelBoringMod
             if (Carrying)
             {
                 if (lowering) SetDown(world, height <= L.LiftBottom + 1e-5);
+                else hint = null;
                 return;
             }
 
@@ -117,10 +120,9 @@ namespace TunnelBoringMod
         private static Transform Drawn(World world, Vector3i cell) =>
             (world.GetChunkFromWorldPos(cell) as Chunk)?.GetBlockEntity(cell)?.transform;
 
-        /// <summary>A pallet block's mesh in the world, kept while the tines are at the same one.</summary>
-        private bool Read(World world, Vector3i cell)
+        /// <summary>A pallet's mesh as drawn (a block's, or one on a truck), kept while the tines are at the same one.</summary>
+        private bool Read(Transform drawn, Vector3i cell)
         {
-            var drawn = Drawn(world, cell);
             if (drawn == null) return false;
             if (seen != null && seen.Cell == cell && seen.Drawn == drawn.position + Origin.position) return true;
             var filter = drawn.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).OrderByDescending(f => f.sharedMesh.vertexCount).FirstOrDefault();
@@ -153,13 +155,24 @@ namespace TunnelBoringMod
             ceiling = 0f;
             var middle = At(0f, 0f, 0.15f);
             var cell = World.worldToBlockPos(middle);
+            bool Level() => middle.y > seen.Box.min.y - 0.2f && middle.y < seen.Box.min.y + 0.4f;
             var found = false;
+            foreach (var truck in DiggerSpike.Trucks)
+            {
+                var stack = truck.At(middle - Origin.position);
+                if (stack == null || !Read(stack.Holder.GetChild(0), Vector3i.zero) || !Level()) continue;
+                seen.Aboard = stack;
+                seen.Truck = truck;
+                found = true;
+                break;
+            }
+
             for (var up = 1; up >= -1 && !found; up--)
             {
                 var c = cell + new Vector3i(0, up, 0);
                 var b = world.GetBlock(c);
-                found = Pallet(b) && L.IsLoadedPallet(b.Block.GetBlockName()) && Read(world, c) && middle.y > seen.Box.min.y - 0.2f && middle.y < seen.Box.min.y + 0.4f;
-                if (found) cell = c;
+                found = Pallet(b) && L.IsLoadedPallet(b.Block.GetBlockName()) && Read(Drawn(world, c), c) && Level();
+                if (found) seen.Aboard = null;
             }
 
             why = "no loaded pallet at the tines";
@@ -221,6 +234,21 @@ namespace TunnelBoringMod
         private void Grab(World world, float risen)
         {
             inSlots = false;
+            if (seen.Aboard != null)
+            {
+                var stack = seen.Aboard;
+                seen.Truck.Release(stack);
+                cargo.AddRange(stack.Cargo);
+                settle = stack.Settle;
+                holder = stack.Holder;
+                holder.position += Vector3.up * risen;
+                holder.SetParent(tines, true);
+                seen = null;
+                Save();
+                Tbm.Log.Out($"Forklift load: took {Names} off the truck");
+                return;
+            }
+
             var cell = seen.Cell;
             var changes = new List<BlockChangeInfo>();
             var poses = new List<Transform>();
@@ -238,7 +266,7 @@ namespace TunnelBoringMod
             if (!Carrying) return;
             settle = seen.Box.min.y - cell.y - world.GetTerrainOffset(cell);
             var foot = new Vector3(cell.x + 0.5f, seen.Box.min.y, cell.z + 0.5f) - Origin.position;
-            Show(foot, poses);
+            holder = PalletStack.Show(cargo, foot, poses, layer, settle);
             holder.position += Vector3.up * risen;
             holder.SetParent(tines, true);
             Save();
@@ -250,6 +278,25 @@ namespace TunnelBoringMod
 
         private void SetDown(World world, bool atBottom)
         {
+            hint = null;
+            foreach (var truck in DiggerSpike.Trucks)
+            {
+                var stack = new PalletStack { Holder = holder, Cargo = cargo.ToList(), Settle = settle };
+                var near = truck.SetDown(stack, out var why);
+                if (!near) continue;
+                hint = why;
+                if (truck.Has(stack))
+                {
+                    Tbm.Log.Out($"Forklift load: put {Names} on the truck");
+                    cargo.Clear();
+                    holder = null;
+                    seen = null;
+                    Save();
+                }
+
+                return;   // over a truck: never built into it
+            }
+
             var at = holder.position + Origin.position;
             var cell = World.worldToBlockPos(at + Vector3.up * 0.4f);
             // snapping to the grid must not put it into the forklift: take the next cell out instead
@@ -290,24 +337,6 @@ namespace TunnelBoringMod
 
         private static bool Solid(BlockValue b) => !b.isair && b.Block.IsCollideMovement;
 
-        /// <summary>The blocks' own models, each exactly where it was drawn if that is known, round a point at the bottom one's floor.</summary>
-        private void Show(Vector3 foot, List<Transform> drawn)
-        {
-            holder = new GameObject("tbmForkLoad").transform;
-            holder.position = foot;
-            for (var i = 0; i < cargo.Count; i++)
-            {
-                if (!(cargo[i].Block.shape is BlockShapeModelEntity shape)) continue;
-                var part = shape.CloneModel(cargo[i], holder);
-                part.name = "tbmForkLoadPart";
-                if (drawn != null && drawn[i] != null) part.SetPositionAndRotation(drawn[i].position, drawn[i].rotation);
-                else part.localPosition += Vector3.up * i;
-                foreach (var c in part.GetComponentsInChildren<Collider>(true)) Destroy(c);
-            }
-
-            Utils.SetLayerRecursively(holder.gameObject, layer);
-        }
-
         /// <summary>One line a forklift: its id, how the load sits on the tines, then each block's name, rotation and damage.</summary>
         private void Save()
         {
@@ -318,7 +347,7 @@ namespace TunnelBoringMod
                 var p = holder.localPosition;
                 var r = holder.localRotation;
                 var sits = string.Join(",", new[] { p.x, p.y, p.z, r.x, r.y, r.z, r.w, settle, Spread }.Select(n => n.ToString(CultureInfo.InvariantCulture)));
-                lines.Add(string.Join("|", new[] { id, sits }.Concat(cargo.Select(c => $"{c.Block.GetBlockName()},{c.rotation},{c.damage}"))));
+                lines.Add(string.Join("|", new[] { id, sits }.Concat(PalletStack.Write(cargo))));
             }
 
             File.WriteAllLines(FilePath, lines);
@@ -334,19 +363,10 @@ namespace TunnelBoringMod
                 var fields = line.Split('|');
                 var sits = fields[1].Split(',').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray();
                 if (sits.Length < 8) return;
-                foreach (var one in fields.Skip(2))
-                {
-                    var f = one.Split(',');
-                    var block = Block.GetBlockByName(f[0]);
-                    if (block == null) continue;
-                    var value = block.ToBlockValue();
-                    value.rotation = byte.Parse(f[1]);
-                    value.damage = int.Parse(f[2]);
-                    cargo.Add(value);
-                }
+                cargo.AddRange(PalletStack.Read(fields.Skip(2)));
 
                 if (!Carrying) return;
-                Show(tines.position, null);
+                holder = PalletStack.Show(cargo, tines.position, null, layer, sits[7]);
                 holder.SetParent(tines, true);
                 holder.localPosition = new Vector3(sits[0], sits[1], sits[2]);
                 holder.localRotation = new Quaternion(sits[3], sits[4], sits[5], sits[6]);

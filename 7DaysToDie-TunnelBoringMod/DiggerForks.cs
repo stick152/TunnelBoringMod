@@ -468,7 +468,7 @@ namespace TunnelBoringMod
         }
     }
 
-    /// <summary>While the right stick is on the forklift's levers, it does not also turn the operator's head.</summary>
+    /// <summary>The forklift's and farm truck's right stick click is their own; while the right stick is on the forklift's levers, it does not also turn the operator's head.</summary>
     [HarmonyPatch(typeof(EntityVehicle), "MoveByAttachedEntity")]
     internal static class DiggerForkLookPatch
     {
@@ -476,9 +476,12 @@ namespace TunnelBoringMod
 
         public static void Postfix(EntityVehicle __instance, EntityPlayerLocal __0, bool __state)
         {
-            var forks = DiggerSpike.Of(__instance)?.Forks;
+            var worn = DiggerSpike.Of(__instance);
+            var forks = worn?.Forks;
+            if (forks == null && worn?.Truck == null) return;
+            // the click is the tines' on a forklift and the right door's on the farm truck
+            if (InputManager.ActiveDevice.RightStickButton.WasPressed) EntityVehicle.isTurnTowardsLook = __state;
             if (forks == null) return;
-            if (InputManager.ActiveDevice.RightStickButton.WasPressed) EntityVehicle.isTurnTowardsLook = __state;   // on a forklift the click is the tines'
             if (__0 != null && __0.movementInput != null && forks.HoldsView(InputManager.ActiveDevice)) __0.movementInput.rotation = Vector3.zero;
         }
     }

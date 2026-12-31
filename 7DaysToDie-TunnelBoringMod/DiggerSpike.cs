@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using HarmonyLib;
 using UnityEngine;
@@ -35,6 +36,7 @@ namespace TunnelBoringMod
             public bool Loader;            // the model has a front loader to move
             public Vector3 LeverFoot, LeverWrist;   // the loader joystick's foot, and the right wrist from it
             public bool Rear;              // the model has a rear arm and stabilisers to work
+            public bool Cab;               // the farm truck's doors, wipers and pedals
             public bool Excavator, Claw;   // a house that swings, with an arm on it, over tracks; with a grapple for a bucket
             public float Yaw = 90f;        // turns the model to lie along the vehicle: the diggers' models lie across it as built
             public Vector3 Offset;         // and moves it sideways or along (ModelUp raises it)
@@ -103,10 +105,20 @@ namespace TunnelBoringMod
         {
             Block = "cntFarmTruckClosed",
             Yaw = 0f, Offset = new Vector3(0f, 0f, TruckAt.z), ModelUp = TruckAt.y,
-            Seat = TruckAt + new Vector3(-0.3f, 0.3f, 1.08f), HandL = TruckAt + new Vector3(-0.47f, 1.56f, 1.42f), HandR = TruckAt + new Vector3(-0.13f, 1.56f, 1.42f),
+            Seat = TruckAt + new Vector3(-0.3f, 0.3f, 1.08f), HandL = TruckAt + new Vector3(-0.465f, 1.568f, 1.342f), HandR = TruckAt + new Vector3(-0.135f, 1.568f, 1.342f),
             Stack = TruckAt + new Vector3(0.75f, 2.35f, 1.86f), Engine = TruckAt + new Vector3(0f, 1.6f, 2.3f),
             HalfTrack = 0.95f, FrontAxle = 1.72f, RearAxle = -1.73f, Travel = 0.3f, Spring = 30000f, Damper = 4000f, CentreUp = -0.1f,
             Speed = 10f, Back = 6f, Turbo = 14f, Camera = new Vector2(10f, 13f),
+            // two front tyres and a tandem of doubled ones behind; each point low in its tyre, clear of the rim
+            Wheels = new[]
+            {
+                TruckAt + new Vector3(-0.77f, 0.08f, 2.445f), TruckAt + new Vector3(0.77f, 0.08f, 2.445f),
+                TruckAt + new Vector3(-0.62f, 0.08f, -0.475f), TruckAt + new Vector3(0.62f, 0.08f, -0.475f), TruckAt + new Vector3(-0.94f, 0.08f, -0.475f), TruckAt + new Vector3(0.94f, 0.08f, -0.475f),
+                TruckAt + new Vector3(-0.62f, 0.08f, -1.56f), TruckAt + new Vector3(0.62f, 0.08f, -1.56f), TruckAt + new Vector3(-0.94f, 0.08f, -1.56f), TruckAt + new Vector3(0.94f, 0.08f, -1.56f),
+            },
+            Helm = new Bounds(TruckAt + new Vector3(-0.3f, 1.488f, 1.48f), new Vector3(0.44f, 0.424f, 0.42f)),
+            HelmCentre = TruckAt + new Vector3(-0.3f, 1.575f, 1.457f), HelmColumn = new Vector3(0f, 0.79f, -0.61f),
+            Cab = true, HandTurn = 30f,
         };
 
         /// <summary>Our own vehicles (entity class names), which wear their machine as they appear.</summary>
@@ -128,6 +140,7 @@ namespace TunnelBoringMod
         private Transform worked;           // the right hand, where it has a joystick to go to
         private DiggerLoader loader;
         private DiggerForks forks;
+        private DiggerTruck truck;
         private DiggerArm arm;
         private Vector3 driving, digging;   // the two places of the seat
         private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
@@ -200,6 +213,11 @@ namespace TunnelBoringMod
         internal EntityVehicle Vehicle => target;
 
         internal DiggerForks Forks => forks;
+
+        internal DiggerTruck Truck => truck;
+
+        /// <summary>The farm trucks about, whose beds a forklift can load.</summary>
+        internal static IEnumerable<DiggerTruck> Trucks => worn.Values.Select(w => w.truck).Where(t => t != null);
 
         private bool rearSteer;
 
@@ -296,8 +314,22 @@ namespace TunnelBoringMod
                 case "load": return forks == null ? "This model has no forks." : forks.Load;
                 case "lineup":
                     float ahead = 3f;
-                    if (p.Count > 2 && !Num(p[2], out ahead)) return "tbm digger lineup [metres to the pallet's middle]";
+                    if (p.Count > 2 && p[2] == "bed")
+                    {
+                        float row = -1.3f;
+                        if (p.Count < 4 || p.Count > 5 || (p[3] != "left" && p[3] != "right" && p[3] != "rear") || (p.Count > 4 && !Num(p[4], out row)))
+                            return "tbm digger lineup bed left|right|rear [metres forward or back on the bed]";
+                        return AtBed(p[3], row);
+                    }
+
+                    if (p.Count > 2 && !Num(p[2], out ahead)) return "tbm digger lineup [metres to the pallet's middle] | bed left|right|rear [row]";
                     return LineUp(ahead);
+                case "park":
+                    float px, pz, heading;
+                    if (target == null) return "Put a model on a vehicle first.";
+                    if (p.Count != 5 || !Num(p[2], out px) || !Num(p[3], out pz) || !Num(p[4], out heading)) return "tbm digger park <east> <north> <heading>";
+                    Stand(new Vector3(px, GameManager.Instance.World.GetHeight(Mathf.FloorToInt(px), Mathf.FloorToInt(pz)) + 1.5f, pz), heading);
+                    return "Parked.";
                 case "pallet": return Pallet(p.Count > 2 ? p[2] : "palletBagConcreteBaseFull");
                 case "tilt":
                     float seconds;
@@ -362,6 +394,14 @@ namespace TunnelBoringMod
                     if (levers == null) return "This model has no rear levers.";
                     levers.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
                     return "Palm moved.";
+                case "doors":
+                    if (p.Count != 3 || (p[2] != "open" && p[2] != "shut")) return "tbm digger doors open|shut";
+                    return truck == null ? "This model has no doors." : truck.Doors(p[2] == "open");
+                case "wipers":
+                    if (p.Count != 3 || (p[2] != "on" && p[2] != "off" && p[2] != "rain")) return "tbm digger wipers on|off|rain";
+                    if (truck == null) return "This model has no wipers.";
+                    truck.Wipers = p[2] == "rain" ? (bool?)null : p[2] == "on";
+                    return "Wipers: " + p[2] + ".";
                 case "forks":
                     float height, tipped = 0f, wide = 0f;
                     if (p.Count < 3 || p.Count > 5 || !Num(p[2], out height) || (p.Count > 3 && !Num(p[3], out tipped)) || (p.Count > 4 && !Num(p[4], out wide)))
@@ -407,7 +447,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|off|sit|parts|pieces|turn|physics|loader|forks|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|wipers|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -519,6 +559,7 @@ namespace TunnelBoringMod
             }
 
             if (m.Nose.HasValue) Shorten(body, m.Nose.Value);
+            if (m.Cab) Flatbed(body);
             rearSteer = m.RearSteer;
             restore.Add(() => rearSteer = false);
             Suspension(m.Travel, m.Spring, m.Damper);
@@ -528,6 +569,75 @@ namespace TunnelBoringMod
             v.VelocityMaxBackward = m.Back;
             v.VelocityMaxTurboForward = m.Turbo;
             v.VelocityMaxTurboBackward = m.Back;
+        }
+
+        /// <summary>
+        /// The 4x4's collision stands most of a metre above the farm truck's bed and out past its side, so a forklift could not get its
+        /// tines over it: behind the cab it becomes one box up to the floor of the bed. Weight and balance stay as they were.
+        /// </summary>
+        private void Flatbed(Rigidbody body)
+        {
+            const float front = 0.05f, tail = -3.4f, half = 1.05f, low = 0.5f, top = 1.15f;   // from the vehicle's origin
+            var frame = target.PhysicsTransform;
+            var inertia = body.inertiaTensor;
+            var leaning = body.inertiaTensorRotation;
+            BoxCollider like = null;
+            foreach (var one in frame.GetComponentsInChildren<Collider>())
+            {
+                if (one is MeshCollider mesh && mesh.enabled && frame.InverseTransformPoint(mesh.bounds.center).z < front)
+                {
+                    // the back wheels' guards, wider than the truck
+                    mesh.enabled = false;
+                    restore.Add(() => mesh.enabled = true);
+                }
+                else if (one is BoxCollider box && box.enabled)
+                {
+                    var along = box.transform.InverseTransformDirection(frame.forward);
+                    var axis = Mathf.Abs(along.x) > 0.7f ? 0 : Mathf.Abs(along.y) > 0.7f ? 1 : 2;
+                    var scale = Mathf.Abs(box.transform.lossyScale[axis]);
+                    var middle = frame.InverseTransformPoint(box.transform.TransformPoint(box.center)).z;
+                    var reach = box.size[axis] * scale / 2f;
+                    var behind = front - (middle - reach);
+                    if (behind <= 0f) continue;
+                    like = box;
+                    var was = box.size;
+                    var centre = box.center;
+                    restore.Add(() =>
+                    {
+                        box.size = was;
+                        box.center = centre;
+                        box.enabled = true;
+                    });
+                    if (middle + reach <= front)
+                    {
+                        box.enabled = false;
+                        continue;
+                    }
+
+                    var size = was;
+                    size[axis] -= behind / scale;
+                    box.size = size;
+                    var shifted = centre;
+                    shifted[axis] += Mathf.Sign(along[axis]) * behind / 2f / scale;
+                    box.center = shifted;
+                }
+            }
+
+            if (like != null)
+            {
+                var bed = new GameObject("tbmBedCollider") { layer = like.gameObject.layer, tag = like.gameObject.tag };
+                bed.transform.SetParent(like.transform.parent, false);
+                bed.transform.position = frame.TransformPoint(new Vector3(0f, (low + top) / 2f, (front + tail) / 2f));
+                bed.transform.rotation = frame.rotation;
+                var made = bed.AddComponent<BoxCollider>();
+                made.sharedMaterial = like.sharedMaterial;
+                var scale = bed.transform.lossyScale;
+                made.size = new Vector3(2f * half / scale.x, (top - low) / scale.y, (front - tail) / scale.z);
+                restore.Add(() => Object.Destroy(bed));
+            }
+
+            body.inertiaTensor = inertia;
+            body.inertiaTensorRotation = leaning;
         }
 
         /// <summary>Cuts the truck's collision back so nothing of it reaches ahead of <paramref name="nose"/>. Weight and balance stay as they were.</summary>
@@ -620,6 +730,31 @@ namespace TunnelBoringMod
             var turn = Quaternion.Euler(0f, yaw, 0f);
             var at = nearest.Value.ToVector3() + new Vector3(0.5f, 0f, 0.5f) - turn * Vector3.forward * ahead;
             at.y = target.transform.position.y + Origin.position.y + 0.05f;
+            Stand(at, yaw);
+            return "Lined up on " + nearest.Value + ", heading " + yaw + ".";
+        }
+
+        /// <summary>Test helper: stands the forklift square to the nearest truck's bed, its tines' load just short of the place.</summary>
+        private string AtBed(string side, float row)
+        {
+            if (forks == null) return "This model has no forks.";
+            var truck = Trucks.OrderBy(t => Vector3.Distance(t.transform.position, target.transform.position)).FirstOrDefault();
+            if (truck == null) return "No farm truck about.";
+            var bed = truck.transform;
+            // toward the bed, in the truck's own directions; the pallet's middle rides about 1.9 m ahead of the forklift's
+            var toward = side == "left" ? Vector3.right : side == "right" ? Vector3.left : Vector3.forward;
+            var place = side == "rear" ? new Vector3(row > -0.5f && row < 0.5f ? row : 0f, 0f, (float)TruckBed.MinZ) : new Vector3(side == "left" ? -0.45f : 0.45f, 0f, row);
+            var yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(bed.TransformDirection(toward), Vector3.up)).eulerAngles.y;
+            var at = bed.TransformPoint(place) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * 1.9f + Origin.position;
+            at.y = target.transform.position.y + Origin.position.y + 0.05f;
+            Stand(at, yaw);
+            return "At the bed's " + side + ".";
+        }
+
+        /// <summary>Test helper: puts the machine down at a place (in the world), facing a heading, at rest.</summary>
+        private void Stand(Vector3 at, float yaw)
+        {
+            var turn = Quaternion.Euler(0f, yaw, 0f);
             var body = target.PhysicsTransform.GetComponent<Rigidbody>();
             target.PhysicsTransform.SetPositionAndRotation(at - Origin.position, turn);
             body.position = at - Origin.position;
@@ -627,7 +762,6 @@ namespace TunnelBoringMod
             body.velocity = body.angularVelocity = Vector3.zero;
             target.SetPosition(at, false);
             target.SetRotation(new Vector3(0f, yaw, 0f));
-            return "Lined up on " + nearest.Value + ", heading " + yaw + ".";
         }
 
         /// <summary>Moves one of the truck's particle groups, with its parts brought to one point if asked.</summary>
@@ -867,6 +1001,7 @@ namespace TunnelBoringMod
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
             forks = wheels != null && machine.Forks.HasValue ? DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value, machine.Offset + Vector3.up * machine.ModelUp) : null;
+            truck = wheels != null && machine.Cab ? DiggerTruck.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp) : null;
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;

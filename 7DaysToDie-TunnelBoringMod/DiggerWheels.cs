@@ -82,7 +82,7 @@ namespace TunnelBoringMod
         {
             var mesh = filter.sharedMesh;
             var renderer = filter.GetComponent<MeshRenderer>();
-            if (renderer == null || mesh.subMeshCount != 1) return;
+            if (renderer == null) return;
 
             var positions = MeshCopy.Positions(mesh);
             var pieces = MeshPieces.Find(positions, MeshCopy.Triangles(mesh), 0.001f);
@@ -119,7 +119,10 @@ namespace TunnelBoringMod
                 }
 
                 var centre = Local(model, filter, axle);
-                var round = Rounded(model, filter, mesh, pieces[tyre].Corners, axle, radius);
+                // only a sagging tyre (shorter than it is long) wants rounding: on a round one with few points the rounding dents the sidewall
+                var round = boxes[tyre].size.y < 0.95f * boxes[tyre].size.z
+                    ? Rounded(model, filter, mesh, pieces[tyre].Corners, axle, radius)
+                    : System.Tuple.Create<Dictionary<int, Vector3>, Dictionary<int, Vector3>>(null, null);
                 var pivot = Part(filter, renderer, group, "wheel" + w, centre, Keep(MeshCopy.Subset(mesh, corners, centre, mesh.name + " wheel" + w, round.Item1, round.Item2)));
                 if (seeds[w].z > 0f)
                 {
