@@ -376,6 +376,8 @@ namespace TunnelBoringMod
                     T("tbm stake clear|stats", "Remove boxes, or frame time."),
                     T("tbm digger excavator|claw|backhoe|forklift|farmtruck|off", "Trial: the nearest vehicle wears a machine's model. All five also have vehicles of their own in the creative menu."),
                     T("tbm digger forks <metres>", "Trial: set the forklift's forks. In the seat, Down arrow raises them and Up arrow lowers them."),
+                    T("tbm digger tilt <seconds>", "Trial: how much the machine's body rocks over that time, to the log."),
+                    T("tbm digger centre <up>", "Trial: move the machine's centre of mass up or down."),
                     T("tbm digger sit|parts|pieces [block]|turn <box> <axis>|seat <x y z>|model <x y z> [turn]", "Trial: sit in it, list the model's parts or mesh pieces, move the seat or model."),
                     T("tbm digger hand l|r <x y z>|smoke <x y z>|wheels <w f r>|susp <t s d>|physics", "Trial: tune the hands, smoke, wheels and springs; physics lists them."),
                     T("tbm digger loader <degrees> <metres>|grip <x y z> <rx ry rz>", "Trial: set the backhoe's loader, or move the hand on its joystick. Arrow keys work the loader."),

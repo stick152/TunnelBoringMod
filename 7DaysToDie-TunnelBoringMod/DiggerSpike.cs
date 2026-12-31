@@ -23,6 +23,8 @@ namespace TunnelBoringMod
             public Vector3 Engine;         // where damage smoke and fire come from
             public float ModelUp;          // raises the model so it stands on the ground
             public float HalfTrack, FrontAxle, RearAxle, Travel, Spring, Damper, CentreUp;
+            public float? Axle;            // how high the collision wheels hang, where the truck's height leaves the tyres sunk
+            public bool RearSteer;         // turns by its back wheels, as a forklift does
             public float Speed, Back, Turbo;
             public Vector3[] Wheels;       // a point inside each tyre, where the model has wheels to spin
             public Bounds? Swivel;         // the seat's pieces, where the model has it facing the wrong way
@@ -84,7 +86,9 @@ namespace TunnelBoringMod
             Yaw = 0f, Offset = new Vector3(0f, 0f, ForkAt.z), ModelUp = ForkAt.y,
             Seat = ForkAt + new Vector3(-0.12f, 0f, -1.46f), HandL = ForkAt + new Vector3(-0.27f, 1.2f, -1.15f), HandR = ForkAt + new Vector3(0.02f, 1.2f, -1.15f), HandTurn = 30f,
             Stack = ForkAt + new Vector3(0.3f, 0.35f, -2.5f), Engine = ForkAt + new Vector3(0f, 1f, -2f), RearPipe = true,
-            HalfTrack = 0.55f, FrontAxle = 0.73f, RearAxle = -0.74f, Travel = 0.15f, Spring = 30000f, Damper = 4000f, CentreUp = -0.3f,
+            // next to no give, as a forklift has none; the weight at axle height (below ground it swung like a pendulum)
+            HalfTrack = 0.62f, FrontAxle = 0.73f, RearAxle = -0.74f, Travel = 0.06f, Spring = 120000f, Damper = 12000f, CentreUp = 0.3f,
+            Axle = 0.66f, RearSteer = true,   // the 4x4's 0.63 m tyre and half the travel: the model's tyres on the ground
             Speed = 5f, Back = 4f, Turbo = 6f, Camera = new Vector2(7f, 9f),
             // low in each tyre, under the body's own outline
             Wheels = new[] { ForkAt + new Vector3(-0.48f, 0.05f, -0.705f), ForkAt + new Vector3(0.48f, 0.05f, -0.705f), ForkAt + new Vector3(-0.49f, 0.05f, -2.18f), ForkAt + new Vector3(0.49f, 0.05f, -2.18f) },
@@ -192,6 +196,10 @@ namespace TunnelBoringMod
 
         internal EntityVehicle Vehicle => target;
 
+        private bool rearSteer;
+
+        internal bool RearSteer => rearSteer;
+
         /// <summary>The operator has turned about to work an arm behind them.</summary>
         internal DiggerArm Arm => arm;
 
@@ -280,6 +288,19 @@ namespace TunnelBoringMod
                     limit.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
                     return DiggerWheels.Turn(model, target.transform, limit, box[6]);
                 case "physics": return Physics();
+                case "tilt":
+                    float seconds;
+                    if (target == null) return "Put a model on a vehicle first.";
+                    if (p.Count != 3 || !Num(p[2], out seconds) || seconds <= 0f) return "tbm digger tilt <seconds>";
+                    DiggerTilt.Watch(target, seconds);
+                    return "Watching the body for " + seconds + " s; the figures go to the log.";
+                case "centre":
+                    float centreUp;
+                    if (target == null) return "Put a model on a vehicle first.";
+                    if (p.Count != 3 || !Num(p[2], out centreUp)) return "tbm digger centre <up>";
+                    var rigid = target.PhysicsTransform.GetComponent<Rigidbody>();
+                    rigid.centerOfMass = new Vector3(rigid.centerOfMass.x, centreUp, rigid.centerOfMass.z);
+                    return "Centre of mass moved.";
                 case "pattern":
                     var which = p.Count > 2 ? p[2].ToLowerInvariant() : "";
                     if (which == "iso" || which == "backhoe") RearControls.Iso = which == "iso";
@@ -476,6 +497,18 @@ namespace TunnelBoringMod
             });
 
             Wheels(m.HalfTrack, m.FrontAxle, m.RearAxle);
+            if (m.Axle.HasValue)
+            {
+                foreach (var wheel in target.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+                {
+                    var at = target.transform.InverseTransformPoint(wheel.transform.position);
+                    at.y = m.Axle.Value;
+                    wheel.transform.position = target.transform.TransformPoint(at);
+                }
+            }
+
+            rearSteer = m.RearSteer;
+            restore.Add(() => rearSteer = false);
             Suspension(m.Travel, m.Spring, m.Damper);
             body.centerOfMass = new Vector3(centre.x, m.CentreUp, centre.z);
             v.cameraDistance = m.Camera;
@@ -717,7 +750,7 @@ namespace TunnelBoringMod
             model.localPosition = machine.Offset + Vector3.up * machine.ModelUp;
             model.localRotation = Quaternion.Euler(0f, machine.Yaw, 0f);
             // an excavator has no wheels to cut off, but the same cutter takes its parts
-            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0]) : null;
+            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0], machine.RearSteer) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
@@ -1089,6 +1122,22 @@ namespace TunnelBoringMod
             {
                 DiggerSpike.Of(__instance.entity)?.Hands(__result);
             }
+        }
+    }
+
+    /// <summary>A forklift turns by its back wheels: they point the other way, and the front ones stay straight.</summary>
+    [HarmonyPatch(typeof(EntityVJeep), "UpdateWheelsSteering")]
+    internal static class DiggerSteerPatch
+    {
+        public static void Postfix(EntityVJeep __instance)
+        {
+            var it = DiggerSpike.Of(__instance);
+            var wheels = __instance.wheels;
+            if (wheels == null || wheels.Length < 4) return;
+            var rear = it != null && it.RearSteer;
+            // the game only ever sets the front two, so the back two are put straight again if the model comes off
+            if (rear) wheels[0].wheelC.steerAngle = wheels[1].wheelC.steerAngle = 0f;
+            wheels[2].wheelC.steerAngle = wheels[3].wheelC.steerAngle = rear ? -__instance.wheelDir : 0f;
         }
     }
 

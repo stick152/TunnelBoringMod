@@ -16,7 +16,7 @@ namespace TunnelBoringMod
         {
             public Transform Pivot;
             public Vector3 Axle, Up;  // the vehicle's right and up, in the pivot's parent
-            public bool Steers;
+            public float Steers;   // times the truck's steering angle: 1 front, -1 a forklift's back, 0 neither
             public float Radius, Angle;
         }
 
@@ -25,6 +25,7 @@ namespace TunnelBoringMod
         private Transform vehicle;
         private EntityVehicle driven;
         private Vector3 last;
+        private bool rearSteer;
         // the steering wheel's parts, which turn about the column, and what holds the driver's hands, which turns less
         private Transform rim;
         private Vector3 rimColumn;
@@ -35,10 +36,11 @@ namespace TunnelBoringMod
         private const float HandLock = 30f;
 
         /// <summary>seeds: a point inside each tyre, from the vehicle's origin (right, up, forward) with the model at rest.</summary>
-        internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds)
+        internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds, bool rearSteer = false)
         {
             var spinner = model.gameObject.AddComponent<DiggerWheels>();
             spinner.vehicle = vehicle;
+            spinner.rearSteer = rearSteer;
             spinner.driven = vehicle.GetComponent<EntityVehicle>();
             spinner.last = vehicle.position;
             var group = model.GetComponentInChildren<LODGroup>(true);
@@ -131,7 +133,7 @@ namespace TunnelBoringMod
                 }
 
                 var size = boxes[tyre].size;
-                wheels.Add(new Wheel { Pivot = pivot, Axle = filter.transform.InverseTransformDirection(vehicle.right), Up = filter.transform.InverseTransformDirection(vehicle.up), Steers = seeds[w].z > 0f, Radius = radius });
+                wheels.Add(new Wheel { Pivot = pivot, Axle = filter.transform.InverseTransformDirection(vehicle.right), Up = filter.transform.InverseTransformDirection(vehicle.up), Steers = rearSteer ? (seeds[w].z > 0f ? 0f : -1f) : (seeds[w].z > 0f ? 1f : 0f), Radius = radius });
                 Tbm.Log.Out($"Digger spike wheels: {filter.name} wheel {w}: {count} pieces, {corners.Count / 3} triangles, tyre {size.x:0.00} wide, {size.y:0.00} high, {size.z:0.00} long, axle ({axle.x:0.00}, {axle.y:0.00}, {axle.z:0.00})");
             }
 
@@ -365,7 +367,7 @@ namespace TunnelBoringMod
                 var wheel = wheels[i];
                 wheel.Angle = Mathf.Repeat(wheel.Angle + forward / wheel.Radius * Mathf.Rad2Deg, 360f);
                 // rolled about its axle first, then steered about the upright through its hub
-                wheel.Pivot.localRotation = Quaternion.AngleAxis(wheel.Steers ? steer : 0f, wheel.Up) * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
+                wheel.Pivot.localRotation = Quaternion.AngleAxis(wheel.Steers * steer, wheel.Up) * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
                 wheels[i] = wheel;
             }
 
