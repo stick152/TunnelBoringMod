@@ -25,6 +25,7 @@ namespace TunnelBoringMod
             public float HalfTrack, FrontAxle, RearAxle, Travel, Spring, Damper, CentreUp;
             public float? Axle;            // how high the collision wheels hang, where the truck's height leaves the tyres sunk
             public bool RearSteer;         // turns by its back wheels, as a forklift does
+            public float? Nose;            // nothing of the truck's body collides ahead of here
             public float Speed, Back, Turbo;
             public Vector3[] Wheels;       // a point inside each tyre, where the model has wheels to spin
             public Bounds? Swivel;         // the seat's pieces, where the model has it facing the wrong way
@@ -95,6 +96,7 @@ namespace TunnelBoringMod
             Helm = new Bounds(ForkAt + new Vector3(-0.125f, 1.22f, -1.1f), new Vector3(0.34f, 0.33f, 0.33f)),
             HelmCentre = ForkAt + new Vector3(-0.125f, 1.22f, -1.1f), HelmColumn = new Vector3(0f, 0.71f, -0.71f),
             Forks = new Bounds(ForkAt + new Vector3(0f, 0.55f, 0.32f), new Vector3(1.34f, 1.14f, 1.12f)),
+            Nose = 1.35f,   // the body ends at the carriage, so the tines can go into things
         };
 
         private static readonly Machine FarmTruck = new Machine
@@ -291,6 +293,12 @@ namespace TunnelBoringMod
                     limit.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
                     return DiggerWheels.Turn(model, target.transform, limit, box[6]);
                 case "physics": return Physics();
+                case "load": return forks == null ? "This model has no forks." : forks.Load;
+                case "lineup":
+                    float ahead = 3f;
+                    if (p.Count > 2 && !Num(p[2], out ahead)) return "tbm digger lineup [metres to the pallet's middle]";
+                    return LineUp(ahead);
+                case "pallet": return Pallet(p.Count > 2 ? p[2] : "palletBagConcreteBaseFull");
                 case "tilt":
                     float seconds;
                     if (target == null) return "Put a model on a vehicle first.";
@@ -355,9 +363,10 @@ namespace TunnelBoringMod
                     levers.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
                     return "Palm moved.";
                 case "forks":
-                    float height, tipped = 0f;
-                    if (p.Count < 3 || p.Count > 4 || !Num(p[2], out height) || (p.Count > 3 && !Num(p[3], out tipped))) return "tbm digger forks <metres up> [mast degrees]";
-                    return forks == null ? "This model has no forks." : forks.Set(height, tipped);
+                    float height, tipped = 0f, wide = 0f;
+                    if (p.Count < 3 || p.Count > 5 || !Num(p[2], out height) || (p.Count > 3 && !Num(p[3], out tipped)) || (p.Count > 4 && !Num(p[4], out wide)))
+                        return "tbm digger forks <metres up> [mast degrees] [metres between the tines]";
+                    return forks == null ? "This model has no forks." : forks.Set(height, tipped, p.Count > 4 ? wide : (float?)null);
                 case "grip":
                     var g = new float[6];
                     for (var i = 0; i < 6; i++)
@@ -509,6 +518,7 @@ namespace TunnelBoringMod
                 }
             }
 
+            if (m.Nose.HasValue) Shorten(body, m.Nose.Value);
             rearSteer = m.RearSteer;
             restore.Add(() => rearSteer = false);
             Suspension(m.Travel, m.Spring, m.Damper);
@@ -518,6 +528,106 @@ namespace TunnelBoringMod
             v.VelocityMaxBackward = m.Back;
             v.VelocityMaxTurboForward = m.Turbo;
             v.VelocityMaxTurboBackward = m.Back;
+        }
+
+        /// <summary>Cuts the truck's collision back so nothing of it reaches ahead of <paramref name="nose"/>. Weight and balance stay as they were.</summary>
+        private void Shorten(Rigidbody body, float nose)
+        {
+            var frame = target.PhysicsTransform;
+            var inertia = body.inertiaTensor;
+            var leaning = body.inertiaTensorRotation;
+            foreach (var one in frame.GetComponentsInChildren<Collider>())
+            {
+                if (one is CapsuleCollider capsule)
+                {
+                    // the two on the truck's bonnet
+                    if (!capsule.enabled || frame.InverseTransformPoint(capsule.transform.TransformPoint(capsule.center)).z <= nose) continue;
+                    capsule.enabled = false;
+                    restore.Add(() => capsule.enabled = true);
+                }
+                else if (one is BoxCollider box && box.enabled)
+                {
+                    var along = box.transform.InverseTransformDirection(frame.forward);
+                    var axis = Mathf.Abs(along.x) > 0.7f ? 0 : Mathf.Abs(along.y) > 0.7f ? 1 : 2;
+                    var scale = Mathf.Abs(box.transform.lossyScale[axis]);
+                    var middle = frame.InverseTransformPoint(box.transform.TransformPoint(box.center)).z;
+                    var half = box.size[axis] * scale / 2f;
+                    var over = middle + half - nose;
+                    if (over <= 0f) continue;
+                    var was = box.size;
+                    var centre = box.center;
+                    restore.Add(() =>
+                    {
+                        box.size = was;
+                        box.center = centre;
+                        box.enabled = true;
+                    });
+                    if (middle - half >= nose)
+                    {
+                        box.enabled = false;
+                        continue;
+                    }
+
+                    var size = was;
+                    size[axis] -= over / scale;
+                    var moved = centre;
+                    moved[axis] -= Mathf.Sign(along[axis]) * over / 2f / scale;
+                    box.size = size;
+                    box.center = moved;
+                }
+            }
+
+            body.inertiaTensor = inertia;
+            body.inertiaTensorRotation = leaning;
+        }
+
+        /// <summary>Puts a test pallet on the ground ahead of the forks.</summary>
+        private string Pallet(string name)
+        {
+            if (forks == null) return "This model has no forks.";
+            var block = Block.GetBlockByName(name);
+            if (block == null || !ForkliftLinkage.IsLoadedPallet(block.GetBlockName())) return name + " is not a loaded pallet.";
+            var world = GameManager.Instance.World;
+            var ahead = target.transform.position + target.transform.forward * 3.4f + Origin.position;
+            var cell = new Vector3i(Mathf.FloorToInt(ahead.x), Mathf.FloorToInt(ahead.y + 1.5f), Mathf.FloorToInt(ahead.z));
+            for (var i = 0; i < 5 && !world.GetBlock(cell + new Vector3i(0, -1, 0)).Block.IsCollideMovement; i++) cell.y--;
+            GameManager.Instance.SetBlocksRPC(new List<BlockChangeInfo> { new BlockChangeInfo(cell, block.ToBlockValue()) });
+            return "A " + name + " at " + cell + ".";
+        }
+
+        /// <summary>Test helper: stands the machine square to the nearest loaded pallet, its middle <paramref name="ahead"/> metres ahead.</summary>
+        private string LineUp(float ahead)
+        {
+            if (forks == null) return "This model has no forks.";
+            var world = GameManager.Instance.World;
+            var from = World.worldToBlockPos(target.transform.position + Origin.position);
+            Vector3i? nearest = null;
+            var away = float.MaxValue;
+            for (var x = -10; x <= 10; x++)
+            for (var y = -2; y <= 2; y++)
+            for (var z = -10; z <= 10; z++)
+            {
+                var c = from + new Vector3i(x, y, z);
+                var b = world.GetBlock(c);
+                if (b.isair || !ForkliftLinkage.IsLoadedPallet(b.Block.GetBlockName()) || x * x + z * z >= away) continue;
+                away = x * x + z * z;
+                nearest = c;
+            }
+
+            if (nearest == null) return "No loaded pallet within 10 m.";
+            var to = nearest.Value.ToVector3() + new Vector3(0.5f, 0f, 0.5f) - Origin.position - target.transform.position;
+            var yaw = Mathf.Round(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg / 90f) * 90f;
+            var turn = Quaternion.Euler(0f, yaw, 0f);
+            var at = nearest.Value.ToVector3() + new Vector3(0.5f, 0f, 0.5f) - turn * Vector3.forward * ahead;
+            at.y = target.transform.position.y + Origin.position.y + 0.05f;
+            var body = target.PhysicsTransform.GetComponent<Rigidbody>();
+            target.PhysicsTransform.SetPositionAndRotation(at - Origin.position, turn);
+            body.position = at - Origin.position;
+            body.rotation = turn;
+            body.velocity = body.angularVelocity = Vector3.zero;
+            target.SetPosition(at, false);
+            target.SetRotation(new Vector3(0f, yaw, 0f));
+            return "Lined up on " + nearest.Value + ", heading " + yaw + ".";
         }
 
         /// <summary>Moves one of the truck's particle groups, with its parts brought to one point if asked.</summary>

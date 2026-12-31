@@ -15,8 +15,21 @@ namespace TunnelBoringMod
         internal const double TiltSpeed = 5;                    // degrees a second
         internal const double LiftTop = 2.2, LiftSpeed = 0.45;  // metres of travel, and a second
         internal const double FreeLift = 0.84;                  // the carriage alone, until its top is level with the mast's
-        internal const double LiftBottom = -0.15;               // the tines are modelled this far above the ground
+        internal const double LiftBottom = -0.17;               // the tines are modelled this far above the ground
         internal const double Barrel = 0.25;                    // of the cylinder's length, from the body end
+
+        // the tines hang on the carriage's crossbar; each is this far to its side of the middle
+        internal const double SpreadMin = 0.125;                // about touching the pieces at the bar's middle
+        internal const double SpreadMax = 0.52;                 // the outer edge at the bar's end
+        internal const double SpreadStart = 0.225;              // fits a box pallet's slots from all sides
+        internal const double SpreadSpeed = 0.15;               // each tine, metres a second
+
+        internal static double Spread(double to) => Math.Max(SpreadMin, Math.Min(SpreadMax, to));
+
+        /// <summary>A pallet block the forks take up: one with goods on it, not a bare pallet or a piece that only sits on another.</summary>
+        internal static bool IsLoadedPallet(string block) =>
+            block.StartsWith("pallet") && !block.StartsWith("palletEmpty") && !block.EndsWith("Helper")
+            && (block.Contains("Base") || block == "palletCans" || block == "palletCompressedCardboard");
 
         /// <summary>How far the inner stage has slid up: it waits for the carriage to reach the top of the outer rails.</summary>
         internal static double InnerRise(double height) => Math.Max(0, height - FreeLift);

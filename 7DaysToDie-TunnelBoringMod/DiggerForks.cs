@@ -36,8 +36,23 @@ namespace TunnelBoringMod
             public Mesh Mesh;
         }
 
+        /// <summary>One tine's corners in one of the carriage's meshes, with each corner's place off the tine's own middle.</summary>
+        private sealed class Tine
+        {
+            public Transform Model, Carriage;
+            public Mesh Mesh;
+            public int[] Corners;
+            public float[] Off;   // across the model, from the tine's middle
+            public float Side;
+        }
+
         private readonly List<Moving> parts = new List<Moving>();
+        private readonly List<Tine> tineShells = new List<Tine>();
+        private float shownSpread = float.NaN;
+        private float spread = (float)L.SpreadStart;   // used only by a forklift that carries nothing
+        private bool spreading;                        // the right stick's left and right move the tines, not the mast
         private Transform vehicle, rest, reach;
+        private DiggerLoad load;
         private readonly Transform[] pivots = new Transform[2];   // tip with the levers, holding the grips
         private readonly Transform[] grips = new Transform[2];
         private double height, tilt, shownHeight = double.NaN, shownTilt;
@@ -74,11 +89,22 @@ namespace TunnelBoringMod
                 (name, at, filter) =>
                 {
                     forks.Add(Named(name), model, at, filter);
+                    if (Named(name) == Part.Carriage) forks.FindTines(model, at);
                     if (Named(name) == Part.Mast) forks.Add(Part.Inner, model, cutter.Copy(model, filter, at, InnerMesh(model, at), "tbmForkInner"), filter);
                 });
             foreach (var mesh in counts)
             {
                 Tbm.Log.Out($"Digger spike forks: {mesh.Key}: " + string.Join(", ", mesh.Value.Select(c => c.Key + " " + c.Value)));
+            }
+
+            // the middle of the tines' underside, riding with the carriage
+            var carried = forks.parts.FirstOrDefault(p => p.Part == Part.Carriage);
+            if (carried != null)
+            {
+                var tines = new GameObject("tbmForkTines").transform;
+                tines.SetPositionAndRotation(model.TransformPoint(new Vector3(0f, 0.11f, 0.45f)), model.rotation);
+                tines.SetParent(carried.At, true);
+                forks.load = DiggerLoad.On(model, vehicle, tines);
             }
 
             return forks;
@@ -116,6 +142,81 @@ namespace TunnelBoringMod
                 new Vector3(p.x * Narrowed, p.y - 0.004f, middle + (p.z - middle) * 0.94f)))).ToArray();
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>
+        /// Finds the two tines in the carriage's mesh, so they can be slid along its crossbar.
+        /// A tine is a shell of its own in the mesh: narrow, and reaching far forward.
+        /// </summary>
+        private void FindTines(Transform model, Transform carriage)
+        {
+            var mesh = carriage.GetComponent<MeshFilter>().sharedMesh;
+            var vertices = mesh.vertices;
+            var rest = vertices.Select(v => model.InverseTransformPoint(carriage.TransformPoint(v))).ToArray();
+            var corners = mesh.triangles;
+            var owner = Enumerable.Range(0, vertices.Length).ToArray();
+            int Root(int i)
+            {
+                while (owner[i] != i) i = owner[i] = owner[owner[i]];
+                return i;
+            }
+
+            for (var i = 0; i < corners.Length; i += 3)
+            {
+                owner[Root(corners[i])] = Root(corners[i + 1]);
+                owner[Root(corners[i + 1])] = Root(corners[i + 2]);
+            }
+
+            var found = 0;
+            foreach (var shell in corners.Distinct().GroupBy(Root))
+            {
+                var box = new Bounds(rest[shell.Key], Vector3.zero);
+                foreach (var i in shell) box.Encapsulate(rest[i]);
+                if (box.size.x > 0.13f || box.size.z < 0.8f || Mathf.Abs(box.center.x) < 0.25f) continue;
+                var own = shell.ToArray();
+                tineShells.Add(new Tine
+                {
+                    Model = model, Carriage = carriage, Mesh = mesh, Corners = own,
+                    Off = own.Select(i => rest[i].x - box.center.x).ToArray(), Side = Mathf.Sign(box.center.x),
+                });
+                found++;
+            }
+
+            Tbm.Log.Out($"Digger spike forks: {found} tines found");
+        }
+
+        /// <summary>Each tine this far to its side of the middle.</summary>
+        private float Spread
+        {
+            get => load != null ? load.Spread : spread;
+            set
+            {
+                if (load != null) load.Spread = value;
+                else spread = value;
+            }
+        }
+
+        private void ShowTines()
+        {
+            var to = Spread;
+            if (to == shownSpread) return;
+            shownSpread = to;
+            foreach (var t in tineShells)
+            {
+                if (t.Carriage == null) continue;
+                // worked from the model's side to side, so the carriage's tip and lift don't come into it
+                var across = t.Carriage.InverseTransformVector(t.Model.TransformVector(Vector3.right));
+                var vertices = t.Mesh.vertices;
+                for (var i = 0; i < t.Corners.Length; i++)
+                {
+                    var now = vertices[t.Corners[i]];
+                    var at = t.Model.InverseTransformPoint(t.Carriage.TransformPoint(now)).x;
+                    vertices[t.Corners[i]] = now + across * (t.Side * to + t.Off[i] - at);
+                }
+
+                t.Mesh.vertices = vertices;
+                t.Mesh.RecalculateBounds();
+            }
         }
 
         /// <summary>What a part turns about, in the model.</summary>
@@ -178,12 +279,15 @@ namespace TunnelBoringMod
             return reach;
         }
 
-        internal string Set(float toHeight, float toTilt)
+        internal string Set(float toHeight, float toTilt, float? apart = null)
         {
+            if (apart != null && !(load != null && load.Carrying)) Spread = (float)L.Spread(apart.Value / 2f);
             height = Mathf.Clamp(toHeight, (float)L.LiftBottom, (float)L.LiftTop);
             tilt = Mathf.Clamp(toTilt, (float)L.TiltBack, (float)L.TiltForward);
-            return "Forks " + height.ToString("0.00") + " m up, mast tipped " + tilt.ToString("0") + " degrees.";
+            return "Forks " + height.ToString("0.00") + " m up, mast tipped " + tilt.ToString("0") + " degrees, tines " + (Spread * 2f).ToString("0.00") + " m apart.";
         }
+
+        internal string Load => load == null ? "This model carries nothing." : load.Report();
 
         /// <summary>The right stick is on the levers, not turning the operator's head.</summary>
         internal bool HoldsView(InputDevice pad) => !looking && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f;
@@ -199,6 +303,7 @@ namespace TunnelBoringMod
         private void LateUpdate()
         {
             wanted = Vector2.zero;
+            var apart = 0f;   // the tines: farther apart is positive
             if (Seated(out _))
             {
                 float Axis(KeyCode push, KeyCode pull) => (Input.GetKey(push) ? 1f : 0f) - (Input.GetKey(pull) ? 1f : 0f);
@@ -206,6 +311,22 @@ namespace TunnelBoringMod
                 if (pad.DPadRight.WasPressed) looking = !looking;
                 var stickPad = looking ? Vector2.zero : new Vector2(RearControls.Dead(pad.RightStick.X, 0.25f), RearControls.Dead(pad.RightStick.Y, 0.25f));
                 var keys = new Vector2(Axis(KeyCode.UpArrow, KeyCode.DownArrow), Axis(KeyCode.RightArrow, KeyCode.LeftArrow));
+                if (pad.RightStickButton.WasPressed)
+                {
+                    spreading = !spreading;
+                    padLast = true;
+                }
+
+                var spreadKeys = Axis(KeyCode.RightBracket, KeyCode.LeftBracket);
+                apart = spreadKeys;
+                if (spreading)
+                {
+                    apart += stickPad.x;
+                    if (stickPad != Vector2.zero) padLast = true;
+                    stickPad.x = 0f;
+                }
+
+                if (spreadKeys != 0f) padLast = false;
                 wanted = new Vector2(Mathf.Clamp(keys.x + stickPad.y, -1f, 1f), Mathf.Clamp(keys.y + stickPad.x, -1f, 1f));
                 if (stickPad != Vector2.zero || pad.DPadRight.WasPressed) padLast = true;
                 else if (keys != Vector2.zero) padLast = false;
@@ -237,9 +358,16 @@ namespace TunnelBoringMod
                 if (pivots[i] != null) pivots[i].localRotation = Quaternion.AngleAxis(stick[i] * LeverTip, Vector3.right);
             }
 
+            if (apart != 0f && !(load != null && load.Carrying))
+            {
+                Spread = (float)L.Spread(Spread + Mathf.Clamp(apart, -1f, 1f) * L.SpreadSpeed * t);
+            }
+
             height = Mathf.Clamp((float)(height - stick.x * L.LiftSpeed * t), (float)L.LiftBottom, (float)L.LiftTop);
             tilt = Mathf.Clamp((float)(tilt + stick.y * L.TiltSpeed * t), (float)L.TiltBack, (float)L.TiltForward);
             Show();
+            load?.Tick(height);
+            ShowTines();
         }
 
         private void Show()
@@ -300,14 +428,19 @@ namespace TunnelBoringMod
         private void OnGUI()
         {
             if (!Seated(out _)) return;
+            var wide = "Tines " + (Spread * 200f).ToString("0") + " cm";
             var lines = padLast
-                ? new[] { "Forks up / down", "Right stick, back / forward", "Mast back / forward", "Right stick, left / right", "Look around", "D-pad right, on / off" }
-                : new[] { "Forks up / down", "Down / Up arrow", "Mast back / forward", "Left / Right arrow" };
+                ? new[] { "Forks up / down", "Right stick, back / forward",
+                    spreading ? "Tines closer / apart" : "Mast back / forward", "Right stick, left / right",
+                    wide, spreading ? "Stick click, back to mast" : "Stick click, to move them",
+                    "Look around", "D-pad right, on / off" }
+                : new[] { "Forks up / down", "Down / Up arrow", "Mast back / forward", "Left / Right arrow", wide, "[ / ]  closer / apart" };
             var size = Mathf.Clamp(Screen.height / 62, 12, 30);
             if (cardText == null) cardText = new GUIStyle(GUI.skin.label) { wordWrap = false };
             cardText.fontSize = size;
             var row = size * 1.45f;
-            var box = new Rect(12f, 12f, size * 26f, row * (lines.Length / 2 + 1) + 12f);
+            var state = load != null ? load.Status : null;
+            var box = new Rect(12f, 12f, size * 26f, row * (lines.Length / 2 + (state != null ? 2 : 1)) + 12f);
             var was = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.75f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);
@@ -318,6 +451,12 @@ namespace TunnelBoringMod
                 var y = box.y + 6f + row * (i / 2 + 1);
                 GUI.Label(new Rect(box.x + 10f, y, size * 10f, row), lines[i], cardText);
                 GUI.Label(new Rect(box.x + 10f + size * 10f, y, size * 16f, row), lines[i + 1], cardText);
+            }
+
+            if (state != null)
+            {
+                GUI.color = Color.white;
+                GUI.Label(new Rect(box.x + 10f, box.y + 6f + row * (lines.Length / 2 + 1), box.width, row), state, cardText);
             }
 
             GUI.color = was;
@@ -333,10 +472,14 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(EntityVehicle), "MoveByAttachedEntity")]
     internal static class DiggerForkLookPatch
     {
-        public static void Postfix(EntityVehicle __instance, EntityPlayerLocal __0)
+        public static void Prefix(out bool __state) => __state = EntityVehicle.isTurnTowardsLook;
+
+        public static void Postfix(EntityVehicle __instance, EntityPlayerLocal __0, bool __state)
         {
             var forks = DiggerSpike.Of(__instance)?.Forks;
-            if (forks != null && __0 != null && __0.movementInput != null && forks.HoldsView(InputManager.ActiveDevice)) __0.movementInput.rotation = Vector3.zero;
+            if (forks == null) return;
+            if (InputManager.ActiveDevice.RightStickButton.WasPressed) EntityVehicle.isTurnTowardsLook = __state;   // on a forklift the click is the tines'
+            if (__0 != null && __0.movementInput != null && forks.HoldsView(InputManager.ActiveDevice)) __0.movementInput.rotation = Vector3.zero;
         }
     }
 

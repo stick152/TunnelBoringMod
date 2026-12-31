@@ -206,4 +206,8 @@
 	<setattribute xpath="/blocks/block[@name='treeSmallRandomHelper']/property[@name='Extends']" name="param1">PlantGrowing</setattribute>
 	<setattribute xpath="/blocks/block[@name='treeMediumRandomHelper']/property[@name='Extends']" name="param1">PlantGrowing</setattribute>
 	<setattribute xpath="/blocks/block[@name='treeLargeRandomHelper']/property[@name='Extends']" name="param1">MultiBlockDim,PlantGrowing</setattribute>
+  <!-- pallets settle onto uneven ground instead of sinking into it (the forklift sets them down anywhere) -->
+  <append xpath="/blocks/block[starts-with(@name,'pallet') and not(property[@name='IsTerrainDecoration'])]">
+    <property name="IsTerrainDecoration" value="true"/>
+  </append>
 </configs>
