@@ -282,6 +282,12 @@ namespace TunnelBoringMod
             return counts;
         }
 
+        /// <summary>A second copy of a part cut from <paramref name="filter"/>'s mesh, in the same place, drawn with another mesh.</summary>
+        internal Transform Copy(Transform model, MeshFilter filter, Transform part, Mesh mesh, string name)
+        {
+            return Part(filter, filter.GetComponent<MeshRenderer>(), model.GetComponentInChildren<LODGroup>(true), name, part.localPosition, Keep(mesh));
+        }
+
         /// <summary>The other way from Rest: a point seen from the vehicle's origin, in a mesh's own space.</summary>
         private static Vector3 Local(Transform model, MeshFilter filter, Vector3 rest)
         {

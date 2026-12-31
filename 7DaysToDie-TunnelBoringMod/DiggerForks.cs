@@ -8,7 +8,7 @@ using L = TunnelBoringMod.ForkliftLinkage;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// SPIKE: the forklift's mast, which tips on its two cylinders, the carriage and forks that ride up it, and the model's own two levers
+    /// SPIKE: the forklift's mast, which tips on its two cylinders, the inner stage that slides up out of it, the carriage and forks that ride up it, and the model's own two levers
     /// beside the seat: the inner one lifts, the outer one tilts. Pulled back they raise and tip back; pushed forward they lower and tip
     /// forward. The right hand leaves the wheel for whichever is in use. Looks only: the forks have no collider and carry nothing.
     /// Everything here is worked in the model's own directions, so the stance it was given doesn't matter.
@@ -21,7 +21,9 @@ namespace TunnelBoringMod
         private static readonly Vector3[] Knobs = { new Vector3(0.175f, 1.155f, -1.46f), new Vector3(0.245f, 1.195f, -1.59f) };
         private static readonly Vector3 Wrist = new Vector3(0.04f, 0.015f, -0.07f);   // from a knob to the wrist, as on the backhoe's joystick
 
-        private enum Part { Carriage, Mast, Cylinder, LiftLever, TiltLever }
+        private enum Part { Carriage, Mast, Inner, Cylinder, LiftLever, TiltLever }
+
+        private const float Outboard = 0.335f, Narrowed = 0.9f;   // the mast's side pins start here; the inner stage is its rails drawn in
 
         private sealed class Moving
         {
@@ -69,7 +71,11 @@ namespace TunnelBoringMod
                     Within(levers[0], box) ? "tbmForkLiftLever" :
                     Within(levers[1], box) ? "tbmForkTiltLever" : null,
                 name => modelAt + Origin(Named(name)),
-                (name, at, filter) => forks.Add(Named(name), model, at, filter));
+                (name, at, filter) =>
+                {
+                    forks.Add(Named(name), model, at, filter);
+                    if (Named(name) == Part.Mast) forks.Add(Part.Inner, model, cutter.Copy(model, filter, at, InnerMesh(model, at), "tbmForkInner"), filter);
+                });
             foreach (var mesh in counts)
             {
                 Tbm.Log.Out($"Digger spike forks: {mesh.Key}: " + string.Join(", ", mesh.Value.Select(c => c.Key + " " + c.Value)));
@@ -80,6 +86,37 @@ namespace TunnelBoringMod
 
         private static Part Named(string name) =>
             name == "forks" ? Part.Carriage : name == "tbmForkMast" ? Part.Mast : name == "tbmForkCylinder" ? Part.Cylinder : name == "tbmForkLiftLever" ? Part.LiftLever : Part.TiltLever;
+
+        /// <summary>
+        /// The inner stage: the mast's own rails, chains and crossbars without its side pins, drawn in to sit inside the outer pair.
+        /// A shade shallower too, so no two faces lie in one plane while it is down.
+        /// </summary>
+        private static Mesh InnerMesh(Transform model, Transform mast)
+        {
+            var mesh = Instantiate(mast.GetComponent<MeshFilter>().sharedMesh);
+            mesh.name += " inner";
+            var rest = mesh.vertices.Select(v => model.InverseTransformPoint(mast.TransformPoint(v))).ToArray();
+            for (var s = 0; s < mesh.subMeshCount; s++)
+            {
+                var all = mesh.GetTriangles(s);
+                var kept = new List<int>();
+                for (var i = 0; i < all.Length; i += 3)
+                {
+                    if (Mathf.Max(Mathf.Abs(rest[all[i]].x), Mathf.Abs(rest[all[i + 1]].x), Mathf.Abs(rest[all[i + 2]].x)) > Outboard) continue;
+                    kept.Add(all[i]);
+                    kept.Add(all[i + 1]);
+                    kept.Add(all[i + 2]);
+                }
+
+                mesh.SetTriangles(kept, s);
+            }
+
+            const float middle = -0.32f;   // of the mast, front to back
+            mesh.vertices = rest.Select(p => mast.InverseTransformPoint(model.TransformPoint(
+                new Vector3(p.x * Narrowed, p.y - 0.004f, middle + (p.z - middle) * 0.94f)))).ToArray();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
 
         /// <summary>What a part turns about, in the model.</summary>
         private static Vector3 Origin(Part part)
@@ -143,7 +180,7 @@ namespace TunnelBoringMod
 
         internal string Set(float toHeight, float toTilt)
         {
-            height = Mathf.Clamp(toHeight, 0f, (float)L.LiftTop);
+            height = Mathf.Clamp(toHeight, (float)L.LiftBottom, (float)L.LiftTop);
             tilt = Mathf.Clamp(toTilt, (float)L.TiltBack, (float)L.TiltForward);
             return "Forks " + height.ToString("0.00") + " m up, mast tipped " + tilt.ToString("0") + " degrees.";
         }
@@ -200,7 +237,7 @@ namespace TunnelBoringMod
                 if (pivots[i] != null) pivots[i].localRotation = Quaternion.AngleAxis(stick[i] * LeverTip, Vector3.right);
             }
 
-            height = Mathf.Clamp((float)(height - stick.x * L.LiftSpeed * t), 0f, (float)L.LiftTop);
+            height = Mathf.Clamp((float)(height - stick.x * L.LiftSpeed * t), (float)L.LiftBottom, (float)L.LiftTop);
             tilt = Mathf.Clamp((float)(tilt + stick.y * L.TiltSpeed * t), (float)L.TiltBack, (float)L.TiltForward);
             Show();
         }
@@ -224,6 +261,11 @@ namespace TunnelBoringMod
                         if (!moved) break;
                         Turn(m, mast);
                         m.At.localPosition = m.Home + In(m, mast * Vector3.up * (float)height);
+                        break;
+                    case Part.Inner:
+                        if (!moved) break;
+                        Turn(m, mast);
+                        m.At.localPosition = m.Home + In(m, mast * Vector3.up * (float)L.InnerRise(height));
                         break;
                     default:
                         if (moved) Stretch(m, length, (float)turn);

@@ -13,8 +13,13 @@ namespace TunnelBoringMod
         internal const double RodZ = -0.31, RodUp = 0.89;       // and on the mast, with the mast upright
         internal const double TiltBack = -10, TiltForward = 6;  // degrees; forward is positive
         internal const double TiltSpeed = 5;                    // degrees a second
-        internal const double LiftTop = 1.1, LiftSpeed = 0.45;  // metres of travel, and a second
+        internal const double LiftTop = 2.2, LiftSpeed = 0.45;  // metres of travel, and a second
+        internal const double FreeLift = 0.84;                  // the carriage alone, until its top is level with the mast's
+        internal const double LiftBottom = -0.15;               // the tines are modelled this far above the ground
         internal const double Barrel = 0.25;                    // of the cylinder's length, from the body end
+
+        /// <summary>How far the inner stage has slid up: it waits for the carriage to reach the top of the outer rails.</summary>
+        internal static double InnerRise(double height) => Math.Max(0, height - FreeLift);
 
         /// <summary>A point of the upright mast, once it is tipped.</summary>
         internal static void Tip(double z, double up, double degrees, out double toZ, out double toUp)

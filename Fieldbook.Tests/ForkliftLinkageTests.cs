@@ -7,6 +7,14 @@ namespace Fieldbook.Tests
     public class ForkliftLinkageTests
     {
         [Fact]
+        public void TheInnerStageWaitsForTheCarriageThenKeepsAHoldInTheOuterRails()
+        {
+            Assert.Equal(0, L.InnerRise(L.FreeLift), 6);
+            Assert.Equal(L.LiftTop - L.FreeLift, L.InnerRise(L.LiftTop), 6);
+            Assert.True(L.InnerRise(L.LiftTop) < 1.66 - 0.25);   // the rails are 1.66 m long
+        }
+
+        [Fact]
         public void UprightIsAsModelled()
         {
             L.Cylinder(0, out var length, out var turn);
