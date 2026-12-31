@@ -300,8 +300,28 @@ namespace TunnelBoringMod
             return ui != null && !ui.windowManager.IsInputActive() && !ui.windowManager.IsModalWindowOpen();
         }
 
+        private bool noCameraSteer, steeredByCamera;
+
+        /// <summary>A forklift is never steered by where the operator looks: off while they are in the seat, as they had it once out.</summary>
+        private void HoldCameraSteering(bool seated)
+        {
+            if (seated)
+            {
+                if (!noCameraSteer) steeredByCamera = EntityVehicle.isTurnTowardsLook;
+                noCameraSteer = true;
+                EntityVehicle.isTurnTowardsLook = false;
+            }
+            else if (noCameraSteer)
+            {
+                noCameraSteer = false;
+                EntityVehicle.isTurnTowardsLook = steeredByCamera;
+            }
+        }
+
         private void LateUpdate()
         {
+            var rider = GameManager.Instance?.World?.GetPrimaryPlayer()?.AttachedToEntity;
+            HoldCameraSteering(rider != null && rider.transform == vehicle);
             wanted = Vector2.zero;
             var apart = 0f;   // the tines: farther apart is positive
             if (Seated(out _))
@@ -464,6 +484,7 @@ namespace TunnelBoringMod
 
         private void OnDestroy()
         {
+            HoldCameraSteering(false);
             if (reach != null) Destroy(reach.gameObject);
         }
     }
