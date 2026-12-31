@@ -143,7 +143,6 @@ namespace TunnelBoringMod
         private DiggerTruck truck;
         private DiggerArm arm;
         private Vector3 driving, digging;   // the two places of the seat
-        private static bool turnedToLook;          // the truck's steer-by-look setting, put back after digging
         internal Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
 
         private static Material ghost;
@@ -225,6 +224,7 @@ namespace TunnelBoringMod
 
         /// <summary>The operator has turned about to work an arm behind them.</summary>
         internal DiggerArm Arm => arm;
+        internal DiggerLoader Loader => loader;
 
         internal bool SeatTurned => Digger == this && arm != null && arm.TurnsSeat;
 
@@ -1082,7 +1082,6 @@ namespace TunnelBoringMod
         {
             if (Digger != this) return;
             Digger = null;
-            EntityVehicle.isTurnTowardsLook = turnedToLook;
         }
 
         /// <summary>Points the seated driver's arms at the vehicle's hand targets as they are now. The game only builds the rig once, so build it again.</summary>
@@ -1104,16 +1103,6 @@ namespace TunnelBoringMod
             if (on && (!aboard || (arm.TurnsSeat && body.velocity.magnitude > 0.5f))) return;   // the seat doesn't turn on the move
 
             Digger = on ? this : null;
-            if (on)
-            {
-                turnedToLook = EntityVehicle.isTurnTowardsLook;
-                EntityVehicle.isTurnTowardsLook = false;   // else looking back at the arm steers the front wheels
-            }
-            else
-            {
-                EntityVehicle.isTurnTowardsLook = turnedToLook;
-            }
-
             if (!arm.TurnsSeat) return;   // the excavator's operator already faces the arm
 
             model.GetComponent<DiggerWheels>().SeatFacesRear(on);

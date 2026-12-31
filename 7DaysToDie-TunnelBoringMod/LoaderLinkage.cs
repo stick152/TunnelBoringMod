@@ -25,7 +25,7 @@ namespace TunnelBoringMod
         internal static readonly Point RockerPin = new Point(2.275, 0.61);   // on the arm
         internal static readonly Point CouplerPin = new Point(2.585, 0.80);  // on the bucket
 
-        internal const double LiftLow = -7, LiftHigh = 45;           // degrees of the arms from the modelled pose
+        internal const double LiftLow = -15, LiftHigh = 45;           // degrees of the arms from the modelled pose
         internal const double TiltShort = 0.90, TiltLong = 1.52;     // the bucket cylinder, pin to pin
         internal const double CurlMost = 55, DumpMost = -50;         // degrees of the bucket, curled back positive
         internal const double LiftSpeed = 12, TiltSpeed = 0.15;      // degrees and metres a second at full lever

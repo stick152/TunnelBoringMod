@@ -18,6 +18,7 @@ namespace TunnelBoringMod
             public Vector3 Axle, Up;  // the vehicle's right and up, in the pivot's parent
             public float Steers;   // times the truck's steering angle: 1 front, -1 a forklift's back, 0 neither
             public float Radius, Angle;
+            public bool Drives;
         }
 
         private readonly List<Wheel> wheels = new List<Wheel>();
@@ -43,6 +44,7 @@ namespace TunnelBoringMod
             spinner.rearSteer = rearSteer;
             spinner.driven = vehicle.GetComponent<EntityVehicle>();
             spinner.last = vehicle.position;
+            if (spinner.driven != null) machines[spinner.driven] = spinner;
             var group = model.GetComponentInChildren<LODGroup>(true);
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
@@ -136,7 +138,7 @@ namespace TunnelBoringMod
                 }
 
                 var size = boxes[tyre].size;
-                wheels.Add(new Wheel { Pivot = pivot, Axle = filter.transform.InverseTransformDirection(vehicle.right), Up = filter.transform.InverseTransformDirection(vehicle.up), Steers = rearSteer ? (seeds[w].z > 0f ? 0f : -1f) : (seeds[w].z > 0f ? 1f : 0f), Radius = radius });
+                wheels.Add(new Wheel { Pivot = pivot, Axle = filter.transform.InverseTransformDirection(vehicle.right), Up = filter.transform.InverseTransformDirection(vehicle.up), Steers = rearSteer ? (seeds[w].z > 0f ? 0f : -1f) : (seeds[w].z > 0f ? 1f : 0f), Radius = radius, Drives = Drives(seeds[w].z) });
                 Tbm.Log.Out($"Digger spike wheels: {filter.name} wheel {w}: {count} pieces, {corners.Count / 3} triangles, tyre {size.x:0.00} wide, {size.y:0.00} high, {size.z:0.00} long, axle ({axle.x:0.00}, {axle.y:0.00}, {axle.z:0.00})");
             }
 
@@ -363,6 +365,65 @@ namespace TunnelBoringMod
             return mesh;
         }
 
+        private const float AirSpin = 540f;   // degrees a second a free drive wheel turns at full throttle
+
+        /// <summary>The front wheels drive a forklift (it steers by its back ones), the back wheels everything else.</summary>
+        private bool Drives(float forwardOfOrigin) => rearSteer ? forwardOfOrigin > 0f : forwardOfOrigin <= 0f;
+
+        private static readonly Dictionary<EntityVehicle, DiggerWheels> machines = new Dictionary<EntityVehicle, DiggerWheels>();
+
+        internal static DiggerWheels Of(EntityVehicle vehicle) => machines.TryGetValue(vehicle, out var wheels) ? wheels : null;
+
+        /// <summary>
+        /// The truck underneath drives all its wheels. With the machine's drive wheels all off the ground, the others are given no motor:
+        /// they would pull it along.
+        /// </summary>
+        internal void Idle()
+        {
+            if (driven == null || driven.PhysicsTransform == null) return;
+            if (colliders == null || colliders.Length == 0 || colliders[0] == null) colliders = driven.PhysicsTransform.GetComponentsInChildren<WheelCollider>();
+            var any = false;
+            foreach (var c in colliders)
+            {
+                if (!Drives(vehicle.InverseTransformPoint(c.transform.position).z)) continue;
+                if (c.GetGroundHit(out _)) return;
+                any = true;
+            }
+
+            if (!any) return;
+            foreach (var c in colliders)
+            {
+                if (!Drives(vehicle.InverseTransformPoint(c.transform.position).z)) c.motorTorque = 0f;
+            }
+        }
+        private WheelCollider[] colliders;
+
+        /// <summary>The truck's own wheel nearest a tyre of ours.</summary>
+        private WheelCollider Under(Wheel wheel)
+        {
+            if (colliders == null || colliders.Length == 0 || colliders[0] == null)
+            {
+                if (driven == null || driven.PhysicsTransform == null) return null;
+                colliders = driven.PhysicsTransform.GetComponentsInChildren<WheelCollider>();
+            }
+
+            var at = vehicle.InverseTransformPoint(wheel.Pivot.position);
+            WheelCollider nearest = null;
+            var best = float.MaxValue;
+            foreach (var c in colliders)
+            {
+                var off = vehicle.InverseTransformPoint(c.transform.position) - at;
+                off.y = 0f;
+                if (off.sqrMagnitude < best)
+                {
+                    best = off.sqrMagnitude;
+                    nearest = c;
+                }
+            }
+
+            return nearest;
+        }
+
         private void LateUpdate()
         {
             var steer = driven != null ? driven.wheelDir : 0f;   // what the game gives the truck's two front wheel colliders
@@ -371,10 +432,16 @@ namespace TunnelBoringMod
             var forward = Vector3.Dot(moved, vehicle.forward);
             if (Mathf.Abs(forward) > 3f) forward = 0f;   // a teleport or the floating origin moving, not driving
 
+            var throttle = driven != null && driven.HasDriver && driven.movementInput != null ? Mathf.Clamp(driven.movementInput.moveForward, -1f, 1f) : 0f;
             for (var i = 0; i < wheels.Count; i++)
             {
                 var wheel = wheels[i];
-                wheel.Angle = Mathf.Repeat(wheel.Angle + forward / wheel.Radius * Mathf.Rad2Deg, 360f);
+                // in the air only a drive wheel turns, and only for a driver asking to go
+                var under = Under(wheel);
+                var roll = under != null && !under.GetGroundHit(out _)
+                    ? (wheel.Drives ? throttle * AirSpin * Time.deltaTime : 0f)
+                    : forward / wheel.Radius * Mathf.Rad2Deg;
+                wheel.Angle = Mathf.Repeat(wheel.Angle + roll, 360f);
                 // rolled about its axle first, then steered about the upright through its hub
                 wheel.Pivot.localRotation = Quaternion.AngleAxis(wheel.Steers * steer, wheel.Up) * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
                 wheels[i] = wheel;
@@ -393,6 +460,7 @@ namespace TunnelBoringMod
 
         private void OnDestroy()
         {
+            if (!ReferenceEquals(driven, null) && Of(driven) == this) machines.Remove(driven);
             foreach (var mesh in made)
             {
                 Destroy(mesh);

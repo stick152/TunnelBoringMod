@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using InControl;
 using UnityEngine;
 using P = TunnelBoringMod.LoaderLinkage.Part;
 
@@ -7,8 +8,9 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// SPIKE: the backhoe's front loader and its joystick. The arms, bucket, links and cylinders are cut from the model and moved by
-    /// <see cref="LoaderLinkage"/>; the arrow keys are the joystick (back raises, forward lowers, left curls, right dumps), and the driver's
-    /// right hand leaves the steering wheel for it. Looks only: nothing is scooped and the bucket has no collider.
+    /// <see cref="LoaderLinkage"/>; the arrow keys or the right stick are the joystick (back raises, forward lowers, left curls, right dumps;
+    /// a right stick click gives the stick back to the view), and the driver's
+    /// right hand leaves the steering wheel for it. Nothing is scooped; the bucket bears on the ground (see <see cref="DiggerRear"/>).
     /// </summary>
     internal class DiggerLoader : MonoBehaviour
     {
@@ -34,6 +36,20 @@ namespace TunnelBoringMod
         private double lift, tilt = LoaderLinkage.TiltRest;
         private double shownLift = double.NaN, shownTilt;
         private float held = float.MinValue, onLever;
+
+        private bool looking;   // the right stick turns the operator's head, not the joystick
+
+        /// <summary>The right stick is on the joystick, not turning the operator's head.</summary>
+        internal bool HoldsView(InputDevice pad) =>
+            !looking && !DiggerRear.Digging && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f;
+
+        internal string Where => $"lift {lift:0}, bucket {tilt:0.00}";
+
+        /// <summary>The bucket, for what bears on the ground.</summary>
+        internal Transform Bucket => parts.FirstOrDefault(m => m.Part == P.Bucket)?.At;
+
+        /// <summary>The bucket is as far into the ground as the arms can push it.</summary>
+        internal bool Stalled;
 
         /// <summary>Cuts the loader's parts from the model (at rest, before it is stood on its tyres).</summary>
         internal static DiggerLoader Split(Transform model, Transform vehicle, DiggerWheels cutter)
@@ -221,10 +237,25 @@ namespace TunnelBoringMod
             var wanted = Vector2.zero;
             if (Driving())
             {
+                var pad = InputManager.ActiveDevice;
+                if (pad.RightStickButton.WasPressed)
+                {
+                    looking = !looking;
+                    GameManager.ShowTooltip(GameManager.Instance.World.GetPrimaryPlayer() as EntityPlayerLocal,
+                        looking ? "Right stick: looking around" : "Right stick: front loader");
+                }
+
+                if (!looking)
+                {
+                    wanted.x -= RearControls.Dead(pad.RightStick.X, 0.25f);
+                    wanted.y += RearControls.Dead(pad.RightStick.Y, 0.25f);
+                }
+
                 if (Input.GetKey(KeyCode.LeftArrow)) wanted.x += 1f;
                 if (Input.GetKey(KeyCode.RightArrow)) wanted.x -= 1f;
                 if (Input.GetKey(KeyCode.UpArrow)) wanted.y += 1f;
                 if (Input.GetKey(KeyCode.DownArrow)) wanted.y -= 1f;
+                wanted = new Vector2(Mathf.Clamp(wanted.x, -1f, 1f), Mathf.Clamp(wanted.y, -1f, 1f));
             }
 
             if (wanted != Vector2.zero) held = Time.time;
@@ -232,7 +263,9 @@ namespace TunnelBoringMod
             onLever = Mathf.MoveTowards(onLever, wants, Time.deltaTime * 3f);
             // the lever moves once the hand has got there
             stick = Vector2.MoveTowards(stick, onLever > 0.9f ? wanted : Vector2.zero, Time.deltaTime * 8f);
-            LoaderLinkage.Move(ref lift, ref tilt, -stick.y * LoaderLinkage.LiftSpeed * Time.deltaTime, -stick.x * LoaderLinkage.TiltSpeed * Time.deltaTime);
+            var liftBy = -stick.y * LoaderLinkage.LiftSpeed * Time.deltaTime;
+            if (Stalled && liftBy < 0f) liftBy = 0f;
+            LoaderLinkage.Move(ref lift, ref tilt, liftBy, -stick.x * LoaderLinkage.TiltSpeed * Time.deltaTime);
 
             if (lever != null)
             {

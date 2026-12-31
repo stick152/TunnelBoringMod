@@ -300,28 +300,8 @@ namespace TunnelBoringMod
             return ui != null && !ui.windowManager.IsInputActive() && !ui.windowManager.IsModalWindowOpen();
         }
 
-        private bool noCameraSteer, steeredByCamera;
-
-        /// <summary>A forklift is never steered by where the operator looks: off while they are in the seat, as they had it once out.</summary>
-        private void HoldCameraSteering(bool seated)
-        {
-            if (seated)
-            {
-                if (!noCameraSteer) steeredByCamera = EntityVehicle.isTurnTowardsLook;
-                noCameraSteer = true;
-                EntityVehicle.isTurnTowardsLook = false;
-            }
-            else if (noCameraSteer)
-            {
-                noCameraSteer = false;
-                EntityVehicle.isTurnTowardsLook = steeredByCamera;
-            }
-        }
-
         private void LateUpdate()
         {
-            var rider = GameManager.Instance?.World?.GetPrimaryPlayer()?.AttachedToEntity;
-            HoldCameraSteering(rider != null && rider.transform == vehicle);
             wanted = Vector2.zero;
             var apart = 0f;   // the tines: farther apart is positive
             if (Seated(out _))
@@ -484,12 +464,11 @@ namespace TunnelBoringMod
 
         private void OnDestroy()
         {
-            HoldCameraSteering(false);
             if (reach != null) Destroy(reach.gameObject);
         }
     }
 
-    /// <summary>The forklift's and farm truck's right stick click is their own; while the right stick is on the forklift's levers, it does not also turn the operator's head.</summary>
+    /// <summary>The forklift's, farm truck's and backhoe's right stick click is their own; while the right stick is on the forklift's levers or the loader's joystick, it does not also turn the operator's head.</summary>
     [HarmonyPatch(typeof(EntityVehicle), "MoveByAttachedEntity")]
     internal static class DiggerForkLookPatch
     {
@@ -499,11 +478,12 @@ namespace TunnelBoringMod
         {
             var worn = DiggerSpike.Of(__instance);
             var forks = worn?.Forks;
-            if (forks == null && worn?.Truck == null) return;
-            // the click is the tines' on a forklift and the right door's on the farm truck
+            var loader = worn?.Loader;
+            if (forks == null && loader == null && worn?.Truck == null) return;
+            // the click is the tines' on a forklift, the right door's on the farm truck and the right stick's use on the backhoe
             if (InputManager.ActiveDevice.RightStickButton.WasPressed) EntityVehicle.isTurnTowardsLook = __state;
-            if (forks == null) return;
-            if (__0 != null && __0.movementInput != null && forks.HoldsView(InputManager.ActiveDevice)) __0.movementInput.rotation = Vector3.zero;
+            var held = forks != null ? forks.HoldsView(InputManager.ActiveDevice) : loader != null && loader.HoldsView(InputManager.ActiveDevice);
+            if (held && __0 != null && __0.movementInput != null) __0.movementInput.rotation = Vector3.zero;
         }
     }
 
@@ -513,14 +493,31 @@ namespace TunnelBoringMod
         internal DiggerSpike Owner;
         private bool wasAboard;
         private float facingUntil;   // held briefly, as the game sets its camera up over the first frames
+        private bool steeredByCamera;   // the operator's own setting, for when they are out again
 
         private void LateUpdate()
         {
             var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
             var aboard = player != null && Owner.Vehicle != null && player.AttachedToEntity == Owner.Vehicle;
-            if (aboard && !wasAboard) facingUntil = Time.time + 0.5f;
+            if (aboard && !wasAboard)
+            {
+                facingUntil = Time.time + 0.5f;
+                steeredByCamera = EntityVehicle.isTurnTowardsLook;
+            }
+            else if (!aboard && wasAboard)
+            {
+                EntityVehicle.isTurnTowardsLook = steeredByCamera;
+            }
+
             wasAboard = aboard;
+            // these have steering wheels and levers: never steered by where the operator looks
+            if (aboard) EntityVehicle.isTurnTowardsLook = false;
             if (aboard && Time.time < facingUntil) Owner.Face(player, Owner.SeatTurned);
+        }
+
+        private void OnDestroy()
+        {
+            if (wasAboard) EntityVehicle.isTurnTowardsLook = steeredByCamera;
         }
     }
 }

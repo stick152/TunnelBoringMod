@@ -39,6 +39,9 @@ namespace TunnelBoringMod
         /// <summary>Degrees the leg swings from stowed to put the pad on flat ground (height 0).</summary>
         internal static readonly double LegDown = Math.Acos((PadSole - LegPivotUp) / LegLength) * 180 / Math.PI;
 
+        /// <summary>The furthest a leg goes: past flat ground, to lift the back of the machine.</summary>
+        internal static readonly double LegMost = LegDown + 15;
+
         /// <summary>A point (right, up, forward) of the stabiliser on the side <paramref name="side"/> (1 right, -1 left).</summary>
         internal static void LegPoint(int side, double up, out double x, out double y, out double z)
         {
@@ -49,7 +52,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>How far the pad has turned from upright (to flat, sole down, at 90) with the leg swung <paramref name="leg"/> degrees.</summary>
-        internal static double PadTurn(double leg) => 90 * leg / LegDown;
+        internal static double PadTurn(double leg) => Math.Min(90, 90 * leg / LegDown);
         internal const double SwingSpeed = 22, BoomSpeed = 12, StickSpeed = 20, BucketSpeed = 0.18, LegSpeed = 35;
 
         internal static double BucketRest => LoaderLinkage.Distance(BucketBase, Joint);
