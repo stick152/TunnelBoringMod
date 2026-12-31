@@ -56,6 +56,16 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void ABarrelShortensOnlyWhenTheRodHasNowhereToGo()
+        {
+            var modelled = RearLinkage.BucketRest;
+            double Barrel(double length) => RearLinkage.Slide(RearLinkage.BucketBarrel, modelled, length, RearLinkage.BucketBarrel);
+            Assert.Equal(RearLinkage.BucketBarrel, Barrel(modelled), 6);
+            Assert.Equal(RearLinkage.BucketBarrel, Barrel(RearLinkage.BucketLong), 6);
+            Assert.True(Barrel(RearLinkage.BucketShort) <= RearLinkage.BucketShort - 0.08 + 1e-9);
+        }
+
+        [Fact]
         public void AStabiliserSwingsItsPadDownToTheGround()
         {
             var angle = RearLinkage.LegDown * Math.PI / 180;

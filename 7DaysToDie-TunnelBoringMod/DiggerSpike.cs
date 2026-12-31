@@ -111,6 +111,16 @@ namespace TunnelBoringMod
                     limit.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
                     return DiggerWheels.Turn(model, target.transform, limit, box[6]);
                 case "physics": return Physics();
+                case "pattern":
+                    var which = p.Count > 2 ? p[2].ToLowerInvariant() : "";
+                    if (which == "iso" || which == "backhoe") RearControls.Iso = which == "iso";
+                    else if (p.Count > 2) return "tbm digger pattern backhoe|iso";
+                    return "Rear arm controls: " + (RearControls.Iso ? "excavator (ISO) pattern." : "backhoe (SAE) pattern.");
+                case "mouse":
+                    float travel;
+                    if (p.Count == 3 && Num(p[2], out travel) && travel > 0f) RearControls.MouseTravel = travel;
+                    else if (p.Count > 2) return "tbm digger mouse <travel for a full lever>";
+                    return "Mouse travel for a full lever: " + RearControls.MouseTravel;
                 case "loader":
                     float up, length;
                     if (p.Count != 4 || !Num(p[2], out up) || !Num(p[3], out length)) return "tbm digger loader <arm degrees> <bucket cylinder metres>";
@@ -120,6 +130,7 @@ namespace TunnelBoringMod
                     Dig(!DiggerRear.Digging);
                     return DiggerRear.Digging ? "Seat turned to the rear arm." : "Seat turned to drive.";
                 case "rear":
+                    if (p.Count == 2) return rear == null ? "This model has no rear arm." : rear.Where();
                     var r = new float[5];
                     for (var i = 0; i < 5; i++)
                     {
@@ -618,6 +629,23 @@ namespace TunnelBoringMod
             player.ModelTransform.localPosition = Seat.Value;
             player.ModelTransform.localEulerAngles = on ? facing + new Vector3(0f, 180f, 0f) : facing;
             Arms(player, target);
+            Face(player, on);
+        }
+
+        private static readonly AccessTools.FieldRef<EntityVehicle, float> followAngle = AccessTools.FieldRefAccess<EntityVehicle, float>("cameraAngle");
+        private static readonly AccessTools.FieldRef<EntityVehicle, Vector2> followStart = AccessTools.FieldRefAccess<EntityVehicle, Vector2>("cameraStartVec");
+
+        /// <summary>Points the view where the seat now faces: back at the rear arm, or ahead to drive.</summary>
+        internal static void Face(EntityPlayerLocal player, bool back)
+        {
+            var view = player.vp_FPCamera;
+            if (view == null || target == null) return;
+            var ahead = target.transform.forward;
+            // yaw3P is the bearing from the machine to the camera: opposite to the way the camera looks
+            view.yaw3P = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg + (back ? 0f : 180f);
+            view.pitch3P = 12f;
+            // the game's follow camera adds on however far it thinks the machine has turned: call it up to date
+            followAngle(target) = Vector2.SignedAngle(followStart(target), new Vector2(ahead.x, ahead.z));
         }
 
         /// <summary>The model's parts, to the log: separate boom and bucket transforms are what moving them would need.</summary>

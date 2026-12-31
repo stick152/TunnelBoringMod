@@ -79,6 +79,7 @@ namespace TunnelBoringMod
             f.Add("fleetSelected", () => Fleet.Selected, v => Fleet.Selected = v);
             f.Add("tenderFull", () => Tender.FullPercent, v => Tender.FullPercent = Math.Max(0, Math.Min(v, 100)));
             f.Add("tenderReserve", () => Tender.Reserve, v => Tender.Reserve = Math.Max(0, Math.Min(v, 6000)));
+            f.Add("diggerIso", () => RearControls.Iso, v => RearControls.Iso = v);
             f.Add("vehicleEye", () => VehicleView.Enabled, v => VehicleView.Enabled = v);
             f.Add("roundShafts", () => RoundShaft.Enabled, v => RoundShaft.Enabled = v);
             f.Add("roundRails", () => RoundShaft.Rails, v => RoundShaft.Rails = v);

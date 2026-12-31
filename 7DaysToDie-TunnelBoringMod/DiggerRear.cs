@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using InControl;
 using UnityEngine;
 using P = TunnelBoringMod.RearLinkage.Part;
 
@@ -8,7 +9,8 @@ namespace TunnelBoringMod
 {
     /// <summary>
     /// SPIKE: the backhoe's rear arm, its stabilisers and the six levers that work them. The model has no levers, so they are ours: from the
-    /// operator's left, left stabiliser, swing, boom, stick, bucket, right stabiliser. The parts are cut from the model and moved by
+    /// operator's left, left stabiliser, swing, boom, stick, bucket, right stabiliser (boom and stick change places in the excavator
+    /// pattern, see <see cref="RearControls"/>). Keys, mouse or gamepad work them. The parts are cut from the model and moved by
     /// <see cref="RearLinkage"/>. Looks only: nothing is dug, nothing has a collider, and the stabilisers don't lift the machine.
     /// </summary>
     internal class DiggerRear : MonoBehaviour
@@ -38,7 +40,12 @@ namespace TunnelBoringMod
         private readonly float[] tips = new float[Levers];
         private readonly float[] wanted = new float[Levers];
         private readonly Transform[] hands = new Transform[2];      // left, right: what the arms follow while digging
-        private readonly int[] onLever = { 2, 3 };                  // the boom and the stick
+        private readonly int[] inHand = { 1 << 2, 1 << 3 };         // which levers each hand is on, a bit each
+        private float mouseX, mouseY;                                // the mouse's lever, while its right button is held
+        private bool wasAboard;
+        private float facingUntil;                                   // the view is held on the seat's heading just after boarding
+        private bool padLast;                                        // the last thing used, for the card
+        private GUIStyle cardText;
         private Transform home;
         private double swing, boom, stick, bucket = RearLinkage.BucketRest, leftLeg, rightLeg;
         private bool leftDown, rightDown, shown;
@@ -145,7 +152,8 @@ namespace TunnelBoringMod
             {
                 hands[h] = new GameObject("tbmDiggerRearHand").transform;
                 hands[h].SetParent(vehicle, false);
-                hands[h].SetPositionAndRotation(grips[onLever[h]].position, grips[onLever[h]].rotation);
+                Target(h, out var at, out var turned);
+                hands[h].SetPositionAndRotation(at, turned);
             }
         }
 
@@ -158,6 +166,9 @@ namespace TunnelBoringMod
                 grips[i].localEulerAngles = turn;
             }
         }
+
+        /// <summary>Where the arm is now.</summary>
+        internal string Where() => $"Rear arm: swing {swing:F1}, boom {boom:F1}, stick {stick:F1}, bucket {bucket:F2}, legs {leftLeg:F0}/{rightLeg:F0}.";
 
         /// <summary>Sets the arm to a place, for testing without the keys.</summary>
         internal string Set(float toSwing, float toBoom, float toStick, float toBucket, float legs)
@@ -192,18 +203,21 @@ namespace TunnelBoringMod
             var keys = Keys(out var player);
             var aboard = player != null && player.AttachedToEntity != null && player.AttachedToEntity.transform == vehicle;
             if (Digging && !aboard) DiggerSpike.Dig(false);
-            if (keys && aboard && Input.GetKeyDown(KeyCode.J)) DiggerSpike.Dig(!Digging);
+            // the game brings the heading you had on foot into the seat: look where the seat faces instead. Held briefly, as the
+            // game sets its camera up over the first frames
+            if (aboard && !wasAboard) facingUntil = Time.time + 0.5f;
+            wasAboard = aboard;
+            if (aboard && Time.time < facingUntil) DiggerSpike.Face(player, Digging);
+            var pad = InputManager.ActiveDevice;
+            if (keys && aboard && (Input.GetKeyDown(KeyCode.J) || pad.DPadRight.WasPressed))
+            {
+                padLast = pad.DPadRight.WasPressed;
+                DiggerSpike.Dig(!Digging);
+            }
 
             for (var i = 0; i < Levers; i++) wanted[i] = 0f;
-            if (Digging && keys && aboard)
-            {
-                if (Input.GetKeyDown(KeyCode.Z)) leftDown = !leftDown;
-                if (Input.GetKeyDown(KeyCode.C)) rightDown = !rightDown;
-                wanted[1] = Axis(KeyCode.A, KeyCode.D);
-                wanted[2] = Axis(KeyCode.W, KeyCode.S);
-                wanted[3] = Axis(KeyCode.UpArrow, KeyCode.DownArrow);
-                wanted[4] = Axis(KeyCode.LeftArrow, KeyCode.RightArrow);
-            }
+            if (Digging && keys && aboard) Read(pad);
+            else mouseX = mouseY = 0f;
 
             var down = RearLinkage.LegDown;
             if (leftLeg != (leftDown ? down : 0)) wanted[0] = leftDown ? 1f : -1f;
@@ -215,7 +229,7 @@ namespace TunnelBoringMod
             // a lever moves once its hand has got there
             for (var i = 0; i < Levers; i++)
             {
-                var held = !Digging || (onLever[i / 3] == i && Vector3.Distance(hands[i / 3].position, grips[i].position) < 0.05f);
+                var held = !Digging || ((inHand[i / 3] & 1 << i) != 0 && AtGrip(i / 3));
                 tips[i] = Mathf.MoveTowards(tips[i], held ? wanted[i] : 0f, t * 8f);
                 // forward is the way the operator faces: the vehicle's backward
                 if (levers[i] != null) levers[i].localRotation = Quaternion.AngleAxis(-tips[i] * LeverTip, Vector3.right);
@@ -224,11 +238,12 @@ namespace TunnelBoringMod
             var was = (swing, boom, stick, bucket, leftLeg, rightLeg);
             if (tips[0] != 0) leftLeg = Towards(leftLeg, leftDown ? down : 0, RearLinkage.LegSpeed * t * System.Math.Abs(tips[0]));
             if (tips[5] != 0) rightLeg = Towards(rightLeg, rightDown ? down : 0, RearLinkage.LegSpeed * t * System.Math.Abs(tips[5]));
+            RearControls.Work(RearControls.Iso, tips[1], tips[2], tips[3], tips[4], out var swingLeft, out var boomDown, out var stickOut, out var curl);
             // swing: toward the operator's left, the vehicle's right
-            swing = Clamp(swing + tips[1] * RearLinkage.SwingSpeed * t, -RearLinkage.SwingMost, RearLinkage.SwingMost);
-            var toBoom = Clamp(boom + tips[2] * RearLinkage.BoomSpeed * t, RearLinkage.BoomHigh, RearLinkage.BoomLow);
-            var toStick = Clamp(stick - tips[3] * RearLinkage.StickSpeed * t, RearLinkage.StickOut, RearLinkage.StickIn);
-            var toBucket = Clamp(bucket + tips[4] * RearLinkage.BucketSpeed * t, RearLinkage.BucketShort, RearLinkage.BucketLong);
+            swing = Clamp(swing + swingLeft * RearLinkage.SwingSpeed * t, -RearLinkage.SwingMost, RearLinkage.SwingMost);
+            var toBoom = Clamp(boom + boomDown * RearLinkage.BoomSpeed * t, RearLinkage.BoomHigh, RearLinkage.BoomLow);
+            var toStick = Clamp(stick - stickOut * RearLinkage.StickSpeed * t, RearLinkage.StickOut, RearLinkage.StickIn);
+            var toBucket = Clamp(bucket + curl * RearLinkage.BucketSpeed * t, RearLinkage.BucketShort, RearLinkage.BucketLong);
             if (RearLinkage.TryPose(toBoom, toStick, toBucket, out _))
             {
                 boom = toBoom;
@@ -239,25 +254,130 @@ namespace TunnelBoringMod
             if (!shown || was != (swing, boom, stick, bucket, leftLeg, rightLeg)) Show();
         }
 
-        /// <summary>Each hand goes to the lever on its side that was last called for.</summary>
+        /// <summary>What the operator is asking for, from keys, the mouse and the gamepad together.</summary>
+        private void Read(InputDevice pad)
+        {
+            var toggleLeft = Input.GetKeyDown(KeyCode.Z);
+            var toggleRight = Input.GetKeyDown(KeyCode.C);
+            var keyLeft = new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
+            var keyRight = new Vector2(Axis(KeyCode.RightArrow, KeyCode.LeftArrow), Axis(KeyCode.UpArrow, KeyCode.DownArrow));
+
+            if (Input.GetMouseButton(1))
+            {
+                mouseX = RearControls.Push(mouseX, Input.GetAxis("Mouse X"), RearControls.MouseTravel);
+                mouseY = RearControls.Push(mouseY, Input.GetAxis("Mouse Y"), RearControls.MouseTravel);
+            }
+            else
+            {
+                mouseX = mouseY = 0f;   // let go, and it springs back
+            }
+
+            var padLeft = new Vector2(pad.LeftStick.X, pad.LeftStick.Y);
+            // with the left trigger held the right stick looks around
+            var padRight = pad.LeftTrigger.IsPressed ? Vector2.zero : new Vector2(pad.RightStick.X, pad.RightStick.Y);
+            var padUsed = padLeft.magnitude > 0.3f || padRight.magnitude > 0.3f || pad.LeftBumper.WasPressed || pad.RightBumper.WasPressed;
+            if (padUsed) padLast = true;
+            else if (keyLeft != Vector2.zero || keyRight != Vector2.zero || Input.GetMouseButton(1) || toggleLeft || toggleRight) padLast = false;
+
+            if (toggleLeft || pad.LeftBumper.WasPressed) leftDown = !leftDown;
+            if (toggleRight || pad.RightBumper.WasPressed) rightDown = !rightDown;
+
+            RearControls.Levers(
+                keyLeft.x + padLeft.x,
+                keyLeft.y + padLeft.y,
+                keyRight.x + padRight.x + RearControls.Dead(mouseX, RearControls.MouseDead),
+                keyRight.y + padRight.y + RearControls.Dead(mouseY, RearControls.MouseDead),
+                out wanted[1], out wanted[2], out wanted[3], out wanted[4]);
+        }
+
+        /// <summary>Where a hand belongs: on its lever, or across two neighbours when both are in use.</summary>
+        private void Target(int h, out Vector3 at, out Quaternion turned)
+        {
+            at = Vector3.zero;
+            turned = Quaternion.identity;
+            var count = 0;
+            for (var i = h * 3; i < h * 3 + 3; i++)
+            {
+                if ((inHand[h] & 1 << i) == 0) continue;
+                count++;
+                at += (grips[i].position - at) / count;
+                turned = count == 1 ? grips[i].rotation : Quaternion.Slerp(turned, grips[i].rotation, 1f / count);
+            }
+        }
+
+        private bool AtGrip(int h)
+        {
+            Target(h, out var at, out _);
+            return Vector3.Distance(hands[h].position, at) < 0.05f;
+        }
+
+        /// <summary>Each hand goes to the arm levers called for on its side, or else to its stabiliser's.</summary>
         private void Reach()
         {
             for (var h = 0; h < 2; h++)
             {
                 if (hands[h] == null) return;
-                // keep the lever in hand while it is wanted; else take the first that is
-                if (wanted[onLever[h]] == 0f)
+                var arm = 0;
+                for (var i = h * 3; i < h * 3 + 3; i++)
                 {
-                    for (var i = h * 3; i < h * 3 + 3; i++)
-                    {
-                        if (wanted[i] != 0f) onLever[h] = i;
-                    }
+                    if (i != 0 && i != 5 && wanted[i] != 0f) arm |= 1 << i;
                 }
 
-                var grip = grips[onLever[h]];
-                hands[h].position = Vector3.MoveTowards(hands[h].position, grip.position, HandSpeed * Time.deltaTime);
-                hands[h].rotation = Quaternion.RotateTowards(hands[h].rotation, grip.rotation, 360f * Time.deltaTime);
+                var leg = h == 0 ? 0 : 5;
+                if (arm != 0) inHand[h] = arm;
+                else if (wanted[leg] != 0f) inHand[h] = 1 << leg;
+
+                Target(h, out var at, out var turned);
+                hands[h].position = Vector3.MoveTowards(hands[h].position, at, HandSpeed * Time.deltaTime);
+                hands[h].rotation = Quaternion.RotateTowards(hands[h].rotation, turned, 360f * Time.deltaTime);
             }
+        }
+
+        /// <summary>The controls, on screen while digging, for whichever of keys or gamepad was last used.</summary>
+        private void OnGUI()
+        {
+            if (!Digging || !Keys(out _)) return;
+            var iso = RearControls.Iso;
+            var lines = padLast
+                ? new[]
+                {
+                    "Swing", "Left stick, sideways",
+                    "Boom down / up", (iso ? "Right" : "Left") + " stick, forward / back",
+                    "Stick out / in", (iso ? "Left" : "Right") + " stick, forward / back",
+                    "Bucket curl / dump", "Right stick, sideways",
+                    "Stabilisers", "LB / RB",
+                    "Look around", "LT + right stick",
+                    "Drive", "D-pad right",
+                }
+                : new[]
+                {
+                    "Swing", "A / D",
+                    "Boom down / up", iso ? "Up / Down, or mouse" : "W / S",
+                    "Stick out / in", iso ? "W / S" : "Up / Down, or mouse",
+                    "Bucket curl / dump", "Left / Right, or mouse",
+                    "Stabilisers", "Z / C",
+                    "Mouse levers", "hold right button",
+                    "Drive", "J",
+                };
+
+            var size = Mathf.Clamp(Screen.height / 62, 12, 30);
+            if (cardText == null) cardText = new GUIStyle(GUI.skin.label) { wordWrap = false };
+            cardText.fontSize = size;
+            var row = size * 1.45f;
+            var box = new Rect(12f, 12f, size * 23f, row * (lines.Length / 2 + 1) + 12f);
+            var was = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.75f);
+            GUI.DrawTexture(box, Texture2D.whiteTexture);
+            GUI.color = new Color(1f, 0.72f, 0.1f);
+            GUI.Label(new Rect(box.x + 10f, box.y + 6f, box.width, row), "REAR ARM: " + (iso ? "EXCAVATOR (ISO)" : "BACKHOE (SAE)"), cardText);
+            for (var i = 0; i < lines.Length; i += 2)
+            {
+                var y = box.y + 6f + row * (i / 2 + 1);
+                GUI.Label(new Rect(box.x + 10f, y, size * 10f, row), lines[i], cardText);
+                GUI.Label(new Rect(box.x + 10f + size * 10f, y, size * 13f, row), lines[i + 1], cardText);
+            }
+
+            GUI.color = was;
         }
 
         private void Show()
@@ -286,11 +406,11 @@ namespace TunnelBoringMod
                     case P.Bucket: place = pose.Bucket; break;
                     case P.StickCylinder:
                         place = pose.StickCylinder;
-                        Slide(m, RearLinkage.StickBase, RearLinkage.StickRod, pose.StickLength);
+                        Slide(m, RearLinkage.StickBase, RearLinkage.StickRod, pose.StickLength, RearLinkage.StickBarrel);
                         break;
                     case P.BucketCylinder:
                         place = pose.BucketCylinder;
-                        Slide(m, RearLinkage.BucketBase, RearLinkage.Joint, pose.BucketLength);
+                        Slide(m, RearLinkage.BucketBase, RearLinkage.Joint, pose.BucketLength, RearLinkage.BucketBarrel);
                         break;
                 }
 
@@ -303,7 +423,7 @@ namespace TunnelBoringMod
             }
         }
 
-        private static void Slide(Moving m, LoaderLinkage.Point a, LoaderLinkage.Point b, double length)
+        private static void Slide(Moving m, LoaderLinkage.Point a, LoaderLinkage.Point b, double length, double barrel)
         {
             var modelled = LoaderLinkage.Distance(a, b);
             var axis = (m.Forward * (float)(b.Z - a.Z) + m.Up * (float)(b.Y - a.Y)) / (float)modelled;   // one metre along, in the parent
@@ -312,7 +432,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < vertices.Length; i++)
             {
                 var along = Vector3.Dot(m.Modelled[i], per);
-                vertices[i] = m.Modelled[i] + axis * ((float)RearLinkage.Slide(along, modelled, length) - along);
+                vertices[i] = m.Modelled[i] + axis * ((float)RearLinkage.Slide(along, modelled, length, barrel) - along);
             }
 
             m.Mesh.vertices = vertices;
@@ -356,14 +476,31 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(EntityVehicle), "MoveByAttachedEntity")]
     internal static class DiggerDrivePatch
     {
-        public static void Postfix(EntityVehicle __instance)
+        public static void Postfix(EntityVehicle __instance, EntityPlayerLocal __0)
         {
             if (!DiggerRear.Digging || !DiggerSpike.Is(__instance) || __instance.movementInput == null) return;
+            EntityVehicle.isTurnTowardsLook = false;   // the left mouse button and R3 switch it on
+            var player = __0;
+            var pad = InputManager.ActiveDevice;
+            // the mouse or the right stick is on the levers, not turning the operator's head
+            if (player != null && player.movementInput != null
+                && (Input.GetMouseButton(1) || (!pad.LeftTrigger.IsPressed && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f)))
+            {
+                player.movementInput.rotation = Vector3.zero;
+            }
             __instance.movementInput.moveForward = 0f;
             __instance.movementInput.moveStrafe = 0f;
             __instance.movementInput.down = false;
             __instance.movementInput.running = false;
             __instance.movementInput.jump = true;   // the brake
         }
+    }
+
+    /// <summary>The left bumper works a stabiliser while digging, so it doesn't sound the horn.</summary>
+    [HarmonyPatch(typeof(EntityVehicle), "UseHorn")]
+    internal static class DiggerHornPatch
+    {
+        public static bool Prefix(EntityVehicle __instance) =>
+            !(DiggerRear.Digging && DiggerSpike.Is(__instance) && InputManager.ActiveDevice.LeftBumper.IsPressed);
     }
 }

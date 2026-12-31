@@ -26,8 +26,9 @@ namespace TunnelBoringMod
 
         internal const double SwingMost = 75;                          // degrees either way
         internal const double BoomHigh = -5, BoomLow = 70;             // degrees from the modelled pose, lowering positive
-        internal const double StickOut = -85, StickIn = 15;            // degrees at the boom's top, reaching out negative
-        internal const double BucketShort = 0.99, BucketLong = 1.40;   // the bucket cylinder, pin to pin; longer curls
+        internal const double StickOut = -105, StickIn = 15;           // degrees at the boom's top, reaching out negative; at -105 the rod is all the way in
+        internal const double BucketShort = 0.89, BucketLong = 1.40;   // the bucket cylinder, pin to pin; longer curls
+        internal const double StickBarrel = 0.96, BucketBarrel = 0.97;  // where each barrel ends, from its base pin
 
         // The stabilisers stand stowed at the rear corners, set at 45 degrees: a leg pivoting at its foot in a fixed channel, and at its top
         // the foot pad. They swing out and down. "Out" is along that diagonal, "across" square to it.
@@ -93,12 +94,12 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// A point of one of these cylinders, <paramref name="along"/> it from its base pin: only the rod's far end goes with its pin, sliding
-        /// out of (and into) a barrel that stays its own length.
+        /// A point of one of these cylinders, <paramref name="along"/> it from its base pin: the rod's far end goes with its pin, sliding
+        /// out of (and into) the barrel. The barrel keeps its length, shortening only when the rod's end would end up inside it.
         /// </summary>
-        internal static double Slide(double along, double modelled, double length)
+        internal static double Slide(double along, double modelled, double length, double barrel)
         {
-            return along >= modelled - 0.08 ? along + length - modelled : along;
+            return along >= modelled - 0.08 ? along + length - modelled : along * Math.Min(1, (length - 0.08) / barrel);
         }
 
         internal enum Part { None, Post, Boom, StickCylinder, Stick, BucketCylinder, Rocker, Coupler, Bucket, LeftLeg, RightLeg, LeftPad, RightPad }

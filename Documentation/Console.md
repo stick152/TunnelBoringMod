@@ -352,7 +352,9 @@ These change the world or internal settings. Use them on a test save.
 | `tbm digger sit\|parts\|pieces\|turn <box> <axis>\|seat <x y z>\|model <x y z> [turn]` | [test] Trial: sit in it, list the model's parts or mesh pieces, move the seat or model. |
 | `tbm digger hand l\|r <x y z>\|smoke <x y z>\|wheels <w f r>\|susp <t s d>\|physics` | [test] Trial: tune the hands, smoke, wheels and springs; physics lists them. |
 | `tbm digger loader <degrees> <metres>\|grip <x y z> <rx ry rz>` | [test] Trial: set the backhoe's loader, or move the hand on its joystick. Arrow keys work the loader. |
-| `tbm digger dig\|rear <swing> <boom> <stick> <metres> <leg degrees>\|palm l\|r <x y z> <rx ry rz>` | [test] Trial: turn to the rear arm (J in the seat), set it, or move a hand on its levers. A/D swing, W/S boom, Up/Down stick, Left/Right bucket, Z and C stabilisers. |
+| `tbm digger dig\|rear <swing> <boom> <stick> <metres> <leg degrees>\|palm l\|r <x y z> <rx ry rz>` | [test] Trial: turn to the rear arm (J in the seat), set it, or move a hand on its levers. Pad: D-pad right. |
+| `tbm digger pattern backhoe\|iso` | [test] Trial: the rear arm's controls, backhoe (the default: A/D swing, W/S boom, arrows stick and bucket; holding the right mouse button does the arrows' work) or excavator, with boom and stick changed over. Z and C stabilisers; on a pad the two sticks, LB and RB. |
+| `tbm digger mouse <travel>` | [test] Trial: how far the mouse moves to push a lever fully (default 12). |
 | `tbm fleetspike [status]` | [test] Drone fleet trial status. |
 | `tbm fleetspike spawn [n]\|goto [metres]\|stop` | [test] Spawn drones, send them, stop. |
 | `tbm heat` | [test] Heat map around you. |
