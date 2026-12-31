@@ -15,7 +15,7 @@ namespace TunnelBoringMod
         internal const double SlewAt = 0.055;        // the slew ring's axis, forward of the vehicle's origin
         internal const double SpinAt = 8.48;         // the claw's rotator axis, forward
 
-        internal const double BoomLow = -40, BoomHigh = 25;          // degrees from the modelled pose, raising positive
+        internal const double BoomLow = -65, BoomHigh = 25;          // degrees from the modelled pose, raising positive
         internal const double StickIn = -45, StickOut = 55;          // degrees at the boom's top, reaching out positive
         internal const double TiltShort = 1.80, TiltLong = 2.75;     // the bucket cylinder, pin to pin; longer curls
         internal const double JawOpen = 20, JawShut = -22;           // degrees each jaw swings from the modelled pose
