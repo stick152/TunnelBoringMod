@@ -356,7 +356,7 @@ namespace TunnelBoringMod
         {
             var sunk = Deepest(out var which, out var at);
             if (sunk > 0.02f) inGround = Time.time + 1.5f;
-            if (Cutting) { Unplant(); cutSteps++; return; }   // cut ground holds nothing up
+            if (Cutting) { Unplant(); return; }   // cut ground holds nothing up
             var frame = body.transform;
             if (touching >= 0)
             {
@@ -411,7 +411,6 @@ namespace TunnelBoringMod
             anchor.z = point.z + (float)z;
             body.WakeUp();
             body.AddForceAtPosition(impulse, point, ForceMode.Impulse);
-            bucketPush = impulse;
 
             if (Time.time <= borne) return;
             borne = Time.time + 1f;

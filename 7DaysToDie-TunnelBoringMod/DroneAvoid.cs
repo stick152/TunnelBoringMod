@@ -104,7 +104,7 @@ namespace TunnelBoringMod
                 }
 
                 // crops, flowers, shrubs and the like: cleared with the trees, never a structure (a planted chrysanthemum refused a strip)
-                return b.Block.IsPlant() || b.Block.IsTerrainDecoration || (name != null && name.StartsWith("planted")) ? 'V' : 'S';
+                return b.Block.IsPlant() || b.Block.IsTerrainDecoration && !Camp.IsCampBlock(b.Block) || (name != null && name.StartsWith("planted")) ? 'V' : 'S';
             }
 
             name = "";

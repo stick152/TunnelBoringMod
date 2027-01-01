@@ -23,6 +23,17 @@
 			<drop event="Destroy" count="0"/>
 		</block>
 
+		<!-- The camp's crates and folding table: the vanilla ones, seated on the ground's real surface (terrain decorations), not on the cell's floor. -->
+		<block name="tbmCampCrate">
+			<property name="Extends" value="cntWoodWritableCrate"/>
+			<property name="CreativeMode" value="Dev"/>
+			<property name="IsTerrainDecoration" value="true"/>
+		</block>
+		<block name="tbmCampTable">
+			<property name="Extends" value="restaurantTableEnd"/>
+			<property name="IsTerrainDecoration" value="true"/>
+		</block>
+
 		<!-- Stand-in for the stand-alone shaft digger (no real model or recipe yet): a vanilla control panel with our block class (see BlockShaftDigger). -->
 		<block name="tbmShaftDigger">
 			<property name="Extends" value="controlPanelBase01"/>

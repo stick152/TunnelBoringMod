@@ -318,16 +318,13 @@ namespace TunnelBoringMod
         {
             var body = Body;
             if (body == null || body.isKinematic) return;
-            Holding(body);
             if (frontBucket != null) frontBucket.Driven = !Here && driven.movementInput != null && driven.movementInput.moveForward != 0f;
             if (FrontCutting) frontBucket?.Free();
             else frontBucket?.Bear(body);
             FrontResist(body);
             leftPad?.Bear(body);
             rightPad?.Bear(body);
-            bucketPush = Vector3.zero;
             BearBucket(body);
-            velocityWas = body.velocity;
             if (strain.Length > 0) body.AddTorque(body.transform.forward * (body.mass * 0.3f * Mathf.Sin(Time.time * 40f)), ForceMode.Force);
             var machine = driven.GetVehicle();
             if (machine == null) return;
@@ -338,40 +335,7 @@ namespace TunnelBoringMod
             Unstick(machine) = held ? 0f : shove.Value;
         }
 
-        private Vector3 velocityWas, bucketPush, otherSum, bucketSum, frontSum;
-        private int heldSteps, cutSteps;
         private float inGround;
-        private float heldLogged;
-
-        /// <summary>
-        /// While the bucket is planted, a line a second on what holds the machine: the push along the ground from our parts, and what
-        /// else changed its speed (wheels, the game's drag, anything it is caught on), all as a share of the pull's direction.
-        /// </summary>
-        private void Holding(Rigidbody body)
-        {
-            var dt = Time.fixedDeltaTime;
-            if (bucketPush != Vector3.zero)
-            {
-                var ours = bucketPush / dt + (frontBucket?.Along ?? Vector3.zero) + (leftPad?.Along ?? Vector3.zero) + (rightPad?.Along ?? Vector3.zero);
-                var other = body.mass * (body.velocity - velocityWas) / dt - ours;
-                other.y = 0f;
-                var kN = (float)Machine.Weight / (body.mass * Physics.gravity.magnitude);
-                bucketSum += bucketPush / dt * kN;
-                frontSum += (frontBucket?.Along ?? Vector3.zero) * kN;
-                otherSum += other * kN;
-                heldSteps++;
-            }
-
-            if (Time.time < heldLogged || heldSteps == 0) return;
-            heldLogged = Time.time + 1f;
-            var pull = new Vector3(bucketSum.x, 0f, bucketSum.z).normalized;
-            float Of(Vector3 sum) => Vector3.Dot(sum, pull) / heldSteps;
-            var wheels = string.Join(", ", body.GetComponentsInChildren<WheelCollider>().Select(w =>
-                $"{(w.GetGroundHit(out _) ? "down" : "up")} motor {w.motorTorque:0.##} brake {w.brakeTorque:F0} rpm {w.rpm:F0} steer {w.steerAngle:F0}"));
-            Tbm.Log.Out($"Backhoe holding: over {heldSteps} steps (and {cutSteps} let go to cut), bucket pulls {Of(bucketSum):F1} kN, front bucket {Of(frontSum):F1}, wheels and the rest {Of(otherSum):F1}; wheels {wheels}.");
-            bucketSum = frontSum = otherSum = Vector3.zero;
-            heldSteps = cutSteps = 0;
-        }
 
         /// <summary>What the operator is asking for, from keys, the mouse and the gamepad together.</summary>
         private void Read(InputDevice pad)

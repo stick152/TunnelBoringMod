@@ -9,7 +9,7 @@ namespace TunnelBoringMod
     /// </summary>
     internal static class CampMath
     {
-        public enum Kind { Truck, Desk, Crate }
+        public enum Kind { Desk, Crate }
 
         public struct Item
         {
@@ -18,10 +18,10 @@ namespace TunnelBoringMod
             public int Turn;            // quarter turns on top of the camp's heading (the table ends: as the vanilla checkpoint tents pair them)
         }
 
-        /// <summary>The truck first (it is the base crate), then the two halves of the folding table (end to end along the truck) and two crates beside it on the side away from the leg.</summary>
+        /// <summary>The base crate first (the camp's spot), then the two halves of the folding table and two more crates beside it on the side away from the leg.</summary>
         public static readonly Item[] Layout =
         {
-            new Item { Kind = Kind.Truck, Along = 0, Across = 0 },
+            new Item { Kind = Kind.Crate, Along = 0, Across = 0 },
             new Item { Kind = Kind.Desk, Along = -2, Across = 3, Turn = 2 },
             new Item { Kind = Kind.Desk, Along = -1, Across = 3, Turn = 0 },
             new Item { Kind = Kind.Crate, Along = 1, Across = 3 },
@@ -105,6 +105,72 @@ namespace TunnelBoringMod
             }
 
             return list;
+        }
+
+        public const string Grapple = "vehicleTbmClawExcavator", Digger = "vehicleTbmExcavator", Backhoe = "vehicleTbmBackhoe", Forklift = "vehicleTbmForklift", Flatbed = "vehicleTbmFarmTruck";
+
+        /// <summary>The machines a stage of the work has on site: the grapple clears, the diggers shape the ground, the truck and forklift bring the surfacing.</summary>
+        public static string[] VehiclesFor(WorksiteMath.Stage stage)
+        {
+            switch (stage)
+            {
+                case WorksiteMath.Stage.Clear:
+                case WorksiteMath.Stage.Obstacles:
+                    return new[] { Grapple };
+                case WorksiteMath.Stage.Level:
+                case WorksiteMath.Stage.Shoulder:
+                    return new[] { Digger, Backhoe };
+                case WorksiteMath.Stage.Surface:
+                case WorksiteMath.Stage.Rails:
+                    return new[] { Flatbed, Forklift };
+                default:
+                    return new string[0];
+            }
+        }
+
+        /// <summary>The machines a camp has for a leg once the work reaches a stage: the flatbed from the start, and what the stage needs. They stay until the leg is finished.</summary>
+        public static string[] Wanted(WorksiteMath.Stage stage)
+        {
+            var list = new List<string> { Flatbed };
+            foreach (var v in VehiclesFor(stage))
+            {
+                if (v != Flatbed)
+                {
+                    list.Add(v);
+                }
+            }
+
+            return list.ToArray();
+        }
+
+        /// <summary>Whether the camp moves up to work of this stage. Tree clearing runs down the whole leg in minutes, so the camp waits for the ground work.</summary>
+        public static bool Follows(WorksiteMath.Stage stage)
+        {
+            return stage != WorksiteMath.Stage.Clear;
+        }
+
+        /// <summary>The camp moves up when the section being worked is further than this from its truck (metres on the ground).</summary>
+        public const float MoveBeyond = 150f;
+
+        public static bool TooFar(float truckX, float truckZ, float workX, float workZ)
+        {
+            float dx = workX - truckX, dz = workZ - truckZ;
+            return dx * dx + dz * dz > MoveBeyond * MoveBeyond;
+        }
+
+        /// <summary>A parking space: this far along and across from the truck, away from the leg. It is 11 cells long and 5 wide.</summary>
+        public const int ParkAlong = 5, ParkAcross = 2;
+
+        /// <summary>Where a machine is parked, the best first: beside the crates, then further out, then behind and ahead of the camp.</summary>
+        public static IEnumerable<(int along, int across)> Parks()
+        {
+            foreach (var along in new[] { 0, -12, 12, -24, 24 })
+            {
+                foreach (var across in new[] { 7, 13, 19, 25 })
+                {
+                    yield return (along, across);
+                }
+            }
         }
 
         /// <summary>The distance on the ground from a point to the segment a-b.</summary>

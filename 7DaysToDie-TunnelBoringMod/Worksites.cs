@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
@@ -88,6 +89,7 @@ namespace TunnelBoringMod
         {
             return Road && TieIns.Target(Ties, c.X, c.Z, 0f, out var floor, out var paved) && paved ? floor : PaveAt(c.Along);
         }
+        public Dictionary<long, RunwayMath.Column> Slopes;   // the side-slope columns by place, made when first asked for
         public readonly Dictionary<long, RailRef> RailIndex = new Dictionary<long, RailRef>();   // an edge column's place in its section's edge list
 
         /// <summary>The paving's height at a distance along the strip (a runway) or the road (chainage).</summary>
@@ -651,6 +653,115 @@ namespace TunnelBoringMod
             return null;
         }
 
+        /// <summary>The section the work is at: the one drones are on, else the first that is not done with everything before it read as done; null when that cannot be told yet.</summary>
+        internal static WorksiteSection Active()
+        {
+            if (current == null)
+            {
+                return null;
+            }
+
+            foreach (var s in current.Sections)
+            {
+                if (s.Working && s.Stage != WorksiteMath.Stage.Done)
+                {
+                    return s;
+                }
+            }
+
+            foreach (var s in current.Sections)
+            {
+                if (!s.Known)
+                {
+                    return null;
+                }
+
+                if (s.Stage != WorksiteMath.Stage.Done)
+                {
+                    return s;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Whether any drone is still felling trees on the worksite. A section with none left reads as ready for ground work while that goes on.</summary>
+        internal static bool Clearing
+        {
+            get { return Fleet.Jobs().Any(j => j is LumberJob && !j.Finished && ((LumberJob)j).Section != null); }
+        }
+
+        /// <summary>The camp has left these cells, where the side slopes were never graded (built things are left alone): the shoulders there are looked at again.</summary>
+        internal static void Reopen(List<Vector3i> cells)
+        {
+            if (current == null || current.Registered || current.Tunnel || cells.Count == 0)
+            {
+                return;
+            }
+
+            int x0 = cells.Min(c => c.x) - 4, x1 = cells.Max(c => c.x) + 4, z0 = cells.Min(c => c.z) - 4, z1 = cells.Max(c => c.z) + 4;
+            foreach (var s in current.Sections)
+            {
+                if (s.ShoulderDone && s.ShoulderCols.Exists(c => c.X >= x0 && c.X <= x1 && c.Z >= z0 && c.Z <= z1))
+                {
+                    s.ShoulderDone = false;
+                    s.Cur[2] = s.Found[2] = 0;
+                    s.Unloaded[2] = false;
+                }
+            }
+        }
+
+        private static Worksite finished;   // its leg is done: the plan's next one is staked when the drones have gone
+
+        /// <summary>When a leg is finished, the next unbuilt leg of the plan is staked.</summary>
+        private static void NextLegWhenDone()
+        {
+            var ws = current;
+            if (ws.Tunnel && !ws.Registered && ws.Sections.All(s => s.Stage == WorksiteMath.Stage.Done))
+            {
+                var p = ProjectRecords.AllPlans.Find(q => q.Id == ws.PlanId);
+                var at = LegOf(p, ws);
+                if (at >= 0 && p.Chain.Legs[at].IsBuilt)
+                {
+                    ws.Registered = true;
+                    finished = ws;
+                }
+            }
+
+            if (finished != ws || ws.Sections.Any(s => s.Working))
+            {
+                return;
+            }
+
+            finished = null;
+            var plan = ProjectRecords.AllPlans.Find(p => p.Id == ws.PlanId);
+            var leg = LegOf(plan, ws);
+            if (leg < 0)
+            {
+                return;
+            }
+
+            for (var i = leg + 1; i < plan.LegCount; i++)
+            {
+                if (plan.Chain.Legs[i].IsBuilt)
+                {
+                    continue;
+                }
+
+                var said = Show(plan, i);
+                if (current != null && current != ws)
+                {
+                    pickPlan = plan.Id;
+                    pickLeg = i;
+                }
+
+                Camp.Say(ws.Name + " leg " + (leg + 1) + " is finished. " + said);
+                return;
+            }
+
+            Camp.Say(ws.Name + ": that was the last leg.");
+        }
+
         /// <summary>Keeps the section loaded while a job works it.</summary>
         internal static void Attach(WorksiteSection sec)
         {
@@ -1011,6 +1122,7 @@ namespace TunnelBoringMod
                 }
 
                 ws.Registered = true;
+                finished = ws;
                 SaveDesign(ws, false);
                 Tbm.Log.Out($"Worksite {ws.Name}: road finished" + (plan != null ? ", recorded as built (journal #" + ws.StripId + ")" : " (a test road: not recorded, journal #" + ws.StripId + ")"));
                 return;
@@ -1019,6 +1131,7 @@ namespace TunnelBoringMod
             var f = ws.Frame;
             Runway.Register(ws.StripId, f.X0, f.Z0, f.Heading, f.Length, f.Width, ws.DesignBase, ws.DesignSlope);
             ws.Registered = true;
+            finished = ws;
             SaveDesign(ws, false);
             Tbm.Log.Out($"Worksite {ws.Name}: finished, recorded as runway #{ws.StripId}");
         }
@@ -1188,6 +1301,12 @@ namespace TunnelBoringMod
             }
 
             Finish();
+            NextLegWhenDone();
+            if (current == null)
+            {
+                return;
+            }
+
             if (Time.time >= saveAt)
             {
                 saveAt = Time.time + 10f;

@@ -168,7 +168,7 @@ namespace TunnelBoringMod
                 return false; // somebody's crops
             }
 
-            return bv.Block is BlockModelTree || bv.Block.IsPlant() || bv.Block.IsTerrainDecoration || n.StartsWith("tree") || n == BoringJobs.StakeBlock
+            return bv.Block is BlockModelTree || bv.Block.IsPlant() || bv.Block.IsTerrainDecoration && !Camp.IsCampBlock(bv.Block) || n.StartsWith("tree") || n == BoringJobs.StakeBlock
                    || n.StartsWith("resourceRock") || (n.StartsWith("rock") && n.Length <= 7) || (n.StartsWith("ore") && n.EndsWith("Boulder"));
         }
     }

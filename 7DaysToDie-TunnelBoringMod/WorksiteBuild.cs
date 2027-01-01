@@ -146,7 +146,7 @@ namespace TunnelBoringMod
                 }
 
                 var bn = above.Block.GetBlockName();
-                var growing = above.Block is BlockModelTree || above.Block.IsPlant() || above.Block.IsTerrainDecoration || (bn != null && (bn.StartsWith("tree") || bn.StartsWith("planted")));
+                var growing = !Camp.IsCampBlock(above.Block) && (above.Block is BlockModelTree || above.Block.IsPlant() || above.Block.IsTerrainDecoration || (bn != null && (bn.StartsWith("tree") || bn.StartsWith("planted"))));
                 if (!growing)
                 {
                     at = y;
@@ -250,15 +250,59 @@ namespace TunnelBoringMod
             }
 
             natural = Runway.NaturalHeight(world, c.X, c.Z, surface);
+            target = Graded(ws, c, natural);
+            return true;
+        }
+
+        /// <summary>The height a shoulder column is graded to, from the ground's own.</summary>
+        private static float Graded(Worksite ws, RunwayMath.Column c, float natural)
+        {
+            float target;
             if (TieIns.Target(ws.Ties, c.X, c.Z, natural, out target, out _))
             {
-                return true;
+                return target;
             }
 
-            target = ws.Road
+            return ws.Road
                 ? (float)RoadFootprint.TargetHeight(ws.PaveAt(c.Edge), natural, ws.HalfWidth + c.Dist, ws.HalfWidth, RoadBuild.SideSlope)
                 : RunwayMath.BatterSurface(natural, ws.PaveAt(c.Edge), c.Dist);
-            return true;
+        }
+
+        /// <summary>Whether the side slopes will raise or lower the ground here by more than <paramref name="by"/>, whatever stands on it now.</summary>
+        internal static bool Regrades(World world, Worksite ws, int x, int z, float by)
+        {
+            if (ws.Tunnel || !ws.DesignReady)
+            {
+                return false;
+            }
+
+            if (ws.Slopes == null)
+            {
+                ws.Slopes = new System.Collections.Generic.Dictionary<long, RunwayMath.Column>();
+                foreach (var s in ws.Sections)
+                {
+                    foreach (var col in s.ShoulderCols)
+                    {
+                        ws.Slopes[KeyOf(col)] = col;
+                    }
+                }
+            }
+
+            RunwayMath.Column c;
+            int top;
+            if (!ws.Slopes.TryGetValue(((long)x << 32) ^ (uint)z, out c))
+            {
+                return false;
+            }
+
+            var surface = Runway.SurfaceOf(world, x, z, out top);
+            if (surface < 0)
+            {
+                return false;
+            }
+
+            var natural = Runway.NaturalHeight(world, x, z, surface);
+            return Math.Abs(Graded(ws, c, natural) - natural) > by;
         }
 
         /// <summary>True when the shoulder column is graded already (or is left alone for good): the ground's height is the batter's height.</summary>

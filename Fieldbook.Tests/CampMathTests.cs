@@ -34,7 +34,7 @@ namespace Fieldbook.Tests
                 Assert.InRange(item.Across, CampMath.AcrossMin, CampMath.AcrossMax);
             }
 
-            Assert.Equal(CampMath.Kind.Truck, CampMath.Layout[0].Kind);
+            Assert.Equal(CampMath.Kind.Crate, CampMath.Layout[0].Kind);
         }
 
         [Fact]
@@ -46,6 +46,57 @@ namespace Fieldbook.Tests
             foreach (var s in spots)
             {
                 Assert.True(System.Math.Abs(s.Across) + CampMath.AcrossMin >= 14f / 2f + CampMath.Gap);
+            }
+        }
+
+        [Fact]
+        public void EachStageHasItsMachines()
+        {
+            Assert.Equal(new[] { CampMath.Grapple }, CampMath.VehiclesFor(WorksiteMath.Stage.Clear));
+            Assert.Equal(new[] { CampMath.Grapple }, CampMath.VehiclesFor(WorksiteMath.Stage.Obstacles));
+            Assert.Equal(new[] { CampMath.Digger, CampMath.Backhoe }, CampMath.VehiclesFor(WorksiteMath.Stage.Level));
+            Assert.Equal(new[] { CampMath.Digger, CampMath.Backhoe }, CampMath.VehiclesFor(WorksiteMath.Stage.Shoulder));
+            Assert.Equal(new[] { CampMath.Flatbed, CampMath.Forklift }, CampMath.VehiclesFor(WorksiteMath.Stage.Surface));
+            Assert.Empty(CampMath.VehiclesFor(WorksiteMath.Stage.Done));
+        }
+
+        [Fact]
+        public void TheFlatbedComesWithTheCampAndTheRestByStage()
+        {
+            Assert.Equal(new[] { CampMath.Flatbed, CampMath.Grapple }, CampMath.Wanted(WorksiteMath.Stage.Clear));
+            Assert.Equal(new[] { CampMath.Flatbed, CampMath.Forklift }, CampMath.Wanted(WorksiteMath.Stage.Surface));
+            Assert.Equal(new[] { CampMath.Flatbed }, CampMath.Wanted(WorksiteMath.Stage.Done));
+        }
+
+        [Fact]
+        public void TheCampWaitsOutTheTreeClearing()
+        {
+            Assert.False(CampMath.Follows(WorksiteMath.Stage.Clear));
+            Assert.True(CampMath.Follows(WorksiteMath.Stage.Obstacles));
+            Assert.True(CampMath.Follows(WorksiteMath.Stage.Surface));
+        }
+
+        [Fact]
+        public void TheCampMovesOnlyWhenTheWorkIsFar()
+        {
+            Assert.False(CampMath.TooFar(0f, 0f, 100f, 100f));
+            Assert.True(CampMath.TooFar(0f, 0f, 0f, 151f));
+        }
+
+        [Fact]
+        public void ParkingSpacesKeepOffTheCampAndEachOther()
+        {
+            var parks = new System.Collections.Generic.List<(int along, int across)>(CampMath.Parks());
+            foreach (var p in parks)
+            {
+                Assert.True(p.across - CampMath.ParkAcross > CampMath.AcrossMax);
+                foreach (var q in parks)
+                {
+                    if (p != q)
+                    {
+                        Assert.True(System.Math.Abs(p.along - q.along) > 2 * CampMath.ParkAlong || System.Math.Abs(p.across - q.across) > 2 * CampMath.ParkAcross);
+                    }
+                }
             }
         }
 

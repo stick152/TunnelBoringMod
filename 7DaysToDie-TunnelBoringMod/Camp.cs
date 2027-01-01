@@ -6,21 +6,24 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The camp at a staked worksite (Documentation/Worksites.md, "Camp"): a farm truck that is the drones' base crate, a folding table for the laptop and two crates, set beside the start of the leg.
+    /// The camp at a staked worksite (Documentation/Worksites.md, "Camp"): the drones' base crate, a folding table for the laptop and two more crates (and a farm truck to drive, see CampFollow), set beside the start of the leg.
     /// It is the server's, like the worksite. It goes up when the ground there is loaded. It stays where it is until it is removed, and it is only removed while empty.
     /// </summary>
-    internal static class Camp
+    internal static partial class Camp
     {
-        private const string Truck = "tbmCampTruck";
-        private const string Desk = "restaurantTableEnd";   // laminate top on a metal frame; two ends make the folding table for the laptop
-        private const string Crate = "cntWoodWritableCrate";
+        private const string Truck = "tbmCampTruck";   // the static storage truck of camps put up before the drivable one
+        private const string Desk = "tbmCampTable";   // laminate top on a metal frame; two ends make the folding table for the laptop
+        private const string Crate = "tbmCampCrate";
+        private const string OldDesk = "restaurantTableEnd", OldCrate = "cntWoodWritableCrate";   // what camps were built of before
 
-        private const int MaxStep = 1;   // how far the ground under the camp may rise or fall from the truck's
+        private const int MaxStep = 1;   // earthworks that change the ground by more than this are in the way
+        private const float MaxSpread = 1f;   // from the lowest to the highest ground under the camp, or under a parked machine
 
         private static readonly List<Vector3i> placed = new List<Vector3i>();   // the truck first
         private static Worksite pending;
         private static float nextAt;
         private static bool toldNoRoom;
+        private static string siteKey = "";   // the worksite the camp stands at
 
         internal static bool Standing { get { return placed.Count > 0; } }
 
@@ -47,7 +50,7 @@ namespace TunnelBoringMod
         {
             if (Standing)
             {
-                return "Camp: truck at " + placed[0].x + ", " + placed[0].z + ".";
+                return "Camp: at " + placed[0].x + ", " + placed[0].z + "." + VehicleLine();
             }
 
             if (Tbm.Joined)
@@ -72,10 +75,10 @@ namespace TunnelBoringMod
                 return;
             }
 
-            // a truck that was broken or carried off is no camp any more
-            if (Standing && Loaded(world, placed[0].x, placed[0].z) && world.GetBlock(placed[0]).Block.GetBlockName() != Truck)
+            // a camp whose base crate was broken or carried off is no camp any more
+            if (Standing && Loaded(world, placed[0].x, placed[0].z) && !IsCampStore(world.GetBlock(placed[0]).Block.GetBlockName()))
             {
-                Tbm.Log.Out($"Camp: the truck at {placed[0]} is gone");
+                Tbm.Log.Out($"Camp: the base crate at {placed[0]} is gone");
                 placed.Clear();
                 Save();
             }
@@ -84,6 +87,24 @@ namespace TunnelBoringMod
             {
                 TryPlace(world, pending);
             }
+
+            if (Standing)
+            {
+                Follow(world);
+                Vehicles(world);
+            }
+        }
+
+        /// <summary>The camp's own blocks. They are marked as terrain decorations so that they sit on the ground, and whatever clears plants and decorations has to leave them.</summary>
+        internal static bool IsCampBlock(Block block)
+        {
+            var name = block.GetBlockName();
+            return name == Crate || name == Desk || name == Truck;
+        }
+
+        private static bool IsCampStore(string name)
+        {
+            return name == Crate || name == OldCrate || name == Truck;
         }
 
         private static bool Loaded(World world, int x, int z)
@@ -121,42 +142,19 @@ namespace TunnelBoringMod
 
         private static void TryPlace(World world, Worksite ws)
         {
-            var ci = CultureInfo.InvariantCulture;
-            float sx, sz;
-            if (ws.Src == null || ws.Sections.Count == 0 || !float.TryParse(ws.Src[2], NumberStyles.Float, ci, out sx) || !float.TryParse(ws.Src[3], NumberStyles.Float, ci, out sz))
+            if (ws.Src == null || ws.Sections.Count == 0)
             {
                 pending = null;
                 return;
             }
 
-            // the leg's heading at its start (a tunnel's portal box may face either way, so it is turned towards the far end)
-            var heading = ws.Sections[0].Yaw;
-            var rad = heading * Mathf.Deg2Rad;
-            float ux = Mathf.Sin(rad), uz = Mathf.Cos(rad);
-            float ex, ez;
-            if (ws.Tunnel && float.TryParse(ws.Src[4], NumberStyles.Float, ci, out ex) && float.TryParse(ws.Src[5], NumberStyles.Float, ci, out ez) && (ex - sx) * ux + (ez - sz) * uz < 0f)
-            {
-                ux = -ux;
-                uz = -uz;
-                heading += 180f;
-            }
-
-            var quarter = CampMath.Quarter(heading);
-            var lines = Lines(ws);
-            var allLoaded = true;
             var cells = new List<Vector3i>();
-            foreach (var spot in CampMath.Spots(ws.Width))
+            int quarter, side;
+            bool allLoaded;
+            if (Find(world, ws, Worksites.Active() ?? ws.Sections[0], cells, out quarter, out side, out allLoaded))
             {
-                var tx = Mathf.FloorToInt(sx + ux * spot.Along + uz * spot.Across);
-                var tz = Mathf.FloorToInt(sz + uz * spot.Along - ux * spot.Across);
-                bool loaded;
-                if (Fits(world, lines, quarter, spot.Side, tx, tz, cells, out loaded))
-                {
-                    Place(world, quarter, cells);
-                    return;
-                }
-
-                allLoaded &= loaded;
+                Place(world, ws, quarter, side, cells);
+                return;
             }
 
             if (allLoaded && !toldNoRoom)
@@ -166,18 +164,100 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>A place for the camp by the start of a section: the truck's quarter turn, the side of the leg, and the cells of everything in it.</summary>
+        private static bool Find(World world, Worksite ws, WorksiteSection sec, List<Vector3i> cells, out int quarter, out int side, out bool allLoaded)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            var heading = sec.Yaw;
+            var rad = heading * Mathf.Deg2Rad;
+            float ux = Mathf.Sin(rad), uz = Mathf.Cos(rad);
+            var sx = sec.Centre.x - ux * sec.Length / 2f;
+            var sz = sec.Centre.z - uz * sec.Length / 2f;
+            float ax, az, ex, ez;
+            if (ws.Tunnel && float.TryParse(ws.Src[2], NumberStyles.Float, ci, out ax) && float.TryParse(ws.Src[3], NumberStyles.Float, ci, out az)
+                && float.TryParse(ws.Src[4], NumberStyles.Float, ci, out ex) && float.TryParse(ws.Src[5], NumberStyles.Float, ci, out ez))
+            {
+                // at a portal: its point, heading towards the other end (the portal box may face either way)
+                if (sec.Index > 0)
+                {
+                    float t = ax, u = az;
+                    ax = ex; az = ez; ex = t; ez = u;
+                }
+
+                sx = ax;
+                sz = az;
+                if ((ex - sx) * ux + (ez - sz) * uz < 0f)
+                {
+                    ux = -ux;
+                    uz = -uz;
+                    heading += 180f;
+                }
+            }
+
+            quarter = CampMath.Quarter(heading);
+            side = 1;
+            var lines = Lines(ws);
+            allLoaded = true;
+            foreach (var spot in CampMath.Spots(ws.Width))
+            {
+                var tx = Mathf.FloorToInt(sx + ux * spot.Along + uz * spot.Across);
+                var tz = Mathf.FloorToInt(sz + uz * spot.Along - ux * spot.Across);
+                bool loaded;
+                if (Fits(world, lines, quarter, spot.Side, tx, tz, cells, out loaded))
+                {
+                    side = spot.Side;
+                    return true;
+                }
+
+                allLoaded &= loaded;
+            }
+
+            return false;
+        }
+
         /// <summary>Whether the whole camp can stand with its truck here: level ground with nothing on it but grass, dry, off the strips, outside traders and claims, nobody standing there.</summary>
         private static bool Fits(World world, List<float[]> lines, int quarter, int side, int tx, int tz, List<Vector3i> into, out bool loaded)
         {
-            loaded = true;
             into.Clear();
+            var ground = new Dictionary<long, int>();
+            if (!Clear(world, lines, quarter, side, tx, tz, CampMath.AlongMin, CampMath.AlongMax, CampMath.AcrossMin, CampMath.AcrossMax, ground, out loaded))
+            {
+                return false;
+            }
+
+            foreach (var p in world.Players.list)
+            {
+                if (Mathf.Abs(p.position.x - tx) < 7f && Mathf.Abs(p.position.z - tz) < 7f)
+                {
+                    return false;
+                }
+            }
+
+            foreach (var item in CampMath.Layout)
+            {
+                int ox, oz;
+                CampMath.Offset(quarter, side, item.Along, item.Across, out ox, out oz);
+                into.Add(new Vector3i(tx + ox, ground[Key(tx + ox, tz + oz)] + 1, tz + oz));
+            }
+
+            return true;
+        }
+
+        private static long Key(int x, int z)
+        {
+            return ((long)x << 32) ^ (uint)z;
+        }
+
+        /// <summary>Whether a rectangle of cells round a point is level ground (the surface itself, not the block heights) with nothing on it but grass, dry, off the strips, outside traders and other players' claims; fills in each cell's ground height.</summary>
+        private static bool Clear(World world, List<float[]> lines, int quarter, int side, int tx, int tz, int alongMin, int alongMax, int acrossMin, int acrossMax, Dictionary<long, int> ground, out bool loaded)
+        {
+            loaded = true;
             var player = world.GetPrimaryPlayer();
             var owner = player != null ? GameManager.Instance.GetPersistentPlayerList()?.GetPlayerDataFromEntityID(player.entityId) : null;
-            var truckY = int.MinValue;
-            var ground = new Dictionary<long, int>();
-            for (var a = CampMath.AlongMin; a <= CampMath.AlongMax; a++)
+            float low = float.MaxValue, high = float.MinValue;
+            for (var a = alongMin; a <= alongMax; a++)
             {
-                for (var c = CampMath.AcrossMin; c <= CampMath.AcrossMax; c++)
+                for (var c = acrossMin; c <= acrossMax; c++)
                 {
                     int ox, oz;
                     CampMath.Offset(quarter, side, a, c, out ox, out oz);
@@ -198,17 +278,15 @@ namespace TunnelBoringMod
 
                     int top;
                     var surface = Runway.SurfaceOf(world, x, z, out top);
-                    if (surface < 0)
+                    if (surface < 0 || Earthworks(world, x, z))
                     {
                         return false;
                     }
 
-                    if (truckY == int.MinValue)
-                    {
-                        truckY = surface;
-                    }
-
-                    if (Mathf.Abs(surface - truckY) > MaxStep)
+                    var height = Runway.NaturalHeight(world, x, z, surface);
+                    low = Mathf.Min(low, height);
+                    high = Mathf.Max(high, height);
+                    if (high - low > MaxSpread)
                     {
                         return false;
                     }
@@ -228,59 +306,60 @@ namespace TunnelBoringMod
                         }
                     }
 
-                    ground[((long)x << 32) ^ (uint)z] = surface;
+                    ground[Key(x, z)] = surface;
                 }
-            }
-
-            foreach (var p in world.Players.list)
-            {
-                if (Mathf.Abs(p.position.x - tx) < 7f && Mathf.Abs(p.position.z - tz) < 7f)
-                {
-                    return false;
-                }
-            }
-
-            foreach (var item in CampMath.Layout)
-            {
-                int ox, oz;
-                CampMath.Offset(quarter, side, item.Along, item.Across, out ox, out oz);
-                into.Add(new Vector3i(tx + ox, ground[((long)(tx + ox) << 32) ^ (uint)(tz + oz)] + 1, tz + oz));
             }
 
             return true;
         }
 
-        private static void Place(World world, int quarter, List<Vector3i> cells)
+        private static void Place(World world, Worksite ws, int quarter, int side, List<Vector3i> cells)
+        {
+            if (!PutBlocks(world, quarter, cells))
+            {
+                pending = null;
+                return;
+            }
+
+            pending = null;
+            siteKey = ws.Key;
+            campQuarter = quarter;
+            campSide = side;
+            MoveVehicles(world, ws);   // machines still parked from a camp that was lost come to this one
+            Save();
+            var had = Lumber.HasBase;
+            var old = Lumber.BaseCrate;
+            var why = Lumber.SetBaseAt(placed[0]);
+            Tbm.Log.Out($"Camp placed at {placed[0]}: {why}");
+            Say("Camp set up at " + placed[0].x + ", " + placed[0].z + ". The crate nearest the strip is " + (had ? "now " : "") + "the base crate: load it with tools and supplies. Put one of an item in another camp crate, or in the parked flatbed, and drones add to it there." + (had ? " Your old base crate at " + old.x + ", " + old.z + " keeps what is in it." : ""));
+        }
+
+        /// <summary>Sets the camp's blocks at these cells (the truck first) and remembers them.</summary>
+        private static bool PutBlocks(World world, int quarter, List<Vector3i> cells)
         {
             var values = new List<BlockValue>();
             foreach (var item in CampMath.Layout)
             {
-                var name = item.Kind == CampMath.Kind.Truck ? Truck : item.Kind == CampMath.Kind.Desk ? Desk : Crate;
+                var name = item.Kind == CampMath.Kind.Desk ? Desk : Crate;
                 var bv = Block.GetBlockValue(name);
                 if (bv.isair)
                 {
                     Tbm.Log.Warning("Camp: no block named " + name);
-                    pending = null;
-                    return;
+                    return false;
                 }
 
                 bv.rotation = (byte)((quarter + item.Turn) % 4);
                 values.Add(bv);
             }
 
+            placed.Clear();
             for (var i = 0; i < cells.Count; i++)
             {
                 world.SetBlockRPC(cells[i], values[i]);
                 placed.Add(cells[i]);
             }
 
-            pending = null;
-            Save();
-            var had = Lumber.HasBase;
-            var old = Lumber.BaseCrate;
-            var why = Lumber.SetBaseAt(placed[0]);
-            Tbm.Log.Out($"Camp placed, truck at {placed[0]}: {why}");
-            Say("Camp set up at " + placed[0].x + ", " + placed[0].z + ". The truck is " + (had ? "now " : "") + "the base crate: load it with tools and supplies. Put one of an item in a camp crate and drones add to it there." + (had ? " Your old base crate at " + old.x + ", " + old.z + " keeps what is in it." : ""));
+            return true;
         }
 
         /// <summary>Takes the camp down when everything in it is empty and closed; says why not otherwise.</summary>
@@ -295,7 +374,9 @@ namespace TunnelBoringMod
             if (!Standing)
             {
                 pending = null;
-                return "No camp.";
+                var still = RemoveVehicles(world);
+                Save();
+                return "No camp." + still;
             }
 
             foreach (var at in placed)
@@ -327,22 +408,28 @@ namespace TunnelBoringMod
                 }
             }
 
-            foreach (var at in placed)
+            var kept = RemoveVehicles(world);
+            ClearBlocks(world, placed);
+            Worksites.Reopen(placed);
+            placed.Clear();
+            pending = null;
+            Save();
+            return "Camp removed." + kept;
+        }
+
+        private static void ClearBlocks(World world, List<Vector3i> cells)
+        {
+            foreach (var at in cells)
             {
                 var name = world.GetBlock(at).Block.GetBlockName();
-                if (name == Truck || name == Desk || name == Crate)
+                if (IsCampStore(name) || name == Desk || name == OldDesk)
                 {
                     world.SetBlockRPC(at, BlockValue.Air);
                 }
             }
-
-            placed.Clear();
-            pending = null;
-            Save();
-            return "Camp removed.";
         }
 
-        private static void Say(string text)
+        internal static void Say(string text)
         {
             Tbm.Log.Out("Camp: " + text);
             var world = GameManager.Instance != null ? GameManager.Instance.World : null;
@@ -373,6 +460,7 @@ namespace TunnelBoringMod
                     lines.Add(p.x + "|" + p.y + "|" + p.z);
                 }
 
+                SaveState(lines);
                 File.WriteAllLines(FilePath(), lines.ToArray());
             }
             catch (System.Exception ex)
@@ -400,6 +488,11 @@ namespace TunnelBoringMod
                 {
                     var p = line.Split('|');
                     int x, y, z;
+                    if (LoadState(p))
+                    {
+                        continue;
+                    }
+
                     if (p.Length == 3 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y) && int.TryParse(p[2], out z))
                     {
                         placed.Add(new Vector3i(x, y, z));
@@ -417,6 +510,7 @@ namespace TunnelBoringMod
             placed.Clear();
             pending = null;
             toldNoRoom = false;
+            ForgetState();
         }
     }
 }

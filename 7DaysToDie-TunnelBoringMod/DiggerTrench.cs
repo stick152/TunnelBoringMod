@@ -79,7 +79,7 @@ namespace TunnelBoringMod
 
             // nothing built may stand on what is taken; grass and shrubs go with it
             var above = world.GetBlock(new Vector3i(x, y + 1, z));
-            if (!above.isair && (!above.Block.IsTerrainDecoration || Solid(above))) { refused = above.Block.GetBlockName() + " stands on it"; return; }
+            if (!above.isair && (!above.Block.IsTerrainDecoration || Solid(above) || Camp.IsCampBlock(above.Block))) { refused = above.Block.GetBlockName() + " stands on it"; return; }
             if (!above.isair) changes.Add(new BlockChangeInfo(new Vector3i(x, y + 1, z), BlockValue.Air, MarchingCubes.DensityAir));
 
             for (var at = y; at > carrier; at--) changes.Add(new BlockChangeInfo(new Vector3i(x, at, z), BlockValue.Air, MarchingCubes.DensityAir));

@@ -1,5 +1,8 @@
 # Unreleased
 
+- The worksite camp keeps up with the work: it moves, with what is in its containers, when the ground work gets more than 150 m away, the earthworks would reach it, or another leg is staked.
+- The camp's storage-only truck is gone: it has a drivable flatbed and crates, and machines on loan that arrive as the work needs them (grapple excavator, excavator, backhoe, forklift) and stay until the leg is finished. Single player only.
+- When a leg is finished, the plan's next leg is staked by itself.
 - Multiplayer: the drone HOME and HOME ALL buttons and `tbm drone home` no longer fail with an error when you have joined a server.
 - Multiplayer: drones that are too far off to be loaded now show in the drone app and on the terminal map, and can be called home. The server and every player need the update.
 - Multiplayer: the tunnel side view now works when you have joined someone else's game.
@@ -45,3 +48,5 @@
 - Trial backhoe: the rear bucket now digs, as the excavator's does. It cuts what its cylinders and footing have the force for, stalls or drags the machine against what they have not, and plants to lift or pull it. Put the stabilisers and front bucket down to dig; on its tyres alone it drags itself toward the hole.
 - Trial backhoe: it now has a John Deere 310L's forces and speeds (arm, swing, stabilisers, front loader) and driving speeds: 20 km/h, 37 with turbo, 12.5 backing.
 - Trial backhoe: the front bucket digs while driving. Its lip cuts the ground as you drive, curl or lift it in, slows the truck by the load, and stalls against what is too hard (rock, paving). Resting flat it still holds and lifts the machine. It cuts down only to the level the back wheels stand on, or a little below with the lip tipped down.
+- The worksite camp and its machines only go on level ground, and parked machines settle onto it instead of hanging in the air.
+- Drones use the camp flatbed's storage as well as the crates, while it is parked within 40 m of the camp with nobody in it.
