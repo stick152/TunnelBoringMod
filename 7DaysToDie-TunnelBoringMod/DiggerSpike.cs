@@ -260,6 +260,11 @@ namespace TunnelBoringMod
         /// <summary>The farm trucks about, whose beds a forklift can load.</summary>
         internal static IEnumerable<DiggerTruck> Trucks => worn.Values.Select(w => w.truck).Where(t => t != null);
 
+        private DiggerHitch hitch;
+
+        /// <summary>The farm tractor's weight, drive and chain; null on every other machine.</summary>
+        internal DiggerHitch Hitch => hitch;
+
         private bool rearSteer;
 
         internal bool RearSteer => rearSteer;
@@ -388,6 +393,13 @@ namespace TunnelBoringMod
                     var rigid = target.PhysicsTransform.GetComponent<Rigidbody>();
                     rigid.centerOfMass = new Vector3(rigid.centerOfMass.x, centreUp, rigid.centerOfMass.z);
                     return "Centre of mass moved.";
+                case "chain":
+                    if (hitch == null) return "Only the farm tractor takes a chain.";
+                    var where = p.Count > 2 ? p[2].ToLowerInvariant() : "";
+                    if (where == "low" || where == "high") return hitch.Chain(where == "high");
+                    return where == "off" ? hitch.Unchain() : "tbm digger chain low|high|off";
+                case "right":
+                    return hitch == null ? "Only the farm tractor, for now." : hitch.Right();
                 case "pattern":
                     var which = p.Count > 2 ? p[2].ToLowerInvariant() : "";
                     if (which == "iso" || which == "backhoe") RearControls.Iso = which == "iso";
@@ -622,6 +634,15 @@ namespace TunnelBoringMod
             v.VelocityMaxBackward = m.Back;
             v.VelocityMaxTurboForward = m.Turbo;
             v.VelocityMaxTurboBackward = m.Back;
+            if (m.Farm)
+            {
+                var fitted = hitch = DiggerHitch.Fit(target);
+                restore.Add(() =>
+                {
+                    Object.Destroy(fitted);
+                    hitch = null;
+                });
+            }
         }
 
         /// <summary>

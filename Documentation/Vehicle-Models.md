@@ -41,7 +41,9 @@ The player 4x4 (`VTruck4x4P`) has `Hood`, `TailGate`, `4X4doorL`, `4X4doorR` and
 
 User's rule for it: whatever can articulate should. `DiggerTractor.cs` moves: front axle (swings on its pin, wheels with it), knuckles, hubs and tie rod (steer about a king pin at each end; split from the axle by shared corners), steering cylinder, drive shaft, engine, exhaust and hoses (shake), seat and driver (sprung), gear, range, brake and throttle levers, front and rear shackles (swing), hood with air cleaner and headlamps (lifts); `DiggerWheels.cs` the wheels, steering wheel and pedals. Fixed: body (radiator, fenders, rear axle), the two steps, the two rear lamps. The model has no separate fan, pulley, hitch arms or PTO shaft.
 
-Next for it: tune the physics and ride (it still has mostly the 4x4's collision and figures chosen by eye), including a tractor's tendency to rear over backwards onto the driver when pulling. Then field implements (`Roadmap/Drones.md`).
+Next for it: field implements (`Roadmap/Drones.md`); the physics below are a first pass that plays well.
+
+**Physics, first pass (play-tested 2027-01-01: flips "pretty realistically" at full speed over rough ground, suspension liked, "overall, it's fantastic"; the high chain had it over in about 7 s, 18.3 kN; the low chain was tried only briefly):** weight where a tractor's is (30% in front, centre 25 cm over the rear axle), rear-wheel drive and brakes on a governed engine, stiff back axle, its own collision boxes, no self-righting. `tbm digger chain low|high|off` chains it to a stake; `tbm digger right` stands it up. Figures in `TractorStability.cs`; code in `DiggerHitch.cs`. By the statics, the drawbar takes 43 kN to lift the front (the tyres give 24 at most) and the high hitch 13 kN. Also from the numbers: hard turns at speed can roll it sideways.
 
 Trap: a shell welded by position can still be separate parts that share no corners (the front axle's knuckles, hubs and tie rod); where even the corners are shared (the steering arms), cut by triangle position. Check the rule on every level of detail, which split differently.
 

@@ -378,6 +378,8 @@ namespace TunnelBoringMod
                     T("tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|tractor|off", "Trial: the nearest vehicle wears a machine's model. All seven also have vehicles of their own in the creative menu."),
                     T("tbm digger cover on|off", "Trial: put the army truck's canvas cover on or take it off."),
                     T("tbm digger hood open|shut", "Trial: lift or shut the farm tractor's hood (backslash from the seat)."),
+                    T("tbm digger chain low|high|off", "Trial: chain the farm tractor to a stake behind it, by the drawbar or high behind the seat. Pulling from high up rolls it over backwards."),
+                    T("tbm digger right", "Trial: stand a rolled-over farm tractor back on its wheels."),
                     T("tbm digger forks <metres> [degrees] [apart]", "Trial: set the forks, mast and tines. In the seat: Down/Up lift, Left/Right tilt, [ ] move the tines; pad right stick, click it for tines."),
                     T("tbm digger pallet [block]", "Trial: put a loaded pallet ahead of the forklift. Drive the forks into one and raise them to pick it up; lower them to set it down."),
                     T("tbm digger lineup [metres]", "Trial: stand the forklift square to the nearest loaded pallet, its middle that far ahead (3 clear of it, 1.9 tines in)."),

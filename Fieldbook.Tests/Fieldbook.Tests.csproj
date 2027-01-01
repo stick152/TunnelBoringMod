@@ -13,6 +13,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\TieInMath.cs" Link="TieInMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\MeshPieces.cs" Link="MeshPieces.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\TyreShape.cs" Link="TyreShape.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\TractorStability.cs" Link="TractorStability.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\LoaderLinkage.cs" Link="LoaderLinkage.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RearLinkage.cs" Link="RearLinkage.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RearControls.cs" Link="RearControls.cs" />
