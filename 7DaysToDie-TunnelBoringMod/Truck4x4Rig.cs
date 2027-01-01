@@ -113,10 +113,52 @@ namespace TunnelBoringMod
                 return Push > 0f ? "4x4: pushing the tyres, body held. Run it again to stop." : "4x4: still.";
             }
 
-            if (sub != "flex") return "tbm 4x4 flex|push|shake [strength]";
+            if (sub == "spin")
+            {
+                float idle = 0f, full = 0f;
+                var style = System.Globalization.NumberStyles.Float;
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                if (p.Count == 4 && float.TryParse(p[2], style, culture, out idle) && float.TryParse(p[3], style, culture, out full))
+                {
+                    Truck4x4Body.IdleTurns = Mathf.Clamp(idle, 0f, 100f);
+                    Truck4x4Body.FullTurns = Mathf.Clamp(full, 0f, 100f);
+                }
+                else if (p.Count != 2) return "tbm 4x4 spin [idle full]";
+
+                return $"4x4: blower pulley {Truck4x4Body.IdleTurns} turns a second idling, {Truck4x4Body.FullTurns} flat out.";
+            }
+
+            if (sub == "doors" || sub == "hood" || sub == "tailgate")
+            {
+                var word = p.Count > 2 ? p[2].ToLowerInvariant() : "";
+                if (word != "" && word != "open" && word != "shut") return $"tbm 4x4 {sub} [open|shut]";
+                var body = Nearest();
+                return body == null ? "4x4: no trial 4x4 within 20 m." : body.Work(sub, word == "" ? (bool?)null : word == "open");
+            }
+
+            if (sub != "flex") return Usage;
             Flex = !Flex;
             Push = 0f;
             return Flex ? "4x4: flexing. Run it again to stop." : "4x4: still.";
+        }
+
+        private const string Usage = "tbm 4x4 doors|hood|tailgate [open|shut], spin [idle full], or flex|push|shake [strength]";
+
+        private static Truck4x4Body Nearest()
+        {
+            var player = GameManager.Instance?.World?.GetPrimaryPlayer();
+            Truck4x4Body best = null;
+            var near = 20f * 20f;
+            foreach (var body in FindObjectsOfType<Truck4x4Body>())
+            {
+                if (player == null) break;
+                var away = (body.transform.position + Origin.position - player.position).sqrMagnitude;
+                if (away >= near) continue;
+                near = away;
+                best = body;
+            }
+
+            return best;
         }
 
         private static void Fit(EntityVehicle vehicle)
@@ -158,6 +200,7 @@ namespace TunnelBoringMod
             }
 
             foreach (var filter in filters) rig.Cut(filter, model.GetComponent<LODGroup>());
+            Truck4x4Body.Fit(vehicle, model);
             for (var w = 0; w < 4; w++)
             {
                 if (rig.wheels[w] == null) continue;
