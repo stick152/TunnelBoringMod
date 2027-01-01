@@ -17,6 +17,8 @@ namespace TunnelBoringMod
         /// <summary>What one machine needs: all from the vehicle's origin (right, up, forward), found in the cab eye view.</summary>
         private sealed class Machine
         {
+            public Machine Copy() => (Machine)MemberwiseClone();
+
             public string Block;
             public Vector3 Seat, HandL, HandR;
             public float HandTurn;         // how far round the wheel from 9 and 3 o'clock the hands rest, downward
@@ -36,7 +38,8 @@ namespace TunnelBoringMod
             public bool Loader;            // the model has a front loader to move
             public Vector3 LeverFoot, LeverWrist;   // the loader joystick's foot, and the right wrist from it
             public bool Rear;              // the model has a rear arm and stabilisers to work
-            public bool Cab;               // the farm truck's doors, wipers and pedals
+            public bool Cab;               // the farm and army trucks' doors, wipers and pedals
+            public bool Canvas;            // a canvas cover over the bed, and the bed's sides kept: no flatbed
             public bool Excavator, Claw;   // a house that swings, with an arm on it, over tracks; with a grapple for a bucket
             public float Yaw = 90f;        // turns the model to lie along the vehicle: the diggers' models lie across it as built
             public Vector3 Offset;         // and moves it sideways or along (ModelUp raises it)
@@ -123,10 +126,21 @@ namespace TunnelBoringMod
             Cab = true, HandTurn = 30f,
         };
 
+        /// <summary>The army truck has the farm truck's chassis and cab, piece for piece, with side boards and a canvas cover on the bed.</summary>
+        private static readonly Machine ArmyTruck = Covered(FarmTruck);
+
+        private static Machine Covered(Machine truck)
+        {
+            var it = truck.Copy();
+            it.Block = "cntArmyTruckClosed";
+            it.Canvas = true;
+            return it;
+        }
+
         /// <summary>Our own vehicles (entity class names), which wear their machine as they appear.</summary>
         private static readonly Dictionary<string, Machine> Own = new Dictionary<string, Machine>
         {
-            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
+            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmArmyTruck", ArmyTruck }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
         };
 
         private static readonly Dictionary<EntityVehicle, DiggerSpike> worn = new Dictionary<EntityVehicle, DiggerSpike>();
@@ -284,6 +298,7 @@ namespace TunnelBoringMod
                 case "backhoe": return Wear(player, Backhoe);
                 case "forklift": return Wear(player, Forklift);
                 case "farmtruck": return Wear(player, FarmTruck);
+                case "armytruck": return Wear(player, ArmyTruck);
                 case "off": OffAll(); return "The vehicles are themselves again.";
                 default: return (Near(player) ?? new DiggerSpike(null)).Do(player, sub, p);
             }
@@ -404,6 +419,9 @@ namespace TunnelBoringMod
                     if (truck == null) return "This model has no wipers.";
                     truck.Wipers = p[2] == "rain" ? (bool?)null : p[2] == "on";
                     return "Wipers: " + p[2] + ".";
+                case "cover":
+                    if (p.Count != 3 || (p[2] != "on" && p[2] != "off")) return "tbm digger cover on|off";
+                    return truck == null ? "This model has no cover." : truck.Cover(p[2] == "on");
                 case "forks":
                     float height, tipped = 0f, wide = 0f;
                     if (p.Count < 3 || p.Count > 5 || !Num(p[2], out height) || (p.Count > 3 && !Num(p[3], out tipped)) || (p.Count > 4 && !Num(p[4], out wide)))
@@ -449,7 +467,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|wipers|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|wipers|cover|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -561,7 +579,8 @@ namespace TunnelBoringMod
             }
 
             if (m.Nose.HasValue) Shorten(body, m.Nose.Value);
-            if (m.Cab) Flatbed(body);
+            // the army truck's canvas stands to 2.5 m, and out wider than a flatbed's walls
+            if (m.Cab) Bed(body, m.Canvas ? 2.5f : 1.15f, m.Canvas ? 1.2f : 1.05f);
             rearSteer = m.RearSteer;
             restore.Add(() => rearSteer = false);
             Suspension(m.Travel, m.Spring, m.Damper);
@@ -575,11 +594,12 @@ namespace TunnelBoringMod
 
         /// <summary>
         /// The 4x4's collision stands most of a metre above the farm truck's bed and out past its side, so a forklift could not get its
-        /// tines over it: behind the cab it becomes one box up to the floor of the bed. Weight and balance stay as they were.
+        /// tines over it: behind the cab it becomes one box up to <paramref name="top"/> (the floor of a flatbed, the top of a canvas
+        /// cover), <paramref name="half"/> to each side. Weight and balance stay as they were.
         /// </summary>
-        private void Flatbed(Rigidbody body)
+        private void Bed(Rigidbody body, float top, float half)
         {
-            const float front = 0.05f, tail = -3.4f, half = 1.05f, low = 0.5f, top = 1.15f;   // from the vehicle's origin
+            const float front = 0.05f, tail = -3.4f, low = 0.5f;   // from the vehicle's origin
             var frame = target.PhysicsTransform;
             var inertia = body.inertiaTensor;
             var leaning = body.inertiaTensorRotation;
@@ -998,12 +1018,12 @@ namespace TunnelBoringMod
             model.localPosition = machine.Offset + Vector3.up * machine.ModelUp;
             model.localRotation = Quaternion.Euler(0f, machine.Yaw, 0f);
             // an excavator has no wheels to cut off, but the same cutter takes its parts
-            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0], machine.RearSteer) : null;
+            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0], machine.RearSteer, machine.Cab ? 0.08f : 0f) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
             forks = wheels != null && machine.Forks.HasValue ? DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value, machine.Offset + Vector3.up * machine.ModelUp) : null;
-            truck = wheels != null && machine.Cab ? DiggerTruck.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp) : null;
+            truck = wheels != null && machine.Cab ? DiggerTruck.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp, machine.Canvas) : null;
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;
@@ -1413,6 +1433,7 @@ namespace TunnelBoringMod
             {
                 case "vehicletbmforklift":
                 case "vehicletbmfarmtruck":
+                case "vehicletbmarmytruck":
                 case "vehicletbmbackhoe":
                 case "vehicletbmexcavator":
                 case "vehicletbmclawexcavator":

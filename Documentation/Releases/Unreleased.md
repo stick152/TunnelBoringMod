@@ -56,3 +56,4 @@
 - While a worksite is being worked, no new plants or saplings come up on it or round its approaches, and young trees there stop growing.
 - A runway built by a worksite now shows as built in the Worksites tab and on the map.
 - Drones, Worksites tab: BREAK CAMP takes the camp down and returns its machines (empty the containers first).
+- Trial: an army truck (creative menu, search "trial") that moves like the farm truck: wheels, steering wheel, doors, wipers and pedals. Its canvas cover comes off with `tbm digger cover off` (not remembered after reloading).

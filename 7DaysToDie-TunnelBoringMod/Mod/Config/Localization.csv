@@ -113,7 +113,9 @@ tbmSownPine1m,blocks,Block,,,Pine Seedling
 vehicleTbmForkliftPlaceable,items,Item,,,Forklift (trial)
 vehicleTbmForklift,vehicles,Vehicle,,,Forklift
 vehicleTbmFarmTruckPlaceable,items,Item,,,Farm Truck (trial)
+vehicleTbmArmyTruckPlaceable,items,Item,,,Army Truck (trial)
 vehicleTbmFarmTruck,vehicles,Vehicle,,,Farm Truck
+vehicleTbmArmyTruck,vehicles,Vehicle,,,Army Truck
 vehicleTbmBackhoePlaceable,items,Item,,,Backhoe (trial)
 vehicleTbmBackhoe,vehicles,Vehicle,,,Backhoe
 vehicleTbmExcavatorPlaceable,items,Item,,,Excavator (trial)

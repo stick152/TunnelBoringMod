@@ -8,10 +8,11 @@ using UnityEngine;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// SPIKE: the farm truck's cab parts, cut from the model's own shells: two doors on their front hinges, two top-hung wipers and two pedals
+    /// SPIKE: the farm truck's cab parts (and the army truck's, the same cab), cut from the model's own shells: two doors on their front hinges, two top-hung wipers and two pedals
     /// (wheels and steering wheel are DiggerWheels'); and its flatbed, the model's side rails taken off, which carries the pallets a forklift
     /// sets on it (written to a file in the save; single player). Cab parts are looks only. The driver's door swings as they get in or out, [ and ] open and shut the
     /// left and right door from the seat (the left and right stick clicks), and \ (d-pad right) is the wiper switch: by the rain, on, off.
+    /// The army truck keeps its side boards, carries no pallets, and its canvas can be taken off (not saved).
     /// </summary>
     internal class DiggerTruck : MonoBehaviour
     {
@@ -42,18 +43,21 @@ namespace TunnelBoringMod
         private Transform vehicle;
         private EntityVehicle driven;
         private float wiped;
+        private bool canvas;        // the army truck
+        private readonly List<GameObject> covers = new List<GameObject>();   // its canvas, one for each level of detail
         private bool wasAboard;
 
         /// <summary>null: by the rain.</summary>
         internal bool? Wipers;
 
         /// <summary><paramref name="at"/>: where the model's own origin is, seen from the vehicle's.</summary>
-        internal static DiggerTruck Split(Transform model, Transform vehicle, DiggerWheels cutter, Vector3 at)
+        internal static DiggerTruck Split(Transform model, Transform vehicle, DiggerWheels cutter, Vector3 at, bool canvas)
         {
             var truck = model.gameObject.AddComponent<DiggerTruck>();
             truck.vehicle = vehicle;
+            truck.canvas = canvas;
             truck.driven = vehicle.GetComponent<EntityVehicle>();
-            var counts = cutter.LiftMany(model, (box, triangles) => Name(box.center - at, box.size),
+            var counts = cutter.LiftMany(model, (box, triangles) => Name(box.center - at, box.size, canvas),
                 name => at + Origin(name),
                 (name, part, filter) => truck.Take(name, part, filter));
             foreach (var mesh in counts)
@@ -66,12 +70,14 @@ namespace TunnelBoringMod
             return truck;
         }
 
-        private static string Name(Vector3 c, Vector3 size)
+        private static string Name(Vector3 c, Vector3 size, bool canvas)
         {
+            // the canvas: the one big sheet over the bed (the hoops under it are thin, and stay)
+            if (canvas && size.x > 2.3f && size.z > 3f && size.y > 0.7f && c.y > 1.7f && c.y < 2.2f) return "tbmCover";
             var x = Mathf.Abs(c.x);
             var side = c.x < 0f ? "left" : "right";
             // the bed's side rails and their posts (the front corner posts stay, holding the headboard)
-            if (x > 0.9f && size.x < 0.15f && c.y > 1.5f && c.y < 2f && c.z < 0.55f && c.z > -2.75f) return "tbmRail " + side;
+            if (!canvas && x > 0.9f && size.x < 0.15f && c.y > 1.5f && c.y < 2f && c.z < 0.55f && c.z > -2.75f) return "tbmRail " + side;
             // a tall thin panel in the side of the cab
             if (x > 0.6f && x < 0.75f && size.x < 0.1f && size.y > 1f && c.z > 1.2f && c.z < 1.55f) return "tbmDoor " + side;
             // a thin blade above the windscreen
@@ -93,6 +99,12 @@ namespace TunnelBoringMod
             if (name.StartsWith("tbmRail"))
             {
                 moved.gameObject.SetActive(false);
+                return;
+            }
+
+            if (name == "tbmCover")
+            {
+                covers.Add(moved.gameObject);
                 return;
             }
 
@@ -148,6 +160,12 @@ namespace TunnelBoringMod
             why = null;
             var p = transform.InverseTransformPoint(stack.Holder.position);
             if (!TruckBed.Near(p.x, p.z)) return false;
+            if (canvas)
+            {
+                why = "Over the army truck: it takes no pallets";
+                return true;
+            }
+
             if (!TruckBed.Place(p.x, p.z, out var x, out var z))
             {
                 why = "Over the truck: not fully on the bed";
@@ -222,6 +240,13 @@ namespace TunnelBoringMod
             {
                 Tbm.Log.Out($"Farm truck: could not read {FilePath}: {e.Message}");
             }
+        }
+
+        internal string Cover(bool on)
+        {
+            if (covers.Count == 0) return "This truck has no cover.";
+            foreach (var cover in covers) cover.SetActive(on);
+            return on ? "Cover on." : "Cover off.";
         }
 
         internal string Doors(bool open)

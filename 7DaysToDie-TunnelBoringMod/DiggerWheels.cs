@@ -27,6 +27,7 @@ namespace TunnelBoringMod
         private EntityVehicle driven;
         private Vector3 last;
         private bool rearSteer;
+        private float proud;
         // the steering wheel's parts, which turn about the column, and what holds the driver's hands, which turns less
         private Transform rim;
         private Vector3 rimColumn;
@@ -36,12 +37,16 @@ namespace TunnelBoringMod
         // the hands ride the wheel this far, then it slides through them: the arms only reach its lower half
         private const float HandLock = 30f;
 
-        /// <summary>seeds: a point inside each tyre, from the vehicle's origin (right, up, forward) with the model at rest.</summary>
-        internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds, bool rearSteer = false)
+        /// <summary>
+        /// seeds: a point inside each tyre, from the vehicle's origin (right, up, forward) with the model at rest.
+        /// proud: how far a hub may stand out past its tyre's outer face and still be the wheel's.
+        /// </summary>
+        internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds, bool rearSteer = false, float proud = 0f)
         {
             var spinner = model.gameObject.AddComponent<DiggerWheels>();
             spinner.vehicle = vehicle;
             spinner.rearSteer = rearSteer;
+            spinner.proud = proud;
             spinner.driven = vehicle.GetComponent<EntityVehicle>();
             spinner.last = vehicle.position;
             if (spinner.driven != null) machines[spinner.driven] = spinner;
@@ -104,6 +109,8 @@ namespace TunnelBoringMod
 
                 var limit = boxes[tyre];
                 limit.Expand(0.06f);
+                if (seeds[w].x < 0f) limit.min += Vector3.left * proud;
+                else limit.max += Vector3.right * proud;
                 // the tyres are modelled sagging, flat underneath: the axle is half the length below the top, not the middle of the outline
                 var radius = Mathf.Max(0.1f, boxes[tyre].size.z / 2f);
                 var axle = new Vector3(boxes[tyre].center.x, boxes[tyre].max.y - radius, boxes[tyre].center.z);
