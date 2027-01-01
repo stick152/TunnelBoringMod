@@ -29,20 +29,18 @@ Reaction on the machine: ground grip is about friction x weight (about 0.6 x 216
 
 Forces are worked out in real units, then applied to the game body as a share of its weight.
 
-## NEXT: the ground against each part of the bucket (the user, 2026-12-31)
+## The ground against each part of the bucket (the user, 2026-12-31): built, not yet play-tested
 Treat terrain as a real machine would meet it. The flat of the bucket lifts the machine only if forced against the ground. The teeth stick, and pull the machine forward or back, only if it has not the mass (or force) to push them on through.
 
-Starting point (what the code does now):
-- `DiggerExcavator.Probe/Deepest/Bear` treats 12 outermost bucket points alike: any of them into the ground pushes up and grips, whichever part it is.
-- `Meets` and `DiggerTrench` take each column's lowest bucket vertex: the back of the bucket cuts as well as the teeth.
-- The backhoe (`DiggerRear`, `GroundContact`) has no soil forces at all yet.
+Built (excavator):
+- `BucketShape` (game-free, tested): the convex outline of the bucket side on, split into teeth (within 0.25 m of the point furthest from the pin), mouth and back. Its size and faces are logged on first use; not yet checked against the model in game.
+- A stroke (now the boom too) or driving in line with the bucket meets the deepest outline point facing the way it moves. A back as deep as the teeth (within 0.08 m) goes first.
+- Teeth and mouth: `SoilForce.Cut`. Back facing down: `SoilForce.Bearing` (strip footing, length = how much of the back is in the ground). Back facing sideways: passive push.
+- First play-test (2026-12-31): digging better; no reverse kinematics (a flat just touching cut in, and one stalled cylinder stopped them all). Fixed, awaiting re-test: a flat counts at least 0.3 m long, only the stalled cylinder stops, cylinders that outweigh the machine are not capped in `Bear`, and weight on the arm takes grip off the tracks.
+- Second play-test (2026-12-31): the bucket passed through an oil shale boulder (a model block counted as decoration) and the flat sank through sand (a back with force enough "cut", so depth never built). Fixed, awaiting re-test: boulders of stone or metal count as rock and are never removed by the trench; a stroke lowers ground only under the teeth and mouth and a back cuts nothing; a stall cuts nothing; the hardest ground met decides, not the deepest; rock lets the arm in 0.15 m at most; `Bear` caps the force on the flat by the bearing capacity at that depth. Not done: ore boulders cannot be broken out yet.
+- On the ground (`Bear`): teeth grip as before; anywhere else only steel-on-soil friction, so it slides.
 
-To design:
-- Tell the parts apart on the mesh: teeth, cutting edge, flat/heel (the back), sides, mouth; and which way each is moving.
-- Teeth and edge leading: small area, high pressure; they penetrate when the force behind them (hydraulics or weight, whichever is less) beats the soil's resistance, else they hook and the machine moves.
-- Flat or back leading: large area, bearing capacity of the soil (Terzaghi: c Nc + q Nq + 0.5 g B Ng); it presses and compacts, barely sinks in firm ground, sinks in loose; the reaction lifts the machine. It never cuts.
-- Sides: the passive push already in `SoilForce.Side`.
-- Mouth: what it fills with (build step 4).
+Simplifications: pushing through with the back lowers the ground as a cut does (no heaping or compaction of its own). Swinging and sideways driving still use the flank only. Turning on the spot checks the flank. The backhoe has no soil forces yet; the mouth does not fill (build step 4).
 
 ## The game's ground
 - Terrain is smooth: each cell has a density from -128 (full) to 127 (air). Vanilla lowers the fill in proportion to damage (`Block.cs`, about line 2528), so a cell can be part dug.
@@ -104,3 +102,23 @@ Multiplayer (the machines are single-player today), rock breaker attachment, tre
 - https://www.tractortechspecs.com/case_580m_backhoe_loader.html
 - https://lockedgroove.co.uk/common-failures-excavators/
 - https://www.ynfmachinery.com/chat-for-excavator-parts-most-replaced-wear-signs-guide/
+
+## Moving and wrecking things, and the scrap trade (the user, 2026-12-31)
+The machines should do the damage they can deliver: cacti and small trees must not stop an excavator; a 22 t machine moves a boulder or lifts a car with ease. Solid rock is a job for a breaker attachment (the bucket may try).
+
+Built, awaiting play-test:
+- `DiggerCrush`: both excavators flatten plants (cactus, tree, plant materials; up to 600 max damage) under tracks and arm, as block damage, so they fall and drop. Bigger trees still stop it. The other trial vehicles don't yet.
+- `DiggerGrab` + `LooseThings` (tested): the grapple takes boulders, cars, couches, air conditioners and large appliances by closing on them; opening puts them down on the grid. Weights are estimates by kind. Too heavy for the reach is refused; what is held pulls on the body. Kept in the save (`tbm-grapple.txt`). Simplifications: a container's contents and loot state are not kept (picking up and putting down may refresh its loot: to fix); no physical piece to swing or push with; single player; the claw arm itself passes through things.
+
+Next ideas, in the user's words' order:
+- [ ] Driving over a car turns it into the crushed variant (`crushedCars01*` exist).
+- [ ] A tow-along grinder: the grapple drops cars, boulders and the like in, and it yields their materials.
+- [ ] Scrap yards: the excavators and car crushers already placed in them work.
+- [ ] Trader jobs on top (scrapping, clearing).
+- [ ] Soft rock scraped slowly by the bucket; breaker (hydraulic hammer) attachment for rock and for breaking boulders.
+- [ ] The bucket pushes and drags loose things (today a car or boulder is immovable to it).
+
+
+- [~] Lifting and soft rock (play-test 2026-12-31: couldn't dig oil shale, barely lifted): linkage weight (boom 18, stick 10, bucket 9 kN, assumed) added to the cylinders; soft rock's cohesion 1500 -> 200 kPa (jointed in the ground, assumed) with a 5 cm scrape when a full cut is too much; bearing spring's cap raised above gravity; every piece of a part now has contact points. Not yet play-tested.
+- [~] Play-test 2026-12-31: grapple (rock) and flattening (cacti, oaks) worked; digging felt much closer to natural (pine forest still to try). Bucket sank at close reach, and the claw could not take a car (it bore on it): both addressed, not yet play-tested. Oil shale scraping still untried.
+- [x] Grapple by touch (user 2026-12-31: picking up was too hard): both jaws must touch the thing's colliders; jaws stop on it; eased grip sags the model about the grip until it touches down; opened wide it falls and settles level on the grid (the game cannot hold a tilted block). Play-tested on a minivan 2026-12-31: passed ("That was perfect!").

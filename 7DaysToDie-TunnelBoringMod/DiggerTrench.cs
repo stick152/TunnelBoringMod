@@ -18,6 +18,9 @@ namespace TunnelBoringMod
         private float deepest;
         private string refused = "";
 
+        /// <summary>The teeth are only scraping: soft rock comes off a shave at a time.</summary>
+        internal bool Scraping;
+
         /// <summary>A point of the bucket, in the world's own coordinates, this frame.</summary>
         internal void Touch(Vector3 at)
         {
@@ -28,7 +31,7 @@ namespace TunnelBoringMod
         internal void Work()
         {
             if (Time.time < next || lowest.Count == 0) return;
-            next = Time.time + Every;
+            next = Time.time + (Scraping ? 0.5f : Every);
             var world = GameManager.Instance.World;
             var changes = new List<BlockChangeInfo>();
             foreach (var column in lowest) Column(world, column.Key.x, column.Key.y, column.Value, changes);
@@ -52,6 +55,8 @@ namespace TunnelBoringMod
             if (!Ground(world, x, y, z) || y >= top || y < 2) return;
             var surface = (float)TerrainCut.Surface(y, world.GetDensity(new Vector3i(x, y, z)), world.GetDensity(new Vector3i(x, y + 1, z)));
             if (surface - height < Least) return;
+            if (Scraping && SoilForce.Of(world.GetBlock(new Vector3i(x, y, z)).Block.GetBlockName()) == SoilForce.WeakRock)
+                height = Mathf.Max(height, surface - (float)SoilForce.Shave);
             if (world.IsWithinTraderArea(new Vector3i(x, y, z))) { refused = "a trader's ground"; return; }
 
             TerrainCut.Lower(height, out var carrier, out var solid, out var density);
@@ -65,7 +70,7 @@ namespace TunnelBoringMod
 
             // nothing built may stand on what is taken; grass and shrubs go with it
             var above = world.GetBlock(new Vector3i(x, y + 1, z));
-            if (!above.isair && !above.Block.IsTerrainDecoration) { refused = above.Block.GetBlockName() + " stands on it"; return; }
+            if (!above.isair && (!above.Block.IsTerrainDecoration || Solid(above))) { refused = above.Block.GetBlockName() + " stands on it"; return; }
             if (!above.isair) changes.Add(new BlockChangeInfo(new Vector3i(x, y + 1, z), BlockValue.Air, MarchingCubes.DensityAir));
 
             for (var at = y; at > carrier; at--) changes.Add(new BlockChangeInfo(new Vector3i(x, at, z), BlockValue.Air, MarchingCubes.DensityAir));
@@ -83,6 +88,17 @@ namespace TunnelBoringMod
             deepest = Mathf.Max(deepest, surface - height);
         }
 
+        /// <summary>What stops a bucket like rock: a built block, and a boulder, though the game counts that as decoration.</summary>
+        private static bool Solid(BlockValue value)
+        {
+            var block = value.Block;
+            if (value.isair || block.shape.IsTerrain() || !block.IsCollideMovement) return false;
+            if (!block.IsTerrainDecoration) return true;
+            var made = block.blockMaterial?.id ?? "";
+            return made.IndexOf("stone", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   made.IndexOf("boulder", System.StringComparison.OrdinalIgnoreCase) >= 0 || made.IndexOf("metal", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         /// <summary>
         /// How far under the ground a point (in the world's coordinates) is, and what that ground is. A built block it is inside counts
         /// as rock a metre deep.
@@ -93,7 +109,7 @@ namespace TunnelBoringMod
             var world = GameManager.Instance.World;
             var cell = new Vector3i(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y), Mathf.FloorToInt(at.z));
             var here = world.GetBlock(cell);
-            if (!here.isair && !here.Block.shape.IsTerrain() && !here.Block.IsTerrainDecoration && here.Block.IsCollideMovement)
+            if (Solid(here))
             {
                 soil = SoilForce.Rock;
                 return 1f;

@@ -36,6 +36,15 @@ namespace Fieldbook.Tests
         }
 
         [Fact]
+        public void TheBoomCanLiftTheMachineAtMostOfItsReach()
+        {
+            var down = new Point(0, -1);
+            var arm = Arm(-25, -3, 2.2);
+            var reach = Math.Abs(arm.Tip.Z - ExcavatorLinkage.SlewAt);
+            Assert.True(Hydraulics.At(arm, down, new[] { true, false, false }).Has > Hydraulics.Stands(down, reach, 2.2, 0.6));
+        }
+
+        [Fact]
         public void ACylinderIsWeakerComingInThanGoingOut()
         {
             for (var j = 0; j < 3; j++) Assert.True(Hydraulics.Force(j, false, Hydraulics.Relief) < Hydraulics.Force(j, true, Hydraulics.Relief));

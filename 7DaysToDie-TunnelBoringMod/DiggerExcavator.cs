@@ -102,6 +102,21 @@ namespace TunnelBoringMod
         private string strain = "";                    // what has the arm stopped, for the card
         private float strainLogged;
         private Point? teeth;                          // the bucket's far point, side on, as modelled
+        private BucketShape.Sample[] shape;            // the bucket's outline, side on, as modelled
+        private float halfWide;                        // and half its width
+        private readonly List<BucketShape.Face> faces = new List<BucketShape.Face>();   // of each working point
+        private float borne;
+        private bool[] working;                        // the joints being driven, and until when that holds
+        private float workingUntil;
+        private float share;                           // of the machine's weight on the arm
+        private DiggerGrab grab;                       // what the grapple holds
+        private Vector3 between;                       // the middle of the jaws, in the vehicle's space
+        private float crushed;                         // when to look again for plants in the way
+        private float stallAt = (float)G.StallDepth;   // as deep as the cylinders can hold it, where it bears
+        private float backDepth;                       // how far the back of the bucket is in
+        private float rockUntil;                       // while rock holds the arm, it goes in hardly at all
+        private float wholeUntil;                      // while the bucket's flank is going through the ground
+        private readonly Dictionary<Moving, bool[]> edges = new Dictionary<Moving, bool[]>();   // which of its points can cut
         private string gauges = "";                    // what each joint is carrying, for the card
         private float gauged;
         private const float Ahead = 0.15f;             // seconds looked ahead for what a movement meets
@@ -333,16 +348,16 @@ namespace TunnelBoringMod
             load = 0f;
 
             // the stick and bucket draw through the ground, with what their cylinders have where they are
+            trench.Scraping = false;
             var give = -1;                                   // a held joint the ground is forcing back
             var giveWay = 0f;                                // and which way: positive raises, or lengthens the bucket cylinder
-            if (!claw && aboard && (stickOut != 0f || curl != 0f))
+            if (!claw && aboard && (boomDown != 0f || stickOut != 0f || curl != 0f))
             {
                 var nextBoom = Clamp(boom - boomDown * G.BoomSpeed * Ahead, G.BoomLow, G.BoomHigh);
                 var nextStick = Clamp(stick + stickOut * G.StickSpeed * Ahead, G.StickIn, G.StickOut);
                 var nextTilt = Clamp(tilt + curl * G.TiltSpeed * Ahead, G.TiltShort, G.TiltLong);
-                var met = Meets(swing, nextBoom, nextStick, nextTilt);
-                if (met.soil == null) cutting = Time.time + 0.4f;
-                else if (Teeth() is Point tip && Hydraulics.TryArm(pins, boom, stick, tilt, tip, out var arm) && Hydraulics.TryArm(pins, nextBoom, nextStick, nextTilt, tip, out var next))
+                var met = Against(nextBoom, nextStick, nextTilt, Vector3.zero);
+                if (met.soil != null && Teeth() is Point tip && Hydraulics.TryArm(pins, boom, stick, tilt, tip, out var arm) && Hydraulics.TryArm(pins, nextBoom, nextStick, nextTilt, tip, out var next))
                 {
                     var way = new Point(next.Tip.Z - arm.Tip.Z, next.Tip.Y - arm.Tip.Y);
                     var far = Math.Sqrt(way.Z * way.Z + way.Y * way.Y);
@@ -351,35 +366,48 @@ namespace TunnelBoringMod
                         way = new Point(way.Z / far, way.Y / far);
                         var driven = new[] { boomDown != 0f, stickOut != 0f, curl != 0f };
                         var push = Hydraulics.At(arm, way, driven);
+                        (working, workingUntil) = (driven, Time.time + 0.3f);
                         var side = Mathf.Abs(Mathf.DeltaAngle(0f, (float)swing));
                         var stands = Hydraulics.Stands(way, Math.Abs(arm.Tip.Z - G.SlewAt), side < 45f || side > 135f ? 2.2 : 1.2,
-                            DiggerTrench.Under(vehicle.position + global::Origin.position).Track);
-                        var need = SoilForce.Cut(met.soil, Mathf.Min(met.buried, 1f), SoilForce.BucketWide);
+                            DiggerTrench.Under(vehicle.position + global::Origin.position).Track * (1 - Lifted()));
+                        var need = Need(met);
                         var has = Math.Min(push.Has, stands);
                         Gauge(push, need);
-                        if (need <= has)
+                        if (need > has && met.soil.Cohesion > 100) rockUntil = Time.time + 0.5f;
+                        // soft rock too much to cut through can still be scraped, if the teeth have a shave's force
+                        if (need > has && met.soil == SoilForce.WeakRock && met.face == BucketShape.Face.Teeth &&
+                            SoilForce.Cut(met.soil, SoilForce.Shave, SoilForce.BucketWide) <= has)
                         {
+                            trench.Scraping = true;
                             cutting = Time.time + 0.4f;
+                            load = 1f;
+                            strain = $"SCRAPING {met.soil.Name}: needs {need:F0} kN to cut through, has {has:F0}";
+                        }
+                        else if (need <= has)
+                        {
+                            cutting = met.face == BucketShape.Face.Back ? 0f : Time.time + 0.4f;
                             load = Mathf.Clamp01((float)(need / has));
                         }
                         else if (stands < push.Has)
                         {
                             // the machine gives first: the bearing on the ground lifts or drags it
                             cutting = 0f;
-                            strain = $"MACHINE GIVES in {met.soil.Name}: needs {need:F0} kN, stands {stands:F0}";
+                            strain = $"MACHINE GIVES in {met.soil.Name} {On(met.face)}: needs {need:F0} kN, stands {stands:F0}";
                         }
                         else if (push.Limit >= 0 && !driven[push.Limit])
                         {
-                            cutting = Time.time + 0.4f;
+                            cutting = met.face == BucketShape.Face.Back ? 0f : Time.time + 0.4f;
                             give = push.Limit;
                             giveWay = -Mathf.Sign((float)push.About[give]) * (give == Hydraulics.Bucket ? Mathf.Sign((float)arm.Lever[give]) : 1f);
-                            strain = $"{Hydraulics.Names[give].ToUpperInvariant()} FORCED BACK in {met.soil.Name}: needs {need:F0} kN, holds {push.Has:F0}";
+                            strain = $"{Hydraulics.Names[give].ToUpperInvariant()} FORCED BACK in {met.soil.Name} {On(met.face)}: needs {need:F0} kN, holds {push.Has:F0}";
                         }
                         else if (push.Limit >= 0)
                         {
-                            cutting = Time.time + 0.4f;
-                            strain = $"{Hydraulics.Names[push.Limit].ToUpperInvariant()} STALLED in {met.soil.Name}: needs {need:F0} kN, has {push.Has:F0}";
-                            stickOut = curl = boomDown = 0f;
+                            cutting = 0f;
+                            strain = $"{Hydraulics.Names[push.Limit].ToUpperInvariant()} STALLED in {met.soil.Name} {On(met.face)}: needs {need:F0} kN, has {push.Has:F0}";
+                            if (push.Limit == Hydraulics.Boom) boomDown = 0f;
+                            else if (push.Limit == Hydraulics.Stick) stickOut = 0f;
+                            else curl = 0f;
                         }
                     }
                 }
@@ -405,7 +433,7 @@ namespace TunnelBoringMod
                     {
                         load = Mathf.Max(load, (float)(need / has));
                         swingStep *= 1f - 0.8f * (float)(need / has);
-                        cutting = Time.time + 0.4f;
+                        cutting = wholeUntil = Time.time + 0.4f;
                     }
                 }
             }
@@ -427,12 +455,21 @@ namespace TunnelBoringMod
             // driving with the bucket in the ground drags it through what the tracks can shift, and is held by what they cannot
             if (!claw && aboard && driving != Vector2.zero)
             {
-                var met = Meets(swing, boom, stick, tilt, true);
+                // ahead or back with the house near the line of the tracks, a face of the bucket leads; otherwise its flank does
+                var along = Mathf.Abs(driving.x) > 0.1f && Mathf.Abs(Mathf.Cos((float)swing * Mathf.Deg2Rad)) > 0.7f;
+                var met = along ? Against(boom, stick, tilt, vehicle.forward * (0.2f * Mathf.Sign(driving.x))) : default;
+                if (!along)
+                {
+                    var flank = Meets(swing, boom, stick, tilt, true);
+                    (met.soil, met.buried) = (flank.soil, flank.buried);
+                }
+
                 if (met.soil != null)
                 {
-                    var need = SoilForce.Side(met.soil, met.buried);
+                    var need = along ? Need(met) : SoilForce.Side(met.soil, met.buried);
                     var has = SoilForce.Weight * DiggerTrench.Under(vehicle.position + global::Origin.position).Track;
-                    if (need < has) cutting = Time.time + 0.4f;
+                    if (need < has && !along) cutting = wholeUntil = Time.time + 0.4f;
+                    else if (need < has) cutting = met.face == BucketShape.Face.Back ? 0f : Time.time + 0.4f;
                     else strain = $"HELD by the bucket in {met.soil.Name}: needs {need:F0} kN, tracks have {has:F0}";
                 }
             }
@@ -446,7 +483,11 @@ namespace TunnelBoringMod
             if (claw)
             {
                 spin = Mathf.Repeat((float)(spin + turnClaw * G.SpinSpeed * t) + 180f, 360f) - 180f;
-                jaws = Clamp(jaws + moveJaws * G.JawSpeed * t, G.JawShut, G.JawOpen);
+                // opening a loaded grapple goes gently, so the grip can be eased without losing it
+                var speed = G.JawSpeed * (grab != null && grab.Carrying && moveJaws > 0f ? 0.4 : 1);
+                var shuts = Math.Max(G.JawShut, grab?.ShutsAt ?? G.JawShut);
+                jaws = Clamp(jaws + moveJaws * speed * t, Math.Min(shuts, jaws), G.JawOpen);
+                Grapple(moveJaws);
             }
 
             Tracks();
@@ -454,7 +495,15 @@ namespace TunnelBoringMod
             var moved = !shown || was != (swing, boom, stick, tilt, spin, jaws, leftRun, rightRun);
             if (moved) Show();
             Probe();
-            if (moved && !Cutting && depth > G.StallDepth && Deepest(out _, out _) > depth + 0.002f)
+            var stops = (!Cutting || trench.Scraping) && depth > (Time.time < rockUntil ? Mathf.Min(0.15f, stallAt) : stallAt) && Deepest(out _, out _) > depth + 0.002f;
+            // cutting, the teeth lead: the back must not go on down through what they have not taken out
+            if (!claw && Cutting && Time.time >= wholeUntil)
+            {
+                var back = Deepest(out _, out _, true);
+                stops |= back > (float)G.StallDepth && back > backDepth + 0.002f;
+            }
+
+            if (moved && stops)
             {
                 (swing, boom, stick, tilt, spin, jaws) = held;
                 swung = 0f;
@@ -463,8 +512,10 @@ namespace TunnelBoringMod
             }
 
             depth = Deepest(out _, out _);
+            backDepth = claw ? 0f : Deepest(out _, out _, true);
             if (Cutting) Cut();
             trench.Work();
+            Crush(aboard, moved);
             Cab(player, aboard, swung);
         }
 
@@ -561,10 +612,86 @@ namespace TunnelBoringMod
             return (worst, buried);
         }
 
+        /// <summary>What of the bucket is going into the ground: the deepest of it that faces the way it is moving.</summary>
+        private struct Meeting
+        {
+            public SoilForce.Soil soil;
+            public float buried;
+            public BucketShape.Face face;
+            public float down, length;   // how far that face looks down, 0 to 1, and how much of the back is in the ground
+        }
+
+        private static bool Worse(Meeting one, Meeting than) =>
+            than.soil == null || one.soil.Cohesion > than.soil.Cohesion || one.soil.Cohesion == than.soil.Cohesion && one.buried > than.buried;
+
+        private static string On(BucketShape.Face face) => face == BucketShape.Face.Teeth ? "at the teeth" : face == BucketShape.Face.Mouth ? "in the mouth" : "on the flat";
+
+        /// <summary>The bucket's outline against the ground, moving to this pose and on by <paramref name="shift"/> (in the world's directions).</summary>
+        private Meeting Against(double toBoom, double toStick, double toTilt, Vector3 shift)
+        {
+            var met = new Meeting();
+            if (Shape() == null || !G.TryPose(pins, toBoom, toStick, toTilt, out var next) || !G.TryPose(pins, boom, stick, tilt, out var now)) return met;
+            var turn = Move.About(new Vector3(0f, 0f, (float)G.SlewAt), Quaternion.AngleAxis((float)swing, Vector3.up));
+            var from = turn.After(From(now.Bucket));
+            var to = turn.After(From(next.Bucket));
+            var under = new List<float>();   // the heights of the back that looks down
+            var front = new Meeting();   // the teeth or the mouth
+            var back = new Meeting();
+            foreach (var s in shape)
+            {
+                for (var k = -1; k <= 1; k++)
+                {
+                    var rest = new Vector3(k * halfWide * 0.9f, (float)(s.At.Y + G.Up), (float)s.At.Z);
+                    var there = vehicle.TransformPoint(to.At(rest)) + shift;
+                    var moved = there - vehicle.TransformPoint(from.At(rest));
+                    var out_ = vehicle.TransformDirection(to.Turn * new Vector3(0f, (float)s.Out.Y, (float)s.Out.Z));
+                    if (k == 0 && s.Face == BucketShape.Face.Back && out_.y < -0.6f) under.Add(there.y);
+                    var depth = DiggerTrench.Buried(there + global::Origin.position, out var soil);
+                    if (soil == null || depth < 0.02f) continue;
+                    if (moved.sqrMagnitude < 1e-6f || Vector3.Dot(moved.normalized, out_) < 0.25f) continue;
+                    var here = new Meeting { soil = soil, buried = depth, face = s.Face, down = Mathf.Clamp01(-out_.y) };
+                    if (s.Face == BucketShape.Face.Back) { if (Worse(here, back)) back = here; }
+                    else if (Worse(here, front)) front = here;
+                }
+            }
+
+            // a flat as deep as the teeth bears for them: they only go in alone when they are the lowest thing
+            met = back.soil != null && (front.soil == null || back.soil.Cohesion > front.soil.Cohesion ||
+                back.soil.Cohesion == front.soil.Cohesion && back.buried >= front.buried - 0.08f) ? back : front;
+            // a curved floor still puts about a third of a metre down
+            var lowest = under.Count == 0 ? 0f : under.Min();
+            met.length = Mathf.Max(0.3f, under.Count(y => y <= lowest + 0.1f) * 0.15f);
+            return met;
+        }
+
+        /// <summary>
+        /// What it takes to make that ground give: the teeth and the mouth cut it; the back cannot, and has to crush it down from under
+        /// or shove it from behind.
+        /// </summary>
+        private static double Need(Meeting met)
+        {
+            if (met.face != BucketShape.Face.Back) return SoilForce.Cut(met.soil, Mathf.Min(met.buried, 1f), SoilForce.BucketWide);
+            if (met.down > 0.6f) return SoilForce.Bearing(met.soil, met.buried, SoilForce.BucketWide, met.length);
+            return SoilForce.Side(met.soil, met.buried) * SoilForce.BucketWide / SoilForce.BucketSide;
+        }
+
+        private BucketShape.Sample[] Shape()
+        {
+            if (shape != null) return shape;
+            var bucket = parts.Where(m => m.Part == P.Bucket && m.Rest != null).SelectMany(m => m.Rest).ToList();
+            if (bucket.Count == 0) return null;
+            halfWide = (bucket.Max(v => v.x) - bucket.Min(v => v.x)) / 2f;
+            shape = BucketShape.Of(bucket.Select(v => new Point(v.z, v.y - G.Up)), pins.Bucket, 0.15);
+            Tbm.Log.Out($"Excavator bucket: {2f * halfWide:F2} m wide; outline " + string.Join("; ", shape.GroupBy(s => s.Face).Select(g =>
+                $"{g.Key} {g.Count()} points, {g.Min(s => s.At.Z):F2} to {g.Max(s => s.At.Z):F2} forward, {g.Min(s => s.At.Y):F2} to {g.Max(s => s.At.Y):F2} up")) + ".");
+            return shape;
+        }
+
         /// <summary>For each column of cells the bucket is over, how deep its lowest point there is in the ground.</summary>
         private Dictionary<Vector2i, (float depth, SoilForce.Soil soil)> Columns(Move head)
         {
             var lowest = new Dictionary<Vector2i, Vector3>();
+            var highest = new Dictionary<Vector2i, Vector3>();
             foreach (var m in parts)
             {
                 if (m.Part != P.Bucket || m.Rest == null || m.At == null) continue;
@@ -573,10 +700,16 @@ namespace TunnelBoringMod
                     var at = vehicle.TransformPoint(head.At(v)) + global::Origin.position;
                     var column = new Vector2i(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
                     if (!lowest.TryGetValue(column, out var was) || at.y < was.y) lowest[column] = at;
+                    if (!highest.TryGetValue(column, out var top) || at.y > top.y) highest[column] = at;
                 }
             }
 
-            return lowest.ToDictionary(c => c.Key, c => (DiggerTrench.Buried(c.Value, out var soil), soil));
+            return lowest.ToDictionary(c => c.Key, c =>
+            {
+                var depth = DiggerTrench.Buried(c.Value, out var soil);
+                var over = DiggerTrench.Buried(highest[c.Key], out var above);
+                return above == SoilForce.Rock && soil != SoilForce.Rock ? (over, above) : (depth, soil);
+            });
         }
 
         /// <summary>The bucket's point furthest from its pin, side on, as modelled.</summary>
@@ -600,6 +733,68 @@ namespace TunnelBoringMod
             return teeth;
         }
 
+        /// <summary>The jaws take what they both touch, hold it while they stay shut on it, and let it go when opened.</summary>
+        private void Grapple(float moveJaws)
+        {
+            var head = parts.FirstOrDefault(m => m.Part == P.Head && m.At != null);
+            if (head == null) return;
+            if (grab == null) grab = new DiggerGrab(transform.gameObject.layer, () => driven != null ? driven.entityId : -1, vehicle);
+            grab.Restore(head.At, jaws);
+            // between the two jaws' tips, as modelled
+            var there = head.Now.At(new Vector3(0f, 3.75f + (float)G.Up, 8.5f));
+            between = vehicle.InverseTransformPoint(vehicle.TransformPoint(there));
+            grab.Work(head.At, Jaw(P.InnerJaw), Jaw(P.OuterJaw), vehicle.TransformPoint(there), jaws, moveJaws, CanLift(there));
+        }
+
+        /// <summary>About sixty points spread over a jaw, in Unity's coordinates.</summary>
+        private List<Vector3> Jaw(P part)
+        {
+            var points = new List<Vector3>();
+            foreach (var m in parts)
+            {
+                if (m.Part != part || m.Rest == null) continue;
+                var step = Math.Max(1, m.Rest.Length / 60);
+                for (var i = 0; i < m.Rest.Length; i += step) points.Add(vehicle.TransformPoint(m.Now.At(m.Rest[i])));
+            }
+
+            return points;
+        }
+
+        /// <summary>The most the machine can raise with its jaws there (in the vehicle's space), kN: the cylinders, and not tipping.</summary>
+        private double CanLift(Vector3 there)
+        {
+            var side = Mathf.Abs(Mathf.DeltaAngle(0f, (float)swing));
+            var reach = new Vector2(there.x, there.z - (float)G.SlewAt).magnitude;
+            var up = new Point(0, 1);
+            var most = Hydraulics.Stands(up, reach, side < 45f || side > 135f ? 2.2 : 1.2, 0);
+            if (Hydraulics.TryArm(pins, boom, stick, tilt, new Point(8.5, 3.75), out var arm)) most = Math.Min(most, Hydraulics.At(arm, up, new[] { true, true, true }).Has);
+            return most;
+        }
+
+        /// <summary>Plants give way to the tracks as it moves, and to the arm.</summary>
+        private void Crush(bool aboard, bool moved)
+        {
+            if (!aboard || Time.time < crushed || driving == Vector2.zero && !moved) return;
+            crushed = Time.time + 0.1f;
+            var id = GameManager.Instance.World.GetPrimaryPlayerId();
+            if (driving != Vector2.zero)
+            {
+                var ahead = driving.x > 0.1f ? 1.2f : driving.x < -0.1f ? -1.2f : 0f;
+                for (var x = -2.4f; x <= 2.41f; x += 0.8f)
+                for (var z = -3f + Mathf.Min(0f, ahead); z <= 3f + Mathf.Max(0f, ahead); z += 0.75f)
+                {
+                    DiggerCrush.At(vehicle.TransformPoint(new Vector3(x, 0.6f, z)) + global::Origin.position, id);
+                    DiggerCrush.At(vehicle.TransformPoint(new Vector3(x, 1.5f, z)) + global::Origin.position, id);
+                }
+            }
+
+            foreach (var m in parts)
+            {
+                if (m.At == null || m.Ends == null) continue;
+                foreach (var end in m.Ends) DiggerCrush.At(vehicle.TransformPoint(m.Now.At(end)) + global::Origin.position, id);
+            }
+        }
+
         /// <summary>Each joint's load against what it can carry, for the card.</summary>
         private void Gauge(Hydraulics.Push push, double need)
         {
@@ -619,7 +814,15 @@ namespace TunnelBoringMod
         private float Lifted()
         {
             if (!Planted || depth <= 0f) return 0f;
-            return Mathf.Clamp01((float)(G.BearUp(1, depth, 0) / Physics.gravity.magnitude));
+            return share;
+        }
+
+        /// <summary>Whether a point of the bucket belongs to its teeth or mouth, which can cut.</summary>
+        private bool Edge(Vector3 v)
+        {
+            if (Shape() == null) return true;
+            var at = new Point(v.z, v.y - G.Up);
+            return shape.OrderBy(s => LoaderLinkage.Distance(s.At, at)).First().Face != BucketShape.Face.Back;
         }
 
         /// <summary>Tells the trench where the bucket is.</summary>
@@ -628,7 +831,11 @@ namespace TunnelBoringMod
             foreach (var m in parts)
             {
                 if (m.Part != P.Bucket || m.Rest == null || m.At == null) continue;
-                foreach (var v in m.Rest) trench.Touch(vehicle.TransformPoint(m.Now.At(v)) + global::Origin.position);
+                if (!edges.TryGetValue(m, out var edge)) edges[m] = edge = m.Rest.Select(Edge).ToArray();
+                for (var i = 0; i < m.Rest.Length; i++)
+                {
+                    if (edge[i] || Time.time < wholeUntil) trench.Touch(vehicle.TransformPoint(m.Now.At(m.Rest[i])) + global::Origin.position);
+                }
             }
         }
 
@@ -636,18 +843,22 @@ namespace TunnelBoringMod
         private void Probe()
         {
             probes.Clear();
+            faces.Clear();
             var body = driven != null ? driven.PhysicsTransform : null;
             if (body == null) return;
-            var seen = new HashSet<P>();
-            foreach (var m in parts)
+            foreach (var part in parts.Where(m => m.Ends != null && m.At != null).GroupBy(m => m.Part))
             {
-                if (m.Ends == null || m.At == null || !seen.Add(m.Part)) continue;
-                foreach (var end in m.Ends) probes.Add(body.InverseTransformPoint(vehicle.TransformPoint(m.Now.At(end))));
+                var m = part.First();
+                foreach (var end in Ends(part.SelectMany(p => p.Rest).ToArray()))
+                {
+                    probes.Add(body.InverseTransformPoint(vehicle.TransformPoint(m.Now.At(end))));
+                    faces.Add(claw || Shape() == null ? BucketShape.Face.Teeth : shape.OrderBy(s => LoaderLinkage.Distance(s.At, new Point(end.z, end.y - G.Up))).First().Face);
+                }
             }
         }
 
         /// <summary>How far the lowest working point is into the ground, which one, and where it is.</summary>
-        private float Deepest(out int which, out Vector3 at)
+        private float Deepest(out int which, out Vector3 at, bool backOnly = false)
         {
             which = -1;
             at = default;
@@ -656,12 +867,16 @@ namespace TunnelBoringMod
             if (body == null) return deepest;
             for (var i = 0; i < probes.Count; i++)
             {
+                if (backOnly && faces[i] != BucketShape.Face.Back) continue;
                 var point = body.TransformPoint(probes[i]);
                 var ground = float.MinValue;
                 // from a little above the point: what is under it, not a roof or a branch over it
                 foreach (var hit in Physics.RaycastAll(point + Vector3.up, Vector3.down, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
-                    if (hit.point.y > ground && !hit.transform.IsChildOf(vehicle) && !hit.transform.IsChildOf(body)) ground = hit.point.y;
+                    if (hit.point.y <= ground || hit.transform.IsChildOf(vehicle) || hit.transform.IsChildOf(body)) continue;
+                    // the jaws close round a thing they can take, rather than standing on it
+                    if (claw && Loose(hit.point)) continue;
+                    ground = hit.point.y;
                 }
 
                 if (ground - point.y > deepest)
@@ -675,28 +890,56 @@ namespace TunnelBoringMod
             return deepest;
         }
 
+        private static bool Loose(Vector3 at) => DiggerGrab.Near(at + global::Origin.position, 0.8f, out _);
+
         /// <summary>The planted arm holds the ground: pushing down lifts the machine, and drawing it in or out drags the machine along.</summary>
         private void Bear(Rigidbody body)
         {
             if (!claw) Teeth();
             var sunk = Deepest(out var which, out var at);
-            if (Cutting || which < 0 || sunk <= 0f) { touching = -1; return; }   // cut ground holds nothing up: no resistance yet
+            if (Cutting || which < 0 || sunk <= 0f) { touching = -1; stallAt = (float)G.StallDepth; return; }   // cut ground holds nothing up: no resistance yet
             var level = new Vector3(at.x, 0f, at.z);
             if (which != touching) anchor = level;
             touching = which;
 
             var moving = body.GetPointVelocity(at);
             var up = (float)G.BearUp(body.mass, sunk, moving.y);
+            var pressed = "";
             if (teeth is Point tip && Hydraulics.TryArm(pins, boom, stick, tilt, tip, out var arm))
             {
-                var press = Hydraulics.At(arm, new Point(0, -1), new bool[3]).Has;
-                up = Mathf.Min(up, (float)(body.mass * Physics.gravity.magnitude * press / SoilForce.Weight));
+                var down = new Point(0, -1);
+                var press = Hydraulics.At(arm, down, Time.time < workingUntil ? working : new bool[3]).Has;
+                var side = Mathf.Abs(Mathf.DeltaAngle(0f, (float)swing));
+                // cylinders that can put more down than the machine weighs there lift it; else that is all they bear
+                var stands = Hydraulics.Stands(down, Math.Abs(arm.Tip.Z - G.SlewAt), side < 45f || side > 135f ? 2.2 : 1.2, 0);
+                pressed = $"; cylinders {press:F0} kN, lifting takes {stands:F0}, teeth {Math.Abs(arm.Tip.Z - G.SlewAt):F1} m out";
+                // short of lifting it, the cylinders stall where the ground pushes back as hard as they push
+                stallAt = press < stands ? Mathf.Clamp((float)(press / SoilForce.Weight * 9.81 / G.BearStiff), 0.05f, (float)G.StallDepth) : (float)G.StallDepth;
+                if (press < stands)
+                    up = Mathf.Min(up, (float)(body.mass * Physics.gravity.magnitude * press / SoilForce.Weight));
             }
 
+            var face = faces[which];
+            if (Time.time > borne && !claw)
+            {
+                borne = Time.time + 1f;
+                Tbm.Log.Out($"Excavator bears {On(face)}: {sunk:F2} m in, up {up / 1000f:F0} kN{pressed}.");
+            }
+
+            if (!claw && face == BucketShape.Face.Back)
+            {
+                var holds = SoilForce.Bearing(DiggerTrench.Under(at + global::Origin.position), sunk, SoilForce.BucketWide, 0.4);
+                up = Mathf.Min(up, (float)(body.mass * Physics.gravity.magnitude * holds / SoilForce.Weight));
+            }
+
+            share = Mathf.Clamp01(up / (body.mass * Physics.gravity.magnitude));
             var off = anchor - level;
             if (off.magnitude > G.GripSlip) anchor = level + (off = off.normalized * (float)G.GripSlip);
             var along = (off * (float)G.GripStiff - new Vector3(moving.x, 0f, moving.z) * (float)G.GripDamp) * body.mass;
-            along = Vector3.ClampMagnitude(along, (float)G.GripMost(body.mass, up));
+            // the teeth stick in; the flat only has steel's friction on the soil, and slides
+            var grip = face == BucketShape.Face.Teeth ? G.GripMost(body.mass, up)
+                : Math.Tan(DiggerTrench.Under(at + global::Origin.position).Wall * Math.PI / 180) * up;
+            along = Vector3.ClampMagnitude(along, (float)grip);
             body.WakeUp();
             body.AddForceAtPosition(along + Vector3.up * up, at, ForceMode.Force);
         }
@@ -783,7 +1026,7 @@ namespace TunnelBoringMod
                     case P.InnerJaw: Place(m, turned.After(From(inner))); break;
                     case P.BoomCylinder: Cylinder(m, pins.BoomBase, pins.BoomRod, pose.BoomCylinder, house, 2.2); break;
                     case P.StickCylinder: Cylinder(m, pins.StickBase, pins.StickRod, pose.StickCylinder, house, 1.6); break;
-                    case P.TiltCylinder: Cylinder(m, pins.TiltBase, pins.Joint, pose.TiltCylinder, house, 1.25); break;
+                    case P.TiltCylinder: Cylinder(m, pins.TiltBase, pins.Joint, pose.TiltCylinder, house, 1.25, 0.13); break;   // its rod's end is 11 cm short of the pin
                     case P.OuterCylinder: Cylinder(m, pins.OuterBase, pins.OuterRod, outerCylinder, turned, 0.5); break;
                     case P.InnerCylinder: Cylinder(m, pins.InnerBase, pins.InnerRod, innerCylinder, turned, 0.55); break;
                     case P.Hose: Hose(m, pose, house); break;
@@ -814,14 +1057,14 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A cylinder's barrel and rod turn together, and the rod's end slides out to its length.</summary>
-        private static void Cylinder(Moving m, Point a, Point b, G.Cylinder cylinder, Move carried, double barrel)
+        private static void Cylinder(Moving m, Point a, Point b, G.Cylinder cylinder, Move carried, double barrel, double tail = 0.08)
         {
             var along = (Side(b) - Side(a)) / (float)cylinder.Modelled;   // one metre along, as modelled
             var vertices = new Vector3[m.Modelled.Length];
             for (var i = 0; i < vertices.Length; i++)
             {
                 var at = Vector3.Dot(m.Rest[i] - Side(a), along);
-                var slid = (float)RearLinkage.Slide(at, cylinder.Modelled, cylinder.Length, barrel) - at;
+                var slid = (float)RearLinkage.Slide(at, cylinder.Modelled, cylinder.Length, barrel, tail) - at;
                 vertices[i] = m.Modelled[i] + In(m, along * slid);
             }
 
@@ -989,6 +1232,12 @@ namespace TunnelBoringMod
             var body = driven.PhysicsTransform.GetComponent<Rigidbody>();
             if (body == null || body.isKinematic) return;
             Bear(body);
+            if (grab != null && grab.Carrying)
+            {
+                var share = (float)(grab.Weight / SoilForce.Weight);
+                body.AddForceAtPosition(Physics.gravity * (body.mass * share), vehicle.TransformPoint(between), ForceMode.Force);
+            }
+
             if (strain.Length > 0) body.AddTorque(body.transform.forward * (body.mass * 0.5f * Mathf.Sin(Time.time * 40f)), ForceMode.Force);
             if (react != 0f && Vector3.Dot(body.transform.up, Vector3.up) > 0.7f)
             {
@@ -1030,13 +1279,20 @@ namespace TunnelBoringMod
             if (claw) lines.AddRange(padLast ? new[] { rotating ? "Back to swing" : "Turn the claw", "click left stick", gripping ? "Back to tipping" : "Work the jaws", "click right stick" } : new[] { "Jaws shut / open", "Z / C", "Turn the claw", ", / ." });
             if (padLast) lines.AddRange(new[] { "Look around", "D-pad right, on / off" });
             if (strain.Length > 0) lines.AddRange(new[] { strain, "" });
+            if (grab != null && grab.Status.Length > 0) lines.AddRange(new[] { grab.Status, "" });
             if (Time.time < gauged) lines.AddRange(new[] { gauges, "" });
 
             var size = Mathf.Clamp(Screen.height / 62, 12, 30);
             if (cardText == null) cardText = new GUIStyle(GUI.skin.label) { wordWrap = false };
             cardText.fontSize = size;
             var row = size * 1.45f;
-            var box = new Rect(12f, 12f, size * 26f, row * (lines.Count / 2 + 1) + 12f);
+            var wide = size * 26f;
+            for (var i = 0; i < lines.Count; i += 2)
+            {
+                if (lines[i + 1].Length == 0) wide = Mathf.Max(wide, cardText.CalcSize(new GUIContent(lines[i])).x + 20f);
+            }
+
+            var box = new Rect(12f, 12f, wide, row * (lines.Count / 2 + 1) + 12f);
             var was = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.75f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);
@@ -1045,7 +1301,7 @@ namespace TunnelBoringMod
             for (var i = 0; i < lines.Count; i += 2)
             {
                 var y = box.y + 6f + row * (i / 2 + 1);
-                GUI.Label(new Rect(box.x + 10f, y, size * 10f, row), lines[i], cardText);
+                GUI.Label(new Rect(box.x + 10f, y, lines[i + 1].Length == 0 ? wide : size * 10f, row), lines[i], cardText);
                 GUI.Label(new Rect(box.x + 10f + size * 10f, y, size * 16f, row), lines[i + 1], cardText);
             }
 
@@ -1055,6 +1311,7 @@ namespace TunnelBoringMod
         private void OnDestroy()
         {
             Owner?.Forget();
+            grab?.Drop();
             // the particles stay with the truck: turn them back (their places are put back with the truck's)
             foreach (var c in carried)
             {

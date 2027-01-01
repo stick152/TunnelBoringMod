@@ -19,7 +19,7 @@ namespace TunnelBoringMod
         internal static readonly Soil Topsoil = new Soil { Name = "topsoil", Weight = 17, Cohesion = 10, Friction = 28, Wall = 19, Track = 0.6 };
         internal static readonly Soil Gravel = new Soil { Name = "gravel", Weight = 20, Cohesion = 0, Friction = 40, Wall = 27, Track = 0.55 };
         internal static readonly Soil Snow = new Soil { Name = "snow", Weight = 4, Cohesion = 5, Friction = 25, Wall = 10, Track = 0.25 };
-        internal static readonly Soil WeakRock = new Soil { Name = "soft rock", Weight = 22, Cohesion = 1500, Friction = 35, Wall = 25, Track = 0.55 };
+        internal static readonly Soil WeakRock = new Soil { Name = "soft rock", Weight = 22, Cohesion = 200, Friction = 35, Wall = 25, Track = 0.55 };
         internal static readonly Soil Rock = new Soil { Name = "rock or paving", Weight = 25, Cohesion = 8000, Friction = 40, Wall = 25, Track = 0.55 };
 
         internal const double Weight = 216;           // the machine's, kN
@@ -27,6 +27,7 @@ namespace TunnelBoringMod
         internal const double SwingTorque = 82;       // kN.m
         internal const double TrackLength = 4.4;
         internal const double BucketWide = 1.2, BucketSide = 1.4, Bite = 0.2;
+        internal const double Shave = 0.05;           // what the teeth scrape off soft rock when they cannot take a full cut
 
         /// <summary>The soil a terrain block of this name is.</summary>
         internal static Soil Of(string block)
@@ -67,6 +68,22 @@ namespace TunnelBoringMod
             if (buried <= 0) return 0;
             var t = Math.Tan(Rad(45 + s.Friction / 2));
             return (0.5 * s.Weight * buried * buried * t * t + 2 * s.Cohesion * buried * t) * BucketSide;
+        }
+
+        /// <summary>
+        /// The most the ground bears under a flat this wide and long, pressed this far into it: Terzaghi's equation for a strip, with
+        /// Prandtl's and Reissner's factors and Vesic's for the weight.
+        /// </summary>
+        internal static double Bearing(Soil s, double depth, double width, double length)
+        {
+            if (width <= 0 || length <= 0) return 0;
+            var f = Rad(s.Friction);
+            var t = Math.Tan(Rad(45 + s.Friction / 2));
+            var surcharge = Math.Exp(Math.PI * Math.Tan(f)) * t * t;
+            var cohesion = s.Friction > 0 ? (surcharge - 1) / Math.Tan(f) : 5.14;
+            var weight = 2 * (surcharge + 1) * Math.Tan(f);
+            var pressure = s.Cohesion * cohesion + s.Weight * Math.Max(0, depth) * surcharge + 0.5 * s.Weight * Math.Min(width, length) * weight;
+            return pressure * width * length;
         }
 
         internal static bool Cuts(Soil s) => Cut(s, Bite, BucketWide) <= BucketForce;

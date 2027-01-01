@@ -23,6 +23,9 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\TerrainCut.cs" Link="TerrainCut.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SoilForce.cs" Link="SoilForce.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\Hydraulics.cs" Link="Hydraulics.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\LooseThings.cs" Link="LooseThings.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\GripMath.cs" Link="GripMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\BucketShape.cs" Link="BucketShape.cs" />
         <Compile Include="..\FieldbookCore\Palette.cs" Link="Palette.cs" />
         <Compile Include="..\FieldbookCore\Led.cs" Link="Led.cs" />
         <Compile Include="..\FieldbookCore\RowFit.cs" Link="RowFit.cs" />

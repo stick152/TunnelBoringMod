@@ -52,7 +52,7 @@ namespace TunnelBoringMod
         };
 
         // the bucket or claw bearing on the ground; forces per kilogram of the machine
-        internal const double BearStiff = 30, BearDamp = 4.4, BearMost = 9;        // up: per metre sunk, per metre a second, the most
+        internal const double BearStiff = 30, BearDamp = 4.4, BearMost = 12;        // up: per metre sunk, per metre a second, the most
         internal const double GripStiff = 30, GripDamp = 5, GripFriction = 1.2, GripLeast = 2.5, GripSlip = 0.6;   // along the ground
         internal const double StallDepth = 0.45;                                  // the arm can push no further into the ground than this
 

@@ -100,9 +100,9 @@ namespace TunnelBoringMod
         /// A point of one of these cylinders, <paramref name="along"/> it from its base pin: the rod's far end goes with its pin, sliding
         /// out of (and into) the barrel. The barrel keeps its length, shortening only when the rod's end would end up inside it.
         /// </summary>
-        internal static double Slide(double along, double modelled, double length, double barrel)
+        internal static double Slide(double along, double modelled, double length, double barrel, double tail = 0.08)
         {
-            return along >= modelled - 0.08 ? along + length - modelled : along * Math.Min(1, (length - 0.08) / barrel);
+            return along >= modelled - tail ? along + length - modelled : along * Math.Min(1, (length - 0.08) / barrel);
         }
 
         internal enum Part { None, Post, Boom, StickCylinder, Stick, BucketCylinder, Rocker, Coupler, Bucket, LeftLeg, RightLeg, LeftPad, RightPad }

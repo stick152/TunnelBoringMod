@@ -19,6 +19,22 @@ namespace TunnelBoringMod
         private static readonly double[] Bore = { 0.120, 0.140, 0.120 }, Rod = { 0.085, 0.100, 0.085 };
         private static readonly int[] Cylinders = { 2, 1, 1 };
 
+        // the boom, stick and bucket's own weights, kN, each taken at the middle of its length; assumed, for a 22 t machine
+        private static readonly double[] Own = { 18, 10, 9 };
+
+        /// <summary>The turning the weight beyond a joint puts on it, kN.m: positive raises.</summary>
+        private static double Hanging(Arm arm, int joint)
+        {
+            var turn = 0.0;
+            for (var part = joint; part < 3; part++)
+            {
+                var end = part == Bucket ? arm.Tip : arm.Pins[part + 1];
+                turn -= Own[part] * ((arm.Pins[part].Z + end.Z) / 2 - arm.Pins[joint].Z);
+            }
+
+            return turn;
+        }
+
         /// <summary>A cylinder's force, kN.</summary>
         internal static double Force(int joint, bool extending, double pressure)
         {
@@ -78,7 +94,8 @@ namespace TunnelBoringMod
                 if (Math.Abs(about) < 0.05) continue;       // the load goes straight through the pin
                 var extending = about * arm.Lever[j] > 0;
                 var torque = Math.Abs(arm.Lever[j]) * Force(j, extending, driven[j] ? Relief : Holding);
-                push.Each[j] = torque / Math.Abs(about);
+                // the arm's own weight helps it down and has to be raised going up
+                push.Each[j] = Math.Max(0, torque + Math.Sign(about) * Hanging(arm, j)) / Math.Abs(about);
                 if (push.Each[j] >= push.Has) continue;
                 push.Has = push.Each[j];
                 push.Limit = j;

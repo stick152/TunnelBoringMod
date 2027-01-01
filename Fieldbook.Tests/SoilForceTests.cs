@@ -22,7 +22,8 @@ namespace Fieldbook.Tests
         public void TheBucketCutsSoilAndNotRock()
         {
             foreach (var soil in new[] { SoilForce.Sand, SoilForce.Topsoil, SoilForce.Gravel, SoilForce.Snow }) Assert.True(SoilForce.Cuts(soil), soil.Name);
-            Assert.False(SoilForce.Cuts(SoilForce.WeakRock));
+            Assert.True(SoilForce.Cuts(SoilForce.WeakRock));   // jointed in the ground: rippable
+            Assert.InRange(SoilForce.Cut(SoilForce.WeakRock, SoilForce.Shave, SoilForce.BucketWide), 10, 40);
             Assert.False(SoilForce.Cuts(SoilForce.Rock));
         }
 
