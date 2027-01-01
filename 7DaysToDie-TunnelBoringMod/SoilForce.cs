@@ -15,17 +15,17 @@ namespace TunnelBoringMod
             public double Track;                              // the grip of tracks standing on it, as a share of their load
         }
 
-        internal static readonly Soil Sand = new Soil { Name = "loose sand", Weight = 16, Cohesion = 0, Friction = 32, Wall = 21, Track = 0.45 };
+        internal static readonly Soil Sand = new Soil { Name = "loose sand", Weight = 16, Cohesion = 0, Friction = 32, Wall = 21, Track = 0.3 };
         internal static readonly Soil Topsoil = new Soil { Name = "topsoil", Weight = 17, Cohesion = 10, Friction = 28, Wall = 19, Track = 0.6 };
         internal static readonly Soil Gravel = new Soil { Name = "gravel", Weight = 20, Cohesion = 0, Friction = 40, Wall = 27, Track = 0.55 };
         internal static readonly Soil Snow = new Soil { Name = "snow", Weight = 4, Cohesion = 5, Friction = 25, Wall = 10, Track = 0.25 };
         internal static readonly Soil WeakRock = new Soil { Name = "soft rock", Weight = 22, Cohesion = 200, Friction = 35, Wall = 25, Track = 0.55 };
-        internal static readonly Soil Rock = new Soil { Name = "rock or paving", Weight = 25, Cohesion = 8000, Friction = 40, Wall = 25, Track = 0.55 };
+        internal static readonly Soil Rock = new Soil { Name = "rock or paving", Weight = 25, Cohesion = 8000, Friction = 40, Wall = 25, Track = 0.45 };
 
-        internal const double Weight = 216;           // the machine's, kN
-        internal const double BucketForce = 150;      // the most at the teeth
+        internal const double Weight = 214.8;           // the machine's, kN
+        internal const double BucketForce = 141;      // the most at the teeth
         internal const double SwingTorque = 82;       // kN.m
-        internal const double TrackLength = 4.4;
+        internal const double TrackLength = 3.65;   // between the end rollers' centres
         internal const double BucketWide = 1.2, BucketSide = 1.4, Bite = 0.2;
         internal const double Shave = 0.05;           // what the teeth scrape off soft rock when they cannot take a full cut
 

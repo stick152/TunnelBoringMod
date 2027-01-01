@@ -612,7 +612,8 @@ namespace TunnelBoringMod
 
             var drive = arm.Driving;
             __instance.movementInput.moveForward = drive.x;
-            __instance.movementInput.moveStrafe = drive.y;
+            // an excavator on its tracks steers by them (DiggerExcavator.Travel), not by the truck's front wheels
+            __instance.movementInput.moveStrafe = arm is DiggerExcavator && !arm.Planted ? 0f : drive.y;
             __instance.movementInput.down = false;
             __instance.movementInput.running = false;
             __instance.movementInput.jump = drive == Vector2.zero && !arm.Planted;   // the brake
@@ -627,6 +628,37 @@ namespace TunnelBoringMod
     }
 
     /// <summary>
+    /// Tracks don't roll on their own: planted on its arm and not driving, an excavator is braked, and slides on the grip of tracks
+    /// rather than tyres when the arm pulls hard enough.
+    /// </summary>
+    [HarmonyPatch(typeof(EntityVehicle), "SetWheelsForces")]
+    internal static class DiggerTrackHoldPatch
+    {
+        public static void Postfix(EntityVehicle __instance)
+        {
+            var digger = DiggerSpike.Digger;
+            if (digger?.Vehicle != __instance || !(digger.Arm is DiggerExcavator arm)) return;
+            var planted = arm.Planted && arm.Driving == Vector2.zero;
+            if (!planted && !arm.TrackDriving) return;
+            // the truck's wheels grip as the truck model says, which is not how a track holds: they only carry the weight here, and the
+            // arm puts the tracks' own friction on the body (DiggerExcavator.Bear)
+            if (planted) arm.TracksHeld();
+            foreach (var wheel in __instance.PhysicsTransform.GetComponentsInChildren<WheelCollider>())
+            {
+                // a trace of torque and no brake: a wheel with neither, or braked, sticks where it stands whatever its friction
+                wheel.motorTorque = 0.01f;
+                wheel.brakeTorque = 0f;
+                var ahead = wheel.forwardFriction;
+                ahead.stiffness = 0f;
+                wheel.forwardFriction = ahead;
+                var aside = wheel.sidewaysFriction;
+                aside.stiffness = 0f;
+                wheel.sidewaysFriction = aside;
+            }
+        }
+    }
+
+    /// <summary>
     /// A wheel with no torque at all, motor or brake, sticks where it stands: with the arm planted to pull the machine along, a trace of
     /// motor torque lets the wheels roll.
     /// </summary>
@@ -636,7 +668,7 @@ namespace TunnelBoringMod
         public static void Postfix(EntityVehicle __instance, float __0, float __2)
         {
             var digger = DiggerSpike.Digger;
-            if (digger?.Vehicle != __instance || __0 != 0f || __2 != 0f || digger.Arm == null || !digger.Arm.Planted) return;
+            if (digger?.Vehicle != __instance || __0 != 0f || __2 != 0f || digger.Arm == null || digger.Arm is DiggerExcavator || !digger.Arm.Planted) return;
             foreach (var wheel in __instance.PhysicsTransform.GetComponentsInChildren<WheelCollider>()) wheel.motorTorque = 0.01f;
         }
     }

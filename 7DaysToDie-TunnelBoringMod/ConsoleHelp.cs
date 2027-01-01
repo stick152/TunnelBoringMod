@@ -355,6 +355,7 @@ namespace TunnelBoringMod
                     T("tbm findslopes", "Search for slope shapes."),
                     T("tbm shapes", "Frame fit report."),
                     T("tbm testframe", "Place a test frame 3 m ahead."),
+                    T("tbm testpad [size]|redo|undo", "Level and clear a square ahead of you (16-128 m, 64). redo levels the last one again."),
                     T("tbm smoothfloor [run] [rise 0..1] [width]", "Ramp the unlined floor ahead. Width 0 is all of it."),
                     T("tbm smoothfloor undo", "Restore it."),
                     T("tbm rings [0..8]", "Rings with ladders north of you; the number is layers underground."),

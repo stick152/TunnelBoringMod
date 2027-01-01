@@ -39,7 +39,7 @@ Each file groups its entries by status (`[~]` built and waiting for a play-test,
 | Drones | `Roadmap/Drones.md` | 6 | 22 | 76 | Drone on the game's `EntityDrone`, several drones, avoidance, hand-flown surveys, picture-in-picture |
 | Route planning and survey | `Roadmap/Route-Survey.md` | 7 | 12 | 42 | Plan layer, pins, route search, survey, programmes, projects |
 | Tunnel, lining, rails | `Roadmap/Tunnel-Lining-Rails.md` | 0 | 20 | 22 | Lining, smoothing, frames, portals, breaches, junctions, bridges, Ashen Rails, Blender shapes |
-| Site machines: digging | `Roadmap/Machines.md` | 0 | 7 | 0 | Trenching, soil resistance through the kinematic chain, wear, found machines and parts (design only, 2026-12-31) |
+| Site machines: digging | `Roadmap/Machines.md` | 0 | 7 | 0 | Trial excavators dig, grab, bear on the ground and run on Cat 320 figures; dragging by the arm parked (2027-01-01); backhoe next. Wear, found machines and parts are design only |
 | Mod-wide | `Roadmap/Misc.md` | 9 | 6 | 22 | Esc menu help, global settings, key controls, naming, the bigger construction mod |
 | Kernel and child mods | `Roadmap/Kernel.md` | 0 | 3 | 3 | Core mod plus children and a bundle; what the game's mod loader allows; the 2026-12-07 spike; thumb-drive and found-laptop ideas (counts are next steps, not yet in the entry-count convention) |
 

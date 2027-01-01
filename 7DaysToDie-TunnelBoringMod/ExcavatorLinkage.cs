@@ -19,7 +19,9 @@ namespace TunnelBoringMod
         internal const double StickIn = -45, StickOut = 55;          // degrees at the boom's top, reaching out positive
         internal const double TiltShort = 1.80, TiltLong = 2.75;     // the bucket cylinder, pin to pin; longer curls
         internal const double JawOpen = 20, JawShut = -22;           // degrees each jaw swings from the modelled pose
-        internal const double SwingSpeed = 35, BoomSpeed = 14, StickSpeed = 24, TiltSpeed = 0.3, SpinSpeed = 45, JawSpeed = 25;
+        internal const double SpinSpeed = 45, JawSpeed = 25;
+        // published for the Cat 320: 11.25 rpm, 5.7 km/h and a 2380 mm track gauge. The cylinders' speeds are Hydraulics.Speeds
+        internal const double SwingSpeed = 11.25 * 6, TravelSpeed = 5.7 / 3.6, Gauge = 2.38;
 
         /// <summary>One machine's pins.</summary>
         internal sealed class Pins

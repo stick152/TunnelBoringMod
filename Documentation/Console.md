@@ -329,6 +329,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm findslopes` | [test] Search for slope shapes. |
 | `tbm shapes` | [test] Frame fit report. |
 | `tbm testframe` | [test] Place a test frame 3 m ahead. |
+| `tbm testpad [size]\|redo\|undo` | [test] Level and clear a square ahead of you (16-128 m, 64). redo levels the last one again. |
 | `tbm smoothfloor [run] [rise 0..1] [width]` | [test] Ramp the unlined floor ahead. Width 0 is all of it. |
 | `tbm smoothfloor undo` | [test] Restore it. |
 | `tbm rings [0..8]` | [test] Rings with ladders north of you; the number is layers underground. |

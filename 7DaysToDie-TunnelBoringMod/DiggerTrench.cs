@@ -101,15 +101,15 @@ namespace TunnelBoringMod
 
         /// <summary>
         /// How far under the ground a point (in the world's coordinates) is, and what that ground is. A built block it is inside counts
-        /// as rock a metre deep.
+        /// as rock a metre deep, unless <paramref name="blocks"/> is off: then only the terrain counts.
         /// </summary>
-        internal static float Buried(Vector3 at, out SoilForce.Soil soil)
+        internal static float Buried(Vector3 at, out SoilForce.Soil soil, bool blocks = true)
         {
             soil = null;
             var world = GameManager.Instance.World;
             var cell = new Vector3i(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y), Mathf.FloorToInt(at.z));
             var here = world.GetBlock(cell);
-            if (Solid(here))
+            if (blocks && Solid(here))
             {
                 soil = SoilForce.Rock;
                 return 1f;

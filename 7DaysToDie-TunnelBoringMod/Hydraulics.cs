@@ -7,8 +7,9 @@ namespace TunnelBoringMod
     /// <summary>
     /// What the excavator's cylinders can do where they are. A cylinder pushes with its relief pressure on the piston (the whole bore
     /// going out, the bore less the rod coming in), and each joint turns with that times how far the cylinder's length changes per
-    /// radian, which takes in the bucket's rocker and coupler. Bores and pressures are a Cat 320's; rod sizes are assumed, at about
-    /// seven tenths of the bore. Game-free.
+    /// radian, which takes in the bucket's rocker and coupler. Bores, strokes, pressures, pump flow and weights are the Cat 320's
+    /// published ones (technical specifications AEXQ3757-02); rod sizes are not published and are assumed, at about seven tenths of
+    /// the bore. Game-free.
     /// </summary>
     internal static class Hydraulics
     {
@@ -19,8 +20,12 @@ namespace TunnelBoringMod
         private static readonly double[] Bore = { 0.120, 0.140, 0.120 }, Rod = { 0.085, 0.100, 0.085 };
         private static readonly int[] Cylinders = { 2, 1, 1 };
 
-        // the boom, stick and bucket's own weights, kN, each taken at the middle of its length; assumed, for a 22 t machine
-        private static readonly double[] Own = { 18, 10, 9 };
+        // the model's pins give the stick and bucket cylinders less leverage than the real linkage has: these bring the force at the
+        // teeth to the Cat 320's published 107 kN (stick) and 141 kN (bucket), ISO. None is published for the boom
+        private static readonly double[] Linkage = { 1, 1.19, 1.15 };
+
+        // the reach boom, R2.9 stick and HD bucket's own weights, kN, each taken at the middle of its length
+        private static readonly double[] Own = { 16.8, 10.6, 9.4 };   // published: 1710, 1080 and 960 kg
 
         /// <summary>The turning the weight beyond a joint puts on it, kN.m: positive raises.</summary>
         private static double Hanging(Arm arm, int joint)
@@ -35,11 +40,37 @@ namespace TunnelBoringMod
             return turn;
         }
 
+        private static readonly double[] Stroke = { 1.260, 1.504, 1.104 };
+        // L/min: the boom and stick take both pumps, the bucket one
+        private const double Pumps = 429, Pump = 214.5;
+        private static readonly double[] Takes = { Pumps, Pumps, Pump };
+
+        private static double Area(int joint, bool extending) =>
+            Math.PI / 4 * (Bore[joint] * Bore[joint] - (extending ? 0 : Rod[joint] * Rod[joint])) * Cylinders[joint];
+
+        /// <summary>Seconds for a cylinder's whole stroke with its lever hard over and nothing else working.</summary>
+        internal static double Seconds(int joint, bool extending) => Stroke[joint] * Area(joint, extending) / (Takes[joint] / 60000);
+
+        /// <summary>
+        /// How fast the levers move the joints, each -1 to 1 the way its figure grows: the boom and stick in degrees a second, the
+        /// bucket cylinder in metres. Each goes through its travel in the time the real cylinder takes, and levers worked together
+        /// share the two pumps.
+        /// </summary>
+        internal static (double boom, double stick, double tilt) Speeds(double boom, double stick, double tilt)
+        {
+            var asked = Takes[Boom] * Math.Abs(boom) + Takes[Stick] * Math.Abs(stick) + Takes[Bucket] * Math.Abs(tilt);
+            var share = asked > Pumps ? Pumps / asked : 1;
+            return (boom * share * (G.BoomHigh - G.BoomLow) / Seconds(Boom, boom > 0),
+                // the stick reaches out as its cylinder draws in
+                stick * share * (G.StickOut - G.StickIn) / Seconds(Stick, stick < 0),
+                tilt * share * (G.TiltLong - G.TiltShort) / Seconds(Bucket, tilt > 0));
+        }
+
         /// <summary>A cylinder's force, kN.</summary>
         internal static double Force(int joint, bool extending, double pressure)
         {
             var area = Math.PI / 4 * (Bore[joint] * Bore[joint] - (extending ? 0 : Rod[joint] * Rod[joint]));
-            return area * pressure * Cylinders[joint];
+            return area * pressure * Cylinders[joint] * Linkage[joint];
         }
 
         /// <summary>The joints where they stand: each one's pin, metres its cylinder lengthens per radian raised, and the teeth.</summary>
@@ -69,6 +100,36 @@ namespace TunnelBoringMod
             arm.Pins = new[] { g.Boom, pose.Boom.Apply(g.Stick), pose.Stick.Apply(g.Bucket) };
             arm.Tip = pose.Bucket.Apply(restTip);
             return true;
+        }
+
+        /// <summary>
+        /// What one joint allows of a force on the machine at the teeth (the ground's push back, kN; forward and up in the arm's
+        /// plane): Forward x that + Up x that lies from <see cref="Least"/> to <see cref="Most"/>.
+        /// </summary>
+        internal struct Joint
+        {
+            public double Forward, Up, Least, Most;
+        }
+
+        /// <summary>The same figures as <see cref="At"/>, joint by joint, for a force in any direction.</summary>
+        internal static Joint[] Joints(Arm arm, bool[] driven)
+        {
+            var joints = new Joint[3];
+            for (var j = 0; j < 3; j++)
+            {
+                var own = Hanging(arm, j);
+                double Torque(bool extending) => Math.Abs(arm.Lever[j]) * Force(j, extending, driven[j] ? Relief : Holding);
+                joints[j] = new Joint
+                {
+                    Forward = arm.Tip.Y - arm.Pins[j].Y,
+                    Up = -(arm.Tip.Z - arm.Pins[j].Z),
+                    // never past nothing: a joint its own weight overcomes still lets the machine stand
+                    Most = Math.Max(0, Torque(arm.Lever[j] > 0) + own),
+                    Least = -Math.Max(0, Torque(arm.Lever[j] < 0) - own),
+                };
+            }
+
+            return joints;
         }
 
         internal struct Push

@@ -57,8 +57,9 @@ namespace TunnelBoringMod
             ModelUp = 0.5f,
             Seat = new Vector3(-1.32f, 2.1f, 1.35f), HandL = new Vector3(-1.64f, 3.11f, 1.6f), HandR = new Vector3(-1f, 3.11f, 1.6f),
             Stack = new Vector3(0.75f, 4.3f, -1.2f), Engine = new Vector3(0.5f, 3.1f, -2f),
-            HalfTrack = 1.9f, FrontAxle = 1.5f, RearAxle = -2.9f, Travel = 0.25f, Spring = 45000f, Damper = 6000f, CentreUp = -0.2f,
-            Speed = 4f, Back = 3f, Turbo = 5.5f, Camera = new Vector2(15f, 19f),
+            HalfTrack = 1.9f, FrontAxle = 2.8f, RearAxle = -2.4f, Travel = 0.25f, Spring = 45000f, Damper = 6000f, CentreUp = -0.2f,
+            Speed = (float)ExcavatorLinkage.TravelSpeed, Back = (float)ExcavatorLinkage.TravelSpeed, Turbo = (float)ExcavatorLinkage.TravelSpeed,
+            Camera = new Vector2(15f, 19f),
         };
 
         private static readonly Machine Backhoe = new Machine
