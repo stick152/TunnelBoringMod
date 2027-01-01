@@ -21,6 +21,7 @@ namespace TunnelBoringMod
             if (block.shape.IsTerrain() || !block.IsCollideMovement) return;
             if (value.ischild)
             {
+                if (!block.isMultiBlock) return;   // a part cell of a big rock that is not a multiblock has no parent to look up
                 cell = block.multiBlockPos.GetParentPos(cell, value);
                 value = world.GetBlock(cell);
                 if (value.isair || value.ischild) return;

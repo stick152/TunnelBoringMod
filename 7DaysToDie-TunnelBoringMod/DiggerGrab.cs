@@ -91,7 +91,7 @@ namespace TunnelBoringMod
                 var cell = middle + new Vector3i(x, y, z);
                 var value = world.GetBlock(cell);
                 if (value.isair || LooseThings.Weight(value.Block.GetBlockName()) <= 0) continue;
-                var parent = value.ischild ? value.Block.multiBlockPos.GetParentPos(cell, value) : cell;
+                var parent = value.ischild && value.Block.isMultiBlock ? value.Block.multiBlockPos.GetParentPos(cell, value) : cell;
                 if (!seen.Add(parent)) continue;
                 var drawn = (world.GetChunkFromWorldPos(parent) as Chunk)?.GetBlockEntity(parent)?.transform;
                 if (drawn == null) continue;
@@ -269,7 +269,7 @@ namespace TunnelBoringMod
                 var score = beside + 0.25f * Mathf.Abs(Mathf.Clamp(at.y, cell.y, cell.y + 1f) - at.y);
                 if (score >= nearest) continue;
                 nearest = score;
-                parent = value.ischild ? value.Block.multiBlockPos.GetParentPos(cell, value) : cell;
+                parent = value.ischild && value.Block.isMultiBlock ? value.Block.multiBlockPos.GetParentPos(cell, value) : cell;
             }
 
             return nearest < float.MaxValue;

@@ -158,6 +158,12 @@ namespace TunnelBoringMod
             added.State = Mathf.Clamp(state, 0, Fill.Length - 1);
         }
 
+        /// <summary>Removes the box with this key, if there is one.</summary>
+        internal static void Remove(string key)
+        {
+            Boxes.RemoveAll(b => b.Key == key);
+        }
+
         /// <summary>Removes every box whose key starts with the prefix.</summary>
         internal static void RemoveKeys(string prefix)
         {

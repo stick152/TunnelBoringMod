@@ -116,10 +116,10 @@ namespace TunnelBoringMod
             if (!Find(world, ws, sec, cells, out quarter, out side, out allLoaded)
                 || (!newLeg && !inTheWay && CampMath.TooFar(cells[0].x, cells[0].z, sec.Centre.x, sec.Centre.z)))
             {
-                if (inTheWay && allLoaded && !toldNoRoom)
+                if ((inTheWay || newLeg) && allLoaded && !toldNoRoom)
                 {
                     toldNoRoom = true;
-                    Say("The earthworks will bury the camp and there is no flat, clear spot outside them.");
+                    Say(inTheWay ? "The earthworks will bury the camp and there is no flat, clear spot outside them." : "The camp has no flat, clear spot by " + ws.Name + ". Clear one beside the start.");
                 }
 
                 if (warned)
@@ -227,7 +227,7 @@ namespace TunnelBoringMod
         /// <summary>The section of the leg the camp stands by. The camp only moves up from there: leaving a spot reopens its side slopes, and following the drones back to them would bring the camp back and forth for ever.</summary>
         private static int At(Worksite ws, Vector3i camp)
         {
-            var at = ws.Sections.OrderBy(s => (s.Centre.x - camp.x) * (s.Centre.x - camp.x) + (s.Centre.z - camp.z) * (s.Centre.z - camp.z)).FirstOrDefault();
+            var at = ws.Sections.Where(s => !s.Outer).OrderBy(s => (s.Centre.x - camp.x) * (s.Centre.x - camp.x) + (s.Centre.z - camp.z) * (s.Centre.z - camp.z)).FirstOrDefault();
             return at == null ? -1 : at.Index;
         }
 

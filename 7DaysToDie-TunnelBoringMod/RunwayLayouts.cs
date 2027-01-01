@@ -520,6 +520,17 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                // a runway the drones built records the strip but not the plan: a plan whose strip stands is built
+                var dx = p.End.x - p.Start.x;
+                var dz = p.End.z - p.Start.z;
+                var length = Mathf.Sqrt((float)dx * dx + (float)dz * dz);
+                if (Runway.List().Exists(s => Matches(p, s.X, s.Z) && Mathf.Abs(s.Length - length) < 3f))
+                {
+                    ProjectRecords.MarkPlanBuilt(p);
+                    Tbm.Log.Out($"Runway plan {p.Name}: its strip stands, recorded as built");
+                    continue;
+                }
+
                 var st = Of(p);
                 if (Survey.Has && Survey.HasFor(p))
                 {

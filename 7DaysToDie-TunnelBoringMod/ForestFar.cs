@@ -235,7 +235,7 @@ namespace TunnelBoringMod
 
                 var height = ground.GetTerrainHeightAt(wx, wz) + 1f;
                 var pos = new Vector3i(wx, (int)(height + 0.5f), wz);
-                if (pos.y < 2 || pos.y > 225 || Protected(world, pos, 4))
+                if (pos.y < 2 || pos.y > 225 || Protected(world, pos, 4) || Worksites.Covers(pos))
                 {
                     continue;
                 }

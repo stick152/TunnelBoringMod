@@ -78,6 +78,63 @@ namespace TunnelBoringMod
             return Math.Min(stripWidth / 2f + SideMargin + Spread * Math.Max(outDist, 0f), MaxHalfWidth);
         }
 
+        public const float PatternBack = 190f, PatternBeyond = 190f, PatternSide = 150f;   // the area the circuit flies over: before the start, past the far end, to each side
+        public const float TileAlong = 64f;       // the clearing pass takes the ground round a strip in tiles about this long
+
+        /// <summary>
+        /// Whether a tree standing here is one the obstruction markers would show: taller than <see cref="SafeTree"/> above the strip anywhere in the pattern area, or poking through either end's lane.
+        /// <paramref name="along"/> and <paramref name="across"/> are from the strip's start along its centre line, <paramref name="height"/> is its top above the strip and <paramref name="stand"/> its own height.
+        /// </summary>
+        public static bool Obstructs(float along, float across, float height, float stand, float length, float stripWidth)
+        {
+            if (stand < MinTree)
+            {
+                return false;
+            }
+
+            if (along >= -PatternBack && along <= length + PatternBeyond && Math.Abs(across) <= PatternSide && height > SafeTree)
+            {
+                return true;
+            }
+
+            var d = along < 0f ? -along : along - length;
+            if (d < 0f || d > LaneLength || Math.Abs(across) > HalfWidth(stripWidth, d))
+            {
+                return false;
+            }
+
+            char surface;
+            return height > Math.Max(Ceiling(d, length, out surface), Ignore);
+        }
+
+        public struct Tile
+        {
+            public float Along0, Along1;   // from the strip's start
+            public float Across;           // the tile's middle, right of the centre line
+            public float Width;
+        }
+
+        /// <summary>The tiles that cover the pattern area and the ends of the lanes beyond it, in the order a swarm works them (start to far end, sweeping across and back).</summary>
+        public static List<Tile> Tiles(float length)
+        {
+            var tiles = new List<Tile> { new Tile { Along0 = -LaneLength, Along1 = -PatternBack, Width = 2f * MaxHalfWidth } };
+            var span = length + PatternBack + PatternBeyond;
+            var rows = (int)Math.Ceiling(span / TileAlong);
+            const int cols = 4;
+            var wide = 2f * PatternSide / cols;
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c = 0; c < cols; c++)
+                {
+                    var col = (r & 1) == 0 ? c : cols - 1 - c;
+                    tiles.Add(new Tile { Along0 = -PatternBack + span * r / rows, Along1 = -PatternBack + span * (r + 1) / rows, Across = -PatternSide + wide * (col + 0.5f), Width = wide });
+                }
+            }
+
+            tiles.Add(new Tile { Along0 = length + PatternBeyond, Along1 = length + LaneLength, Width = 2f * MaxHalfWidth });
+            return tiles;
+        }
+
         public const float PeakRadius = 3.5f;     // a tree top: the highest cell within this of itself
 
         /// <summary>Turns the cells that poke through the lane into obstacles, one for each top: a cell is a top when no taller cell is within <see cref="PeakRadius"/> (the others are the same tree's crown and count as its columns). Chaining neighbours into blobs, and keeping a blob's cell of greatest excess, marked the lower of two trees side by side: the ceiling rises further out, so the taller tree further out had the smaller excess (the 15:41 screenshot). Nearest the end first.</summary>

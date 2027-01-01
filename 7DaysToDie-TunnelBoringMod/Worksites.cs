@@ -47,6 +47,7 @@ namespace TunnelBoringMod
                 return obst;
             }
         }
+        public bool Outer;               // a tile of the ground round a runway, where only the trees that would obstruct the approaches or the circuit are cut (no building; its box shows only while it is worked)
         public bool OwnFrame;            // a road section: its box is a straight piece of the road with its own frame (along runs 0 to Length), not a slice of the worksite's strip
         public SiteMath.Frame Fr;
         public int Drawn = -1;           // the box state last drawn
@@ -229,14 +230,67 @@ namespace TunnelBoringMod
                 sec.ShoulderCols = side.FindAll(c => c.Edge >= sec.Along0 && c.Edge < sec.Along1);
             }
 
+            AddOuter(ws);
             LoadDesign(ws);
             current = ws;
             reading = -1;
             nextSection = 0;
             Draw();
             Camp.Staked(ws);
-            Tbm.Log.Out($"Worksite {name}: {ws.Sections.Count} sections of about {SectionLength:0} m, footprint {ws.Width:0} m wide, strip {f.Length:0} m long heading {f.Heading:0}");
-            return "Staked " + name + " in " + ws.Sections.Count + " sections (" + ws.Width.ToString("0") + " m wide). Reading the trees in each (tbm worksite status).";
+            Tbm.Log.Out($"Worksite {name}: {ws.Sections.Count - BuiltSections(ws)} tiles for obstructing trees, {BuiltSections(ws)} sections of about {SectionLength:0} m, footprint {ws.Width:0} m wide, strip {f.Length:0} m long heading {f.Heading:0}");
+            return "Staked " + name + " in " + BuiltSections(ws) + " sections (" + ws.Width.ToString("0") + " m wide), and the trees that would obstruct its approaches are cleared after them. Reading the trees in each (tbm worksite status).";
+        }
+
+        /// <summary>The tiles round a runway, after its sections, so the first clearing pass also takes the trees that would obstruct the finished strip.</summary>
+        private static void AddOuter(Worksite ws)
+        {
+            var f = ws.Frame;
+            foreach (var t in ObstacleMath.Tiles(f.Length))
+            {
+                float x0 = f.X0 + f.Ux * t.Along0 + f.Rx * t.Across, z0 = f.Z0 + f.Uz * t.Along0 + f.Rz * t.Across;
+                var len = t.Along1 - t.Along0;
+                ws.Sections.Add(new WorksiteSection
+                {
+                    Index = ws.Sections.Count,
+                    Along0 = t.Along0,
+                    Along1 = t.Along1,
+                    Centre = new Vector3(x0 + f.Ux * len / 2f, 0f, z0 + f.Uz * len / 2f),
+                    Yaw = f.Heading,
+                    Length = len,
+                    Width = t.Width,
+                    Outer = true,
+                    OwnFrame = true,
+                    Fr = SiteMath.MakeFrame(x0, z0, x0 + f.Ux * len, z0 + f.Uz * len, t.Width),
+                    Sampled = true,     // no part of the design height
+                    ObstaclesDone = true,
+                    LevelDone = true,
+                    ShoulderDone = true,
+                    SurfaceDone = true
+                });
+            }
+        }
+
+        /// <summary>The sections that are built: all but the tiles round a runway, which come after them.</summary>
+        private static int BuiltSections(Worksite ws)
+        {
+            return ws.Sections.Count(s => !s.Outer);
+        }
+
+        /// <summary>Whether a tree in a tile round the runway would obstruct the finished strip (the obstruction markers' rule, against the design height).</summary>
+        private static bool Obstructing(World world, Worksite ws, int x, int z)
+        {
+            var f = ws.Frame;
+            var along = SiteMath.Along(f, x + 0.5f, z + 0.5f);
+            var across = SiteMath.Across(f, x + 0.5f, z + 0.5f);
+            if (along >= -RunwayMath.Margin && along < f.Length + RunwayMath.Margin && System.Math.Abs(across) <= ws.Width / 2f)
+            {
+                return false;   // the strip's own sections cut every tree there
+            }
+
+            var level = RunwayMath.LevelAt(ws.DesignBase, ws.DesignSlope, Mathf.Clamp(along, 0f, f.Length)) + 0.5f;
+            var height = DroneAvoid.RealTop(world, x, z) + 1f - level;
+            var stand = height - (world.GetHeightAt(x + 0.5f, z + 0.5f) - level);
+            return ObstacleMath.Obstructs(along, across, height, stand, f.Length, f.Width);
         }
 
         /// <summary>
@@ -511,13 +565,18 @@ namespace TunnelBoringMod
             }
             else
             {
-                s.Append(current.Name + ": " + current.Sections.Count + " sections of about " + SectionLength.ToString("0") + " m. " + DesignText(current) + "\n");
+                s.Append(current.Name + ": " + BuiltSections(current) + " sections of about " + SectionLength.ToString("0") + " m. " + DesignText(current) + "\n");
             }
 
             // the tab is short of room: it lists the first few sections that are not done and counts the rest
             int done = 0, listed = 0, more = 0;
             foreach (var sec in current.Sections)
             {
+                if (sec.Outer)
+                {
+                    continue;
+                }
+
                 if (brief && sec.ReadAt >= 0f && sec.Stage == WorksiteMath.Stage.Done)
                 {
                     done++;
@@ -538,6 +597,12 @@ namespace TunnelBoringMod
             if (more > 0 || done > 0)
             {
                 s.Append((more > 0 ? more + " more to do. " : "") + (done > 0 ? done + " done." : "") + "\n");
+            }
+
+            var tiles = current.Sections.Count(t => t.Outer);
+            if (tiles > 0)
+            {
+                s.Append("Obstructing trees round the strip: " + current.Sections.Count(t => t.Outer && t.ClearDone) + " of " + tiles + " areas clear.\n");
             }
 
             return s.ToString().TrimEnd('\n');
@@ -563,10 +628,10 @@ namespace TunnelBoringMod
             var n = 0;
             foreach (var sec in ws.Sections)
             {
-                n += sec.Sampled ? 1 : 0;
+                n += !sec.Outer && sec.Sampled ? 1 : 0;
             }
 
-            return "Ground read for the design height: " + n + " of " + ws.Sections.Count + " sections.";
+            return "Ground read for the design height: " + n + " of " + BuiltSections(ws) + " sections.";
         }
 
         public static string StageText(WorksiteSection sec)
@@ -644,7 +709,7 @@ namespace TunnelBoringMod
 
             foreach (var s in current.Sections)
             {
-                if (s != not && !s.ClearDone)
+                if (s != not && !s.ClearDone && (!s.Outer || current.DesignReady))   // a tile needs the design height to tell what obstructs
                 {
                     return s;
                 }
@@ -663,7 +728,7 @@ namespace TunnelBoringMod
 
             foreach (var s in current.Sections)
             {
-                if (s.Working && s.Stage != WorksiteMath.Stage.Done)
+                if (!s.Outer && s.Working && s.Stage != WorksiteMath.Stage.Done)
                 {
                     return s;
                 }
@@ -671,6 +736,11 @@ namespace TunnelBoringMod
 
             foreach (var s in current.Sections)
             {
+                if (s.Outer)
+                {
+                    continue;   // no building there: the camp does not follow
+                }
+
                 if (!s.Known)
                 {
                     return null;
@@ -762,6 +832,88 @@ namespace TunnelBoringMod
             Camp.Say(ws.Name + ": that was the last leg.");
         }
 
+        private const int MostMarked = 60;       // markers over the worksite's own trees: the nearest ones
+        private const float MarkWithin = 300f;
+
+        /// <summary>Whether the player has asked to see what obstructs the staked runway (its menu on the map, or <c>tbm runway mark</c>).</summary>
+        private static bool Highlighting
+        {
+            get { return current != null && (Runway.MarkAll || RunwaySite.HighlightPlan != null && RunwaySite.HighlightPlan.Id == current.PlanId); }
+        }
+
+        /// <summary>The trees still to be cut on a runway being built, nearest first, for the obstruction markers: the finished strip's own scan cannot run before there is a strip.</summary>
+        internal static List<Vector3i> TreesToMark(World world, Vector3 from)
+        {
+            var found = new List<Vector3i>();
+            if (!Highlighting)
+            {
+                return found;
+            }
+
+            foreach (var s in current.Sections)
+            {
+                foreach (var pos in s.TreePos)
+                {
+                    var dx = pos.x - from.x;
+                    var dz = pos.z - from.z;
+                    if (dx * dx + dz * dz > MarkWithin * MarkWithin || world.GetChunkFromWorldPos(pos) == null)
+                    {
+                        continue;
+                    }
+
+                    var bv = world.GetBlock(pos);
+                    if (!bv.isair && bv.Block is BlockModelTree && bv.damage < bv.Block.MaxDamage)
+                    {
+                        found.Add(pos);
+                    }
+                }
+            }
+
+            found.Sort((a, b) => (a.ToVector3() - from).sqrMagnitude.CompareTo((b.ToVector3() - from).sqrMagnitude));
+            if (found.Count > MostMarked)
+            {
+                found.RemoveRange(MostMarked, found.Count - MostMarked);
+            }
+
+            return found;
+        }
+
+        /// <summary>Whether a tile no drone is on is read anyway: highlighting is on and the player is near enough for its ground to be loaded.</summary>
+        private static bool Looking(World world, WorksiteSection sec)
+        {
+            var me = world.GetPrimaryPlayer();
+            if (!Highlighting || me == null)
+            {
+                return false;
+            }
+
+            var dx = sec.Centre.x - me.position.x;
+            var dz = sec.Centre.z - me.position.z;
+            return dx * dx + dz * dz < MarkWithin * MarkWithin && world.GetChunkFromWorldPos(new Vector3i((int)sec.Centre.x, 64, (int)sec.Centre.z)) != null;
+        }
+
+        /// <summary>Whether this spot is on a worksite still being worked (its sections and the tree tiles round a runway): nothing is sown or grows there.</summary>
+        internal static bool Covers(Vector3i pos)
+        {
+            if (current == null || current.Registered)
+            {
+                return false;
+            }
+
+            foreach (var s in current.Sections)
+            {
+                var r = s.Yaw * Mathf.Deg2Rad;
+                float ux = Mathf.Sin(r), uz = Mathf.Cos(r);
+                float dx = pos.x + 0.5f - s.Centre.x, dz = pos.z + 0.5f - s.Centre.z;
+                if (Mathf.Abs(dx * ux + dz * uz) <= s.Length / 2f && Mathf.Abs(dx * uz - dz * ux) <= s.Width / 2f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Keeps the section loaded while a job works it.</summary>
         internal static void Attach(WorksiteSection sec)
         {
@@ -801,7 +953,7 @@ namespace TunnelBoringMod
             }
 
             WorksiteSection only = null;
-            if (number >= 1 && number <= current.Sections.Count)
+            if (number >= 1 && number <= BuiltSections(current))
             {
                 only = current.Sections[number - 1];
                 if (only.Stage == WorksiteMath.Stage.Done)
@@ -811,7 +963,7 @@ namespace TunnelBoringMod
             }
             else if (number > 0)
             {
-                return "There is no section " + number + " (1 to " + current.Sections.Count + ").";
+                return "There is no section " + number + " (1 to " + BuiltSections(current) + ").";
             }
             else if (NextSection(null) == null && !BuildWorkLeft())
             {
@@ -945,7 +1097,27 @@ namespace TunnelBoringMod
                     return;
                 }
 
-                foreach (var line in System.IO.File.ReadAllLines(path))
+                var lines = System.IO.File.ReadAllLines(path);
+                foreach (var line in lines)
+                {
+                    var tiles = line.Split('|');
+                    if (tiles.Length != 3 || tiles[0] != ws.Key || tiles[1] != "O")
+                    {
+                        continue;
+                    }
+
+                    foreach (var word in tiles[2].Split(','))
+                    {
+                        int n;
+                        if (int.TryParse(word, out n) && n >= 0 && n < ws.Sections.Count && ws.Sections[n].Outer)
+                        {
+                            ws.Sections[n].Known = true;
+                            ws.Sections[n].ReadAt = 0f;
+                        }
+                    }
+                }
+
+                foreach (var line in lines)
                 {
                     var parts = line.Split('|');
                     float b, sl;
@@ -1026,6 +1198,12 @@ namespace TunnelBoringMod
                 else if (keep)
                 {
                     lines.Add(ws.Key + "|" + ws.DesignBase.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.DesignSlope.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" + ws.StripId);
+                }
+
+                var clear = ws.Sections.FindAll(s => s.Outer && s.ClearDone);
+                if (keep && clear.Count > 0)
+                {
+                    lines.Add(ws.Key + "|O|" + string.Join(",", clear.ConvertAll(s => s.Index.ToString()).ToArray()));
                 }
 
                 System.IO.File.WriteAllLines(path, lines.ToArray());
@@ -1146,7 +1324,7 @@ namespace TunnelBoringMod
 
             foreach (var s in current.Sections)
             {
-                if (s.Stage != WorksiteMath.Stage.Done)
+                if (!s.Outer && s.Stage != WorksiteMath.Stage.Done)
                 {
                     return true;
                 }
@@ -1207,13 +1385,18 @@ namespace TunnelBoringMod
         /// <summary>How many sections the staked worksite has (0 when none is staked); a joined player counts the server's boxes, one per section.</summary>
         internal static int StakedSections()
         {
-            return Tbm.Joined ? WorksiteNet.SectionCount() : current != null ? current.Sections.Count : 0;
+            return Tbm.Joined ? WorksiteNet.SectionCount() : current != null ? BuiltSections(current) : 0;
         }
 
         internal static void Boxes(List<WorksiteNet.Box> into)
         {
             foreach (var s in current.Sections)
             {
+                if (s.Outer && !s.Working)
+                {
+                    continue;
+                }
+
                 into.Add(new WorksiteNet.Box { Centre = s.Centre, Yaw = s.Yaw, Length = s.Length, Width = s.Width, State = (byte)StateOf(s) });
             }
         }
@@ -1243,6 +1426,12 @@ namespace TunnelBoringMod
             foreach (var s in current.Sections)
             {
                 s.Drawn = StateOf(s);
+                if (s.Outer && !s.Working)
+                {
+                    StakeBoxes.Remove("ws:" + current.PlanId + ":" + s.Index);
+                    continue;
+                }
+
                 StakeBoxes.Put("ws:" + current.PlanId + ":" + s.Index, s.Centre, s.Yaw, s.Length, s.Width, s.Drawn);
             }
         }
@@ -1321,6 +1510,11 @@ namespace TunnelBoringMod
                     var i = (nextSection + k) % current.Sections.Count;
                     var cand = current.Sections[i];
                     // a section read clear is not read again (trees do not grow back); one being worked is read often, the rest rarely
+                    if (cand.Outer && (!current.DesignReady || !cand.Working && !Looking(world, cand)))
+                    {
+                        continue;   // the many tiles round a runway are read only while drones are on them, or the player wants to see their trees
+                    }
+
                     if (cand.Stale || (!cand.ClearDone && Time.time - cand.ReadAt >= (cand.Working ? ReadEvery : ReadEvery * 3f)))
                     {
                         Begin(i);
@@ -1338,7 +1532,7 @@ namespace TunnelBoringMod
         private static void Begin(int i)
         {
             var sec = current.Sections[i];
-            var half = (sec.Length + current.Width) * 0.5f;   // a radius that holds the box whatever its heading
+            var half = (sec.Length + (sec.Outer ? sec.Width : current.Width)) * 0.5f;   // a radius that holds the box whatever its heading
             x0 = Mathf.FloorToInt(sec.Centre.x - half);
             z0 = Mathf.FloorToInt(sec.Centre.z - half);
             nx = Mathf.CeilToInt(half * 2f) + 1;
@@ -1362,7 +1556,7 @@ namespace TunnelBoringMod
             var a0 = sec.OwnFrame ? 0f : sec.Along0;
             var a1 = sec.OwnFrame ? sec.Length : sec.Along1;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var halfW = current.Width / 2f;
+            var halfW = (sec.Outer ? sec.Width : current.Width) / 2f;
             var total = nx * nz;
             while (cursor < total)
             {
@@ -1380,13 +1574,13 @@ namespace TunnelBoringMod
                     else
                     {
                         Vector3i pos;
-                        if (Lumber.TreeAt(world, x, z, 1, out pos) && seen.Add(pos))
+                        if (Lumber.TreeAt(world, x, z, 1, out pos) && (!sec.Outer || Obstructing(world, current, x, z)) && seen.Add(pos))
                         {
                             trees++;
                             building.Add(pos);
                         }
 
-                        if (!current.DesignReady && along >= 0f && along < f.Length && System.Math.Abs(across) <= f.Width / 2f)
+                        if (!sec.Outer && !current.DesignReady && along >= 0f && along < f.Length && System.Math.Abs(across) <= f.Width / 2f)
                         {
                             int top;
                             var ground = Runway.SurfaceOf(world, x, z, out top);
@@ -1418,6 +1612,11 @@ namespace TunnelBoringMod
                 sec.SampSurf = sampS;
                 sec.Sampled = true;
                 TryFreeze();
+            }
+
+            if (sec.Outer && sec.ClearDone && !wasDone)
+            {
+                SaveDesign(current, true);   // kept, or a reload would ask for every tile to be visited again
             }
 
             if (sec.ClearDone != wasDone)

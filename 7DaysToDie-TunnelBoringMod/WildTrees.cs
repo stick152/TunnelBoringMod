@@ -78,7 +78,7 @@ namespace TunnelBoringMod
             private static bool Prefix(BlockPlantGrowing __instance, BlockValue ___nextPlant, WorldBase _world, Vector3i _blockPos, bool _bRandomTick, ref bool __result)
             {
                 // A random tick only puts the growth on the schedule; the check belongs to the growth itself.
-                if (_bRandomTick || ___nextPlant.isair || !Growing.Contains(__instance.GetBlockName()) || HasRoom(_world, _blockPos, __instance, ___nextPlant.Block))
+                if (_bRandomTick || ___nextPlant.isair || !Growing.Contains(__instance.GetBlockName()) || !Worksites.Covers(_blockPos) && HasRoom(_world, _blockPos, __instance, ___nextPlant.Block))
                 {
                     return true;
                 }
@@ -94,7 +94,7 @@ namespace TunnelBoringMod
         {
             private static bool Prefix(BlockPlantGrowing __instance, BlockValue ___nextPlant, World _world, Vector3i _blockPos, BlockValue _blockValue, ref BlockValue __result)
             {
-                if (___nextPlant.isair || !Growing.Contains(__instance.GetBlockName()) || HasRoom(_world, _blockPos, __instance, ___nextPlant.Block))
+                if (___nextPlant.isair || !Growing.Contains(__instance.GetBlockName()) || !Worksites.Covers(_blockPos) && HasRoom(_world, _blockPos, __instance, ___nextPlant.Block))
                 {
                     return true;
                 }

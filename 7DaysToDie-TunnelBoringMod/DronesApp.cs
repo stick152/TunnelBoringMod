@@ -64,6 +64,7 @@ namespace TunnelBoringMod
             host.Press("btnWsPrev", () => { Worksites.StepPick(-1); host.RefreshBindings(); });
             host.Press("btnWsNext", () => { Worksites.StepPick(1); host.RefreshBindings(); });
             host.Press("btnWsHide", () => { Worksites.Hide(); host.Say("Worksite boxes removed."); });
+            host.Press("btnWsBreak", () => { host.Say(Camp.Remove()); host.RefreshBindings(); });
             host.Press("btnWsStart", () => host.Say(Worksites.StartClear(host.Player, Worksites.PickSection, Mathf.Min(Worksites.PickDrones, Fleet.MaxDrones)) ?? "Clearing drones are out."));
             host.Press("btnWsBase", () => { host.Say(Lumber.SetBaseNear(host.Player)); host.RefreshBindings(); });
             host.Press("btnWsStop", () => host.Say(Tbm.Joined ? WorksiteNet.Send(WorksiteNet.Op.Stop, "0") : "Stopped " + Worksites.StopClear(0) + " worksite drone job(s)."));

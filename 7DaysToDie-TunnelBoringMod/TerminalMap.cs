@@ -1722,7 +1722,7 @@ namespace TunnelBoringMod
                 if (target.IsRunway)
                 {
                     var lit = RunwaySite.HighlightPlan == target;
-                    AddItem(lit ? "Stop highlighting obstructions" : "Highlight obstructions", () => { RunwaySite.HighlightPlan = lit ? null : target; note = lit ? "Obstruction markers off." : "Obstruction markers on for " + target.Name + ": trees and buildings in its approach lanes are marked in the world within 500 m."; overlay = true; dirty = true; });
+                    AddItem(lit ? "Stop highlighting obstructions" : "Highlight obstructions", () => { RunwaySite.HighlightPlan = lit ? null : target; note = lit ? "Obstruction markers off." : "Obstruction markers on for " + target.Name + ": trees and buildings in its approach lanes are marked in the world within 500 m. While it is being built, the nearest trees still to cut are marked."; overlay = true; dirty = true; });
                     if (target.Status == "built")
                     {
                         var stripId = RunwayLayouts.StripOf(target);

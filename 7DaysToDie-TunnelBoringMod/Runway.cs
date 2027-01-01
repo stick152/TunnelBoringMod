@@ -422,7 +422,7 @@ namespace TunnelBoringMod
             return now;
         }
 
-        public const float PatternBack = 190f, PatternBeyond = 190f, PatternSide = 150f, PatternStep = 1f;
+        public const float PatternStep = 1f;
 
         /// <summary>Every tree or building standing more than <see cref="ObstacleMath.SafeTree"/> above the strip anywhere in the pattern area (190 m before the start, 190 m past the end, 150 m to each side), one for each top. The lanes list what is in the way of a landing or take-off; this is everything the circuit could meet.</summary>
         private static List<ObstacleMath.Obstacle> ScanPattern(World world, Strip s, out int unloaded, out int total)
@@ -432,10 +432,10 @@ namespace TunnelBoringMod
             var cells = new List<ObstacleMath.Cell>();
             unloaded = 0;
             total = 0;
-            for (var along = -PatternBack; along <= s.Length + PatternBeyond; along += PatternStep)
+            for (var along = -ObstacleMath.PatternBack; along <= s.Length + ObstacleMath.PatternBeyond; along += PatternStep)
             {
                 var level = RunwayMath.LevelAt(s.Base, s.Slope, Mathf.Clamp(along, 0f, s.Length)) + 0.5f;
-                for (var across = -PatternSide; across <= PatternSide; across += PatternStep)
+                for (var across = -ObstacleMath.PatternSide; across <= ObstacleMath.PatternSide; across += PatternStep)
                 {
                     var x = s.X + fx * along + fz * across;
                     var z = s.Z + fz * along - fx * across;
@@ -517,6 +517,7 @@ namespace TunnelBoringMod
 
             return list;
         }
+        internal static bool MarkAll { get { return markAll; } }
         private static bool markAll; // console "tbm runway mark": every strip within 500 m; normally only the strip asked for on the terminal map
         private static float nextMarks;
         private const string MarkClass = "quest_resource"; // the tutorial's floating amber marker: on the screen at any distance, nothing on the map or the compass
@@ -609,6 +610,12 @@ namespace TunnelBoringMod
                         }
                     }
                 }
+            }
+
+            foreach (var pos in Worksites.TreesToMark(world, me.position))
+            {
+                var top = DroneAvoid.RealTop(world, pos.x, pos.z) + 1f;
+                wanted[pos.x + "_" + pos.z] = new ObstacleMath.Obstacle { X = pos.x, Z = pos.z, Y = top, Stand = top - pos.y, Kind = 'T' };
             }
 
             foreach (var key in new List<string>(marks.Keys))

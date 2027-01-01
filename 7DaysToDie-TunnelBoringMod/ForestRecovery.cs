@@ -211,6 +211,11 @@ namespace TunnelBoringMod
                     continue;
                 }
 
+                if (Worksites.Covers(s.Pos))
+                {
+                    continue;   // it waits while the ground is being worked
+                }
+
                 var want = ForestMath.SizeAt(s.Oak, (patch.Step - s.Born) * ForestMath.StepDays);
                 if (want > size)
                 {
@@ -240,6 +245,11 @@ namespace TunnelBoringMod
         private static string Refusal(World world, Vector3i pos, out bool oak)
         {
             oak = false;
+            if (Worksites.Covers(pos))
+            {
+                return "on a worksite";
+            }
+
             if (ForestMath.IsClearing(pos.x, pos.z))
             {
                 return "a permanent clearing";

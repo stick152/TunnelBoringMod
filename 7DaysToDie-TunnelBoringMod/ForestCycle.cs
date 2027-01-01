@@ -459,7 +459,7 @@ namespace TunnelBoringMod
                 }
 
                 var c = Read(chunk, x, z);
-                if (c == null || !c.Block.isair || c.Ground != ForestGround || Shaded(c.Pos) || Protected(world, c.Pos, 4))
+                if (c == null || !c.Block.isair || c.Ground != ForestGround || Shaded(c.Pos) || Protected(world, c.Pos, 4) || Worksites.Covers(c.Pos))
                 {
                     continue;
                 }

@@ -116,7 +116,7 @@ namespace TunnelBoringMod
         private static List<float[]> Lines(Worksite ws)
         {
             var list = new List<float[]>();
-            foreach (var s in ws.Sections)
+            foreach (var s in ws.Sections.FindAll(x => !x.Outer))   // the tree tiles round a runway are not ground the camp has to keep off
             {
                 var r = s.Yaw * Mathf.Deg2Rad;
                 float dx = Mathf.Sin(r) * s.Length / 2f, dz = Mathf.Cos(r) * s.Length / 2f;

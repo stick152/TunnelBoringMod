@@ -50,3 +50,9 @@
 - Trial backhoe: the front bucket digs while driving. Its lip cuts the ground as you drive, curl or lift it in, slows the truck by the load, and stalls against what is too hard (rock, paving). Resting flat it still holds and lifts the machine. It cuts down only to the level the back wheels stand on, or a little below with the lip tipped down.
 - The worksite camp and its machines only go on level ground, and parked machines settle onto it instead of hanging in the air.
 - Drones use the camp flatbed's storage as well as the crates, while it is parked within 40 m of the camp with nobody in it.
+- Worksites: clearing a runway now also cuts the trees that would obstruct its approaches and circuit, right after the strip itself, so no separate lumberjack job is needed once it is built. Re-stake a worksite already in progress to get it.
+- Trial excavators: digging by a big lumpy rock no longer throws errors.
+- Highlight obstructions (and `tbm runway mark`) now works while a runway worksite is being built: the nearest trees still to cut get amber markers, so you can help.
+- While a worksite is being worked, no new plants or saplings come up on it or round its approaches, and young trees there stop growing.
+- A runway built by a worksite now shows as built in the Worksites tab and on the map.
+- Drones, Worksites tab: BREAK CAMP takes the camp down and returns its machines (empty the containers first).
