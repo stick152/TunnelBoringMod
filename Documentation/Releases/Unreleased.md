@@ -62,4 +62,4 @@
 - Trial machines no longer jerk backward and hop each time they change up a gear.
 - The speed in mph shows on screen while you are in any vehicle.
 - `tbm runway` loads the ground itself, so long runways can be built: it waits a few seconds, then builds.
-- A trial 4x4 (creative menu, "4x4 (trial)") beside the vanilla one, with its underside working: the axles and wheels ride and lean together, the leaf springs bend, shocks and arms follow, the steering linkage turns with the front wheels, the drive shafts spin and the exhaust shakes with someone aboard.
+- A trial 4x4 (creative menu, "4x4 (trial)") beside the vanilla one, with its underside working: the axles and wheels ride and lean together, the leaf springs bend, shocks follow, the axles swing on their radius arms, the steering linkage turns with the front wheels, the drive shafts spin and the exhaust shakes with someone aboard. `tbm 4x4 shake` lifts any nearby empty 4x4, vanilla or trial, and works its suspension and steering, like a test rig.

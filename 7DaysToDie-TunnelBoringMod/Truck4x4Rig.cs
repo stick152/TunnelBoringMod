@@ -17,10 +17,33 @@ namespace TunnelBoringMod
 
         private const float WheelRest = 0.63f, WheelRadius = 0.64f;
         private const float FrontZ = 1.43f, RearZ = -1.425f, AxleY = 0.64f, Track = 1.197f;
-        private const float ArmEnd = 0.78f, ArmLength = 0.26f, Travel = 0.3f, ShaftRatio = 3f;
+        private const float ArmEnd = 0.78f, ArmAhead = 1.69f, KingPin = 0.98f, WheelFrontZ = 1.427f, Travel = 0.45f, ShaftRatio = 3f;
+        private const float ArmEyeOut = 0.61f;
 
         /// <summary>Work the wheels, axles, steering and body about, to be looked at standing still.</summary>
         internal static bool Flex;
+
+        /// <summary>Hold the body still and push up under the tyres, and let the axles answer on their springs; the strength, 0 off.</summary>
+        internal static float Push;
+
+        // one push after another: which tyres (front left, front right, rear left, rear right) and how hard each, N
+        internal static readonly (string name, float[] force)[] Pushes =
+        {
+            ("front left", new[] { 1000f, 0f, 0f, 0f }),
+            ("front right", new[] { 0f, 1000f, 0f, 0f }),
+            ("rear left", new[] { 0f, 0f, 1000f, 0f }),
+            ("rear right", new[] { 0f, 0f, 0f, 1000f }),
+            ("both front", new[] { 3000f, 3000f, 0f, 0f }),
+            ("both rear", new[] { 0f, 0f, 3000f, 3000f }),
+            ("left side", new[] { 1000f, 0f, 1000f, 0f }),
+            ("right side", new[] { 0f, 1000f, 0f, 1000f }),
+            ("front left and rear right", new[] { 1000f, 0f, 0f, 1000f }),
+            ("all four", new[] { 3000f, 3000f, 3000f, 3000f }),
+        };
+        private const float PushFor = 1.5f, PushEvery = 3.5f;   // seconds: held, then let go
+        private AxleShake frontShake, rearShake;
+        private float pushing;
+        private int pushed = -1;
 
         private sealed class Part
         {
@@ -38,10 +61,13 @@ namespace TunnelBoringMod
         }
 
         private readonly List<Part> parts = new List<Part>();
+        // the inner hub of each wheel, which belongs to the knuckle or the axle and does not go round
+        private readonly List<(Transform part, int wheel, Quaternion within)> hubs = new List<(Transform, int, Quaternion)>();
         private readonly List<Mesh> made = new List<Mesh>();
         private readonly Transform[] wheels = new Transform[4];   // front left, front right, rear left, rear right
-        // where the game last had each wheel, and what was put there instead
-        private readonly Vector3[] gameAt = new Vector3[4], wroteAt = new Vector3[4];
+        // how high the game last had each wheel, and where it was put instead
+        private readonly float[] gameY = new float[4];
+        private readonly Vector3[] wroteAt = new Vector3[4];
         private readonly Quaternion[] gameTurn = new Quaternion[4], wroteTurn = new Quaternion[4];
         private Vector3 bodyAt;
         private Quaternion bodyTurn;
@@ -70,8 +96,26 @@ namespace TunnelBoringMod
 
         internal static string Command(List<string> p)
         {
-            if (p.Count < 2 || p[1].ToLowerInvariant() != "flex") return "tbm 4x4 flex";
+            var sub = p.Count > 1 ? p[1].ToLowerInvariant() : "";
+            if (sub == "shake")
+            {
+                Flex = false;
+                Push = 0f;
+                return Truck4x4Shaker.Command(p);
+            }
+
+            if (sub == "push")
+            {
+                var strength = 1f;
+                if (p.Count > 2 && !float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out strength)) return "tbm 4x4 push [strength]";
+                Push = Push > 0f && p.Count < 3 ? 0f : Mathf.Clamp(strength, 0f, 5f);
+                Flex = false;
+                return Push > 0f ? "4x4: pushing the tyres, body held. Run it again to stop." : "4x4: still.";
+            }
+
+            if (sub != "flex") return "tbm 4x4 flex|push|shake [strength]";
             Flex = !Flex;
+            Push = 0f;
             return Flex ? "4x4: flexing. Run it again to stop." : "4x4: still.";
         }
 
@@ -108,11 +152,20 @@ namespace TunnelBoringMod
             for (var w = 0; w < 4; w++)
             {
                 if (rig.wheels[w] == null) continue;
-                rig.gameAt[w] = rig.wroteAt[w] = rig.wheels[w].localPosition;
+                rig.wroteAt[w] = rig.wheels[w].localPosition;
+                rig.gameY[w] = rig.wroteAt[w].y;
                 rig.gameTurn[w] = rig.wroteTurn[w] = rig.wheels[w].localRotation;
             }
 
             foreach (var filter in filters) rig.Cut(filter, model.GetComponent<LODGroup>());
+            for (var w = 0; w < 4; w++)
+            {
+                if (rig.wheels[w] == null) continue;
+                foreach (var filter in rig.wheels[w].GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (filter.sharedMesh != null && filter.sharedMesh.name.StartsWith("4X4truckWheels")) rig.CutHub(filter, w);
+                }
+            }
         }
 
         private void Cut(MeshFilter filter, LODGroup group)
@@ -165,6 +218,46 @@ namespace TunnelBoringMod
             Tbm.Log.Out($"4x4: {mesh.name} triangles cut: {string.Join(", ", found)}");
         }
 
+        /// <summary>
+        /// Takes the inner hub out of a wheel's mesh, to be held still while the wheel turns round it. It is the piece wholly on the
+        /// truck's side of the wheel's middle (the mesh's +x, on both sides of the truck) and no bigger than the hub.
+        /// </summary>
+        private void CutHub(MeshFilter filter, int wheel)
+        {
+            var mesh = filter.sharedMesh;
+            var renderer = filter.GetComponent<MeshRenderer>();
+            if (renderer == null) return;
+
+            var positions = MeshCopy.Positions(mesh);
+            var hub = new List<int>();
+            var rest = new List<int>();
+            foreach (var piece in MeshPieces.Find(positions, MeshCopy.Triangles(mesh), 0.001f))
+            {
+                var inner = true;
+                foreach (var v in piece.Corners)
+                {
+                    float x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+                    inner &= x > 0.02f && Mathf.Abs(y) < 0.32f && Mathf.Abs(z) < 0.32f;
+                }
+
+                (inner ? hub : rest).AddRange(piece.Corners);
+            }
+
+            if (hub.Count == 0)
+            {
+                Tbm.Log.Out($"4x4: no inner hub found in {mesh.name}");
+                return;
+            }
+
+            var cut = MeshCopy.Subset(mesh, hub, Vector3.zero, mesh.name + " hub");
+            var left = MeshCopy.Subset(mesh, rest, Vector3.zero, mesh.name);
+            made.Add(cut);
+            made.Add(left);
+            var part = DiggerWheels.Part(filter, renderer, wheels[wheel].GetComponent<LODGroup>(), "tbm4x4 hub", Vector3.zero, cut);
+            filter.sharedMesh = left;
+            hubs.Add((part, wheel, Quaternion.Inverse(wheels[wheel].rotation) * filter.transform.rotation));
+        }
+
         private static bool Bends(Role role) =>
             role >= Role.SpringFL && role <= Role.ArmRR || role == Role.ShaftRear;
 
@@ -172,7 +265,35 @@ namespace TunnelBoringMod
         {
             var turn = Quaternion.AngleAxis(Mathf.Atan2(right - left, 2f * Track) * Mathf.Rad2Deg, Vector3.forward);
             var pivot = new Vector3(0f, AxleY, z);
-            return new Rigid { Turn = turn, Shift = pivot - turn * pivot + Vector3.up * ((left + right) / 2f) };
+            var axle = new Rigid { Turn = turn, Shift = pivot - turn * pivot + Vector3.up * ((left + right) / 2f) };
+
+            // The radius arms are bars of one length, so the axle swings on them: it goes fore or aft as it rises and falls,
+            // and askew when one side does more than the other. Twice, because turning it askew shifts the arm eyes a little.
+            var ahead = z > 0f;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                var near = Slide(axle, -1f, ahead);
+                var far = Slide(axle, 1f, ahead);
+                var askew = Quaternion.AngleAxis(Mathf.Asin(Mathf.Clamp((near - far) / (2f * ArmEyeOut), -1f, 1f)) * Mathf.Rad2Deg, Vector3.up);
+                var middle = axle[pivot];
+                axle = new Rigid { Turn = askew * axle.Turn, Shift = askew * (axle.Shift - middle) + middle + Vector3.forward * ((near + far) / 2f) };
+            }
+
+            return axle;
+        }
+
+        // a radius arm's two joints: on the chassis, and on the axle
+        private static Vector3 ArmPin(float side, bool ahead) => new Vector3(side * 0.34f, 0.94f, ahead ? 0.17f : -0.17f);
+        private static Vector3 ArmEye(float side, bool ahead) => new Vector3(side * ArmEyeOut, 0.63f, ahead ? 1.25f : -1.25f);
+
+        /// <summary>How far fore (or aft, negative) the axle's eye has to go for its arm to keep its length.</summary>
+        private static float Slide(Rigid axle, float side, bool ahead)
+        {
+            var pin = ArmPin(side, ahead);
+            var eye = ArmEye(side, ahead);
+            var now = axle[eye];
+            var reach = (eye - pin).sqrMagnitude - (now.x - pin.x) * (now.x - pin.x) - (now.y - pin.y) * (now.y - pin.y);
+            return pin.z + (ahead ? 1f : -1f) * Mathf.Sqrt(Mathf.Max(reach, 0f)) - now.z;
         }
 
         private void LateUpdate()
@@ -182,19 +303,20 @@ namespace TunnelBoringMod
             last = driven.transform.position;
             var forward = Vector3.Dot(moved, driven.transform.forward);
             if (Mathf.Abs(forward) > 3f) forward = 0f;   // a teleport or the floating origin moving
-            shaft = Mathf.Repeat(shaft + forward / WheelRadius * Mathf.Rad2Deg * ShaftRatio, 360f);
+            var rolled = forward / WheelRadius * Mathf.Rad2Deg + Truck4x4Shaker.SpinOf(driven) * Time.deltaTime;
+            shaft = Mathf.Repeat(shaft + rolled * ShaftRatio, 360f);
 
             var steer = driven.wheelDir;
             Recall();
             if (Flex) Wave(out steer);
-            else if (waving) Still();
-            for (var w = 0; w < 4; w++)
+            else
             {
-                var y = wheels[w] != null ? model.InverseTransformPoint(wheels[w].position).y - WheelRest : 0f;
-                height[w] = Mathf.Clamp(y, -Travel, Travel);
+                if (waving) Still();
+                for (var w = 0; w < 4; w++) height[w] = Mathf.Clamp(wheels[w] != null ? gameY[w] - WheelRest : 0f, -Travel, Travel);
+                if (Push > 0f) Shake();
+                else frontShake = null;
             }
 
-            Lean();
             Report();
 
             var running = driven.HasDriver;
@@ -212,7 +334,6 @@ namespace TunnelBoringMod
             var front = Axle(drawn[0], drawn[1], FrontZ);
             var rear = Axle(drawn[2], drawn[3], RearZ);
             var turn = Quaternion.AngleAxis(drawnSteer, Vector3.up);
-            var slide = turn * (Vector3.forward * ArmLength) - Vector3.forward * ArmLength;
             foreach (var part in parts)
             {
                 if (part.Moved == null) continue;
@@ -226,14 +347,15 @@ namespace TunnelBoringMod
                         break;
                     case Role.KnuckleL:
                     case Role.KnuckleR:
-                        // turned on the end of its arm, where the two bars meet it, and carried along with them
-                        var tip = new Vector3(part.Role == Role.KnuckleL ? -ArmEnd : ArmEnd, 0.62f, 1.69f);
-                        Place(part, new Rigid { Turn = front.Turn * turn, Shift = front.Turn * (tip + slide - turn * tip) + front.Shift });
+                        // one with its wheel: turned about the same king pin, by the same angle
+                        var pin = King(part.Role == Role.KnuckleL ? -1f : 1f);
+                        Place(part, new Rigid { Turn = front.Turn * turn, Shift = front.Turn * (pin - turn * pin) + front.Shift });
                         break;
                     case Role.Tie:
+                        Span(part, front, turn, 0.54f);
+                        break;
                     case Role.Drag:
-                        // slid across by the arms, neither stretched nor bent
-                        Place(part, new Rigid { Turn = front.Turn, Shift = front.Turn * slide + front.Shift });
+                        Span(part, front, turn, 0.65f);
                         break;
                     case Role.ShaftFront:
                         var axis = Quaternion.AngleAxis(drawnShaft, new Vector3(0f, 0.27f, 1.74f));
@@ -248,6 +370,65 @@ namespace TunnelBoringMod
                         break;
                 }
             }
+
+            Wheels(front, rear, turn);
+        }
+
+        private static Vector3 King(float side) => new Vector3(side * KingPin, AxleY, FrontZ);
+
+        /// <summary>
+        /// A bar from one knuckle's arm to the other's, its ends kept on both. The two arms' ends do not keep quite the same distance,
+        /// so the bar is let out or drawn in evenly over its whole length, a few per cent, which does not show.
+        /// </summary>
+        private static void Span(Part part, Rigid front, Quaternion turn, float high)
+        {
+            var near = new Vector3(-ArmEnd, high, ArmAhead);
+            var far = new Vector3(ArmEnd, high, ArmAhead);
+            var left = King(-1f);
+            var right = King(1f);
+            var nearNow = front[left + turn * (near - left)];
+            var farNow = front[right + turn * (far - right)];
+            var aim = Quaternion.FromToRotation(far - near, farNow - nearNow);
+            var stretch = (farNow - nearNow).magnitude / (far - near).magnitude;
+            part.Moved.localScale = new Vector3(stretch, 1f, 1f);
+            part.Moved.localRotation = aim;
+            part.Moved.localPosition = nearNow - aim * new Vector3(near.x * stretch, near.y, near.z);
+        }
+
+        /// <summary>
+        /// Puts the wheels on their axle, and the front ones on their knuckles, so neither can come apart from what carries it: the
+        /// game's own stand upright and steer about their own middles. Their roll is the game's.
+        /// </summary>
+        private void Wheels(Rigid front, Rigid rear, Quaternion turn)
+        {
+            for (var w = 0; w < 4; w++)
+            {
+                if (wheels[w] == null) continue;
+                var ahead = w < 2;
+                var side = w % 2 == 0 ? -1f : 1f;
+                var axle = ahead ? front : rear;
+                var at = new Vector3(side * Track, WheelRest, ahead ? WheelFrontZ : RearZ);
+                var steered = Quaternion.identity;
+                if (ahead)
+                {
+                    var pin = King(side);
+                    at = pin + turn * (at - pin);
+                    steered = turn;
+                }
+
+                var roll = waving ? Quaternion.identity : Quaternion.Inverse(ahead ? Quaternion.AngleAxis(driven.wheelDir, Vector3.up) : Quaternion.identity) * gameTurn[w];
+                var body = Quaternion.Inverse(wheels[w].parent.rotation) * model.rotation;
+                wheels[w].position = model.TransformPoint(axle[at]);
+                wheels[w].localRotation = body * axle.Turn * steered * roll;
+                foreach (var hub in hubs)
+                {
+                    // the roll undone
+                    if (hub.wheel == w) hub.part.localRotation = Quaternion.Inverse(hub.within) * Quaternion.Inverse(roll) * hub.within;
+                }
+
+                wroteAt[w] = wheels[w].localPosition;
+                wroteTurn[w] = wheels[w].localRotation;
+            }
         }
 
         /// <summary>Takes note of where the game has put the wheels, wherever it has since the last frame.</summary>
@@ -256,9 +437,40 @@ namespace TunnelBoringMod
             for (var w = 0; w < 4; w++)
             {
                 if (wheels[w] == null) continue;
-                if (wheels[w].localPosition != wroteAt[w]) gameAt[w] = wroteAt[w] = wheels[w].localPosition;
+                if (wheels[w].localPosition != wroteAt[w]) gameY[w] = wheels[w].localPosition.y;   // the game only ever sets the height
                 if (wheels[w].localRotation != wroteTurn[w]) gameTurn[w] = wroteTurn[w] = wheels[w].localRotation;
             }
+        }
+
+        /// <summary>The pushes under the tyres, on top of where the truck stands; between them the axles settle on their own.</summary>
+        private void Shake()
+        {
+            if (frontShake == null)
+            {
+                frontShake = new AxleShake();
+                rearShake = new AxleShake();
+                pushing = 0f;
+                pushed = -1;
+            }
+
+            var number = (int)(pushing / PushEvery);
+            var push = Pushes[number % Pushes.Length];
+            var held = pushing - number * PushEvery < PushFor ? Push : 0f;
+            if (number != pushed)
+            {
+                pushed = number;
+                var player = GameManager.Instance?.World?.GetPrimaryPlayer() as EntityPlayerLocal;
+                if (player != null) GameManager.ShowTooltip(player, "Pushing: " + push.name);
+            }
+
+            var dt = Time.deltaTime;
+            pushing += dt;
+            frontShake.Step(dt, push.force[0] * held, push.force[1] * held);
+            rearShake.Step(dt, push.force[2] * held, push.force[3] * held);
+            height[0] += frontShake.Left;
+            height[1] += frontShake.Right;
+            height[2] += rearShake.Left;
+            height[3] += rearShake.Right;
         }
 
         /// <summary>
@@ -274,10 +486,6 @@ namespace TunnelBoringMod
             for (var w = 0; w < 4; w++)
             {
                 lump[w] = 0.18f * Mathf.Sin(t + (w == 1 || w == 2 ? Mathf.PI * 0.8f : 0f) + (w > 1 ? 1.4f : 0f));
-                if (wheels[w] == null) continue;
-                var at = gameAt[w];
-                at.y = WheelRest + lump[w];
-                wheels[w].localPosition = wroteAt[w] = at;
             }
 
             var heave = (lump[0] + lump[1] + lump[2] + lump[3]) / 4f;
@@ -288,35 +496,20 @@ namespace TunnelBoringMod
             var middle = new Vector3(0f, 1.2f, 0f);
             model.localRotation = bodyTurn * turn;
             model.localPosition = bodyAt + bodyTurn * (middle - turn * middle + Vector3.up * (heave * BodyFollows));
+            for (var w = 0; w < 4; w++)
+            {
+                if (wheels[w] == null) continue;
+                var ground = new Vector3(w % 2 == 0 ? -Track : Track, WheelRest + lump[w], w < 2 ? WheelFrontZ : RearZ);
+                height[w] = Mathf.Clamp(model.InverseTransformPoint(wheels[w].parent.TransformPoint(ground)).y - WheelRest, -Travel, Travel);
+            }
         }
 
-        /// <summary>The flex is over: the body and wheels go back where they were.</summary>
+        /// <summary>The flex is over: the body goes back where it was, and the wheels follow the game again.</summary>
         private void Still()
         {
             waving = false;
             model.localPosition = bodyAt;
             model.localRotation = bodyTurn;
-            for (var w = 0; w < 4; w++)
-            {
-                if (wheels[w] == null) continue;
-                wheels[w].localPosition = wroteAt[w] = gameAt[w];
-                wheels[w].localRotation = wroteTurn[w] = gameTurn[w];
-            }
-        }
-
-        /// <summary>Wheels on a solid axle lean with it: the game stands them upright.</summary>
-        private void Lean()
-        {
-            for (var w = 0; w < 4; w++)
-            {
-                if (wheels[w] == null) continue;
-                var pair = w < 2 ? 0 : 2;
-                var lean = Mathf.Atan2(height[pair + 1] - height[pair], 2f * Track) * Mathf.Rad2Deg;
-                var turned = gameTurn[w];
-                if (waving) turned = Quaternion.Euler(0f, w < 2 ? 30f * Mathf.Sin(Time.time * 0.75f) : 0f, 0f);
-                var body = Quaternion.Inverse(wheels[w].parent.rotation) * model.rotation;
-                wheels[w].localRotation = wroteTurn[w] = body * Quaternion.AngleAxis(lean, Vector3.forward) * turned;
-            }
         }
 
         private static void Place(Part part, Rigid at)
@@ -367,8 +560,8 @@ namespace TunnelBoringMod
                     Link(part, part.Now, from, to, from, rear[to], 0.6f);
                     break;
                 default:
-                    var pin = new Vector3(side * 0.34f, 0.94f, z * 0.17f);
-                    var eye = new Vector3(side * 0.61f, 0.63f, z * 1.25f);
+                    var pin = ArmPin(side, ahead);
+                    var eye = ArmEye(side, ahead);
                     Link(part, part.Rest, pin, eye, pin, axle[eye], 0.5f);
                     break;
             }
@@ -395,7 +588,7 @@ namespace TunnelBoringMod
         /// <summary>The furthest the wheels have been seen from their rest, each time it grows by 5 cm.</summary>
         private void Report()
         {
-            if (Flex) return;
+            if (Flex || Push > 0f) return;
             foreach (var h in height)
             {
                 if (h > highest + 0.05f || h < lowest - 0.05f)
