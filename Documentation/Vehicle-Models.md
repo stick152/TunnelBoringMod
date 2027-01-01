@@ -47,6 +47,12 @@ Next for it: field implements (`Roadmap/Drones.md`); the physics below are a fir
 
 Trap: a shell welded by position can still be separate parts that share no corners (the front axle's knuckles, hubs and tie rod); where even the corners are shared (the steering arms), cut by triangle position. Check the rule on every level of detail, which split differently.
 
+## School bus, as built (play-test passed 2027-01-01)
+
+Long bus only (`DiggerBus.cs`). Moves: the two door leaves, stop sign (given a second face), 8 warning lamps, 18 sliding window panes, driver's window, 2 wipers, 2 roof hatches, hood and fenders (one piece, tilts forward), 2 mud flaps; `DiggerWheels.cs` the wheels, pedals and steering wheel (a flat card, so the survey's "no steering wheel" above was wrong). The model has no engine under the hood, no drive shaft or underside, and the emergency door is painted on the body.
+- Tyres: modelled flat on sound rims, 24 equal slices; hub 0.58 m below the tyre's top, 1.3 cm behind the middle of its length, radius 0.60; one tyre per side at the back. Pulling the points round left bulge and folds. What worked (`TyreShape.Lathe`, play-test passed): keep the rim and hub (told apart by their own texture patch), copy one sound slice (from 44 degrees) all the way round, move each copy's u on by its place so the tread runs unbroken, and set the rim's outer ring on the slice positions (it is about 1 cm off centre; otherwise light shows through). A twin tyre 0.4 m inward of each back wheel. The low-detail meshes show the same wheels.
+- Ride height: on the 4x4's wheel positions the bus sat low; `Level` sets the wheel height from radius, spring and mass, and the drawn wheels follow the wheel colliders. Measured in game: ground 0.097 m below the vehicle's origin, so the body rides about 0.1 m higher on its wheels than the model draws it (not complained of).
+
 ## The train in Area 7 (`bunker_00`)
 
 Read from the prefab files 2027-01-01; not looked at in game.

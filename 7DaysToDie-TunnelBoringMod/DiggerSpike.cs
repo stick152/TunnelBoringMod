@@ -48,6 +48,7 @@ namespace TunnelBoringMod
             public Bounds? Forks;          // the fork carriage's piece
             public Bounds? Brake, Gas;     // pedals that go down with the throttle, on a machine without a cab
             public bool Farm;              // the farm tractor's axle, drive shaft, engine, seat, levers and hood
+            public bool Bus;               // the school bus's door, stop arm, lamps, windows, wipers, hatches, hood and flaps
         }
 
         private static readonly Machine Excavator = Tracked("excavatorWhite", false);
@@ -162,10 +163,34 @@ namespace TunnelBoringMod
             Gas = new Bounds(TractorAt + new Vector3(0.15f, 0.671f, 0.033f), new Vector3(0.17f, 0.23f, 0.17f)),
         };
 
+        private static readonly Vector3 BusAt = new Vector3(0.5f, 0.5f, 0f);
+
+        /// <summary>The long school bus: 11 m, the model's own numbers moved to stand on the centre line.</summary>
+        private static readonly Machine SchoolBus = new Machine
+        {
+            Block = "cntBusSchool",
+            Bus = true,
+            Yaw = 0f, Offset = new Vector3(BusAt.x, 0f, 0f), ModelUp = BusAt.y,
+            Seat = BusAt + new Vector3(-1.21f, 0.1f, 2.25f), HandL = BusAt + new Vector3(-1.36f, 1.33f, 2.58f), HandR = BusAt + new Vector3(-1.06f, 1.33f, 2.58f), HandTurn = 30f,
+            Stack = BusAt + new Vector3(-1.23f, 0.06f, -5.9f), Engine = BusAt + new Vector3(-0.5f, 0.8f, 4f), RearPipe = true,
+            HalfTrack = 1.22f, FrontAxle = 3.82f, RearAxle = -3.82f, Travel = 0.3f, Spring = 60000f, Damper = 7000f, CentreUp = 0.5f,
+            Speed = 9f, Back = 3f, Turbo = 13f, Camera = new Vector2(14f, 18f),
+            Wheels = new[]
+            {
+                BusAt + new Vector3(-1.72f, -0.3f, 3.82f), BusAt + new Vector3(0.72f, -0.3f, 3.82f),
+                BusAt + new Vector3(-1.72f, -0.3f, -3.82f), BusAt + new Vector3(0.72f, -0.3f, -3.82f),
+            },
+            // the steering wheel is a flat card
+            Helm = new Bounds(BusAt + new Vector3(-1.21f, 1.37f, 2.68f), new Vector3(0.64f, 0.46f, 0.5f)),
+            HelmCentre = BusAt + new Vector3(-1.21f, 1.37f, 2.68f), HelmColumn = new Vector3(0f, 0.74f, -0.67f),
+            Brake = new Bounds(BusAt + new Vector3(-1.195f, 0.825f, 2.89f), new Vector3(0.24f, 0.34f, 0.36f)),
+            Gas = new Bounds(BusAt + new Vector3(-1.02f, 0.825f, 2.89f), new Vector3(0.17f, 0.34f, 0.36f)),
+        };
+
         /// <summary>Our own vehicles (entity class names), which wear their machine as they appear.</summary>
         private static readonly Dictionary<string, Machine> Own = new Dictionary<string, Machine>
         {
-            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmArmyTruck", ArmyTruck }, { "vehicleTbmTractor", Tractor }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
+            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmArmyTruck", ArmyTruck }, { "vehicleTbmTractor", Tractor }, { "vehicleTbmSchoolBus", SchoolBus }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
         };
 
         private static readonly Dictionary<EntityVehicle, DiggerSpike> worn = new Dictionary<EntityVehicle, DiggerSpike>();
@@ -183,6 +208,7 @@ namespace TunnelBoringMod
         private DiggerForks forks;
         private DiggerTruck truck;
         private DiggerTractor tractor;
+        private DiggerBus bus;
         private DiggerArm arm;
         private Vector3 driving, digging;   // the two places of the seat
         internal Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
@@ -331,6 +357,7 @@ namespace TunnelBoringMod
                 case "farmtruck": return Wear(player, FarmTruck);
                 case "armytruck": return Wear(player, ArmyTruck);
                 case "tractor": return Wear(player, Tractor);
+                case "bus": return Wear(player, SchoolBus);
                 case "off": OffAll(); return "The vehicles are themselves again.";
                 default: return (Near(player) ?? new DiggerSpike(null)).Do(player, sub, p);
             }
@@ -451,18 +478,39 @@ namespace TunnelBoringMod
                     levers.Grip(p[2].ToLowerInvariant() == "l" ? 0 : 1, new Vector3(h[0], h[1], h[2]), new Vector3(h[3], h[4], h[5]));
                     return "Palm moved.";
                 case "doors":
-                    if (p.Count != 3 || (p[2] != "open" && p[2] != "shut")) return "tbm digger doors open|shut";
+                    if (bus != null && p.Count == 3 && p[2] == "warn") return bus.Warn();
+                    if (p.Count != 3 || (p[2] != "open" && p[2] != "shut")) return "tbm digger doors open|shut|warn";
+                    if (bus != null) return bus.Doors(p[2] == "open");
                     return truck == null ? "This model has no doors." : truck.Doors(p[2] == "open");
                 case "wipers":
                     if (p.Count != 3 || (p[2] != "on" && p[2] != "off" && p[2] != "rain")) return "tbm digger wipers on|off|rain";
+                    if (bus != null)
+                    {
+                        bus.Wipers = p[2] == "rain" ? (bool?)null : p[2] == "on";
+                        return "Wipers: " + p[2] + ".";
+                    }
+
                     if (truck == null) return "This model has no wipers.";
                     truck.Wipers = p[2] == "rain" ? (bool?)null : p[2] == "on";
                     return "Wipers: " + p[2] + ".";
                 case "hood":
                     if (p.Count != 3 || (p[2] != "open" && p[2] != "shut")) return "tbm digger hood open|shut";
+                    if (bus != null)
+                    {
+                        bus.HoodOpen = p[2] == "open";
+                        return bus.HoodOpen ? "Hood tilted forward." : "Hood shut.";
+                    }
+
                     if (tractor == null) return "This model has no hood.";
                     tractor.Open = p[2] == "open";
                     return tractor.Open ? "Hood open." : "Hood shut.";
+                case "windows":
+                case "hatches":
+                    if (p.Count != 3 || (p[2] != "open" && p[2] != "shut")) return "tbm digger " + sub + " open|shut";
+                    if (bus == null) return "Only the school bus, for now.";
+                    if (sub == "windows") bus.WindowsOpen = p[2] == "open";
+                    else bus.HatchesOpen = p[2] == "open";
+                    return (sub == "windows" ? "Windows " : "Roof hatches ") + p[2] + ".";
                 case "cover":
                     if (p.Count != 3 || (p[2] != "on" && p[2] != "off")) return "tbm digger cover on|off";
                     return truck == null ? "This model has no cover." : truck.Cover(p[2] == "on");
@@ -511,7 +559,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|wipers|cover|hood|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|tractor|bus|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|windows|hatches|wipers|cover|hood|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -579,6 +627,25 @@ namespace TunnelBoringMod
             }
         }
 
+        /// <summary>
+        /// Hangs each wheel where, with the weight on its spring, its tyre just reaches down to the vehicle's origin: the ground the
+        /// model is stood on. Left at the truck's height the bus rode on its stops, its tyres 0.14 m into the road.
+        /// </summary>
+        private void Level(Rigidbody body)
+        {
+            var wheels = target.PhysicsTransform.GetComponentsInChildren<WheelCollider>();
+            foreach (var wheel in wheels)
+            {
+                var spring = wheel.suspensionSpring;
+                var sag = body.mass * -UnityEngine.Physics.gravity.y / wheels.Length / spring.spring;
+                var hang = Mathf.Clamp(spring.targetPosition * wheel.suspensionDistance - sag, 0f, wheel.suspensionDistance);
+                var at = target.transform.InverseTransformPoint(wheel.transform.position);
+                at.y = wheel.radius + hang;
+                wheel.transform.position = target.transform.TransformPoint(at);
+                Tbm.Log.Out($"Digger spike bus ride: {wheel.name} mass {body.mass:0}, radius {wheel.radius:0.00}, rest {spring.targetPosition:0.00}, sag {sag:0.000}, hangs {hang:0.000}, set at {at.y:0.000}");
+            }
+        }
+
         /// <summary>Puts the machine's wheels, springs, weight and speeds on the truck, and remembers the truck's own.</summary>
         private void Running(Machine m)
         {
@@ -625,9 +692,11 @@ namespace TunnelBoringMod
             if (m.Nose.HasValue) Shorten(body, m.Nose.Value);
             // the army truck's canvas stands to 2.5 m, and out wider than a flatbed's walls
             if (m.Cab) Bed(body, m.Canvas ? 2.5f : 1.15f, m.Canvas ? 1.2f : 1.05f);
+            if (m.Bus) BusBody(body);
             rearSteer = m.RearSteer;
             restore.Add(() => rearSteer = false);
             Suspension(m.Travel, m.Spring, m.Damper);
+            if (m.Bus) Level(body);
             body.centerOfMass = new Vector3(centre.x, m.CentreUp, centre.z);
             v.cameraDistance = m.Camera;
             v.VelocityMaxForward = m.Speed;
@@ -713,6 +782,58 @@ namespace TunnelBoringMod
 
             body.inertiaTensor = inertia;
             body.inertiaTensorRotation = leaning;
+        }
+
+        /// <summary>
+        /// The 4x4's collision is less than half the bus's length: it goes, for a box round the body and one round the hood, and the
+        /// body turns as an 11 m one does. The mass stays the truck's.
+        /// </summary>
+        private void BusBody(Rigidbody body)
+        {
+            var frame = target.PhysicsTransform;
+            BoxCollider like = null;
+            foreach (var one in frame.GetComponentsInChildren<Collider>())
+            {
+                if (one is WheelCollider || one.isTrigger || !one.enabled) continue;
+                if (like == null) like = one as BoxCollider;
+                var off = one;
+                off.enabled = false;
+                restore.Add(() => off.enabled = true);
+            }
+
+            if (like == null)
+            {
+                Tbm.Log.Out("Digger spike bus: no box collider to copy; it has no collision");
+                return;
+            }
+
+            var inertia = body.inertiaTensor;
+            var leaning = body.inertiaTensorRotation;
+            restore.Add(() =>
+            {
+                body.inertiaTensor = inertia;
+                body.inertiaTensorRotation = leaning;
+            });
+            foreach (var (name, centre, size) in new[]
+            {
+                ("tbmBusBody", new Vector3(0f, 2.1f, -1.3f), new Vector3(2.9f, 2.8f, 8.9f)),
+                ("tbmBusHood", new Vector3(0f, 1.4f, 4.05f), new Vector3(2.6f, 1.3f, 1.9f)),
+            })
+            {
+                var box = new GameObject(name) { layer = like.gameObject.layer, tag = like.gameObject.tag };
+                box.transform.SetParent(like.transform.parent, false);
+                box.transform.position = target.transform.TransformPoint(centre);
+                box.transform.rotation = target.transform.rotation;
+                var made = box.AddComponent<BoxCollider>();
+                made.sharedMaterial = like.sharedMaterial;
+                var scale = box.transform.lossyScale;
+                made.size = new Vector3(size.x / scale.x, size.y / scale.y, size.z / scale.z);
+                restore.Add(() => Object.Destroy(box));
+            }
+
+            // a solid block 2.9 wide, 2.8 high and 11 long of the body's mass
+            body.inertiaTensorRotation = Quaternion.identity;
+            body.inertiaTensor = body.mass / 12f * new Vector3(7.84f + 121f, 8.41f + 121f, 8.41f + 7.84f);
         }
 
         /// <summary>Cuts the truck's collision back so nothing of it reaches ahead of <paramref name="nose"/>. Weight and balance stay as they were.</summary>
@@ -1071,7 +1192,9 @@ namespace TunnelBoringMod
             model.localPosition = machine.Offset + Vector3.up * machine.ModelUp;
             model.localRotation = Quaternion.Euler(0f, machine.Yaw, 0f);
             // an excavator has no wheels to cut off, but the same cutter takes its parts
-            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0], machine.RearSteer, machine.Cab ? 0.08f : 0f) : null;
+            var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0], machine.RearSteer, machine.Cab || machine.Bus ? 0.08f : 0f,
+                // the bus's tyres are modelled flat on sound rims: see DiggerWheels.Split
+                machine.Bus ? ((float, float, float, float)?)(0.6f, 0.58f, -0.013f, 0.4f) : null) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
             if (wheels != null && machine.Brake.HasValue && machine.Gas.HasValue) wheels.Pedals(model, machine.Brake.Value, machine.Gas.Value);
@@ -1079,6 +1202,7 @@ namespace TunnelBoringMod
             forks = wheels != null && machine.Forks.HasValue ? DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value, machine.Offset + Vector3.up * machine.ModelUp) : null;
             truck = wheels != null && machine.Cab ? DiggerTruck.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp, machine.Canvas) : null;
             tractor = wheels != null && machine.Farm ? DiggerTractor.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp, this) : null;
+            bus = wheels != null && machine.Bus ? DiggerBus.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp) : null;
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;
@@ -1490,6 +1614,7 @@ namespace TunnelBoringMod
                 case "vehicletbmfarmtruck":
                 case "vehicletbmarmytruck":
                 case "vehicletbmtractor":
+                case "vehicletbmschoolbus":
                 case "vehicletbmbackhoe":
                 case "vehicletbmexcavator":
                 case "vehicletbmclawexcavator":

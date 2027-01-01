@@ -349,9 +349,11 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake grid [n]` | [test] Many boxes. |
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
-| `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|armytruck\|tractor\|off` | [test] Trial: the nearest vehicle wears a machine's model. All seven also have vehicles of their own in the creative menu. |
+| `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|armytruck\|tractor\|bus\|off` | [test] Trial: the nearest vehicle wears a machine's model. All eight also have vehicles of their own in the creative menu. |
+| `tbm digger doors open\|shut\|warn` | [test] Trial: the truck's doors, or the school bus's: open has the stop arm out and red flashers, warn the amber ones ([ steps through them from the seat). |
+| `tbm digger windows\|hatches open\|shut` | [test] Trial: drop the school bus's windows (] from the seat) or lift its roof hatches. |
 | `tbm digger cover on\|off` | [test] Trial: put the army truck's canvas cover on or take it off. |
-| `tbm digger hood open\|shut` | [test] Trial: lift or shut the farm tractor's hood (backslash from the seat). |
+| `tbm digger hood open\|shut` | [test] Trial: lift or shut the farm tractor's hood (backslash from the seat), or tilt the school bus's forward. |
 | `tbm digger chain low\|high\|off` | [test] Trial: chain the farm tractor to a stake behind it, by the drawbar or high behind the seat. Pulling from high up rolls it over backwards. |
 | `tbm digger right` | [test] Trial: stand a rolled-over farm tractor back on its wheels. |
 | `tbm digger forks <metres> [degrees] [apart]` | [test] Trial: set the forks, mast and tines. In the seat: Down/Up lift, Left/Right tilt, [ ] move the tines; pad right stick, click it for tines. |

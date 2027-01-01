@@ -43,13 +43,18 @@ namespace TunnelBoringMod
         /// <summary>
         /// seeds: a point inside each tyre, from the vehicle's origin (right, up, forward) with the model at rest.
         /// proud: how far a hub may stand out past its tyre's outer face and still be the wheel's.
+        /// rimmed: a flat tyre on a sound rim. The tyre's true radius, how far the hub is below the tyre's top and ahead of the middle of its
+        /// length, all measured off the model; dual: how far inward of each back wheel a second tyre stands (the model has none). Such wheels
+        /// also ride up and down with the truck's suspension. Null: the digger's kind of sag.
         /// </summary>
-        internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds, bool rearSteer = false, float proud = 0f)
+        internal static DiggerWheels Split(Transform model, Transform vehicle, Vector3[] seeds, bool rearSteer = false, float proud = 0f,
+            (float radius, float belowTop, float ahead, float dual)? rimmed = null)
         {
             var spinner = model.gameObject.AddComponent<DiggerWheels>();
             spinner.vehicle = vehicle;
             spinner.rearSteer = rearSteer;
             spinner.proud = proud;
+            spinner.rimmed = rimmed;
             spinner.driven = vehicle.GetComponent<EntityVehicle>();
             spinner.last = vehicle.position;
             if (spinner.driven != null) machines[spinner.driven] = spinner;
@@ -68,6 +73,8 @@ namespace TunnelBoringMod
 
             return spinner;
         }
+
+        private (float radius, float belowTop, float ahead, float dual)? rimmed;
 
         // the lowest the rounded back and front tyres reach below the ground, with their axles (from the vehicle's origin)
         private float rearSunk, frontSunk;
@@ -117,6 +124,12 @@ namespace TunnelBoringMod
                 // the tyres are modelled sagging, flat underneath: the axle is half the length below the top, not the middle of the outline
                 var radius = Mathf.Max(0.1f, boxes[tyre].size.z / 2f);
                 var axle = new Vector3(boxes[tyre].center.x, boxes[tyre].max.y - radius, boxes[tyre].center.z);
+                if (rimmed is var (true_, belowTop, ahead, _))
+                {
+                    radius = true_;
+                    axle = new Vector3(axle.x, boxes[tyre].max.y - belowTop, boxes[tyre].center.z + ahead);
+                }
+
                 var corners = new List<int>();
                 var count = 0;
                 for (var i = 0; i < pieces.Count; i++)
@@ -131,11 +144,40 @@ namespace TunnelBoringMod
                 }
 
                 var centre = Local(model, filter, axle);
+                if (rimmed.HasValue)
+                {
+                    // the low-detail meshes aren't in even slices: they show the full one's wheel instead
+                    if (rebuilt.TryGetValue(w, out var full))
+                    {
+                        foreach (var one in full) AlsoShow(group, renderer, one);
+                        continue;
+                    }
+                }
+
                 // only a sagging tyre (shorter than it is long) wants rounding: on a round one with few points the rounding dents the sidewall
-                var round = boxes[tyre].size.y < 0.95f * boxes[tyre].size.z
-                    ? Rounded(model, filter, mesh, pieces[tyre].Corners, axle, radius)
-                    : System.Tuple.Create<Dictionary<int, Vector3>, Dictionary<int, Vector3>>(null, null);
-                var pivot = Part(filter, renderer, group, "wheel" + w, centre, Keep(MeshCopy.Subset(mesh, corners, centre, mesh.name + " wheel" + w, round.Item1, round.Item2)));
+                Mesh shaped;
+                if (rimmed.HasValue) shaped = Reshaped(model, filter, mesh, corners, axle, centre, mesh.name + " wheel" + w);
+                else
+                {
+                    var round = boxes[tyre].size.y < 0.95f * boxes[tyre].size.z
+                        ? Rounded(model, filter, mesh, pieces[tyre].Corners, axle, radius)
+                        : System.Tuple.Create<Dictionary<int, Vector3>, Dictionary<int, Vector3>>(null, null);
+                    shaped = MeshCopy.Subset(mesh, corners, centre, mesh.name + " wheel" + w, round.Item1, round.Item2);
+                }
+
+                var pivot = Part(filter, renderer, group, "wheel" + w, centre, Keep(shaped));
+                if (rimmed.HasValue)
+                {
+                    var shown = rebuilt[w] = new List<Renderer> { pivot.GetComponent<MeshRenderer>() };
+                    if (seeds[w].z < 0f && rimmed.Value.dual > 0f)
+                    {
+                        // a twin beside it, toward the middle: a child, so it turns and rides with the outer one
+                        var inward = filter.transform.InverseTransformDirection(vehicle.right) * (seeds[w].x < 0f ? rimmed.Value.dual : -rimmed.Value.dual);
+                        var twin = Part(filter, renderer, group, "wheel" + w + "inner", centre + inward, shaped);
+                        twin.SetParent(pivot, true);
+                        shown.Add(twin.GetComponent<MeshRenderer>());
+                    }
+                }
                 if (seeds[w].z > 0f)
                 {
                     frontAxle = axle;
@@ -424,7 +466,7 @@ namespace TunnelBoringMod
         }
 
         /// <summary>The tyre's vertices and normals with the sag taken out, in the mesh's own space.</summary>
-        private static System.Tuple<Dictionary<int, Vector3>, Dictionary<int, Vector3>> Rounded(Transform model, MeshFilter filter, Mesh mesh, List<int> corners, Vector3 axle, float radius)
+        private System.Tuple<Dictionary<int, Vector3>, Dictionary<int, Vector3>> Rounded(Transform model, MeshFilter filter, Mesh mesh, List<int> corners, Vector3 axle, float radius)
         {
             var vertices = corners.Distinct().ToList();
             var positions = MeshCopy.Positions(mesh);
@@ -453,6 +495,78 @@ namespace TunnelBoringMod
             }
 
             return System.Tuple.Create(moved, turned);
+        }
+
+        private readonly Dictionary<int, List<Renderer>> rebuilt = new Dictionary<int, List<Renderer>>();   // rimmed wheels by seed
+
+        /// <summary>Draws <paramref name="also"/> at every level of detail that draws <paramref name="renderer"/>.</summary>
+        private static void AlsoShow(LODGroup group, Renderer renderer, Renderer also)
+        {
+            if (group == null) return;
+            var lods = group.GetLODs();
+            for (var l = 0; l < lods.Length; l++)
+            {
+                if (lods[l].renderers.Contains(renderer) && !lods[l].renderers.Contains(also)) lods[l].renderers = lods[l].renderers.Append(also).ToArray();
+            }
+
+            group.SetLODs(lods);
+        }
+
+        /// <summary>The wheel with its flat tyre replaced: see <see cref="TyreShape.Lathe"/>.</summary>
+        private Mesh Reshaped(Transform model, MeshFilter filter, Mesh mesh, List<int> corners, Vector3 axle, Vector3 centre, string name)
+        {
+            var positions = MeshCopy.Positions(mesh);
+            var points = new float[mesh.vertexCount * 3];
+            foreach (var v in corners)
+            {
+                var at = Rest(model, filter, new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]));
+                points[v * 3] = at.x;
+                points[v * 3 + 1] = at.y;
+                points[v * 3 + 2] = at.z;
+            }
+
+            // the bus: rim within 0.42 of the axle, the tyre's texture left of u 0.295 and above v 0.85, the slice 44 degrees ahead of the top sound
+            var wheel = TyreShape.Lathe(points, MeshCopy.Uvs(mesh), corners, axle.y, axle.z, 0.42f, 0.295f, 0.85f, 44f);
+            var placed = new List<Vector3>();
+            for (var i = 0; i < wheel.From.Count; i++)
+            {
+                placed.Add(Local(model, filter, new Vector3(wheel.Points[i * 3], wheel.Points[i * 3 + 1], wheel.Points[i * 3 + 2])) - centre);
+            }
+
+            var about = filter.transform.InverseTransformDirection(vehicle.right);
+            var uvs = new List<Vector2>();
+            for (var i = 0; i < wheel.From.Count; i++) uvs.Add(new Vector2(wheel.Uvs[i * 2], wheel.Uvs[i * 2 + 1]));
+            return MeshCopy.Copies(mesh, wheel.From, uvs, placed, wheel.Turns.Select(d => Quaternion.AngleAxis(d, about)).ToList(), wheel.Triangles, name);
+        }
+
+        /// <summary>
+        /// Puts a wheel where the truck's suspension has it, so its tyre is on whatever the wheel collider stands on, however the body
+        /// sits on its springs.
+        /// </summary>
+        private void Ride(Wheel wheel, WheelCollider under)
+        {
+            under.GetWorldPose(out var at, out _);
+            var want = vehicle.InverseTransformPoint(at).y - (under.radius - wheel.Radius);
+            var have = vehicle.InverseTransformPoint(wheel.Pivot.position).y;
+            wheel.Pivot.position += vehicle.up * (want - have);
+        }
+
+        private float reportAt = -1f;
+
+        /// <summary>Once, when the vehicle has settled: where the ground and the wheels are, from the vehicle's origin.</summary>
+        private void ReportRide()
+        {
+            if (reportAt < 0f) reportAt = Time.time + 8f;
+            if (reportAt == float.MaxValue || Time.time < reportAt) return;
+            reportAt = float.MaxValue;
+            foreach (var wheel in wheels)
+            {
+                var under = Under(wheel);
+                if (under == null) continue;
+                under.GetWorldPose(out var at, out _);
+                var ground = under.GetGroundHit(out var hit) ? vehicle.InverseTransformPoint(hit.point).y.ToString("0.000") : "none";
+                Tbm.Log.Out($"Digger spike bus ride: {under.name} settled, wheel centre {vehicle.InverseTransformPoint(at).y:0.000}, ground {ground}, tyre centre drawn {vehicle.InverseTransformPoint(wheel.Pivot.position).y:0.000}");
+            }
         }
 
         internal Mesh Keep(Mesh mesh)
@@ -544,9 +658,12 @@ namespace TunnelBoringMod
                 var turn = Quaternion.AngleAxis(wheel.Steers * steer, wheel.Up);
                 if (wheel.Swings) wheel.Pivot.localPosition = wheel.Pin + swing * (wheel.King + turn * (wheel.Rest - wheel.King) - wheel.Pin);
                 wheel.Pivot.localRotation = swing * turn * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
+                if (rimmed.HasValue && under != null) Ride(wheel, under);
                 if (wheel.Drives) DriveRoll = roll;
                 wheels[i] = wheel;
             }
+
+            if (rimmed.HasValue) ReportRide();
 
             foreach (var pedal in pedals)
             {
@@ -596,6 +713,19 @@ namespace TunnelBoringMod
             }
 
             return normals;
+        }
+
+        internal static float[] Uvs(Mesh mesh)
+        {
+            var values = Attribute(mesh, VertexAttribute.TexCoord0, out var size);
+            var uvs = new float[mesh.vertexCount * 2];
+            for (var v = 0; v < mesh.vertexCount; v++)
+            {
+                uvs[v * 2] = values[v * size];
+                uvs[v * 2 + 1] = values[v * size + 1];
+            }
+
+            return uvs;
         }
 
         internal static int[] Triangles(Mesh mesh)
@@ -678,6 +808,52 @@ namespace TunnelBoringMod
                     for (var i = 0; i < triangles.Length; i += 3)
                     {
                         if (drawn[corners[i]] == m) own.AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
+                    }
+
+                    mesh.SetTriangles(own, m);
+                }
+            }
+
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// A new mesh whose vertices are copies of <paramref name="source"/>'s, each put at a new place with its own texture place, and its
+        /// normal and tangent turned.
+        /// </summary>
+        internal static Mesh Copies(Mesh source, List<int> from, List<Vector2> uvs, List<Vector3> places, List<Quaternion> turns, List<int> triangles, string name)
+        {
+            var mesh = new Mesh { name = name };
+            if (from.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(places);
+            if (source.HasVertexAttribute(VertexAttribute.Normal)) mesh.SetNormals(Pick(source, VertexAttribute.Normal, from).Select((v, i) => turns[i] * (Vector3)v).ToList());
+            if (source.HasVertexAttribute(VertexAttribute.Tangent))
+            {
+                mesh.SetTangents(Pick(source, VertexAttribute.Tangent, from).Select((v, i) =>
+                {
+                    var t = turns[i] * (Vector3)v;
+                    return new Vector4(t.x, t.y, t.z, v.w);
+                }).ToList());
+            }
+
+            mesh.SetUVs(0, uvs);
+            if (source.HasVertexAttribute(VertexAttribute.TexCoord1)) mesh.SetUVs(1, Pick(source, VertexAttribute.TexCoord1, from).Select(v => (Vector2)v).ToList());
+            if (source.HasVertexAttribute(VertexAttribute.Color)) mesh.SetColors(Pick(source, VertexAttribute.Color, from).Select(v => (Color)v).ToList());
+            if (source.subMeshCount == 1)
+            {
+                mesh.SetTriangles(triangles, 0);
+            }
+            else
+            {
+                var drawn = SubmeshOf(source);
+                mesh.subMeshCount = source.subMeshCount;
+                for (var m = 0; m < source.subMeshCount; m++)
+                {
+                    var own = new List<int>();
+                    for (var i = 0; i < triangles.Count; i += 3)
+                    {
+                        if (drawn[from[triangles[i]]] == m) own.AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
                     }
 
                     mesh.SetTriangles(own, m);

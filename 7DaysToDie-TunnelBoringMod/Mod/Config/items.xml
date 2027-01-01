@@ -76,6 +76,21 @@
 				<passive_effect name="DegradationMax" operation="base_set" value="8000"/>
 			</effect_group>
 		</item>
+		<item name="vehicleTbmSchoolBusPlaceable">
+			<property name="Extends" value="vehicleMinibikePlaceable"/>
+			<property name="CreativeMode" value="Player"/>
+			<property name="CustomIcon" value="cntBusSchool"/>
+			<property name="Meshfile" value="@:Entities/Vehicles/VTruck4x4/VTruck4x4P.prefab"/>
+			<property class="Action1">
+				<property name="Class" value="SpawnVehicle"/>
+				<property name="Vehicle" value="vehicleTbmSchoolBus"/>
+				<property name="VehicleSize" value="4, 4, 12"/>
+			</property>
+			<effect_group name="vehicleTbmSchoolBusPlaceable" tiered="false">
+				<passive_effect name="ModSlots" operation="base_set" value="0"/>
+				<passive_effect name="DegradationMax" operation="base_set" value="8000"/>
+			</effect_group>
+		</item>
 		<item name="vehicleTbmBackhoePlaceable">
 			<property name="Extends" value="vehicleMinibikePlaceable"/>
 			<property name="CreativeMode" value="Player"/>
