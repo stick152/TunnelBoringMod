@@ -13,7 +13,7 @@ The machines dig trenches and more, modelled on the real ones. In staked areas d
 
 ## Real figures
 Excavator, Cat 320 class (maker's sheet): implement relief 35 MPa (38 boost); cylinders boom 120, stick 140, bucket 120 mm bore; bucket force about 150 kN, stick about 107 kN with a 2.9 m stick; swing 82 kN.m. About 22 t.
-Backhoe, Case 580M (third-party spec sites): bucket about 50 kN, dipper about 30 kN, swing about 21 kN.m, 3050 psi, about 6 t.
+Backhoe, John Deere 310L (Deere's own sheet), standard dipperstick: cylinders bore x rod x stroke, mm: boom 110x56x821, crowd 110x63x553, bucket 80x50x892, swing (2) 80x45x310, stabilisers (2) 80x50x500, loader arms (2) 80x50x790, loader bucket 90x50x744; one 106 L/min pump; relief 24,993 kPa (loader 22,063); bucket 48.2 kN, crowd 31.1 kN; 6,545 kg; swing arc 180; stabiliser spread 3.10 m; travel 5.4/9.9/20.4/37.1 km/h forward, 12.5 back in second; reach 5.42 m from the swing pivot, dig depth 4.30 m. A Deere 310 (older) tests at: boom up 4.5 s, down 4.1, crowd 3.6/3.3, curl 2.3, dump 1.9, swing 180 in 3-5 s.
 Our excavator model's stick is 2.97 m pin to pin. One hand calculation (stick cylinder, modelled pose) gives 381 kN.m, about 85 kN at the teeth: the right size.
 
 ## Resistance
@@ -40,7 +40,7 @@ Built (excavator):
 - Second play-test (2026-12-31): the bucket passed through an oil shale boulder (a model block counted as decoration) and the flat sank through sand (a back with force enough "cut", so depth never built). Fixed, awaiting re-test: boulders of stone or metal count as rock and are never removed by the trench; a stroke lowers ground only under the teeth and mouth and a back cuts nothing; a stall cuts nothing; the hardest ground met decides, not the deepest; rock lets the arm in 0.15 m at most; `Bear` caps the force on the flat by the bearing capacity at that depth. Not done: ore boulders cannot be broken out yet.
 - On the ground (`Bear`): teeth grip as before; anywhere else only steel-on-soil friction, so it slides.
 
-Simplifications: pushing through with the back lowers the ground as a cut does (no heaping or compaction of its own). Swinging and sideways driving still use the flank only. Turning on the spot checks the flank. The backhoe has no soil forces yet; the mouth does not fill (build step 4).
+Simplifications: pushing through with the back lowers the ground as a cut does (no heaping or compaction of its own). Swinging and sideways driving still use the flank only. Turning on the spot checks the flank. The backhoe has its own since 2027-01-01; the mouth does not fill (build step 4).
 
 ## The game's ground
 - Terrain is smooth: each cell has a density from -128 (full) to 127 (air). Vanilla lowers the fill in proportion to damage (`Block.cs`, about line 2528), so a cell can be part dug.
@@ -87,7 +87,7 @@ The world's excavator, backhoe and forklift blocks roll once, from their positio
 - [~] 2. Force core (soil table, cutting and side forces; cylinder forces through the linkage, `Hydraulics`, play-test passed 2026-12-31 (held cylinder forced back, machine giving and rock not yet met in play): 146 kN bucket and 88 kN stick at the modelled pose against Cat's 150 and 107; rod sizes assumed): soil table, cutting and side forces, cylinder forces from the linkage (game-free, unit-tested).
 - [~] 3. Resistance on the excavator (`SoilForce`; topsoil swing stalls play-test passed 2026-12-31, "lovely"; rock stall, track pivot and lifting under a stall not yet met in play): sideways is the passive push against the swing's 82 kN.m over the reach; strokes slow with load; rock and soft rock are not cut, so the existing bearing drags and lifts the machine; a stalled swing turns the tracks only when their grip is under the swing torque (snow, or weight pressed off them); driving drags the bucket through what the tracks can shift. Strokes now take the first of active cylinder, held cylinder (forced back) or machine (lifts, drags). Not yet: tipping limit under a swing, clay.
 - [ ] 4. Bucket load: fill, carry, dump a spoil pile or into the truck.
-- [ ] 5. Backhoe on the same model; staked-area limits (plan depth and edges).
+- [~] 5. Backhoe on the same model (built and play-tested 2027-01-01; staked-area limits still open): Deere 310L figures (`Hydraulics.Backhoe`), rear bucket cuts, stalls, scrapes and plants (`DiggerRearDig`, `ArmGround` shared with the excavator, `PlantMath`), simulated and unit-tested offline (`BackhoeSim`). Calibrated: stick x0.83 and bucket x1.148 so the model's pins give 31.1 and 48.2 kN. Cylinder times come out boom 4.4 up/3.3 down, crowd 3.0, curl 2.5. Assumed: boom cylinder leverage (the model has none: stroke over boom travel), parts' own weights (250/150/130 kg), house inertia, swing at 45 deg/s, what it holds by along the ground with the stabilisers up (rolls) or down. Not matched: the model's arm is shorter than a 310L's and its pads span about 2.5 m against 3.10; the truck's mass is unchanged; the front loader and pads still bear by springs, with the new times but not the loader's published forces (41.6 kN breakout). Play-test (2027-01-01): digging works and feels good; resting on the flat of the front bucket with the stabilisers up it would not drag (the bucket gripped at 1.2 of its load). A flat bucket now slides at steel-on-soil friction (0.34 topsoil, 0.47 rock and paving), a lip or corner still holds (`GroundContact`); reproduced and fixed in `BackhoeSim`, not yet play-tested. Further drag fixes (2027-01-01, from the log): the truck braked each time the bucket let go for a moment (wheels now stay free with the stabilisers up), front wheels keep a trace of torque when the rear lifts, a bucket dragged backward only slides, pad sticks have a dead zone. Front bucket digging built (`DiggerFront`): the lip cuts by breakout force (41.6 kN), tyre grip or half the weight, the truck crawls by the load; dug soil vanishes, nothing is carried. First front-bucket test: far too deep, rolling into its own cut; it now cuts only down to the back wheels' level (0.2 m below with the lip tipped down) and only slides while driven. Play-test (2027-01-01): "felt a lot better". Not reported either way: dragging by the rear bucket after the brake fix, and climbing out of a hole. Open: the weight of dirt in the front bucket is not counted and nothing is carried.
 - [ ] 6. Wear and part effects.
 - [ ] 7. Found machines, parts and repair.
 
@@ -99,7 +99,8 @@ Multiplayer (the machines are single-player today), rock breaker attachment, tre
 - https://dphequipment.com/hire/rock-strength-mpa/ (what breaks what)
 - https://arxiv.org/pdf/2505.19330 (earthmoving equation)
 - https://s7d2.scene7.com/is/content/Caterpillar/CM20190206-36148-48756 (Cat 320)
-- https://www.tractortechspecs.com/case_580m_backhoe_loader.html
+- https://www.deere.com/assets/pdfs/common/products/backhoes/310l-310sl-t3-410l-t3-global-english-dkalbhlap.pdf (Deere 310L)
+- https://www.deere.com/assets/pdfs/common/products/backhoes/backhoe-310.pdf (Deere 310 cycle times)
 - https://lockedgroove.co.uk/common-failures-excavators/
 - https://www.ynfmachinery.com/chat-for-excavator-parts-most-replaced-wear-signs-guide/
 
@@ -127,7 +128,7 @@ Next ideas, in the user's words' order:
 
 - [~] Slice 1: footing on the tracks' flat run (wheels were 1.5 m inside its front end), a planted bucket as a force-limited point (PlantMath) in place of the spring, tracks braked with tracks' grip. Not yet play-tested. Test: lift the front; drag itself on the stick.
 - [ ] Real weight distribution: arm and load move the centre of mass.
-- [ ] Backhoe on the same solver, stabilisers and loader as supports.
+- [~] Backhoe on the same solver, stabilisers and loader as supports (built 2027-01-01, not play-tested).
 - [ ] Feats to judge by: walk across a trench, climb a ledge or onto a trailer, free itself when stuck.
 - [~] Play-test of slice 1 (2026-12-31): no shaking or bucking; lifted the nose 10 degrees; self-drag not seen (desert). Soft-ground tooth bite and paved-road grip under the teeth may be too weak (unverified).
 - [~] Cutting now needs the teeth in the ground (the sides and mouth dug while the flat was pushed into sand). Not yet play-tested.

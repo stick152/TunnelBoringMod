@@ -18,6 +18,15 @@ namespace TunnelBoringMod
         private float deepest;
         private string refused = "";
 
+        private readonly Hydraulics machine;
+        private readonly string name;
+
+        internal DiggerTrench(Hydraulics machine, string name)
+        {
+            this.machine = machine;
+            this.name = name;
+        }
+
         /// <summary>The teeth are only scraping: soft rock comes off a shave at a time.</summary>
         internal bool Scraping;
 
@@ -39,7 +48,7 @@ namespace TunnelBoringMod
             if (changes.Count > 0) GameManager.Instance.SetBlocksRPC(changes);
             if (Time.time < logged || cut == 0 && refused.Length == 0) return;
             logged = Time.time + 1f;
-            Tbm.Log.Out($"Excavator trench: {cut} columns cut, deepest shave {deepest:F2} m{(refused.Length == 0 ? "" : "; not cut: " + refused)}.");
+            Tbm.Log.Out($"{name} trench: {cut} columns cut, deepest shave {deepest:F2} m{(refused.Length == 0 ? "" : "; not cut: " + refused)}.");
             cut = 0;
             deepest = 0f;
             refused = "";
@@ -65,7 +74,7 @@ namespace TunnelBoringMod
             {
                 var block = world.GetBlock(new Vector3i(x, at, z)).Block;
                 if (!block.shape.IsTerrain()) return;   // a room, a pipe or a cave under here
-                if (!SoilForce.Cuts(SoilForce.Of(block.GetBlockName()))) { refused = block.GetBlockName(); return; }
+                if (!SoilForce.Cuts(SoilForce.Of(block.GetBlockName()), machine.BucketForce, machine.BucketWide)) { refused = block.GetBlockName(); return; }
             }
 
             // nothing built may stand on what is taken; grass and shrubs go with it

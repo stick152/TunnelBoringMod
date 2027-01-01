@@ -11,11 +11,11 @@ namespace TunnelBoringMod
     /// SPIKE: the backhoe's rear arm, its stabilisers and the six levers that work them. The model has no levers, so they are ours: from the
     /// operator's left, left stabiliser, swing, boom, stick, bucket, right stabiliser (boom and stick change places in the excavator
     /// pattern, see <see cref="RearControls"/>). Keys, mouse or gamepad work them. The parts are cut from the model and moved by
-    /// <see cref="RearLinkage"/>. Nothing is dug. Both buckets and the stabilisers' pads bear on the ground (<see cref="GroundContact"/>):
-    /// with the pads and front bucket down the machine stands firm; without them, working the arm bounces it, and the rear bucket alone lifts
-    /// and drags it.
+    /// <see cref="RearLinkage"/>. The rear bucket digs and plants (DiggerRearDig); the front bucket and the stabilisers' pads bear on the
+    /// ground (<see cref="GroundContact"/>): with the pads and front bucket down the machine stands firm; without them, working the arm
+    /// bounces it, and the rear bucket alone lifts and drags it.
     /// </summary>
-    internal class DiggerRear : DiggerArm
+    internal partial class DiggerRear : DiggerArm
     {
         /// <summary>A moving part, at one level of detail, and how to get from the vehicle's directions to its parent's.</summary>
         private sealed class Moving
@@ -29,6 +29,7 @@ namespace TunnelBoringMod
 
         private const int Levers = 6;
         private const float LeverTip = 18f;            // degrees a lever tips either way
+        private const float PadDead = 0.25f;           // of a pad stick's travel, each way
         private const float HandSpeed = 1.6f;          // metres a second from one lever to another
 
         /// <summary>The operator's seat is turned to the rear arm, and the keys work it instead of driving.</summary>
@@ -56,7 +57,7 @@ namespace TunnelBoringMod
         private const float Jolt = 2f;                 // the most its speed counts as changing in one frame, metres a second
 
         private EntityVehicle driven;
-        private GroundContact rearBucket, frontBucket, leftPad, rightPad;
+        private GroundContact frontBucket, leftPad, rightPad;
         // the game shoves a vehicle that is slow under throttle, to unstick it: not one that is planted or jacked up
         private static readonly AccessTools.FieldRef<Vehicle, float> Unstick = AccessTools.FieldRefAccess<Vehicle, float>("unstickForce");
         private float? shove;
@@ -64,8 +65,10 @@ namespace TunnelBoringMod
         private Vector3 tipWas, tipSpeed;              // the rear bucket, in the vehicle's space
         private bool tracked;
 
-        /// <summary>The rear bucket is on the ground: the brake is off, for the arm to move the machine.</summary>
-        internal override bool Planted => rearBucket != null && rearBucket.Touching;
+        /// <summary>The rear bucket is planted on the ground: the brake is off, for the arm to move the machine.</summary>
+        internal override bool Planted => touching >= 0;
+        // the planted bucket lets go and takes hold again as the arm works: a brake going on in between would hold the machine
+        internal override bool Rolls => Planted || !PadDown && Time.time < inGround;
 
         private Rigidbody Body => driven != null && driven.PhysicsTransform != null ? driven.PhysicsTransform.GetComponent<Rigidbody>() : null;
 
@@ -137,6 +140,12 @@ namespace TunnelBoringMod
             }
 
             parts.Add(moving);
+            if (part == P.Bucket)
+            {
+                var mesh = at.GetComponent<MeshFilter>();
+                bucketRest.AddRange(mesh.sharedMesh.vertices.Select(v => DiggerWheels.Rest(transform, mesh, v)));
+            }
+
             if (part == P.Bucket && bucketPart == null) bucketPart = at;
             if (part == P.LeftPad && leftPadPart == null) leftPadPart = at;
             if (part == P.RightPad && rightPadPart == null) rightPadPart = at;
@@ -150,8 +159,7 @@ namespace TunnelBoringMod
         {
             rods = painter;
             GroundContact On(Transform part) => part == null ? null : new GroundContact(part, vehicle);
-            rearBucket = bucketPart == null ? null : new GroundContact(bucketPart, vehicle, ExcavatorLinkage.GripLeast);   // it drags by this
-            frontBucket = On(painter.Bucket);
+            frontBucket = painter.Bucket == null ? null : new GroundContact(painter.Bucket, vehicle, slides: true);
             leftPad = On(leftPadPart);
             rightPad = On(rightPadPart);
             home = new GameObject("tbmDiggerLevers").transform;
@@ -197,7 +205,7 @@ namespace TunnelBoringMod
 
         /// <summary>Where the arm is now.</summary>
         internal string Where() => $"Rear arm: swing {swing:F1}, boom {boom:F1}, stick {stick:F1}, bucket {bucket:F2}, legs {leftLeg:F0}/{rightLeg:F0}; on the ground:"
-            + (rearBucket?.Touching == true ? " rear bucket" : "") + (frontBucket?.Touching == true ? " front bucket" : "")
+            + (Planted ? " rear bucket" : "") + (frontBucket?.Touching == true ? " front bucket" : "")
             + (leftPad?.Touching == true ? " left pad" : "") + (rightPad?.Touching == true ? " right pad" : "") + ".";
 
         /// <summary>Sets the arm to a place, for testing without the keys.</summary>
@@ -251,38 +259,24 @@ namespace TunnelBoringMod
                 if (levers[i] != null) levers[i].localRotation = Quaternion.AngleAxis(-tips[i] * LeverTip, Vector3.right);
             }
 
-            var was = (swing, boom, stick, bucket, leftLeg, rightLeg);
-            var sunk = body != null && rearBucket != null ? rearBucket.Depth(body.transform, out _, out _) : -1f;
-            if (tips[0] != 0 && !leftStuck) leftLeg = Towards(leftLeg, leftDown ? down : 0, RearLinkage.LegSpeed * t * System.Math.Abs(tips[0]));
-            if (tips[5] != 0 && !rightStuck) rightLeg = Towards(rightLeg, rightDown ? down : 0, RearLinkage.LegSpeed * t * System.Math.Abs(tips[5]));
-            RearControls.Work(RearControls.Iso, tips[1], tips[2], tips[3], tips[4], out var swingLeft, out var boomDown, out var stickOut, out var curl);
+            var was = (leftLeg, rightLeg);
+            // the two stabilisers share the one pump
+            var share = tips[0] != 0 && tips[5] != 0 ? 0.5 : 1;
+            var speed = RearLinkage.LegMost / (leftDown ? RearLinkage.LegDownSeconds : RearLinkage.LegUpSeconds) * share;
+            if (tips[0] != 0 && !leftStuck) leftLeg = Towards(leftLeg, leftDown ? down : 0, speed * t * System.Math.Abs(tips[0]));
+            speed = RearLinkage.LegMost / (rightDown ? RearLinkage.LegDownSeconds : RearLinkage.LegUpSeconds) * share;
+            if (tips[5] != 0 && !rightStuck) rightLeg = Towards(rightLeg, rightDown ? down : 0, speed * t * System.Math.Abs(tips[5]));
+            if (was != (leftLeg, rightLeg)) shown = false;
+
             // swing: toward the operator's left, the vehicle's right
-            swing = Clamp(swing + swingLeft * RearLinkage.SwingSpeed * t, -RearLinkage.SwingMost, RearLinkage.SwingMost);
-            var toBoom = Clamp(boom + boomDown * RearLinkage.BoomSpeed * t, RearLinkage.BoomHigh, RearLinkage.BoomLow);
-            var toStick = Clamp(stick - stickOut * RearLinkage.StickSpeed * t, RearLinkage.StickOut, RearLinkage.StickIn);
-            var toBucket = Clamp(bucket + curl * RearLinkage.BucketSpeed * t, RearLinkage.BucketShort, RearLinkage.BucketLong);
-            if (RearLinkage.TryPose(toBoom, toStick, toBucket, out _))
-            {
-                boom = toBoom;
-                stick = toStick;
-                bucket = toBucket;
-            }
-
-            if (!shown || was != (swing, boom, stick, bucket, leftLeg, rightLeg)) Show();
+            RearControls.Work(RearControls.Iso, tips[1], tips[2], tips[3], tips[4], out var swingLeft, out var boomDown, out var stickOut, out var curl);
+            Dig(t, swingLeft, boomDown, stickOut, curl);
             if (body == null) return;
-            rearBucket?.Probe(body.transform);
-            // the arm can push no further into the ground than it has
-            if (sunk > Stall && rearBucket.Depth(body.transform, out _, out _) > sunk + 0.002f)
-            {
-                (swing, boom, stick, bucket) = (was.swing, was.boom, was.stick, was.bucket);
-                Show();
-                rearBucket.Probe(body.transform);
-            }
-
+            FrontDig(body, aboard);
             leftPad?.Probe(body.transform);
             rightPad?.Probe(body.transform);
             frontBucket?.Probe(body.transform);
-            if (rods != null && frontBucket != null) rods.Stalled = frontBucket.Depth(body.transform, out _, out _) > Stall;
+            if (rods != null && frontBucket != null) rods.Stalled = !FrontCutting && frontBucket.Depth(body.transform, out _, out _) > Stall;
             Throw(body, t);
         }
 
@@ -292,13 +286,13 @@ namespace TunnelBoringMod
         /// <summary>A line in the log when what is on the ground changes, to follow a play-test by.</summary>
         private void Note()
         {
-            var now = (rearBucket?.Touching == true ? "rear " : "") + (frontBucket?.Touching == true ? "front " : "")
+            var now = (Planted ? "rear " : "") + (frontBucket?.Touching == true ? "front " : "")
                 + (leftPad?.Touching == true ? "left " : "") + (rightPad?.Touching == true ? "right " : "");
             if (now == noted || Time.time - notedAt < 1f) return;
             noted = now;
             notedAt = Time.time;
             string Of(string name, GroundContact c) => c?.Touching == true ? $" {name} on {c.On};" : "";
-            Tbm.Log.Out("Backhoe ground:" + (now.Length == 0 ? " clear" : Of("rear bucket", rearBucket) + Of("front bucket", frontBucket) + Of("left pad", leftPad) + Of("right pad", rightPad))
+            Tbm.Log.Out("Backhoe ground:" + (now.Length == 0 ? " clear" : (Planted ? " rear bucket planted;" : "") + Of("front bucket", frontBucket) + Of("left pad", leftPad) + Of("right pad", rightPad))
                 + $" (loader {(rods == null ? "" : rods.Where)})");
         }
 
@@ -324,17 +318,59 @@ namespace TunnelBoringMod
         {
             var body = Body;
             if (body == null || body.isKinematic) return;
-            rearBucket?.Bear(body);
-            frontBucket?.Bear(body);
+            Holding(body);
+            if (frontBucket != null) frontBucket.Driven = !Here && driven.movementInput != null && driven.movementInput.moveForward != 0f;
+            if (FrontCutting) frontBucket?.Free();
+            else frontBucket?.Bear(body);
+            FrontResist(body);
             leftPad?.Bear(body);
             rightPad?.Bear(body);
+            bucketPush = Vector3.zero;
+            BearBucket(body);
+            velocityWas = body.velocity;
+            if (strain.Length > 0) body.AddTorque(body.transform.forward * (body.mass * 0.3f * Mathf.Sin(Time.time * 40f)), ForceMode.Force);
             var machine = driven.GetVehicle();
             if (machine == null) return;
             if (shove == null) shove = Unstick(machine);
             Note();
-            var held = rearBucket?.Touching == true || frontBucket?.Bearing == true || leftPad?.Bearing == true || rightPad?.Bearing == true
+            var held = Planted || Time.time < frontStalled || FrontCutting || frontBucket?.Bearing == true || leftPad?.Bearing == true || rightPad?.Bearing == true
                 || !body.GetComponentsInChildren<WheelCollider>().Any(w => w.GetGroundHit(out _));
             Unstick(machine) = held ? 0f : shove.Value;
+        }
+
+        private Vector3 velocityWas, bucketPush, otherSum, bucketSum, frontSum;
+        private int heldSteps, cutSteps;
+        private float inGround;
+        private float heldLogged;
+
+        /// <summary>
+        /// While the bucket is planted, a line a second on what holds the machine: the push along the ground from our parts, and what
+        /// else changed its speed (wheels, the game's drag, anything it is caught on), all as a share of the pull's direction.
+        /// </summary>
+        private void Holding(Rigidbody body)
+        {
+            var dt = Time.fixedDeltaTime;
+            if (bucketPush != Vector3.zero)
+            {
+                var ours = bucketPush / dt + (frontBucket?.Along ?? Vector3.zero) + (leftPad?.Along ?? Vector3.zero) + (rightPad?.Along ?? Vector3.zero);
+                var other = body.mass * (body.velocity - velocityWas) / dt - ours;
+                other.y = 0f;
+                var kN = (float)Machine.Weight / (body.mass * Physics.gravity.magnitude);
+                bucketSum += bucketPush / dt * kN;
+                frontSum += (frontBucket?.Along ?? Vector3.zero) * kN;
+                otherSum += other * kN;
+                heldSteps++;
+            }
+
+            if (Time.time < heldLogged || heldSteps == 0) return;
+            heldLogged = Time.time + 1f;
+            var pull = new Vector3(bucketSum.x, 0f, bucketSum.z).normalized;
+            float Of(Vector3 sum) => Vector3.Dot(sum, pull) / heldSteps;
+            var wheels = string.Join(", ", body.GetComponentsInChildren<WheelCollider>().Select(w =>
+                $"{(w.GetGroundHit(out _) ? "down" : "up")} motor {w.motorTorque:0.##} brake {w.brakeTorque:F0} rpm {w.rpm:F0} steer {w.steerAngle:F0}"));
+            Tbm.Log.Out($"Backhoe holding: over {heldSteps} steps (and {cutSteps} let go to cut), bucket pulls {Of(bucketSum):F1} kN, front bucket {Of(frontSum):F1}, wheels and the rest {Of(otherSum):F1}; wheels {wheels}.");
+            bucketSum = frontSum = otherSum = Vector3.zero;
+            heldSteps = cutSteps = 0;
         }
 
         /// <summary>What the operator is asking for, from keys, the mouse and the gamepad together.</summary>
@@ -355,9 +391,9 @@ namespace TunnelBoringMod
                 mouseX = mouseY = 0f;   // let go, and it springs back
             }
 
-            var padLeft = new Vector2(pad.LeftStick.X, pad.LeftStick.Y);
+            var padLeft = new Vector2(RearControls.Dead(pad.LeftStick.X, PadDead), RearControls.Dead(pad.LeftStick.Y, PadDead));
             // with the left trigger held the right stick looks around
-            var padRight = pad.LeftTrigger.IsPressed ? Vector2.zero : new Vector2(pad.RightStick.X, pad.RightStick.Y);
+            var padRight = pad.LeftTrigger.IsPressed ? Vector2.zero : new Vector2(RearControls.Dead(pad.RightStick.X, PadDead), RearControls.Dead(pad.RightStick.Y, PadDead));
             var padUsed = padLeft.magnitude > 0.3f || padRight.magnitude > 0.3f || pad.LeftBumper.WasPressed || pad.RightBumper.WasPressed;
             if (padUsed) padLast = true;
             else if (keyLeft != Vector2.zero || keyRight != Vector2.zero || Input.GetMouseButton(1) || toggleLeft || toggleRight) padLast = false;
@@ -447,7 +483,10 @@ namespace TunnelBoringMod
             if (cardText == null) cardText = new GUIStyle(GUI.skin.label) { wordWrap = false };
             cardText.fontSize = size;
             var row = size * 1.45f;
-            var box = new Rect(12f, 12f, size * 23f, row * (lines.Length / 2 + 1) + 12f);
+            var said = new[] { strain, Time.time < gauged ? gauges : "" }.Where(s => s.Length > 0).ToArray();
+            var wide = size * 23f;
+            foreach (var s in said) wide = Mathf.Max(wide, cardText.CalcSize(new GUIContent(s)).x + 20f);
+            var box = new Rect(12f, 12f, wide, row * (lines.Length / 2 + 1 + said.Length) + 12f);
             var was = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.75f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);
@@ -459,6 +498,8 @@ namespace TunnelBoringMod
                 GUI.Label(new Rect(box.x + 10f, y, size * 10f, row), lines[i], cardText);
                 GUI.Label(new Rect(box.x + 10f + size * 10f, y, size * 13f, row), lines[i + 1], cardText);
             }
+
+            for (var i = 0; i < said.Length; i++) GUI.Label(new Rect(box.x + 10f, box.y + 6f + row * (lines.Length / 2 + 1 + i), wide, row), said[i], cardText);
 
             GUI.color = was;
         }
@@ -575,6 +616,9 @@ namespace TunnelBoringMod
         /// <summary>The arm is bearing on the ground, so the brake is off for it to move the machine.</summary>
         internal virtual bool Planted => false;
 
+        /// <summary>The wheels are left free for the arm to move the machine.</summary>
+        internal virtual bool Rolls => Planted;
+
         /// <summary>The mouse or the right stick is on the levers, not turning the operator's head.</summary>
         internal virtual bool HoldsView(InputDevice pad) =>
             Input.GetMouseButton(1) || (!pad.LeftTrigger.IsPressed && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f);
@@ -616,7 +660,7 @@ namespace TunnelBoringMod
             __instance.movementInput.moveStrafe = arm is DiggerExcavator && !arm.Planted ? 0f : drive.y;
             __instance.movementInput.down = false;
             __instance.movementInput.running = false;
-            __instance.movementInput.jump = drive == Vector2.zero && !arm.Planted;   // the brake
+            __instance.movementInput.jump = drive == Vector2.zero && !arm.Rolls;   // the brake
         }
     }
 
@@ -624,7 +668,8 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(EntityVehicle), "SetWheelsForces")]
     internal static class DiggerIdleWheelsPatch
     {
-        public static void Postfix(EntityVehicle __instance) => DiggerWheels.Of(__instance)?.Idle();
+        public static void Postfix(EntityVehicle __instance) =>
+            DiggerWheels.Of(__instance)?.Idle(DiggerSpike.Digger?.Vehicle == __instance && DiggerSpike.Digger.Arm?.Rolls == true);
     }
 
     /// <summary>
@@ -668,7 +713,7 @@ namespace TunnelBoringMod
         public static void Postfix(EntityVehicle __instance, float __0, float __2)
         {
             var digger = DiggerSpike.Digger;
-            if (digger?.Vehicle != __instance || __0 != 0f || __2 != 0f || digger.Arm == null || digger.Arm is DiggerExcavator || !digger.Arm.Planted) return;
+            if (digger?.Vehicle != __instance || __0 != 0f || __2 != 0f || digger.Arm == null || digger.Arm is DiggerExcavator || !digger.Arm.Rolls) return;
             foreach (var wheel in __instance.PhysicsTransform.GetComponentsInChildren<WheelCollider>()) wheel.motorTorque = 0.01f;
         }
     }

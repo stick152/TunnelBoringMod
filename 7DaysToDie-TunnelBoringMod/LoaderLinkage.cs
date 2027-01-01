@@ -28,7 +28,24 @@ namespace TunnelBoringMod
         internal const double LiftLow = -15, LiftHigh = 45;           // degrees of the arms from the modelled pose
         internal const double TiltShort = 0.90, TiltLong = 1.52;     // the bucket cylinder, pin to pin
         internal const double CurlMost = 55, DumpMost = -50;         // degrees of the bucket, curled back positive
-        internal const double LiftSpeed = 12, TiltSpeed = 0.15;      // degrees and metres a second at full lever
+        // degrees and metres a second at full lever: the Deere 310L's cylinders (two 80 mm arms, one 90 mm bucket) on its 106 L/min
+        // pump take 4.5 s to lift and 2.7 s to curl, through the model's travel
+        internal const double LiftSpeed = (LiftHigh - LiftLow) / 4.5, TiltSpeed = (TiltLong - TiltShort) / 2.7;
+
+        internal const double Breakout = 41.6;   // kN at the bucket: the Deere 310L's loader, published
+
+        /// <summary>
+        /// The most the front bucket's lip can put into the ground, kN: the loader's breakout curling or lifting, the tyres' grip
+        /// driving it in, and about half the machine's weight pressing it down.
+        /// </summary>
+        internal static double Has(bool breaking, bool lowering, bool driving, double tyre, double weight) =>
+            Math.Max(breaking ? Breakout : 0, Math.Max(driving ? tyre * weight : 0, lowering ? 0.5 * weight : 0));
+
+        /// <summary>
+        /// How low the front bucket may cut: to the level the back wheels stand on, and a bite below it only with the lip tipped
+        /// down. Else a machine rolling into its own cut would take its bucket, and the cut, ever deeper.
+        /// </summary>
+        internal static double CutFloor(double grade, double bucketTurn) => bucketTurn < -5 ? grade - 0.2 : grade;
 
         internal static double TiltRest => Distance(TiltBase, TiltRod);
 

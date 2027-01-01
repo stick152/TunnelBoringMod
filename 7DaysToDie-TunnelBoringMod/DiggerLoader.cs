@@ -43,6 +43,49 @@ namespace TunnelBoringMod
         internal bool HoldsView(InputDevice pad) =>
             !looking && !DiggerRear.Digging && new Vector2(pad.RightStick.X, pad.RightStick.Y).sqrMagnitude > 0.01f;
 
+        private MeshFilter bucketMesh;
+        private readonly List<Vector3> bucketRest = new List<Vector3>();   // its points as modelled, in the linkage's coordinates
+        private BucketShape.Sample[] shape;
+
+        /// <summary>The bucket's outline, side on, once there is a bucket.</summary>
+        internal BucketShape.Sample[] Shape
+        {
+            get
+            {
+                if (shape != null || bucketRest.Count == 0) return shape;
+                HalfWide = (bucketRest.Max(v => v.x) - bucketRest.Min(v => v.x)) / 2f;
+                shape = BucketShape.Of(bucketRest.Select(v => new LoaderLinkage.Point(v.z, v.y)), LoaderLinkage.BucketPin, 0.15);
+                Tbm.Log.Out($"Loader bucket: {2f * HalfWide:F2} m wide, {shape.Min(s => s.At.Z):F2} to {shape.Max(s => s.At.Z):F2} forward, {shape.Min(s => s.At.Y):F2} to {shape.Max(s => s.At.Y):F2} up.");
+                return shape;
+            }
+        }
+
+        internal float HalfWide { get; private set; }
+
+        /// <summary>The joystick now: x curling, y forward (lowering).</summary>
+        internal Vector2 Joy => stick;
+
+        /// <summary>Where a point of the bucket (as modelled, so far to one side) is now, in the world (Unity's).</summary>
+        internal Vector3 World(LoaderLinkage.Point rest, float x)
+        {
+            var built = Quaternion.Inverse(builtTurn) * (new Vector3(x, (float)rest.Y, (float)rest.Z) - atRest);
+            return bucketMesh.transform.TransformPoint(bucketLocal.MultiplyPoint3x4(builtToWorld.MultiplyPoint3x4(built)));
+        }
+
+        private Vector3 atRest;           // where the model stood when the bucket was measured
+        private Quaternion builtTurn;
+        private Matrix4x4 builtToWorld, bucketLocal;    // from the model's space to the world then, and from that to the bucket's own
+
+        /// <summary>The poses now and with the joystick held for <paramref name="ahead"/> seconds more.</summary>
+        internal bool Poses(float ahead, out LoaderLinkage.Pose now, out LoaderLinkage.Pose next)
+        {
+            next = default;
+            if (!LoaderLinkage.TryPose(lift, tilt, out now)) return false;
+            double up = lift, length = tilt;
+            LoaderLinkage.Move(ref up, ref length, -stick.y * LoaderLinkage.LiftSpeed * ahead, -stick.x * LoaderLinkage.TiltSpeed * ahead);
+            return LoaderLinkage.TryPose(up, length, out next);
+        }
+
         internal string Where => $"lift {lift:0}, bucket {tilt:0.00}";
 
         /// <summary>The bucket, for what bears on the ground.</summary>
@@ -101,6 +144,15 @@ namespace TunnelBoringMod
             }
 
             parts.Add(moving);
+            if (part != P.Bucket || bucketMesh != null) return;
+            bucketMesh = at.GetComponent<MeshFilter>();
+            bucketRest.AddRange(bucketMesh.sharedMesh.vertices.Select(v => DiggerWheels.Rest(transform, bucketMesh, v)));
+            // kept from before the machine is stood on its tyres and the loader moves: the model and bucket may go anywhere after
+            var model = transform;
+            atRest = model.localPosition;
+            bucketLocal = bucketMesh.transform.worldToLocalMatrix;
+            builtToWorld = model.localToWorldMatrix;
+            builtTurn = model.localRotation;
         }
 
         /// <summary>

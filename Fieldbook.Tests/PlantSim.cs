@@ -101,7 +101,7 @@ namespace Fieldbook.Tests
             var held = (Boom, Stick, Tilt);
             var high = OnBody();
             var strayed = Off();
-            var rates = Hydraulics.Speeds(-boomDown, stickOut, curl);
+            var rates = Hydraulics.Excavator.Speeds(-boomDown, stickOut, curl);
             var boom = Math.Max(G.BoomLow, Math.Min(G.BoomHigh, Boom + rates.boom * Step));
             var stick = Math.Max(G.StickIn, Math.Min(G.StickOut, Stick + rates.stick * Step));
             var tilt = Math.Max(G.TiltShort, Math.Min(G.TiltLong, Tilt + rates.tilt * Step));
@@ -156,7 +156,7 @@ namespace Fieldbook.Tests
             V arm = default;
             V? wanted = null;
             List<PlantMath.Limit> limits = null;
-            var joints = Hydraulics.Joints(Arm(), new[] { boomDown != 0, stickOut != 0, curl != 0 });
+            var joints = Hydraulics.Excavator.Joints(Arm(), new[] { boomDown != 0, stickOut != 0, curl != 0 });
             var forward = new V(0, facing * Math.Sin(Nose), facing * Math.Cos(Nose));
             var up = new V(0, Math.Cos(Nose), -Math.Sin(Nose));
             if (anchor != null)

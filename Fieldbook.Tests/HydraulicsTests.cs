@@ -29,8 +29,8 @@ namespace Fieldbook.Tests
         public void TheBucketAndStickForcesAreNearTheRealMachines()
         {
             var arm = Arm();
-            var bucket = Hydraulics.At(arm, Way(arm, Hydraulics.Bucket, -1), All).Each[Hydraulics.Bucket];
-            var stick = Hydraulics.At(arm, Way(arm, Hydraulics.Stick, -1), All).Each[Hydraulics.Stick];
+            var bucket = Hydraulics.Excavator.At(arm, Way(arm, Hydraulics.Bucket, -1), All).Each[Hydraulics.Bucket];
+            var stick = Hydraulics.Excavator.At(arm, Way(arm, Hydraulics.Stick, -1), All).Each[Hydraulics.Stick];
             Assert.InRange(bucket, 125, 175);     // a Cat 320's is about 150
             Assert.InRange(stick, 75, 125);       // and 107
         }
@@ -41,20 +41,20 @@ namespace Fieldbook.Tests
             var down = new Point(0, -1);
             var arm = Arm(-25, -3, 2.2);
             var reach = Math.Abs(arm.Tip.Z - ExcavatorLinkage.SlewAt);
-            Assert.True(Hydraulics.At(arm, down, new[] { true, false, false }).Has > Hydraulics.Stands(down, reach, 2.2, 0.6));
+            Assert.True(Hydraulics.Excavator.At(arm, down, new[] { true, false, false }).Has > Hydraulics.Excavator.Stands(down, reach, 2.2, 0.6));
         }
 
         [Fact]
         public void ACylinderIsWeakerComingInThanGoingOut()
         {
-            for (var j = 0; j < 3; j++) Assert.True(Hydraulics.Force(j, false, Hydraulics.Relief) < Hydraulics.Force(j, true, Hydraulics.Relief));
+            for (var j = 0; j < 3; j++) Assert.True(Hydraulics.Excavator.Force(j, false, Hydraulics.Excavator.Relief) < Hydraulics.Excavator.Force(j, true, Hydraulics.Excavator.Relief));
         }
 
         [Fact]
         public void TheFirstJointToGiveLimitsThePush()
         {
             var arm = Arm(-30, 30);
-            var push = Hydraulics.At(arm, new Point(-1, 0), new[] { false, true, false });
+            var push = Hydraulics.Excavator.At(arm, new Point(-1, 0), new[] { false, true, false });
             Assert.Equal(push.Has, push.Each[push.Limit]);
             for (var j = 0; j < 3; j++) Assert.True(push.Has <= push.Each[j]);
         }
@@ -63,8 +63,8 @@ namespace Fieldbook.Tests
         public void PushingDownFarOutLiftsTheMachineSooner()
         {
             var down = new Point(0, -1);
-            Assert.True(Hydraulics.Stands(down, 9, 2.2, 0.6) < Hydraulics.Stands(down, 4, 2.2, 0.6));
-            Assert.True(Hydraulics.Stands(down, 6, 1.2, 0.6) < Hydraulics.Stands(down, 6, 2.2, 0.6));
+            Assert.True(Hydraulics.Excavator.Stands(down, 9, 2.2, 0.6) < Hydraulics.Excavator.Stands(down, 4, 2.2, 0.6));
+            Assert.True(Hydraulics.Excavator.Stands(down, 6, 1.2, 0.6) < Hydraulics.Excavator.Stands(down, 6, 2.2, 0.6));
         }
     }
 }

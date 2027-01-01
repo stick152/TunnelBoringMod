@@ -13,14 +13,15 @@ namespace TunnelBoringMod
             public string Name;
             public double Weight, Cohesion, Friction, Wall;   // kN/m3, kPa, degrees inside the soil, degrees against steel
             public double Track;                              // the grip of tracks standing on it, as a share of their load
+            public double Tyre;                               // and of a rubber tyre (Caterpillar's traction table, via Nunnally)
         }
 
-        internal static readonly Soil Sand = new Soil { Name = "loose sand", Weight = 16, Cohesion = 0, Friction = 32, Wall = 21, Track = 0.3 };
-        internal static readonly Soil Topsoil = new Soil { Name = "topsoil", Weight = 17, Cohesion = 10, Friction = 28, Wall = 19, Track = 0.6 };
-        internal static readonly Soil Gravel = new Soil { Name = "gravel", Weight = 20, Cohesion = 0, Friction = 40, Wall = 27, Track = 0.55 };
-        internal static readonly Soil Snow = new Soil { Name = "snow", Weight = 4, Cohesion = 5, Friction = 25, Wall = 10, Track = 0.25 };
-        internal static readonly Soil WeakRock = new Soil { Name = "soft rock", Weight = 22, Cohesion = 200, Friction = 35, Wall = 25, Track = 0.55 };
-        internal static readonly Soil Rock = new Soil { Name = "rock or paving", Weight = 25, Cohesion = 8000, Friction = 40, Wall = 25, Track = 0.45 };
+        internal static readonly Soil Sand = new Soil { Name = "loose sand", Weight = 16, Cohesion = 0, Friction = 32, Wall = 21, Track = 0.3, Tyre = 0.2 };
+        internal static readonly Soil Topsoil = new Soil { Name = "topsoil", Weight = 17, Cohesion = 10, Friction = 28, Wall = 19, Track = 0.6, Tyre = 0.55 };
+        internal static readonly Soil Gravel = new Soil { Name = "gravel", Weight = 20, Cohesion = 0, Friction = 40, Wall = 27, Track = 0.55, Tyre = 0.36 };
+        internal static readonly Soil Snow = new Soil { Name = "snow", Weight = 4, Cohesion = 5, Friction = 25, Wall = 10, Track = 0.25, Tyre = 0.2 };
+        internal static readonly Soil WeakRock = new Soil { Name = "soft rock", Weight = 22, Cohesion = 200, Friction = 35, Wall = 25, Track = 0.55, Tyre = 0.65 };
+        internal static readonly Soil Rock = new Soil { Name = "rock or paving", Weight = 25, Cohesion = 8000, Friction = 40, Wall = 25, Track = 0.45, Tyre = 0.9 };
 
         internal const double Weight = 214.8;           // the machine's, kN
         internal const double BucketForce = 141;      // the most at the teeth
@@ -42,6 +43,9 @@ namespace TunnelBoringMod
         }
 
         private static double Rad(double degrees) => degrees * Math.PI / 180;
+
+        /// <summary>The friction of a bucket's flat steel sliding over that ground, as a share of the load on it.</summary>
+        internal static double Sliding(Soil s) => Math.Tan(Rad(s.Wall));
 
         /// <summary>To draw a bucket's edge through: Reece and McKyes' earthmoving equation, at a 45 degree rake, over the worst wedge.</summary>
         internal static double Cut(Soil s, double depth, double width)
@@ -86,7 +90,7 @@ namespace TunnelBoringMod
             return pressure * width * length;
         }
 
-        internal static bool Cuts(Soil s) => Cut(s, Bite, BucketWide) <= BucketForce;
+        internal static bool Cuts(Soil s, double force = BucketForce, double wide = BucketWide) => Cut(s, Bite, wide) <= force;
 
         /// <summary>What the swing puts into the bucket this far out from its axis.</summary>
         internal static double Swing(double reach) => SwingTorque / Math.Max(1, reach);

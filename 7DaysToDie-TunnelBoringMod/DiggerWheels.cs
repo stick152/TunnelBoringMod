@@ -378,7 +378,7 @@ namespace TunnelBoringMod
         /// The truck underneath drives all its wheels. With the machine's drive wheels all off the ground, the others are given no motor:
         /// they would pull it along.
         /// </summary>
-        internal void Idle()
+        internal void Idle(bool planted)
         {
             if (driven == null || driven.PhysicsTransform == null) return;
             if (colliders == null || colliders.Length == 0 || colliders[0] == null) colliders = driven.PhysicsTransform.GetComponentsInChildren<WheelCollider>();
@@ -393,7 +393,8 @@ namespace TunnelBoringMod
             if (!any) return;
             foreach (var c in colliders)
             {
-                if (!Drives(vehicle.InverseTransformPoint(c.transform.position).z)) c.motorTorque = 0f;
+                // planted on its arm, a trace: a wheel with none sticks where it stands
+                if (!Drives(vehicle.InverseTransformPoint(c.transform.position).z)) c.motorTorque = planted ? 0.01f : 0f;
             }
         }
         private WheelCollider[] colliders;

@@ -74,11 +74,11 @@ namespace Fieldbook.Tests
         [Fact]
         public void TheCylindersTakeTheRealMachinesTimes()
         {
-            Assert.Equal(3.99, Hydraulics.Seconds(Hydraulics.Boom, true), 2);      // boom up
-            Assert.Equal(3.24, Hydraulics.Seconds(Hydraulics.Stick, true), 2);     // stick in
-            Assert.Equal(3.49, Hydraulics.Seconds(Hydraulics.Bucket, true), 2);    // curl
-            var alone = Hydraulics.Speeds(1, 0, 0).boom;
-            Assert.Equal(alone / 2, Hydraulics.Speeds(1, 1, 0).boom, 6);           // two levers share the pumps
+            Assert.Equal(3.99, Hydraulics.Excavator.Seconds(Hydraulics.Boom, true), 2);      // boom up
+            Assert.Equal(3.24, Hydraulics.Excavator.Seconds(Hydraulics.Stick, true), 2);     // stick in
+            Assert.Equal(3.49, Hydraulics.Excavator.Seconds(Hydraulics.Bucket, true), 2);    // curl
+            var alone = Hydraulics.Excavator.Speeds(1, 0, 0).boom;
+            Assert.Equal(alone / 2, Hydraulics.Excavator.Speeds(1, 1, 0).boom, 6);           // two levers share the pumps
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace Fieldbook.Tests
             s.Run(2, boomDown, stickOut, curl);
             var from = s.Boom;
             s.Run(1, -1, 0, 0);
-            Assert.Equal(Math.Min(ExcavatorLinkage.BoomHigh, from + Hydraulics.Speeds(1, 0, 0).boom), s.Boom, 0);
+            Assert.Equal(Math.Min(ExcavatorLinkage.BoomHigh, from + Hydraulics.Excavator.Speeds(1, 0, 0).boom), s.Boom, 0);
         }
 
         [Fact]
@@ -152,11 +152,11 @@ namespace Fieldbook.Tests
         {
             Assert.True(Hydraulics.TryArm(ExcavatorLinkage.Digger, -20, 5, 2.4, PlantSim.Teeth, out var arm));
             var all = new[] { true, true, true };
-            var joints = Hydraulics.Joints(arm, all);
+            var joints = Hydraulics.Excavator.Joints(arm, all);
             for (var a = 0; a < 8; a++)
             {
                 var way = new LoaderLinkage.Point(Math.Cos(a * Math.PI / 4), Math.Sin(a * Math.PI / 4));
-                var each = Hydraulics.At(arm, way, all).Each;
+                var each = Hydraulics.Excavator.At(arm, way, all).Each;
                 for (var j = 0; j < 3; j++)
                 {
                     // the teeth push the ground that way, so the ground pushes the machine the other

@@ -53,7 +53,9 @@ namespace TunnelBoringMod
 
         /// <summary>How far the pad has turned from upright (to flat, sole down, at 90) with the leg swung <paramref name="leg"/> degrees.</summary>
         internal static double PadTurn(double leg) => Math.Min(90, 90 * leg / LegDown);
-        internal const double SwingSpeed = 22, BoomSpeed = 12, StickSpeed = 20, BucketSpeed = 0.18, LegSpeed = 35;
+        // the arm's speeds are Hydraulics.Backhoe.Speeds. A swing of 180 degrees takes 3 to 5 s (a Deere 310's test times); the
+        // stabilisers' are the 310L's cylinders (80 mm bore, 50 rod, 500 stroke) on its 106 L/min pump, each alone
+        internal const double SwingSpeed = 45, LegDownSeconds = 1.42, LegUpSeconds = 0.87;
 
         internal static double BucketRest => LoaderLinkage.Distance(BucketBase, Joint);
 

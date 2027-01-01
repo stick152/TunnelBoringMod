@@ -18,7 +18,23 @@ namespace TunnelBoringMod
 
         private readonly float least;   // what it grips with however lightly it rests, per kilogram
 
+        private readonly bool slides;   // a bucket: flat on the ground it has only steel's friction
+        private const float Level = 0.08f, Long = 0.3f;   // metres: points this near the deepest, this far apart, are a flat
+
+        /// <summary>It rests on a flat of itself rather than an edge or a point.</summary>
+        internal bool Flat { get; private set; }
+        /// <summary>What it holds by along the ground, as a share of the load on it.</summary>
+        internal float Grip { get; private set; } = (float)G.GripFriction;
+        /// <summary>A bucket pulled backward: its lip follows and cannot dig in.</summary>
+        internal bool Trailing { get; private set; }
+        /// <summary>The machine is being driven: a bucket only slides then (what its lip cuts or stalls on is not borne here).</summary>
+        internal bool Driven;
+        /// <summary>What it last put on the body along the ground, in the game's newtons.</summary>
+        internal Vector3 Along { get; private set; }
+
         internal bool Touching => touching >= 0;
+        /// <summary>Where it last touched (Unity's).</summary>
+        internal Vector3 Point { get; private set; }
         /// <summary>It is pushing hard enough to be taking weight.</summary>
         internal bool Bearing { get; private set; }
         /// <summary>What is under it, and how far into that it is.</summary>
@@ -27,8 +43,9 @@ namespace TunnelBoringMod
 
         /// <param name="part">What moves, with its mesh.</param>
         /// <param name="machine">The vehicle, whose own colliders are not ground.</param>
-        internal GroundContact(Transform part, Transform machine, double least = 0)
+        internal GroundContact(Transform part, Transform machine, double least = 0, bool slides = false)
         {
+            this.slides = slides;
             this.least = (float)least;
             this.part = part;
             this.machine = machine;
@@ -79,27 +96,52 @@ namespace TunnelBoringMod
             return deepest;
         }
 
+        /// <summary>How far apart along the ground the points lie that are about as low as the lowest.</summary>
+        private float Spread(Transform body, float lowest)
+        {
+            var low = probes.Select(body.TransformPoint).Where(p => p.y <= lowest + Level).ToList();
+            var most = 0f;
+            var ahead = machine.forward;
+            foreach (var p in low) most = Mathf.Max(most, Mathf.Abs(Vector3.Dot(p - low[0], ahead)));
+            return most;
+        }
+
         /// <summary>A shrub, cactus or tree gives way: it is not ground.</summary>
         private static bool Growing(string name) =>
             new[] { "plant", "tree", "grass", "cactus" }.Any(word => name.StartsWith(word, System.StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>The part is cutting the ground, not resting on it.</summary>
+        internal void Free()
+        {
+            touching = -1;
+            Bearing = false;
+            Along = Vector3.zero;
+        }
 
         /// <summary>Each physics step: the push up and the hold on the ground.</summary>
         internal void Bear(Rigidbody body)
         {
             var sunk = Depth(body.transform, out var which, out var at);
-            if (which < 0 || sunk <= 0f) { touching = -1; Bearing = false; return; }
+            if (which < 0 || sunk <= 0f) { touching = -1; Bearing = false; Along = Vector3.zero; return; }
             var level = new Vector3(at.x, 0f, at.z);
             if (which != touching) anchor = level;
             touching = which;
+            Point = at;
 
             var moving = body.GetPointVelocity(at);
             var up = (float)G.BearUp(body.mass, sunk, moving.y);
             var off = anchor - level;
             if (off.magnitude > G.GripSlip) anchor = level + (off = off.normalized * (float)G.GripSlip);
+            // a lip or a corner digs in and holds; a flat only slides on the ground, as its steel does on that soil
+            Flat = slides && Spread(body.transform, at.y) > Long;
             var along = (off * (float)G.GripStiff - new Vector3(moving.x, 0f, moving.z) * (float)G.GripDamp) * body.mass;
-            along = Vector3.ClampMagnitude(along, (float)G.GripFriction * Mathf.Max(up, least * body.mass));
+            // held forward is pulled back
+            Trailing = slides && Vector3.Dot(along, machine.forward) > 0f;
+            Grip = Flat || Trailing || slides && Driven ? (float)SoilForce.Sliding(DiggerTrench.Under(at + global::Origin.position)) : (float)G.GripFriction;
+            along = Vector3.ClampMagnitude(along, Grip * Mathf.Max(up, least * body.mass));
             Bearing = up > body.mass;
-            On = $"{under} {sunk:0.00}";
+            On = $"{under} {sunk:0.00}{(Flat ? " flat" : "")}{(Trailing ? " trailing" : "")}";
+            Along = along;
             body.WakeUp();
             body.AddForceAtPosition(along + Vector3.up * up, at, ForceMode.Force);
         }

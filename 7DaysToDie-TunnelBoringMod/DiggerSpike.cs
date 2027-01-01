@@ -70,7 +70,8 @@ namespace TunnelBoringMod
             Seat = new Vector3(0f, 0.4f, -0.5f), HandL = new Vector3(-0.175f, 1.73f, -0.29f), HandR = new Vector3(0.175f, 1.73f, -0.29f), HandTurn = 30f,
             Stack = new Vector3(0.4f, 2.6f, 0.45f), Engine = new Vector3(0f, 2.1f, 1.5f),
             HalfTrack = 1.2f, FrontAxle = 1.6f, RearAxle = -1.3f, Travel = 0.3f, Spring = 30000f, Damper = 4000f, CentreUp = -0.1f,
-            Speed = 8f, Back = 5f, Turbo = 11f,
+            // the Deere 310L's: third gear 20.4 km/h, fourth 37.1, and 12.5 backing
+            Speed = (float)(20.4 / 3.6), Back = (float)(12.5 / 3.6), Turbo = (float)(37.1 / 3.6),
             Wheels = new[] { new Vector3(-1.1f, 0.65f, -0.77f), new Vector3(1.1f, 0.65f, -0.77f), new Vector3(-0.74f, 0.52f, 1.17f), new Vector3(0.74f, 0.52f, 1.17f) },
             // pedestal, cushion, back and headrest (not the steering wheel), turned from the digging position to the driving one
             Swivel = new Bounds(new Vector3(0f, 1.5f, -0.69f), new Vector3(0.5f, 1f, 0.62f)), SwivelAxis = -0.755f,
