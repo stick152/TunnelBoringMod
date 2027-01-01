@@ -32,6 +32,7 @@ namespace TunnelBoringMod
             PanelBase.ConfirmRule = () => { GlobalSettings.EnsureLoaded(); return GlobalSettings.Confirm; };
             HoldRepeater.RegisterOwner(c => c is XUiC_AppWindow || c is XUiC_TbmWindow || c is XUiC_TbmHelp || c is PanelBase);
             new Harmony("com.edwar.tunnelboringmod").PatchAll(typeof(TunnelBoringModApi).Assembly);
+            SpeedReadout.Start();
 
             ModEvents.GameUpdate.RegisterHandler(BoringJobs.OnGameUpdate);
             ModEvents.GameUpdate.RegisterHandler((ref ModEvents.SGameUpdateData _) => { SurveyFlight.Tick(); Runway.Tick(); RoadBuild.Tick(); ShaftDiggers.Tick(); RigDraw.Tick(); SurveyStations.Tick(); DroneLane.Tick(); FleetSquad.Tick(); Tender.Tick(); Worksites.Tick(); Camp.Tick(); Lumber.Tick(); GlobalSettings.Tick(); StartMarker.Tick(); GateMarkers.Tick(); PatternRings.Tick(); SurveyMarks.Tick(); AirportMarks.Tick(); FarLook.Tick(); DevDefaults.Tick(); DroneCompanion.Tick(); MushroomGround.Tick(); ForestRecovery.Tick(); TreeFire.Tick(); TestCommands.Tick(); FarTerrain.Tick(); RemoteDrone.Tick(); RemoteSurvey.Tick(); RemoteStations.Tick(); WorksiteNet.Tick(); RigNet.Tick(); SharedNet.Tick(); PlanShare.Tick(); });

@@ -51,7 +51,30 @@ Trap: a shell welded by position can still be separate parts that share no corne
 
 Long bus only (`DiggerBus.cs`). Moves: the two door leaves, stop sign (given a second face), 8 warning lamps, 18 sliding window panes, driver's window, 2 wipers, 2 roof hatches, hood and fenders (one piece, tilts forward), 2 mud flaps; `DiggerWheels.cs` the wheels, pedals and steering wheel (a flat card, so the survey's "no steering wheel" above was wrong). The model has no engine under the hood, no drive shaft or underside, and the emergency door is painted on the body.
 - Tyres: modelled flat on sound rims, 24 equal slices; hub 0.58 m below the tyre's top, 1.3 cm behind the middle of its length, radius 0.60; one tyre per side at the back. Pulling the points round left bulge and folds. What worked (`TyreShape.Lathe`, play-test passed): keep the rim and hub (told apart by their own texture patch), copy one sound slice (from 44 degrees) all the way round, move each copy's u on by its place so the tread runs unbroken, and set the rim's outer ring on the slice positions (it is about 1 cm off centre; otherwise light shows through). A twin tyre 0.4 m inward of each back wheel. The low-detail meshes show the same wheels.
-- Ride height: on the 4x4's wheel positions the bus sat low; `Level` sets the wheel height from radius, spring and mass, and the drawn wheels follow the wheel colliders. Measured in game: ground 0.097 m below the vehicle's origin, so the body rides about 0.1 m higher on its wheels than the model draws it (not complained of).
+- Driving, tuned to real figures (`BusStability.cs`, `DiggerCoach.cs`; built 2027-01-01, play-tested):
+
+| Figure | Used | Source |
+|---|---|---|
+| Weight | 7,500 kg | [Vision curb weight 15,100-18,400 lb](https://en.wikipedia.org/wiki/Blue_Bird_Vision) |
+| Pulling away | 7 m/s at 5 s, 12 at 14 s, 19 at 33 s (unit-tested) | [Gattis, Nelson, Tubbs 1998, average buses from a stop](https://rosap.ntl.bts.gov/view/dot/37736/dot_37736_DS1.pdf) |
+| Braking | 4.5 m/s2 | [at least 60 mph to a stop in 280 ft](https://www.nhtsa.gov/sites/nhtsa.gov/files/121_stopping_distance_fr.pdf) |
+| Governor | 65 mph with Shift, 45 without (the 45 is our choice) | [bus order with a 65 mph governor](https://meetings.boardbook.org/Documents/DownloadPDF/11262621?org=1941) |
+| Reverse | 4.5 m/s | our estimate from Allison 2500 ratios |
+| Steering | 40 degrees, 50 a second | [Vision turning radius 34.9 ft](https://centralstatesbus.com/wp-content/uploads/2025/04/DriverHandbook.pdf), scaled to this longer wheelbase |
+| Centre of mass | 1.25 m | none found for a full-size school bus; [motorcoach estimate 1.22 m](https://www.federalregister.gov/documents/2014/08/06/2014-18326/federal-motor-vehicle-safety-standards-bus-rollover-structural-integrity-motorcoach-safety-plan); [small school buses tip at 0.72-0.81 g](https://www.ccmta.ca/web/default/files/PDF/CCMTA_Evaluation_of_15-Passenger_Vans_2013_2_22_1138a.pdf) |
+
+  Power (145 kW at the wheels), the pull above 44 mph and the coasting drag are estimates. The game's per-step speed loss and its stay-upright push are switched off for the bus. Engine size and wheelbases: [Blue Bird spec sheet](https://d20zhcxsm1cs5t.cloudfront.net/uploads/documents/type-c-blue-bird-vision/Blue-Bird-BBCV-Diesel-Spec-Sheet.pdf) (ours is 7.64 m, longest Vision 7.11 m).
+- What a heavy vehicle on the borrowed 4x4 needed (found in play-testing 2027-01-01; remember for the other big ones): wheels of 200 kg, not its 45 kg, and `ConfigureVehicleSubsteps(5, 12, 12)`, or they spin back and forth and lock (rim speed seen between -28 and +45 m/s at 9 m/s); the body's drag of 0.05 zeroed (it held the bus to 22 mph); coasting drag on the body, not as wheel brake; the drag field `AirDragVelScale` is a field, so it cannot be patched as a property (a failed patch stops all the mod's later patches); spring sag needs no allowance.
+- The slow launch was the game's gear change: `VPEngine` calls `AddRelativeForce(0, 0.2, -2)` (velocity change) on each upshift above 4 m/s, three of them below 27 mph (found with a per-step trace after wrong guesses at a dip and the tyres). Skipped for all our machines.
+- Play-tested: on a flat 1000 m runway, two runs gave 16 mph in 5.1 s, 27 in 14.1-14.2 s, 42 in 35.3-35.4 s (real 5.1, 14.0, 33.4); braking 4.3 m/s2; reverse 4.5 m/s; rolls over and stays over until `tbm digger right`. Highest speed 52 mph with Shift, still gaining, when it left the ground and rolled (cause not known). 65 mph needs about 1.7 km by estimate and is not yet seen.
+- Ride height: on the 4x4's wheel positions the bus sat low; `Level` sets the wheel height, and the drawn wheels follow the wheel colliders. Measured in game: ground 0.097 m below the vehicle's origin, so the body rides about 0.1 m higher on its wheels than the model draws it (it subtracted a spring sag that doesn't happen; removed 2027-01-01, checked in the log: wheels on the ground within 5 cm).
+
+## Driving fixes every converted vehicle needs (`DiggerRoad.cs`)
+
+- Applied to every machine we wear: the gear-change shove (`VPEngine`, 2 m/s backward and a hop on each upshift above 4 m/s) is skipped.
+- Applied to machines with their own drive (tractor, bus): no stay-upright force (`UpForce`), no stopped-vehicle nudge (`UnstickForce`).
+- To call when a vehicle gets real weight and speeds: `DiggerRoad.NoDrag` (the game's 0.997 per step and the truck body's drag; add the machine's own) and `DiggerRoad.HeavyWheels` (45 kg wheels are unstable under several tonnes). Used by the bus only so far.
+- Still per vehicle, at its conversion: mass, centre of mass and whether it rolls over, steering, speeds and pull. The trucks, backhoe, forklift and excavators have not had this.
 
 ## The train in Area 7 (`bunker_00`)
 

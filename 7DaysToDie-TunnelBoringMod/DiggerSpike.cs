@@ -173,8 +173,8 @@ namespace TunnelBoringMod
             Yaw = 0f, Offset = new Vector3(BusAt.x, 0f, 0f), ModelUp = BusAt.y,
             Seat = BusAt + new Vector3(-1.21f, 0.1f, 2.25f), HandL = BusAt + new Vector3(-1.36f, 1.33f, 2.58f), HandR = BusAt + new Vector3(-1.06f, 1.33f, 2.58f), HandTurn = 30f,
             Stack = BusAt + new Vector3(-1.23f, 0.06f, -5.9f), Engine = BusAt + new Vector3(-0.5f, 0.8f, 4f), RearPipe = true,
-            HalfTrack = 1.22f, FrontAxle = 3.82f, RearAxle = -3.82f, Travel = 0.3f, Spring = 60000f, Damper = 7000f, CentreUp = 0.5f,
-            Speed = 9f, Back = 3f, Turbo = 13f, Camera = new Vector2(14f, 18f),
+            HalfTrack = 1.22f, FrontAxle = 3.82f, RearAxle = -3.82f, Travel = 0.3f, Spring = BusStability.Spring, Damper = BusStability.Damper, CentreUp = BusStability.CentreUp,
+            Speed = BusStability.Top, Back = BusStability.Reverse, Turbo = BusStability.Top, Camera = new Vector2(14f, 18f),
             Wheels = new[]
             {
                 BusAt + new Vector3(-1.72f, -0.3f, 3.82f), BusAt + new Vector3(0.72f, -0.3f, 3.82f),
@@ -290,6 +290,11 @@ namespace TunnelBoringMod
 
         /// <summary>The farm tractor's weight, drive and chain; null on every other machine.</summary>
         internal DiggerHitch Hitch => hitch;
+
+        private DiggerCoach coach;
+
+        /// <summary>The school bus's weight, drive and steering; null on every other machine.</summary>
+        internal DiggerCoach Coach => coach;
 
         private bool rearSteer;
 
@@ -426,7 +431,7 @@ namespace TunnelBoringMod
                     if (where == "low" || where == "high") return hitch.Chain(where == "high");
                     return where == "off" ? hitch.Unchain() : "tbm digger chain low|high|off";
                 case "right":
-                    return hitch == null ? "Only the farm tractor, for now." : hitch.Right();
+                    return hitch == null && coach == null ? "Only the farm tractor and the school bus, for now." : DiggerHitch.StandUp(target, hitch);
                 case "pattern":
                     var which = p.Count > 2 ? p[2].ToLowerInvariant() : "";
                     if (which == "iso" || which == "backhoe") RearControls.Iso = which == "iso";
@@ -628,8 +633,9 @@ namespace TunnelBoringMod
         }
 
         /// <summary>
-        /// Hangs each wheel where, with the weight on its spring, its tyre just reaches down to the vehicle's origin: the ground the
-        /// model is stood on. Left at the truck's height the bus rode on its stops, its tyres 0.14 m into the road.
+        /// Hangs each wheel where its tyre just reaches down to the vehicle's origin: the ground the model is stood on. Unity's
+        /// springs carry the weight at their rest point, so the load takes nothing off (measured in game: allowing for a sag left the
+        /// bus riding 0.1 m high). Left at the truck's height the bus rode on its stops, its tyres 0.14 m into the road.
         /// </summary>
         private void Level(Rigidbody body)
         {
@@ -637,12 +643,11 @@ namespace TunnelBoringMod
             foreach (var wheel in wheels)
             {
                 var spring = wheel.suspensionSpring;
-                var sag = body.mass * -UnityEngine.Physics.gravity.y / wheels.Length / spring.spring;
-                var hang = Mathf.Clamp(spring.targetPosition * wheel.suspensionDistance - sag, 0f, wheel.suspensionDistance);
+                var hang = spring.targetPosition * wheel.suspensionDistance;
                 var at = target.transform.InverseTransformPoint(wheel.transform.position);
                 at.y = wheel.radius + hang;
                 wheel.transform.position = target.transform.TransformPoint(at);
-                Tbm.Log.Out($"Digger spike bus ride: {wheel.name} mass {body.mass:0}, radius {wheel.radius:0.00}, rest {spring.targetPosition:0.00}, sag {sag:0.000}, hangs {hang:0.000}, set at {at.y:0.000}");
+                Tbm.Log.Out($"Digger spike bus ride: {wheel.name} mass {body.mass:0}, radius {wheel.radius:0.00}, rest {spring.targetPosition:0.00}, hangs {hang:0.000}, set at {at.y:0.000}");
             }
         }
 
@@ -692,12 +697,23 @@ namespace TunnelBoringMod
             if (m.Nose.HasValue) Shorten(body, m.Nose.Value);
             // the army truck's canvas stands to 2.5 m, and out wider than a flatbed's walls
             if (m.Cab) Bed(body, m.Canvas ? 2.5f : 1.15f, m.Canvas ? 1.2f : 1.05f);
-            if (m.Bus) BusBody(body);
+            if (m.Bus)
+            {
+                var weighed = coach = DiggerCoach.Weigh(target);
+                restore.Add(() =>
+                {
+                    weighed.Restore();
+                    coach = null;
+                });
+                BusBody(body);
+            }
+
             rearSteer = m.RearSteer;
             restore.Add(() => rearSteer = false);
             Suspension(m.Travel, m.Spring, m.Damper);
             if (m.Bus) Level(body);
             body.centerOfMass = new Vector3(centre.x, m.CentreUp, centre.z);
+            coach?.Balance();
             v.cameraDistance = m.Camera;
             v.VelocityMaxForward = m.Speed;
             v.VelocityMaxBackward = m.Back;
@@ -818,6 +834,9 @@ namespace TunnelBoringMod
             {
                 ("tbmBusBody", new Vector3(0f, 2.1f, -1.3f), new Vector3(2.9f, 2.8f, 8.9f)),
                 ("tbmBusHood", new Vector3(0f, 1.4f, 4.05f), new Vector3(2.6f, 1.3f, 1.9f)),
+                // the tyres, clear of the road: on its side the bus lies on these, and does not roll back up off its floor's edge
+                ("tbmBusFrontTyres", new Vector3(0f, 0.7f, 3.82f), new Vector3(2.9f, 0.7f, 0.9f)),
+                ("tbmBusRearTyres", new Vector3(0f, 0.7f, -3.82f), new Vector3(2.9f, 0.7f, 0.9f)),
             })
             {
                 var box = new GameObject(name) { layer = like.gameObject.layer, tag = like.gameObject.tag };

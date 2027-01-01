@@ -676,6 +676,7 @@ namespace TunnelBoringMod
         /// <summary>Every frame: lets go of the lanes' chunks when the two minutes are up.</summary>
         public static void Tick()
         {
+            RunwayLoading.Tick();
             if (Time.time >= nextMarks)
             {
                 nextMarks = Time.time + 2f;
@@ -858,7 +859,9 @@ namespace TunnelBoringMod
                         float.TryParse(p[6], NumberStyles.Float, CultureInfo.InvariantCulture, out bw);
                     }
 
-                    return BuildBetween(bx0, bz0, bx1, bz1, bw);
+                    var bdx = bx1 - bx0;
+                    var bdz = bz1 - bz0;
+                    return RunwayLoading.Build(bx0, bz0, Mathf.Atan2(bdx, bdz) * Mathf.Rad2Deg, Mathf.Sqrt(bdx * bdx + bdz * bdz), () => BuildBetween(bx0, bz0, bx1, bz1, bw));
                 }
             }
 
@@ -965,7 +968,7 @@ namespace TunnelBoringMod
                 return "The most grade is 0 (dead flat) to " + (RunwayMath.MostSlope * 100f).ToString("0") + " percent.";
             }
 
-            return Build(world, player, at.x, at.z, heading, length, width, slopePercent / 100f, RunwayMath.FalloffWidth);
+            return RunwayLoading.Build(at.x, at.z, heading, length, () => Build(world, player, at.x, at.z, heading, length, width, slopePercent / 100f, RunwayMath.FalloffWidth));
         }
 
         /// <summary>The airport beacon: <c>tbm runway name [number] text</c> names a runway (the last one built when no number is given; "tbm runway name 2" with no text clears the name), <c>tbm runway home [number]</c> makes it the home airport (the one flights return to when they did not start from a runway).</summary>

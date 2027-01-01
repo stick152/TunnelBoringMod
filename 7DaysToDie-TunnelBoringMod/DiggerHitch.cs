@@ -224,10 +224,11 @@ namespace TunnelBoringMod
             return "Unchained.";
         }
 
-        /// <summary>Stands the tractor back on its wheels where it is.</summary>
-        internal string Right()
+        /// <summary>Stands a tractor or a bus back on its wheels where it is.</summary>
+        internal static string StandUp(EntityVehicle vehicle, DiggerHitch hitch)
         {
-            Unchain();
+            if (hitch != null) hitch.Unchain();
+            var body = vehicle.PhysicsTransform.GetComponent<Rigidbody>();
             var frame = vehicle.PhysicsTransform;
             var side = Vector3.ProjectOnPlane(frame.right, Vector3.up);
             var ahead = Vector3.ProjectOnPlane(frame.forward, Vector3.up);
@@ -307,25 +308,5 @@ namespace TunnelBoringMod
     internal static class DiggerTractorDrivePatch
     {
         public static void Postfix(EntityVehicle __instance, float brakeTorque) => DiggerSpike.Of(__instance)?.Hitch?.Drive(brakeTorque);
-    }
-
-    /// <summary>The game holds a vehicle from tipping past 70 degrees: not a tractor.</summary>
-    [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.UpForce), MethodType.Getter)]
-    internal static class DiggerTractorUprightPatch
-    {
-        public static void Postfix(Vehicle __instance, ref float __result)
-        {
-            if (DiggerSpike.Of(__instance.entity)?.Hitch != null) __result = 0f;
-        }
-    }
-
-    /// <summary>The game nudges a vehicle along that has throttle and no speed, which would drag a chained tractor through its chain.</summary>
-    [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.UnstickForce), MethodType.Getter)]
-    internal static class DiggerTractorUnstickPatch
-    {
-        public static void Postfix(Vehicle __instance, ref float __result)
-        {
-            if (DiggerSpike.Of(__instance.entity)?.Hitch != null) __result = 0f;
-        }
     }
 }
