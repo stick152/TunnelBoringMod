@@ -349,8 +349,9 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake grid [n]` | [test] Many boxes. |
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
-| `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|armytruck\|off` | [test] Trial: the nearest vehicle wears a machine's model. All six also have vehicles of their own in the creative menu. |
+| `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|armytruck\|tractor\|off` | [test] Trial: the nearest vehicle wears a machine's model. All seven also have vehicles of their own in the creative menu. |
 | `tbm digger cover on\|off` | [test] Trial: put the army truck's canvas cover on or take it off. |
+| `tbm digger hood open\|shut` | [test] Trial: lift or shut the farm tractor's hood (backslash from the seat). |
 | `tbm digger forks <metres> [degrees] [apart]` | [test] Trial: set the forks, mast and tines. In the seat: Down/Up lift, Left/Right tilt, [ ] move the tines; pad right stick, click it for tines. |
 | `tbm digger pallet [block]` | [test] Trial: put a loaded pallet ahead of the forklift. Drive the forks into one and raise them to pick it up; lower them to set it down. |
 | `tbm digger lineup [metres]` | [test] Trial: stand the forklift square to the nearest loaded pallet, its middle that far ahead (3 clear of it, 1.9 tines in). |

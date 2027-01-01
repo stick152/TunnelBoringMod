@@ -19,6 +19,9 @@ namespace TunnelBoringMod
             public float Steers;   // times the truck's steering angle: 1 front, -1 a forklift's back, 0 neither
             public float Radius, Angle;
             public bool Drives;
+            public bool Swings;                // on a front axle that swings on a pin
+            public Vector3 Rest, Pin, Fore;    // its place, the pin and the vehicle's forward, in the pivot's parent
+            public Vector3 King;               // and the king pin it steers about, inboard of it
         }
 
         private readonly List<Wheel> wheels = new List<Wheel>();
@@ -221,6 +224,92 @@ namespace TunnelBoringMod
             Tbm.Log.Out($"Digger spike steering wheel: {counts} pieces");
         }
 
+        /// <summary>The front axle's lean, degrees, positive the right wheel up: see <see cref="SwingFrontAxle"/>.</summary>
+        internal float AxleRoll;
+
+        /// <summary>How far the drive wheels turned this frame, degrees.</summary>
+        internal float DriveRoll { get; private set; }
+
+        /// <summary>
+        /// The front wheels ride an axle that swings about a pin (from the vehicle's origin, at rest), and steer about king pins
+        /// <paramref name="king"/> to each side of it.
+        /// </summary>
+        internal void SwingFrontAxle(Transform model, Vector3 pin, float king)
+        {
+            for (var i = 0; i < wheels.Count; i++)
+            {
+                var wheel = wheels[i];
+                var filter = wheel.Pivot.parent.GetComponent<MeshFilter>();
+                var at = Rest(model, filter, wheel.Pivot.localPosition);
+                if (at.z < pin.z - 0.5f) continue;
+                wheel.King = Local(model, filter, new Vector3(at.x < pin.x ? pin.x - king : pin.x + king, at.y, at.z));
+                wheel.Swings = true;
+                wheel.Rest = wheel.Pivot.localPosition;
+                wheel.Pin = Local(model, filter, pin);
+                wheel.Fore = filter.transform.InverseTransformDirection(vehicle.forward);
+                wheels[i] = wheel;
+            }
+        }
+
+        /// <summary>How high the truck's two front wheels stand in its own frame, and how far apart.</summary>
+        internal bool FrontHeights(out float left, out float right, out float apart)
+        {
+            left = right = apart = 0f;
+            float leftAt = 0f, rightAt = 0f;
+            var found = 0;
+            foreach (var wheel in wheels)
+            {
+                if (!wheel.Swings || wheel.Pivot == null) continue;
+                var under = Under(wheel);
+                if (under == null) continue;
+                under.GetWorldPose(out var at, out _);
+                var seen = vehicle.InverseTransformPoint(at);
+                if (seen.x < 0f)
+                {
+                    left = seen.y;
+                    leftAt = seen.x;
+                    found |= 1;
+                }
+                else
+                {
+                    right = seen.y;
+                    rightAt = seen.x;
+                    found |= 2;
+                }
+            }
+
+            apart = rightAt - leftAt;
+            return found == 3 && apart > 0.2f;
+        }
+
+        private const float PedalTravel = 0.035f;   // metres
+
+        private sealed class Pedal
+        {
+            public Transform Moved;
+            public Vector3 At, Down;   // in the mesh's own space: at rest, and the way to the floor
+            public bool Gas;
+            public float Pressed;
+        }
+
+        private readonly List<Pedal> pedals = new List<Pedal>();
+
+        /// <summary>Takes the two pedals off the body, to go down as the driver drives or backs.</summary>
+        internal void Pedals(Transform model, Bounds brake, Bounds gas)
+        {
+            foreach (var one in new[] { brake, gas })
+            {
+                var isGas = one == gas;
+                var counts = Lift(model, Within(one), one.center, isGas ? "tbmGas" : "tbmBrake",
+                    (part, filter) => pedals.Add(new Pedal
+                    {
+                        Moved = part, At = part.localPosition, Gas = isGas,
+                        Down = filter.transform.InverseTransformVector(vehicle.TransformVector(new Vector3(0f, -0.6f, 0.8f) * PedalTravel)),
+                    }));
+                Tbm.Log.Out($"Digger spike {(isGas ? "gas" : "brake")} pedal: {counts} pieces");
+            }
+        }
+
         /// <summary><paramref name="rim"/>, a child of the vehicle at the steering wheel's centre holding the hands, to turn part of the way with it.</summary>
         internal void Hold(Transform rim, Vector3 column)
         {
@@ -366,7 +455,7 @@ namespace TunnelBoringMod
             return System.Tuple.Create(moved, turned);
         }
 
-        private Mesh Keep(Mesh mesh)
+        internal Mesh Keep(Mesh mesh)
         {
             made.Add(mesh);
             return mesh;
@@ -451,8 +540,18 @@ namespace TunnelBoringMod
                     : forward / wheel.Radius * Mathf.Rad2Deg;
                 wheel.Angle = Mathf.Repeat(wheel.Angle + roll, 360f);
                 // rolled about its axle first, then steered about the upright through its hub
-                wheel.Pivot.localRotation = Quaternion.AngleAxis(wheel.Steers * steer, wheel.Up) * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
+                var swing = wheel.Swings ? Quaternion.AngleAxis(AxleRoll, wheel.Fore) : Quaternion.identity;
+                var turn = Quaternion.AngleAxis(wheel.Steers * steer, wheel.Up);
+                if (wheel.Swings) wheel.Pivot.localPosition = wheel.Pin + swing * (wheel.King + turn * (wheel.Rest - wheel.King) - wheel.Pin);
+                wheel.Pivot.localRotation = swing * turn * Quaternion.AngleAxis(wheel.Angle, wheel.Axle);
+                if (wheel.Drives) DriveRoll = roll;
                 wheels[i] = wheel;
+            }
+
+            foreach (var pedal in pedals)
+            {
+                pedal.Pressed = Mathf.MoveTowards(pedal.Pressed, (pedal.Gas ? throttle > 0.1f : throttle < -0.1f) ? 1f : 0f, Time.deltaTime * 6f);
+                if (pedal.Moved != null) pedal.Moved.localPosition = pedal.At + pedal.Down * pedal.Pressed;
             }
 
             if (helm.Count == 0 || driven == null) return;

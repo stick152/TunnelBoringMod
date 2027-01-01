@@ -57,3 +57,4 @@
 - A runway built by a worksite now shows as built in the Worksites tab and on the map.
 - Drones, Worksites tab: BREAK CAMP takes the camp down and returns its machines (empty the containers first).
 - Trial: an army truck (creative menu, search "trial") that moves like the farm truck: wheels, steering wheel, doors, wipers and pedals. Its canvas cover comes off with `tbm digger cover off` (not remembered after reloading).
+- Trial: a farm tractor (creative menu, search "trial") with its own model: the wheels roll, the small front ones steer on an axle that swings with the ground, and the drive shaft, steering cylinder, steering wheel, pedals, levers, shackles and sprung seat all move; the engine shakes. The hood lifts (backslash, or `tbm digger hood open`). Open seat.

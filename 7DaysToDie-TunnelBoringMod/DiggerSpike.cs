@@ -46,6 +46,8 @@ namespace TunnelBoringMod
             public bool RearPipe;          // the exhaust blows backward, as the truck's does, not up a stack
             public Vector2 Camera = new Vector2(13f, 16f);   // the truck's 5.5 to 7 m is inside a digger
             public Bounds? Forks;          // the fork carriage's piece
+            public Bounds? Brake, Gas;     // pedals that go down with the throttle, on a machine without a cab
+            public bool Farm;              // the farm tractor's axle, drive shaft, engine, seat, levers and hood
         }
 
         private static readonly Machine Excavator = Tracked("excavatorWhite", false);
@@ -137,10 +139,33 @@ namespace TunnelBoringMod
             return it;
         }
 
+        private static readonly Vector3 TractorAt = new Vector3(0f, 0.51f, 0f);
+
+        /// <summary>The farm tractor: open seat, small front wheels that steer, big back ones that drive. The figures are the model's own.</summary>
+        private static readonly Machine Tractor = new Machine
+        {
+            Block = "tractorWhite",
+            Farm = true,
+            Yaw = 0f, ModelUp = TractorAt.y,
+            // the wrists just short of the rim, below 9 and 3 o'clock
+            Seat = TractorAt + new Vector3(0f, -0.11f, -0.72f), HandL = TractorAt + new Vector3(-0.155f, 1.16f, -0.47f), HandR = TractorAt + new Vector3(0.145f, 1.16f, -0.47f), HandTurn = 30f,
+            Stack = TractorAt + new Vector3(0.47f, 1.85f, 0.48f), Engine = TractorAt + new Vector3(0f, 0.64f, 0.5f),
+            HalfTrack = 0.82f, FrontAxle = 1.47f, RearAxle = -1.27f, Travel = 0.2f, Spring = 45000f, Damper = 5000f, CentreUp = -0.1f,
+            // a small farm tractor's road speed is about 30 km/h
+            Speed = 6f, Back = 3f, Turbo = 8.3f, Camera = new Vector2(8f, 10f),
+            // low in each tyre, under the body's own outline
+            Wheels = new[] { TractorAt + new Vector3(-0.82f, -0.3f, 1.47f), TractorAt + new Vector3(0.82f, -0.3f, 1.47f), TractorAt + new Vector3(-0.77f, -0.3f, -1.27f), TractorAt + new Vector3(0.77f, -0.3f, -1.27f) },
+            // the ring and its column, tipped 13 degrees toward the driver
+            Helm = new Bounds(TractorAt + new Vector3(-0.005f, 1.158f, -0.24f), new Vector3(0.36f, 0.35f, 0.39f)),
+            HelmCentre = TractorAt + new Vector3(-0.005f, 1.158f, -0.368f), HelmColumn = new Vector3(0f, 0.233f, -0.973f),
+            Brake = new Bounds(TractorAt + new Vector3(-0.152f, 0.668f, 0.019f), new Vector3(0.08f, 0.23f, 0.2f)),
+            Gas = new Bounds(TractorAt + new Vector3(0.15f, 0.671f, 0.033f), new Vector3(0.17f, 0.23f, 0.17f)),
+        };
+
         /// <summary>Our own vehicles (entity class names), which wear their machine as they appear.</summary>
         private static readonly Dictionary<string, Machine> Own = new Dictionary<string, Machine>
         {
-            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmArmyTruck", ArmyTruck }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
+            { "vehicleTbmForklift", Forklift }, { "vehicleTbmFarmTruck", FarmTruck }, { "vehicleTbmArmyTruck", ArmyTruck }, { "vehicleTbmTractor", Tractor }, { "vehicleTbmBackhoe", Backhoe }, { "vehicleTbmExcavator", Excavator }, { "vehicleTbmClawExcavator", ClawExcavator },
         };
 
         private static readonly Dictionary<EntityVehicle, DiggerSpike> worn = new Dictionary<EntityVehicle, DiggerSpike>();
@@ -157,6 +182,7 @@ namespace TunnelBoringMod
         private DiggerLoader loader;
         private DiggerForks forks;
         private DiggerTruck truck;
+        private DiggerTractor tractor;
         private DiggerArm arm;
         private Vector3 driving, digging;   // the two places of the seat
         internal Vector3? Seat;   // where the driver sits, from the vehicle's origin; null: the truck's own seat
@@ -299,6 +325,7 @@ namespace TunnelBoringMod
                 case "forklift": return Wear(player, Forklift);
                 case "farmtruck": return Wear(player, FarmTruck);
                 case "armytruck": return Wear(player, ArmyTruck);
+                case "tractor": return Wear(player, Tractor);
                 case "off": OffAll(); return "The vehicles are themselves again.";
                 default: return (Near(player) ?? new DiggerSpike(null)).Do(player, sub, p);
             }
@@ -419,6 +446,11 @@ namespace TunnelBoringMod
                     if (truck == null) return "This model has no wipers.";
                     truck.Wipers = p[2] == "rain" ? (bool?)null : p[2] == "on";
                     return "Wipers: " + p[2] + ".";
+                case "hood":
+                    if (p.Count != 3 || (p[2] != "open" && p[2] != "shut")) return "tbm digger hood open|shut";
+                    if (tractor == null) return "This model has no hood.";
+                    tractor.Open = p[2] == "open";
+                    return tractor.Open ? "Hood open." : "Hood shut.";
                 case "cover":
                     if (p.Count != 3 || (p[2] != "on" && p[2] != "off")) return "tbm digger cover on|off";
                     return truck == null ? "This model has no cover." : truck.Cover(p[2] == "on");
@@ -467,7 +499,7 @@ namespace TunnelBoringMod
 
                     return "Seat moved.";
                 default:
-                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|wipers|cover|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
+                    return "tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|off|sit|parts|pieces|turn|physics|park|lineup|pallet|load|loader|forks|doors|wipers|cover|hood|grip|dig|arm|rear|palm|seat <x y z>|model <x y z> [turn]|hand l|r <x y z> [rx ry rz]|smoke <x y z>|wheels <half width> <front> <rear>|susp <travel> <spring> <damper>";
             }
         }
 
@@ -1021,9 +1053,11 @@ namespace TunnelBoringMod
             var wheels = machine.Wheels != null || machine.Excavator ? DiggerWheels.Split(model, vehicle.transform, machine.Wheels ?? new Vector3[0], machine.RearSteer, machine.Cab ? 0.08f : 0f) : null;
             if (machine.Swivel.HasValue) DiggerWheels.Turn(model, vehicle.transform, machine.Swivel.Value, machine.SwivelAxis);
             if (wheels != null && machine.Helm.HasValue) wheels.Steering(model, machine.Helm.Value, machine.HelmCentre, machine.HelmColumn);
+            if (wheels != null && machine.Brake.HasValue && machine.Gas.HasValue) wheels.Pedals(model, machine.Brake.Value, machine.Gas.Value);
             loader = wheels != null && machine.Loader ? DiggerLoader.Split(model, vehicle.transform, wheels) : null;
             forks = wheels != null && machine.Forks.HasValue ? DiggerForks.Split(model, vehicle.transform, wheels, machine.Forks.Value, machine.Offset + Vector3.up * machine.ModelUp) : null;
             truck = wheels != null && machine.Cab ? DiggerTruck.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp, machine.Canvas) : null;
+            tractor = wheels != null && machine.Farm ? DiggerTractor.Split(model, vehicle.transform, wheels, machine.Offset + Vector3.up * machine.ModelUp, this) : null;
             // where a point of the machine ends up once it is stood on its round tyres (the numbers in Machine are for the model as built)
             System.Func<Vector3, Vector3> stood = at => at;
             var leant = Quaternion.identity;
@@ -1434,6 +1468,7 @@ namespace TunnelBoringMod
                 case "vehicletbmforklift":
                 case "vehicletbmfarmtruck":
                 case "vehicletbmarmytruck":
+                case "vehicletbmtractor":
                 case "vehicletbmbackhoe":
                 case "vehicletbmexcavator":
                 case "vehicletbmclawexcavator":

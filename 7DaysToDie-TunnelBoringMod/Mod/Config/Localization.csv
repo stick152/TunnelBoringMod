@@ -114,8 +114,10 @@ vehicleTbmForkliftPlaceable,items,Item,,,Forklift (trial)
 vehicleTbmForklift,vehicles,Vehicle,,,Forklift
 vehicleTbmFarmTruckPlaceable,items,Item,,,Farm Truck (trial)
 vehicleTbmArmyTruckPlaceable,items,Item,,,Army Truck (trial)
+vehicleTbmTractorPlaceable,items,Item,,,Farm Tractor (trial)
 vehicleTbmFarmTruck,vehicles,Vehicle,,,Farm Truck
 vehicleTbmArmyTruck,vehicles,Vehicle,,,Army Truck
+vehicleTbmTractor,vehicles,Vehicle,,,Farm Tractor
 vehicleTbmBackhoePlaceable,items,Item,,,Backhoe (trial)
 vehicleTbmBackhoe,vehicles,Vehicle,,,Backhoe
 vehicleTbmExcavatorPlaceable,items,Item,,,Excavator (trial)

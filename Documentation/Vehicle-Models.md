@@ -37,9 +37,31 @@ Surveyed 2027-01-01 (V3.4) from the asset bundles in `Data\Addressables\Standalo
 
 The player 4x4 (`VTruck4x4P`) has `Hood`, `TailGate`, `4X4doorL`, `4X4doorR` and `SteeringWheel` as their own objects, not just shells. Its mods already hide `Hood` and `TailGate` (`vehicles.xml`), so opening them is likely cheap. Which of these the game itself moves was not checked. The other player vehicles and the trader's static copies were not studied.
 
-## Suggested order
+## Farm tractor, as built (2027-01-01, play-tested: "Everything looks great")
 
-1. Army truck (reuses the farm truck code). **Built and play-tested 2027-01-01.**
-2. Farm tractor (best unused model).
-3. School bus.
-4. Semi and flatbed (needs towing physics, which nothing in the game has).
+User's rule for it: whatever can articulate should. `DiggerTractor.cs` moves: front axle (swings on its pin, wheels with it), knuckles, hubs and tie rod (steer about a king pin at each end; split from the axle by shared corners), steering cylinder, drive shaft, engine, exhaust and hoses (shake), seat and driver (sprung), gear, range, brake and throttle levers, front and rear shackles (swing), hood with air cleaner and headlamps (lifts); `DiggerWheels.cs` the wheels, steering wheel and pedals. Fixed: body (radiator, fenders, rear axle), the two steps, the two rear lamps. The model has no separate fan, pulley, hitch arms or PTO shaft.
+
+Next for it: tune the physics and ride (it still has mostly the 4x4's collision and figures chosen by eye), including a tractor's tendency to rear over backwards onto the driver when pulling. Then field implements (`Roadmap/Drones.md`).
+
+Trap: a shell welded by position can still be separate parts that share no corners (the front axle's knuckles, hubs and tie rod); where even the corners are shared (the steering arms), cut by triangle position. Check the rule on every level of detail, which split differently.
+
+## The train in Area 7 (`bunker_00`)
+
+Read from the prefab files 2027-01-01; not looked at in game.
+
+- **Not a model.** It is built from ordinary shape blocks, so there are no parts to cut out. No asset in the game bundles has "train" or "subway" in its name.
+- **Body:** 17 blocks long (x 64-80), 5 wide (z 84-88), floor at y 5-6, windows at y 7, arched roof at y 8. Blue seats in two groups, control panels at both ends. It reads as two halves, but it is one continuous body; the same blocks appear nowhere else in the POI.
+- **Track:** one concrete beam (a monorail) on columns every 6 blocks, about 4 blocks above the tunnel floor, running the full 100-block width of the POI.
+- **No wheels and no door blocks** in the train itself (the one door block nearby, a trailer door, is on the platform side).
+- **To make it run:** our own entity that builds its look from these blocks and moves along the beam, with seats. Rails are on the subway-link goal, so this would be a first rail vehicle.
+
+## The user's list (2027-01-01)
+
+Order: **farm tractor, then school bus.** The army truck is done; the tractor is built and play-tested (`vehicleTbmTractor`, `tbm digger tractor`). Then, order not set:
+
+- Ambulance and service trucks.
+- Player 4x4, the entire thing, plow included.
+- Grocery cart, tilt truck, utility cart, hand truck, janitor cart: later they become loot containers for early-game travel on foot, and hold dirt and rock once buckets and truck beds can be filled.
+- Cement mixer.
+- Wild West wagon, if possible: the game has complete front and back wheel models (`wildWestWagonWheelFront/Back`), so one could be restored and articulated, maybe with a tow mod.
+- Semi: wanted drivable. The cab is sealed (nothing modelled inside), which does not stop driving it; only a view from inside would be missing.
