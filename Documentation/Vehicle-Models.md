@@ -66,8 +66,21 @@ Long bus only (`DiggerBus.cs`). Moves: the two door leaves, stop sign (given a s
   Power (145 kW at the wheels), the pull above 44 mph and the coasting drag are estimates. The game's per-step speed loss and its stay-upright push are switched off for the bus. Engine size and wheelbases: [Blue Bird spec sheet](https://d20zhcxsm1cs5t.cloudfront.net/uploads/documents/type-c-blue-bird-vision/Blue-Bird-BBCV-Diesel-Spec-Sheet.pdf) (ours is 7.64 m, longest Vision 7.11 m).
 - What a heavy vehicle on the borrowed 4x4 needed (found in play-testing 2027-01-01; remember for the other big ones): wheels of 200 kg, not its 45 kg, and `ConfigureVehicleSubsteps(5, 12, 12)`, or they spin back and forth and lock (rim speed seen between -28 and +45 m/s at 9 m/s); the body's drag of 0.05 zeroed (it held the bus to 22 mph); coasting drag on the body, not as wheel brake; the drag field `AirDragVelScale` is a field, so it cannot be patched as a property (a failed patch stops all the mod's later patches); spring sag needs no allowance.
 - The slow launch was the game's gear change: `VPEngine` calls `AddRelativeForce(0, 0.2, -2)` (velocity change) on each upshift above 4 m/s, three of them below 27 mph (found with a per-step trace after wrong guesses at a dip and the tyres). Skipped for all our machines.
-- Play-tested: on a flat 1000 m runway, two runs gave 16 mph in 5.1 s, 27 in 14.1-14.2 s, 42 in 35.3-35.4 s (real 5.1, 14.0, 33.4); braking 4.3 m/s2; reverse 4.5 m/s; rolls over and stays over until `tbm digger right`. Highest speed 52 mph with Shift, still gaining, when it left the ground and rolled (cause not known). 65 mph needs about 1.7 km by estimate and is not yet seen.
+- Play-tested: on a flat 1000 m runway, two runs gave 16 mph in 5.1 s, 27 in 14.1-14.2 s, 42 in 35.3-35.4 s (real 5.1, 14.0, 33.4); braking 4.3 m/s2; reverse 4.5 m/s; rolls over and stays over until `tbm digger right`. Highest speed 52 mph with Shift, still gaining, when it ran off the end of the runway into a gorge. 65 mph needs about 1.7 km by estimate and is not yet seen.
 - Ride height: on the 4x4's wheel positions the bus sat low; `Level` sets the wheel height, and the drawn wheels follow the wheel colliders. Measured in game: ground 0.097 m below the vehicle's origin, so the body rides about 0.1 m higher on its wheels than the model draws it (it subtracted a spring sag that doesn't happen; removed 2027-01-01, checked in the log: wheels on the ground within 5 cm).
+
+## Player 4x4 (`VTruck4x4P`), being built (2027-01-01)
+
+The user wants every single part broken out. Surveyed from the prefab:
+
+- **Underside** (197 shells): live axles front and rear, leaf springs and U-bolts, 4 two-part shocks, 4 radius arms, steering arms, tie rod, two steering rods, front drive shaft with U-joints, a short rear one, transfer case, tank, twin exhausts. The front shaft ends in a box on the chassis above the axle, not at the axle: that is how the model is made.
+- **Plow** (65 shells, mod): a V-plow. Two blades on a centre post, 4 two-stage rams, mount frame. Each wing can angle by itself.
+- **Supercharger** (84 shells, mod): engine, blower, belt, two pulleys, three intake butterflies on a rod.
+- **Already objects of their own:** both doors, hood, tailgate, steering wheel; **mods:** fuel cans, roof rack load, light bar.
+
+**Slice 1, built, not yet play-tested: the underside** (`Truck4x4Rig.cs`, `Truck4x4Shape.cs`). On a trial vehicle of its own, `vehicleTbm4x4` (creative menu, "4x4 (trial)"; the vanilla 4x4 is left alone, to compare), which also skips the gear-change shove. Axles and wheels ride and lean with the game's wheels, springs bend, shocks, radius arms and steering rods follow, knuckles and tie rod steer, drive shafts spin, exhaust shakes. Looks only. `tbm 4x4 flex` works the wheels, steering and body while parked. First look in game (user, 2027-01-01): both steering bars came apart at their joints (a bar between two knuckle arms must slide without stretching; fixed), and a flex of the axles alone "looks too weird without the wheels and body moving" (they now do; not yet looked at). The far levels of detail have fewer parts to move.
+
+Next slices: doors, hood, tailgate and the engine; then the plow.
 
 ## Driving fixes every converted vehicle needs (`DiggerRoad.cs`)
 

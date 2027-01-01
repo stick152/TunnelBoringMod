@@ -438,10 +438,11 @@ namespace TunnelBoringMod
         }
 
         /// <summary>A child of the mesh's object holding one part of it, shown at the same level of detail.</summary>
-        private Transform Part(MeshFilter filter, MeshRenderer renderer, LODGroup group, string name, Vector3 centre, Mesh mesh)
+        internal static Transform Part(MeshFilter filter, MeshRenderer renderer, LODGroup group, string name, Vector3 centre, Mesh mesh)
         {
             var part = new GameObject(name).transform;
             part.gameObject.layer = filter.gameObject.layer;
+            part.gameObject.tag = filter.gameObject.tag;   // the game repaints what is tagged
             part.SetParent(filter.transform, false);
             part.localPosition = centre;
             part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;

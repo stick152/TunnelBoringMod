@@ -381,6 +381,7 @@ namespace TunnelBoringMod
                     T("tbm digger cover on|off", "Trial: put the army truck's canvas cover on or take it off."),
                     T("tbm digger hood open|shut", "Trial: lift or shut the farm tractor's hood (backslash from the seat), or tilt the school bus's forward."),
                     T("tbm digger chain low|high|off", "Trial: chain the farm tractor to a stake behind it, by the drawbar or high behind the seat. Pulling from high up rolls it over backwards."),
+                    T("tbm 4x4 flex", "Trial: work the trial 4x4's wheels, axles, steering and body about, to look at it standing still. Again to stop."),
                     T("tbm digger right", "Trial: stand a rolled-over farm tractor or school bus back on its wheels."),
                     T("tbm digger forks <metres> [degrees] [apart]", "Trial: set the forks, mast and tines. In the seat: Down/Up lift, Left/Right tilt, [ ] move the tines; pad right stick, click it for tines."),
                     T("tbm digger pallet [block]", "Trial: put a loaded pallet ahead of the forklift. Drive the forks into one and raise them to pick it up; lower them to set it down."),

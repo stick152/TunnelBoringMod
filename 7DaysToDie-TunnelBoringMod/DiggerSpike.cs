@@ -1612,7 +1612,11 @@ namespace TunnelBoringMod
     [HarmonyPatch(typeof(EntityVehicle), "PostInit")]
     internal static class DiggerAppearPatch
     {
-        public static void Postfix(EntityVehicle __instance) => DiggerSpike.Appeared(__instance);
+        public static void Postfix(EntityVehicle __instance)
+        {
+            DiggerSpike.Appeared(__instance);
+            Truck4x4Rig.Appeared(__instance);
+        }
     }
 
     [HarmonyPatch(typeof(EntityVehicle), "OnEntityUnload")]
@@ -1634,6 +1638,7 @@ namespace TunnelBoringMod
                 case "vehicletbmarmytruck":
                 case "vehicletbmtractor":
                 case "vehicletbmschoolbus":
+                case "vehicletbm4x4":
                 case "vehicletbmbackhoe":
                 case "vehicletbmexcavator":
                 case "vehicletbmclawexcavator":

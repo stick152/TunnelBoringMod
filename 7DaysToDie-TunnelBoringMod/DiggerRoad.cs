@@ -58,7 +58,7 @@ namespace TunnelBoringMod
     internal static class DiggerShiftPatch
     {
         // the gear change is the only thing in the game that calls this
-        public static bool Prefix(EntityVehicle __instance) => DiggerSpike.Of(__instance) == null;
+        public static bool Prefix(EntityVehicle __instance) => DiggerSpike.Of(__instance) == null && !Truck4x4Rig.Is(__instance);
     }
 
     /// <summary>The game holds a vehicle from tipping past 70 degrees: not a tractor, and not a bus.</summary>
