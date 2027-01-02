@@ -180,6 +180,16 @@ Read from the prefab files 2027-01-01; not looked at in game.
 - **No wheels and no door blocks** in the train itself (the one door block nearby, a trailer door, is on the platform side).
 - **To make it run:** our own entity that builds its look from these blocks and moves along the beam, with seats. Rails are on the subway-link goal, so this would be a first rail vehicle.
 
+## The tower cranes
+
+Read from the prefab files 2027-01-02, after the user named the two places. The parts were not examined up close in game.
+
+- **Not models.** Tower, jib and cab are blocks. No model named crane, pulley, winch or boom in the entity bundles (other bundles not searched), so anything that looks like a pulley is probably a small block. The parts `part_crane_tip`, `part_crane_rear` and `part_container_mobile_crane` are blocks too.
+- **Doominium Tower (`skyscraper_04`):** truss jib at y40 from x14 to 44 at z24, mast at x34 z24 up to y46 or higher, glassed cab (x32-36, y37-41) with control panels, ladder and hatch. No rope or hoist models.
+- **Meridian Center (`remnant_skyscraper_04`), high crane:** mast at (56,27) to y48, `steelShapes:trussing` jib at y43 from x34 to 55, a `theaterSeat` at (55,41,26), hanging `modularRope` at (33,38-43,26).
+- **Meridian Center, low crane:** mast at (33,38) to y39, boom at y34 along z 19-37, a `theaterSeat` at (34,32,37). Another rope at (51,32-35,8), purpose unknown.
+- **Real hoist models** (`industrial.bundle`, the `decoHoist*` blocks): trolley with motor (`hoistTopMount`), hook block (`hoistHook`), chains, spreader frame, magnet.
+
 ## The user's list (2027-01-01)
 
 Order: **farm tractor, then school bus.** The army truck is done; the tractor is built and play-tested (`vehicleTbmTractor`, `tbm digger tractor`). Then, order not set:
