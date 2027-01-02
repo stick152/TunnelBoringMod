@@ -88,6 +88,79 @@ The user wants every single part broken out. Surveyed from the prefab:
 
 **Slice 3b, pushing: built and play-test passed 2027-01-01** ("This feels pretty good"; some left-over bits of snow make bumps, which the user finds not far off real plowing, so they are left) (`Truck4x4PlowWork.cs`). The user chose to strip the snow layer to dirt (the snow biome's ground is one layer of `terrSnow` blocks over dirt). Blade down and going forward, `terrSnow` under the edge turns to dirt at the same height (the layer is a whole cell of the ground), and snow standing over 0.15 m above the truck's own ground is shaved, up to 0.3 m a pass; the plow's own piles go back to the height they were laid on. Dirt work was built, then dropped by the user after play-testing ("causing us more problems than it's worth"): only `terrSnow` is touched; built ground and trader areas are left. The load leaves the trailing end as a windrow, or rides ahead of a straight blade (2.5 m3) until it is lifted or backed off. Put-down loads are spread over several columns, none built more than 0.4 m above the truck (the first play-test dumped a straight blade's 2.5 m3 on one square metre, which the truck then sat on). The game's ground is rigid and a windrow hit like rock (seen by the user), so a pile the plow laid is crushed flat just ahead of the truck that drives into it, with the cutting equation's drag; which columns were piled is remembered only until the game closes, and only a truck with the plow fitted crushes. The drag is the earthmoving equation already used for the diggers (`SoilForce.Cut`) plus the carried heap's friction. The 0.3 m of snow per square metre, the 2.5 m3 and the shave limits are chosen, not sourced.
 
+## The other player vehicles, every part (examined 2027-01-02)
+
+Bicycle (`VBikeMountainP`), minibike (`VBikeMiniP`), motorcycle (`VMotorcycleP`) and gyrocopter (`VGyrocopterP`); the helicopter and joke blimp are commented out in `entityclasses.xml` and were not looked at. Read offline from `vehicles.bundle`, most detailed level only; every shell was sorted into a named part (`pvparts.py` and the part maps `pv/<vehicle>/parts.png` in `%TEMP%\tbm_assets`, with one picture per mesh beside them). Part names are a reading of the shapes, with a few shells possibly in the wrong group. Nothing was checked in game, and the far levels of detail were not looked at.
+
+**What the game already moves** (`VPSteering`, `VPPedals`, `EntityVehicle.UpdateMotors` and its wheel update): forks and handlebars steer (bicycle 31 degrees, minibike and motorcycle 30), their wheels spin, the bicycle's crank turns and the pedals stay level, the gyro's rotor and propeller spin. None of the four has wheel travel (`tireSuspensionPercent` unset), and **the gyro's three wheels never spin** (no `tireTransform`) and its controls never move (`steerMaxAngle` 0).
+
+**Bicycle** (348 shells without the mods):
+
+| Part | Could do | Catch |
+|---|---|---|
+| Chain, one smooth loop | Run round with the crank | No links modelled, so it needs a moving texture to show |
+| Rear derailleur, cage and two jockey wheels | Jockey wheels spin, cage swings on a gear change | |
+| Chainring and crank arms; pedals; wheels and sprocket | Already move | |
+| Brake levers and shifters on the bar | Squeeze on braking | |
+| Front and rear brake calipers, straddle wires | Close on the rim | |
+| Cables (2) | Bend with the steering | A cable is one shell; its points would have to be bent |
+| Suspension fork: lower blades and collars separate | Travel | Tubes, crown and bellows are one shell, to be squashed or cut. No rear suspension modelled |
+| Kickstand | Down when parked, up when ridden | |
+| Saddle and post; mirror; rear rack; luggage, bottles, straps | Sway or shake | Decoration |
+
+**Minibike** (356 shells):
+
+| Part | Could do | Catch |
+|---|---|---|
+| Chain, links modelled | Run round | One shell: its points slid along the loop |
+| Engine: block, finned barrel, carburettor, pipes (130) | Tremble with revs | No flywheel or pull cord seen |
+| Exhaust (4) | Shake, smoke is already there | |
+| Fork: springs and lower legs separate | Travel | |
+| Rear shocks and springs (6) | Little | The rails from axle to front are one piece: no rear arm to swing |
+| Brake lever and cable (left bar) | Squeeze | |
+| Seat pad and rack, tail lamp and rear fender, footpegs, bottles, headlamp | Shake or sit still | |
+| Supercharger mod: a motor, battery, two pulleys and a belt | Pulleys spin | |
+
+**Motorcycle** (836 shells):
+
+| Part | Could do | Catch |
+|---|---|---|
+| **Radial engine, 8 cylinders, 16 separate pushrods** with forked ends (482) | Pushrods pump in firing order, engine shakes | The best thing in the four models |
+| Toothed drive belt and its two pulleys | Belt runs, pulleys turn | Belt is one shell |
+| Chain, links modelled | Run round | Same |
+| Springer fork: sliding legs, springs, yokes | Travel | Which shells slide is not worked out |
+| Rear shocks and springs (5) | Travel | Whether the rear arm is free of the frame is not checked |
+| Hand levers, grips, switches, mirror | Clutch and brake levers squeeze, throttle grip twists | |
+| Foot levers and pegs, kickstand | Shift and brake; stand folds | |
+| Front brake blocks; wheels (the rear has sprocket and disc) | Wheels already spin | |
+| Saddle, hide tank covers, racks, fenders, bird skull and feathers, headlamp | Feathers flutter; the rest sits | |
+| Supercharger mod: radiator, pump, pulley and cord | Pulley spins | |
+
+**Gyrocopter** (748 shells without the other mods):
+
+| Part | Could do | Catch |
+|---|---|---|
+| Control stick (10), one | Move with pitch and roll | |
+| Two long control rods up the mast | Follow the stick | |
+| Rotor and teeter head (39) | Tilt with the stick, teeter, flap; spin already happens | |
+| Rudder pedals, two pairs, with their cylinders (22) | Push with yaw | |
+| Tail fin and stabilisers | Rudder swings with yaw | The fin is one piece with no hinged rudder: the whole fin turns, or it is cut |
+| Two main wheels (own objects), nose wheel and its leg and strut | Spin on the ground; nose wheel steers | Nose wheel is part of the body mesh, to be cut out |
+| Flat engine, intake, pipes, radiator can (306) | Tremble; propeller already spins | |
+| Flexible line from engine to rotor head | Spin-up before take-off | Taken to be the pre-rotator drive: a guess |
+| Instrument panel, 6 or so gauges (8) | Needles for speed, height, fuel, rotor speed | Needles not modelled: we would add them |
+| Seats, nose cowl, packs and bottles, headlamp, keel and struts | Sit still | No suspension modelled |
+
+## Motorcycle, as built (`vehicleTbmMotorcycle`, 2027-01-02, slices 1 and 2 play-test passed)
+
+Separate trial vehicle beside the vanilla one (`MotoRig.cs`; piece table `MotoShape.cs` made by `mcemit.py` in `%TEMP%\tbm_assets`; arithmetic `MotoMath.cs`, unit-tested). "Go all out" (user). Built in slices:
+
+1. **Running gear (play-test passed):** the 16 valve assemblies (10 shells each: tappet, forked rod, pins, rocker eye) slide 12 mm on their own axes in firing order, the tappet's neck telescoping; engine trembles, with its ring on the left, the exhaust mod (fading to still where it rests on the frame) and the supercharger mod (shown by the trial bike; pulley turns, belt teeth run in the texture); frame tubes, footpeg mounts and bolts stay still; chain to the rear wheel goes with the wheel, chain to the crank and the gearbox sprocket with the engine. `tbm moto run` runs parked bikes; `tbm moto spin idle full` (6 and 14).
+2. **Suspension (play-test passed):** rear arm on the pivot bolts at the foot of its tubes, carrying fender, rack, tail lamps, brake, wheel, and the seat and storage mods; long shock follows; the two folded passenger pegs ride on the arm; the chain swings about the gearbox sprocket. Springer fork: fender, brake and rockers slide, the four tubes are parted inside their sleeves (at -0.42 up the fork) and the lower halves slide rigidly; the sleeves stay (squashing them was rejected in play-test). Travel front -7 to +2 cm (the bridge stops under the sleeves), rear -6 to +1 cm (the fender is modelled right under the saddle). `tbm moto lift` (holds every empty motorcycle within 20 m upright in the air, suspension hanging) and `tbm moto shake` (`MotoShaker.cs`). Driven movement, not springs: the game gives a motorcycle no wheel travel. Nothing moves the suspension on the road yet.
+3. **Controls and the rest (to do):** clutch and brake levers, throttle grip, foot levers, feathers.
+
+Also corrected from the table above: the right-hand "toothed belt" is a second linked chain. **Kickstand left as it is:** it is modelled tight under the frame and no swing lifts the foot more than about 2 cm without passing through something.
+
 ## Driving fixes every converted vehicle needs (`DiggerRoad.cs`)
 
 - Applied to every machine we wear: the gear-change shove (`VPEngine`, 2 m/s backward and a hop on each upshift above 4 m/s) is skipped.
@@ -114,4 +187,5 @@ Order: **farm tractor, then school bus.** The army truck is done; the tractor is
 - Grocery cart, tilt truck, utility cart, hand truck, janitor cart: later they become loot containers for early-game travel on foot, and hold dirt and rock once buckets and truck beds can be filled.
 - Cement mixer.
 - Wild West wagon, if possible: the game has complete front and back wheel models (`wildWestWagonWheelFront/Back`), so one could be restored and articulated, maybe with a tow mod.
+- Bicycle, minibike, motorcycle and gyrocopter: examined part by part 2027-01-02 (above). Motorcycle first, "go all out": slices 1 and 2 done (above).
 - Semi: wanted drivable. The cab is sealed (nothing modelled inside), which does not stop driving it; only a view from inside would be missing.

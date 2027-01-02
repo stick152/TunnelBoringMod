@@ -1616,6 +1616,7 @@ namespace TunnelBoringMod
         {
             DiggerSpike.Appeared(__instance);
             Truck4x4Rig.Appeared(__instance);
+            MotoRig.Appeared(__instance);
         }
     }
 
@@ -1643,6 +1644,8 @@ namespace TunnelBoringMod
                 case "vehicletbmexcavator":
                 case "vehicletbmclawexcavator":
                     return !Vehicle.PropertyMap.TryGetValue("vehicletruck4x4", out __instance.Properties);
+                case "vehicletbmmotorcycle":
+                    return !Vehicle.PropertyMap.TryGetValue("vehiclemotorcycle", out __instance.Properties);
                 default:
                     return true;
             }

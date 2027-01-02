@@ -119,6 +119,8 @@ vehicleTbmTractorPlaceable,items,Item,,,Farm Tractor (trial)
 vehicleTbmSchoolBusPlaceable,items,Item,,,School Bus (trial)
 vehicleTbm4x4Placeable,items,Item,,,4x4 (trial)
 vehicleTbm4x4,vehicles,Vehicle,,,4x4 Trial
+vehicleTbmMotorcyclePlaceable,items,Item,,,Motorcycle (trial)
+vehicleTbmMotorcycle,vehicles,Vehicle,,,Motorcycle Trial
 vehicleTbmFarmTruck,vehicles,Vehicle,,,Farm Truck
 vehicleTbmArmyTruck,vehicles,Vehicle,,,Army Truck
 vehicleTbmTractor,vehicles,Vehicle,,,Farm Tractor

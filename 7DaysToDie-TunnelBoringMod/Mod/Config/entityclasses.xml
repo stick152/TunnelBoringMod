@@ -254,6 +254,27 @@
 			<property name="MapIcon" value="ui_game_symbol_4x4"/>
 			<property name="NavObject" value="4x4"/>
 		</entity_class>
+		<entity_class name="vehicleTbmMotorcycle">
+			<property name="Class" value="EntityMotorcycle"/>
+			<property name="Tags" value="vehicle,usesGas,bikerSetBonus"/>
+			<property name="Prefab" value="@:Entities/Vehicles/VMotorcycle/VMotorcycleP.prefab"/>
+			<property name="ModelType" value="Standard"/>
+			<property name="SurfaceCategory" value="metal"/>
+			<property name="IgnoreTrigger" value="true"/>
+			<property name="LootList" value="vehicleMotorcycle"/>
+			<property name="IsEnemyEntity" value="false"/>
+			<property class="Explosion">
+				<property name="ParticleIndex" value="27"/>
+				<property name="RadiusBlocks" value="4"/>
+				<property name="RadiusEntities" value="4"/>
+				<property name="BlockDamage" value="50"/>
+				<property name="EntityDamage" value="50"/>
+			</property>
+			<property name="RotateToGround" value="true"/>
+			<property name="Faction" value="none"/>
+			<property name="MapIcon" value="ui_game_symbol_motorcycle"/>
+			<property name="NavObject" value="motorcycle"/>
+		</entity_class>
 		<entity_class name="vehicleTbmBackhoe">
 			<property name="Class" value="EntityVJeep"/>
 			<property name="Tags" value="vehicle,usesGas"/>
