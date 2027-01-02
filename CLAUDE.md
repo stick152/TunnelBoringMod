@@ -5,6 +5,7 @@ Remote: https://github.com/stick152/TunnelBoringMod (private), branch `main`. Co
 
 ## Read these first
 - `Documentation/Roadmap.md`: index (phase table, open questions, decisions) plus the area files in `Documentation/Roadmap/` (Carrier, ShaftDigger, Laptop, Helmet, Drones, Route-Survey, Tunnel-Lining-Rails, Misc): what is built, what is next, the backlog (very long lines; each entry is one `- [ ]`/`- [~]`/`- [x]` bullet with its reasoning). Update the area file whenever a slice finishes or a request comes in.
+- `Documentation/Vehicle-Workflow.md`: **read before any work on a vehicle's model** (moving parts, trial vehicles, shaker rigs): the user's standards, the mesh tools in `Scripts/vehicle/`, the steps and the traps. Findings per vehicle are in `Documentation/Vehicle-Models.md`.
 - `Documentation/Design.md`: engine findings from the game code, design drafts, "Dev workflow", "UI arrangement (sketch)".
 - `Documentation/Modules.md`: the machine family and add-on modules.
 - `Documentation/Console.md`: every console command and script. It is written from `ConsoleHelp.cs` (also what `tbm help` prints): list a new sub-command there, then regenerate (the header of the file says how; the unit tests fail until you do).

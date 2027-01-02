@@ -13,3 +13,4 @@ obj/
 # Rider/IDE settings are personal
 .idea/
 dist/
+__pycache__/

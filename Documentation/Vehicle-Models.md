@@ -1,5 +1,7 @@
 # Vanilla vehicle models: what can be articulated
 
+To work on one, read [Vehicle-Workflow.md](Vehicle-Workflow.md) first (tools in `Scripts/vehicle/`).
+
 Surveyed 2027-01-01 (V3.4) from the asset bundles in `Data\Addressables\Standalone\automatic_assets_entities` (mostly `vehicles.bundle`), read offline without running the game. Each mesh's most detailed level was split into its separate shells (vertices welded at 1 mm) and drawn with one colour per shell. Burnt, abandoned, crumpled and crushed wrecks were skipped. To redo it: `python -I Scripts/dump-models.py <bundle> <outdir> [name ...]` (needs `pip install UnityPy numpy pillow`).
 
 "Separate" below means its own shell, so it can be cut out and moved, as `DiggerWheels` and `DiggerTruck` already do. Judged from pictures of the geometry only: textures, seat fit, hinge positions and in-game looks are **not checked**. A door painted on a one-piece body is not counted, though it could still be cut along a line, with nothing modelled behind it.
@@ -90,7 +92,7 @@ The user wants every single part broken out. Surveyed from the prefab:
 
 ## The other player vehicles, every part (examined 2027-01-02)
 
-Bicycle (`VBikeMountainP`), minibike (`VBikeMiniP`), motorcycle (`VMotorcycleP`) and gyrocopter (`VGyrocopterP`); the helicopter and joke blimp are commented out in `entityclasses.xml` and were not looked at. Read offline from `vehicles.bundle`, most detailed level only; every shell was sorted into a named part (`pvparts.py` and the part maps `pv/<vehicle>/parts.png` in `%TEMP%\tbm_assets`, with one picture per mesh beside them). Part names are a reading of the shapes, with a few shells possibly in the wrong group. Nothing was checked in game, and the far levels of detail were not looked at.
+Bicycle (`VBikeMountainP`), minibike (`VBikeMiniP`), motorcycle (`VMotorcycleP`) and gyrocopter (`VGyrocopterP`); the helicopter and joke blimp are commented out in `entityclasses.xml` and were not looked at. Read offline from `vehicles.bundle`, most detailed level only; every shell was sorted into a named part (`Scripts/vehicle/part_map.py`, which draws `<prefab>/parts.png` in `%TEMP%\tbm_assets`). Part names are a reading of the shapes, with a few shells possibly in the wrong group. Nothing was checked in game, and the far levels of detail were not looked at.
 
 **What the game already moves** (`VPSteering`, `VPPedals`, `EntityVehicle.UpdateMotors` and its wheel update): forks and handlebars steer (bicycle 31 degrees, minibike and motorcycle 30), their wheels spin, the bicycle's crank turns and the pedals stay level, the gyro's rotor and propeller spin. None of the four has wheel travel (`tireSuspensionPercent` unset), and **the gyro's three wheels never spin** (no `tireTransform`) and its controls never move (`steerMaxAngle` 0).
 
@@ -153,7 +155,7 @@ Bicycle (`VBikeMountainP`), minibike (`VBikeMiniP`), motorcycle (`VMotorcycleP`)
 
 ## Motorcycle, as built (`vehicleTbmMotorcycle`, 2027-01-02, slices 1 and 2 play-test passed)
 
-Separate trial vehicle beside the vanilla one (`MotoRig.cs`; piece table `MotoShape.cs` made by `mcemit.py` in `%TEMP%\tbm_assets`; arithmetic `MotoMath.cs`, unit-tested). "Go all out" (user). Built in slices:
+Separate trial vehicle beside the vanilla one (`MotoRig.cs`; piece table `MotoShape.cs` made by `Scripts/vehicle/motorcycle/shape_emit.py`; arithmetic `MotoMath.cs`, unit-tested). "Go all out" (user). Built in slices:
 
 1. **Running gear (play-test passed):** the 16 valve assemblies (10 shells each: tappet, forked rod, pins, rocker eye) slide 12 mm on their own axes in firing order, the tappet's neck telescoping; engine trembles, with its ring on the left, the exhaust mod (fading to still where it rests on the frame) and the supercharger mod (shown by the trial bike; pulley turns, belt teeth run in the texture); frame tubes, footpeg mounts and bolts stay still; chain to the rear wheel goes with the wheel, chain to the crank and the gearbox sprocket with the engine. `tbm moto run` runs parked bikes; `tbm moto spin idle full` (6 and 14).
 2. **Suspension (play-test passed):** rear arm on the pivot bolts at the foot of its tubes, carrying fender, rack, tail lamps, brake, wheel, and the seat and storage mods; long shock follows; the two folded passenger pegs ride on the arm; the chain swings about the gearbox sprocket. Springer fork: fender, brake and rockers slide, the four tubes are parted inside their sleeves (at -0.42 up the fork) and the lower halves slide rigidly; the sleeves stay (squashing them was rejected in play-test). Travel front -7 to +2 cm (the bridge stops under the sleeves), rear -6 to +1 cm (the fender is modelled right under the saddle). `tbm moto lift` (holds every empty motorcycle within 20 m upright in the air, suspension hanging) and `tbm moto shake` (`MotoShaker.cs`). Driven movement, not springs: the game gives a motorcycle no wheel travel. Nothing moves the suspension on the road yet.

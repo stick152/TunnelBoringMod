@@ -203,4 +203,5 @@ def main(bundle, out, wanted):
         print(f"{name}: {len(t)} tris, {len(pieces)} shells ({big} with 50+), size {size}, used {[m[0] for m in lod0][:6]}", flush=True)
 
 
-main(sys.argv[1], sys.argv[2], sys.argv[3:])
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3:])
