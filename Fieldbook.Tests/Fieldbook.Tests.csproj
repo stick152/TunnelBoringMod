@@ -17,6 +17,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\BusStability.cs" Link="BusStability.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\AxleShake.cs" Link="AxleShake.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\Truck4x4Engine.cs" Link="Truck4x4Engine.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\Truck4x4PlowShape.cs" Link="Truck4x4PlowShape.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\LoaderLinkage.cs" Link="LoaderLinkage.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RearLinkage.cs" Link="RearLinkage.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\RearControls.cs" Link="RearControls.cs" />

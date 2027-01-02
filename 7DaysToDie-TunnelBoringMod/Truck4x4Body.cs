@@ -6,7 +6,7 @@ using Piece = TunnelBoringMod.Truck4x4Engine.Piece;
 namespace TunnelBoringMod
 {
     /// <summary>
-    /// The top half of the trial 4x4: doors, hood and tailgate that open, and the supercharger's pulleys and throttle plates working. A door also swings
+    /// The top half of the trial 4x4: doors, hood and tailgate that open, and the supercharger's pulleys and throttle plates working. The plow is <see cref="Truck4x4Plow"/>. A door also swings
     /// open as someone gets in or out on its side. Under the hood sits the game's loose car engine. Looks only.
     /// </summary>
     internal class Truck4x4Body : MonoBehaviour
@@ -31,6 +31,7 @@ namespace TunnelBoringMod
         private static readonly Vector3 EngineAt = new Vector3(-0.002f, 1.351f, 1.146f);
 
         internal bool DoorsOpen, HoodIsOpen, GateIsOpen;
+        internal Truck4x4Plow Plow;
         private Transform engine;
         private float quake;
 
@@ -50,6 +51,7 @@ namespace TunnelBoringMod
             body.driven = vehicle;
             body.gate = model.Find("TailGate");
             var group = model.GetComponent<LODGroup>();
+            var bodies = new List<MeshFilter>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = filter.sharedMesh;
@@ -63,6 +65,18 @@ namespace TunnelBoringMod
                     body.hood.Add(filter.transform);
                 }
                 else if (mesh.name.StartsWith("4X4superChargher")) body.Cut(filter, group);
+                else if (mesh.name.StartsWith("4X4body")) bodies.Add(filter);
+                else if (mesh.name.StartsWith("4X4plow"))
+                {
+                    if (body.Plow == null) body.Plow = model.gameObject.AddComponent<Truck4x4Plow>();
+                    body.Plow.Cut(filter, group);
+                }
+            }
+
+            if (body.Plow != null)
+            {
+                body.Plow.Drive(vehicle);
+                foreach (var filter in bodies) body.Plow.CutBumper(filter, group);
             }
 
             body.PutEngine(group, model);

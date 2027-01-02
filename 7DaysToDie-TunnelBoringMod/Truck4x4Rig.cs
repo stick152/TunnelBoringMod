@@ -128,6 +128,13 @@ namespace TunnelBoringMod
                 return $"4x4: blower pulley {Truck4x4Body.IdleTurns} turns a second idling, {Truck4x4Body.FullTurns} flat out.";
             }
 
+            if (sub == "plow")
+            {
+                var body = Nearest();
+                if (body == null) return "4x4: no trial 4x4 within 20 m.";
+                return body.Plow == null ? "4x4: no plow model found." : body.Plow.Work(p.Count > 2 ? p[2].ToLowerInvariant() : "");
+            }
+
             if (sub == "doors" || sub == "hood" || sub == "tailgate")
             {
                 var word = p.Count > 2 ? p[2].ToLowerInvariant() : "";
@@ -142,7 +149,7 @@ namespace TunnelBoringMod
             return Flex ? "4x4: flexing. Run it again to stop." : "4x4: still.";
         }
 
-        private const string Usage = "tbm 4x4 doors|hood|tailgate [open|shut], spin [idle full], or flex|push|shake [strength]";
+        private const string Usage = "tbm 4x4 plow <pose>, doors|hood|tailgate [open|shut], spin [idle full], or flex|push|shake [strength]";
 
         private static Truck4x4Body Nearest()
         {
