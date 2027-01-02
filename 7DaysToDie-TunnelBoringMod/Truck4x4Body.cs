@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Piece = TunnelBoringMod.Truck4x4Engine.Piece;
+using Act = TunnelBoringMod.ShakeMath.Act;
 
 namespace TunnelBoringMod
 {
@@ -37,7 +38,7 @@ namespace TunnelBoringMod
 
         private EntityVehicle driven;
         private Transform gate;
-        private bool gateMoving;
+        private bool gateMoving, gateDown;
         private readonly List<Transform> leftDoor = new List<Transform>(), rightDoor = new List<Transform>(), hood = new List<Transform>();
         private readonly List<Transform> blowerHood = new List<Transform>(), plates = new List<Transform>(), blower = new List<Transform>(), crank = new List<Transform>();
         private readonly List<Mesh> made = new List<Mesh>();
@@ -250,6 +251,7 @@ namespace TunnelBoringMod
         {
             if (driven == null) return;
             var dt = Time.deltaTime;
+            var rig = VehicleShaker.Of(driven);
 
             for (var seat = 0; seat < 2; seat++)
             {
@@ -258,18 +260,19 @@ namespace TunnelBoringMod
                 sat[seat] = now;
                 doorFor[seat] -= dt;
                 var was = doorAt[seat];
-                doorAt[seat] = Mathf.MoveTowards(was, DoorsOpen || doorFor[seat] > 0f ? DoorOpen : 0f, DoorSpeed * dt);
+                doorAt[seat] = Mathf.MoveTowards(was, DoorsOpen || doorFor[seat] > 0f || rig?.Open(Act.Doors) == true ? DoorOpen : 0f, DoorSpeed * dt);
                 // the driver sits on the left; a left door opens by turning one way about its hinge, a right one the other
                 if (doorAt[seat] != was) Swing(seat == 0 ? leftDoor : rightDoor, seat == 0 ? DoorHingeL : DoorHingeR, Vector3.up, seat == 0 ? doorAt[seat] : -doorAt[seat]);
             }
 
+            var hoodUp = HoodIsOpen || rig?.Open(Act.Hood) == true;
             var hoodWas = hoodAt;
-            hoodAt = Mathf.MoveTowards(hoodAt, HoodIsOpen ? HoodOpen : 0f, HoodSpeed * dt);
+            hoodAt = Mathf.MoveTowards(hoodAt, hoodUp ? HoodOpen : 0f, HoodSpeed * dt);
             if (hoodAt != hoodWas) Swing(hood, HoodHinge, Vector3.right, -hoodAt);
 
             // round the blower no hinge would do: it is lifted straight up and set aside
             var liftWas = liftAt;
-            liftAt = Mathf.MoveTowards(liftAt, HoodIsOpen ? 1f : 0f, dt / HoodOffFor);
+            liftAt = Mathf.MoveTowards(liftAt, hoodUp ? 1f : 0f, dt / HoodOffFor);
             if (liftAt != liftWas)
             {
                 foreach (var part in blowerHood)
@@ -279,9 +282,12 @@ namespace TunnelBoringMod
                 }
             }
 
+            var down = GateIsOpen || rig?.Open(Act.Tailgate) == true;
+            gateMoving |= down != gateDown;
+            gateDown = down;
             if (gateMoving && gate != null)
             {
-                var to = Quaternion.Euler(GateIsOpen ? -GateOpen : 0f, 0f, 0f);
+                var to = Quaternion.Euler(down ? -GateOpen : 0f, 0f, 0f);
                 gate.localRotation = Quaternion.RotateTowards(gate.localRotation, to, GateSpeed * dt);
                 gateMoving = Quaternion.Angle(gate.localRotation, to) > 0.01f;
             }
@@ -291,9 +297,10 @@ namespace TunnelBoringMod
 
         private void Engine(float dt)
         {
-            var running = driven.HasDriver && driven.IsEngineRunning;
+            var rig = VehicleShaker.Of(driven);
+            var running = rig != null || driven.HasDriver && driven.IsEngineRunning;
             var input = driven.movementInput;
-            var pedal = running && input != null ? Mathf.Clamp01(Mathf.Abs(input.moveForward)) : 0f;
+            var pedal = rig != null ? rig.Throttle : running && input != null ? Mathf.Clamp01(Mathf.Abs(input.moveForward)) : 0f;
 
             var was = plate;
             plate = Mathf.MoveTowards(plate, Mathf.Lerp(ShutPlate, OpenPlate, pedal), 400f * dt);

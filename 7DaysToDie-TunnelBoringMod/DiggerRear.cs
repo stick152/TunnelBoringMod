@@ -222,6 +222,56 @@ namespace TunnelBoringMod
             return "Rear arm set.";
         }
 
+        /// <summary>The height in the world of the bucket's lowest point, placed so and swung so: as Show places it.</summary>
+        private float Lowest(RearLinkage.Place place, double swung)
+        {
+            var post = new Vector3(0f, 0f, (float)RearLinkage.PostAt);
+            var yaw = Quaternion.AngleAxis(-(float)swung, Vector3.up);
+            var turn = Quaternion.AngleAxis(-(float)place.Turn, Vector3.right);
+            var pin = new Vector3(0f, (float)place.Pin.Y, (float)place.Pin.Z);
+            var to = new Vector3(0f, (float)place.At.Y, (float)place.At.Z);
+            var low = float.MaxValue;
+            foreach (var v in bucketRest) low = Mathf.Min(low, vehicle.TransformPoint(post + yaw * (to + turn * (v - pin) - post)).y);
+            return low + global::Origin.position.y;
+        }
+
+        // the arm and stabilisers as they were before the shaker took them
+        private (double swing, double boom, double stick, double bucket, bool left, bool right)? before;
+
+        /// <summary>The shaker works each joint through its whole reach in turn, the levers to match, and lowers the stabilisers.</summary>
+        private void Shaken(VehicleShaker rig)
+        {
+            if (before == null) before = (swing, boom, stick, bucket, leftDown, rightDown);
+            var was = before.Value;
+            var toBoom = rig.Sweep(ShakeMath.Act.Boom, was.boom, RearLinkage.BoomHigh, RearLinkage.BoomLow);
+            var toStick = rig.Sweep(ShakeMath.Act.Stick, was.stick, RearLinkage.StickOut, RearLinkage.StickIn);
+            var toBucket = rig.Sweep(ShakeMath.Act.Bucket, was.bucket, RearLinkage.BucketShort, RearLinkage.BucketLong);
+            var toSwing = rig.Sweep(ShakeMath.Act.Swing, was.swing, -RearLinkage.SwingMost, RearLinkage.SwingMost);
+            // nothing goes into the ground: a move that would is not made (one back up is)
+            if (RearLinkage.TryPose(toBoom, toStick, toBucket, out var next) && RearLinkage.TryPose(boom, stick, bucket, out var now))
+            {
+                var low = Lowest(next.Bucket, toSwing);
+                if (low >= rig.Ground || low >= Lowest(now.Bucket, swing)) (swing, boom, stick, bucket) = (toSwing, toBoom, toStick, toBucket);
+            }
+            leftDown = was.left || rig.Open(ShakeMath.Act.Extras);
+            rightDown = was.right || rig.Open(ShakeMath.Act.Extras);
+            wanted[1] = rig.Lever(ShakeMath.Act.Swing);
+            var boomLever = rig.Lever(ShakeMath.Act.Boom);
+            var stickLever = -rig.Lever(ShakeMath.Act.Stick);   // out is the sweep's low end
+            wanted[2] = RearControls.Iso ? stickLever : boomLever;
+            wanted[3] = RearControls.Iso ? boomLever : stickLever;
+            wanted[4] = rig.Lever(ShakeMath.Act.Bucket);
+        }
+
+        private void PutBack()
+        {
+            var was = before.Value;
+            before = null;
+            if (RearLinkage.TryPose(was.boom, was.stick, was.bucket, out _)) (swing, boom, stick, bucket) = (was.swing, was.boom, was.stick, was.bucket);
+            (leftDown, rightDown) = (was.left, was.right);
+            shown = false;
+        }
+
         private void LateUpdate()
         {
             var keys = Keys(out var player);
@@ -247,6 +297,10 @@ namespace TunnelBoringMod
             if (leftLeg != (leftDown ? down : 0) && !leftStuck) wanted[0] = leftDown ? 1f : -1f;
             if (rightLeg != (rightDown ? down : 0) && !rightStuck) wanted[5] = rightDown ? 1f : -1f;
 
+            var rig = driven != null && !aboard ? VehicleShaker.Of(driven) : null;
+            if (rig != null) Shaken(rig);
+            else if (before != null) PutBack();
+
             Reach();
 
             var t = Time.deltaTime;
@@ -270,8 +324,9 @@ namespace TunnelBoringMod
 
             // swing: toward the operator's left, the vehicle's right
             RearControls.Work(RearControls.Iso, tips[1], tips[2], tips[3], tips[4], out var swingLeft, out var boomDown, out var stickOut, out var curl);
-            Dig(t, swingLeft, boomDown, stickOut, curl);
-            if (body == null) return;
+            if (rig == null) Dig(t, swingLeft, boomDown, stickOut, curl);
+            else Show();
+            if (body == null || rig != null) return;
             FrontDig(body, aboard);
             leftPad?.Probe(body.transform);
             rightPad?.Probe(body.transform);

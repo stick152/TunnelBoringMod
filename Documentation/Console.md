@@ -359,11 +359,15 @@ These change the world or internal settings. Use them on a test save.
 | `tbm 4x4 doors\|hood\|tailgate [open\|shut]` | [test] Trial: open or shut the doors, hood or tailgate of the nearest trial 4x4 within 20 m; without a word, the other way from now. With a supercharger fitted the hood is lifted off, as no hinge clears the blower. |
 | `tbm 4x4 plow up\|down\|carry\|straight\|v\|left\|right` | [test] Trial: lift or angle the V-plow of the nearest trial 4x4 (needs the plow mod, which takes the push bumper off). down: edge on the ground; up: 21 to 25 cm off; carry: as it comes. left and right throw to that side. Down and driving forward it strips snow to dirt and shaves proud snow; straight carries the load until lifted or backed off. |
 | `tbm 4x4 spin [idle full]` | [test] Trial, for tuning: how fast the supercharger's pulley turns, in turns a second, idling and flat out (10 and 25). Not saved. |
-| `tbm 4x4 shake [strength]` | [test] Shaker rig for every empty 4x4 within 20 m, vanilla and trial together: lifted by the chassis so the wheels hang, then unseen pads take the wheels from full droop to full compression and back while the front wheels turn and all four spin forwards and back. Strength is the share of the travel, up to 1. Again to set them down. |
+| `tbm shake [strength]` | [test] Shaker rig for every empty vehicle within 40 m: the player's, the game's and our trial ones side by side, and the machines we made drivable. Lifted so the wheels hang (excavators stay down), they work everything they can move, the body's things all at once. Strength is the share of the suspension travel. Again to set them down. |
+| `tbm shake lift` | [test] Only hold them up, wheels hanging. |
+| `tbm shake suspension\|lights\|doors\|stopsigns\|hood\|tailgate\|windows\|wipers\|plow` | [test] Repeat that one thing. |
+| `tbm shake swing\|boom\|stick\|bucket\|extras` | [test] Repeat one joint of the arms, loader and forks; extras is the claw, tines and stabilisers. |
+| `tbm 4x4 shake [strength]` | [test] tbm shake for the 4x4s only. |
 | `tbm 4x4 push [strength]` | [test] Trial: hold the trial 4x4's body still and push up under its tyres, one and several at a time, letting the axles answer on their springs. Again to stop. |
 | `tbm 4x4 flex` | [test] Trial: work the trial 4x4's wheels, axles, steering and body about, to look at it standing still. Again to stop. |
-| `tbm moto lift` | [test] Lifts every empty motorcycle within 20 m, vanilla and trial, and holds it upright so its wheels hang; the trial one's suspension drops. Again to set them down. |
-| `tbm moto shake` | [test] As tbm moto lift, then works the trial motorcycle's suspension through its travel, steers the forks and drives them in the air: engine idling, then throttle and the back wheel turning. Again to set them down. |
+| `tbm moto lift` | [test] tbm shake lift for the motorcycles only: held upright, the trial one's suspension hanging. |
+| `tbm moto shake` | [test] tbm shake for the motorcycles only. |
 | `tbm moto run` | [test] Trial: idle the engines of parked trial motorcycles (pushrods and front chain; the back chain moves only with its wheel), to look at them. Again to stop. |
 | `tbm moto spin [idle full]` | [test] Trial, for tuning: how fast the trial motorcycle's crank turns as seen, in turns a second, idling and flat out (6 and 14). Not saved. |
 | `tbm digger undo` | Put back what the machines last dug or broke (one stint; run again for the one before). Blocks only: not drops or container contents. |

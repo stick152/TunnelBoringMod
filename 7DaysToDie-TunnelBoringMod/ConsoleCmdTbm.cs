@@ -305,6 +305,7 @@ namespace TunnelBoringMod
                 case "digger": Say(_params.Count > 1 && _params[1].EqualsCaseInsensitive("undo") ? MachineUndo.Undo() : DiggerSpike.Command(_params)); return;
                 case "4x4": Say(Truck4x4Rig.Command(_params)); return;
                 case "moto": Say(MotoRig.Command(_params)); return;
+                case "shake": Say(VehicleShaker.Command(_params, 1)); return;
                 case "chair": Say(ChairSpike.Command(_params)); return;
                 case "fleetspike": Say(FleetSpike.Command(_params)); return;
                 case "heat":

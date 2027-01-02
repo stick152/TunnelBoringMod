@@ -101,7 +101,7 @@ namespace TunnelBoringMod
             {
                 Flex = false;
                 Push = 0f;
-                return Truck4x4Shaker.Command(p);
+                return VehicleShaker.Command(p, 2, "4x4");
             }
 
             if (sub == "push")
@@ -353,7 +353,7 @@ namespace TunnelBoringMod
             last = driven.transform.position;
             var forward = Vector3.Dot(moved, driven.transform.forward);
             if (Mathf.Abs(forward) > 3f) forward = 0f;   // a teleport or the floating origin moving
-            var rolled = forward / WheelRadius * Mathf.Rad2Deg + Truck4x4Shaker.SpinOf(driven) * Time.deltaTime;
+            var rolled = forward / WheelRadius * Mathf.Rad2Deg + (VehicleShaker.Of(driven)?.Spin ?? 0f) * Time.deltaTime;
             shaft = Mathf.Repeat(shaft + rolled * ShaftRatio, 360f);
 
             var steer = driven.wheelDir;
@@ -369,7 +369,7 @@ namespace TunnelBoringMod
 
             Report();
 
-            var running = driven.HasDriver;
+            var running = driven.HasDriver || VehicleShaker.Of(driven) != null;
             shake += Time.deltaTime * 80f;
             var quake = running ? (Vector3.right * Mathf.Sin(shake) + Vector3.up * Mathf.Sin(shake * 1.37f + 1f)) * 0.0025f : Vector3.zero;
 

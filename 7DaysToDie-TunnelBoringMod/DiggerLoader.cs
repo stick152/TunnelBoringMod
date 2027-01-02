@@ -284,6 +284,8 @@ namespace TunnelBoringMod
             return ui != null && !ui.windowManager.IsInputActive() && !ui.windowManager.IsModalWindowOpen();
         }
 
+        private (double lift, double tilt)? before;   // as it was before the shaker took it
+
         private void LateUpdate()
         {
             var wanted = Vector2.zero;
@@ -308,6 +310,20 @@ namespace TunnelBoringMod
                 if (Input.GetKey(KeyCode.UpArrow)) wanted.y += 1f;
                 if (Input.GetKey(KeyCode.DownArrow)) wanted.y -= 1f;
                 wanted = new Vector2(Mathf.Clamp(wanted.x, -1f, 1f), Mathf.Clamp(wanted.y, -1f, 1f));
+            }
+
+            // on the shaker the joystick itself is worked: the arms up and down, then the bucket curled and dumped
+            var rig = vehicle != null ? VehicleShaker.Of(vehicle.GetComponentInParent<EntityVehicle>()) : null;
+            if (rig != null)
+            {
+                if (before == null) before = (lift, tilt);
+                wanted = new Vector2(rig.Lever(ShakeMath.Act.Stick), -rig.Lever(ShakeMath.Act.Boom));
+            }
+            else if (before != null)
+            {
+                (lift, tilt) = before.Value;
+                before = null;
+                shownLift = double.NaN;
             }
 
             if (wanted != Vector2.zero) held = Time.time;

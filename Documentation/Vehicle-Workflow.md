@@ -6,7 +6,7 @@ How to take a vanilla vehicle and make its parts move. Read this, then the vehic
 
 - **If it _can_ articulate, it _should_ articulate.** Drive shaft and all. "Go all out."
 - A converted vehicle is a **separate trial vehicle** beside the vanilla one (creative menu, "... (trial)"), so the two can be compared. The vanilla one is not changed.
-- A **shaker rig** that takes the trial and vanilla vehicle side by side: lift, let the suspension hang, then work it through its travel, steer, and drive the driveline in the air.
+- A **shaker rig** that takes the trial and vanilla vehicle side by side: lift, let the suspension hang, then work it through its travel, steer, and drive the driveline in the air. **Everything that articulates goes through its motion on the rig.** It is one command for every vehicle, `tbm shake` (`VehicleShaker.cs`, timetable in `ShakeMath.cs`): do not write a new shaker for a vehicle. For a new moving part, have its code read `VehicleShaker.Of(vehicle)` (`Open(act)`, `Sweep(act, ...)`, `Lever(act)`, `Spin`, `Throttle`), and add the act to `VehicleShaker.Has`.
 - Build in **slices** (running gear, then suspension, then controls), each play-tested before the next.
 
 What they catch by eye, so check it offline first:
@@ -68,7 +68,7 @@ A block's model is its `Model` property in `<game>\Data\Config\blocks.xml`; a dr
 4. **Write the kinematics in Python and pose it** (`motorcycle/pose.py`, `truck4x4/rig.py` are the models). Pivots and axes are measured from shells, not guessed. Look at the pictures at both ends of travel, check joint gaps and crossings, and set the travel limits to what is clear.
 5. **Emit the C# table** with `table.write` in `Scripts/vehicle/<vehicle>/shape_emit.py`: one box (low and high corner) per shell of the most detailed mesh, with its role. At run time a shell of any level of detail takes the role of the nearest box, so no vertex indices are stored. Commit what says which shell is which; never leave it only in temp.
 6. **Put the arithmetic in game-free files** (`<Vehicle>Math.cs`, `<Vehicle>Shape.cs`), link them in `Fieldbook.Tests.csproj`, and unit-test them.
-7. **Build the rig, shaker and command** (below), build, and have the user look.
+7. **Build the rig and command, and hook it into the shaker** (below), build, and have the user look.
 
 ## What is reusable, and what each vehicle needs of its own
 
@@ -78,7 +78,7 @@ The bus, tractor, army truck and excavators were converted before these tools: t
 
 ## The C# side
 
-Models to copy: `MotoRig.cs` + `MotoShaker.cs` (newest, smallest), `Truck4x4Rig.cs` + `Truck4x4Shaker.cs` (axles, steering links), `DiggerBus.cs` and `DiggerTractor.cs` (machines with their own drive).
+Models to copy: `MotoRig.cs` (newest, smallest), `Truck4x4Rig.cs` (axles, steering links), `DiggerBus.cs` and `DiggerTractor.cs` (machines with their own drive).
 
 **Registering a trial vehicle** (follow `vehicleTbmMotorcycle` through each):
 

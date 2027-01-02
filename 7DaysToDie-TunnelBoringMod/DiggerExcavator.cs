@@ -323,6 +323,72 @@ namespace TunnelBoringMod
             return "Arm set.";
         }
 
+        private const double CarryBoom = 10;   // degrees: where the shaker holds the boom
+
+        /// <summary>The height in the world of the lowest point of the bucket or grapple with the arm so.</summary>
+        private float Lowest(ExcavatorLinkage.Pose pose, double turned)
+        {
+            var head = Move.About(new Vector3(0f, 0f, (float)G.SlewAt), Quaternion.AngleAxis((float)turned, Vector3.up)).After(From(pose.Bucket));
+            var low = float.MaxValue;
+            foreach (var m in parts)
+            {
+                if (m.Ends == null) continue;
+                foreach (var v in m.Ends) low = Mathf.Min(low, vehicle.TransformPoint(head.At(v)).y);
+            }
+
+            return low + global::Origin.position.y;
+        }
+
+        // the arm as it was before the shaker took it
+        private (double swing, double boom, double stick, double tilt, double spin, double jaws)? before;
+
+        /// <summary>
+        /// The shaker works each joint through its whole reach in turn, with the levers to match, and runs the tracks. A grapple that
+        /// holds something keeps its jaws as they are.
+        /// </summary>
+        private void Shaken(VehicleShaker rig, float t)
+        {
+            if (before == null) before = (swing, boom, stick, tilt, spin, jaws);
+            var was = before.Value;
+            var toSwing = rig.Sweep(ShakeMath.Act.Swing, was.swing, was.swing - 170, was.swing + 170);
+            // the boom is carried raised while the others move, or the ground would stop them
+            var carry = was.boom + (Math.Max(was.boom, CarryBoom) - was.boom) * Mathf.Clamp01(rig.Since / 3f);
+            var toBoom = rig.Sweep(ShakeMath.Act.Boom, carry, G.BoomLow, G.BoomHigh);
+            var toStick = rig.Sweep(ShakeMath.Act.Stick, was.stick, G.StickIn, G.StickOut);
+            var toTilt = rig.Sweep(ShakeMath.Act.Bucket, was.tilt, G.TiltShort, G.TiltLong);
+            // nothing goes into the ground: a move that would is not made (one back up is)
+            if (G.TryPose(pins, toBoom, toStick, toTilt, out var next) && G.TryPose(pins, boom, stick, tilt, out var now))
+            {
+                var low = Lowest(next, toSwing);
+                if (low >= rig.Ground || low >= Lowest(now, swing))
+                {
+                    swing = Mathf.Repeat((float)toSwing + 180f, 360f) - 180f;
+                    (boom, stick, tilt) = (toBoom, toStick, toTilt);
+                }
+            }
+            if (claw && !(grab != null && grab.Carrying))
+            {
+                spin = rig.Sweep(ShakeMath.Act.Extras, was.spin, was.spin - 180, was.spin + 180);
+                jaws = rig.Sweep(ShakeMath.Act.Extras, was.jaws, G.JawShut, G.JawOpen);
+                shown = false;
+            }
+
+            // tips: left lever sideways and fore, right fore and sideways
+            wanted = new Vector4(-rig.Lever(ShakeMath.Act.Swing), rig.Lever(ShakeMath.Act.Stick), -rig.Lever(ShakeMath.Act.Boom), rig.Lever(ShakeMath.Act.Bucket));
+            var run = rig.Spin / 360f;
+            travel = new Vector2(run, run);
+            leftRun += run * t;
+            rightRun += run * t;
+            shown = false;
+        }
+
+        private void PutBack()
+        {
+            (swing, boom, stick, tilt, spin, jaws) = before.Value;
+            before = null;
+            shown = false;
+        }
+
         private void LateUpdate()
         {
             var keys = Keys(out var player);
@@ -344,6 +410,9 @@ namespace TunnelBoringMod
 
             // each track's lever: both forward to go, one against the other to turn
             travel = new Vector2(Mathf.Clamp(drive.x + drive.y, -1f, 1f), Mathf.Clamp(drive.x - drive.y, -1f, 1f));
+            var rig = driven != null && !aboard ? VehicleShaker.Of(driven) : null;
+            if (rig != null) Shaken(rig, t);
+            else if (before != null) PutBack();
 
             Levers(aboard, t);
             var was = (swing, boom, stick, tilt, spin, jaws, leftRun, rightRun);
@@ -488,7 +557,7 @@ namespace TunnelBoringMod
                 Tbm.Log.Out($"Excavator strain: {strain}; reach {Reach():F1} m, lifted {Lifted():F2}, tracks turning {react:F2}.");
             }
 
-            if (claw)
+            if (claw && rig == null)
             {
                 spin = Mathf.Repeat((float)(spin + turnClaw * G.SpinSpeed * t) + 180f, 360f) - 180f;
                 // opening a loaded grapple goes gently, so the grip can be eased without losing it

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Shape = TunnelBoringMod.Truck4x4PlowShape;
+using Act = TunnelBoringMod.ShakeMath.Act;
 
 namespace TunnelBoringMod
 {
@@ -257,9 +258,33 @@ namespace TunnelBoringMod
             return word == "up" ? "4x4: plow up." : word == "down" ? "4x4: plow down." : "4x4: plow carried.";
         }
 
+        // how it was before the shaker took it, and which of its poses the shaker last asked for
+        private (float lift, Vector2 wings)? before;
+        private int posed = -1;
+
+        private void Shaken(VehicleShaker rig)
+        {
+            if (rig != null && rig.Doing(Act.Plow) && Fitted)
+            {
+                if (before == null) before = (liftTo, wingsTo);
+                var pose = (int)(rig.Into(Act.Plow) / ShakeMath.PlowEvery) % ShakeMath.PlowPoses.Length;
+                if (pose == posed) return;
+                posed = pose;
+                Work(ShakeMath.PlowPoses[pose]);
+                return;
+            }
+
+            if (before == null) return;
+            (liftTo, wingsTo) = before.Value;
+            before = null;
+            posed = -1;
+        }
+
         private void LateUpdate()
         {
             if (lifted == null) return;
+            var rig = VehicleShaker.Of(driven);
+            Shaken(rig);
             var on = Fitted;
             foreach (var part in bumper)
             {
@@ -272,7 +297,7 @@ namespace TunnelBoringMod
             }
 
             var dt = Time.deltaTime;
-            if (driven != null && Fitted)
+            if (driven != null && Fitted && rig == null)
             {
                 if (work == null) work = new Truck4x4PlowWork(driven, transform);
                 work.Gather(lifted, wings, lift == Down && liftTo == Down);

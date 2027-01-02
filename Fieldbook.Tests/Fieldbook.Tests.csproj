@@ -90,6 +90,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ForestMath.cs" Link="ForestMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\FireRealism.cs" Link="FireRealism.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\CompanionMath.cs" Link="CompanionMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\ShakeMath.cs" Link="ShakeMath.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

@@ -59,6 +59,7 @@ namespace TunnelBoringMod
         private Vector2 wanted, stick;          // lift lever, tilt lever: forward is positive
         private readonly float[] used = { float.MinValue, float.MinValue };
         private float onLevers;
+        private (double height, double tilt, float spread)? before;   // as it was before the shaker took it
         private bool looking, padLast;
         private GUIStyle cardText;
 
@@ -332,6 +333,20 @@ namespace TunnelBoringMod
                 else if (keys != Vector2.zero) padLast = false;
             }
 
+            // on the shaker: lift, then tilt, each lever pushed with its joint; then the tines apart and together
+            var rig = vehicle != null ? VehicleShaker.Of(vehicle.GetComponentInParent<EntityVehicle>()) : null;
+            if (rig != null && !(load != null && load.Carrying))
+            {
+                if (before == null) before = (height, tilt, Spread);
+                wanted = new Vector2(-rig.Lever(ShakeMath.Act.Boom), rig.Lever(ShakeMath.Act.Bucket));
+                apart = rig.Lever(ShakeMath.Act.Extras);
+            }
+            else if (before != null)
+            {
+                (height, tilt, Spread) = before.Value;
+                before = null;
+            }
+
             if (wanted.x != 0f) used[0] = Time.time;
             if (wanted.y != 0f) used[1] = Time.time;
             var lift = Time.time - used[0] < Held;
@@ -366,7 +381,7 @@ namespace TunnelBoringMod
             height = Mathf.Clamp((float)(height - stick.x * L.LiftSpeed * t), (float)L.LiftBottom, (float)L.LiftTop);
             tilt = Mathf.Clamp((float)(tilt + stick.y * L.TiltSpeed * t), (float)L.TiltBack, (float)L.TiltForward);
             Show();
-            load?.Tick(height);
+            if (rig == null) load?.Tick(height);
             ShowTines();
         }
 

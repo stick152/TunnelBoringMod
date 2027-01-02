@@ -79,7 +79,7 @@ namespace TunnelBoringMod
                 return Show ? "moto: parked bikes idling. Run it again to stop." : "moto: parked bikes still.";
             }
 
-            if (sub == "lift" || sub == "shake") return MotoShaker.Command(sub == "shake");
+            if (sub == "lift" || sub == "shake") return VehicleShaker.Command(p, 2, "motorcycle", sub == "lift");
             if (sub != "spin") return "tbm moto lift, shake, run, or spin [idle full]";
             if (p.Count == 4 && float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var idle) && float.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var full))
             {
@@ -366,7 +366,9 @@ namespace TunnelBoringMod
             var forward = Vector3.Dot(travelled, driven.transform.forward);
             if (Mathf.Abs(forward) > 3f) forward = 0f;   // a teleport or the floating origin moving
 
-            var onRig = MotoShaker.Drives(driven, out var throttle);
+            var rig = VehicleShaker.Of(driven);
+            var onRig = rig != null;
+            var throttle = rig?.Throttle ?? 0f;
             var running = Show || onRig || driven.HasDriver && driven.IsEngineRunning;
             var input = driven.movementInput;
             var pedal = driven.HasDriver && input != null ? Mathf.Clamp01(Mathf.Abs(input.moveForward)) : throttle;
@@ -374,7 +376,7 @@ namespace TunnelBoringMod
             if (running) Engine(dt, Mathf.Lerp(IdleTurns, FullTurns, pedal), pedal);
 
             // the back chain goes with the back wheel, and never with the engine alone
-            var rear = (forward / WheelRadius + MotoShaker.SpinOf(driven) * Mathf.Deg2Rad * dt) * MotoMath.Rear.Radius;
+            var rear = (forward / WheelRadius + (rig?.Spin ?? 0f) * Mathf.Deg2Rad * dt) * MotoMath.Rear.Radius;
             rear = MotoMath.Seen(rear, MotoMath.Rear.Pitch);
             var primary = running ? MotoMath.Seen(Mathf.Lerp(IdleTurns, FullTurns, pedal) * ChainPerTurn * dt, MotoMath.Primary.Pitch) : 0f;
             var bent = Mathf.Abs(Rear - posedRear) > 0.0005f;

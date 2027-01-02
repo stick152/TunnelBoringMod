@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using InControl;
 using UnityEngine;
+using Act = TunnelBoringMod.ShakeMath.Act;
 
 namespace TunnelBoringMod
 {
@@ -55,6 +56,7 @@ namespace TunnelBoringMod
         internal bool? Wipers;
 
         internal Stop Stopping;
+        private Stop shown;   // what the lamps and arm show: Stopping, or the shaker's
         internal bool WindowsOpen, HatchesOpen, HoodOpen;
 
         /// <summary><paramref name="at"/>: where the model's own origin is, seen from the vehicle's.</summary>
@@ -282,13 +284,15 @@ namespace TunnelBoringMod
                 GameManager.ShowTooltip(player, Wipers == null ? "Wipers: with the rain" : Wipers == true ? "Wipers: on" : "Wipers: off");
             }
 
-            door = Mathf.MoveTowards(door, Stopping == Stop.Open || Time.time < until ? 1f : 0f, Time.deltaTime / 0.8f);
-            windows = Mathf.MoveTowards(windows, WindowsOpen ? 1f : 0f, Time.deltaTime / 0.7f);
-            hatch = Mathf.MoveTowards(hatch, HatchesOpen ? 1f : 0f, Time.deltaTime / 0.6f);
-            hood = Mathf.MoveTowards(hood, HoodOpen ? 1f : 0f, Time.deltaTime / 2f);
+            var rig = driven != null ? VehicleShaker.Of(driven) : null;
+            shown = rig?.Doing(Act.StopSigns) == true ? (Stop)ShakeMath.StopAt(rig.Into(Act.StopSigns)) : Stopping;
+            door = Mathf.MoveTowards(door, shown == Stop.Open || Time.time < until || rig?.Open(Act.Doors) == true ? 1f : 0f, Time.deltaTime / 0.8f);
+            windows = Mathf.MoveTowards(windows, WindowsOpen || rig?.Open(Act.Windows) == true ? 1f : 0f, Time.deltaTime / 0.7f);
+            hatch = Mathf.MoveTowards(hatch, HatchesOpen || rig?.Open(Act.Windows) == true ? 1f : 0f, Time.deltaTime / 0.6f);
+            hood = Mathf.MoveTowards(hood, HoodOpen || rig?.Open(Act.Hood) == true ? 1f : 0f, Time.deltaTime / 2f);
 
             var raining = WeatherManager.Instance != null && WeatherManager.Instance.GetCurrentRainfallPercent() > 0.05f;
-            var wiping = Wipers ?? (aboard && raining);
+            var wiping = rig?.Doing(Act.Wipers) == true || (Wipers ?? (aboard && raining));
             // a stroke under way is finished: they stop parked
             if (wiping || wiped > 0f)
             {
@@ -300,13 +304,14 @@ namespace TunnelBoringMod
             last = vehicle.position;
             var forward = Vector3.Dot(moved, vehicle.forward);
             var now = Mathf.Abs(forward) > 3f || Time.deltaTime <= 0f ? 0f : forward / Time.deltaTime;   // a jump is not driving
-            speed = Mathf.Lerp(speed, now, Time.deltaTime * 4f);
+            // on the shaker the mud flaps swing as if it were going
+            speed = Mathf.Lerp(speed, rig != null ? rig.Spin / 36f : now, Time.deltaTime * 4f);
         }
 
         private void LateUpdate()
         {
             foreach (var p in leaves) Turn(p, door * Fold);
-            foreach (var p in arms) Turn(p, (Stopping == Stop.Open ? door : 0f) * ArmOut);
+            foreach (var p in arms) Turn(p, (shown == Stop.Open ? door : 0f) * ArmOut);
             var across = Sweep * (0.5f - 0.5f * Mathf.Cos(wiped * Mathf.PI));
             foreach (var p in wipers) Turn(p, across);
             foreach (var p in hatches) Turn(p, hatch * HatchUp);
@@ -329,7 +334,7 @@ namespace TunnelBoringMod
                 if (p.Lens == null) continue;
                 var out_ = p.Middle.x + 0.5f;
                 var outer = Mathf.Abs(out_) > 0.93f;   // red outside, amber inside
-                var lit = Stopping == (outer ? Stop.Open : Stop.Warning) && (out_ < 0f) == left;
+                var lit = shown == (outer ? Stop.Open : Stop.Warning) && (out_ < 0f) == left;
                 var lens = outer ? red : amber;
                 if (!lit || lens == null) p.Lens.sharedMaterials = p.Off;
                 else

@@ -644,13 +644,15 @@ namespace TunnelBoringMod
             var forward = Vector3.Dot(moved, vehicle.forward);
             if (Mathf.Abs(forward) > 3f) forward = 0f;   // a teleport or the floating origin moving, not driving
 
-            var throttle = driven != null && driven.HasDriver && driven.movementInput != null ? Mathf.Clamp(driven.movementInput.moveForward, -1f, 1f) : 0f;
+            var rig = driven != null ? VehicleShaker.Of(driven) : null;
+            var throttle = rig != null ? rig.Throttle : driven != null && driven.HasDriver && driven.movementInput != null ? Mathf.Clamp(driven.movementInput.moveForward, -1f, 1f) : 0f;
             for (var i = 0; i < wheels.Count; i++)
             {
                 var wheel = wheels[i];
                 // in the air only a drive wheel turns, and only for a driver asking to go
                 var under = Under(wheel);
-                var roll = under != null && !under.GetGroundHit(out _)
+                var roll = rig != null ? rig.Spin * Time.deltaTime
+                    : under != null && !under.GetGroundHit(out _)
                     ? (wheel.Drives ? throttle * AirSpin * Time.deltaTime : 0f)
                     : forward / wheel.Radius * Mathf.Rad2Deg;
                 wheel.Angle = Mathf.Repeat(wheel.Angle + roll, 360f);

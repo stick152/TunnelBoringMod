@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using InControl;
 using UnityEngine;
+using Act = TunnelBoringMod.ShakeMath.Act;
 
 namespace TunnelBoringMod
 {
@@ -295,8 +296,17 @@ namespace TunnelBoringMod
             var upPush = Mathf.Clamp(Vector3.Dot(push, vehicle.up), -20f, 20f);
             var speed = Vector3.Dot(now, vehicle.forward);
 
-            var running = driven.HasDriver;
-            var throttle = running && driven.movementInput != null ? Mathf.Clamp(driven.movementInput.moveForward, -1f, 1f) : 0f;
+            var rig = VehicleShaker.Of(driven);
+            var running = driven.HasDriver || rig != null;
+            var throttle = driven.HasDriver && driven.movementInput != null ? Mathf.Clamp(driven.movementInput.moveForward, -1f, 1f) : 0f;
+            if (rig != null)
+            {
+                // as if it were going, forwards and back: the levers, the seat and the shackles all answer
+                throttle = Mathf.Sign(rig.Spin) * rig.Throttle;
+                speed = rig.Spin / 36f;
+                forwardPush = 8f * Mathf.Sin(Time.time * 3f);
+                upPush = 5f * Mathf.Sin(Time.time * 7f);
+            }
 
             // the front axle lies as its two wheels stand, about the pin
             var lean = 0f;
@@ -305,7 +315,7 @@ namespace TunnelBoringMod
             wheels.AxleRoll = roll;
 
             shaft = Mathf.Repeat(shaft + wheels.DriveRoll * ShaftRatio, 360f);
-            hood = Mathf.MoveTowards(hood, Open ? HoodOpen : 0f, HoodSpeed * dt);
+            hood = Mathf.MoveTowards(hood, Open || rig?.Open(Act.Hood) == true ? HoodOpen : 0f, HoodSpeed * dt);
             shake += dt * (11f + 6f * Mathf.Abs(throttle)) * 2f * Mathf.PI;
             var quake = running ? 0.0025f + 0.0025f * Mathf.Abs(throttle) : 0f;
 

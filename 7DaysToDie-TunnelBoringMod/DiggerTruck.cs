@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using InControl;
 using UnityEngine;
+using Act = TunnelBoringMod.ShakeMath.Act;
 
 namespace TunnelBoringMod
 {
@@ -242,9 +243,12 @@ namespace TunnelBoringMod
             }
         }
 
+        private bool coverOn = true, coverShown = true;
+
         internal string Cover(bool on)
         {
             if (covers.Count == 0) return "This truck has no cover.";
+            coverOn = coverShown = on;
             foreach (var cover in covers) cover.SetActive(on);
             return on ? "Cover on." : "Cover off.";
         }
@@ -279,17 +283,25 @@ namespace TunnelBoringMod
                 GameManager.ShowTooltip(player, Wipers == null ? "Wipers: with the rain" : Wipers == true ? "Wipers: on" : "Wipers: off");
             }
 
-            var drive = free && player.movementInput != null ? player.movementInput.moveForward : 0f;
+            var rig = driven != null ? VehicleShaker.Of(driven) : null;
+            var drive = rig != null ? rig.Throttle : free && player.movementInput != null ? player.movementInput.moveForward : 0f;
+
+            var cover = coverOn && rig?.Open(Act.Tailgate) != true;
+            if (cover != coverShown)
+            {
+                coverShown = cover;
+                foreach (var one in covers) one.SetActive(cover);
+            }
             pressed[0] = Mathf.MoveTowards(pressed[0], drive < -0.1f ? 1f : 0f, Time.deltaTime * 6f);
             pressed[1] = Mathf.MoveTowards(pressed[1], drive > 0.1f ? 1f : 0f, Time.deltaTime * 6f);
 
             for (var side = 0; side < 2; side++)
             {
-                angle[side] = Mathf.MoveTowards(angle[side], held[side] || Time.time < until[side] ? Open : 0f, DoorSpeed * Time.deltaTime);
+                angle[side] = Mathf.MoveTowards(angle[side], held[side] || Time.time < until[side] || rig?.Open(Act.Doors) == true ? Open : 0f, DoorSpeed * Time.deltaTime);
             }
 
             var raining = WeatherManager.Instance != null && WeatherManager.Instance.GetCurrentRainfallPercent() > 0.05f;
-            var wiping = Wipers ?? (aboard && raining);
+            var wiping = rig?.Doing(Act.Wipers) == true || (Wipers ?? (aboard && raining));
             // a stroke under way is finished: they stop parked
             if (wiping || wiped > 0f)
             {
