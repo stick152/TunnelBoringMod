@@ -57,19 +57,27 @@ namespace TunnelBoringMod
     {
         public static void Postfix(vp_FPCamera __instance)
         {
-            if (!VehicleView.Enabled)
-            {
-                return;
-            }
-
             var world = GameManager.Instance.World;
             var player = world != null ? world.GetPrimaryPlayer() : null;
-            if (player == null || player.vp_FPCamera != __instance || player.bFirstPersonView || !(player.AttachedToEntity is EntityVehicle))
+            if (player == null || player.vp_FPCamera != __instance || player.bFirstPersonView)
             {
                 return;
             }
 
-            var blend = VehicleView.Blend(EntityVehicle.cameraDistScale);
+            float blend;
+            if (player.AttachedToEntity is ChairSeat)
+            {
+                blend = Mathf.Clamp01((ChairSpike.EyeFrom - ChairSpike.CameraBack) / (ChairSpike.EyeFrom - ChairSpike.CameraNear)); // a chair has it without the setting
+            }
+            else if (VehicleView.Enabled && player.AttachedToEntity is EntityVehicle)
+            {
+                blend = VehicleView.Blend(EntityVehicle.cameraDistScale);
+            }
+            else
+            {
+                return;
+            }
+
             if (blend <= 0f || player.emodel == null)
             {
                 return;

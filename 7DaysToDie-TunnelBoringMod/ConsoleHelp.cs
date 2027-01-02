@@ -375,6 +375,7 @@ namespace TunnelBoringMod
                     T("tbm stake grid [n]", "Many boxes."),
                     T("tbm stake height <m>|level <y or here or off>|state <0..3>", "Box settings."),
                     T("tbm stake clear|stats", "Remove boxes, or frame time."),
+                    T("tbm chair [stand|pose <n>|move <r u f>|turn <degrees>|foot <o u f> [toe]|hand <o u f> [x y z]|hand off]", "Trial: sit on a wooden chair within 3 m, and tune the pose, place, facing, feet and hands. Wheel zooms, fully in to the eyes. Host or single player only."),
                     T("tbm digger excavator|claw|backhoe|forklift|farmtruck|armytruck|tractor|bus|off", "Trial: the nearest vehicle wears a machine's model. All eight also have vehicles of their own in the creative menu."),
                     T("tbm digger doors open|shut|warn", "Trial: the truck's doors, or the school bus's: open has the stop arm out and red flashers, warn the amber ones ([ steps through them from the seat)."),
                     T("tbm digger windows|hatches open|shut", "Trial: drop the school bus's windows (] from the seat) or lift its roof hatches."),

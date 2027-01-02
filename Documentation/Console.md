@@ -349,6 +349,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm stake grid [n]` | [test] Many boxes. |
 | `tbm stake height <m>\|level <y or here or off>\|state <0..3>` | [test] Box settings. |
 | `tbm stake clear\|stats` | [test] Remove boxes, or frame time. |
+| `tbm chair [stand\|pose <n>\|move <r u f>\|turn <degrees>\|foot <o u f> [toe]\|hand <o u f> [x y z]\|hand off]` | [test] Trial: sit on a wooden chair within 3 m, and tune the pose, place, facing, feet and hands. Wheel zooms, fully in to the eyes. Host or single player only. |
 | `tbm digger excavator\|claw\|backhoe\|forklift\|farmtruck\|armytruck\|tractor\|bus\|off` | [test] Trial: the nearest vehicle wears a machine's model. All eight also have vehicles of their own in the creative menu. |
 | `tbm digger doors open\|shut\|warn` | [test] Trial: the truck's doors, or the school bus's: open has the stop arm out and red flashers, warn the amber ones ([ steps through them from the seat). |
 | `tbm digger windows\|hatches open\|shut` | [test] Trial: drop the school bus's windows (] from the seat) or lift its roof hatches. |
