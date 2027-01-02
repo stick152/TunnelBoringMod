@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using HarmonyLib;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -16,7 +17,7 @@ namespace TunnelBoringMod
         private static int pose = 51;                 // a vanilla vehicle's passenger pose
         private static Vector3 offset = new Vector3(0f, -0.5f, 0.05f); // the vehicle pose sits half a metre high for a chair (user's pick); of the player model from the chair's floor centre: right, up, forward
         private static float turn;                    // degrees added to the chair's own facing
-        internal static float CameraBack = 2.5f;      // metres, changed by the mouse wheel while seated
+        internal static float CameraBack = 1f;        // metres, changed by the mouse wheel while seated; each sit starts fully in (CameraNear)
         private static ChairSeat seat;
         private static string fitted;                 // the chair block the values below were loaded for; tuning lasts until another kind is sat on
 
@@ -113,8 +114,6 @@ namespace TunnelBoringMod
         private static string Sit(EntityPlayerLocal player)
         {
             if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer) return "This trial works for the host or in single player only.";
-            if (player.AttachedToEntity != null) return "You are already seated.";
-
             var world = GameManager.Instance.World;
             var at = World.worldToBlockPos(player.position);
             var found = false;
@@ -133,10 +132,20 @@ namespace TunnelBoringMod
                 found = true;
             }
 
-            if (!found) return "No wooden chair within 3 m.";
+            return found ? SitOn(player, chair) : "No wooden chair within 3 m.";
+        }
 
+        /// <summary>Seats the player on the chair at a block position.</summary>
+        internal static string SitOn(EntityPlayerLocal player, Vector3i chair)
+        {
+            if (!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer) return "This trial works for the host or in single player only.";
+            if (player.AttachedToEntity != null) return "You are already seated.";
+
+            var world = GameManager.Instance.World;
             var block = world.GetBlock(chair);
+            if (!IsChair(block)) return "That is not a wooden chair.";
             Fit(block.Block.GetBlockName());
+            CameraBack = CameraNear; // sit down looking through your own eyes
             var holder = new GameObject("TbmChairSeat");
             seat = holder.AddComponent<ChairSeat>();
             seat.Setup(chair, block, player.position, pose, offset, turn);
@@ -173,6 +182,10 @@ namespace TunnelBoringMod
         private float turn;
         private int pose;
         private float nextReport;
+        private float aimUntil;                                         // the view is held along the chair's facing until this
+        private static readonly AccessTools.FieldRef<vp_FPCamera, float> Yaw3P = AccessTools.FieldRefAccess<vp_FPCamera, float>("yaw3P");
+        private static readonly AccessTools.FieldRef<vp_FPCamera, float> Pitch3P = AccessTools.FieldRefAccess<vp_FPCamera, float>("pitch3P");
+        private static readonly AccessTools.FieldRef<vp_FPCamera, Vector3> CameraOffset3P = AccessTools.FieldRefAccess<vp_FPCamera, Vector3>("current3rdPersonOffset");
         private float handsFrom;                                        // the hands' own angle is read once the seated pose has settled
         private readonly Transform[] limbs = new Transform[4];          // by AvatarIKGoal
         private readonly Quaternion?[] natural = new Quaternion?[4];    // each end bone's own angle, relative to the body
@@ -261,6 +274,7 @@ namespace TunnelBoringMod
         {
             chair = at;
             handsFrom = Time.time + 1f;
+            aimUntil = Time.time + 0.3f; // long enough to outlast the switch to third person
             stoodAt = riderAt;
             position = ChairSpike.Centre(at);
             Apply(sitPose, move, degrees);
@@ -325,6 +339,11 @@ namespace TunnelBoringMod
 
             player.vp_FPCamera.DrivingPosition = position - Origin.position + Vector3.up * 1.1f;
             player.vp_FPCamera.Position3rdPersonOffset = new Vector3(0f, 0.2f, ChairSpike.CameraBack); // up, and back along the look direction
+            if (Time.time >= aimUntil) return;
+            var camera = player.vp_FPCamera;
+            Yaw3P(camera) = transform.eulerAngles.y + 180f; // from the point looked at back to the camera: behind the sitter
+            Pitch3P(camera) = 0f;
+            CameraOffset3P(camera) = camera.Position3rdPersonOffset; // there at once, not sliding in
         }
 
         public override int AttachEntityToSelf(Entity other, int slot)
