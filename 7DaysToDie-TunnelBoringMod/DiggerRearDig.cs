@@ -438,13 +438,13 @@ namespace TunnelBoringMod
             }
         }
 
-        /// <summary>Plants give way to the bucket.</summary>
+        /// <summary>Plants and light building give way to the bucket.</summary>
         private void Crush()
         {
             if (Time.time < crushed || driven == null || driven.PhysicsTransform == null) return;
             crushed = Time.time + 0.1f;
             var id = GameManager.Instance.World.GetPrimaryPlayerId();
-            foreach (var probe in probes) DiggerCrush.At(driven.PhysicsTransform.TransformPoint(probe) + global::Origin.position, id);
+            foreach (var probe in probes) DiggerCrush.At(driven.PhysicsTransform.TransformPoint(probe) + global::Origin.position, id, true);
         }
     }
 }

@@ -52,6 +52,10 @@
 - Drones use the camp flatbed's storage as well as the crates, while it is parked within 40 m of the camp with nobody in it.
 - Worksites: clearing a runway now also cuts the trees that would obstruct its approaches and circuit, right after the strip itself, so no separate lumberjack job is needed once it is built. Re-stake a worksite already in progress to get it.
 - Trial excavators: digging by a big lumpy rock no longer throws errors.
+- Trial excavators: the boom and stick now knock plants down too, not just the bucket or claw, and big trees fall after a couple of seconds of pushing instead of being passed through.
+- Trial excavators and backhoe: the arm, bucket or claw now pulls down light building (wood, brick, glass, thin metal). Concrete, stone and steel stay. The game's Trader Protection option decides whether trader areas and land claims (your own too) are safe from it.
+- Trial excavators: the arm no longer passes through walls and trees. It strains at wood, labours at brick, stops dead at concrete, and the machine rocks with it; a fast swing smashes through lighter things.
+- `tbm digger undo` puts back what the trial machines last dug or broke, one stint at a time.
 - Highlight obstructions (and `tbm runway mark`) now works while a runway worksite is being built: the nearest trees still to cut get amber markers, so you can help.
 - While a worksite is being worked, no new plants or saplings come up on it or round its approaches, and young trees there stop growing.
 - A runway built by a worksite now shows as built in the Worksites tab and on the map.

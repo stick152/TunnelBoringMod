@@ -52,6 +52,8 @@ namespace TunnelBoringMod
             public TrackLoop Loop;
             public Move Now = Move.None;               // how it has moved from its modelled place
             public Vector3[] Ends;                     // a working part's outermost points, from the vehicle's origin
+            public Move Was;                           // where it was before this frame's levers
+            public Vector3[] Hull;                     // the outermost points, both sides, of anything on the arm that plants meet
         }
 
         private readonly List<Moving> parts = new List<Moving>();
@@ -208,7 +210,8 @@ namespace TunnelBoringMod
 
             var shoes = part == P.LeftShoe || part == P.RightShoe;
             var working = part == P.Bucket || part == P.OuterJaw || part == P.InnerJaw || part == P.Head;
-            if (shoes || working || part == P.Hose || part.ToString().EndsWith("Cylinder"))
+            var arm = working || part == P.Boom || part == P.Stick;
+            if (shoes || arm || part == P.Hose || part.ToString().EndsWith("Cylinder"))
             {
                 m.Mesh = at.GetComponent<MeshFilter>().sharedMesh;
                 m.Modelled = m.Mesh.vertices;
@@ -218,15 +221,16 @@ namespace TunnelBoringMod
 
             if (shoes) Loop(m);
             if (working) m.Ends = Ends(m.Rest);
+            if (arm) m.Hull = Ends(m.Rest, -0.05f).Concat(Ends(m.Rest, 0.05f)).Distinct().ToArray();
             parts.Add(m);
         }
 
         /// <summary>The points furthest each way, side on: the ones that can meet the ground.</summary>
-        private static Vector3[] Ends(Vector3[] points) => points.Length == 0 ? points : Enumerable.Range(0, 12).Select(i =>
+        private static Vector3[] Ends(Vector3[] points, float aside = 0f) => points.Length == 0 ? points : Enumerable.Range(0, 12).Select(i =>
         {
             var a = i * Mathf.PI / 6f;
             var way = new Vector3(0f, Mathf.Sin(a), Mathf.Cos(a));
-            return points.OrderByDescending(p => Vector3.Dot(p, way)).First();
+            return points.OrderByDescending(p => Vector3.Dot(p, way) + aside * p.x).First();
         }).Distinct().ToArray();
 
         /// <summary>Which shoe each of a track's vertices is of, and the path they run on.</summary>
@@ -497,6 +501,7 @@ namespace TunnelBoringMod
             Tracks();
             var swung = Mathf.DeltaAngle((float)was.swing, (float)swing);
             var moved = !shown || was != (swing, boom, stick, tilt, spin, jaws, leftRun, rightRun);
+            foreach (var m in parts) m.Was = m.Now;
             if (moved) Show();
             Probe();
             // planted, the arm goes only as far ahead of the machine as this; not planted, only so deep. Both readings are taken against
@@ -533,6 +538,13 @@ namespace TunnelBoringMod
                 (swing, boom, stick, tilt, spin, jaws) = held;
                 swung = 0f;
                 if (Planted && strain.Length == 0 && (boomDown != 0f || stickOut != 0f || curl != 0f)) strain = "HELD: the machine has not followed the arm";
+                Show();
+                Probe();
+            }
+
+            if (moved && Resist(held, t, boomDown != 0f || stickOut != 0f || curl != 0f, new[] { boomDown != 0f, stickOut != 0f, curl != 0f }, swingStep))
+            {
+                swung = 0f;
                 Show();
                 Probe();
             }
@@ -772,11 +784,176 @@ namespace TunnelBoringMod
                 }
             }
 
+        }
+
+        // the cells that stopped the arm last: they go on stopping it while it presses, even if the machine has since rocked into them
+        private readonly HashSet<Vector3i> holding = new HashSet<Vector3i>();
+        private readonly Dictionary<Vector3i, Vector3> met = new Dictionary<Vector3i, Vector3>(), stood = new Dictionary<Vector3i, Vector3>();
+        private float straining;      // until when the last thing pushed on counts as the same push
+        private readonly Dictionary<Vector3i, double> owed = new Dictionary<Vector3i, double>();   // damage not yet a whole point
+
+        /// <summary>
+        /// The cells the arm is in now, and those it would be in had the levers not moved it; both on the body as it stands this frame,
+        /// so that only the arm's own movement, and its driving, tells them apart.
+        /// </summary>
+        private void Sweep()
+        {
+            met.Clear();
+            stood.Clear();
+            var behind = vehicle.forward * (driving.x > 0.1f ? 0.15f : driving.x < -0.1f ? -0.15f : 0f);
             foreach (var m in parts)
             {
-                if (m.At == null || m.Ends == null) continue;
-                foreach (var end in m.Ends) DiggerCrush.At(vehicle.TransformPoint(m.Now.At(end)) + global::Origin.position, id);
+                if (m.At == null || m.Hull == null) continue;
+                DiggerCrush.Cells(m.Hull.Select(p => vehicle.TransformPoint(m.Now.At(p))).ToArray(), met);
+                DiggerCrush.Cells(m.Hull.Select(p => vehicle.TransformPoint(m.Was.At(p)) - behind).ToArray(), stood);
             }
+        }
+
+        /// <summary>
+        /// What is built or growing stands in the arm's way. It holds the arm while the cylinders work at it (WreckMath) and then gives;
+        /// a swing with the speed goes through at a blow; what is too much stops it. The machine takes the push back.
+        /// True if the arm has been put back where it was.
+        /// </summary>
+        private bool Resist((double swing, double boom, double stick, double tilt, double spin, double jaws) held, float dt, bool levering, bool[] used, float swingStep)
+        {
+            if (dt <= 0f) return false;
+            Sweep();
+            // everything newly met, each once however many of its cells are: the raw cells too, in case the arm is already in them
+            var things = new Dictionary<Vector3i, DiggerCrush.Thing>();
+            var cells = new List<Vector3i>();
+            var worst = default(DiggerCrush.Thing);
+            var place = Vector3.zero;
+            var all = 0.0;
+            foreach (var pair in met)
+            {
+                // newly entered, or still being pressed into
+                var pressed = holding.Contains(pair.Key) && stood.TryGetValue(pair.Key, out var before) &&
+                              Vector3.Dot(pair.Value - before, pair.Key.ToVector3Center() - global::Origin.position - before) > 0f;
+                if (stood.ContainsKey(pair.Key) && !pressed || !DiggerCrush.Find(pair.Key, out var thing)) continue;
+                cells.Add(pair.Key);
+                if (things.ContainsKey(thing.Cell)) continue;
+                things.Add(thing.Cell, thing);
+                all += thing.Needs;
+                if (things.Count > 1 && thing.Needs <= worst.Needs) continue;
+                (worst, place) = (thing, pair.Value);
+            }
+
+            var found = things.Count > 0;
+            var asked = levering || swingStep != 0f || driving != Vector2.zero;
+            if (!found || !asked)
+            {
+                holding.Clear();
+                return false;
+            }
+
+            // which way the arm is going there, and what it has behind it
+            var swinging = Mathf.Abs(swingStep) > 0.0001f;
+            var radius = place - vehicle.TransformPoint(new Vector3(0f, 0f, (float)G.SlewAt));
+            var reach = Vector3.ProjectOnPlane(radius, vehicle.up).magnitude;
+            var way = Vector3.Cross(vehicle.up, radius).normalized * Mathf.Sign(swingStep);
+            var has = swinging ? SoilForce.Swing(reach) : 0;
+            if (levering && Hydraulics.TryArm(pins, held.boom, held.stick, held.tilt, new Point(8.5, 3.75), out var from) &&
+                Hydraulics.TryArm(pins, boom, stick, tilt, new Point(8.5, 3.75), out var to))
+            {
+                var move = new Point(to.Tip.Z - from.Tip.Z, to.Tip.Y - from.Tip.Y);
+                var far = Math.Sqrt(move.Z * move.Z + move.Y * move.Y);
+                if (far > 0.0001)
+                {
+                    move = new Point(move.Z / far, move.Y / far);
+                    var push = Math.Min(Hydraulics.Excavator.At(from, move, used).Has,
+                        Hydraulics.Excavator.Stands(move, Math.Abs(from.Tip.Z - G.SlewAt), 2.45, SoilForce.Topsoil.Track));
+                    if (push > has)
+                    {
+                        has = push;
+                        swinging = false;
+                        way = vehicle.TransformDirection(Quaternion.AngleAxis((float)swing, Vector3.up) * new Vector3(0f, (float)move.Y, (float)move.Z)).normalized;
+                    }
+                }
+            }
+
+            if (driving.x != 0f && SoilForce.Weight * SoilForce.Topsoil.Track > has)
+            {
+                has = SoilForce.Weight * SoilForce.Topsoil.Track;
+                swinging = false;
+                way = vehicle.forward * Mathf.Sign(driving.x);
+            }
+
+            var id = GameManager.Instance.World.GetPrimaryPlayerId();
+            var body = driven != null && driven.PhysicsTransform != null ? driven.PhysicsTransform.GetComponent<Rigidbody>() : null;
+
+            // a swing with the speed: its momentum goes through, and comes out slower
+            if (swinging)
+            {
+                var inertia = 45 + 3.75 * Math.Pow(0.55 * Reach(), 2);
+                var after = WreckMath.Through(Math.Abs(swingRate) * Mathf.Deg2Rad, inertia, all);
+                if (after > 0)
+                {
+                    foreach (var thing in things.Values) DiggerCrush.Hit(thing, thing.Value.Block.MaxDamage, id);
+                    swingRate = Mathf.Sign(swingRate) * (float)after * Mathf.Rad2Deg;
+                    Shove(body, -way, place, all * 0.15);
+                    holding.Clear();
+                    return false;
+                }
+
+                // the blow it could not take stops the house dead
+                if (Mathf.Abs(swingRate) > 5f) Shove(body, -way, place, inertia * Math.Abs(swingRate) * Mathf.Deg2Rad / Math.Max(1f, reach));
+                swingRate = 0f;
+            }
+
+            load = 1f;
+            var seconds = WreckMath.Seconds(worst.Needs, has);
+            Shove(body, -way, place, Math.Min(worst.Needs, has) * dt);
+            if (Time.time > straining) owed.Clear();
+            straining = Time.time + 0.3f;
+            strain = double.IsPositiveInfinity(seconds)
+                ? $"STOPPED by {worst.Value.Block.GetBlockName()}: {(double.IsPositiveInfinity(worst.Needs) ? "will not give" : $"needs {worst.Needs:F0} kN, has {has:F0}")}"
+                : $"STRAINING at {worst.Value.Block.GetBlockName()}: needs {worst.Needs:F0} kN, has {has:F0}";
+            if (Time.time > strainLogged)
+            {
+                strainLogged = Time.time + 1f;
+                Tbm.Log.Out($"Excavator strain: {strain}; reach {reach:F1} m.");
+            }
+
+            var broke = false;
+            if (!double.IsPositiveInfinity(seconds))
+            {
+                // all of them at once, in the time the toughest takes
+                foreach (var thing in things.Values)
+                {
+                    owed.TryGetValue(thing.Cell, out var due);
+                    due += thing.Value.Block.MaxDamage * dt / seconds;
+                    var damage = (int)due;
+                    owed[thing.Cell] = due - damage;
+                    if (damage > 0) broke |= DiggerCrush.Hit(thing, damage, id);
+                }
+            }
+
+            if (broke)
+            {
+                Shove(body, way, place, worst.Needs * 0.2);   // it gives, and the machine lurches after it
+                holding.Clear();
+                return false;
+            }
+
+            if (driving.x != 0f && body != null)
+            {
+                var onward = Vector3.Dot(body.velocity, way);
+                if (onward > 0f && double.IsPositiveInfinity(seconds)) body.velocity -= way * onward;
+            }
+
+            (swing, boom, stick, tilt, spin, jaws) = held;
+            Show();
+            holding.Clear();
+            holding.UnionWith(cells);
+            return true;
+        }
+
+        /// <summary>An impulse on the machine, given in kN.s of the real one's, which weighs <see cref="SoilForce.Weight"/>.</summary>
+        private static void Shove(Rigidbody body, Vector3 way, Vector3 at, double impulse)
+        {
+            if (body == null) return;
+            body.WakeUp();
+            body.AddForceAtPosition(way * (float)(impulse * body.mass * Physics.gravity.magnitude / SoilForce.Weight), at, ForceMode.Impulse);
         }
 
         /// <summary>Each joint's load against what it can carry, for the card.</summary>

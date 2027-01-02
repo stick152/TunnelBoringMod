@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace TunnelBoringMod
@@ -45,7 +46,12 @@ namespace TunnelBoringMod
             var changes = new List<BlockChangeInfo>();
             foreach (var column in lowest) Column(world, column.Key.x, column.Key.y, column.Value, changes);
             lowest.Clear();
-            if (changes.Count > 0) GameManager.Instance.SetBlocksRPC(changes);
+            if (changes.Count > 0)
+            {
+                var changed = MachineUndo.Changing(changes.Select(c => c.blockValueRef.BlockPosition));
+                GameManager.Instance.SetBlocksRPC(changes);
+                changed();
+            }
             if (Time.time < logged || cut == 0 && refused.Length == 0) return;
             logged = Time.time + 1f;
             Tbm.Log.Out($"{name} trench: {cut} columns cut, deepest shave {deepest:F2} m{(refused.Length == 0 ? "" : "; not cut: " + refused)}.");

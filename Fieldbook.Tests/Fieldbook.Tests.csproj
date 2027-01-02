@@ -63,6 +63,7 @@
         <Compile Include="..\7DaysToDie-TunnelBoringMod\LayoutMath.cs" Link="LayoutMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\CircuitMath.cs" Link="CircuitMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\ObstacleMath.cs" Link="ObstacleMath.cs" />
+        <Compile Include="..\7DaysToDie-TunnelBoringMod\WreckMath.cs" Link="WreckMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\SiteMath.cs" Link="SiteMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\CampMath.cs" Link="CampMath.cs" />
         <Compile Include="..\7DaysToDie-TunnelBoringMod\WorksiteMath.cs" Link="WorksiteMath.cs" />

@@ -361,6 +361,7 @@ These change the world or internal settings. Use them on a test save.
 | `tbm 4x4 shake [strength]` | [test] Shaker rig for every empty 4x4 within 20 m, vanilla and trial together: lifted by the chassis so the wheels hang, then unseen pads take the wheels from full droop to full compression and back while the front wheels turn and all four spin forwards and back. Strength is the share of the travel, up to 1. Again to set them down. |
 | `tbm 4x4 push [strength]` | [test] Trial: hold the trial 4x4's body still and push up under its tyres, one and several at a time, letting the axles answer on their springs. Again to stop. |
 | `tbm 4x4 flex` | [test] Trial: work the trial 4x4's wheels, axles, steering and body about, to look at it standing still. Again to stop. |
+| `tbm digger undo` | Put back what the machines last dug or broke (one stint; run again for the one before). Blocks only: not drops or container contents. |
 | `tbm digger right` | [test] Trial: stand a rolled-over farm tractor or school bus back on its wheels. |
 | `tbm digger forks <metres> [degrees] [apart]` | [test] Trial: set the forks, mast and tines. In the seat: Down/Up lift, Left/Right tilt, [ ] move the tines; pad right stick, click it for tines. |
 | `tbm digger pallet [block]` | [test] Trial: put a loaded pallet ahead of the forklift. Drive the forks into one and raise them to pick it up; lower them to set it down. |
